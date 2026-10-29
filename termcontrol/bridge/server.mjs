@@ -1630,10 +1630,16 @@ let stopping = false;
 
 // One bad request must never take the bridge down for everyone.
 const server = http.createServer((req, res) => {
+  // Refuse new admission before any route (including reads with side effects)
+  // or stream/accounting registration. Already accepted requests still finish.
+  if (stopping) {
+    res.setHeader('connection', 'close');
+    res.setHeader('cache-control', 'no-store');
+    return json(res, 503, { code: 'server_stopping', error: 'Server is shutting down. This request was not accepted.' });
+  }
   const stream = req.url?.startsWith('/api/session-events');
   if (stream) { streams.add(res); res.on('close', () => streams.delete(res)); }
   else { inFlight++; res.on('close', () => { inFlight--; }); }
-  if (stopping) res.setHeader('connection', 'close');
   handle(req, res).catch((error) => {
     console.error('bridge request failed:', error?.message || error);
     if (!res.headersSent) json(res, 500, { error: 'Something went wrong on your machine.' });

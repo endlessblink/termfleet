@@ -136,7 +136,8 @@ setTimeout(() => {
   };
   const say = (p, id, text) => p.evaluate(async ([botId, t]) => (await fetch('/api/bot/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: botId, text: t }) })).status, [id, text]);
   try {
-    // 1) Restart while replying: the service waits for the reply, and a message sent meanwhile is answered after.
+    // 1) Accepted work survives; new work after shutdown begins is explicitly
+    // unaccepted. The phone keeps that text for manual resend (shutdown-outbox).
     let s = start({ FAKE_MS: '3000' }); await up(s.port);
     let p = await login(s.port);
     const id = await p.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Restart throwaway', provider: 'codex' }) })).json()).bot.id);
@@ -144,16 +145,20 @@ setTimeout(() => {
     await wait(800);
     assert.equal(fs.existsSync(count), true, 'fake runner must be established before testing shutdown');
     assert.equal(chat(id).some(m => m.role === 'error'), false, 'fixture setup must not hide a failed bot turn');
+    assert.equal(await say(p, id, 'accepted before the restart'), 200);
     const signalled = Date.now();
     s.child.kill('SIGTERM');
     await wait(300);
-    assert.equal(await say(p, id, 'asked during the restart'), 200, 'the phone still works while it waits');
+    assert.equal(await say(p, id, 'asked during the restart'), 503, 'new work is refused before admission');
+    assert.equal(chat(id).some(m => m.role === 'operator' && m.text === 'asked during the restart'), false);
     const exitedAt = await s.child.exited;
     assert.ok(exitedAt - signalled > 1500, 'it waited for the reply before stopping');
     assert.ok(chat(id).some((m) => m.role === 'bot' && m.text === 'Reply number 1'));
     s = start({ FAKE_MS: '200' }); await up(s.port);
     for (let i = 0; i < 100 && !chat(id).some((m) => m.text === 'Reply number 2'); i++) await wait(100);
-    assert.ok(chat(id).some((m) => m.text === 'Reply number 2'), `the message sent during the restart got its answer: ${JSON.stringify(chat(id).map(({ role, text }) => ({ role, text })))}`);
+    assert.ok(chat(id).some((m) => m.text === 'Reply number 2'), 'the message accepted before shutdown got its answer');
+    assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'accepted before the restart').length, 1);
+    assert.equal(chat(id).some(m => m.role === 'operator' && m.text === 'asked during the restart'), false, 'a refusal cannot reappear through recovery');
     s.child.kill('SIGTERM'); await s.child.exited;
     // 2) A reply longer than the wait: it is cut, then re-run after the restart with no error in the chat.
     s = start({ FAKE_MS: '20000', TC_RESTART_WAIT_MS: '500' }); await up(s.port);
