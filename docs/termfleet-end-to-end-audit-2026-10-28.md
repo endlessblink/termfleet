@@ -34,17 +34,23 @@ and recent machine-written Codex opening text. These broader failures remain
 open; no broad rerun or green-suite claim.
 
 Own organic sidecar at09:49:08 was still `codex-user-prompt`, same original
-conversation, with neither declared field. Registered PreToolUse/PostToolUse and
-Stop commands point at the correct script, but new organic tool-event receipt and
-actual card rendering are **not proved**. TF-157 / agent-ops BUG-97 remains
-verifying/in_progress. No fabricated live hook event, manual status overwrite,
-provider trial, forced stop or auth change was used to turn that gap green.
+conversation, with neither declared field. **Later installed persistence proof**:
+after a natural final reply with distinct Goal/Task, the10:08:52.825UTC sidecar
+retains both exact Hebrew declarations separately, with the original pane and
+thread01a18306-1bc4-72a3-844e-eac45c1398f7. The next user-prompt event carries them
+forward, and the repeated missing-declaration reminder is absent. The activation
+owner independently read once and confirmed both exact fields and identity.
+This proves the bounded declaration/persistence repair beyond fixtures. It does
+not prove organic PreToolUse/PostToolUse delivery, rendered card correctness or
+the original owner-visible checkmark cause; those broader status gaps and the
+three original complaint items remain open. No fabricated live hook event,
+manual status overwrite, provider trial, forced stop or auth change was used.
 
 | Current complaint | Confirmed / repaired | Exact remaining proof |
 | --- | --- | --- |
-| R-20532 work not shown | Real worker tool activity contradicts apparent inactivity; newline parser repaired and isolated executable events pass | Organic tool events reaching the exact pane and the current displayed card |
+| R-20532 work not shown | Real worker tool activity contradicts apparent inactivity; newline parser and actual declaration persistence independently proved | Organic tool events reaching the exact pane and the current displayed card |
 | R-20537 inactive/checkmarked worker | Stale sidecar is confirmed; card versus message checkmark meanings identified in source | Owner-visible checkmark plus authenticated matching payload; its exact cause is not established |
-| R-20538 always verify | Source regression failed first; focused checks and canonical verifier were actually read, including their failures | Installed observation and broader active-coverage/machine-opening failures remain open |
+| R-20538 always verify | Source regression failed first; installed persistence independently read; canonical failures reported | Rendered status and broader active-coverage/machine-opening failures remain open |
 
 ## Progress receipt repair — 2026-10-29
 
