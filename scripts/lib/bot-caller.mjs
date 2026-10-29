@@ -10,6 +10,7 @@ const fail = () => { throw new Error('Bot caller context is missing, invalid, ex
 const baseDir = (options) => options.base ?? path.join(os.userInfo().homedir, '.termfleet-bot-callers');
 const clock = (options) => typeof options.now === 'function' ? options.now() : options.now ?? Date.now();
 const value = (input) => typeof input === 'string' ? input.trim() : '';
+const uuid = (input) => typeof input === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input);
 const receiptPath = (base, token) => path.join(base, `${createHash('sha256').update(token).digest('hex')}.json`);
 
 function checkStat(stat, directory = false) {
@@ -27,7 +28,9 @@ function checkDirectory(base, create = false) {
 }
 
 function validRecord(record) {
-  return record && record.version === 1 && typeof record.id === 'string' && /^[0-9a-f]{12}$/.test(record.id)
+  return record && ((record.version === 1 && record.generationId === undefined && record.issuingTurnId === undefined)
+      || (record.version === 2 && uuid(record.generationId) && uuid(record.issuingTurnId)))
+    && typeof record.id === 'string' && /^[0-9a-f]{12}$/.test(record.id)
     && typeof record.name === 'string' && record.name.trim().length > 0
     && typeof record.botFolder === 'string' && path.isAbsolute(record.botFolder) && !record.botFolder.includes('\0')
     && ['codex', 'claude'].includes(record.provider)
@@ -47,10 +50,12 @@ function readReceipt(base, file) {
 }
 
 /** Test options are explicit arguments, never values read from caller environment. */
-export function issueBotCaller({ id, name, provider, botFolder, sessionId = null }, options = {}) {
+export function issueBotCaller({ id, name, provider, botFolder, sessionId = null, generationId, issuingTurnId }, options = {}) {
   const ttlMs = options.ttlMs ?? TTL_MS;
   if (!(Number.isFinite(ttlMs) && ttlMs > 0)) fail();
-  const record = { version: 1, id, name, provider, botFolder, sessionId, expiresAt: clock(options) + ttlMs };
+  const attributed = generationId !== undefined || issuingTurnId !== undefined;
+  const record = { version: attributed ? 2 : 1, id, name, provider, botFolder, sessionId, expiresAt: clock(options) + ttlMs,
+    ...(attributed ? { generationId, issuingTurnId } : {}) };
   if (!validRecord(record)) fail();
   const base = baseDir(options), token = randomBytes(32).toString('hex');
   const file = receiptPath(base, token);
@@ -90,6 +95,8 @@ export function resolveBotCaller(env = process.env, options = {}) {
     for (const key of ['CODEX_THREAD_ID', 'CODEX_SESSION_ID']) {
       if (value(env[key]) && (record.provider !== 'codex' || value(env[key]) !== record.sessionId)) fail();
     }
-    return { kind: 'bot', botId: record.id, id: record.id, name: record.name, provider: record.provider, botFolder: record.botFolder, sessionId: record.sessionId, paneId: undefined };
+    return { kind: 'bot', botId: record.id, id: record.id, name: record.name, provider: record.provider, botFolder: record.botFolder, sessionId: record.sessionId, paneId: undefined,
+      ...(record.version === 2 ? { generationId: record.generationId, issuingTurnId: record.issuingTurnId,
+        callerReceiptRef: createHash('sha256').update(token).digest('hex') } : {}) };
   } catch { return fail(); }
 }

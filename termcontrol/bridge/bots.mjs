@@ -782,7 +782,7 @@ export class Bots {
       try { fs.mkdirSync(folder, { recursive: true }); } catch { return { error: 'Could not make the bot\'s folder.' }; }
     }
     const bot = {
-      id: newId(), name: n, job: clean(job, LIMITS.job), rules: clean(rules, LIMITS.rules), provider: p,
+      id: newId(), generationId: crypto.randomUUID(), name: n, job: clean(job, LIMITS.job), rules: clean(rules, LIMITS.rules), provider: p,
       fallback: fallback === 'none' ? null : PROVIDERS.includes(fallback) && fallback !== p ? fallback : PROVIDERS.find((x) => x !== p), active: p, cwd: folder, createdAt: this.now(),
       sessions: { claude: { id: crypto.randomUUID(), started: false }, codex: null },
     };
@@ -2304,6 +2304,7 @@ export class Bots {
     let caller, result, callerFailed = false;
     try {
       caller = this.callerIssuer?.({ id, name: bot.name, provider: runner.provider, botFolder: this.folder(id),
+        ...(bot.generationId ? { generationId: bot.generationId, issuingTurnId: turnId } : {}),
         sessionId: runner.provider === 'codex' ? bot.sessions?.codex || null : bot.sessions?.claude?.id || null });
       if (caller) runner.callerToken = caller.token;
       result = await this.run(runner, text, {
