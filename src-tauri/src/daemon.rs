@@ -59,6 +59,9 @@ fn current_build_id() -> String {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonRequest {
     Status,
+    OwnerAdmissionSnapshot(crate::pty::OwnerSnapshotRequest),
+    ReserveOwnerWork(crate::pty::OwnerReserveRequest),
+    SettleOwnerWork { version: u16 },
     SessionAdmissionSnapshot { version: u16, id: String },
     ReserveSessionWork {
         version: u16, id: String,
@@ -159,6 +162,7 @@ pub enum DaemonRequest {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonResponse {
+    OwnerAdmission { receipt: crate::pty::OwnerAdmissionReceipt },
     SessionAdmission { receipt: crate::pty::SessionAdmissionReceipt },
     HandoffLifecycle { receipt:serde_json::Value },
     HandoffUnsent { recovery:serde_json::Value },
@@ -980,6 +984,13 @@ fn admission_response(result: Result<crate::pty::SessionAdmissionReceipt, String
     }
 }
 
+fn owner_admission_response(result: Result<crate::pty::OwnerAdmissionReceipt, String>) -> DaemonResponse {
+    match result {
+        Ok(receipt) => DaemonResponse::OwnerAdmission { receipt },
+        Err(message) => DaemonResponse::Error { message },
+    }
+}
+
 fn handle_daemon_request(
     stream: &mut LocalStream,
     socket_path: &PathBuf,
@@ -987,6 +998,14 @@ fn handle_daemon_request(
     request: DaemonRequest,
 ) -> Result<(), String> {
     let response = match request {
+        DaemonRequest::OwnerAdmissionSnapshot(request) => owner_admission_response(
+            pty_manager.owner_admission_snapshot(request)),
+        DaemonRequest::ReserveOwnerWork(request) => owner_admission_response(
+            pty_manager.reserve_owner_work(request)),
+        // No token or caller-provided evidence can clear a captured obligation.
+        DaemonRequest::SettleOwnerWork { .. } => DaemonResponse::Error {
+            message: "admission_evidence_unsupported".into(),
+        },
         DaemonRequest::SessionAdmissionSnapshot { version, id } => admission_response(
             pty_manager.session_admission_snapshot(version, &id)),
         DaemonRequest::ReserveSessionWork { version, id, authority_id, runtime_run_id, work_id } => admission_response(
@@ -1225,6 +1244,8 @@ mod tests {
     #[test]
     fn admission_v1_wire_is_additive_exact_and_requires_versioned_identity() {
         let requests = [
+            r#"{"type":"ownerAdmissionSnapshot","version":1,"callerReceiptRef":"reference"}"#,
+            r#"{"type":"reserveOwnerWork","version":1,"callerReceiptRef":"reference","authorityId":"authority","workId":"work","intent":{"kind":"ownerWork","sourceId":"source","sha256":"digest"}}"#,
             r#"{"type":"sessionAdmissionSnapshot","version":1,"id":"terminal-fixture"}"#,
             r#"{"type":"reserveSessionWork","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","workId":"work"}"#,
             r#"{"type":"settleSessionWork","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","workId":"work","reservationId":"token"}"#,
@@ -1235,6 +1256,8 @@ mod tests {
             assert_eq!(serde_json::to_value(request).unwrap(), serde_json::from_str::<serde_json::Value>(wire).unwrap());
         }
         for bad in [
+            r#"{"type":"ownerAdmissionSnapshot","version":1,"callerReceiptRef":"reference","ownerId":"claimed"}"#,
+            r#"{"type":"ownerAdmissionSnapshot","version":1,"callerReceiptRef":"reference","token":"raw"}"#,
             r#"{"type":"reserveSessionWork","id":"terminal-fixture"}"#,
             r#"{"type":"closeSessionIfUnchanged","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","revision":0,"completionToken":"opaque"}"#,
         ] { assert!(serde_json::from_str::<super::DaemonRequest>(bad).is_err()); }
@@ -1245,6 +1268,8 @@ mod tests {
         use std::io::{BufRead, Write};
         let manager = crate::pty::PtyManager::new();
         for (wire, expected) in [
+            (r#"{"type":"ownerAdmissionSnapshot","version":1,"callerReceiptRef":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#, "admission_source_unconfigured"),
+            (r#"{"type":"settleOwnerWork","version":1}"#, "admission_evidence_unsupported"),
             (r#"{"type":"sessionAdmissionSnapshot","version":2,"id":"terminal-fixture"}"#, "admission_version"),
             (r#"{"type":"sessionAdmissionSnapshot","version":1,"id":"terminal-fixture"}"#, "admission_run"),
             (r#"{"type":"closeSessionIfUnchanged","version":1,"id":"terminal-fixture","authorityId":"old-authority","runtimeRunId":"run","revision":"0","completionToken":"opaque","automaticCloseEnabled":true}"#, "admission_authority"),

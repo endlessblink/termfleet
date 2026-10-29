@@ -14,6 +14,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Runtime};
 
+#[path = "helper_owner.rs"]
+mod helper_owner;
+pub use helper_owner::{OwnerAdmissionReceipt, OwnerReserveRequest, OwnerSnapshotRequest};
+
 // Per-session scrollback we retain in RAM and replay on restore. 200KB was far
 // too small for agent CLIs (Claude/Codex): their output is escape-sequence-heavy
 // (~3KB per rendered line), so 200KB rendered to only ~60-70 scrollable lines and
@@ -511,9 +515,39 @@ fn remove_pane_cgroup(path: Option<PathBuf>) {
     }
 }
 
+#[derive(Default)]
+struct PtyRegistry {
+    sessions: HashMap<String, PtyEntry>,
+    owners: HashMap<(String, String), helper_owner::OwnerEntry>,
+    owner_validations: std::collections::HashSet<String>,
+}
+impl std::ops::Deref for PtyRegistry {
+    type Target = HashMap<String, PtyEntry>;
+    fn deref(&self) -> &Self::Target { &self.sessions }
+}
+impl std::ops::DerefMut for PtyRegistry {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.sessions }
+}
+
+const OWNER_VALIDATION_LIMIT: usize = 64;
+const OWNER_IDENTITY_LIMIT: usize = 128;
+
+struct OwnerValidation<'a> { manager: &'a PtyManager, slot: String, active: bool }
+impl Drop for OwnerValidation<'_> {
+    fn drop(&mut self) {
+        if self.active {
+            // A poisoned authority remains unavailable, never a no-work proof.
+            if let Ok(mut registry) = self.manager.ptys.lock() { registry.owner_validations.remove(&self.slot); }
+        }
+    }
+}
+
 pub struct PtyManager {
-    ptys: Mutex<HashMap<String, PtyEntry>>,
+    ptys: Mutex<PtyRegistry>,
     admission_authority_id: String,
+    // No default roots or public setter. The private owning-bridge config
+    // provider does not exist yet; production owner operations fail explicitly.
+    owner_sources: Option<helper_owner::OwnerSources>,
     // Serialize session creation so concurrent renderer attaches cannot launch
     // two copies of the same provider conversation before the first PTY is
     // inserted. Codex rejects that second writer as an active-writer error.
@@ -819,6 +853,80 @@ impl PtyEventSink for DetachedPtyEventSink {
 }
 
 impl PtyManager {
+    fn begin_owner_validation(&self) -> Result<OwnerValidation<'_>, String> {
+        let mut registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        if registry.owner_validations.len() >= OWNER_VALIDATION_LIMIT { return Err("admission_validation_capacity".into()); }
+        let slot = uuid::Uuid::new_v4().to_string();
+        registry.owner_validations.insert(slot.clone());
+        Ok(OwnerValidation { manager: self, slot, active: true })
+    }
+
+    pub fn owner_admission_snapshot(&self, request: OwnerSnapshotRequest) -> Result<OwnerAdmissionReceipt, String> {
+        if request.version != 1 { return Err("admission_version".into()); }
+        if !helper_owner::digest(&request.caller_receipt_ref) { return Err("admission_receipt".into()); }
+        let mut validation = self.begin_owner_validation()?;
+        let capture = self.owner_sources.as_ref().ok_or("admission_source_unconfigured")?.capture(&request.caller_receipt_ref)?;
+        let mut registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        if !registry.owner_validations.contains(&validation.slot) { return Err("admission_unavailable".into()); }
+        let key = (capture.owner_id.clone(), capture.generation_id.clone());
+        if !registry.owners.contains_key(&key) && registry.owners.len() >= OWNER_IDENTITY_LIMIT { return Err("admission_capacity".into()); }
+        let owner = registry.owners.entry(key).or_default();
+        let state = owner.admission.snapshot("snapshot");
+        let receipt = OwnerAdmissionReceipt { version: 1, authority_id: self.admission_authority_id.clone(), capture,
+            owner_revision: state.revision, pending: state.pending, state: state.state, automatic_close_enabled: false,
+            work_id: None, owner_reservation_id: None };
+        // Conversion/abort shares the registry critical section with all close
+        // checks. There is never a gap between source capture and owner state.
+        registry.owner_validations.remove(&validation.slot);
+        validation.active = false;
+        Ok(receipt)
+    }
+
+    pub fn reserve_owner_work(&self, request: OwnerReserveRequest) -> Result<OwnerAdmissionReceipt, String> {
+        if request.version != 1 { return Err("admission_version".into()); }
+        if !helper_owner::digest(&request.caller_receipt_ref) || !valid_admission_id(&request.work_id, 128) { return Err("admission_invalid".into()); }
+        request.intent.validate()?;
+        if request.authority_id != self.admission_authority_id { return Err("admission_authority".into()); }
+        {
+            let registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+            // Lost acknowledgement retries return the exact captured historical
+            // obligation even after issuer expiry/revocation. Never authorize new
+            // intent bytes or a second runtime from that captured identity.
+            for owner in registry.owners.values() {
+                if let Some(work) = owner.work.get(&request.work_id) {
+                    if work.intent != request.intent || work.receipt.capture.caller_receipt_ref != request.caller_receipt_ref { return Err("admission_binding".into()); }
+                    return Ok(work.receipt.clone());
+                }
+            }
+        }
+        let mut validation = self.begin_owner_validation()?;
+        let capture = self.owner_sources.as_ref().ok_or("admission_source_unconfigured")?.capture(&request.caller_receipt_ref)?;
+        let mut registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        if !registry.owner_validations.contains(&validation.slot) { return Err("admission_unavailable".into()); }
+        // Work identity is unique for this authority, including concurrent
+        // captures from a different receipt/generation. A retry cannot rebind.
+        for owner in registry.owners.values() {
+            if let Some(work) = owner.work.get(&request.work_id) {
+                if work.intent != request.intent || work.receipt.capture.caller_receipt_ref != request.caller_receipt_ref { return Err("admission_binding".into()); }
+                let receipt = work.receipt.clone();
+                registry.owner_validations.remove(&validation.slot);
+                validation.active = false;
+                return Ok(receipt);
+            }
+        }
+        let key = (capture.owner_id.clone(), capture.generation_id.clone());
+        if !registry.owners.contains_key(&key) && registry.owners.len() >= OWNER_IDENTITY_LIMIT { return Err("admission_capacity".into()); }
+        let owner = registry.owners.entry(key).or_default();
+        let state = owner.admission.reserve(&request.work_id)?;
+        let receipt = OwnerAdmissionReceipt { version: 1, authority_id: self.admission_authority_id.clone(), capture,
+            owner_revision: state.revision, pending: state.pending, state: state.state, automatic_close_enabled: false,
+            work_id: Some(request.work_id.clone()), owner_reservation_id: state.reservation_id };
+        owner.work.insert(request.work_id.clone(), helper_owner::OwnerWork { intent: request.intent, receipt: receipt.clone() });
+        registry.owner_validations.remove(&validation.slot);
+        validation.active = false;
+        Ok(receipt)
+    }
+
     fn admission_receipt(&self, id: &str, run: &str, transition: AdmissionTransition) -> SessionAdmissionReceipt {
         SessionAdmissionReceipt { version: 1, authority_id: self.admission_authority_id.clone(), id: id.into(),
             runtime_run_id: run.into(), transition, automatic_close_enabled: false }
@@ -864,6 +972,8 @@ impl PtyManager {
             || revision.parse::<u64>().ok().map(|n| n.to_string()).as_deref() != Some(revision)
             || completion_token.trim().is_empty() || completion_token.len() > 16_384 { return Err("admission_invalid".into()); }
         if authority != self.admission_authority_id { return Err("admission_authority".into()); }
+        let registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        if !registry.owner_validations.is_empty() { return Err("admission_pending".into()); }
         // Opaque completion_token is correlation, never proof. There is no enable
         // RPC, environment switch, PTY removal or disposition write in this slice.
         // UI input/owner queues/restart reconciliation remain uncovered.
@@ -872,8 +982,9 @@ impl PtyManager {
 
     pub fn new() -> Self {
         Self {
-            ptys: Mutex::new(HashMap::new()),
+            ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
+            owner_sources: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -892,8 +1003,9 @@ impl PtyManager {
             prune_persisted_state(dir);
         }
         Self {
-            ptys: Mutex::new(HashMap::new()),
+            ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
+            owner_sources: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -906,8 +1018,9 @@ impl PtyManager {
     fn with_persistence_dir(dir: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dir);
         Self {
-            ptys: Mutex::new(HashMap::new()),
+            ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
+            owner_sources: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
