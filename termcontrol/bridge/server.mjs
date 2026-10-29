@@ -86,6 +86,16 @@ import { createAsksSidecarWriter, defaultAsksDir } from './asks-sidecar.mjs';
 import { itemsView, replyDetails, record as recordRequirement, loadLedger as loadRequirementLedger } from './requirements.mjs';
 import { recordOwnerWords } from './owner-words.mjs';
 import { tryNowItems } from './bot-testing.mjs';
+import { readInstalledPromotion } from './release-installation.mjs';
+
+// Host-selected file provenance, separate from the process-loaded runtime digest.
+const installRoot = process.env.TERMFLEET_INSTALL_ROOT || path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local/share'), 'termfleet');
+let installationRead = null;
+function installedPromotion() {
+  // Share concurrent reads, but never cache a completed observation across requests.
+  if (!installationRead) installationRead = readInstalledPromotion({ installRoot }).finally(() => { installationRead = null; });
+  return installationRead;
+}
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
 import { createDeliveryReconciler } from './delivery-reconciliation.mjs';
@@ -101,7 +111,7 @@ const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,l
   set:setTimeout,clear:clearTimeout,onError:error=>console.error(`[automatic ${label}]`,error.message)});
 let maintenanceDrain = null;
 const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOString(), get automatic_actions(){return {...automatic.status(),maintenance:maintenanceDrain};},
-  source_sha256: createHash('sha256').update(['server.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['server.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -752,6 +762,12 @@ const handle = async (req, res) => {
   if (!currentUser(req)) {
     if (url.pathname.startsWith('/api/')) return json(res, 401, { error: 'unauthorised' });
     return requireAuth(res);
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/release-installation') {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = await installedPromotion();
+    return json(res, result.status === 'consistent' ? 200 : 503, result);
   }
 
   if (req.method === 'GET' && url.pathname === '/api/tokens/summary') {

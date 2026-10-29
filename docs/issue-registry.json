@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T15:01:15.701Z",
+  "updatedAt": "2026-10-29T15:09:05.826963+00:00",
   "issues": [
     {
       "id": "TF-001",
@@ -1450,7 +1450,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Owner closes existing desktop window and reopens from dock; read new PID/executable SHA0f3b9ceda662 and owner surface. Keep daemon2068834 and bridge85549 unchanged; bridge-visible release tracing R19521 remains unproved.",
+      "nextAction": "Read actual reopened dock PID and executable SHA after owner relaunch. For R19521 freeze/review combined bridge source and reconcile retained work before any exactly authorized activation; then authenticated GET /api/release-installation must read the real installation and remain explicit that activation is unverified. No bridge/daemon bypass.",
       "history": [
         {
           "at": "2026-08-28T13:35:25.721Z",
@@ -1779,6 +1779,18 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": "Fresh resume canonical installed verifier PASS /tmp/termfleet-release-resume-installed.log and27/27 installer checks /tmp/termfleet-release-resume-tests.log; host doctor0failures2warnings /tmp/termfleet-release-resume-doctor.log. Exact installed native0f3b9ced and unchanged real desktop1506185/aa4517a, keeper2068834/b9e857c read back /tmp/termfleet-release-resume-processes.json. Existing actual installed private loaded render remains /tmp/tfr20561-installed/result.json. Build freeze ended explicitly and0ff received coordination. Real-window adoption needs owner close/reopen dock; no rebuild justified for separate JS-only classifier source. R19521 automatic bridge ingestion of outside installer receipt remains unimplemented, not satisfied by manual tracker note or denied progress publication."
+        },
+        {
+          "at": "2026-10-29T15:09:05.826936+00:00",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "### TF-012 external promotion observation — 2026-10-29 (verifying)\n\nR-19521: added read-only authenticated GET `/api/release-installation`, using the host install root only; request parameters cannot select a path. The existing installer rollback checkpoint, immutable manifest, binary and complete resource inventory are bounded/nofollow-verified; concurrent reads share one observation, completed observations are never cached. Output states content-consistency, checksumPinned:false and activation:unverified: installer output digest is not durably pinned and this is not command attribution or a running-version claim. Startup source identity now includes the verifier. Isolated authenticated server RED404 `/tmp/termfleet-release-observer-red.tap`, then9/9GREEN `/tmp/termfleet-release-observer-green.tap`; unauthenticated401, ignored request root, fresh drift503, no POST mutation and only fake daemon reads. Adjacent9/9 `/tmp/termfleet-observer-adjacent.tap`; syntax/issue/diff pass. Actual installed read-only result `/tmp/termfleet-installed-promotion-readback.json` matches saved installer checkpoint4a7bf0dd062cb49ce2ba2872b19fd444fcfbc613b743e5b5790c42617d2f392a and release7f48dfcbfbed-0f3b9ceda662-72a3a30757a1-27230c3d5fe3. No bridge/daemon/window activation occurred. Live authenticated route acceptance waits for the existing exact bridge activation gate; owner desktop adoption remains separate. Shared build freeze ended after promotion; no deployment authority is inferred."
+        },
+        {
+          "at": "2026-10-29T15:10:30.148471+00:00",
+          "type": "evidence",
+          "kind": "review",
+          "note": "Independent review corrected two overclaims/bounds before save: scope is explicitly release-content-consistency with targetApplication:unverified (the fixture proves an absent launcher cannot be misrepresented as verified), and resource directory scanning now streams opendir instead of materializing an unbounded listing. Final10/10 receipt/auth tests pass; independent re-review reports no remaining blocker. This is release content observation only, not full installer-target application, command attribution or activation proof."
         }
       ]
     },
