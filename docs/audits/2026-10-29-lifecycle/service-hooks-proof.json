@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "ExecStartPre": {
+      "present": false
+    },
+    "ExecStartPost": {
+      "present": false
+    },
+    "ExecStop": {
+      "present": false
+    },
+    "ExecStopPost": {
+      "present": false
+    },
+    "OnFailure": {
+      "present": false
+    }
+  },
+  "Restart": "always",
+  "KillMode": "mixed",
+  "TimeoutStopUSec": "5min 30s",
+  "liveConfigurationChanged": false
+}

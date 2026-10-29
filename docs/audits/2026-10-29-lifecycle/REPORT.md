@@ -257,3 +257,39 @@ readback or exit, never a signal, reload, arbitrary URL or mutating command. A
 direct CLI trial confirmed unknown commands are refused and the old normal
 server returns 404 rather than falsely claiming maintenance identity. The trial
 exited and disposed its context; no session is currently retained by it.
+
+### Prepared quarantine and exact manual gate
+
+`830c814` adds opt-in startup quarantine and read-only existing-session
+validation. Independent source review found the module graph appropriately
+narrow. This investigator ran all eight startup tests successfully, including
+the requested normal-server import trap and three-file packaging failure when
+the flag is absent. The owner's nine focused count also includes one session-idle
+test; its 15 adjacent checks are separately reported, not added to the eight.
+
+Only the three exact committed source files were copied to a new task-owned
+artifact outside shared source. [Manifest](maintenance-artifact.json) records all
+file digests and graph digest `a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c`.
+An independent trial of this actual frozen package with isolated synthetic state
+passed authenticated identity, refusal of dispatch/login/unlock, unchanged
+retained fixture bytes and unchanged artifact bytes. See
+[frozen proof](frozen-maintenance-proof.json). No live config or auth state was
+copied. Source graph identity describes quarantine only, not loaded normal code.
+
+The current effective unit starts `server.mjs` directly; a flag alone cannot
+activate quarantine. Direct service-property inspection confirms the existing
+1024 MB Node heap, Restart=always, KillMode=mixed and 5 min 30 s stop timeout.
+The [sanitized hook check](service-hooks-proof.json) found no ExecStartPre/Post,
+ExecStop/Post or OnFailure hook. A persistent new drop-in and one manual bridge
+restart are specified in the independently reviewed
+[decision preview](maintenance-decision.md), with an exact [override](maintenance-override.conf).
+
+This is a distinct controlled-interruption proposal, not a clean-drain claim:
+the old process may have unobservable accepted work that can be interrupted.
+Bot chats would be unavailable in quarantine until a separately authorized normal
+activation. Existing pause, records, terminal identities and unknown outcomes
+remain protected; no replay, provider trial, screen/daemon control or automatic
+normal fallback is authorized. Status for this live operation is
+**manual_action_required**: explicit acceptance of that stated scope/risk. The
+overall investigation and original requests remain unfinished. The documented
+earlier automatic-review rejection has not been retried or bypassed.

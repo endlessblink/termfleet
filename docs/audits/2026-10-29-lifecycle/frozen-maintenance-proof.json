@@ -1,0 +1,14 @@
+{
+  "observedAt": "2026-10-29T16:35:34.760Z",
+  "kind": "actual-frozen-artifact-isolated-trial",
+  "sourceRevision": "830c81496118de405f763ae436af7788b3f0c775",
+  "sourceSha256": "a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
+  "authenticatedIdentityMatched": true,
+  "normalServerLoaded": false,
+  "dispatchEnabled": false,
+  "recoveryEnabled": false,
+  "retainedFixtureBytesUnchanged": true,
+  "artifactBytesUnchanged": true,
+  "liveConfigurationChanged": false,
+  "scope": "Exact prepared three-file artifact, isolated synthetic config and session; no production restart, provider or daemon."
+}

@@ -4,6 +4,12 @@ Status: **in_progress**. Both preservation evidence and exact permission for the
 previously rejected live maintenance operation remain missing. Permission alone
 would not satisfy the technical gate below.
 
+The original drain-and-reload route below remains ineligible. A later, distinct
+[controlled maintenance interruption](maintenance-decision.md) is now prepared:
+it explicitly acknowledges old unobservable interruption risk and boots a frozen
+inspection-only package. That permission would not certify a clean drain or
+authorize normal activation. See its exact scope before considering a decision.
+
 ## What is ready
 
 The coordination-assignment repair is verified through the installed command.
