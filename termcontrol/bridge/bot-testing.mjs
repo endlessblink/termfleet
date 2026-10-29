@@ -5,22 +5,30 @@ import { testingInstructions } from './testing-instructions.mjs';
 export { testingInstructions } from './testing-instructions.mjs';
 
 export function reportsDelivery(text) {
-  // Negated/future sentences report work still open, rather than a delivered change.
-  return String(text || '').split(/[.!?;\n]/).some((line) => {
-    if (/\b(?:not|isn't|aren't|wasn't|never|will|unverified|pending)\b|(?:עדיין לא|לא מוכן|לא תוקן)/i.test(line)) return false;
-    return /\b(?:ready|fixed|deployed|released|shipped|version\s+\w|fix\s+(?:is|works))\b|(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|גרסה\s+\S)/i.test(line);
+  // Quoted reports are evidence under discussion, not the speaker's handoff.
+  const prose = String(text || '').replace(/```[\s\S]*?```/g, '')
+    .replace(/^\s*>.*$/gm, '')
+    .replace(/"[^"\n]*"|“[^”]*”|«[^»]*»/g, '');
+  return prose.split(/[.!?;\n]/).some((line) => {
+    if (/\b(?:not|isn't|aren't|wasn't|never|will|unverified|pending)\b|(?:^|[^\p{L}\p{N}_])(?:לא|טרם|אתקן|תהיה)(?=$|[^\p{L}\p{N}_])/iu.test(line)) return false;
+    // A bare version label (including Hebrew status headings) asserts no delivery.
+    return /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:is|works))\b|(?:^|[^\p{L}\p{N}_])(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|מוכנה לבדיקה|הותקנה|הותקן|נמסרה|נמסר|הושקה|הושק)(?=$|[^\p{L}\p{N}_])/iu.test(line);
   });
+}
+
+function reportingCorrection(problem) {
+  return `${problem} This is an internal reporting check: correct the handoff or continue the work; do not send Noam a status reply about this reminder.`;
 }
 
 /** A browser receipt proves the bot opened it; the GET check rejects broken pages now. */
 export function testingHandoffProblem(text, { botId, since = Date.now() - 30 * 60_000, markedReady = false, hasReceipt = hasBrowserReceipt, checkLink = linkProblem, receiptDir } = {}) {
   if (!botId || (!markedReady && !reportsDelivery(text))) return null;
   const instruction = testingInstructions(text);
-  if (!instruction?.link) return 'Before reporting a fix, version or ready item, include one plain line: Try: <specific action> <working https://link>. Open that link yourself with the browser first.';
-  if (instruction.tryText.length < 8 || instruction.tryText.split(/\s+/).length < 2) return 'The Try: line needs a specific action Noam can perform, beside the link.';
-  if (!hasReceipt({ botId, url: instruction.link, since }, receiptDir ? { dir: receiptDir } : {})) return 'Open the Try: link yourself with the browser in this turn before reporting it ready; no successful browser receipt exists for this bot and link.';
+  if (!instruction?.link) return reportingCorrection('Before reporting a fix, version or ready item, include one plain line: Try: <specific action> <working https://link>. Open that link yourself with the browser first.');
+  if (instruction.tryText.length < 8 || instruction.tryText.split(/\s+/).length < 2) return reportingCorrection('The Try: line needs a specific action Noam can perform, beside the link.');
+  if (!hasReceipt({ botId, url: instruction.link, since }, receiptDir ? { dir: receiptDir } : {})) return reportingCorrection('Open the Try: link yourself with the browser in this turn before reporting it ready; no successful browser receipt exists for this bot and link.');
   const bad = checkLink(instruction.link);
-  return bad ? `The Try: link must work: ${bad}` : null;
+  return bad ? reportingCorrection(`The Try: link must work: ${bad}`) : null;
 }
 
 /** The requirements ledger remains the sole authority, including legacy incomplete handoffs. */

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { testingHandoffProblem, tryNowItems } from '../bridge/bot-testing.mjs';
+import { reportsDelivery, testingHandoffProblem, tryNowItems } from '../bridge/bot-testing.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,37 @@ test('reported fixes and versions need a specific testing line and link', () => 
   assert.equal(testingHandoffProblem('It is not ready; the build failed.', ok), null);
   assert.equal(testingHandoffProblem('I am investigating the sound issue.', ok), null);
 });
+test('status discussion, quoted complaints and unfinished Hebrew are not delivery claims', () => {
+  for (const text of [
+    'הגרסה המותקנת נשארת קפואה. שילוב השאלות בשרת עדיין ממתין להפעלה.',
+    'הגרסה המותקנת תכיל את הבנייה הנכונה ותזוהה במדויק.',
+    'גרסה מותקנת: בדיקת הסטטוס עדיין בביצוע.',
+    'Version A2r7: status investigation in progress.',
+    'המשתמש כתב: "תוקן הסאונד" אבל הבדיקה עדיין בביצוע.',
+    'The complaint says “The fix is ready.” I am investigating.',
+    '> The fix is ready.\nI am investigating the quoted claim.',
+    'התיקון לא תוקן. הגרסה טרם הותקנה.',
+    'זה יתוקן מחר.',
+    'אתקן את הבחירה ואדווח כשהיא תהיה מוכנה לבדיקה.',
+  ]) {
+    assert.equal(reportsDelivery(text), false, text);
+    assert.equal(testingHandoffProblem(text, ok), null, text);
+  }
+  for (const text of ['הגרסה החדשה הותקנה.', 'הגרסה מוכנה לבדיקה.',
+    'תיקנתי את הבחירה.', 'תיקנתי את המלאי.', 'The complaint says “not fixed.” Keyboard selection is fixed.',
+    'The fix is ready.\n> This quote is not a claim.',
+    'The fix is deployed and I am investigating another issue.',
+    'תיקנתי את הסאונד והשיפור הבא בבדיקה.']) {
+    assert.equal(reportsDelivery(text), true, text);
+    assert.match(testingHandoffProblem(text, ok), /Try:/);
+  }
+});
+
+test('internal reporting checks request correction, not an unsolicited owner status reply', () => {
+  assert.match(testingHandoffProblem('The fix is ready.', ok), /internal reporting check/i);
+  assert.match(testingHandoffProblem('The fix is ready.', ok), /do not.*status reply/i);
+});
+
 test('a receipt from this bot and turn plus a working response are required', () => {
   const text = 'Version A2r7 is ready.\nTry: Choose two fighters https://example.org/game';
   assert.match(testingHandoffProblem(text, { ...ok, hasReceipt: () => false }), /browser/);
@@ -43,7 +74,9 @@ test('real Stop blocks repeat attempts, a stale receipt and HTTP errors; valid b
   t.after(() => srv.stop());
   const botId = 'abc123abc123', since = Date.now();
   const env = { TERMFLEET_BOT_ID: botId, TERMFLEET_REQ_DIR: dir, TERMFLEET_BROWSER_RECEIPTS_DIR: dir, TERMFLEET_BOT_TURN_STARTED_AT: String(since), TERMFLEET_REQUIREMENTS: 'off' };
-  const run = (text) => hook({ hook_event_name: 'Stop', stop_hook_active: true, last_assistant_message: text }, { env, readLines: () => [] });
+  const run = (text) => hook({ hook_event_name: 'Stop', stop_hook_active: false, last_assistant_message: text }, { env, readLines: () => [] });
+  assert.equal(run('הגרסה המותקנת נשארת קפואה. שילוב השאלות בשרת עדיין ממתין להפעלה.'), null);
+  assert.equal(run('The complaint says “The fix is ready.” I am investigating.'), null);
   for (let i = 0; i < 6; i++) assert.equal(run('The fix is ready.').decision, 'block');
   const url = srv.url('/ok'), text = `The fix is ready.\nTry: Pick two fighters ${url}`;
   recordBrowserReceipt({ botId, url, at: since - 1000 }, { dir });
@@ -104,4 +137,25 @@ test('publication repairs an unchecked report and publishes a browser-checked te
   for (let i = 0; i < 400 && bots.running.has(id); i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(calls, 2);
   assert.equal(bots.messages(id).filter((m) => m.role === 'bot' && m.text === reply).length, 1);
+});
+
+// Real publication path: a status update must not create a repair turn or owner noise.
+test('Hebrew release status publishes once without a testing-repair continuation', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-status-publication-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const [folder, file] of [['.claude', '.credentials.json'], ['.codex', 'auth.json']]) {
+    fs.mkdirSync(path.join(dir, folder)); fs.writeFileSync(path.join(dir, folder, file), '{}');
+  }
+  const socket = path.join(dir, 'daemon.sock'); fs.writeFileSync(socket, '');
+  let calls = 0;
+  const text = 'הגרסה המותקנת נשארת קפואה. שילוב השאלות בשרת עדיין ממתין להפעלה.';
+  const bots = new Bots({ dir: path.join(dir, 'bots'), checks: { home: dir, socket }, run: async () => {
+    calls++; return { text };
+  } });
+  const { bot } = bots.create({ name: 'Status publication fixture', cwd: dir });
+  bots.send(bot.id, 'Report current status');
+  for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(calls, 1);
+  assert.equal(bots.messages(bot.id).filter((m) => m.role === 'bot' && m.text === text).length, 1);
+  assert.equal(bots.messages(bot.id).some((m) => /Testing handoff blocked|testing report is held/.test(m.text)), false);
 });
