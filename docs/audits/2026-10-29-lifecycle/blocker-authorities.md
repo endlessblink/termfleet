@@ -64,8 +64,9 @@ proposed contract, not an implemented authority or a runtime acceptance result.
 
 Production activation remains a distinct gate: the documented automatic-review
 rejection concerned live SIGUSR2/drain plus restarting `termcontrol.service`.
-The existing owner approval card must be reconciled by that owner; this map does
-not retry or bypass it. No desktop window or daemon transition is authorized here.
+The later bounded lookup found no pending approval card, so the earlier claim
+that a card existed is withdrawn. This map does not retry or bypass the rejected
+operation. No desktop window or daemon transition is authorized here.
 
 ## Bounded diagnostic implementation
 

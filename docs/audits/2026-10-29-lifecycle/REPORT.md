@@ -140,3 +140,27 @@ activation cards, correcting the earlier unverified assertion that a card was
 already waiting. The previous automatic-review rejection remains documented;
 no verified card identifier or current activation grant is available. A concrete
 read-only restart preflight was requested before presenting any new operation.
+
+### Further bounded readbacks
+
+The current ledger was also projected through the installed-target hook function
+using synthetic request numbering and an exact already-captured message key.
+No private transcript was read and the ledger bytes were unchanged. Three
+answered requests count done; only the original investigation and its continuation
+remain visible. See [current reminder proof](current-reminder-proof.json).
+The initial extra prediction that both unfinished requests would be labelled
+partial was wrong: the existing aggregate rule retains open when all parts are
+unfinished. That naming rule was preserved, not changed to make the trial pass.
+
+The investigator could directly read `/proc/85549/status` and verify SIGUSR2 is
+registered; the other worker's earlier unavailable result was specific to its
+inspection environment. A bounded 40-commit source comparison matched the
+worker-reported loaded digest at `d541d905` and `c54089b8`, across 28 source files.
+The integration owner independently reproduced both matches. The matching source
+contains the pause-and-drain handler, which calls `bots.closeDown({maxMs:0})` to
+stop new replies and save queues. No signal has been sent; handler identity does
+not substitute for an actual drain acknowledgement or full quiescence proof.
+See [handler baseline](loaded-handler-baseline.json) and the
+[concrete maintenance plan](activation-plan.md). Two durable queue entries and
+unknown old effects must remain distinct from completion. No existing approval
+card or grant was verified; the prior rejected operation has not been retried.

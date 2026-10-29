@@ -1,0 +1,15 @@
+{
+  "kind": "bounded-loaded-source-baseline",
+  "targetDigestFromWorkerReadback": "1afdda7c5b9463943e7c975b70082a510d9eb45a703b22f9a8b9fbc380e4a12c",
+  "candidateCommitsExamined": 40,
+  "candidateDigestsComputed": 40,
+  "matches": [
+    "d541d90524ae0e0871adbc8d8af5a297a2831217",
+    "c54089b84aac24a4414ed3fc6396b8b6d54e902a"
+  ],
+  "pid": 85549,
+  "sigusr2CaughtDirectly": true,
+  "signalPerformed": false,
+  "drainAcknowledged": false,
+  "limits": "The loaded digest is supplied by worker readback. Signal registration does not prove handler semantics. No match leaves loaded handler source unproven."
+}

@@ -1,0 +1,14 @@
+{
+  "observedAt": "2026-10-29T16:00:54.791Z",
+  "kind": "actual-ledger-projection-with-synthetic-request-numbering",
+  "ledgerSha256": "ec31792d387babd5e21154f2e3fccff42a705343f74decc71d46e0614c3a701c",
+  "runtimeLedgerUnchanged": true,
+  "privateTranscriptsRead": false,
+  "summary": "Noam's requests, his words (3/5 done, 1 partial, 1 open):",
+  "initialExtraPrediction": "Expected both unfinished requests to say partial; existing all-unfinished aggregation deliberately retains open, unchanged by this repair.",
+  "visibleOpenRequestNumbers": [
+    1,
+    5
+  ],
+  "scope": "Actual ledger dispositions and installed target hook function, synthetic numbering without legacy marks. A genuine next-prompt observation remains separate."
+}
