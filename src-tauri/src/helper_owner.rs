@@ -362,4 +362,30 @@ mod tests {
         assert_eq!(unsafe { libc::mkfifo(cpath.as_ptr(), 0o600) }, 0);
         assert_eq!(f.sources.capture_at(&f.reference, || 1000).unwrap_err(), "admission_receipt");
     }
+
+    #[test]
+    fn owner_startup_configures_only_trusted_explicit_roots_without_enabling_close() {
+        let f = Fixture::new();
+        let config_path = f.root.join("config.json");
+        let raw = serde_json::json!({"helperOwnerSource":{"version":1,"kind":"termcontrol",
+            "callerReceiptsDir":f.sources.issuer,"botRecordsDir":f.sources.bots}}).to_string();
+        std::fs::write(&config_path, &raw).unwrap();
+        std::fs::set_permissions(&config_path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let config = crate::user_config::load_test_daemon_owner_config(&config_path);
+        // Exercise the exact private startup conversion with a nonpersistent
+        // manager; never initialize/prune the operator's real session directory.
+        let manager = super::super::PtyManager::from_host_config(super::super::PtyManager::new(), &config);
+        let sources = manager.owner_sources.as_ref().unwrap();
+        assert_eq!(sources.issuer, f.sources.issuer); assert_eq!(sources.bots, f.sources.bots);
+        assert!(manager.ptys.lock().unwrap().sessions.is_empty());
+        assert_eq!(manager.conditional_close_session(1, "fixture", &manager.admission_authority_id, "run", "0", "opaque").unwrap_err(), "admission_disabled");
+        let direct: crate::user_config::UserConfig = serde_json::from_str(&raw).unwrap();
+        let unconfigured = super::super::PtyManager::from_host_config(super::super::PtyManager::new(), &direct);
+        assert!(unconfigured.owner_sources.is_none(), "direct serde cannot certify source");
+        std::fs::set_permissions(&config_path, std::fs::Permissions::from_mode(0o666)).unwrap();
+        let invalid = crate::user_config::load_test_daemon_owner_config(&config_path);
+        let unconfigured = super::super::PtyManager::from_host_config(super::super::PtyManager::new(), &invalid);
+        assert!(unconfigured.owner_sources.is_none());
+        assert!(super::super::PtyManager::new().owner_sources.is_none());
+    }
 }

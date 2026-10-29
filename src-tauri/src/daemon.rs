@@ -686,7 +686,8 @@ pub fn run_daemon_forever() -> Result<(), String> {
     // The daemon is the persistent PTY owner, so it checkpoints session
     // scrollback to disk. If it is restarted (reboot, OOM, dev relaunch) it
     // rebuilds each session's content from those checkpoints on reattach.
-    let pty_manager = Arc::new(PtyManager::persistent());
+    let host_config = crate::user_config::load_daemon_owner_config();
+    let pty_manager = Arc::new(PtyManager::persistent_with_config(&host_config));
     // Registration runs in the actual persistent daemon process, never the UI.
     // An absent existing private authority keeps protected operations denied;
     // ordinary sessions continue. No UID/cookie/JSON/env grants this authority.

@@ -1014,6 +1014,20 @@ impl PtyManager {
         }
     }
 
+    /// Private daemon startup path. Only the selected, trusted host config may
+    /// supply source roots; ordinary constructors remain unconfigured.
+    pub(crate) fn persistent_with_config(config: &crate::user_config::UserConfig) -> Self {
+        Self::from_host_config(Self::persistent(), config)
+    }
+
+    fn from_host_config(mut manager: Self, config: &crate::user_config::UserConfig) -> Self {
+        manager.owner_sources = crate::user_config::helper_owner_source(config).map(|source| helper_owner::OwnerSources {
+            issuer: source.caller_receipts_dir().to_path_buf(),
+            bots: source.bot_records_dir().to_path_buf(),
+        });
+        manager
+    }
+
     #[cfg(test)]
     fn with_persistence_dir(dir: PathBuf) -> Self {
         let _ = fs::create_dir_all(&dir);
