@@ -17231,6 +17231,94 @@
           "note": "Narrow line-boundary extraction and installed declaration persistence independently proved. Broader TF-029 live status/TF-032 coverage and the three original complaint items remain open; no UI/checkmark/organic tool-event claim."
         }
       ]
+    },
+    {
+      "id": "TF-158",
+      "title": "Finished helpers lack verified automatic closure",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [
+        "TF-158"
+      ],
+      "symptom": "Finished helper remains open; idle age alone cannot establish safe completion",
+      "rootCause": "Screenshot helper has active follow records from its creator bot; cleanup always keeps followed terminals. Existing automatic path additionally uses idle age without saved completion/assignment authority. Historical eligibility of this other-bot pane is unproved.",
+      "guard": "termcontrol/test/idle-cleanup.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T10:36:53.746Z",
+          "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Freeze separate refusal foundation; keep all automatic close disabled. c09 reviews narrower explicit-parent completion lane versus single-daemon admission reservations described in TF-158 MASTER_PLAN. No admission writer changes authorized. Full queued-work and input acceptance fence, coordinated activation authority, disposable owned-helper closure and preserved history remain unverified.",
+      "history": [
+        {
+          "at": "2026-10-29T09:56:13.852Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-29T09:56:42.101Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Verified existing cleanup path; isolate completion eligibility from UI status"
+        },
+        {
+          "at": "2026-10-29T09:56:42.133Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Idle alone currently enters auto cleanup; no saved-result or unresolved-assignment gate"
+        },
+        {
+          "at": "2026-10-29T09:58:32.385Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Two new regression tests fail before change: missing completion authority and no immediate verified completion offer"
+        },
+        {
+          "at": "2026-10-29T09:58:32.414Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Exact saved completion token with fail-closed questions, assignment and worktree predicates"
+        },
+        {
+          "at": "2026-10-29T10:00:47.717Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "20 focused tests pass; live activation and close race proof remain open"
+        },
+        {
+          "at": "2026-10-29T10:06:24.300Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "51 of 51 focused lifecycle, completion delivery and pause tests pass; installed closure still unverified"
+        },
+        {
+          "at": "2026-10-29T10:22:51.681Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "64 of 64 combined lifecycle completion pause and close request tests pass. Automatic requests refuse before store close or raw daemon fallback. Manual close controls pass. Frontend build passes. Source only; automatic closure and installed runtime remain unverified."
+        },
+        {
+          "at": "2026-10-29T10:36:23.767Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Parent JS integration foundation: scripts/lib/session-admission.mjs injectable store-free snapshot/reserve/settle client, no production imports, default transport, delivery, retry, fallback or close. RED missing module then6/6 fake-transport tests PASS /tmp/termfleet-admission-client-green.tap: exact decimal u64, binding, historical settled replay, fresh snapshot, malformed/old daemon/errors. Independent parent foundation subset43/43 /tmp/termfleet-helper-close-foundation-parent.tap; worker combined64 separate. Automatic closure remains disabled, owner/admission integration and loaded acceptance absent. Parent Rust independent review found global-lock paste parser regression; worker notified before freeze."
+        },
+        {
+          "at": "2026-10-29T10:36:53.746Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+        }
+      ]
     }
   ]
 }
