@@ -327,6 +327,20 @@ export function statusFromItems(ask, parts) {
   return open < parts.length ? 'partial' : ask.status;
 }
 
+function reconcileHookAsks(asks, payload, env, readLines) {
+  if (!ledgerOn(env, readLines) || String(sourceOf(payload, env) || '').startsWith('bot:')) return;
+  try {
+    const source = sourceOf(payload, env);
+    const byAsk = new Map();
+    for (const it of loadLedger({ dir: reqDir(env) }).items.values()) if (it.source === source && it.askN) byAsk.set(it.askN, [...(byAsk.get(it.askN) || []), it]);
+    for (const a of asks) if (byAsk.has(a.n)) {
+      const parts = byAsk.get(a.n);
+      a.itemIds = parts.map(it => it.id);
+      a.status = statusFromItems(a, parts);
+    }
+  } catch { /* the requests still show */ }
+}
+
 /**
  * What a list shows for a request: his own words first. A job post or a log he pasted sits
  * above his one line ("jobs like this should not pass the filter"), and the list showed the
@@ -438,23 +452,13 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
     const inBotChat = String(sourceOf(payload, env) || '').startsWith('bot:');
     const items = ledgerOn(env, readLines) && (newest || inBotChat) ? captureItems(payload, prompt, newest?.n ?? null, env) : '';
     // Each request line names the item ids it was split into.
-    if (ledgerOn(env, readLines) && !inBotChat) {
-      try {
-        const source = sourceOf(payload, env);
-        const byAsk = new Map();
-        for (const it of loadLedger({ dir: reqDir(env) }).items.values()) if (it.source === source && it.askN) byAsk.set(it.askN, [...(byAsk.get(it.askN) || []), it]);
-        for (const a of asks) if (byAsk.has(a.n)) {
-          const parts = byAsk.get(a.n);
-          a.itemIds = parts.map(it => it.id);
-          a.status = statusFromItems(a, parts);
-        }
-      } catch { /* the requests still show */ }
-    }
+    reconcileHookAsks(asks, payload, env, readLines);
     // Only when he wrote something new, and short: the list on every prompt was most of what the
     // workers read (his words were under 2% of it, 2026-10-26; Noam chose lighter tracking).
     const text = [newest ? ledgerText(asks, { newest, limit: 5 }) : '', items].filter(Boolean).join('\n\n');
     return text ? { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } } : null;
   }
+  reconcileHookAsks(asks, payload, env, readLines);
   if (/^SessionStart$/i.test(event) || event === 'session_start') {
     // After a compaction or a resume, the summary may have lost his words.
     const source = payload.source || '';

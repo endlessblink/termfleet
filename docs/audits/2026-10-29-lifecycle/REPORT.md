@@ -164,3 +164,46 @@ See [handler baseline](loaded-handler-baseline.json) and the
 [concrete maintenance plan](activation-plan.md). Two durable queue entries and
 unknown old effects must remain distinct from completion. No existing approval
 card or grant was verified; the prior rejected operation has not been retried.
+
+### Restart admission candidate, before repair trials
+
+Independent source inspection found that `shutdownGracefully` sets `stopping`
+before waiting for bot replies, but the HTTP callback only adds `Connection:
+close` and still invokes the handler. Therefore new mutations can be admitted
+while shutdown waits. Existing `restart-safe-replies` fixtures deliberately
+expect a new bot message to be queued during this interval; this is an existing
+availability behavior, not evidence that every accepted operation is protected.
+
+The coordinated candidate, owned by the server integration owner, refuses new
+HTTP work before invoking its handler once shutdown starts. Falsifiable
+prediction: fresh and reused connections cannot mutate, enqueue or launch work
+after the fence; previously accepted work and saved queues remain accounted.
+Refusal must be explicit and retryable, not a false successful delivery. Source
+inspection shows the phone keeps non-successful sends visible with resend/edit
+controls, but this outbox is memory-only; it cannot prove text survives a page
+reload. That compatibility boundary needs a focused synthetic UI check.
+
+This candidate does not upgrade the old running process, prove legacy effects
+settled, eliminate the existing shutdown timeout, authorize replay or establish
+safe activation. No production restart is justified by a future green admission
+test alone. The integration owner independently confirmed that the old drain
+acknowledgement cannot certify HTTP admission, HTTP settlement or old outcomes.
+
+### Reminder follow-up across finishing and compaction
+
+The first TF-160 repair covered new-prompt reminders only. Further direct tracing
+found the same stale aggregate in Stop and SessionStart; two regressions failed
+before extending the repair. The cleanup plan was limited to extracting the
+existing exact-source/ask-number projection and reusing it for these hook events,
+with no parser or enforcement-rule changes. Eleven focused and 55 related checks
+now pass. Promise-of-future-work, genuinely open and mixed work, once-only
+enforcement, bot/cross-source isolation and unconfirmed-visual guards remain
+covered. Independent review found no blocker; its three suggested isolation
+regressions were added and passed.
+
+The installed command itself passed a separate file-backed synthetic Stop and
+compaction trial at 16:15:56 UTC: answered work does not falsely block; compaction
+counts it done; an unfinished request and a promise to continue still block; all
+ledger bytes are unchanged. See [installed finish-hook proof](installed-finish-hook-proof.json).
+This needs no server restart. The next genuine conversation hook remains a
+separate observation, not claimed from this isolated acceptance trial.

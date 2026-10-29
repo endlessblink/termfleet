@@ -17524,13 +17524,13 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-29T15:56:56.386Z",
-          "note": "UserPromptSubmit attached item IDs without deriving aggregate state; legacy numeric marks depend on transcript command visibility. Reused existing statusFromItems in exact source+askN grouping; visual and Stop protections retained. New tests/installed proof are content-free synthetic artifacts."
+          "at": "2026-10-29T16:15:23.240Z",
+          "note": "Follow-up RED baseline: Stop still falsely names an answered request open and SessionStart compaction counts0/1done. Plan: extract the existing exact-source aggregate pass and reuse it for these events; leave promise, needless-wait, itemsGate and once-only enforcement unchanged. Two regressions fail and six protections pass before edit."
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-29T15:56:57.092Z",
-          "note": "Three RED regressions then4GREEN;48 related checks pass; independent reviewer clear. Installed realpath-targeted hook trial at15:55:26UTC passes with isolated ledger and cache; docs/audits/2026-10-29-lifecycle/installed-hook-proof.json. No real request marked complete by the test."
+          "at": "2026-10-29T16:17:23.632Z",
+          "note": "Independent source review clear; added its three recommended Stop bot/cross-source/mixed-item safety regressions. Final11 focused and55 related checks pass. No guard bypass, ledger writes or closure events added; natural conversation hook still separate."
         }
       ],
       "owner": "termfleet",
@@ -17587,6 +17587,24 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Three RED regressions then4GREEN;48 related checks pass; independent reviewer clear. Installed realpath-targeted hook trial at15:55:26UTC passes with isolated ledger and cache; docs/audits/2026-10-29-lifecycle/installed-hook-proof.json. No real request marked complete by the test."
+        },
+        {
+          "at": "2026-10-29T16:15:23.241Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Follow-up RED baseline: Stop still falsely names an answered request open and SessionStart compaction counts0/1done. Plan: extract the existing exact-source aggregate pass and reuse it for these events; leave promise, needless-wait, itemsGate and once-only enforcement unchanged. Two regressions fail and six protections pass before edit."
+        },
+        {
+          "at": "2026-10-29T16:16:25.737Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Follow-up: two RED Stop/compaction regressions then8GREEN;52 asks/ledger/lock checks pass. Installed CLI synthetic trial16:15:56UTC proves answered Stop does not falsely block, compaction counts1/1done, genuine open and promised-work guards still block, all ledger bytes unchanged. Proof docs/audits/2026-10-29-lifecycle/installed-finish-hook-proof.json. Original conversation next-hook readback remains open."
+        },
+        {
+          "at": "2026-10-29T16:17:23.632Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Independent source review clear; added its three recommended Stop bot/cross-source/mixed-item safety regressions. Final11 focused and55 related checks pass. No guard bypass, ledger writes or closure events added; natural conversation hook still separate."
         }
       ]
     }
