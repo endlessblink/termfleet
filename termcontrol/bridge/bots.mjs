@@ -6,6 +6,7 @@ import { claimsReady, extractConditions, unmetConditions } from './conditions.mj
 import fs from 'node:fs';
 import { helperEventId, helperEventIds } from './helper-completions.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
+import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -741,7 +742,8 @@ export class Bots {
     const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
       continuations: Object.entries(bot.helperEvents || {}).filter(([, event]) => event.continuation && event.continuation.state !== 'resolved')
         .map(([eventId, event]) => ({ eventId, pane: event.identity.paneId, sessionId: event.identity.sessionId,
-          state: event.continuation.state, attempts: event.continuation.attempts, exhausted: event.continuation.exhausted === true })),
+          state: event.continuation.state, attempts: event.continuation.attempts, exhausted: event.continuation.exhausted === true,
+          authorityDiagnostic: continuationAuthorityDiagnostic({decision:{state:event.continuation.state,observedAt:event.continuation.observedAt},now:this.now()}) })),
       sources: Object.values(bot.helperEnrollments || {}).filter((e) => e.unresolved).map((e) => e.unresolved) };
     const openTasks = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter((item) =>
       item.source === `bot:${id}` && !item.locked && !['done', 'ready', 'answered', 'context', 'dropped'].includes(item.status)).length;

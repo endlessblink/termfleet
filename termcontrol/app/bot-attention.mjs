@@ -7,6 +7,20 @@ const status = (label, words, details) => ({
   kind: 'status', label, text: words, action: ['View details', 'הצגת פרטים'], target: null, details,
 });
 
+export function botDiagnostics(bot) {
+  const sources = list(bot?.helperDelivery?.sources).filter(value => text(value));
+  const unresolved = bot?.helperDelivery?.unresolved;
+  const helperFailure = sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0);
+  const authority = list(bot?.helperDelivery?.continuations).some(item => item?.authorityDiagnostic?.code === 'authority-unverified');
+  if (!helperFailure && !authority) return null;
+  const explanation = ['Automatic continuation is unavailable because current permission and blocking conditions have not been verified.', 'המשך אוטומטי אינו זמין כי ההרשאה והחסימות הנוכחיות לא אומתו.'];
+  return { ...status(
+    helperFailure ? ['Update not verified', 'העדכון לא אומת'] : ['Continuation authority unverified', 'סמכות ההמשך לא אומתה'],
+    helperFailure ? ['A helper update could not be checked. No question for you is attached.', 'לא ניתן לבדוק עדכון מסוכן עזר. לא מצורפת שאלה עבורכם.'] : explanation,
+    [...(helperFailure ? sources.length ? sources : ['The helper update has not been verified.'] : []), ...(authority ? [explanation[0]] : [])],
+  ), diagnosticOnly: true };
+}
+
 export function botAttention(bot, { questions = null, messages = [], full = false } = {}) {
   if (!bot || typeof bot !== 'object' || Array.isArray(bot)) return null;
   const question = list(questions === null ? bot.pendingQuestions : questions).find(q => q && text(q.id) && ['bot', 'terminal'].includes(q.kind) && text(q.text));
@@ -30,13 +44,8 @@ export function botAttention(bot, { questions = null, messages = [], full = fals
     };
   }
 
-  const sources = list(bot.helperDelivery?.sources).filter(value => text(value));
-  const unresolved = bot.helperDelivery?.unresolved;
-  if (sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0)) return { ...status(
-    ['Update not verified', 'העדכון לא אומת'],
-    ['A helper update could not be checked. No question for you is attached.', 'לא ניתן לבדוק עדכון מסוכן עזר. לא מצורפת שאלה עבורכם.'],
-    sources.length ? [...sources] : ['The helper update has not been verified.'],
-  ), diagnosticOnly: true };
+  const diagnostic = botDiagnostics(bot);
+  if (diagnostic) return diagnostic;
 
   if (typeof bot.helpersAsking === 'number' && bot.helpersAsking > 0) return status(
     ['Question unavailable', 'השאלה אינה זמינה'],

@@ -1472,7 +1472,7 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 <script type="module">
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
-import { botAttention } from '/app/bot-attention.mjs';
+import { botAttention, botDiagnostics } from '/app/bot-attention.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs';
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
@@ -3829,8 +3829,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   help.onclick=event=>{if(event.target.closest('[data-help-dismiss]')){try{dismissAttention(localStorage,id,currentStatusKey);help.hidden=true;}catch(e){note(ui('Could not save this preference. ','לא ניתן לשמור את ההעדפה. ')+e.message,true);}return;}if(event.target.closest('[data-help-open]'))openAttention();};
   const showAttention=(bot,messages)=>{
     const projected=botAttention(bot,{questions:unansweredChatQuestions(messages),messages,full:true});
-    currentDiagnostic=botAttention({...bot,state:'working',blocked:null},{full:true});
-    if(!currentDiagnostic?.diagnosticOnly)currentDiagnostic=null;
+    currentDiagnostic=botDiagnostics(bot);
     currentAttention=projected?.diagnosticOnly?null:projected;
     currentStatusKey=attentionStatusKey(bot,currentAttention);
     // A question or incomplete refresh must not erase a dismissed technical update.
@@ -4060,7 +4059,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       chatStatus.querySelector('.bot-notify').onclick=()=>flip('notify');
       chatStatus.querySelector('.bot-limit').onclick=async()=>{const steps=[2,3,5,8],now=Number(current.maxTerminals) || 3,next=steps.find(n=>n>now) || steps[0];try{const r=await fetch('/api/bot/update',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,maxTerminals:next}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error((await r.json()).error);}catch(e){note(e.message || ui('That did not save.','השמירה נכשלה.'));}};
       chatStatus.querySelector('.bot-hide').onclick=()=>flip('hidden');
-      chatStatus.querySelector('.bot-diagnostics').onclick=()=>{if(!currentDiagnostic)return;const dialog=document.createElement('dialog');dialog.className='room-dialog';dialog.innerHTML=`<h2>${esc(ui('Diagnostics','אבחון'))}</h2><p>${esc(ui(...currentDiagnostic.label))}</p>${currentDiagnostic.details.map(detail=>`<p dir="auto" style="overflow-wrap:anywhere">${esc(detail)}</p>`).join('')}<form method="dialog"><button>${ui('Close','סגירה')}</button></form>`;dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();};
+      chatStatus.querySelector('.bot-diagnostics').onclick=()=>{if(!currentDiagnostic)return;const dialog=document.createElement('dialog');dialog.className='room-dialog';dialog.innerHTML=`<h2>${esc(ui('Diagnostics','אבחון'))}</h2><p class="room-hint">${esc(ui(...currentDiagnostic.label))}</p>${currentDiagnostic.details.map(detail=>`<p class="room-hint" dir="auto" style="overflow-wrap:anywhere">${esc(detail)}</p>`).join('')}<form method="dialog" class="room-actions"><button class="room-cancel">${ui('Close','סגירה')}</button></form>`;dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();};
       chatStatus.querySelector('.bot-memory').onclick=()=>botMemoryDialog(id,current.name);
       chatStatus.querySelector('.bot-browser').onclick=()=>browserDialog();
       const del=chatStatus.querySelector('.bot-delete');

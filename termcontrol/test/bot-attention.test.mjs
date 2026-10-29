@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { botAttention } from '../app/bot-attention.mjs';
+import * as attention from '../app/bot-attention.mjs';
+
+test('continuation authority is available only as an explicit diagnostic and never replaces a question',()=>{
+  const bot={state:'idle',helperDelivery:{continuations:[{authorityDiagnostic:{code:'authority-unverified',summary:'PRIVATE_FIXTURE'}}]}};
+  assert.equal(typeof attention.botDiagnostics,'function');
+  const diagnostic=attention.botDiagnostics(bot);assert.equal(diagnostic.diagnosticOnly,true);assert.match(diagnostic.details.join(' '),/not been verified/);assert.ok(!JSON.stringify(diagnostic).includes('PRIVATE_FIXTURE'));
+  assert.equal(botAttention(bot).diagnosticOnly,true);
+  const question={id:'real-question',kind:'bot',text:'Choose the actual scope?'};
+  assert.equal(botAttention({...bot,pendingQuestions:[question]}).kind,'question');
+  assert.equal(attention.botDiagnostics({...bot,pendingQuestions:[question]}).diagnosticOnly,true);
+});
 
 test('real reconciled question shows exact text and original target',()=>{
   const result=botAttention({state:'idle'},{questions:[{id:'q-original',kind:'bot',text:'Which version do you want?'}]});
