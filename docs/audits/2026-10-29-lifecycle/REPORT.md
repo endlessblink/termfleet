@@ -233,3 +233,20 @@ occurred. The scoped ledger now reports 138 partial and zero assigned, compared
 with the initial 129 partial plus nine assigned; the unfinished total remains
 138. The supplied 142 snapshot still lacks the timestamp/filter needed for a
 like-for-like reconciliation.
+
+### Independent authenticated runtime metadata, 16:25 UTC
+
+The earlier direct unauthenticated request returned 401 as expected. Inspection
+then identified the documented loopback `/embed` product sign-in route. A fresh
+Playwright API-only in-memory context used that existing route without forged
+headers, page loading, auth-file access or cookie-value inspection. This is
+local product sign-in, not an existing human session. An exact nonmatching
+request filter returned zero action events, excluding action/transcript content.
+
+The authenticated metadata directly confirms PID 85549, loaded at
+2026-10-28T18:27:51.144Z, source fingerprint `1afdda7c5b9463943e7c975b70082a510d9eb45a703b22f9a8b9fbc380e4a12c`,
+automatic pause true and no drain acknowledgement. See
+[live metadata proof](live-runtime-metadata-proof.json). This independently closes
+the loaded-bridge metadata gap and corroborates the earlier bounded source
+match. The context was disposed. No signal, replay or runtime change was made;
+authenticated rendering and original-request product completion remain unproved.

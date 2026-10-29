@@ -1,0 +1,17 @@
+{
+  "observedAt": "2026-10-29T16:25:11.147Z",
+  "kind": "authenticated-live-runtime-metadata",
+  "authProvenance": "Existing loopback /embed route, no forged headers, API-only headless memory session; not a human sign-in.",
+  "credentialFilesRead": false,
+  "cookieValuesReadOrPrinted": false,
+  "privateTranscriptsRead": false,
+  "runtime": {
+    "pid": 85549,
+    "loaded_at": "2026-10-28T18:27:51.144Z",
+    "source_sha256": "1afdda7c5b9463943e7c975b70082a510d9eb45a703b22f9a8b9fbc380e4a12c",
+    "paused": true,
+    "protocol": "registered-automatic-drain-v1",
+    "maintenance": null
+  },
+  "scope": "Loaded server identity and maintenance metadata only; no signal, reload, work admission or product-completion inference."
+}
