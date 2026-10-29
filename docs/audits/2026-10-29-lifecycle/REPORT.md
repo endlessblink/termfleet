@@ -111,3 +111,32 @@ that installed release; the old 62-minute build warning remains absent. No signa
 restart, pause release, replay, visible screen control or provider acceptance trial
 was performed. Runtime activation and authenticated original-request acceptance
 remain open, separately from the unsupported blocker authority itself.
+
+### Confirmed reminder defect, TF-160
+
+During this conversation, the injected summary kept reporting answered requests
+as open. Direct source tracing found that numeric legacy marks only validate
+their wording: the transcript command itself is their record. Shell commands
+nested inside a tool-orchestration program are not parsed as those legacy marks.
+More narrowly, the submit hook already loaded exact source/ask-number ledger
+items to display their IDs but omitted the existing status aggregation rule.
+Thus even durable per-item answers were not reflected in its aggregate count.
+
+Three synthetic regressions failed before the fix; the cross-conversation
+isolation baseline passed. The hook now reuses `statusFromItems` in that same
+source-scoped pass. Four focused and 48 related checks pass; independent review
+found no blocker. An installed-entrypoint trial at 15:55:26 UTC used a synthetic
+conversation and isolated file-backed ledger/cache: one answered request counted
+done, one new request remained open, and the original answered record was
+unchanged. See [installed hook proof](installed-hook-proof.json). An unconfirmed
+visual delivery still projects ready even if a legacy command says done. Stop
+enforcement, ownership, assignment and ledger disposition rules are unchanged.
+The next genuine prompt's displayed result is a separate readback, not claimed
+from the synthetic trial. This explains misleading reminders observed during
+the investigation, not all genuine unfinished work or past scheduling choices.
+
+The integration owner's later bounded metadata lookup found zero pending
+activation cards, correcting the earlier unverified assertion that a card was
+already waiting. The previous automatic-review rejection remains documented;
+no verified card identifier or current activation grant is available. A concrete
+read-only restart preflight was requested before presenting any new operation.

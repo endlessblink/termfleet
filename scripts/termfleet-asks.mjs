@@ -442,8 +442,12 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
       try {
         const source = sourceOf(payload, env);
         const byAsk = new Map();
-        for (const it of loadLedger({ dir: reqDir(env) }).items.values()) if (it.source === source && it.askN) byAsk.set(it.askN, [...(byAsk.get(it.askN) || []), it.id]);
-        for (const a of asks) if (byAsk.has(a.n)) a.itemIds = byAsk.get(a.n);
+        for (const it of loadLedger({ dir: reqDir(env) }).items.values()) if (it.source === source && it.askN) byAsk.set(it.askN, [...(byAsk.get(it.askN) || []), it]);
+        for (const a of asks) if (byAsk.has(a.n)) {
+          const parts = byAsk.get(a.n);
+          a.itemIds = parts.map(it => it.id);
+          a.status = statusFromItems(a, parts);
+        }
       } catch { /* the requests still show */ }
     }
     // Only when he wrote something new, and short: the list on every prompt was most of what the

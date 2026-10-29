@@ -17484,6 +17484,85 @@
           "note": "Narrow CLI/ledger failure surface proved by four focused regressions,49/49 related checks, independent review and actual installed CLI received trial with unchanged assignments. Overall workflow repair stays open."
         }
       ]
+    },
+    {
+      "id": "TF-160",
+      "title": "Request reminders ignore recorded item completion",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "UserPromptSubmit repeats0done and old open requests after their split items were marked answered or done; nested shell calls leave legacy transcript marks unavailable.",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/asks-ledger-status.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-10-29T15:56:56.386Z",
+          "note": "UserPromptSubmit attached item IDs without deriving aggregate state; legacy numeric marks depend on transcript command visibility. Reused existing statusFromItems in exact source+askN grouping; visual and Stop protections retained. New tests/installed proof are content-free synthetic artifacts."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T15:56:57.092Z",
+          "note": "Three RED regressions then4GREEN;48 related checks pass; independent reviewer clear. Installed realpath-targeted hook trial at15:55:26UTC passes with isolated ledger and cache; docs/audits/2026-10-29-lifecycle/installed-hook-proof.json. No real request marked complete by the test."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reproduce source-scoped hook output with recorded item dispositions; reuse existing aggregate and visual guards before production edit.",
+      "history": [
+        {
+          "at": "2026-10-29T15:52:47.632Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-29T15:53:28.166Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Distinct source-scoped UserPromptSubmit aggregate-status defect; no shared ownership conflict. Existing aggregation and visual guards can be reused."
+        },
+        {
+          "at": "2026-10-29T15:53:28.722Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Synthetic hook baseline reproduces three failures: answered remainsopen, mixedparts remainopen, legacydone bypasses visual-ready projection; cross-conversation isolation baseline passes."
+        },
+        {
+          "at": "2026-10-29T15:54:03.160Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Three synthetic hook regressions fail for the exact missing reconciliation; cross-source isolation baseline passes. Correct visual fixture confirms ready remains owner-unconfirmed."
+        },
+        {
+          "at": "2026-10-29T15:54:05.014Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Reuse existing statusFromItems in the same exact-source askN grouping that already attaches item IDs; no parser, stop guard, assignment or completion criteria changes."
+        },
+        {
+          "at": "2026-10-29T15:56:55.754Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "4 regression checks and48 related checks pass; independent review clear. Installed CLI entrypoint synthetic file-backed hook trial15:55:26UTC proves1/2done1open and unchanged original answered record; original conversation next-prompt readback remains distinct."
+        },
+        {
+          "at": "2026-10-29T15:56:56.387Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "UserPromptSubmit attached item IDs without deriving aggregate state; legacy numeric marks depend on transcript command visibility. Reused existing statusFromItems in exact source+askN grouping; visual and Stop protections retained. New tests/installed proof are content-free synthetic artifacts."
+        },
+        {
+          "at": "2026-10-29T15:56:57.092Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Three RED regressions then4GREEN;48 related checks pass; independent reviewer clear. Installed realpath-targeted hook trial at15:55:26UTC passes with isolated ledger and cache; docs/audits/2026-10-29-lifecycle/installed-hook-proof.json. No real request marked complete by the test."
+        }
+      ]
     }
   ]
 }
