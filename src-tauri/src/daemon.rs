@@ -59,6 +59,37 @@ fn current_build_id() -> String {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonRequest {
     Status,
+    SessionAdmissionSnapshot { version: u16, id: String },
+    ReserveSessionWork {
+        version: u16, id: String,
+        #[serde(rename = "authorityId")]
+        authority_id: String,
+        #[serde(rename = "runtimeRunId")]
+        runtime_run_id: String,
+        #[serde(rename = "workId")]
+        work_id: String,
+    },
+    SettleSessionWork {
+        version: u16, id: String,
+        #[serde(rename = "authorityId")]
+        authority_id: String,
+        #[serde(rename = "runtimeRunId")]
+        runtime_run_id: String,
+        #[serde(rename = "workId")]
+        work_id: String,
+        #[serde(rename = "reservationId")]
+        reservation_id: String,
+    },
+    CloseSessionIfUnchanged {
+        version: u16, id: String,
+        #[serde(rename = "authorityId")]
+        authority_id: String,
+        #[serde(rename = "runtimeRunId")]
+        runtime_run_id: String,
+        revision: String,
+        #[serde(rename = "completionToken")]
+        completion_token: String,
+    },
     // Public proposal only. Handler requires a private host bridge before PTY effects.
     HandoffLifecycleQuarantine { proposal:serde_json::Value },
     HandoffUnsentRecover { proposal:serde_json::Value },
@@ -128,6 +159,7 @@ pub enum DaemonRequest {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonResponse {
+    SessionAdmission { receipt: crate::pty::SessionAdmissionReceipt },
     HandoffLifecycle { receipt:serde_json::Value },
     HandoffUnsent { recovery:serde_json::Value },
     HandoffInput { receipt:serde_json::Value },
@@ -941,6 +973,13 @@ fn read_request_frame_until(
     }
 }
 
+fn admission_response(result: Result<crate::pty::SessionAdmissionReceipt, String>) -> DaemonResponse {
+    match result {
+        Ok(receipt) => DaemonResponse::SessionAdmission { receipt },
+        Err(message) => DaemonResponse::Error { message },
+    }
+}
+
 fn handle_daemon_request(
     stream: &mut LocalStream,
     socket_path: &PathBuf,
@@ -948,6 +987,14 @@ fn handle_daemon_request(
     request: DaemonRequest,
 ) -> Result<(), String> {
     let response = match request {
+        DaemonRequest::SessionAdmissionSnapshot { version, id } => admission_response(
+            pty_manager.session_admission_snapshot(version, &id)),
+        DaemonRequest::ReserveSessionWork { version, id, authority_id, runtime_run_id, work_id } => admission_response(
+            pty_manager.reserve_session_work(version, &id, &authority_id, &runtime_run_id, &work_id)),
+        DaemonRequest::SettleSessionWork { version, id, authority_id, runtime_run_id, work_id, reservation_id } => admission_response(
+            pty_manager.settle_session_work(version, &id, &authority_id, &runtime_run_id, &work_id, &reservation_id)),
+        DaemonRequest::CloseSessionIfUnchanged { version, id, authority_id, runtime_run_id, revision, completion_token } => admission_response(
+            pty_manager.conditional_close_session(version, &id, &authority_id, &runtime_run_id, &revision, &completion_token)),
         DaemonRequest::HandoffLifecycleQuarantine{proposal}=>match crate::handoff_native_wire::commit(&proposal,pty_manager){
             Ok(receipt)=>DaemonResponse::HandoffLifecycle{receipt},Err(message)=>DaemonResponse::Error{message}},
         DaemonRequest::HandoffUnsentRecover{proposal}=>match crate::handoff_native_wire::recover(&proposal){
@@ -1175,6 +1222,42 @@ fn write_daemon_response(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn admission_v1_wire_is_additive_exact_and_requires_versioned_identity() {
+        let requests = [
+            r#"{"type":"sessionAdmissionSnapshot","version":1,"id":"terminal-fixture"}"#,
+            r#"{"type":"reserveSessionWork","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","workId":"work"}"#,
+            r#"{"type":"settleSessionWork","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","workId":"work","reservationId":"token"}"#,
+            r#"{"type":"closeSessionIfUnchanged","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","revision":"18446744073709551615","completionToken":"opaque"}"#,
+        ];
+        for wire in requests {
+            let request: super::DaemonRequest = serde_json::from_str(wire).unwrap();
+            assert_eq!(serde_json::to_value(request).unwrap(), serde_json::from_str::<serde_json::Value>(wire).unwrap());
+        }
+        for bad in [
+            r#"{"type":"reserveSessionWork","id":"terminal-fixture"}"#,
+            r#"{"type":"closeSessionIfUnchanged","version":1,"id":"terminal-fixture","authorityId":"authority","runtimeRunId":"run","revision":0,"completionToken":"opaque"}"#,
+        ] { assert!(serde_json::from_str::<super::DaemonRequest>(bad).is_err()); }
+    }
+
+    #[test]
+    fn admission_socket_handler_returns_explicit_errors_without_live_daemon_or_process() {
+        use std::io::{BufRead, Write};
+        let manager = crate::pty::PtyManager::new();
+        for (wire, expected) in [
+            (r#"{"type":"sessionAdmissionSnapshot","version":2,"id":"terminal-fixture"}"#, "admission_version"),
+            (r#"{"type":"sessionAdmissionSnapshot","version":1,"id":"terminal-fixture"}"#, "admission_run"),
+            (r#"{"type":"closeSessionIfUnchanged","version":1,"id":"terminal-fixture","authorityId":"old-authority","runtimeRunId":"run","revision":"0","completionToken":"opaque","automaticCloseEnabled":true}"#, "admission_authority"),
+        ] {
+            let (mut client, mut server) = crate::daemon_ipc::LocalStream::pair().unwrap();
+            client.write_all(format!("{wire}\n").as_bytes()).unwrap();
+            super::handle_daemon_client(&mut server, &std::path::PathBuf::from("/unused-fixture.sock"), &manager).unwrap();
+            let mut result = String::new();
+            std::io::BufReader::new(client).read_line(&mut result).unwrap();
+            assert_eq!(serde_json::from_str::<super::DaemonResponse>(&result).unwrap(), super::DaemonResponse::Error { message: expected.into() });
+        }
+    }
+
     use super::{
         current_build_id, daemon_socket_path, daemon_status, daemon_stdio_bridge_argv,
         embedded_fallback_status, prepare_socket_dir, read_request_frame, read_request_frame_until,

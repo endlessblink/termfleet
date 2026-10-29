@@ -83,8 +83,143 @@ struct NativeProviderBinding {
     generation: String,
 }
 
+// Disabled session-only foundation. This state lives inside the existing PTY
+// registry authority; it is not a second queue or proof of saved completion.
+const ADMISSION_HISTORY_LIMIT: usize = 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionAdmissionReceipt {
+    pub version: u16,
+    pub authority_id: String,
+    pub id: String,
+    pub runtime_run_id: String,
+    #[serde(flatten)]
+    pub transition: AdmissionTransition,
+    pub automatic_close_enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdmissionTransition {
+    // Decimal strings preserve u64 identity through JavaScript JSON clients.
+    pub revision: String,
+    pub pending: usize,
+    pub inflight: u64,
+    pub state: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub work_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reservation_id: Option<String>,
+}
+
+struct AdmissionReservation {
+    receipt: AdmissionTransition,
+}
+
+#[derive(Default)]
+struct AdmissionState {
+    revision: u64,
+    inflight: Arc<AtomicU64>,
+    reservations: HashMap<String, AdmissionReservation>,
+    closed: bool,
+}
+
+#[derive(Debug)]
+struct AdmissionInputLease(Arc<AtomicU64>);
+impl Drop for AdmissionInputLease {
+    fn drop(&mut self) {
+        // The Arc belongs to the exact entry lifetime: removing/recreating a pane
+        // cannot decrement the replacement run. No registry/writer lock on drop.
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+fn valid_admission_id(value: &str, limit: usize) -> bool {
+    !value.is_empty() && value.len() <= limit
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
+}
+
+fn validate_admission_binding(version: u16, authority: &str, run: &str, expected_authority: &str, expected_run: &str) -> Result<(), &'static str> {
+    if version != 1 { return Err("admission_version"); }
+    if !valid_admission_id(expected_authority, 128) || !valid_admission_id(expected_run, 128) { return Err("admission_invalid"); }
+    if authority != expected_authority { return Err("admission_authority"); }
+    if run != expected_run { return Err("admission_run"); }
+    Ok(())
+}
+
+impl AdmissionState {
+    fn pending(&self) -> usize {
+        self.reservations.values().filter(|r| r.receipt.state == "reserved").count()
+    }
+
+    fn snapshot(&self, state: &str) -> AdmissionTransition {
+        AdmissionTransition { revision: self.revision.to_string(), pending: self.pending(),
+            inflight: self.inflight.load(Ordering::Acquire), state: state.into(), work_id: None, reservation_id: None }
+    }
+
+    fn advance(&mut self) -> Result<(), &'static str> {
+        self.revision = self.revision.checked_add(1).ok_or("admission_overflow")?;
+        Ok(())
+    }
+
+    fn reserve(&mut self, work_id: &str) -> Result<AdmissionTransition, &'static str> {
+        if !valid_admission_id(work_id, 128) { return Err("admission_invalid"); }
+        if let Some(previous) = self.reservations.get(work_id) { return Ok(previous.receipt.clone()); }
+        if self.closed { return Err("admission_closed"); }
+        // Never evict a settled safety identity to admit another operation. A new
+        // manager/run is the only reset; unknown queues must be reconciled first.
+        if self.reservations.len() >= ADMISSION_HISTORY_LIMIT { return Err("admission_capacity"); }
+        self.advance()?;
+        let mut receipt = self.snapshot("reserved");
+        receipt.pending += 1;
+        receipt.work_id = Some(work_id.into());
+        receipt.reservation_id = Some(uuid::Uuid::new_v4().to_string());
+        self.reservations.insert(work_id.into(), AdmissionReservation { receipt: receipt.clone() });
+        Ok(receipt)
+    }
+
+    fn settle(&mut self, work_id: &str, reservation_id: &str) -> Result<AdmissionTransition, &'static str> {
+        if !valid_admission_id(work_id, 128) || !valid_admission_id(reservation_id, 128) { return Err("admission_invalid"); }
+        let previous = self.reservations.get(work_id).ok_or("admission_reservation")?;
+        if previous.receipt.reservation_id.as_deref() != Some(reservation_id) { return Err("admission_reservation"); }
+        if previous.receipt.state == "settled" { return Ok(previous.receipt.clone()); }
+        if self.closed { return Err("admission_closed"); }
+        self.advance()?;
+        let mut receipt = self.snapshot("settled");
+        receipt.pending -= 1;
+        receipt.work_id = Some(work_id.into());
+        receipt.reservation_id = Some(reservation_id.into());
+        self.reservations.get_mut(work_id).expect("reservation held under registry authority").receipt = receipt.clone();
+        Ok(receipt)
+    }
+
+    fn begin_input(&mut self) -> Result<AdmissionInputLease, &'static str> {
+        if self.closed { return Err("admission_closed"); }
+        // Keep this JSON number exact even in clients with IEEE-754 numbers.
+        if self.inflight.load(Ordering::Acquire) >= u32::MAX as u64 { return Err("admission_capacity"); }
+        self.advance()?;
+        self.inflight.fetch_add(1, Ordering::AcqRel);
+        Ok(AdmissionInputLease(self.inflight.clone()))
+    }
+
+    // Model-only transition, deliberately absent from production conditional
+    // close. Full upstream/owner admission coverage has not been established.
+    #[cfg(test)]
+    fn reserve_close(&mut self, revision: &str) -> Result<AdmissionTransition, &'static str> {
+        if self.closed { return Err("admission_closed"); }
+        if self.reservations.len() >= ADMISSION_HISTORY_LIMIT { return Err("admission_capacity"); }
+        if revision != self.revision.to_string() { return Err("admission_revision"); }
+        if self.revision == u64::MAX { return Err("admission_overflow"); }
+        if self.pending() != 0 || self.inflight.load(Ordering::Acquire) != 0 { return Err("admission_pending"); }
+        self.closed = true;
+        Ok(self.snapshot("closed"))
+    }
+}
+
 struct PtyEntry {
     runtime_run_id: String,
+    admission: AdmissionState,
     handoff_generation: Option<String>,
     handoff_operation_id: Option<String>,
     handoff_startup: Option<HandoffStartup>,
@@ -378,6 +513,7 @@ fn remove_pane_cgroup(path: Option<PathBuf>) {
 
 pub struct PtyManager {
     ptys: Mutex<HashMap<String, PtyEntry>>,
+    admission_authority_id: String,
     // Serialize session creation so concurrent renderer attaches cannot launch
     // two copies of the same provider conversation before the first PTY is
     // inserted. Codex rejects that second writer as an active-writer error.
@@ -683,9 +819,61 @@ impl PtyEventSink for DetachedPtyEventSink {
 }
 
 impl PtyManager {
+    fn admission_receipt(&self, id: &str, run: &str, transition: AdmissionTransition) -> SessionAdmissionReceipt {
+        SessionAdmissionReceipt { version: 1, authority_id: self.admission_authority_id.clone(), id: id.into(),
+            runtime_run_id: run.into(), transition, automatic_close_enabled: false }
+    }
+
+    pub fn session_admission_snapshot(&self, version: u16, id: &str) -> Result<SessionAdmissionReceipt, String> {
+        if version != 1 { return Err("admission_version".into()); }
+        if !valid_admission_id(id, 256) { return Err("admission_invalid".into()); }
+        let _operation = self.ordinary_operation().map_err(|_| "admission_unavailable")?;
+        self.deny_protected_effect(id).map_err(|_| "admission_unavailable")?;
+        let ptys = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        let entry = ptys.get(id).filter(|e| !e.ended.load(Ordering::Acquire)).ok_or("admission_run")?;
+        Ok(self.admission_receipt(id, &entry.runtime_run_id, entry.admission.snapshot("snapshot")))
+    }
+
+    pub fn reserve_session_work(&self, version: u16, id: &str, authority: &str, run: &str, work_id: &str) -> Result<SessionAdmissionReceipt, String> {
+        if version != 1 { return Err("admission_version".into()); }
+        if !valid_admission_id(id, 256) || !valid_admission_id(authority, 128) || !valid_admission_id(run, 128) { return Err("admission_invalid".into()); }
+        let _operation = self.ordinary_operation().map_err(|_| "admission_unavailable")?;
+        self.deny_protected_effect(id).map_err(|_| "admission_unavailable")?;
+        let mut ptys = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        let entry = ptys.get_mut(id).filter(|e| !e.ended.load(Ordering::Acquire)).ok_or("admission_run")?;
+        validate_admission_binding(version, &self.admission_authority_id, &entry.runtime_run_id, authority, run)?;
+        let transition = entry.admission.reserve(work_id)?;
+        Ok(self.admission_receipt(id, run, transition))
+    }
+
+    pub fn settle_session_work(&self, version: u16, id: &str, authority: &str, run: &str, work_id: &str, reservation_id: &str) -> Result<SessionAdmissionReceipt, String> {
+        if version != 1 { return Err("admission_version".into()); }
+        if !valid_admission_id(id, 256) || !valid_admission_id(authority, 128) || !valid_admission_id(run, 128) { return Err("admission_invalid".into()); }
+        let _operation = self.ordinary_operation().map_err(|_| "admission_unavailable")?;
+        self.deny_protected_effect(id).map_err(|_| "admission_unavailable")?;
+        let mut ptys = self.ptys.lock().map_err(|_| "admission_unavailable")?;
+        let entry = ptys.get_mut(id).filter(|e| !e.ended.load(Ordering::Acquire)).ok_or("admission_run")?;
+        validate_admission_binding(version, &self.admission_authority_id, &entry.runtime_run_id, authority, run)?;
+        let transition = entry.admission.settle(work_id, reservation_id)?;
+        Ok(self.admission_receipt(id, run, transition))
+    }
+
+    pub fn conditional_close_session(&self, version: u16, id: &str, authority: &str, run: &str, revision: &str, completion_token: &str) -> Result<SessionAdmissionReceipt, String> {
+        if version != 1 { return Err("admission_version".into()); }
+        if !valid_admission_id(id, 256) || !valid_admission_id(authority, 128) || !valid_admission_id(run, 128)
+            || revision.parse::<u64>().ok().map(|n| n.to_string()).as_deref() != Some(revision)
+            || completion_token.trim().is_empty() || completion_token.len() > 16_384 { return Err("admission_invalid".into()); }
+        if authority != self.admission_authority_id { return Err("admission_authority".into()); }
+        // Opaque completion_token is correlation, never proof. There is no enable
+        // RPC, environment switch, PTY removal or disposition write in this slice.
+        // UI input/owner queues/restart reconciliation remain uncovered.
+        Err("admission_disabled".into())
+    }
+
     pub fn new() -> Self {
         Self {
             ptys: Mutex::new(HashMap::new()),
+            admission_authority_id: uuid::Uuid::new_v4().to_string(),
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -705,6 +893,7 @@ impl PtyManager {
         }
         Self {
             ptys: Mutex::new(HashMap::new()),
+            admission_authority_id: uuid::Uuid::new_v4().to_string(),
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -718,6 +907,7 @@ impl PtyManager {
         let _ = fs::create_dir_all(&dir);
         Self {
             ptys: Mutex::new(HashMap::new()),
+            admission_authority_id: uuid::Uuid::new_v4().to_string(),
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -779,7 +969,7 @@ impl PtyManager {
     }
     fn activate_native_provider(&self,i:&crate::handoff_native_binding::Activation)->Result<(),String>{
         crate::handoff_native_binding::validate_activation(i)?;
-        let writer={
+        let (writer, _admission_input)={
             let mut ptys=self.ptys.lock().map_err(|_|"native registry unavailable")?;
             let entry=ptys.get_mut(&i.target_pane).ok_or("native activation target missing")?;
             let binding=entry.provider_binding.as_ref().ok_or("native actual provider registration missing")?;
@@ -792,8 +982,9 @@ impl PtyManager {
             }
             let startup=entry.handoff_startup.as_mut().ok_or("native startup task not retained")?;
             if startup.activation_attempted||startup.task!=i.startup_task{return Err("native task already attempted or exact retained bytes changed; no retry".into());}
+            let input = entry.admission.begin_input()?;
             startup.activation_attempted=true;
-            entry.writer.clone()
+            (entry.writer.clone(), input)
         };
         let mut writer=writer.lock().map_err(|_|format!("native startup uncertain; operation={}; no retry",i.id))?;
         writer.write_all(&i.wire).and_then(|_|writer.flush()).map_err(|_|format!("native startup write unknown; operation={}; no retry",i.id))?;
@@ -1375,6 +1566,7 @@ impl PtyManager {
         if ptys.contains_key(&id) {
             let mut loser = PtyEntry {
                 runtime_run_id:runtime_run_id.clone(),
+                admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
                 handoff_operation_id:handoff.map(|i|i.operation_id.clone()),
                 handoff_startup:handoff.map(|i|HandoffStartup{task:i.startup_task.clone(),activation_attempted:false,activated:false}),
@@ -1413,6 +1605,7 @@ impl PtyManager {
             id.clone(),
             PtyEntry {
                 runtime_run_id,
+                admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
                 handoff_operation_id:handoff.map(|i|i.operation_id.clone()),
                 handoff_startup:handoff.map(|i|HandoffStartup{task:i.startup_task.clone(),activation_attempted:false,activated:false}),
@@ -1488,8 +1681,8 @@ impl PtyManager {
             return Err("native admitted frame bytes/binding changed; no write initiated".into());
         }
         let _ensure_guard=self.ensure_lock.lock().map_err(|_|"native creation boundary unavailable")?;
-        let writer={
-            let ptys=self.ptys.lock().map_err(|_|"native session registry unavailable")?;
+        let (writer, _admission_input)={
+            let mut ptys=self.ptys.lock().map_err(|_|"native session registry unavailable")?;
             for ownership in [&intent.source_ownership,&intent.target_ownership] {
                 let entry=ptys.get(&ownership.pane).ok_or("native admitted session missing")?;
                 if entry.ended.load(Ordering::Acquire)||entry.runtime_run_id!=ownership.run_id||
@@ -1505,14 +1698,15 @@ impl PtyManager {
                     return Err("native actual provider mapping changed; no write initiated".into());
                 }
             }
-            let target=ptys.get(&intent.target_pane).ok_or("native admitted target missing")?;
+            let target=ptys.get_mut(&intent.target_pane).ok_or("native admitted target missing")?;
             if target.handoff_startup.as_ref().is_some_and(|s|!s.activated){return Err("native target task quarantined; no write initiated".into());}
             let binding_generation=target.provider_binding.as_ref().map(|b|b.generation.as_str());
             if intent.generation.as_deref()!=binding_generation||target.handoff_operation_id!=intent.lifecycle_operation_id||
                 target.handoff_generation.as_ref().is_some_and(|g|Some(g)!=intent.generation.as_ref()) {
                 return Err("native admitted target lifecycle generation changed; no write initiated".into());
             }
-            target.writer.clone()
+            let input = target.admission.begin_input()?;
+            (target.writer.clone(), input)
         };
         // Keep the creation lock through this single write. No reopen or retry after
         // partial/error write: the existing broker owns uncertainty/reconciliation.
@@ -1536,30 +1730,31 @@ impl PtyManager {
         // Resolve the session's writer under the registry lock, then release the
         // registry before the (potentially blocking) PTY write. Typing into a
         // wedged pane must never stall the other panes.
-        let writer = if let Some((provider, session_id)) = resume_request_from_input(data) {
+        // Parsing a potentially large paste must likewise stay outside that lock.
+        let resume_request = resume_request_from_input(data);
+        let (writer, _admission_input) = {
             let mut ptys = self.ptys.lock().unwrap();
             let entry = ptys
                 .get_mut(id)
                 .ok_or_else(|| format!("PTY {} not found", id))?;
-            if entry._resume_lock.is_some() {
-                return Err("agent conversation is already owned by this pane".to_string());
-            }
-            let lock_dir = self
-                .persist_dir
-                .clone()
-                .or_else(default_persist_dir)
-                .ok_or_else(|| "resume lock directory unavailable".to_string())?;
-            let lock =
-                try_acquire_resume_lock(&lock_dir, provider, session_id)?.ok_or_else(|| {
-                    "agent conversation is already owned by another live writer".to_string()
-                })?;
-            entry._resume_lock = Some(lock);
-            entry.writer.clone()
-        } else {
-            let ptys = self.ptys.lock().unwrap();
-            ptys.get(id)
-                .map(|entry| entry.writer.clone())
-                .ok_or_else(|| format!("PTY {} not found", id))?
+            let resume_lock = if let Some((provider, session_id)) = resume_request {
+                if entry._resume_lock.is_some() {
+                    return Err("agent conversation is already owned by this pane".to_string());
+                }
+                let lock_dir = self
+                    .persist_dir
+                    .clone()
+                    .or_else(default_persist_dir)
+                    .ok_or_else(|| "resume lock directory unavailable".to_string())?;
+                let lock =
+                    try_acquire_resume_lock(&lock_dir, provider, session_id)?.ok_or_else(|| {
+                        "agent conversation is already owned by another live writer".to_string()
+                    })?;
+                Some(lock)
+            } else { None };
+            let input = entry.admission.begin_input()?;
+            if let Some(lock) = resume_lock { entry._resume_lock = Some(lock); }
+            (entry.writer.clone(), input)
         };
         let mut writer = writer.lock().unwrap();
         writer
@@ -3226,6 +3421,235 @@ fn discard_partial_replay_prefix(base_offset: u64, data: String) -> (u64, String
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn admission_design_keeps_large_input_parsing_outside_registry_lock() {
+        let source = include_str!("pty.rs");
+        let write = source.split("pub fn write(&self, id: &str, data: &str)").nth(1).unwrap()
+            .split("pub fn resize").next().unwrap();
+        let parse = write.find("resume_request_from_input(data)").unwrap();
+        let registry = write.find("self.ptys.lock()").unwrap();
+        assert!(parse < registry, "arbitrary paste parsing must not hold the global registry");
+        assert_eq!(write.matches("resume_request_from_input(data)").count(), 1);
+    }
+
+    #[test]
+    fn admission_rejected_resume_does_not_retain_conversation_ownership() {
+        let mut manager = admission_fixture(Box::new(Vec::<u8>::new()));
+        let dir = std::env::temp_dir().join(format!("tf-admission-resume-{}", uuid::Uuid::new_v4()));
+        std::sync::Arc::get_mut(&mut manager).unwrap().persist_dir = Some(dir.clone());
+        manager.ptys.lock().unwrap().get_mut("terminal-fixture").unwrap().admission.revision = u64::MAX;
+        let session = uuid::Uuid::new_v4().to_string();
+        assert_eq!(manager.write("terminal-fixture", &format!("exec codex resume {session}\r")).unwrap_err(), "admission_overflow");
+        assert!(manager.ptys.lock().unwrap().get("terminal-fixture").unwrap()._resume_lock.is_none());
+        assert!(super::try_acquire_resume_lock(&dir, "codex", &session).unwrap().is_some());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn admission_concurrent_reserve_and_close_have_exactly_one_winner() {
+        for _ in 0..32 {
+            let state = std::sync::Arc::new(std::sync::Mutex::new(super::AdmissionState::default()));
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+            let closing = state.clone(); let go = barrier.clone();
+            let close = std::thread::spawn(move || { go.wait(); closing.lock().unwrap().reserve_close("0").is_ok() });
+            barrier.wait();
+            let reserved = state.lock().unwrap().reserve("new-work").is_ok();
+            assert_ne!(reserved, close.join().unwrap(), "both accepted work and committed close must never succeed");
+        }
+    }
+
+    #[test]
+    fn admission_old_input_lease_cannot_decrement_a_replacement_run() {
+        let old_input = super::AdmissionState::default().begin_input().unwrap();
+        let mut replacement = super::AdmissionState::default();
+        let input = replacement.begin_input().unwrap();
+        drop(old_input);
+        assert_eq!(replacement.snapshot("snapshot").inflight, 1);
+        drop(input);
+        assert_eq!(replacement.snapshot("snapshot").inflight, 0);
+    }
+
+    #[derive(Debug)]
+    struct AdmissionNoChild;
+    impl portable_pty::ChildKiller for AdmissionNoChild {
+        fn kill(&mut self) -> std::io::Result<()> { panic!("admission fixture must never kill a process") }
+        fn clone_killer(&self) -> Box<dyn portable_pty::ChildKiller + Send + Sync> { Box::new(Self) }
+    }
+    impl portable_pty::Child for AdmissionNoChild {
+        fn try_wait(&mut self) -> std::io::Result<Option<portable_pty::ExitStatus>> { Ok(None) }
+        fn wait(&mut self) -> std::io::Result<portable_pty::ExitStatus> { panic!("no child process") }
+        fn process_id(&self) -> Option<u32> { None }
+        #[cfg(windows)]
+        fn as_raw_handle(&self) -> Option<std::os::windows::io::RawHandle> { None }
+    }
+
+    // Allocate an unattached PTY handle, never spawn a shell/provider or use the
+    // installed daemon. All byte writes go to the supplied synthetic writer.
+    fn admission_fixture(writer: Box<dyn std::io::Write + Send>) -> std::sync::Arc<super::PtyManager> {
+        use super::*;
+        let manager = Arc::new(PtyManager::new());
+        let pair = native_pty_system().openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 }).unwrap();
+        manager.ptys.lock().unwrap().insert("terminal-fixture".into(), PtyEntry {
+            runtime_run_id: "fixture-run".into(), admission: AdmissionState::default(),
+            handoff_generation: None, handoff_operation_id: None, handoff_startup: None,
+            protected_source_operation: None, provider_binding: None, master: pair.master,
+            writer: Arc::new(Mutex::new(writer)), child: Arc::new(Mutex::new(Box::new(AdmissionNoChild))),
+            output: Arc::new(Mutex::new(PtyOutputBuffer::default())), subscribers: Arc::new(Mutex::new(Vec::new())),
+            initial_cwd: None, command: "fixture".into(), cols: 80, rows: 24,
+            reader_stop: Arc::new(AtomicBool::new(false)), reader: None, last_exit: Arc::new(Mutex::new(None)),
+            ended: Arc::new(AtomicBool::new(false)), pane_cgroup: None, _resume_lock: None,
+        });
+        manager
+    }
+
+    #[test]
+    fn admission_manager_receipts_bind_exact_run_and_lost_ack_replays() {
+        let manager = admission_fixture(Box::new(Vec::<u8>::new()));
+        let snapshot = manager.session_admission_snapshot(1, "terminal-fixture").unwrap();
+        assert!(!snapshot.automatic_close_enabled);
+        let authority = snapshot.authority_id.as_str();
+        let run = snapshot.runtime_run_id.as_str();
+        assert_eq!(manager.reserve_session_work(1, "terminal-fixture", "old-authority", run, "work").unwrap_err(), "admission_authority");
+        assert_eq!(manager.reserve_session_work(1, "terminal-fixture", authority, "old-run", "work").unwrap_err(), "admission_run");
+        let reserved = manager.reserve_session_work(1, "terminal-fixture", authority, run, "work").unwrap();
+        let token = reserved.transition.reservation_id.as_deref().unwrap();
+        let settled = manager.settle_session_work(1, "terminal-fixture", authority, run, "work", token).unwrap();
+        manager.write("terminal-fixture", "new bytes").unwrap();
+        assert_eq!(manager.settle_session_work(1, "terminal-fixture", authority, run, "work", token).unwrap(), settled);
+        assert_eq!(manager.reserve_session_work(1, "terminal-fixture", authority, run, "work").unwrap(), settled);
+        assert_eq!(manager.session_admission_snapshot(1, "terminal-fixture").unwrap().transition.revision, "3");
+        assert_eq!(manager.conditional_close_session(1, "terminal-fixture", authority, run, "3", "opaque").unwrap_err(), "admission_disabled");
+        assert_eq!(manager.active_count(), 1);
+        let wire = serde_json::to_value(&settled).unwrap();
+        assert_eq!(wire["runtimeRunId"], "fixture-run");
+        assert_eq!(wire["revision"], "2");
+        assert_eq!(wire["automaticCloseEnabled"], false);
+    }
+
+    #[test]
+    fn admission_actual_write_blocks_close_until_error_and_rejects_late_input() {
+        struct ControlledWriter { started: std::sync::mpsc::Sender<()>, release: std::sync::mpsc::Receiver<()> }
+        impl std::io::Write for ControlledWriter {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.started.send(()).unwrap(); self.release.recv().unwrap(); Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> { Err(std::io::Error::other("synthetic partial flush")) }
+        }
+        let (started, arrived) = std::sync::mpsc::channel();
+        let (release, wait) = std::sync::mpsc::channel();
+        let manager = admission_fixture(Box::new(ControlledWriter { started, release: wait }));
+        let writing = manager.clone();
+        let thread = std::thread::spawn(move || writing.write("terminal-fixture", "bytes"));
+        arrived.recv_timeout(std::time::Duration::from_secs(2)).unwrap();
+        let snapshot = manager.session_admission_snapshot(1, "terminal-fixture").unwrap();
+        assert_eq!(snapshot.transition.revision, "1");
+        assert_eq!(snapshot.transition.inflight, 1);
+        assert_eq!(manager.ptys.lock().unwrap().get_mut("terminal-fixture").unwrap().admission.reserve_close("1").unwrap_err(), "admission_pending");
+        release.send(()).unwrap();
+        assert!(thread.join().unwrap().is_err());
+        let snapshot = manager.session_admission_snapshot(1, "terminal-fixture").unwrap();
+        assert_eq!(snapshot.transition.inflight, 0);
+        assert_eq!(snapshot.transition.revision, "1");
+        manager.ptys.lock().unwrap().get_mut("terminal-fixture").unwrap().admission.reserve_close("1").unwrap();
+        assert_eq!(manager.write("terminal-fixture", "late input").unwrap_err(), "admission_closed");
+        assert_eq!(manager.active_count(), 1, "model-only close never removes the fixture PTY");
+    }
+
+    #[test]
+    fn admission_reservation_replays_do_not_readmit_settled_work() {
+        let mut state = super::AdmissionState::default();
+        let reserved = state.reserve("delivery-1").unwrap();
+        assert_eq!(reserved.revision, "1");
+        assert_eq!(reserved.pending, 1);
+        assert_eq!(state.reserve("delivery-1").unwrap(), reserved);
+        assert!(state.settle("delivery-1", "wrong-token").is_err());
+        let settled = state.settle("delivery-1", reserved.reservation_id.as_deref().unwrap()).unwrap();
+        assert_eq!(settled.revision, "2");
+        assert_eq!(settled.pending, 0);
+        state.reserve("delivery-2").unwrap();
+        assert_eq!(state.settle("delivery-1", reserved.reservation_id.as_deref().unwrap()).unwrap(), settled);
+        assert_eq!(state.reserve("delivery-1").unwrap(), settled);
+        assert_eq!(state.revision, 3);
+        state.closed = true;
+        assert_eq!(state.reserve("delivery-1").unwrap(), settled);
+        assert_eq!(state.settle("delivery-1", reserved.reservation_id.as_deref().unwrap()).unwrap(), settled);
+    }
+
+    #[test]
+    fn admission_pending_activity_and_committed_close_exclude_each_other() {
+        let mut state = super::AdmissionState::default();
+        let work = state.reserve("delivery-1").unwrap();
+        assert_eq!(state.reserve_close("1").unwrap_err(), "admission_pending");
+        state.settle("delivery-1", work.reservation_id.as_deref().unwrap()).unwrap();
+        assert_eq!(state.reserve_close("0").unwrap_err(), "admission_revision");
+        let input = state.begin_input().unwrap();
+        assert_eq!(state.reserve_close("3").unwrap_err(), "admission_pending");
+        drop(input);
+        assert_eq!(state.revision, 3, "failed/partial input must never roll revision back");
+        state.reserve_close("3").unwrap();
+        assert_eq!(state.begin_input().unwrap_err(), "admission_closed");
+        assert_eq!(state.reserve("late-work").unwrap_err(), "admission_closed");
+    }
+
+    #[test]
+    fn admission_input_lease_releases_on_error_and_unwind() {
+        let mut state = super::AdmissionState::default();
+        let failed: Result<(), &str> = (|| { let _lease = state.begin_input()?; Err("partial write") })();
+        assert_eq!(failed.unwrap_err(), "partial write");
+        assert_eq!(state.snapshot("snapshot").inflight, 0);
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _lease = state.begin_input().unwrap();
+            panic!("synthetic writer unwind");
+        }));
+        assert_eq!(state.snapshot("snapshot").inflight, 0);
+        assert_eq!(state.revision, 2);
+    }
+
+    #[test]
+    fn admission_capacity_and_overflow_never_evict_or_reset_identity() {
+        let mut state = super::AdmissionState::default();
+        let first = state.reserve("first").unwrap();
+        state.settle("first", first.reservation_id.as_deref().unwrap()).unwrap();
+        for n in 1..super::ADMISSION_HISTORY_LIMIT { state.reserve(&format!("work-{n}")).unwrap(); }
+        assert_eq!(state.reserve("beyond-capacity").unwrap_err(), "admission_capacity");
+        assert_eq!(state.reserve("first").unwrap().state, "settled");
+        assert_eq!(state.reserve_close(&state.revision.to_string()).unwrap_err(), "admission_capacity");
+        let mut exhausted = super::AdmissionState::default();
+        exhausted.revision = u64::MAX;
+        assert_eq!(exhausted.begin_input().unwrap_err(), "admission_overflow");
+        assert_eq!(exhausted.reserve("new").unwrap_err(), "admission_overflow");
+        assert_eq!(exhausted.revision, u64::MAX);
+        let mut pending = super::AdmissionState::default();
+        let reservation = pending.reserve("unsettled").unwrap();
+        pending.revision = u64::MAX;
+        assert_eq!(pending.settle("unsettled", reservation.reservation_id.as_deref().unwrap()).unwrap_err(), "admission_overflow");
+        assert_eq!(pending.pending(), 1, "overflow cannot erase an unresolved obligation");
+        let mut crowded = super::AdmissionState::default();
+        crowded.inflight.store(u32::MAX as u64, std::sync::atomic::Ordering::Release);
+        assert_eq!(crowded.begin_input().unwrap_err(), "admission_capacity");
+        assert_eq!(crowded.revision, 0);
+    }
+
+    #[test]
+    fn admission_binding_and_bounded_wire_values_fail_closed() {
+        for (authority, run, expected) in [("old", "run", "admission_authority"), ("authority", "old", "admission_run")] {
+            assert_eq!(super::validate_admission_binding(1, "authority", "run", authority, run).unwrap_err(), expected);
+        }
+        assert_eq!(super::validate_admission_binding(2, "authority", "run", "authority", "run").unwrap_err(), "admission_version");
+        let mut state = super::AdmissionState::default();
+        for bad in ["", "white space", "line\nbreak", &"a".repeat(129)] { assert_eq!(state.reserve(bad).unwrap_err(), "admission_invalid"); }
+        for bad in ["00", "-1", "1.0", "18446744073709551616"] { assert_eq!(state.reserve_close(bad).unwrap_err(), "admission_revision"); }
+        assert_eq!(state.revision, 0);
+    }
+
+    #[test]
+    fn admission_production_close_has_no_enable_path_or_process_effect() {
+        let manager = super::PtyManager::new();
+        assert_eq!(manager.conditional_close_session(1, "terminal-fixture", &manager.admission_authority_id, "run", "0", "opaque-result").unwrap_err(), "admission_disabled");
+        assert_eq!(manager.active_count(), 0);
+        assert_ne!(manager.admission_authority_id, super::PtyManager::new().admission_authority_id);
+    }
+
     use super::{
         agent_recovery_from_sidecar, classify_agent_resume_failure, discard_partial_replay_prefix,
         extract_provider_session_id, fnv1a_hex, plan_agent_restore, provider_writer_is_alive,
