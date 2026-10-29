@@ -17309,6 +17309,11 @@
           "kind": "focused-test",
           "at": "2026-10-29T10:36:53.746Z",
           "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T15:40:00.460Z",
+          "note": "Independent follow-up: blocker-authorities map plus synthetic production-evaluator boundary confirms prose-only partial cannot establish a manual gate. New diagnostic-only projection six tests RED missing interface then GREEN;55 combined continuation tests PASS. Enum-only output excludes private notes/transcripts, stale decisions are unknown; no authority, retry, persistence, notification or runtime claim. Integration and installed proof remain open."
         }
       ],
       "owner": "termfleet",
