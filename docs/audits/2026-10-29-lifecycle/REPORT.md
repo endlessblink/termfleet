@@ -6,7 +6,7 @@ State: **in_progress** for the overall workflow repair. The bounded audit, read-
 
 Intake and delivery have durable evidence. They do not provide a durable guarantee of execution through verified product completion. Multiple mechanisms contribute: a turn may end with partial work; recovery has deliberate exclusions and maintenance fencing; installation and loaded processes diverge; token accounting and token savings are different promises. The evidence does not establish one cause for every historical failure, nor does running this investigation outside the cockpit establish independence or reliability.
 
-Scope: Agent-Manager's TermFleet work and the three named workers. Other bots retain their ownership. No external messages to people, provider invocations, spending, publication, deletion, visible browser control, service restart, signal, queue replay or terminal closure was performed. Teammates were contacted only for ownership/evidence coordination.
+Scope: Agent-Manager's TermFleet work and the three named workers. Other bots retain their ownership. No external messages to people, real provider invocations, spending, publication, deletion, visible browser control, live service restart or signal, live queue replay or terminal closure was performed. Teammates were contacted for ownership, evidence and coordinated source repair; isolated tests use synthetic stores and fake local runners.
 
 ## Direct observations
 
@@ -188,6 +188,18 @@ settled, eliminate the existing shutdown timeout, authorize replay or establish
 safe activation. No production restart is justified by a future green admission
 test alone. The integration owner independently confirmed that the old drain
 acknowledgement cannot certify HTTP admission, HTTP settlement or old outcomes.
+
+The integration owner delivered `b373227`: an eight-line HTTP admission fence
+before dispatch, stream registration and accepted-work accounting. Its recorded
+RED baseline had four failures and one passing control; it reports 37 passing
+checks after repair, including a real isolated server restart using a fake local
+runner. Independent inspection verified that the changed restart fixture keeps
+pre-shutdown queued work and excludes refused work from both chat and recovery.
+This investigator separately ran the five actual-callback HTTP checks and two
+headless phone/desktop outbox checks: all seven passed. These use synthetic state
+and no real provider. Accepted-body completion versus shutdown timeout and
+legacy uncertain outcomes remain outside this result; the live process was not
+reloaded and full restart safety remains unproven.
 
 ### Reminder follow-up across finishing and compaction
 
