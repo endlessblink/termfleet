@@ -343,3 +343,10 @@ preserved. No visible browser, desktop takeover, daemon restart, model experimen
 or installation was performed. Authenticated live chat, physical-phone behavior,
 installed release equivalence, actual token savings and improved task completion
 time remain unverified.
+
+
+## Read-only activation preflight, 2026-10-29 15:57 UTC
+
+Integration `6b03695` is saved; sanitized snapshot: `/tmp/termfleet-activation-preflight.json`, with preservation-only metadata at `/tmp/termfleet-activation-preflight-inventory.json`. Live bridge PID85549 still loads `1afdda7c5b9463943e7c975b70082a510d9eb45a703b22f9a8b9fbc380e4a12c`; candidate disk digest is `ccedd160c1906c7013012600d384b5f8f79f7fee8417f1fd0259aaad62726a88`. Service is active/running, KillMode mixed, SIGTERM15, stop timeout5min30s. Daemon2068834 and nine sessions remain. Maintenance marker is present; paused true, quiescence_verified false, maintenance acknowledgement absent. Two durable queued messages remain; bot inflight/retry/provider-switch flags and registered active/retained/delivery counts are zero. These zeros do not prove absence of legacy unknown effects; HTTP inflight and side-reply counts remain unproven.
+
+The prior rejected operation was SIGUSR2 to the bridge followed by restart of termcontrol.service. It has NOT been retried or authorized here. A later exact approval would permit only a fresh registered drain and bridge-only graceful load, conditioned on acknowledged drain, preserved exact queues/conversation identities, unchanged daemon/session runs and pause marker before/after. Unknown work must remain retained, never treated as settled or replayed; inability to prove this preservation refuses restart. Current disk source is not a certificate of the old loaded shutdown behavior. No daemon restart, pause release, model trial or real bot/group close is included. Automatic continuation/manual-blocker authority and helper close remain disabled independently of loading source. No approval-card identifier was established: bounded metadata lookup returned zero pending questions in the two relevant bots; no duplicate card was created.
