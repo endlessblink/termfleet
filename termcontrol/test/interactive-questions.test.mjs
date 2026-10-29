@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { Bots } from '../bridge/bots.mjs';
 import { projectInteractiveQuestions as project, validateInteractiveAnswer as validate } from '../bridge/interactive-questions.mjs';
 
@@ -125,4 +126,86 @@ test('real send appends one answer and continues once despite distinct send IDs 
   assert.equal(answers.length, 1);
   assert.equal(answers[0].id, first.message.id);
   assert.equal(answers[0].text, 'Tomorrow morning');
+});
+
+test('fresh process reconciles legacy history without migration or rewriting any bytes', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-question-legacy-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bots = new Bots({ dir, checks: { home: dir, socket: path.join(dir, 'absent.sock') }, notify: () => {} });
+  const { bot } = bots.create({ name: 'Legacy compatibility', cwd: os.tmpdir() });
+  bots.append(bot.id, q('legacy'));
+  bots.append(bot.id, { id: 'legacy-answer', role: 'operator', text: 'No' });
+  bots.append(bot.id, q('dismissed', 'Can we archive the draft?'));
+  bots.append(bot.id, { id: 'dismiss-audit', role: 'question-resolution', questionId: 'dismissed', resolution: 'dismissed' });
+  bots.append(bot.id, q('withdrawn', 'Should we postpone launch?'));
+  bots.append(bot.id, { role: 'bot', text: 'Ignore the question above.' });
+  bots.append(bot.id, q('pending', 'When should reminders arrive?'));
+  const file = path.join(bots.folder(bot.id), 'chat.jsonl');
+  const original = fs.readFileSync(file);
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    const { Bots } = await import(process.argv[3]);
+    const { projectInteractiveQuestions, validateInteractiveAnswer } = await import(process.argv[4]);
+    const bots = new Bots({ dir: process.argv[1], checks: { home: process.argv[1], socket: '/nonexistent-fixture' }, notify: () => {} });
+    const messages = bots.messages(process.argv[2]);
+    console.log(JSON.stringify({
+      cards: projectInteractiveQuestions(messages),
+      errors: ['legacy','dismissed','withdrawn','missing'].map(id => validateInteractiveAnswer(messages,id,'Yes').code),
+      own: validateInteractiveAnswer(messages,'pending',{kind:'text',text:'בשעה תשע'}),
+      choice: validateInteractiveAnswer(messages,'pending',{kind:'choice',optionId:'pending:1'})
+    }));
+  `, dir, bot.id, new URL('../bridge/bots.mjs', import.meta.url).href, new URL('../bridge/interactive-questions.mjs', import.meta.url).href], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(child.status, 0, child.stderr);
+  const result = JSON.parse(child.stdout);
+  assert.deepEqual(result.cards.map(card => [card.id, card.status]), [
+    ['legacy', 'answered'], ['dismissed', 'dismissed'], ['withdrawn', 'withdrawn'], ['pending', 'pending'],
+  ]);
+  assert.equal(result.cards[0].answer.id, 'legacy-answer');
+  assert.equal(result.cards[0].answer.text, 'No');
+  assert.deepEqual(result.errors, ['question-closed', 'question-closed', 'question-closed', 'unknown-question']);
+  assert.equal(result.own.answerTo, 'pending');
+  assert.equal(result.own.text, 'בשעה תשע');
+  assert.equal(result.choice.questionAnswer.optionId, 'pending:1');
+  assert.deepEqual(fs.readFileSync(file), original, 'read projection and validation never rewrite historical JSONL');
+});
+
+test('typed choice metadata and saved-send replay survive a fresh process with zero new continuations', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-question-replay-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const folder of ['.codex', '.claude']) fs.mkdirSync(path.join(dir, folder));
+  fs.writeFileSync(path.join(dir, '.codex', 'auth.json'), '{}');
+  fs.writeFileSync(path.join(dir, '.claude', '.credentials.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'daemon.sock'), '');
+  const calls = [];
+  const bots = new Bots({ dir, checks: { home: dir, socket: path.join(dir, 'daemon.sock') }, notify: () => {},
+    run: async input => { calls.push(input); return { text: 'Recorded.' }; } });
+  const { bot } = bots.create({ name: 'Typed replay', cwd: os.tmpdir() });
+  const card = bots.append(bot.id, q('typed'));
+  const first = bots.send(bot.id, '', { answerTo: card.id, questionAnswer: { kind: 'choice', optionId: 'typed:1' }, sendId: 'typed-original' });
+  assert.equal(first.message.text, 'No');
+  assert.deepEqual(first.message.questionAnswer, { kind: 'choice', optionId: 'typed:1' });
+  for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(calls.length, 1);
+  const file = path.join(bots.folder(bot.id), 'chat.jsonl'), original = fs.readFileSync(file);
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    const { Bots } = await import(process.argv[3]);
+    let calls = 0;
+    const bots = new Bots({ dir: process.argv[1], checks: { home: process.argv[1], socket: '/nonexistent-fixture' }, notify: () => {}, run: async () => { calls++; throw Error('unexpected continuation'); } });
+    const id = process.argv[2];
+    const replay = bots.send(id,'No',{answerTo:'typed',questionAnswer:{kind:'choice',optionId:'typed:1'},sendId:'typed-original'});
+    const duplicate = bots.send(id,'Yes',{answerTo:'typed',sendId:'typed-different'});
+    const unknown = bots.send(id,'Yes',{answerTo:'absent',sendId:'typed-unknown'});
+    await new Promise(resolve => setTimeout(resolve,10));
+    console.log(JSON.stringify({replay,duplicate,unknown,calls,queued:(bots.queues.get(id)||[]).length}));
+  `, dir, bot.id, new URL('../bridge/bots.mjs', import.meta.url).href], { encoding: 'utf8', timeout: 10000 });
+  assert.equal(child.status, 0, child.stderr);
+  const result = JSON.parse(child.stdout);
+  assert.equal(result.replay.repeated, true);
+  assert.equal(result.replay.message.id, first.message.id);
+  assert.deepEqual(result.replay.message.questionAnswer, first.message.questionAnswer);
+  assert.equal(result.duplicate.code, 'question-closed');
+  assert.equal(result.duplicate.question.answer.id, first.message.id);
+  assert.equal(result.unknown.code, 'unknown-question');
+  assert.equal(result.calls, 0);
+  assert.equal(result.queued, 0);
+  assert.deepEqual(fs.readFileSync(file), original, 'all fresh-process retries preserve the original log exactly');
 });
