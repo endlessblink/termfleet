@@ -1,4 +1,5 @@
 import { statSync } from 'node:fs';
+import {progressStamp, withProgress} from './progress-publication.mjs';
 import * as claude from './adapters/claude.mjs';
 import * as codex from './adapters/codex.mjs';
 import * as opencode from './adapters/opencode.mjs';
@@ -27,11 +28,11 @@ export function readFeed(pane, opts = {}) {
   const a = adapterFor(pane);
   if (!a) return { events: [], pending: [], provider: pane.provider, available: false };
   const file = a.transcriptPath(pane);
-  const key = `${pane.provider}|${pane.id}|${pane.sessionId || ''}|${opts.limit ?? 60}|${file || ''}|${recordStamp(file)}`;
+  const key = `${pane.provider}|${pane.id}|${pane.sessionId || ''}|${opts.limit ?? 60}|${file || ''}|${recordStamp(file)}|${opts.progressDir || ''}|${progressStamp(pane, opts)}`;
   const now = Date.now();
   const hit = feedCache.get(key);
   if (hit && now - hit.at < FEED_CACHE_MS) return hit.value;
-  const value = readFeedUncached(pane, a, opts);
+  const value = withProgress(readFeedUncached(pane, a, opts), pane, opts);
   for (const [k, v] of feedCache) if (now - v.at >= FEED_CACHE_MS) feedCache.delete(k);
   while (feedCache.size >= FEED_CACHE_MAX) feedCache.delete(feedCache.keys().next().value);
   feedCache.set(key, { at: now, value });
@@ -92,7 +93,7 @@ export function sayLine(event) {
 export function visibleFeed(feed, limit = 60) {
   return {
     ...feed,
-    events: (feed.events || []).map((event) => (event.kind === 'tool' ? sayLine(event) || handoffLine(event) || event : event)).filter((event) => event.kind !== 'tool').slice(-limit),
+    events: (feed.events || []).map((event) => (event.kind === 'tool' ? handoffLine(event) || event : event)).filter((event) => event.kind !== 'tool').slice(-limit),
     pending: [],
   };
 }
