@@ -10,6 +10,49 @@ const tabs = [
 ];
 const req = (over = {}) => JSON.stringify({ version: 1, kind: 'close', requestId: 'req-12345678', paneId: 'terminal-tab-a-p1', by: 'phone', createdAt: 1000, ...over });
 
+test('automatic requests cannot enter manual card close before admission authority exists', () => {
+  for (const over of [
+    { by: 'auto-cleanup' },
+    { kind: 'close-finished-helper' },
+    { finishedHelperProof: { version: 1, completionToken: 'stale' } },
+    { kind: 'close-finished-helper', finishedHelperProof: { version: 1, paneId: 'terminal-tab-a-p1', completionToken: 'current-looking-token' } },
+  ]) {
+    const plan = planCloseRequest(req(over), tabs, 2000);
+    assert.equal(plan.ok, false);
+    assert.equal(plan.reason, 'guard-unavailable');
+  }
+});
+
+test('actual application loop refuses automatic proof without changing the card; manual close remains usable', async () => {
+  const ts = await import('typescript');
+  const vm = await import('node:vm');
+  const text = fs.readFileSync(new URL('../src/lib/closeRequestLoop.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(text + '\nexport { tick };', { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+  for (const automatic of [true, false]) {
+    let closes = 0, result;
+    const exports = {};
+    const invoke = async (name, args) => {
+      if (name === 'fs_home_dir') return '/fixture';
+      if (name === 'fs_list_dir') return [{ name: 'req.request.json', path: '/fixture/req.request.json', isDir: false }];
+      if (name === 'fs_read_file') return req({ createdAt: Date.now(), ...(automatic ? { kind: 'close-finished-helper', finishedHelperProof: { version: 1, completionToken: 'current-looking-token' } } : {}) });
+      if (name === 'fs_delete') return;
+      if (name === 'fs_write_file') { result = JSON.parse(args.contents); return; }
+      throw Error(`unexpected operation ${name}`);
+    };
+    const require = name => {
+      if (name === '../stores/workspace') return { useWorkspaceStore: { getState: () => ({ hydrating: false, tabs, closeTerminalSession: async () => { closes++; } }) } };
+      if (name === './closeRequests') return { planCloseRequest };
+      if (name === '@tauri-apps/api/core') return { invoke };
+      throw Error(`unexpected dependency ${name}`);
+    };
+    vm.runInNewContext(compiled, { require, exports, console: { info() {}, warn() {} } });
+    await exports.tick();
+    assert.equal(closes, automatic ? 0 : 1);
+    assert.equal(result.ok, !automatic);
+    if (automatic) assert.equal(result.reason, 'guard-unavailable');
+  }
+});
+
 test('a close request names exactly one card and is closed through its own close', () => {
   assert.deepEqual(planCloseRequest(req(), tabs, 2000), { ok: true, tabId: 'tab-a', title: 'Fix the photo upload', request: { requestId: 'req-12345678', paneId: 'terminal-tab-a-p1', by: 'phone', createdAt: 1000 } });
 });

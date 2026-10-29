@@ -43,7 +43,7 @@ function cardTerminalIds(tab: TabLike): string[] {
 
 export type ClosePlan =
   | { ok: true; request: CloseRequest; tabId: string; title: string }
-  | { ok: false; requestId: string | null; reason: "invalid" | "expired" | "not-found" | "several-terminals" };
+  | { ok: false; requestId: string | null; reason: "invalid" | "expired" | "not-found" | "several-terminals" | "guard-unavailable" };
 
 export function planCloseRequest(raw: string, tabs: TabLike[], now: number): ClosePlan {
   let value: unknown;
@@ -54,6 +54,11 @@ export function planCloseRequest(raw: string, tabs: TabLike[], now: number): Clo
   }
   const v = value as Record<string, unknown>;
   const requestId = typeof v?.requestId === "string" && /^[A-Za-z0-9-]{8,64}$/.test(v.requestId) ? v.requestId : null;
+  // Do not route automatic proof into the operator close/store/daemon path. PTY-only
+  // activity checks cannot fence work admitted to bot queues before terminal input.
+  if (v?.kind === "close-finished-helper" || v?.by === "auto-cleanup" || v?.finishedHelperProof !== undefined) {
+    return { ok: false, requestId, reason: "guard-unavailable" };
+  }
   if (!requestId || v.kind !== "close" || typeof v.paneId !== "string" || !v.paneId.startsWith("terminal-") || typeof v.createdAt !== "number") {
     return { ok: false, requestId, reason: "invalid" };
   }

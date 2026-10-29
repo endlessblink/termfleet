@@ -9,6 +9,38 @@ import { requestClose } from '../../scripts/lib/close-request.mjs';
 
 const fastPause = () => new Promise((r) => setTimeout(r, 5));
 
+test('automatic cleanup without exact proof never writes a manual close request', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-guarded-close-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let effects = 0;
+  const result = await requestClose('terminal-fixture', { by: 'auto-cleanup', dir, timeoutMs: 1, pause: async () => {}, running: async () => { effects++; return true; }, stop: async () => { effects++; return true; } });
+  assert.equal(result.reason, 'guard-unavailable');
+  assert.equal(result.ok, false);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.equal(effects, 0);
+});
+
+test('guarded proof uses a distinct envelope and neither fallback may issue raw kill', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-guarded-close-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const paneId = 'terminal-fixture';
+  const finishedHelperProof = { version: 1, paneId, completionToken: '["exact-saved-result"]' };
+  for (const response of [{ ok: false, reason: 'not-found' }, { ok: true, title: 'fixture' }]) {
+    let stops = 0, observed;
+    const result = await requestClose(paneId, { by: 'auto-cleanup', finishedHelperProof, dir, running: async () => true, stop: async () => { stops++; return true; }, pause: async () => {
+      const file = fs.readdirSync(dir).find(n => n.endsWith('.request.json'));
+      if (!file) return;
+      observed = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+      fs.rmSync(path.join(dir, file));
+      fs.writeFileSync(path.join(dir, `${observed.requestId}.result.json`), JSON.stringify(response));
+    } });
+    assert.equal(observed.kind, 'close-finished-helper', 'older apps must refuse rather than silently treat proof as manual close');
+    assert.deepEqual(observed.finishedHelperProof, finishedHelperProof);
+    assert.equal(result.ok, false, 'a bare app success is no guarded execution receipt');
+    assert.equal(stops, 0, JSON.stringify(response));
+  }
+});
+
 test('the app answers: closed, or refused with a plain reason', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-close-'));
   const app = setInterval(() => {

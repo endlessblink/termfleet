@@ -35,14 +35,19 @@ const REASONS = {
   expired: 'The request waited too long. Nothing was closed.',
   invalid: 'TermFleet refused the request. Nothing was closed.',
   'close-failed': 'TermFleet could not close it. Check the PC.',
+  'guard-unavailable': 'Not closed: automatic closure has no verified work-admission fence yet.',
 };
 
-export async function requestClose(paneId, { by = 'unknown', timeoutMs = 10_000, dir = closeRequestsDir(), pause = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, running = stillRunning, stop = stopInDaemon } = {}) {
+export async function requestClose(paneId, { by = 'unknown', finishedHelperProof, timeoutMs = 10_000, dir = closeRequestsDir(), pause = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, running = stillRunning, stop = stopInDaemon } = {}) {
   if (typeof paneId !== 'string' || !paneId.startsWith('terminal-')) return { ok: false, error: 'That is not a terminal.' };
+  const automatic = by === 'auto-cleanup' || finishedHelperProof !== undefined;
+  const refused = () => ({ ok: false, reason: 'guard-unavailable', error: REASONS['guard-unavailable'] });
+  if (automatic && (finishedHelperProof?.version !== 1 || finishedHelperProof.paneId !== paneId || typeof finishedHelperProof.completionToken !== 'string' || !finishedHelperProof.completionToken.trim() || finishedHelperProof.completionToken.length > 16_384)) return refused();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const requestId = randomUUID();
   const requestPath = join(dir, `${requestId}.request.json`), resultPath = join(dir, `${requestId}.result.json`);
-  writeFileSync(`${requestPath}.tmp`, JSON.stringify({ version: 1, kind: 'close', requestId, paneId, by: String(by).slice(0, 120), createdAt: now() }), { mode: 0o600 });
+  // Distinct kind: older apps must refuse, never discard proof and run a manual close.
+  writeFileSync(`${requestPath}.tmp`, JSON.stringify({ version: 1, kind: automatic ? 'close-finished-helper' : 'close', requestId, paneId, by: String(by).slice(0, 120), createdAt: now(), ...(automatic ? { finishedHelperProof } : {}) }), { mode: 0o600 });
   renameSync(`${requestPath}.tmp`, requestPath);
   const until = now() + timeoutMs;
   while (now() < until) {
@@ -51,6 +56,10 @@ export async function requestClose(paneId, { by = 'unknown', timeoutMs = 10_000,
     let result;
     try { result = JSON.parse(readFileSync(resultPath, 'utf8')); } catch { continue; } // still being written
     rmSync(resultPath, { force: true });
+    // There is currently no atomic admission authority or guarded execution receipt.
+    // A plain app success, not-found or still-running must never authorize raw kill.
+    // Keep all automatic requests closed off until that authority is implemented.
+    if (automatic) return refused();
     if (!result.ok && result.reason === 'not-found') {
       // The app has no such card. Already ended in the daemon: that is closed. Still running:
       // an app from before the 2026-10-20 close fix (it matched the wrong id), so the daemon
