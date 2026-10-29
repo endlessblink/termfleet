@@ -142,6 +142,12 @@ fn load_from_path(path: &std::path::Path) -> UserConfig {
     config
 }
 
+/// Synthetic fixture entry for sibling-module tests; never a runtime setter.
+#[cfg(test)]
+pub(crate) fn load_test_config(path: &std::path::Path) -> UserConfig {
+    load_from_path(path)
+}
+
 /// No inferred roots or environment override for the source itself.
 pub(crate) fn helper_owner_source(config: &UserConfig) -> Option<&HelperOwnerSource> {
     config.helper_owner_source.as_ref()
