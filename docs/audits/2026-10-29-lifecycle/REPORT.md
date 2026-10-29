@@ -250,3 +250,10 @@ automatic pause true and no drain acknowledgement. See
 the loaded-bridge metadata gap and corroborates the earlier bounded source
 match. The context was disposed. No signal, replay or runtime change was made;
 authenticated rendering and original-request product completion remain unproved.
+
+The readback command also supports a bounded 20-minute in-memory session hold
+for a separately approved transition. Its input accepts only maintenance identity
+readback or exit, never a signal, reload, arbitrary URL or mutating command. A
+direct CLI trial confirmed unknown commands are refused and the old normal
+server returns 404 rather than falsely claiming maintenance identity. The trial
+exited and disposed its context; no session is currently retained by it.
