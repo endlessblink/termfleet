@@ -11428,3 +11428,10 @@ Source9ce65fa +qualitycc28f4d; in_progress/verifying, no bridge reload. Two fail
 
 
 2026-10-29T10:08:52.825UTC: complete for narrow parser/persistence correction. Natural final declaration retained separate exact Goal/Task in next organic own user-prompt, exact original pane/thread; c09 independently confirmed once. TF-157 resolved, BUG-97 DONE. Broader organic non-Stop event/card/checkmark and canonical coverage failures remain open; original three request items still partial.
+
+
+### TF-158 disabled admission client foundation — 2026-10-29
+
+Parent owns scripts/lib/session-admission.mjs and its test only: injectable versioned snapshot/reserve/settle adapter, no production import, default transport, persistent store, delivery, retry, fallback or close. Decimal u64 revision and exact authority/run/work/reservation bindings validated; historical receipts never masquerade as fresh snapshots, settled replay never authorizes delivery. RED missing module then6/6 tests PASS /tmp/termfleet-admission-client-green.tap; syntax/diff PASS, independent source review no blockers. Parent separately read back43/43 refusal-foundation subset, not worker combined64. Rust parser global-lock regression independently found and worker reports corrected14/14 admission tests before freeze.
+
+Still in_progress: this adapter and hard-disabled daemon protocol are foundations only. Full bot owner-scope queues, direct input admission and restart reconciliation are uncovered; no automatic helper close enabled, no real terminal closed or daemon/app restarted. R-20555 remains partial; existing question bridge activation rejection/approval is separate and unchanged.
