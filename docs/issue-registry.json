@@ -17048,6 +17048,91 @@
           "note": "2026-10-29 coordinated5afb16d activation rejected again by automatic approval review BEFORE execution. Exact reason: SIGUSR2 live bridge + restart termcontrol.service may alter paused queued work/disrupt service; no trusted direct user approval for exact operation; prior rejection binding, no workaround.29 pause/restart checks PASS /tmp/termfleet-activation-preservation.tap; isolated durable2 cold-start proof0 provider turns and unchanged queue. Explicit exact-operation approval card now pending. No signal/restart/resume; last observed bridge85549, daemon2068834, pause retained, durable2."
         }
       ]
+    },
+    {
+      "id": "TF-150",
+      "title": "Progress command reports delivery without a message receipt",
+      "state": "verifying",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "termfleet-say exits successfully even when nested tool calls are absent from displayed progress",
+      "rootCause": "CLI only prints a success line; feed reconstruction depends on a truncated top-level command summary",
+      "guard": "Nested, batched and long progress messages require exact pane-bound delivery read-back without duplicate final replies",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:38:57.714Z",
+          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
+        },
+        {
+          "kind": "source",
+          "at": "2026-10-29T09:42:35.789Z",
+          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Replace inferred delivery with an explicit pane-bound progress receipt and synthetic failure tests",
+      "history": [
+        {
+          "at": "2026-10-28T15:21:55.948Z",
+          "type": "created",
+          "note": "Read-only source and synthetic extraction diagnosis; real authenticated delivery unverified."
+        },
+        {
+          "at": "2026-10-28T15:24:40.504Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Source and bounded summary extraction confirm success is not a delivery receipt; no authenticated live proof."
+        },
+        {
+          "at": "2026-10-28T15:24:41.115Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "docs/termfleet-audit-extraction.mjs reproduces missed nested summary and truncated progress text."
+        },
+        {
+          "at": "2026-10-28T15:25:08.524Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "2026-10-28 audit: progress CLI only prints success; nested summary absent and long text truncated in docs/termfleet-audit-extraction.mjs. Authenticated production receipt unverified."
+        },
+        {
+          "at": "2026-10-29T09:38:55.177Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Two baseline regressions failed before repair; exact durable receipt and tool-input-only guards now pass."
+        },
+        {
+          "at": "2026-10-29T09:38:56.016Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "BUG-96: strict live conversation match, bounded fsync/read-back store, cached feed integration; no bot authority fallback."
+        },
+        {
+          "at": "2026-10-29T09:38:57.714Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
+        },
+        {
+          "at": "2026-10-29T09:38:59.239Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and 36 focused tests pass; coordinate bridge-only load preserving maintenance pause, then authenticated feed/render exact receipt read-back."
+        },
+        {
+          "at": "2026-10-29T09:42:35.789Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
+        }
+      ]
     }
   ]
 }
