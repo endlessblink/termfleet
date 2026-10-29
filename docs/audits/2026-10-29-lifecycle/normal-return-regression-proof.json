@@ -1,0 +1,11 @@
+{
+  "command": "node --test termcontrol/test/automation-pause.test.mjs termcontrol/test/automation-drain-server.test.mjs",
+  "exit_code": 0,
+  "tests": 8,
+  "passed": 8,
+  "failed": 0,
+  "headless": true,
+  "coverage": "Existing pause guard, cleanup and sleep refusal, await race protection, unpaused positive control, isolated full bridge drain and phone/desktop older-question UI. No live runtime verification.",
+  "expected_loaded_source_sha256": "b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d",
+  "activation_performed": false
+}

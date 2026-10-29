@@ -2,6 +2,20 @@
 
 ## Current operation readback — 2026-10-29 16:52 UTC
 
+Follow-up: restoring chat access is now the active user priority. The
+[exact paused return preview](normal-return-decision.md) is prepared, with an
+explicit normal entrypoint, automatic pause, waiting notifications disabled and
+dock changes disabled. Eight existing regressions and two production-style
+synthetic startup cases passed; both cases ran beyond 125 seconds with unchanged
+retained authority files, read-only fake-daemon requests and no process/provider
+or outbound connection attempts. The 450-file source/assets/dependency manifest
+matches the reviewed committed runtime. This is offline evidence only. A linked
+approval question has been presented for the separately reserved normal return;
+no normal activation has occurred. Current gate: **manual_action_required** for
+that exact return approval. Initial live acceptance will read metadata, frontend
+bytes and bot-list metadata only; it will not fetch private individual chats or
+retire their question cards. Original request outcomes remain unfinished.
+
 The exact controlled-maintenance preview was approved by Noam's `go` and executed.
 This supersedes historical references below to missing maintenance permission and
 the old running background PID. Authenticated readback now identifies PID 4090423

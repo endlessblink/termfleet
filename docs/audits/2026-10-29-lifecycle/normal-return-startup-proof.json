@@ -1,0 +1,365 @@
+{
+  "candidate": "paused normal bridge",
+  "revision": "a15a4d38f8599d1b7bba643b7bdc514cc4adaa1a",
+  "fixture": "synthetic HOME, real server, no TC_CONFIG_DIR, real startup timers, subprocess/network traps, fake daemon; no live state or sessions",
+  "results": [
+    {
+      "case": "environment-pause",
+      "pass": true,
+      "elapsed_ms": 125074,
+      "source_sha256": "b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d",
+      "automatic_actions": {
+        "protocol": "registered-automatic-drain-v1",
+        "paused": true,
+        "reason": "startup maintenance pause",
+        "quiescence_verified": false,
+        "active": [],
+        "retained": [],
+        "deliveries": [],
+        "delivery_history": {
+          "completed_limit": 100,
+          "completed_omitted": 0,
+          "pending_retained_in_full": true
+        },
+        "timers": 13,
+        "maintenance": null
+      },
+      "daemon_requests": [
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions"
+      ],
+      "protected_files": [
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/bot.json",
+          "sha256": "eef9482c8a45e406a7776483c969af7c53c4ab632c77ae63853d5e8389e2f6a3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/bot.json",
+          "sha256": "37d374820d7d18bb08550133c361cad297ac275ba288793f7054abda9f487c90"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/bot.json",
+          "sha256": "575c1214e6300113aaabb8aa88200c59275d78892f2d334fcc744f20e7f73e02"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/push.json",
+          "sha256": "cda56319afd5b974dde8a0c2a8630cee458b9b1b9bcd9c8241870061f5b792db"
+        }
+      ],
+      "no_outbound_attempts": true,
+      "ui_html_served": true,
+      "authenticated_list_and_chat": true
+    },
+    {
+      "case": "retained-uncertainty",
+      "pass": true,
+      "elapsed_ms": 125081,
+      "source_sha256": "b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d",
+      "automatic_actions": {
+        "protocol": "registered-automatic-drain-v1",
+        "paused": true,
+        "reason": "unsettled automatic operations",
+        "quiescence_verified": false,
+        "active": [],
+        "retained": [
+          {
+            "id": "fixture-pending",
+            "label": "fixture retained delivery",
+            "reference": {
+              "id": "synthetic-delivery"
+            },
+            "reason": "interrupted operation"
+          }
+        ],
+        "deliveries": [
+          {
+            "version": 1,
+            "id": "fixture-pending",
+            "label": "fixture retained delivery",
+            "kind": "delivery",
+            "state": "uncertain",
+            "at": 1,
+            "reference": {
+              "id": "synthetic-delivery"
+            }
+          }
+        ],
+        "delivery_history": {
+          "completed_limit": 100,
+          "completed_omitted": 0,
+          "pending_retained_in_full": true
+        },
+        "timers": 13,
+        "maintenance": null
+      },
+      "daemon_requests": [
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions",
+        "listSessions"
+      ],
+      "protected_files": [
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/bot.json",
+          "sha256": "cafef461c9ea79b50c0cc07403cb2f3e7c95922c9e13d480f2dbeac0e11a9f74"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/111111111111/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/bot.json",
+          "sha256": "bf7a37946f42c0912bdf4964d6adefe4f08efb2c3c2f14a9d6c661ac9ea90685"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/222222222222/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/bot.json",
+          "sha256": "e65c14c210703aedebbd1ad3012079404c01eff0b4b237e7f0b0e1c2d476ebf6"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/chat.jsonl",
+          "sha256": "81cae61a3750fdf79439c7fdae76322cd06571b1dcb3d73cd6207f93a1344dee"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/read.json",
+          "sha256": "a27e0e4d11df025e92947f4d7c340ae32dc0089fbaea996114e9c61b7abe58f3"
+        },
+        {
+          "path": "home/.config/termcontrol/bots/333333333333/helper-events.jsonl",
+          "sha256": "25415665b92bfeb160da2e48db2abcc5567c85e9810d246ae43e0b53d15dcbe5"
+        },
+        {
+          "path": "home/.config/termcontrol/automatic-operations/fixture-pending.pending.json",
+          "sha256": "9582becbd4d37a575a2ae22ee4c2895c2cea2c210025e9fc221e84de0c78a806"
+        },
+        {
+          "path": "home/.config/termcontrol/push.json",
+          "sha256": "cda56319afd5b974dde8a0c2a8630cee458b9b1b9bcd9c8241870061f5b792db"
+        }
+      ],
+      "no_outbound_attempts": true,
+      "ui_html_served": true,
+      "authenticated_list_and_chat": true
+    }
+  ],
+  "errors": [],
+  "activated": false,
+  "pass": true,
+  "limits": [
+    "No live service, real terminal session, real authentication or provider tested.",
+    "Synthetic retained fields demonstrate byte preservation under pause, not semantic safety of later replay.",
+    "Fixture chat GET has no helper/question cards; live chat GET may retire observed terminal questions.",
+    "No visual acceptance, universal quiescence or original task-completion claim.",
+    "Initial trial preparation omitted shared modules and initially trapped the normalized fake socket path; corrected before the accepted run. Another run timed out at the tool120-second bound; it is not accepted evidence. Final run used explicit180-second bound and30-second heartbeats."
+  ],
+  "artifact_graph_sha256": "909e81143ad251a5426e44c487d61988ae0f4f88d432d7ce858412481f9e2c08"
+}

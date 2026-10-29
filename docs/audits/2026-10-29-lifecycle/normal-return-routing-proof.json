@@ -1,0 +1,9 @@
+{
+  "pid": 4090423,
+  "method": "Allowlisted effective routing settings only; no other keys or values returned.",
+  "explicitRouting": {
+    "TC_HOST": "127.0.0.1",
+    "TC_PORT": "7810"
+  },
+  "preservedByNormalOverride": true
+}
