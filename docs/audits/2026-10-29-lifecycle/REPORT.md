@@ -1,5 +1,23 @@
 # Request lifecycle investigation — 2026-10-29
 
+## Current operation readback — 2026-10-29 16:52 UTC
+
+The exact controlled-maintenance preview was approved by Noam's `go` and executed.
+This supersedes historical references below to missing maintenance permission and
+the old running background PID. Authenticated readback now identifies PID 4090423
+and frozen graph `a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c`.
+The operational server is not loaded; dispatch and recovery are disabled. Before
+and after fingerprints match exactly across saved bot conversation identities,
+ordered queues (two messages), pause, operation records, daemon identity and all
+nine terminal sessions. See [executed decision](maintenance-decision.md) and its
+direct readback/preservation artifacts. This controlled interruption does not
+prove a clean drain or settle old unknown effects. No provider trial, replay,
+pause release, desktop/daemon restart, closure or normal restoration occurred.
+Bot chats remain unavailable in inspection mode. The overall request remains
+**in_progress**; normal activation is a separate reviewed action requiring
+explicit approval. Narrow command/hook repairs already verified remain distinct
+from unverified operational-server changes and unfinished original requests.
+
 State: **in_progress** for the overall workflow repair. The bounded audit, read-only diagnostic and narrow coordination repair (TF-159) are delivered. Existing owners are continuing the continuation and integration candidates; their work is not replaced by an approval request. Production activation and authenticated product acceptance remain later gates. The underlying continuation, closure, release-reporting and token-saving work is **not complete**.
 
 ## Verdict

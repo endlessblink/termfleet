@@ -1,8 +1,11 @@
 # Prepared background-server maintenance check
 
-Status: **in_progress**. Both preservation evidence and exact permission for the
-previously rejected live maintenance operation remain missing. Permission alone
-would not satisfy the technical gate below.
+Status: **in_progress** overall. The separately reviewed controlled interruption
+was explicitly approved and executed at 16:52 UTC. Its exact frozen inspection
+package is now authenticated as loaded and its preservation checks passed.
+See [executed decision and evidence](maintenance-decision.md). Normal operation
+has not been restored or approved. The older drain route below remains historical
+and ineligible; its safety conditions have not been claimed as satisfied.
 
 The original drain-and-reload route below remains ineligible. A later, distinct
 [controlled maintenance interruption](maintenance-decision.md) is now prepared:
@@ -23,10 +26,10 @@ Follow-up: `985a448` extends recorded-answer projection to finishing/compaction;
 refuses new HTTP admission after shutdown begins; seven callback/headless outbox
 checks independently pass. Neither change establishes safety of the old process.
 
-The background server still runs an older version. Loading the prepared server
-changes requires a controlled server interruption. Two messages are retained in
-its queue. The desktop window and terminal keeper are separate processes and
-remain outside this operation.
+The background service now runs only the frozen inspection package, PID 4090423.
+Two messages remain retained in its queue. The prepared operational-server changes
+are not loaded. The desktop window and terminal keeper remain separate, unchanged
+processes outside this operation.
 
 ## Scope of any later permission request
 

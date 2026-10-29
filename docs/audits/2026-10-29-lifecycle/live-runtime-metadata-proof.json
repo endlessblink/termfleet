@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-10-29T16:31:16.345Z",
+  "observedAt": "2026-10-29T16:48:49.545Z",
   "kind": "authenticated-live-runtime-metadata",
   "authProvenance": "Existing loopback /embed route, no forged headers, API-only headless memory session; not a human sign-in.",
   "credentialFilesRead": false,

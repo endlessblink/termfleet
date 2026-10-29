@@ -1,0 +1,9 @@
+{
+  "at": "2026-10-29T16:52:03.264548+00:00",
+  "dropInCreated": true,
+  "effectiveCommandMatches": true,
+  "oldPid": 85549,
+  "restartRequested": false,
+  "artifactSha256": "a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
+  "approval": "User go to exact linked controlled-maintenance preview; normal operation excluded."
+}

@@ -1,0 +1,12 @@
+{
+  "observedAt": "2026-10-29T16:53:49.501Z",
+  "kind": "authenticated-maintenance-readback",
+  "pid": 4090423,
+  "loaded_at": "2026-10-29T16:52:16.711Z",
+  "mode": "startup-maintenance",
+  "source_sha256": "a56c0d23e122440e1c260a85480fdd004dfc64c15beb6087ca335af024dad22c",
+  "normalServerLoaded": false,
+  "dispatchEnabled": false,
+  "recoveryEnabled": false,
+  "legacyOutcomes": "unknown"
+}

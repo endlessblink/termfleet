@@ -1,6 +1,26 @@
 # Controlled maintenance interruption — decision preview
 
-**Awaiting exact permission. Not executed. The original workflow is not complete.**
+**Approved and executed on 2026-10-29 at 16:52 UTC. The original workflow is not complete.**
+
+Noam replied `go` to this exact reviewed scope. The new drop-in was created
+without replacing an existing file; effective-command verification passed before
+the restart. One initial service command could not connect to the user bus and
+sent no restart request. The single request through the verified user bus then
+succeeded. Authenticated readback reports PID **4090423**, the exact artifact
+digest below, inspection mode, normal server not loaded, dispatch disabled and
+recovery disabled. Before/after preservation fingerprints match:
+`083ecc0d1a27b67522c8c7ed8188f790d518e9b77cce645ffbbba915e33769ce`.
+Both queued messages, all 11 saved bot conversation identities, the pause marker,
+and all nine terminal sessions/daemon identities were retained. No new operation
+record appeared. This proves the approved isolation and preservation checks;
+it does not resolve unobservable old effects or any original product request.
+
+Evidence: [effective command](maintenance-effective-command-proof.json),
+[authenticated running identity](live-maintenance-readback.json),
+[before](maintenance-preservation-before.json) and
+[after](maintenance-preservation-after.json).
+Bot chats remain unavailable. Returning to normal operation remains separately
+approval-gated; no automatic fallback or additional restart was performed.
 
 This operation would switch only TermControl's background service into inspection
 mode. Bot chats on the phone and Agents panel would be unavailable until a
