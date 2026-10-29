@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T09:41:40.673Z",
+  "updatedAt": "2026-10-29T09:56:13.853Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16958,14 +16958,14 @@
           "note": "/tmp/termfleet-progress-question-isolated.json and screenshots390/1400 actual authenticated disposable bridge with fake provider/daemon: progress-only + waiting-only final renders one3button card and navigation, choice and Hebrew own-text persisted/reloaded, only read fake daemon operations. Production source PID85549 not activated; public private-headless URL reaches login only, no public-authenticated or physical acceptance."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T09:33:22.181Z",
-          "note": "Independent additive commit cfe4128 plus integration5969bcf fresh parent replay32/32 /tmp/termfleet-question-compat-final.tap. Fresh-process legacy/typed replay original bytes/identity preserved, closed/unknown rejection; activation still manual gate."
-        },
-        {
           "kind": "source",
           "at": "2026-10-29T09:41:40.672Z",
           "note": "2026-10-29 coordinated5afb16d activation rejected again by automatic approval review BEFORE execution. Exact reason: SIGUSR2 live bridge + restart termcontrol.service may alter paused queued work/disrupt service; no trusted direct user approval for exact operation; prior rejection binding, no workaround.29 pause/restart checks PASS /tmp/termfleet-activation-preservation.tap; isolated durable2 cold-start proof0 provider turns and unchanged queue. Explicit exact-operation approval card now pending. No signal/restart/resume; last observed bridge85549, daemon2068834, pause retained, durable2."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:55:34.016Z",
+          "note": "New acceptance gap reproduced RED: canonical pending question omitted by Bots.summary and collectWaiting. Fixed existing projection to summary/sidebar/global Waiting with stable original ID and exact-card navigation. /tmp/termfleet-question-notifications-final.tap 37/37 PASS includes prior32 and5 new store/notifier/headless390/1400 regressions; JSONL and original answer identity preserved, settled reload clears attention, fake notifier once-only. Independent read-only code review no blockers; fixture visual PASS, not production proof. Existing exact automatic-review drain/restart rejection and pending unanswered approval remain binding."
         }
       ],
       "owner": "termfleet",
@@ -17046,6 +17046,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "2026-10-29 coordinated5afb16d activation rejected again by automatic approval review BEFORE execution. Exact reason: SIGUSR2 live bridge + restart termcontrol.service may alter paused queued work/disrupt service; no trusted direct user approval for exact operation; prior rejection binding, no workaround.29 pause/restart checks PASS /tmp/termfleet-activation-preservation.tap; isolated durable2 cold-start proof0 provider turns and unchanged queue. Explicit exact-operation approval card now pending. No signal/restart/resume; last observed bridge85549, daemon2068834, pause retained, durable2."
+        },
+        {
+          "at": "2026-10-29T09:55:34.016Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "New acceptance gap reproduced RED: canonical pending question omitted by Bots.summary and collectWaiting. Fixed existing projection to summary/sidebar/global Waiting with stable original ID and exact-card navigation. /tmp/termfleet-question-notifications-final.tap 37/37 PASS includes prior32 and5 new store/notifier/headless390/1400 regressions; JSONL and original answer identity preserved, settled reload clears attention, fake notifier once-only. Independent read-only code review no blockers; fixture visual PASS, not production proof. Existing exact automatic-review drain/restart rejection and pending unanswered approval remain binding."
         }
       ]
     },

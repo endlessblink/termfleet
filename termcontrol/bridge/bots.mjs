@@ -20,7 +20,7 @@ import { uploadDir } from './uploads.mjs';
 import { skillPrompt } from './skills.mjs';
 import { parseQuestion, recoverProgressQuestion, recoverProgressQuestions, findMedia, MEDIA_RULE, QUESTION_RULE, markRepeatedQuestions, markRepeatedTerminalAsks, markWithdrawnQuestions, markQuestionResolutions, needsLink, sameQuestion, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
 import { parseChecklist, CHECKLIST_RULE, carryCard, checklistAnswer } from './bot-checklist.mjs';
-import { validateInteractiveAnswer } from './interactive-questions.mjs';
+import { projectInteractiveQuestions, validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
 import { endFollows } from './follows.mjs';
 import { recordOwnerWords } from './owner-words.mjs';
@@ -730,6 +730,8 @@ export class Bots {
     const bot = this.read(id);
     if (!bot) return null;
     const chat = this.messages(id);
+    const pendingQuestions = projectInteractiveQuestions(chat).filter(q => q.status === 'pending')
+      .map(({ id, text }) => ({ id, text, kind: 'bot' }));
     const last = [...chat].reverse().find((m) => m.role !== 'activity');
     const working = this.running.get(id);
     const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
@@ -743,13 +745,14 @@ export class Bots {
       helpers: this.helpers(id),
       mainResetsAt: (bot.active && bot.active !== bot.provider) ? (this.health()[bot.provider]?.limitedUntil || null) : null,
       id: bot.id, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
-      state: working ? 'working' : bot.blocked || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : last?.role === 'error' ? 'failed' : openTasks ? 'pending' : 'idle',
+      state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : last?.role === 'error' ? 'failed' : openTasks ? 'pending' : 'idle',
+      pendingQuestions,
       helperDelivery,
       openTasks,
       blocked: bot.blocked ? { ask: bot.blocked.ask, at: bot.blocked.at } : bot.unresolvedHelperTurns?.length
         ? { ask: 'Check what happened before retrying the helper result.', at: bot.unresolvedHelperTurns[0].at } : null,
       waitingForReset: bot.retry ? bot.retry.at : null,
-      health: bot.blocked ? { level: 'bad', text: 'Needs you' }
+      health: bot.blocked || pendingQuestions.length ? { level: 'bad', text: 'Needs you' }
         : last?.role === 'error' ? { level: 'bad', text: 'Last reply failed' }
           : bot.retry ? { level: 'warn', text: 'Waiting for a plan to reset' }
             : (bot.active && bot.active !== bot.provider) ? { level: 'warn', text: `On its backup plan` }

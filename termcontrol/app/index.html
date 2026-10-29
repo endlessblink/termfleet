@@ -2901,7 +2901,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.querySelectorAll('.fleetbar select').forEach(el=>{el.onchange=()=>{localStorage.setItem(`termcontrol-${el.dataset.pref}`,el.value);fleet(Boolean(focusedPane));};});
   container.querySelectorAll('.attention-review,.pane').forEach(el=>{el.classList.toggle('selected',el.classList.contains('pane') && el.dataset.id===selected);el.onclick=()=>openFleetPane(el);});
   container.querySelectorAll('[data-room]').forEach(el=>{el.onclick=()=>{history.pushState({room:el.dataset.room},'','#room:'+el.dataset.room);openRoom(el.dataset.room);};});
-  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{const go=el.dataset.go;if(go.startsWith('#bot:')){const id=go.slice(5);history.pushState({bot:id},'',go);openBot(id);}else{const id=go.slice(1);history.pushState({pane:id,openedFromAgents:true},'',go);chat(id);}};});
+  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{const go=el.dataset.go;if(go.startsWith('#bot:')){const id=go.slice(5);history.pushState({bot:id},'',go);openBot(id,{attention:true,attentionQuestion:el.dataset.questionId || null});}else{const id=go.slice(1);history.pushState({pane:id,openedFromAgents:true},'',go);chat(id);}};});
   const waitingDetails=container.querySelector('.waiting-panel');waitingDetails?.querySelector('summary')?.addEventListener('click',()=>{try{sessionStorage.setItem('termcontrol-waiting-open',waitingDetails.open?'closed':'open');}catch{}},{once:true});
   const inboxButton=container.querySelector('.open-inbox');if(inboxButton)inboxButton.onclick=event=>{event.preventDefault();event.stopPropagation();history.pushState({inbox:true},'','#inbox');openInbox();};
   const cleanupButton=container.querySelector('.cleanup-idle');if(cleanupButton)cleanupButton.onclick=()=>openCleanup(cleanupButton);
@@ -3256,7 +3256,7 @@ function waitingHtml(items){
   let open=true;try{open=sessionStorage.getItem('termcontrol-waiting-open')!=='closed';}catch{}
   const tag={try:ui('Try','לנסות'),approve:ui('Approve','לאשר'),answer:ui('Answer','לענות')};
   const answerable=items.filter(i=>i.kind!=='try' && i.source==='terminal').length;
-  return `<details class="waiting-panel" data-key="waiting"${open?' open':''}><summary><span class="waiting-title">${ui('Waiting for you','ממתין לך')}</span><span class="waiting-count">${items.length}</span>${answerable>1?`<button type="button" class="open-inbox">${ui('Answer all here','מענה לכולם כאן')}</button>`:''}</summary><div class="waiting-list">${items.map(i=>`<button type="button" class="waiting-row waiting-${esc(i.kind)}" data-go="${esc(i.go)}" data-key="waiting:${esc(i.key)}"><span class="waiting-tag">${esc(tag[i.kind] || i.kind)}</span><span class="waiting-copy"><span class="waiting-who" dir="auto">${esc(i.who)}</span><span class="waiting-what" dir="auto">${esc(i.what)}</span><span class="waiting-todo" dir="auto">${esc(i.kind==='try'?ui('Try: ','לנסות: ')+i.todo:i.todo)}</span></span></button>`).join('')}</div></details>`;
+  return `<details class="waiting-panel" data-key="waiting"${open?' open':''}><summary><span class="waiting-title">${ui('Waiting for you','ממתין לך')}</span><span class="waiting-count">${items.length}</span>${answerable>1?`<button type="button" class="open-inbox">${ui('Answer all here','מענה לכולם כאן')}</button>`:''}</summary><div class="waiting-list">${items.map(i=>`<button type="button" class="waiting-row waiting-${esc(i.kind)}" data-go="${esc(i.go)}"${i.questionId?` data-question-id="${esc(i.questionId)}"`:''} data-key="waiting:${esc(i.key)}"><span class="waiting-tag">${esc(tag[i.kind] || i.kind)}</span><span class="waiting-copy"><span class="waiting-who" dir="auto">${esc(i.who)}</span><span class="waiting-what" dir="auto">${esc(i.what)}</span><span class="waiting-todo" dir="auto">${esc(i.kind==='try'?ui('Try: ','לנסות: ')+i.todo:i.todo)}</span></span></button>`).join('')}</div></details>`;
 }
 
 // TF-096 bots: managers that run outside the terminals (like Grok Bot's bots) and
@@ -3773,7 +3773,7 @@ async function botMemoryDialog(id,name){
   await render();
 }
 
-async function openBot(id,{motion=null,attention=false}={}){
+async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={}){
   releaseWorkDashboard?.();
   loadBotModels();paintOpenBot();clearSideAsks();
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));
@@ -3816,11 +3816,12 @@ async function openBot(id,{motion=null,attention=false}={}){
   const unanswered=document.createElement('details');unanswered.className='bot-unanswered';unanswered.hidden=true;bar.prepend(unanswered);
   const help=document.createElement('section');help.className='bot-attention';help.hidden=true;help.tabIndex=-1;bar.prepend(help);
   let currentAttention=null,currentStatusKey=null,currentDiagnostic=null;
-  const openAttention=()=>{
-    const target=currentAttention?.target;
+  const openAttention=(questionId=null)=>{
+    const target=questionId?{id:questionId,kind:'bot'}:currentAttention?.target;
     const selector=target?.kind==='terminal'?'[data-term-ask]':target?.kind==='blocked'?'[data-help-block]':'[data-qid]';
     const key=target?.kind==='terminal'?'termAsk':target?.kind==='blocked'?'helpBlock':'qid';
     const card=target && [...main.querySelectorAll(selector)].find(el=>el.dataset[key]===target.id && !el.matches('.answered,.ended,.withdrawn'));
+    if(questionId && !card)return;
     following=false;
     if(card){const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center',behavior:'instant'});const place=chatPlace(main,false);heldPlace=place.row?{...place,after:main.scrollTop}:null;}
     else{const details=help.querySelector('details');if(details)details.open=true;help.focus({preventScroll:true});help.scrollIntoView({block:'nearest',behavior:'instant'});}
@@ -4149,7 +4150,7 @@ async function openBot(id,{motion=null,attention=false}={}){
       const retry=main.querySelector('.bot-retry');
       if(retry)retry.onclick=async()=>{retry.disabled=true;try{const r=await fetch('/api/bot/retry',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error);}catch(e){note(e.message || ui('Could not retry.','לא ניתן לנסות שוב.'),true);retry.disabled=false;}render();};
     }
-    if(attentionRequested && currentAttention){attentionRequested=false;help.hidden=false;openAttention();}
+    if(attentionRequested && (attentionQuestion || currentAttention)){attentionRequested=false;help.hidden=!currentAttention;openAttention(attentionQuestion);}
   };
   await render();
   requestAnimationFrame(()=>{chatHandoff?.remove();chatHandoff=null;});

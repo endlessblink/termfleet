@@ -7,9 +7,9 @@ const status = (label, words, details) => ({
   kind: 'status', label, text: words, action: ['View details', 'הצגת פרטים'], target: null, details,
 });
 
-export function botAttention(bot, { questions = [], messages = [], full = false } = {}) {
+export function botAttention(bot, { questions = null, messages = [], full = false } = {}) {
   if (!bot || typeof bot !== 'object' || Array.isArray(bot)) return null;
-  const question = list(questions).find(q => q && text(q.id) && ['bot', 'terminal'].includes(q.kind) && text(q.text));
+  const question = list(questions === null ? bot.pendingQuestions : questions).find(q => q && text(q.id) && ['bot', 'terminal'].includes(q.kind) && text(q.text));
   if (question) return {
     kind: 'question', label: ['Needs you', 'נדרש מענה'], text: pair(question.text),
     action: ['Open question', 'פתיחת השאלה'], target: { id: question.id, kind: question.kind }, details: [],
@@ -44,7 +44,7 @@ export function botAttention(bot, { questions = [], messages = [], full = false 
     ['No current helper question is attached.'],
   );
 
-  if (bot.state === 'needs-you') return status(
+  if (bot.state === 'needs-you' && !(Array.isArray(questions) && list(bot.pendingQuestions).length)) return status(
     ['Status needs checking', 'צריך לבדוק את המצב'],
     ['This status has no current question or request attached.', 'לא מצורפת למצב הזה שאלה או בקשה נוכחית.'],
     [full ? 'No current question, request or unverified helper update was attached.' : 'Open the chat to check its current status.'],

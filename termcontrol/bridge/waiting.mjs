@@ -37,6 +37,12 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
   const items = [];
   for (const b of bots) {
     if (b.hidden) continue;
+    const seenQuestions = new Set();
+    for (const q of Array.isArray(b.pendingQuestions) ? b.pendingQuestions : []) {
+      if (!q || typeof q.id !== 'string' || !q.id || typeof q.text !== 'string' || !q.text.trim() || seenQuestions.has(q.id)) continue;
+      seenQuestions.add(q.id);
+      items.push({ key: `botquestion:${b.id}:${q.id}`, kind: 'answer', source: 'bot', who: clip(b.name, 40), what: clip(q.text, 140), todo: 'Answer it in the chat', go: `#bot:${b.id}`, questionId: q.id });
+    }
     if (b.blocked?.ask) items.push({ key: `botask:${b.id}:${hash(b.blocked.ask)}`, kind: 'answer', source: 'bot', who: clip(b.name, 40), what: clip(b.blocked.ask, 140), todo: 'Answer it in the chat', go: `#bot:${b.id}` });
   }
   // A terminal a bot started is that bot's work: listed once, named by the bot, and opening
