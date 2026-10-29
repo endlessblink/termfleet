@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T09:33:22.181Z",
+  "updatedAt": "2026-10-29T09:41:40.673Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16953,11 +16953,6 @@
       "guard": "Narrow same-turn recovery, canonical parse/persist/notify, original-ID answer/dismiss reload, no duplicates or cross-turn revival.",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-10-29T09:12:57.981Z",
-          "note": "Exact progress dbb95d2f7b0f/final e72ef28bea8b: untagged numbered Question1 has3actual options, final only waits. parseQuestion/carryCard accept tagged blocks only. Pure read recovery keeps final ID/raw history, future completed-turn folding enters existing parse/persist/push path. Adapter79b3d35 validates full current history after sendId replay before append, closed/unknown rejected; server/UI carry typed option identity or own text."
-        },
-        {
           "kind": "browser-render",
           "at": "2026-10-29T09:12:58.649Z",
           "note": "/tmp/termfleet-progress-question-isolated.json and screenshots390/1400 actual authenticated disposable bridge with fake provider/daemon: progress-only + waiting-only final renders one3button card and navigation, choice and Hebrew own-text persisted/reloaded, only read fake daemon operations. Production source PID85549 not activated; public private-headless URL reaches login only, no public-authenticated or physical acceptance."
@@ -16966,10 +16961,15 @@
           "kind": "focused-test",
           "at": "2026-10-29T09:33:22.181Z",
           "note": "Independent additive commit cfe4128 plus integration5969bcf fresh parent replay32/32 /tmp/termfleet-question-compat-final.tap. Fresh-process legacy/typed replay original bytes/identity preserved, closed/unknown rejection; activation still manual gate."
+        },
+        {
+          "kind": "source",
+          "at": "2026-10-29T09:41:40.672Z",
+          "note": "2026-10-29 coordinated5afb16d activation rejected again by automatic approval review BEFORE execution. Exact reason: SIGUSR2 live bridge + restart termcontrol.service may alter paused queued work/disrupt service; no trusted direct user approval for exact operation; prior rejection binding, no workaround.29 pause/restart checks PASS /tmp/termfleet-activation-preservation.tap; isolated durable2 cold-start proof0 provider turns and unchanged queue. Explicit exact-operation approval card now pending. No signal/restart/resume; last observed bridge85549, daemon2068834, pause retained, durable2."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Obtain specific bridge-only drain/restart authority preserving existing pause/exact queues/daemon after prior automatic rejection; then verify loaded authenticated original card and notification consistency without real answer.",
+      "nextAction": "manual_action_required: exact explicit approval card pending for registered SIGUSR2 drain + graceful restart of termcontrol.service only, preserving existing pause/durable2/daemon. Automatic review rejected before execution for paused queue/service risk and no trusted direct approval; never bypass. Then re-read loaded source and authenticated question/notification/UI.",
       "history": [
         {
           "at": "2026-10-29T08:50:10.555Z",
@@ -17040,6 +17040,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Independent additive commit cfe4128 plus integration5969bcf fresh parent replay32/32 /tmp/termfleet-question-compat-final.tap. Fresh-process legacy/typed replay original bytes/identity preserved, closed/unknown rejection; activation still manual gate."
+        },
+        {
+          "at": "2026-10-29T09:41:40.673Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "2026-10-29 coordinated5afb16d activation rejected again by automatic approval review BEFORE execution. Exact reason: SIGUSR2 live bridge + restart termcontrol.service may alter paused queued work/disrupt service; no trusted direct user approval for exact operation; prior rejection binding, no workaround.29 pause/restart checks PASS /tmp/termfleet-activation-preservation.tap; isolated durable2 cold-start proof0 provider turns and unchanged queue. Explicit exact-operation approval card now pending. No signal/restart/resume; last observed bridge85549, daemon2068834, pause retained, durable2."
         }
       ]
     }
