@@ -12,6 +12,11 @@ trial pass. The quiet diagnostic integration is saved in `6b03695`; its owner
 reports 105 checks and headless phone/desktop fixture checks passing. These
 changes do not establish that all original requests are completed.
 
+Follow-up: `985a448` extends recorded-answer projection to finishing/compaction;
+55 related checks and the installed synthetic command trial pass. `b373227`
+refuses new HTTP admission after shutdown begins; seven callback/headless outbox
+checks independently pass. Neither change establishes safety of the old process.
+
 The background server still runs an older version. Loading the prepared server
 changes requires a controlled server interruption. Two messages are retained in
 its queue. The desktop window and terminal keeper are separate processes and
@@ -28,6 +33,28 @@ Do not request this permission merely to discover whether the checks are
 observable. First establish a feasible preservation proof using read-only
 inspection. The loaded handler always reports full restart safety as unproven;
 its acknowledgement alone cannot meet step 3.
+
+The integration owner's 16:20 UTC read-only preflight still reports two durable
+queued messages and zero recorded inflight/retry/provider-switch flags. Side
+work and old outcomes remain unknown. Candidate `b373227` has source fingerprint
+`b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d`.
+The ordinary pause prevents scheduled replay but does not fence manual sends.
+Therefore activation is not ready for a permission request yet.
+
+## Next bounded source candidate
+
+An explicit opt-in startup maintenance mode must fence manual admission and
+automatic recovery independently of the ordinary pause and shutdown state.
+Normal startup behavior must remain unchanged. Prediction: booting an isolated
+fixture with saved queues and uncertain records leaves their exact bytes
+unchanged and produces zero provider/daemon mutations despite attempted manual
+sends; narrowly authenticated read-only source identity remains inspectable.
+
+The server integration owner owns this source/test change. The exact activation
+mechanism, safe removal/rollback and authentication provenance must be reviewed
+before a live permission request. No live marker, environment, service, queue or
+credential changes are authorized by this source candidate. Even a passing test
+does not prove old HTTP work finished or settle old external effects.
 
 The pause-and-drain handler stops new bot replies and saves their queues; it can
 leave new replies waiting if later checks refuse a reload. The phone interface

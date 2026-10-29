@@ -219,3 +219,17 @@ counts it done; an unfinished request and a promise to continue still block; all
 ledger bytes are unchanged. See [installed finish-hook proof](installed-finish-hook-proof.json).
 This needs no server restart. The next genuine conversation hook remains a
 separate observation, not claimed from this isolated acceptance trial.
+
+### Original-request ledger readback, 16:23 UTC
+
+A fresh read-only four-request export is saved separately as
+[follow-up evidence](request-evidence-followup.json), with a content-free
+[delta](request-evidence-delta.json). All four remain recorded partial. Their
+indexed action totals are unchanged at 3 / 34 / 197 / 3, while the database's
+overall high-water event ID advances from 4917 to 5021. New partial declarations
+are not execution, test, loaded-product or closure proof. Source work documented
+above is separate evidence; unchanged platform counts do not prove no shell work
+occurred. The scoped ledger now reports 138 partial and zero assigned, compared
+with the initial 129 partial plus nine assigned; the unfinished total remains
+138. The supplied 142 snapshot still lacks the timestamp/filter needed for a
+like-for-like reconciliation.

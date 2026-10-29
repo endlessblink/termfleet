@@ -1,0 +1,118 @@
+{
+  "generated_at": "2026-10-29T16:23:06.198870+00:00",
+  "max_event_id": 5021,
+  "counts": {
+    "ready": 182,
+    "done": 33,
+    "answered": 295,
+    "context": 167,
+    "partial": 138
+  },
+  "requests": [
+    {
+      "id": "R-20566",
+      "status": "partial",
+      "action_count": 3,
+      "prior_action_count": 3,
+      "new_history": [
+        {
+          "line": 49195,
+          "e": "status",
+          "at": 1793286385269,
+          "status": "partial"
+        },
+        {
+          "line": 49258,
+          "e": "status",
+          "at": 1793287072357,
+          "status": "partial"
+        }
+      ],
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20573",
+      "status": "partial",
+      "action_count": 34,
+      "prior_action_count": 34,
+      "new_history": [
+        {
+          "line": 49196,
+          "e": "status",
+          "at": 1793286385957,
+          "status": "partial"
+        },
+        {
+          "line": 49259,
+          "e": "status",
+          "at": 1793287072596,
+          "status": "partial"
+        }
+      ],
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20561",
+      "status": "partial",
+      "action_count": 197,
+      "prior_action_count": 197,
+      "new_history": [
+        {
+          "line": 49200,
+          "e": "status",
+          "at": 1793286677928,
+          "status": "partial"
+        }
+      ],
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20035",
+      "status": "partial",
+      "action_count": 3,
+      "prior_action_count": 3,
+      "new_history": [],
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    }
+  ]
+}
