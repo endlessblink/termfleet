@@ -1,5 +1,13 @@
 # Token reduction: measurement contract
 
+## Shared quick-reply context candidate — 2026-10-29 (in_progress)
+
+A side responder emits one reply for a batch of owner messages. Previously each retained side note repeated that reply in the next main prompt. The isolated candidate binds each note to its durable side-chat response ID and renders a consecutive group once only when both response ID and reply match. Every original owner text stays in order, the provisional-review warning stays, and legacy notes, distinct replies, separate responses and intervening context are not merged. A tiny-answer regression also failed4/5 before adding the byte-size fallback; non-improving groups retain the original representation. Existing retention/clipping and request-resolution authority are unchanged; no history is deleted.
+
+Regression-first proof: `node --test termcontrol/test/side-notes-context.test.mjs` fails 2/4 on the original writer/renderer and passes 5/5 after the change. The three-message synthetic fixture falls from 2,605 to 1,156 UTF-8 prompt bytes including the explanation; these are bytes, not token counts or billing savings. The real offline sideLoop/store-recreation/withSideNotes path preserves two distinct batches even when their replies are identical. Adjacent side-reply, evidence, provider-context and token-monitor suites pass 72/72. No CLI provider launch, model trial, service restart or shared-source code edit is part of this candidate. Native read-only lookup/review is diagnostic overhead, not evidence of lower consumption.
+
+Read-only host check: registry reference termcontrol matches snapshot 41899389d02e161019c04187a7b45fa5c075cdfe5f628813b264a8d7786fc71f; live bridge PID85549 started 2026-10-28 20:27:50 local, runs the registered shared checkout, and loopback login returns 200. Daemon2068834 remains. The user bus is unavailable in this helper; process identity/login are supporting evidence, not authenticated loaded-digest proof. c09 owns integration/activation under the existing release gates. Installed shared-response provenance, ordinary-work consumption comparison, and the broader old-question backlog remain unverified. Historical unknown usage and Claude's aggregate category ambiguity are not reinterpreted or called savings.
+
 Status: the interval correction and side-response recording are live in03c236f, loaded2026-10-28T16:17:05.433Z with digest f153987f6fb41e5d72c87dec4b5a60bf038c72063d494efdcddff3ddd31f3108. Ordinary work now supplies proven observed intervals; actual reduction against a comparable baseline remains unverified.
 
 ## Concrete changes

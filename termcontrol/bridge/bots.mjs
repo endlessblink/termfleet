@@ -2018,13 +2018,13 @@ export class Bots {
           ? (/[֐-׿]/.test(batch.map(e => e.text).join(' ')) ? 'מסירת השאלה לבדיקה נכשלה; עדיין אין אישור שהיא הגיעה לעבודה.' : 'Delivery for investigation failed; receipt by the running work is unconfirmed.')
           : withPassedOn(baseReply, forward && delivered, batch.map((e) => e.text));
         if (heldReport) continue;
-        this.append(id, { role: 'bot', text: reply, side: { ms, forward, review, receipts, evidenceAvailable: evidence?.available ?? false, diagnosis, to: batch.map((e) => e.msgId) } });
+        const sideMessage = this.append(id, { role: 'bot', text: reply, side: { ms, forward, review, receipts, evidenceAvailable: evidence?.available ?? false, diagnosis, to: batch.map((e) => e.msgId) } });
         if (bot.notify !== false) { try { this.notify({ title: bot.name, body: reply.replace(/\s+/g, ' ').slice(0, 200), url: `/#bot:${id}` }); } catch { /* never block on a notification */ } }
         if (forward) continue;
         // The side model can answer immediately, but cannot resolve tracked work.
         const fresh = this.read(id);
         if (fresh) {
-          fresh.sideNotes = [...(fresh.sideNotes || []), ...batch.map((e) => ({ at: e.at, text: String(e.text).slice(0, 1500), reply: reply.slice(0, 800) }))].slice(-6);
+          fresh.sideNotes = [...(fresh.sideNotes || []), ...batch.map((e) => ({ at: e.at, text: String(e.text).slice(0, 1500), reply: reply.slice(0, 800), replyId: sideMessage.id }))].slice(-6);
           this.write(fresh);
         }
       }
@@ -2082,7 +2082,22 @@ export class Bots {
     const notes = bot.sideNotes;
     delete bot.sideNotes;
     this.write(bot);
-    return `[While you were busy, Noam received these quick replies. A quick reply does not resolve any request: review each original item against actual evidence, carry out instructions and answer uncovered questions. Avoid repeating an adequate answer.\n${notes.map((n) => `- Noam: "${n.text}"\n  Quick reply: "${n.reply}"`).join('\n')}]\n\n${text}`;
+    // Only the same durable side response proves a shared answer. Never infer
+    // identity from matching words/timestamps or regroup across another response.
+    const groups = [];
+    for (const note of notes) {
+      const previous = groups.at(-1);
+      if (typeof note.replyId === 'string' && note.replyId && previous?.replyId === note.replyId && previous.reply === note.reply) previous.notes.push(note);
+      else groups.push({ replyId: note.replyId, reply: note.reply, notes: [note] });
+    }
+    const rendered = groups.map(group => {
+      const original = group.notes.map(note => `- Noam: "${note.text}"\n  Quick reply: "${note.reply}"`).join('\n');
+      if (group.notes.length === 1) return original;
+      const originals = group.notes.map(note => `- Noam: "${note.text}"`).join('\n');
+      const shared = `${originals}\n  Shared quick reply to these ${group.notes.length} messages: "${group.reply}"`;
+      return Buffer.byteLength(shared) < Buffer.byteLength(original) ? shared : original;
+    }).join('\n');
+    return `[While you were busy, Noam received these quick replies. A quick reply does not resolve any request: review each original item against actual evidence, carry out instructions and answer uncovered questions. Avoid repeating an adequate answer.\n${rendered}]\n\n${text}`;
   }
 
   /** Answers messages that waited for a plan to reset; the bridge calls this every minute. */

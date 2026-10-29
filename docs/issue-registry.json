@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T14:53:25.097Z",
+  "updatedAt": "2026-10-29T15:01:15.701Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16123,22 +16123,22 @@
       "surface": "logic",
       "matrixRefs": [],
       "symptom": "Local token usage is missing without exporter configuration and repeated evidence keys consume context",
-      "rootCause": "Local accounting depended on an optional exporter; Codex completion counters are session-cumulative, and side responses had no usage callback.",
-      "guard": "node --test termcontrol/test/token-monitor.test.mjs termcontrol/test/compact-action-evidence.test.mjs termcontrol/test/action-evidence.test.mjs termcontrol/test/bot-side-reply.test.mjs",
+      "rootCause": "Local accounting depended on an optional exporter; Codex completion counters are session-cumulative, and side responses had no usage callback. A batch-wide quick reply was repeated once per original message in retained side notes.",
+      "guard": "node --test termcontrol/test/token-monitor.test.mjs termcontrol/test/compact-action-evidence.test.mjs termcontrol/test/action-evidence.test.mjs termcontrol/test/bot-side-reply.test.mjs termcontrol/test/side-notes-context.test.mjs",
       "evidence": [
-        {
-          "kind": "focused-test",
-          "at": "2026-10-28T16:15:09.293Z",
-          "note": "Canonical integration of2ea2c76 preserved newer31e6b2f correction routing/prompt imports after explicit merge conflict resolution. Exact staged delta only side-reply,token-monitor,side-usage test. Combined side/usage/caller/completion/progress/server76/76 PASS,syntax and staged diff checks pass. Runtime2761374/fd42421d remains pre-side-usage; next safe activation requires independent scoped review and owner coordination, not a provider trial."
-        },
         {
           "kind": "source",
           "at": "2026-10-28T16:38:49.119Z",
           "note": "e20f8aa loaded2026-10-28T16:36:53.011Z PID3090042 digestf5c1e6b422606ec5beb4b724ef79ebf8db213c5e4d11781c181c15fefde10ca5;106/106. Daemon2068834/terminal/conversation identities/chat prefixes retained; owned hold released.10 proven usage intervals input13943624 cached13641344 uncached302280 output30561;16unknown excluded;writeFailures0;costunknown. Organic side row absent at16:36:45UTC; comparative savings unproved."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T15:01:15.701Z",
+          "note": "Parent scoped integration of exact local source82d996feb343cbfedfa81bc8103283a120377586: only bots.mjs and new side-notes-context tests applied after git apply --check; shared dirty docs preserved, measurement note merged separately. Canonical72/72 affected tests /tmp/termfleet-side-context-integrated.tap plus17/17 publication compatibility /tmp/termfleet-delivery-after-context.tap, syntax/diff pass. One durable response ID groups only consecutive same-ID/exact-reply notes; owner texts/order, legacy/ambiguous/distinct replies and provisional warning retained, byte fallback prevents growth. Synthetic bytes are not measured quota savings. No live source reload, provider trial, queue mutation or restart; existing bridge activation rejection remains."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Observe a normal bot-side-reply usage record with explicit UTC/identity; compare aligned work and comprehension before claiming savings. Sixteen unknown observations remain excluded.",
+      "nextAction": "Retain source integration pending exact authorized bridge activation, then verify durable replyId and next-prompt grouping during ordinary work. Measure aligned consumption before any savings claim; broader token/old-question requirements remain open.",
       "history": [
         {
           "at": "2026-10-28T14:21:41.878Z",
@@ -16287,6 +16287,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "e20f8aa loaded2026-10-28T16:36:53.011Z PID3090042 digestf5c1e6b422606ec5beb4b724ef79ebf8db213c5e4d11781c181c15fefde10ca5;106/106. Daemon2068834/terminal/conversation identities/chat prefixes retained; owned hold released.10 proven usage intervals input13943624 cached13641344 uncached302280 output30561;16unknown excluded;writeFailures0;costunknown. Organic side row absent at16:36:45UTC; comparative savings unproved."
+        },
+        {
+          "at": "2026-10-29T15:01:15.701Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Parent scoped integration of exact local source82d996feb343cbfedfa81bc8103283a120377586: only bots.mjs and new side-notes-context tests applied after git apply --check; shared dirty docs preserved, measurement note merged separately. Canonical72/72 affected tests /tmp/termfleet-side-context-integrated.tap plus17/17 publication compatibility /tmp/termfleet-delivery-after-context.tap, syntax/diff pass. One durable response ID groups only consecutive same-ID/exact-reply notes; owner texts/order, legacy/ambiguous/distinct replies and provisional warning retained, byte fallback prevents growth. Synthetic bytes are not measured quota savings. No live source reload, provider trial, queue mutation or restart; existing bridge activation rejection remains."
         }
       ]
     },
