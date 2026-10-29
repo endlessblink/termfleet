@@ -22,6 +22,16 @@ import {
   qualityCheckUserAskLabel,
 } from "../src/lib/terminalHeaderQuality";
 import { opensAsRequest } from "../src/lib/sessionTranscript";
+import { codexLastAgentMessage } from "../scripts/termfleet-codex-status-hook.mjs";
+import { carryStatedLines } from "../scripts/lib/agent-status-goal.mjs";
+
+test("declared task quality is checked independently of the declared goal", () => {
+  const text="Goal: Restore clear answers and progress messages.\nTask: Restoring missing progress messages.";
+  const declared=carryStatedLines({text:codexLastAgentMessage({last_assistant_message:text}),prev:null,sessionId:"label-fixture"});
+  expect(declared.statedGoal).toBe("Restore clear answers and progress messages");
+  expect(declared.statedTask).toBe("Restoring missing progress messages");
+  expect(qualityCheckNowLabel(declared.statedTask).ok).toBe(true);
+});
 
 /**
  * Read what EVERY pane on this machine actually renders — Task row and Now Active —
