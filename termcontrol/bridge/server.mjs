@@ -15,7 +15,7 @@ import { issueBotCaller } from '../../scripts/lib/bot-caller.mjs';
 import { linkObservedHelper } from './helper-link.mjs';
 import { getTokenSummary } from './token-monitor.mjs';
 import { canvasSidebarView, listPanes, reconcileLivePanes, readWorkspace, inventoryVersion } from './inventory.mjs';
-import { rolloutForStart, promptToken } from './adapters/codex.mjs';
+import { rolloutForStart, promptToken, completionLifecycle } from './adapters/codex.mjs';
 import { claudeTranscript } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
@@ -26,7 +26,8 @@ import { requestClose } from '../../scripts/lib/close-request.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
-import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters } from './idle-cleanup.mjs';
+import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree } from './idle-cleanup.mjs';
+import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
 import { deliverHeld, sweepStranded, strandedText, recordHeldQuarantineStatus } from './held-messages.mjs';
@@ -284,11 +285,38 @@ async function idleCleanupPlan({fresh=false}={}) {
   if(!daemon)return {offer:[],keep:[],starters:new Map(),checkedAt:Date.now()};
   const table = processTable();
   // Every bot's full helpers list: the short one in its summary loses old start records (R-7214).
-  const { starters: helperOf, followers } = helperRoles(bots.list().map((b) => {
+  const fullBots = bots.list().map((b) => {
     let helpers = b.helpers || [];
-    try { helpers = JSON.parse(fs.readFileSync(path.join(bots.folder(b.id), 'helpers.json'), 'utf8')); } catch { /* keep the summary's */ }
-    return { ...b, helpers };
-  }));
+    let helpersVerified = false;
+    try { helpers = JSON.parse(fs.readFileSync(path.join(bots.folder(b.id), 'helpers.json'), 'utf8')); helpersVerified = Array.isArray(helpers); } catch { /* display fallback never authorizes auto-close */ }
+    return { ...b, helpers, helpersVerified };
+  });
+  const { starters: helperOf, followers } = helperRoles(fullBots);
+  const cleanWorktrees = new Map();
+  const finishedToken = (pane) => {
+    try {
+      if (pane.provider !== 'codex' || pane.turn !== 'idle' || pane.pendingTools || pane.producing || pane.attention) return null;
+      const owners = fullBots.filter(b => b.helpersVerified && b.helpers.some(h => h.paneId === pane.id && !h.followed));
+      if (owners.length !== 1) return null;
+      const owner = owners[0], helper = owner.helpers.filter(h => h.paneId === pane.id && !h.followed).at(-1);
+      const bot = bots.read(owner.id);
+      const key = JSON.stringify([pane.id, String(helper.at || helper.startedAt || ''), 'codex', pane.sessionId]);
+      const enrollment = bot?.helperEnrollments?.[key];
+      if (!enrollment?.lastResult || bot.blocked || bot.inflight) return null;
+      const receipt = Object.values(bot.helperEvents || {}).some(e => e.state === 'delivered' && e.identity?.kind === 'completion' && e.identity.botId === owner.id && e.identity.paneId === pane.id && e.identity.incarnation === String(helper.at) && e.identity.sessionId === pane.sessionId && e.identity.turnId === enrollment.lastResult.turnId);
+      if (!receipt) return null;
+      // Read failures must not silently project as an empty list of work or questions.
+      const readRows = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+      readRows(path.join(bots.reqDir(), 'ledger.jsonl'));
+      const items = [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
+      const chat = readRows(path.join(bots.folder(owner.id), 'chat.jsonl'));
+      const questionsClear = !projectInteractiveQuestions(chat).some(q => q.status === 'pending') && !chat.some(m => m.role === 'terminal-ask' && m.pane === pane.id && !m.settled);
+      return finishedHelperToken({ pane, ownerId: owner.id, helper, enrollment, lifecycle: completionLifecycle(pane, enrollment), items, questionsClear, worktreeClean: () => {
+        if (!cleanWorktrees.has(pane.cwd)) cleanWorktrees.set(pane.cwd, cleanHelperWorktree(pane.cwd));
+        return cleanWorktrees.get(pane.cwd);
+      }, resultDelivered: receipt });
+    } catch { return null; }
+  };
   const workspace = readWorkspace();
   const parents = parentsByPane(workspace);
   // Terminals still running with no card on the map: invisible to Noam, so listed too.
@@ -316,7 +344,7 @@ async function idleCleanupPlan({fresh=false}={}) {
     screens.set(p.id,cleanupScreenState(p,screen));
   }
   const plan = cleanupPlan({
-    panes, isSleeping,screenState:p=>screens.get(p.id)??null,
+    panes, isSleeping,screenState:p=>screens.get(p.id)??null, finishedToken,
     startedBy: (p) => starters.get(p.id)?.name || null,
     startedByBot: (p) => Boolean(starters.get(p.id)?.botId),
     processes: (p) => descendantsOf(p.pid, table),
@@ -336,7 +364,7 @@ async function sweepFinishedHelpers() {
   const plan = await idleCleanupPlan();
   return autoCloseFinished({ plan, requestClose:automatic.guard(requestClose), canClose:async(item)=>{
     const fresh=await idleCleanupPlan({fresh:true});
-    return fresh.offer.some(p=>p.id===item.id&&!p.warning&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid);
+    return fresh.offer.find(p=>p.id===item.id&&!p.warning&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid)?.completionToken || null;
   }, log: (text, item, ok) => {
     if (!ok) return;
     const who = plan.starters.get(item.id) || {};

@@ -3,7 +3,7 @@ const source=fs.readFileSync(new URL('../bridge/server.mjs',import.meta.url),'ut
 const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const paused=createAutomaticActionBarrier({env:{TC_PAUSE_AUTOMATIC_ACTIONS:'1'}});
 test('paused actual cleanup entry cannot call close or inspect real terminal screens',async()=>{
- let closed=0,planned=0;const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1};const plan={offer:[offer],starters:new Map()};
+  let closed=0,planned=0;const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1,completionToken:'saved-turn'};const plan={offer:[offer],starters:new Map()};
  const context={automatic:paused,autoCloseFinished,idleCleanupPlan:async()=>{planned++;return plan;},requestClose:async()=>{closed++;return{ok:true};},appendAction:()=>{},paneLogFile:()=>'/unused',console:{log(){}}};
  await vm.runInNewContext(extract('async function sweepFinishedHelpers()','if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_CLEANUP)')+'\nsweepFinishedHelpers()',context);
  assert.equal(closed,0);assert.equal(planned,0,'pause must precede screen inspection');
@@ -35,14 +35,14 @@ test('guard rechecks after an await and preserves unpaused positive control',asy
 });
 test('actual cleanup sink refuses a pause that arrives during the async plan',async()=>{
  const env={},automatic=createAutomaticActionBarrier({env});let closed=0,planned=0;
- const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1};const plan={offer:[offer],starters:new Map()};
+  const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1,completionToken:'saved-turn'};const plan={offer:[offer],starters:new Map()};
  const context={automatic,autoCloseFinished,idleCleanupPlan:async()=>{planned++;env.TC_PAUSE_AUTOMATIC_ACTIONS='1';return plan;},requestClose:async()=>{closed++;return{ok:true};},appendAction:()=>{},paneLogFile:()=>'/unused',console:{log(){}}};
  await vm.runInNewContext(extract('async function sweepFinishedHelpers()','if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_CLEANUP)')+'\nsweepFinishedHelpers()',context);
  assert.equal(closed,0);assert.ok(planned>0,'fixture entered the asynchronous plan before pausing');
 });
 test('actual cleanup still reaches its ordinary guarded close when not paused',async()=>{
  const automatic=createAutomaticActionBarrier({env:{}});let closed=0;
- const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1};const plan={offer:[offer],starters:new Map()};
+  const offer={id:'synthetic',startedBy:'fixture',provider:'codex',sessionId:'fixture',pid:1,completionToken:'saved-turn'};const plan={offer:[offer],starters:new Map()};
  const context={automatic,autoCloseFinished,idleCleanupPlan:async()=>plan,requestClose:async()=>{closed++;return{ok:true};},appendAction:()=>{},paneLogFile:()=>'/unused',console:{log(){}}};
  await vm.runInNewContext(extract('async function sweepFinishedHelpers()','if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_CLEANUP)')+'\nsweepFinishedHelpers()',context);
  assert.equal(closed,1);

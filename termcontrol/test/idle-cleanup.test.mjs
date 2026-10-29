@@ -10,6 +10,142 @@ const H = 60 * 60_000;
 const pane = (id, extra = {}) => ({ id, provider: 'claude', project: 'demo', cwd: '/work/demo', alive: true, turn: 'idle', producing: false, lastActiveAt: NOW - 3 * H, startedAt: NOW - 5 * H, pid: 100, ...extra });
 const quiet = { unsaved: () => [], processes: () => [], followedByBot: () => null, screenState:()=> 'clear' };
 
+const finishedSnapshot = () => ({
+  pane: pane('terminal-finished', { provider: 'codex', sessionId: 'session-1' }),
+  ownerId: 'bot-1', helper: { paneId: 'terminal-finished', at: NOW - H },
+  enrollment: { source: 'device:inode', cursor: 123, lastResult: { turnId: 'turn-1', cursor: 123, result: 'Saved result', source: 'rollout:100', completedAt: new Date(NOW - 1000).toISOString(), blocked: false } },
+  lifecycle: { source: 'device:inode', cursor: 123, activeTurn: null, more: false, completions: [] },
+  items: [{ id: 'R-1', source: 'bot:bot-1', status: 'done', updatedAt: NOW - 2000, assigned: [{ pane: 'terminal-finished', at: NOW - H }] }],
+  questionsClear: true, worktreeClean: true, resultDelivered: true,
+});
+
+test('completion authority fails closed for unknown, active, waiting, dirty or unfinished helpers', async () => {
+  const { finishedHelperToken } = await import('../bridge/idle-cleanup.mjs');
+  const s = finishedSnapshot();
+  assert.ok(finishedHelperToken(s));
+  assert.equal(finishedHelperToken(s), finishedHelperToken(structuredClone(s)));
+  for (const change of [
+    { ownerId: null }, { helper: { ...s.helper, followed: true } },
+    { helper: { ...s.helper, paneId: 'other-pane' } }, { enrollment: null },
+    { enrollment: { ...s.enrollment, activeTurn: 'new-turn' } },
+    { enrollment: { ...s.enrollment, cursor: 124 }, lifecycle: { ...s.lifecycle, cursor: 124 } },
+    { enrollment: { ...s.enrollment, lastResult: { ...s.enrollment.lastResult, blocked: true } } },
+    { lifecycle: { ...s.lifecycle, source: 'replaced' } },
+    { lifecycle: { ...s.lifecycle, cursor: 124 } },
+    { lifecycle: { ...s.lifecycle, activeTurn: 'new-turn' } },
+    { lifecycle: { ...s.lifecycle, more: true } },
+    { lifecycle: { ...s.lifecycle, unresolved: 'partial record' } },
+    { items: [] }, { items: null }, { questionsClear: false }, { questionsClear: undefined },
+    { worktreeClean: false }, { worktreeClean: undefined },
+    { resultDelivered: false }, { resultDelivered: undefined },
+    { helper: { ...s.helper, at: NOW } },
+  ]) assert.equal(finishedHelperToken({ ...s, ...change }), null, JSON.stringify(change));
+  for (const status of ['new', 'assigned', 'partial', 'waiting', 'answered', 'context'])
+    assert.equal(finishedHelperToken({ ...s, items: [{ ...s.items[0], status }] }), null, status);
+  assert.equal(finishedHelperToken({ ...s, items: [{ ...s.items[0], source: 'bot:other' }] }), null);
+  assert.equal(finishedHelperToken({ ...s, items: [{ ...s.items[0], assigned: [{ pane: s.pane.id, at: NOW }] }] }), null);
+});
+
+test('dirty and unreadable checkout checks fail closed, including non-git folders', async () => {
+  const { cleanHelperWorktree } = await import('../bridge/idle-cleanup.mjs');
+  assert.equal(cleanHelperWorktree(null), false);
+  for (const result of [{ status: 128, stdout: '' }, { status: null }, { status: 0, stdout: ' M saved.txt\n' }, { status: 0 }])
+    assert.equal(cleanHelperWorktree('/fixture', () => result), false);
+  assert.equal(cleanHelperWorktree('/fixture', () => ({ status: 0, stdout: '' })), true);
+});
+
+test('busy or mismatched lifecycle snapshots never run the checkout check', async () => {
+  const { finishedHelperToken } = await import('../bridge/idle-cleanup.mjs');
+  const s = finishedSnapshot();
+  let calls = 0;
+  const worktreeClean = () => { calls++; return true; };
+  assert.equal(finishedHelperToken({ ...s, pane: { ...s.pane, turn: 'working' }, worktreeClean }), null);
+  assert.equal(finishedHelperToken({ ...s, lifecycle: { ...s.lifecycle, source: 'replaced' }, worktreeClean }), null);
+  assert.equal(calls, 0);
+  assert.ok(finishedHelperToken({ ...s, worktreeClean }));
+  assert.equal(calls, 1);
+});
+
+test('actual cleanup snapshot verifies canonical receipt, ownership, histories and questions', async t => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const vm = await import('node:vm');
+  const cleanup = await import('../bridge/idle-cleanup.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helper-snapshot-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const s = finishedSnapshot();
+  const helpersFile = path.join(dir, 'helpers.json'), chatFile = path.join(dir, 'chat.jsonl'), ledgerFile = path.join(dir, 'ledger.jsonl');
+  fs.writeFileSync(helpersFile, JSON.stringify([s.helper]));
+  fs.writeFileSync(chatFile, ''); fs.writeFileSync(ledgerFile, '{}\n');
+  const key = JSON.stringify([s.pane.id, String(s.helper.at), 'codex', s.pane.sessionId]);
+  const event = { state: 'delivered', identity: { kind: 'completion', botId: s.ownerId, paneId: s.pane.id, incarnation: String(s.helper.at), sessionId: s.pane.sessionId, turnId: s.enrollment.lastResult.turnId } };
+  let bot = { helperEnrollments: { [key]: s.enrollment }, helperEvents: { event } }, dirty = false, pending = false;
+  const text = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
+  const start = text.indexOf('async function idleCleanupPlan('), end = text.indexOf('// Noam 2026-10-22 (Q1)', start);
+  assert.ok(start >= 0 && end > start);
+  const context = { ...cleanup, fs, path, Date, Map, Set,
+    bots: { list: () => [{ id: s.ownerId, name: 'Owner' }], folder: () => dir, reqDir: () => dir, read: () => bot },
+    currentPanes: async () => ({ daemon: true, panes: [s.pane] }), processTable: () => [],
+    readWorkspace: () => ({ tabs: [{ terminals: [{ id: s.pane.id }] }] }), parentsByPane: () => new Map(),
+    liveness: async () => ({ byId: new Map() }), agentsByPane: () => new Map(), cardlessSessions: () => [],
+    withCodexRecord: p => p, readStarters: () => ({}), writeStarters: () => {},
+    isSleeping: () => false, readSessionStatus: () => ({ pendingTools: false }), screenOf: async () => 'clear',
+    loadRequirementLedger: () => ({ items: new Map(s.items.map(it => [it.id, it])) }),
+    projectInteractiveQuestions: () => pending ? [{ status: 'pending' }] : [],
+    completionLifecycle: () => s.lifecycle, cleanHelperWorktree: () => !dirty,
+    unsavedWork: () => [], filesTheAgentChanged: () => ({}),
+  };
+  const readToken = async () => (await vm.runInNewContext(text.slice(start, end) + '\nidleCleanupPlan({fresh:true})', context)).offer[0]?.completionToken;
+  assert.ok(await readToken());
+  bot = { ...bot, helperEvents: { event: { ...event, identity: { ...event.identity, sessionId: 'other-session' } } } };
+  assert.equal(await readToken(), undefined);
+  bot = { ...bot, helperEvents: { event } };
+  pending = true; assert.equal(await readToken(), undefined); pending = false;
+  dirty = true; assert.equal(await readToken(), undefined); dirty = false;
+  fs.writeFileSync(chatFile, 'unreadable history'); assert.equal(await readToken(), undefined); fs.writeFileSync(chatFile, '');
+  fs.writeFileSync(ledgerFile, 'unreadable ledger'); assert.equal(await readToken(), undefined); fs.writeFileSync(ledgerFile, '{}\n');
+  fs.writeFileSync(helpersFile, JSON.stringify([{ ...s.helper, at: s.helper.at + 1 }])); assert.equal(await readToken(), undefined);
+  fs.unlinkSync(helpersFile); assert.equal(await readToken(), undefined);
+});
+
+test('real saved lifecycle input after completion invalidates closure even before task_started', async t => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { completionLifecycle } = await import('../bridge/adapters/codex.mjs');
+  const { finishedHelperToken } = await import('../bridge/idle-cleanup.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'finished-helper-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'fixture.jsonl');
+  const s = finishedSnapshot();
+  const row = (payload, timestamp = new Date(NOW - 1000).toISOString(), type = 'event_msg') => JSON.stringify({ type, timestamp, payload }) + '\n';
+  fs.writeFileSync(file, row({ type: 'task_started', turn_id: 'turn-1' }) + row({ type: 'task_complete', turn_id: 'turn-1', last_agent_message: 'Saved result' }));
+  const observed = completionLifecycle(s.pane, null, file);
+  const enrollment = { ...observed, lastResult: { ...observed.completions[0], blocked: false } };
+  assert.ok(finishedHelperToken({ ...s, enrollment, lifecycle: completionLifecycle(s.pane, enrollment, file) }));
+  fs.appendFileSync(file, row({ type: 'user_message', message: 'Please continue' }));
+  const newer = completionLifecycle(s.pane, enrollment, file);
+  assert.equal(newer.activeTurn, null, 'input can arrive before the next turn starts');
+  assert.equal(finishedHelperToken({ ...s, enrollment, lifecycle: newer }), null);
+  assert.equal(finishedHelperToken({ ...s, enrollment: { ...enrollment, cursor: newer.cursor }, lifecycle: { ...newer, completions: [] } }), null, 'polling must not revalidate the old result after new input');
+});
+
+test('verified completion skips idle delay; stale proof or Done text never closes a helper', async () => {
+  const { autoCloseFinished } = await import('../bridge/idle-cleanup.mjs');
+  const recent = pane('terminal-finished', { lastWorkedAt: NOW - 1000, lastActiveAt: NOW - 1000 });
+  const plan = cleanupPlan({ panes: [recent], now: NOW, ...quiet, startedBy: () => 'Owner', finishedToken: () => 'saved-turn' });
+  assert.equal(plan.offer[0]?.completionToken, 'saved-turn');
+  const calls = [];
+  for (const completionToken of [null, undefined, 'old-turn'])
+    await autoCloseFinished({ plan: { offer: [{ id: 'x', startedBy: 'Owner', completionToken }] }, canClose: async () => 'new-turn', requestClose: async id => { calls.push(id); return { ok: true }; } });
+  assert.deepEqual(calls, []);
+  await autoCloseFinished({ plan, canClose: async () => 'saved-turn', requestClose: async id => { calls.push(id); return { ok: true }; } });
+  assert.deepEqual(calls, ['terminal-finished']);
+  for (const change of [{ turn: 'working' }, { attention: { kind: 'question' } }, { pendingTools: true }, { producing: true }])
+    assert.equal(cleanupPlan({ panes: [{ ...recent, ...change }], now: NOW, ...quiet, startedBy: () => 'Owner', finishedToken: () => 'saved-turn' }).offer.length, 0);
+});
+
 test('idle terminals are offered with name, folder and how long they have been idle', () => {
   const plan = cleanupPlan({ panes: [pane('terminal-a', { profile: { name: 'Quill' } }), pane('terminal-b', { statedTask: 'Render the intro', lastActiveAt: NOW - 2 * 24 * H })], now: NOW, ...quiet });
   assert.deepEqual(plan.offer.map((o) => [o.id, o.name, o.folder, o.idleText]), [
@@ -106,8 +242,8 @@ test('his own terminals are offered only after two hours idle; agent-started one
 test('the automatic sweep closes only finished terminals an agent or bot started, never Noam\'s own', async () => {
   const { autoCloseFinished } = await import('../bridge/idle-cleanup.mjs');
   const closed = [], notes = [];
-  const plan = { offer: [{ id: 'terminal-helper', name: 'Run tests', startedBy: 'Quill' }, { id: 'terminal-mine', name: 'My shell', startedBy: null }], keep: [{ id: 'terminal-busy', name: 'Build', startedBy: 'Quill', reason: 'Working right now' }] };
-  const r = await autoCloseFinished({ plan, canClose:async()=>true, requestClose: async (id, { by }) => { closed.push([id, by]); return { ok: true }; }, log: (t) => notes.push(t) });
+  const plan = { offer: [{ id: 'terminal-helper', name: 'Run tests', startedBy: 'Quill', completionToken: 'saved-turn' }, { id: 'terminal-mine', name: 'My shell', startedBy: null }], keep: [{ id: 'terminal-busy', name: 'Build', startedBy: 'Quill', reason: 'Working right now' }] };
+  const r = await autoCloseFinished({ plan, canClose:async()=> 'saved-turn', requestClose: async (id, { by }) => { closed.push([id, by]); return { ok: true }; }, log: (t) => notes.push(t) });
   assert.deepEqual(closed, [['terminal-helper', 'auto-cleanup']]);
   assert.equal(r.closed, 1);
   assert.match(notes[0], /Closed "Run tests" \(started by Quill\)/);

@@ -5,6 +5,7 @@
 // Noam left ticked and is still safe, through the app's own close (the card's X).
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import {screenPromptAsk} from './asks.mjs';
 import {screenStillAsks} from './bot-events.mjs';
 
@@ -24,6 +25,33 @@ export const OWN_IDLE_MIN_MS = 2 * 60 * 60_000;
 export const STUCK_AGENT_MS = 2 * 60 * 60_000;
 const AGENTS_SERVICE = /termcontrol\/bridge\/server\.mjs/;
 const AGENT_PROVIDERS = new Set(['claude', 'codex', 'opencode']);
+
+// Unknown ownership must not turn a failed git check into "nothing unsaved".
+// Until per-file write ownership is authoritative, a clean checkout is the safe proof.
+export function cleanHelperWorktree(cwd, run = spawnSync) {
+  if (!cwd) return false;
+  const r = run('git', ['-C', cwd, 'status', '--porcelain', '--untracked-files=all'], { encoding: 'utf8', timeout: 5000 });
+  return r.status === 0 && typeof r.stdout === 'string' && r.stdout.trim() === '';
+}
+
+/** Saved result authority, independent of display labels and idle clocks. Codex only. */
+export function finishedHelperToken({ pane, ownerId, helper, enrollment, lifecycle, items, questionsClear, worktreeClean, resultDelivered }) {
+  if (!ownerId || !pane?.sessionId || pane.provider !== 'codex' || helper?.paneId !== pane.id || helper.followed || helper.ended || !(Number(helper.at) > 0)) return null;
+  if (pane.alive === false || !['idle', 'completed', 'finished'].includes(pane.turn) || pane.attention || pane.pendingTools === true || pane.producing || pane.live === 'producing') return null;
+  const result = enrollment?.lastResult;
+  if (!result?.turnId || !result.source || !result.result?.trim() || result.blocked !== false || !Number.isFinite(Date.parse(result.completedAt))) return null;
+  // Even an input record before task_started is newer work. No later bytes may be
+  // re-enrolled past this result and accidentally make the old result closeable.
+  if (resultDelivered !== true || Date.parse(result.completedAt) < Number(helper.at) || !Number.isFinite(result.cursor) || result.cursor !== enrollment.cursor) return null;
+  if (enrollment.unresolved || enrollment.initializing || enrollment.activeTurn || !enrollment.source || !Number.isFinite(enrollment.cursor)) return null;
+  if (!lifecycle || lifecycle.unresolved || lifecycle.more !== false || lifecycle.activeTurn || lifecycle.source !== enrollment.source || lifecycle.cursor !== enrollment.cursor || lifecycle.completions?.length !== 0) return null;
+  if (questionsClear !== true || !Array.isArray(items)) return null;
+  const owned = items.filter(it => it.assigned?.at(-1)?.pane === pane.id);
+  if (!owned.length || owned.some(it => it.source !== `bot:${ownerId}` || !['ready', 'done', 'dropped'].includes(it.status) || !(Number(it.assigned.at(-1).at) > 0) || Number(it.assigned.at(-1).at) > Date.parse(result.completedAt))) return null;
+  try { if ((typeof worktreeClean === 'function' ? worktreeClean() : worktreeClean) !== true) return null; } catch { return null; }
+  return JSON.stringify([ownerId, pane.id, helper.at, pane.provider, pane.sessionId, pane.pid, enrollment.source, enrollment.cursor, result.turnId, result.source,
+    owned.map(it => [it.id, it.status, it.updatedAt, it.assigned.at(-1).at]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))]);
+}
 
 const clip = (s, n = 70) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
@@ -129,7 +157,7 @@ function frozenAgent(pane, now) {
  * `processes(pane)` lists what runs under it; `unsaved(pane)` its own unsaved files;
  * `followedByBot(pane)` the name of a bot following it.
  */
-function reasonToKeep(pane, { now, unsaved, processes, followedByBot, starter, byBot, screenState }) {
+function reasonToKeep(pane, { now, unsaved, processes, followedByBot, starter, byBot, screenState, completionToken }) {
   if (pane.turn === 'waiting' || pane.attention) return 'Waiting for you';
   if(pane.pendingTools===true||pane.producing||pane.live==='producing')return 'Working right now';
   if (pane.turn === 'working') return 'Working right now';
@@ -141,7 +169,7 @@ function reasonToKeep(pane, { now, unsaved, processes, followedByBot, starter, b
   }
   const lastActive = lastUsedFor(pane, starter, now);
   if (!lastActive && pane.cardless) return 'Cannot tell when it was last used';
-  if (lastActive && now - lastActive < (byBot ? BOT_IDLE_MIN_MS : IDLE_MIN_MS)) return 'Used in the last few minutes';
+  if (!completionToken && lastActive && now - lastActive < (byBot ? BOT_IDLE_MIN_MS : IDLE_MIN_MS)) return 'Used in the last few minutes';
   if (!starter && lastActive && now - lastActive < OWN_IDLE_MIN_MS) return 'Yours, used in the last 2 hours';
   const running = processes(pane);
   if (running.some((p) => AGENTS_SERVICE.test(p.cmd))) return 'Runs the Agents service';
@@ -159,15 +187,17 @@ function unsavedWarning(pane, unsaved) {
   return files.length ? `Unsaved work: ${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}` : null;
 }
 
-export function cleanupPlan({ panes, now = Date.now(), unsaved = () => [], processes = () => [], followedByBot = () => null, startedBy = () => null, startedByBot = () => false, isSleeping = () => false, screenState = () => null }) {
+export function cleanupPlan({ panes, now = Date.now(), unsaved = () => [], processes = () => [], followedByBot = () => null, startedBy = () => null, startedByBot = () => false, isSleeping = () => false, screenState = () => null, finishedToken = () => null }) {
   const offer = [], keep = [];
   for (const pane of panes) {
     // A sleeping terminal (its programs ended, card kept to wake later) is never a candidate.
     if (pane.alive === false || isSleeping(pane.id)) continue;
     // Who started it: an agent (its parent on the map) or a bot; null when Noam opened it himself.
     const starter = startedBy(pane) || null;
-    const base = { id: pane.id, name: terminalName(pane), folder: pane.cwd ? path.basename(pane.cwd) : clip(pane.project || ''), provider: pane.provider || 'shell', sessionId:pane.sessionId??null,pid:pane.pid??null, startedBy: starter };
-    const reason = reasonToKeep(pane, { now, unsaved, processes, followedByBot, starter, byBot: Boolean(starter && startedByBot(pane)),screenState });
+    let completionToken = null;
+    try { if (starter) completionToken = finishedToken(pane); } catch { /* unknown means keep */ }
+    const base = { id: pane.id, name: terminalName(pane), folder: pane.cwd ? path.basename(pane.cwd) : clip(pane.project || ''), provider: pane.provider || 'shell', sessionId:pane.sessionId??null,pid:pane.pid??null, startedBy: starter, ...(completionToken ? { completionToken } : {}) };
+    const reason = reasonToKeep(pane, { now, unsaved, processes, followedByBot, starter, byBot: Boolean(starter && startedByBot(pane)),screenState, completionToken });
     if (reason) { keep.push({ ...base, reason }); continue; }
     const idleMs = Math.max(0, now - (lastUsedFor(pane, starter, now) || Number(pane.startedAt) || now));
     const warning = unsavedWarning(pane, unsaved);
@@ -205,8 +235,8 @@ export async function closeIdleTerminals({ ids, plan, requestClose, by = 'cleanu
 export async function autoCloseFinished({ plan, requestClose, canClose = async()=>false, log = () => {} }) {
   let closed = 0;
   // Only finished helpers with nothing unsaved; one with unsaved work waits for Noam (Q4).
-  for (const o of plan.offer.filter((x) => x.startedBy && !x.warning)) {
-    try{if(!await canClose(o))continue;}catch{continue;}
+  for (const o of plan.offer.filter((x) => x.startedBy && !x.warning && x.completionToken)) {
+    try{if(await canClose(o) !== o.completionToken)continue;}catch{continue;}
     let r;
     try { r = await requestClose(o.id, { by: 'auto-cleanup' }); } catch (error) { r = { ok: false, error: error.message }; }
     if (r.ok) closed++;
