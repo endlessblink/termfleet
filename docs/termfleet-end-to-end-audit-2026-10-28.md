@@ -6,6 +6,42 @@ ordinary-use acceptance are separate statuses below. No longitudinal savings,
 billing attribution or universal task-success claim is made. The original
 diagnostic record is retained below as historical evidence, not current status.
 
+## Progress receipt repair — 2026-10-29
+
+TF-150 / agent-ops BUG-96: source commit **5afb16d** replaces the progress CLI's
+unconditional display claim with an exact live conversation match, a bounded
+durable publication and read-back receipt. The conversation feed merges those
+publications by pane/provider/session, rather than reconstructing messages from
+attempted tool input. Bot callers remain on their existing guarded publication
+path. Missing, contradictory or ambiguous identity and storage errors fail closed.
+The CLI reports `saved` and `display:unconfirmed`; neither means the owner saw it.
+
+Two focused guards failed against the old implementation. The repaired suite
+passes8/8 (long nested Codex message, Claude feed/cache, failures, conversation
+reuse, history/text bounds and one final);28/28 adjacent mobile/handoff/queued
+message tests pass. Independent read-only caller_regression review found no
+blockers. `node --check termcontrol/bridge/server.mjs` and `git diff --check` pass.
+No provider/model trial, billing claim, daemon restart or unrelated repair.
+
+Actual own CLI publication at09:37UTC saved receipt
+`ce8adbb499777256b76bf04836df49ff`, SHA256
+`33b858c70312ae49f5896098235525d2a5cb5dd917f209a8db5cbe777f81e44c`,
+for the original helper pane and Codex session. Authenticated09:40:39UTC feed
+baseline returns the exact same pane/session but **zero matching receipts**:
+bridge85549, loaded2026-10-28T18:27:51.144Z, source digest
+`1afdda7c5b9463943e7c975b70082a510d9eb45a703b22f9a8b9fbc380e4a12c`.
+Thus storage is proven; installed feed/display remain pending the activation
+owner's registered bridge-only load, preserving the maintenance pause, two
+durable pending items and daemon/conversation identities. Source is frozen for
+that coordinated load. Readback command: `node /tmp/termfleet-progress-live.mjs`.
+
+Bounds:8192UTF-8 bytes per message,64 recent records per pane,600KiB maximum store
+read. This adds no cross-pane retention sweep or hard same-OS-user security
+boundary; missing Claude session identity fails rather than guessing by folder.
+`npm run doctor` reports an unrelated desktop release/frontend-build mismatch
+and old running app/keeper; those observations do not require restarting the
+daemon to activate this bridge-only change.
+
 ## Consolidated answer to the five complaints
 
 | Complaint | Confirmed evidence and root cause | Current repair / remaining uncertainty |
