@@ -1,5 +1,22 @@
 # Request lifecycle investigation — 2026-10-29
 
+## Chat access return — 2026-10-29 17:09 UTC
+
+Noam explicitly approved the separately reviewed paused normal return. Fresh
+450-file candidate checks and preserved authority-state checks passed, the exact
+override was replaced, effective command verified and the chat service restarted
+once. Authenticated readback proves PID 88127, reviewed source digest
+`b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d`,
+automatic work paused, exact frontend bytes and successful bot-list access.
+Saved authority fingerprints still match across both queues, conversation
+identities, operation records, daemon and all nine terminal sessions. See
+[executed return and proof](normal-return-decision.md). No provider, private-chat
+read, visual trial, replay, unpause, desktop/daemon restart or terminal closure
+was performed. R-20626 is **ready** for Noam to refresh and open a bot chat;
+manual/visual confirmation is outstanding. This supersedes older references
+below to current inspection mode and missing return approval. The overall audit
+and original product requests remain **in_progress**.
+
 ## Current operation readback — 2026-10-29 16:52 UTC
 
 Follow-up: restoring chat access is now the active user priority. The

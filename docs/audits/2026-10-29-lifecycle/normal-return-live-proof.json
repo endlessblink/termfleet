@@ -1,0 +1,16 @@
+{
+  "at": "2026-10-29T17:09:26.791Z",
+  "kind": "authenticated-paused-normal-readback",
+  "pid": 88127,
+  "source_sha256": "b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d",
+  "reviewedRevision": "a15a4d38f8599d1b7bba643b7bdc514cc4adaa1a",
+  "paused": true,
+  "frontendStatus": 200,
+  "frontendSha256": "c44e23c66d6b8683b935ebd51a15f2f14dc816c3f574efc9f6eedacf3c6ffa61",
+  "botListStatus": 200,
+  "botCount": 11,
+  "auth": "Existing loopback product sign-in; API-only ephemeral memory context; no cookie export or credential files",
+  "privateChatRead": false,
+  "providerInvoked": false,
+  "visualAcceptance": false
+}

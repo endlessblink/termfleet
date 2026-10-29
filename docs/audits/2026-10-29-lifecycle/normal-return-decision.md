@@ -1,7 +1,24 @@
 # Review preview: restore chats with automatic work paused
 
-Status: offline preparation passed; explicit return approval and live acceptance
-remain required. This document grants no activation authority.
+Status: **approved and executed at 2026-10-29 17:09 UTC**. Noam replied `approved`
+to the linked return question. Exact override/source/state checks passed before
+the single service restart. Authenticated normal readback reports PID **88127**,
+expected source digest
+`b1d898d7743620aa1dac019c028068b2c2ac783f645a76766bd0264b086ffc9d`,
+automatic work paused, exact reviewed frontend HTML, and a successful bot list
+with 11 entries. No private chat, provider or visual trial was performed.
+Before/after authority fingerprints match the original maintenance baseline:
+`083ecc0d1a27b67522c8c7ed8188f790d518e9b77cce645ffbbba915e33769ce`.
+Both queued messages, saved conversation identities, the pause and all nine
+terminal/daemon identities remain unchanged. See
+[effective command](normal-return-effective-command-proof.json),
+[authenticated normal readback](normal-return-live-proof.json),
+[before](normal-return-preservation-before.json) and
+[after](normal-return-preservation-after.json).
+Chat access is **ready** for Noam to refresh and open a bot chat; visual/manual
+chat use has not been confirmed. Broader original requests remain unfinished.
+The scope below records the reviewed operation; it does not grant unpause,
+provider-testing, queued replay, desktop/daemon restart or closure authority.
 
 Candidate: replace the exact approved maintenance service override with the
 [prepared paused normal override](normal-return-override.conf), then restart only
@@ -95,10 +112,10 @@ the eventual approval if wanted; preparation alone does not authorize it.
   There were no process/provider/network attempts and only fake-daemon reads.
   Protected fixture files remained byte-identical, including duplicate queue
   entries/order and retained interruption/uncertainty metadata.
-- Fresh live candidate/state/hash checks: pending, required immediately before
-  an approved operation.
-- Explicit return approval: pending.
-- Actual loaded normal service and authenticated chat readback: pending.
+- Fresh live candidate/state/hash checks: passed immediately before activation.
+- Explicit return approval: received in this conversation, `approved`.
+- Actual loaded normal service and authenticated metadata/frontend/list readback:
+  passed. Individual private chats excluded; manual/visual use awaits Noam.
 
 Do not interpret this preview or successful assignment/build/tool execution as
 an activated service or a completed user request.

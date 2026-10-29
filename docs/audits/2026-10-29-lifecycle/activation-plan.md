@@ -1,5 +1,12 @@
 # Prepared background-server maintenance check
 
+Current state, 17:09 UTC: Noam separately approved the reviewed paused normal
+return. The service now runs PID 88127 with authenticated exact source/frontend
+identity, successful bot-list access and automatic work still paused. Both
+queued messages and all nine terminal sessions are unchanged. Chat access is
+ready for Noam's manual check. See [executed return](normal-return-decision.md).
+Historical maintenance/drain proposals below are not current runtime status.
+
 Status: **in_progress** overall. The separately reviewed controlled interruption
 was explicitly approved and executed at 16:52 UTC. Its exact frozen inspection
 package is now authenticated as loaded and its preservation checks passed.
