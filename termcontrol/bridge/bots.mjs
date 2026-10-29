@@ -18,8 +18,9 @@ import { stalledFor, conversationMtime } from './session-status.mjs';
 import { asksForFile } from '../../scripts/termfleet-asks.mjs';
 import { uploadDir } from './uploads.mjs';
 import { skillPrompt } from './skills.mjs';
-import { parseQuestion, findMedia, MEDIA_RULE, QUESTION_RULE, markRepeatedQuestions, markRepeatedTerminalAsks, markWithdrawnQuestions, markQuestionResolutions, needsLink, sameQuestion, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
+import { parseQuestion, recoverProgressQuestion, recoverProgressQuestions, findMedia, MEDIA_RULE, QUESTION_RULE, markRepeatedQuestions, markRepeatedTerminalAsks, markWithdrawnQuestions, markQuestionResolutions, needsLink, sameQuestion, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
 import { parseChecklist, CHECKLIST_RULE, carryCard, checklistAnswer } from './bot-checklist.mjs';
+import { validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
 import { endFollows } from './follows.mjs';
 import { recordOwnerWords } from './owner-words.mjs';
@@ -480,7 +481,8 @@ export function brainEnv(bot, env = process.env) {
 export function brainReplyText(provider, { completed, finalText = '', lastText = '', spoken = [] }) {
   if (provider === 'codex' && !completed) return '';
   const lastSaid = provider === 'codex' ? '' : [...spoken].reverse().find(s => String(s || '').trim()) || '';
-  return carryCard(finalText.trim() || lastText.trim() || lastSaid, spoken);
+  const reply = carryCard(finalText.trim() || lastText.trim() || lastSaid, spoken);
+  return completed ? recoverProgressQuestion(reply, spoken) : reply;
 }
 
 /** Runs one brain turn as a child process and reports events as they come. */
@@ -686,8 +688,8 @@ export class Bots {
 
   messages(id) {
     try {
-      return fs.readFileSync(path.join(this.folder(id), 'chat.jsonl'), 'utf8').split('\n').filter(Boolean)
-        .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+      return recoverProgressQuestions(fs.readFileSync(path.join(this.folder(id), 'chat.jsonl'), 'utf8').split('\n').filter(Boolean)
+        .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
     } catch { return []; }
   }
 
@@ -1387,7 +1389,7 @@ export class Bots {
   }
 
   /** Adds the operator's message and starts (or queues) the bot's turn. */
-  send(id, text, { images = [], files = [], owner = false, answerTo = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null } = {}) {
+  send(id, text, { images = [], files = [], owner = false, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Each send from the app carries its own id (Noam 2026-10-24: one message with a picture
@@ -1396,6 +1398,16 @@ export class Bots {
     const once = typeof sendId === 'string' && /^[\w-]{8,80}$/.test(sendId) ? sendId : null;
     const saved = once ? this.messages(id).find((m) => m.role === 'operator' && m.sendId === once) : null;
     if (saved) return { ok: true, message: saved, repeated: true };
+    // Reconcile full current history before accepting a stale card's answer.
+    // This synchronous check and append cannot race another request in this process.
+    let acceptedAnswer = null;
+    if (answerTo) {
+      if (listTo || replyTo || replyMedia) return { error: 'Answer one question at a time without a separate reply or list.', code: 'invalid-answer' };
+      acceptedAnswer = validateInteractiveAnswer(this.messages(id), String(answerTo), questionAnswer ?? text);
+      if (!acceptedAnswer.ok) return acceptedAnswer;
+      if (acceptedAnswer.text.length > LIMITS.message) return { error: 'That answer is too long. Shorten it before sending.', code: 'invalid-answer' };
+      text = acceptedAnswer.text;
+    } else if (questionAnswer !== null) return { error: 'Choose the question you are answering.', code: 'unknown-question' };
     // Pictures come from the app's own upload folder only (never any path on the PC).
     const dir = path.resolve(this.picturesDir || uploadDir());
     const pictures = (Array.isArray(images) ? images : []).slice(0, 10).map((p) => path.resolve(String(p)))
@@ -1443,7 +1455,7 @@ export class Bots {
       note: clean(String(choices.note || ''), 1000),
     } : null;
     const said0 = listChoices ? checklistAnswer(list.checklist, listChoices) : body;
-    const msg = this.append(id, { role: 'operator', text: said0, ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(asked ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
+    const msg = this.append(id, { role: 'operator', text: said0, ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(asked ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
     // Typed by Noam in the app (not a routine, an event or another agent): keep a signed
     // copy so the bot can pass his exact words on and the receiver can check them.
     if (owner) { try { recordOwnerWords({ id: msg.id, at: msg.at, botId: id, bot: bot.name, text: said0 }, this.ownerWordsBase ? { base: this.ownerWordsBase } : {}); } catch { /* the message itself is saved */ } }

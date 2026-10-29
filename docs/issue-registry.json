@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T08:48:41.297Z",
+  "updatedAt": "2026-10-29T09:14:36.777Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16811,27 +16811,27 @@
       "surface": "canvas",
       "matrixRefs": [],
       "symptom": "Update not verified remains above composer with no dismiss action although no owner question is attached.",
-      "rootCause": "",
-      "guard": "Dismiss exact status snapshot across reload; changed result recurs, real questions remain visible; no verification success invented.",
+      "rootCause": "Dismissal keyed volatile helper count/source arrays and was cleared by nonstatus attention; same oversized lifecycle record is retried at unchanged cursor.",
+      "guard": "Semantic same-failure dismissal migrates saved keys and persists across polling/reload/transient question or empty state; new actionable question remains visible; no verification success invented.",
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-29T08:48:30.198Z",
-          "note": "UI-only local group close/reopen and exact technical-status snapshot dismissal; questions/approvals cannot be dismissed; no backend changes."
+          "at": "2026-10-29T09:02:01.705Z",
+          "note": "Owner recurrence R-20507 invalidates prior ready acceptance. Same oversized lifecycle record is retried at unchanged cursor; UI discarded dismissal on non-status attention and fingerprinted volatile helper counts/duplicate reason order. Candidate now retains semantic dismissal across transient states and migrates saved v1 keys, without changing read safety or verification outcome."
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-29T08:48:30.233Z",
-          "note": "/tmp/termfleet-chat-view-final.tap62/62 including local state7, UI2, attention11, dismissal13, group29. npm run build PASS."
+          "at": "2026-10-29T09:14:36.199Z",
+          "note": "/tmp/termfleet-question-status-final.tap113/113 relevant focused checks; /tmp/termfleet-status-recurrence-red.tap reproduced original count/legacy-key and question-transition failure. Build PASS; doctor1failure desktop release predates rebuilt dist,2warnings, unrelated to directly served TermControl static UI."
         },
         {
           "kind": "browser-render",
-          "at": "2026-10-29T08:48:30.268Z",
-          "note": "/tmp/termfleet-chat-view-live.json actual named group f4ac38847b22 menu; no real close. Actual fine-tuned banner dismissed across reload in disposable context, unchanged source retained;390/1400 independent visual PASS. HTML1050b200ab49b56938608050925877d85b0228c6ee3ea11743f9763b8ceafe69."
+          "at": "2026-10-29T09:14:36.486Z",
+          "note": "/tmp/termfleet-status-recurrence-live.json final actual authenticated installed390/1400 HTMLf6e34eba8ce2f46f0a9db2a9633a6372d3744a8b223e3ed2e876d9cf7992104c modulef7d1da0dfec726acdd21099903920469aa51bec96b1110909e3f345b03bcfa37. Hide persists real polling/reload; GET-only synthetic duplicate-count/order, empty refresh, new question then old error replay PASS. New question stays visible, history/source unchanged,0errors0overflow; independent visual PASS. Public fresh private session still login only."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Write red dismissal regression then add local snapshot dismissal without changing actual verification.",
+      "nextAction": "Owner tries Hide this update and refresh; underlying oversized lifecycle source remains unresolved, current API cannot distinguish different identical-text failures.",
       "history": [
         {
           "at": "2026-10-29T08:39:53.173Z",
@@ -16890,6 +16890,120 @@
           "type": "evidence",
           "kind": "browser-render",
           "note": "/tmp/termfleet-chat-view-live.json actual named group f4ac38847b22 menu; no real close. Actual fine-tuned banner dismissed across reload in disposable context, unchanged source retained;390/1400 independent visual PASS. HTML1050b200ab49b56938608050925877d85b0228c6ee3ea11743f9763b8ceafe69."
+        },
+        {
+          "at": "2026-10-29T09:02:01.705Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Owner recurrence R-20507 invalidates prior ready acceptance. Same oversized lifecycle record is retried at unchanged cursor; UI discarded dismissal on non-status attention and fingerprinted volatile helper counts/duplicate reason order. Candidate now retains semantic dismissal across transient states and migrates saved v1 keys, without changing read safety or verification outcome."
+        },
+        {
+          "at": "2026-10-29T09:14:36.199Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "/tmp/termfleet-question-status-final.tap113/113 relevant focused checks; /tmp/termfleet-status-recurrence-red.tap reproduced original count/legacy-key and question-transition failure. Build PASS; doctor1failure desktop release predates rebuilt dist,2warnings, unrelated to directly served TermControl static UI."
+        },
+        {
+          "at": "2026-10-29T09:14:36.487Z",
+          "type": "evidence",
+          "kind": "browser-render",
+          "note": "/tmp/termfleet-status-recurrence-live.json final actual authenticated installed390/1400 HTMLf6e34eba8ce2f46f0a9db2a9633a6372d3744a8b223e3ed2e876d9cf7992104c modulef7d1da0dfec726acdd21099903920469aa51bec96b1110909e3f345b03bcfa37. Hide persists real polling/reload; GET-only synthetic duplicate-count/order, empty refresh, new question then old error replay PASS. New question stays visible, history/source unchanged,0errors0overflow; independent visual PASS. Public fresh private session still login only."
+        }
+      ]
+    },
+    {
+      "id": "TF-156",
+      "title": "Explicit progress question is absent from question cards and notifications",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "canvas",
+      "matrixRefs": [],
+      "symptom": "Exact progressdbb95d2f7b0f holds Question1 and3options while finale72ef28bea8b only waits, no structured card.",
+      "rootCause": "Tag-only question parsing/carryCard ignores explicit untagged progress choice with waiting-only final; send lacked current-state validation before append.",
+      "guard": "Narrow same-turn recovery, canonical parse/persist/notify, original-ID answer/dismiss reload, no duplicates or cross-turn revival.",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-10-29T09:12:57.981Z",
+          "note": "Exact progress dbb95d2f7b0f/final e72ef28bea8b: untagged numbered Question1 has3actual options, final only waits. parseQuestion/carryCard accept tagged blocks only. Pure read recovery keeps final ID/raw history, future completed-turn folding enters existing parse/persist/push path. Adapter79b3d35 validates full current history after sendId replay before append, closed/unknown rejected; server/UI carry typed option identity or own text."
+        },
+        {
+          "kind": "browser-render",
+          "at": "2026-10-29T09:12:58.649Z",
+          "note": "/tmp/termfleet-progress-question-isolated.json and screenshots390/1400 actual authenticated disposable bridge with fake provider/daemon: progress-only + waiting-only final renders one3button card and navigation, choice and Hebrew own-text persisted/reloaded, only read fake daemon operations. Production source PID85549 not activated; public private-headless URL reaches login only, no public-authenticated or physical acceptance."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:14:36.777Z",
+          "note": "Final /tmp/termfleet-question-status-final.tap113/113; /tmp/termfleet-progress-question-server.tap1/1 includes authenticated390/1400 typed UI choice, Hebrew own text, persisted exact answer ID/text/state, distinct-send rejection and replay idempotency. Additive adapter79b3d35; independent visual PASS. Backend production remains unactivated."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Obtain specific bridge-only drain/restart authority preserving existing pause/exact queues/daemon after prior automatic rejection; then verify loaded authenticated original card and notification consistency without real answer.",
+      "history": [
+        {
+          "at": "2026-10-29T08:50:10.555Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-29T09:12:55.199Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Exact authenticated progress/final metadata identifies tag-only card registration boundary."
+        },
+        {
+          "at": "2026-10-29T09:12:55.497Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Red integration could not find canonical card; real Bots distinct second-send regression failed before adapter integration."
+        },
+        {
+          "at": "2026-10-29T09:12:55.871Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Narrow recovery, stable original identity, typed answer authority and reload guards cover exact reported pair."
+        },
+        {
+          "at": "2026-10-29T09:12:56.505Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Recover same-turn explicit numbered question; original-ID legacy projection, canonical registration/notification; synchronous answer guard and typed metadata."
+        },
+        {
+          "at": "2026-10-29T09:12:57.210Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Focused tests and authenticated disposable bridge pass; installed backend activation remains specifically gated by earlier auto-review rejection."
+        },
+        {
+          "at": "2026-10-29T09:12:57.981Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Exact progress dbb95d2f7b0f/final e72ef28bea8b: untagged numbered Question1 has3actual options, final only waits. parseQuestion/carryCard accept tagged blocks only. Pure read recovery keeps final ID/raw history, future completed-turn folding enters existing parse/persist/push path. Adapter79b3d35 validates full current history after sendId replay before append, closed/unknown rejected; server/UI carry typed option identity or own text."
+        },
+        {
+          "at": "2026-10-29T09:12:58.351Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "/tmp/termfleet-interactive-integration.tap24/24 and /tmp/termfleet-progress-question-server.tap1/1; original ID, audit resolution, no preview bypass/guest/cross-turn recovery, notification body/link, same-send replay, distinct second-send rejection, typed choice/own text and reload."
+        },
+        {
+          "at": "2026-10-29T09:12:58.650Z",
+          "type": "evidence",
+          "kind": "browser-render",
+          "note": "/tmp/termfleet-progress-question-isolated.json and screenshots390/1400 actual authenticated disposable bridge with fake provider/daemon: progress-only + waiting-only final renders one3button card and navigation, choice and Hebrew own-text persisted/reloaded, only read fake daemon operations. Production source PID85549 not activated; public private-headless URL reaches login only, no public-authenticated or physical acceptance."
+        },
+        {
+          "at": "2026-10-29T09:14:36.777Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final /tmp/termfleet-question-status-final.tap113/113; /tmp/termfleet-progress-question-server.tap1/1 includes authenticated390/1400 typed UI choice, Hebrew own text, persisted exact answer ID/text/state, distinct-send rejection and replay idempotency. Additive adapter79b3d35; independent visual PASS. Backend production remains unactivated."
         }
       ]
     }

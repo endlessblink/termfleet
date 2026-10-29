@@ -13,10 +13,19 @@ test('malformed saved IDs and unavailable reads cannot create closed groups',()=
   const s=storage();setChatGroupClosed(s,A,true);const key=[...s.data.keys()][0];s.setItem(key,JSON.stringify([A,'invalid',null,A,B]));assert.deepEqual(closedChatGroups(s),[A,B]);
   s.setItem(key,'broken json');assert.deepEqual(closedChatGroups(s),[]);assert.deepEqual(closedChatGroups(null),[]);assert.deepEqual(closedChatGroups({getItem(){throw Error('Denied');}}),[]);
 });
-test('status dismissal survives reload but new result or source recurs',()=>{
+test('status dismissal survives reload and repeated observations but a new result or failure recurs',()=>{
   const s=storage(),key=attentionStatusKey(bot,status);assert.ok(key);dismissAttention(s,A,key);assert.equal(dismissedAttention({...s},A,key),true);
   assert.equal(attentionStatusKey({...bot,activity:'Working',unread:9,lastAt:999},status),key);
-  for(const helperDelivery of [{...bot.helperDelivery,resultId:'result-two'},{...bot.helperDelivery,updatedAt:11},{...bot.helperDelivery,sources:['A different failure.']}])assert.equal(dismissedAttention(s,A,attentionStatusKey({...bot,helperDelivery},status)),false);
+  assert.equal(dismissedAttention(s,A,attentionStatusKey({...bot,helperDelivery:{...bot.helperDelivery,updatedAt:11,unresolved:4}},status)),true);
+  assert.equal(dismissedAttention(s,A,attentionStatusKey({...bot,helperDelivery:{...bot.helperDelivery,resultId:'result-two'}},status)),false);
+  assert.equal(dismissedAttention(s,A,attentionStatusKey(bot,{...status,details:['A different failure.']})),false);
+});
+test('same oversized lifecycle failure survives duplicate sources, order, and legacy saved fingerprints',()=>{
+  const s=storage(),reason='Codex lifecycle record exceeds the safe read bound.',other='Second unchanged source.';
+  const old={id:A,helperDelivery:{unresolved:0,sources:[reason,other]},label:status.label,text:status.text,details:[reason,other]};
+  dismissAttention(s,A,JSON.stringify(old));
+  const next={...bot,helperDelivery:{unresolved:3,sources:[other,reason,reason],updatedAt:99}};
+  assert.equal(dismissedAttention(s,A,attentionStatusKey(next,{...status,details:[other,reason,reason]})),true);
 });
 test('fingerprint is stable for object key order and changes with current status text',()=>{
   const key=attentionStatusKey(bot,status);assert.equal(attentionStatusKey({helperDelivery:{updatedAt:10,resultId:'result-one',sources:['Safe read bound exceeded.'],unresolved:1},id:A},status),key);

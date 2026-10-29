@@ -37,15 +37,24 @@ export function setChatGroupClosed(storage, id, closed) {
 export function attentionStatusKey(bot, attention) {
   if (!bot || !validId(bot.id) || attention?.kind !== 'status') return null;
   try {
-    // JSON restricts the fingerprint to serializable presentation data. Top-level
-    // bot activity, unread counts and last activity never affect dismissal.
-    const value = JSON.parse(JSON.stringify({ id: bot.id, helperDelivery: bot.helperDelivery ?? null,
-      label: attention.label, text: attention.text, details: attention.details }));
-    return stable(value);
+    // Observation counts/times and repeated source errors are not new results.
+    // Only an explicit result identity or a meaningful status change can recur.
+    return statusIdentity({ id: bot.id, helperDelivery: bot.helperDelivery,
+      label: attention.label, text: attention.text, details: attention.details });
   } catch { return null; }
 }
+function statusIdentity(value) {
+  return stable({ id: value.id, resultId: value.helperDelivery?.resultId ?? value.resultId ?? null,
+    label: value.label, text: value.text,
+    details: [...new Set(Array.isArray(value.details) ? value.details : [])].sort() });
+}
 export function dismissedAttention(storage, id, key) {
-  return validId(id) && typeof key === 'string' && key.length > 0 && statusMap(storage)[id] === key;
+  if (!validId(id) || typeof key !== 'string' || !key.length) return false;
+  const saved = statusMap(storage)[id];
+  if (saved === key) return true;
+  // Preserve dismissals written before semantic status identities were added.
+  try { const old = JSON.parse(saved); return old.id === id && statusIdentity(old) === key; }
+  catch { return false; }
 }
 export function dismissAttention(storage, id, key) {
   requireId(id);

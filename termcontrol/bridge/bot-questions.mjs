@@ -62,6 +62,79 @@ export function parseQuestion(reply, linkOpts) {
   };
 }
 
+const WAITING_NUMBER = /^Waiting for your answer to Question ([1-9]\d*)\.?$/;
+const NUMBERED_QUESTION = /^Question\s+([1-9]\d*)\s*:\s*/;
+
+// Recover only an explicit choice the same turn actually asked, never options
+// inferred from a waiting sentence or an arbitrary historical question.
+function progressQuestionBlock(source, number) {
+  const text = String(source || '').replace(MARKS, '').trim();
+  const heading = NUMBERED_QUESTION.exec(text);
+  if (!heading || heading[1] !== number) return null;
+  const lines = text.split(/\r?\n/), options = [], links = [], asked = [];
+  if (lines.length === 1) {
+    const parts = text.split(' - ');
+    asked.push(parts.shift().trim());
+    options.push(...parts.map(part => part.trim()));
+  } else {
+    let started = false;
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const option = /^\s*-\s+(.+?)\s*$/.exec(line);
+      if (option) { started = true; options.push(option[1]); }
+      else if (!started && LINK_LINE.test(line)) links.push(line.trim());
+      else if (!started) asked.push(line.trim());
+      else return null; // Prose after options is not an unambiguous choice block.
+    }
+  }
+  const title = asked.join('\n');
+  if (!title.endsWith('?') || title.split('?').length !== 2 || title.length > 1200 ||
+      options.length < 2 || options.length > 4 || options.some(option => !option || option.length > 200)) return null;
+  const block = `[question]\n${title}\n${links.join('\n')}${links.length ? '\n' : ''}${options.map(option => `- ${option}`).join('\n')}\n[/question]`;
+  const parsed = parseQuestion(block).question;
+  if (!parsed || parsed.options.length !== options.length || new Set(parsed.options).size !== options.length) return null;
+  return block;
+}
+
+export function recoverProgressQuestion(finalText, earlierStrings = []) {
+  const original = String(finalText || ''), waiting = WAITING_NUMBER.exec(original.trim());
+  if (!waiting || !Array.isArray(earlierStrings)) return original;
+  for (let i = earlierStrings.length - 1; i >= 0; i--) {
+    const source = typeof earlierStrings[i] === 'string' ? earlierStrings[i].trim() : '';
+    if (!source || source === original.trim()) continue;
+    if (withdrawsQuestion(source) || /^(?:error|failed|failure)\s*[:.!]/i.test(source)) return original;
+    if (!NUMBERED_QUESTION.test(source.replace(MARKS, ''))) continue;
+    const block = progressQuestionBlock(source, waiting[1]);
+    return block ? `${original}\n\n${block}` : original;
+  }
+  return original;
+}
+
+export function recoverProgressQuestions(messages) {
+  if (!Array.isArray(messages)) return [];
+  let candidate = null;
+  const structured = [];
+  return messages.map(message => {
+    if (!message || typeof message !== 'object') return message;
+    if (message.role === 'operator') { candidate = null; structured.length = 0; return message; }
+    if (message.role === 'error' || withdrawsQuestion(message.text)) { candidate = null; return message; }
+    if (message.role === 'bot') {
+      const pending = candidate;
+      candidate = null; // Any final reply is a boundary, whether it matches or not.
+      if (message.guest) return message;
+      if (message.question) { structured.push(message.question); return message; }
+      if (message.questionResolution || !pending) return message;
+      const recovered = parseQuestion(recoverProgressQuestion(message.text, [pending])).question;
+      if (!recovered || needsLink(recovered) || structured.some(question => sameQuestion(question, recovered))) return message;
+      structured.push(recovered);
+      return { ...message, question: recovered };
+    }
+    if (message.role === 'activity' && message.progress === true && NUMBERED_QUESTION.test(String(message.text || '').replace(MARKS, '').trim()))
+      candidate = message.text;
+    return message;
+  });
+}
+
 // A choice between things to look at (looks, designs, versions, pages, pictures…): he cannot
 // pick what he cannot see, so such a card needs a link (Noam 2026-10-24).
 const VIEWABLE = /\b(?:looks?|designs?|versions?|mock-?ups?|layouts?|styles?|themes?|palettes?|colou?r (?:options?|schemes?)|previews?|images?|pictures?|photos?|logos?|banners?|thumbnails?|covers?|icons?|comparison|compare|variants?|directions?|concepts?|sketch(?:es)?)\b|(?:עיצוב|גרס|מראה|תמונ|השווא|לוגו|באנר|סקיצ|כיוון)/i;

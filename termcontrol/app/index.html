@@ -1467,7 +1467,8 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
-import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention, resetDismissedAttention } from '/app/chat-view-state.mjs';
+import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
+import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
 import { botAttention } from '/app/bot-attention.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs';
 let releaseWorkDashboard=null;
@@ -2309,11 +2310,11 @@ function botQuestionHtml(m,messages){
   if(m.repeated)return '';
   // A card whose answers are things to look at carries "Open to compare" and a link per answer
   // (Noam 2026-10-24: "שתמיד יהיה לינק עם אופציות"); a card the bot took back shows "No longer needed".
-  const q=m.question,later=botQuestionResolution(m,messages),dismissed=later?.state==='dismissed',answered=Boolean(later) && !dismissed,gone=Boolean(m.withdrawn) && !later,off=Boolean(later) || gone;
+  const contract=interactiveQuestion(m),q=m.question,later=botQuestionResolution(m,messages),dismissed=later?.state==='dismissed',answered=Boolean(later) && !dismissed,gone=Boolean(m.withdrawn) && !later,off=Boolean(later) || gone;
   const own=answered && later.text && !q.options.includes(later.text)?`<p class="bot-q-mine" dir="auto">${ui('Your answer:','התשובה שלך:')} <bdi>${esc(later.text)}</bdi></p>`:'';
   const open=(href,cls,label,name)=>`<a class="msg-link ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer"${name?` aria-label="${esc(name)}"`:''}>${label}</a>`;
   const top=(q.link && mediaKindOf(q.link)?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.link),href:q.link,name:q.text})}</div>`:'')+(q.link?open(q.link,'bot-q-link',`${ui('Open to compare','לפתוח להשוואה')} ↗`):'');
-  const rows=q.options.map((o,i)=>`<div class="bot-q-row">${mediaKindOf(q.optionLinks?.[i])?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.optionLinks[i]),href:q.optionLinks[i],name:o})}</div>`:''}<button type="button" dir="auto" data-answer="${esc(o)}"${q.recommended===i?' class="recommended"':''}${off?' disabled':''}${answered && later.text===o?' aria-pressed="true"':''}>${esc(o)}${q.recommended===i?`<small>${ui('recommended','מומלץ')}</small>`:''}</button>${q.optionLinks?.[i]?open(q.optionLinks[i],'bot-q-optlink',`${ui('Open','פתיחה')} ↗`,ui(`Open ${o}`,`לפתוח את ${o}`)):''}</div>`).join('');
+  const rows=q.options.map((o,i)=>`<div class="bot-q-row">${mediaKindOf(q.optionLinks?.[i])?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.optionLinks[i]),href:q.optionLinks[i],name:o})}</div>`:''}<button type="button" dir="auto" data-answer="${esc(o)}" data-option-id="${esc(contract?.options[i]?.id || '')}"${q.recommended===i?' class="recommended"':''}${off?' disabled':''}${answered && later.text===o?' aria-pressed="true"':''}>${esc(o)}${q.recommended===i?`<small>${ui('recommended','מומלץ')}</small>`:''}</button>${q.optionLinks?.[i]?open(q.optionLinks[i],'bot-q-optlink',`${ui('Open','פתיחה')} ↗`,ui(`Open ${o}`,`לפתוח את ${o}`)):''}</div>`).join('');
   const resolved=later?.source==='owner'?`<p class="bot-q-gone">${later.state==='dismissed'?ui('Dismissed.','הוסרה.'):ui('Marked already answered.','סומנה כשאלה שכבר נענתה.')}</p>`:'';
   return `<div class="bot-question${dismissed?' ended dismissed':off?' answered':''}${gone?' withdrawn':''}" data-qid="${esc(m.id)}" data-card-reply="${esc(m.id)}" data-card-title="${esc(ui('Question','שאלה')+': '+q.text)}" role="group" aria-label="${ui('Question from the bot','שאלה מהבוט')}">${cardReplyButton()}<p dir="auto">${esc(q.text)}</p>${gone?`<p class="bot-q-gone" dir="auto">${ui('No longer needed: the bot took this question back.','כבר לא נחוץ: הבוט ביטל את השאלה הזו.')}</p>`:''}${top}<div class="bot-q-opts">${rows}</div>${own}${resolved}${off?'':`<button type="button" class="bot-q-own" aria-expanded="false">${ui('Write my own answer','לכתוב תשובה משלי')}</button><button type="button" class="bot-q-own" data-resolve-question>${ui('Already answered','כבר עניתי')}</button><form class="bot-q-write" hidden><textarea rows="2" dir="auto" enterkeyhint="send" aria-label="${ui('Your own answer','התשובה שלך')}" placeholder="${ui('Your own answer…','התשובה שלך…')}"></textarea><button type="submit" class="primary" disabled>${ui('Send answer','שליחת התשובה')}</button></form>`}</div>`;
 }
@@ -3822,7 +3823,7 @@ async function openBot(id,{motion=null,attention=false}={}){
   const showAttention=(bot,messages)=>{
     currentAttention=botAttention(bot,{questions:unansweredChatQuestions(messages),messages,full:true});
     currentStatusKey=attentionStatusKey(bot,currentAttention);
-    if(!currentStatusKey){try{resetDismissedAttention(localStorage,id);}catch{}}
+    // A question or incomplete refresh must not erase a dismissed technical update.
     help.hidden=!currentAttention || Boolean(currentStatusKey && dismissedAttention(localStorage,id,currentStatusKey));if(!currentAttention){help.innerHTML='';help.dataset.signature='';return;}
     const a=currentAttention,html=`<strong>${esc(ui(...a.label))}</strong>${currentStatusKey?`<button type="button" data-help-dismiss>${esc(ui('Hide this update','הסתרת העדכון'))}</button>`:''}<p dir="auto">${esc(ui(...a.text))}</p>${a.target?`<button type="button" data-help-open>${esc(ui(...a.action))}</button>`:''}${a.details.length?`<details><summary>${esc(ui('Status details','פרטי המצב'))}</summary>${a.details.map(detail=>`<p dir="auto">${esc(detail)}</p>`).join('')}</details>`:''}`;
     if(help.dataset.signature!==html){help.dataset.signature=html;help.innerHTML=html;}
@@ -3943,7 +3944,7 @@ async function openBot(id,{motion=null,attention=false}={}){
     entry.sendId||=(crypto.randomUUID?.() || `s-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     entry.state='sending';render();
     try{
-      const response=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:entry.sendId,text:entry.text,images:entry.images || [],...(entry.files?.length?{files:entry.files}:{}),...(entry.answerTo?{answerTo:entry.answerTo}:{}),...(entry.replyTo?{replyTo:entry.replyTo.id}:{}),...(entry.replyTo?.media?{replyMedia:entry.replyTo.media.href}:{}),...(entry.listTo?{listTo:entry.listTo,choices:entry.choices}:{})}),signal:AbortSignal.timeout(20000)});
+      const response=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:entry.sendId,text:entry.text,images:entry.images || [],...(entry.files?.length?{files:entry.files}:{}),...(entry.answerTo?{answerTo:entry.answerTo,questionAnswer:entry.questionAnswer}:{}),...(entry.replyTo?{replyTo:entry.replyTo.id}:{}),...(entry.replyTo?.media?{replyMedia:entry.replyTo.media.href}:{}),...(entry.listTo?{listTo:entry.listTo,choices:entry.choices}:{})}),signal:AbortSignal.timeout(20000)});
       const result=await response.json();if(!response.ok)throw new Error(result.error);
       pendingSends.splice(pendingSends.indexOf(entry),1);
       if(entry.listTo)forgetBotListDraft(entry.listTo);
@@ -4111,7 +4112,7 @@ async function openBot(id,{motion=null,attention=false}={}){
       // The bots' list card: ticks and notes are a draft until Send, which goes as his own message.
       applyBotLists(main,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))],entry=>{following=true;pendingSends.push(entry);deliver(entry);});
       // The bots' question card: a tap is sent as Noam's answer; "write my own" opens the box.
-      main.querySelectorAll('.bot-question:not(.answered):not(.dismissed) [data-answer]').forEach(b=>{b.onclick=()=>{const card=b.closest('.bot-question');card.querySelectorAll('button').forEach(x=>x.disabled=true);following=true;const entry={text:b.dataset.answer,images:[],state:'sending',answerTo:card.dataset.qid};pendingSends.push(entry);deliver(entry);};});
+      main.querySelectorAll('.bot-question:not(.answered):not(.dismissed) [data-answer]').forEach(b=>{b.onclick=()=>{const card=b.closest('.bot-question');card.querySelectorAll('button').forEach(x=>x.disabled=true);following=true;const entry={text:b.dataset.answer,images:[],state:'sending',answerTo:card.dataset.qid,questionAnswer:{kind:'choice',optionId:b.dataset.optionId}};pendingSends.push(entry);deliver(entry);};});
       main.querySelectorAll('[data-resolve-question]').forEach(b=>{b.onclick=async()=>{
         b.disabled=true;
         try{const response=await fetch('/api/bot/question/resolve',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,questionId:b.closest('[data-qid]').dataset.qid}),signal:AbortSignal.timeout(8000)});const result=await response.json();if(!response.ok)throw new Error(result.error);await render();}
@@ -4123,7 +4124,7 @@ async function openBot(id,{motion=null,attention=false}={}){
         b.onclick=()=>{form.hidden=false;b.hidden=true;b.setAttribute('aria-expanded','true');box.focus();box.scrollIntoView({block:'nearest'});};
         box.oninput=()=>{go.disabled=!box.value.trim();box.style.height='auto';box.style.height=Math.min(box.scrollHeight,200)+'px';};
         box.onkeydown=e=>{if(e.key==='Enter' && !e.shiftKey && !e.isComposing){e.preventDefault();form.requestSubmit();}else if(e.key==='Escape' && !box.value.trim()){form.hidden=true;b.hidden=false;b.setAttribute('aria-expanded','false');}};
-        form.onsubmit=e=>{e.preventDefault();const text=box.value.trim();if(!text)return;box.disabled=true;go.disabled=true;box.blur();following=true;const entry={text,images:[],state:'sending',answerTo:card.dataset.qid};pendingSends.push(entry);deliver(entry);};});
+        form.onsubmit=e=>{e.preventDefault();const text=box.value.trim();if(!text)return;box.disabled=true;go.disabled=true;box.blur();following=true;const entry={text,images:[],state:'sending',answerTo:card.dataset.qid,questionAnswer:{kind:'text',text}};pendingSends.push(entry);deliver(entry);};});
       // Delete his own message (Noam 2026-10-25: "צריך שתהיה אפשרות לעצור הודעה מוסימת"): a second
       // tap confirms (no browser dialogs); still in line, the bot never sees it.
       main.querySelectorAll('.delete-message').forEach(b=>{b.onclick=async event=>{event.stopPropagation();

@@ -29,8 +29,10 @@ test('an answer sent for a card is stored with it, and the bot is told which que
   assert.equal(r.message.answerTo, card.id);
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await wait(5);
   assert.ok(bots.queues.get(bot.id)?.length === 0 || !bots.queues.get(bot.id)?.length);
-  // an unknown card id is ignored, never stored
-  assert.equal(bots.send(bot.id, 'x', { answerTo: 'nope' }).message.answerTo, undefined);
+  // A stale/unknown card must not turn an attempted answer into an unrelated instruction.
+  const before = bots.messages(bot.id);
+  assert.equal(bots.send(bot.id, 'x', { answerTo: 'nope' }).code, 'unknown-question');
+  assert.deepEqual(bots.messages(bot.id), before);
 });
 
 test('the bot brain gets the question with a typed answer', () => {
