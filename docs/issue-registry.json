@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T15:09:05.826963+00:00",
+  "updatedAt": "2026-10-29T15:16:12.916Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17377,6 +17377,94 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+        }
+      ]
+    },
+    {
+      "id": "TF-159",
+      "title": "Coordination messages reassign mentioned requests",
+      "state": "resolved",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [
+        "TF-159"
+      ],
+      "symptom": "A plain audit question containing request IDs appends assignments and resets recovery episode timing",
+      "rootCause": "Text request IDs are inferred before no-req is considered; successful or queued sends append assignments, changing recovery episode timestamps. Explicit observe mode now excludes that transfer while preserving normal sends.",
+      "guard": "node --test termcontrol/test/team-observe.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-10-29T15:15:49.614Z",
+          "note": "Observed coordination D-af721204 reassignment mechanism; explicit send-only observe mode preserves ordinary IDs, caller, receipt and shell protections. Report docs/audits/2026-10-29-lifecycle/REPORT.md"
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T15:15:49.916Z",
+          "note": "Three RED CLI cases, four GREEN and49/49 related checks; live installed CLI receipt D-e379fe64 items empty and assignment digests identical, proof docs/audits/2026-10-29-lifecycle/observe-live-proof.json. Two broader owner-word failures reproduce unchanged dbdfb92."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Narrow coordination repair is verified; preserve its regression. Existing owners continue the separate continuation and authenticated activation gates documented in the audit report.",
+      "history": [
+        {
+          "at": "2026-10-29T15:13:58.395Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-29T15:13:58.685Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Actual coordination delivery appended assignments; inferred text IDs precede no-req handling"
+        },
+        {
+          "at": "2026-10-29T15:13:58.967Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Preserved actual D-af721204 assignment events and three failing CLI regressions"
+        },
+        {
+          "at": "2026-10-29T15:13:59.269Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Three isolated real-CLI regressions fail before explicit coordination mode"
+        },
+        {
+          "at": "2026-10-29T15:13:59.557Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Add opt-in send-only observe mode; preserve normal assignment, receipt and caller guards"
+        },
+        {
+          "at": "2026-10-29T15:13:59.849Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Three new regressions pass; installed CLI trial and baseline failures still being checked"
+        },
+        {
+          "at": "2026-10-29T15:15:49.614Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Observed coordination D-af721204 reassignment mechanism; explicit send-only observe mode preserves ordinary IDs, caller, receipt and shell protections. Report docs/audits/2026-10-29-lifecycle/REPORT.md"
+        },
+        {
+          "at": "2026-10-29T15:15:49.916Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Three RED CLI cases, four GREEN and49/49 related checks; live installed CLI receipt D-e379fe64 items empty and assignment digests identical, proof docs/audits/2026-10-29-lifecycle/observe-live-proof.json. Two broader owner-word failures reproduce unchanged dbdfb92."
+        },
+        {
+          "at": "2026-10-29T15:16:12.916Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "Narrow CLI/ledger failure surface proved by four focused regressions,49/49 related checks, independent review and actual installed CLI received trial with unchanged assignments. Overall workflow repair stays open."
         }
       ]
     }

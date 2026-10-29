@@ -15,6 +15,9 @@
 //                                            them, plus his open and approved words on the same topic, go
 //                                            with it (required inside a bot; --no-req "<why>" for a plain
 //                                            question). It fails (exit 3) unless the agent really received it.
+//   termfleet-team send <who> --observe <text>  coordination only: mentioning request IDs does not
+//                                            assign them or enroll/follow a helper; still sends input
+//                                            and requires the usual delivery receipt
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
@@ -113,6 +116,10 @@ export function untakenItems({ env = process.env, selfId = null } = {}) {
  * untaken items. Returns { ids } or { error }.
  */
 export function requirementIds(flags, text, { env = process.env, selfId = null, untaken = untakenItems, ownerWords = null, itemsOf = (msgId) => { try { return [...loadLedger().items.values()].filter((it) => it.msgId === msgId).map((it) => it.id); } catch { return []; } } } = {}) {
+  if (flags.observe === true) {
+    const error = observationProblem(flags);
+    return error ? { error } : ownerWords ? { error: '--observe cannot carry owner words.' } : { ids: [] };
+  }
   const listed = typeof flags.req === 'string' ? flags.req.split(',').map((x) => normId(x)) : [];
   if (listed.some((x) => !x)) return { error: '--req takes item ids like R-12,R-13 (termfleet-asks items shows them).' };
   // Passing his own message on (--owner-words) carries the items that message was split into.
@@ -139,7 +146,16 @@ const fail = (text, code = 1) => { writeSync(2, `${text}\n`); process.exit(code)
 
 // On/off switches never take the next word: `--dry-run "text"` once swallowed the text,
 // so the switch was off and a test message went to a real terminal (2026-10-21).
-const SWITCHES = new Set(['interrupt', 'json', 'all', 'dry-run', 'no-wait']);
+const SWITCHES = new Set(['interrupt', 'json', 'all', 'dry-run', 'no-wait', 'observe']);
+
+export function observationProblem(flags, command = 'send') {
+  if (flags.observe !== true) return null;
+  if (command !== 'send') return '--observe is supported only for send; it does not start or follow work.';
+  if (['req', 'owner-words', 'interrupt'].some(key => Object.hasOwn(flags, key))) {
+    return '--observe cannot be combined with --req, --owner-words or --interrupt.';
+  }
+  return null;
+}
 
 export function parseArgs(argv) {
   const positional = [];
@@ -217,6 +233,8 @@ async function target(query, selfId) {
 async function main(argv) {
   const [command, ...rest] = argv;
   const { positional, flags } = parseArgs(rest);
+  const observationError = observationProblem(flags, command);
+  if (observationError) fail(observationError, 2);
   const caller = resolveCaller();
   if (caller.kind === 'bot' && flags.from !== undefined) fail('A bot cannot choose a terminal caller with --from.', 2);
   if (flags.from !== undefined && flags.from !== caller.paneId) fail('The requested sender does not match this terminal caller.', 2);
@@ -276,8 +294,9 @@ async function main(argv) {
     // --image <path> (repeatable): the picture goes on its own line, which the sender pastes on its
     // own so Claude and Codex both attach it (a path inside the words stays text).
     const pictures = pictureFlags(flags);
-    const text = [textArg(words, flags) || (ownerWords ? 'Noam\'s message below is for you.' : (pictures.length ? 'Pictures for you (attached).' : '')), ...pictures].join('\n');
+    let text = [textArg(words, flags) || (ownerWords ? 'Noam\'s message below is for you.' : (pictures.length ? 'Pictures for you (attached).' : '')), ...pictures].join('\n');
     if (!text.trim()) fail('Nothing to send.');
+    if (flags.observe) text = '[Coordination only: this does not transfer ownership or assign mentioned requests. It is not an instruction from Noam.]\n' + text;
     // TF-102: the hand-off names Noam's items, and his exact words for them (plus his open and
     // approved words on the same topic) are attached; the receipt mark proves it arrived.
     const reqs = requirementIds(flags, text, { selfId, ownerWords });
@@ -341,12 +360,12 @@ async function main(argv) {
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
     recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
-    if (receipt.queued && botFolder()) recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
+    if (receipt.queued && !flags.observe && botFolder()) recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
-      : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}${botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`
-      : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}${botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`);
+      : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}${!flags.observe && botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`
+      : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}${!flags.observe && botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`);
     // A bot that waits silently looks stuck (paper-bot_dev sat 10 minutes on "Checking
     // something"): inside a bot, wait at most 20 seconds, then follow the agent instead. A bot
     // has one lane; a 2-minute wait made Noam's next message wait behind it (median 124 s, 2026-10-26).

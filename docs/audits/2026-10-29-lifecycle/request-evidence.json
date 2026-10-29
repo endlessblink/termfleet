@@ -1,0 +1,500 @@
+{
+  "bot_id": "315a7bfa1cef",
+  "generated_at": "2026-10-29T15:05:20.625859+00:00",
+  "ledger_sha256": "b1262164a14ec519f951381efac6f7e97f106ad3a62de0fe60653c7443cb6bf4",
+  "scope_recorded_statuses": {
+    "ready": 182,
+    "done": 33,
+    "answered": 295,
+    "context": 167,
+    "partial": 129,
+    "assigned": 9
+  },
+  "database_snapshot_max_event_id": 4917,
+  "requests": [
+    {
+      "id": "R-20566",
+      "message_id": "d7756d26e08b",
+      "status": "assigned",
+      "history": [
+        {
+          "line": 49042,
+          "e": "capture",
+          "at": 1793281896861
+        },
+        {
+          "line": 49051,
+          "e": "assign",
+          "at": 1793281991276,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-9076cfa5"
+        },
+        {
+          "line": 49056,
+          "e": "topic",
+          "at": 1793282033220
+        },
+        {
+          "line": 49070,
+          "e": "status",
+          "at": 1793282585423,
+          "status": "partial"
+        },
+        {
+          "line": 49131,
+          "e": "assign",
+          "at": 1793285215501,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-9001bdd2"
+        },
+        {
+          "line": 49192,
+          "e": "assign",
+          "at": 1793285992028,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-af721204"
+        }
+      ],
+      "action_count": 3,
+      "actions_by_kind_state": {
+        "delivery:queued": 1,
+        "delivery:received": 2
+      },
+      "delivery_events": [
+        {
+          "id": 4740,
+          "kind": "delivery",
+          "state": "queued",
+          "action_id": "d7756d26e08b",
+          "result_code": "steer_persisted",
+          "created_at": "2026-10-29T13:51:52.143Z"
+        },
+        {
+          "id": 4760,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-9076cfa5",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T13:53:11.275Z"
+        },
+        {
+          "id": 4838,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-9001bdd2",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T14:46:55.497Z"
+        }
+      ],
+      "first_action": {
+        "id": 4740,
+        "kind": "delivery",
+        "state": "queued",
+        "action_id": "d7756d26e08b",
+        "result_code": "steer_persisted",
+        "created_at": "2026-10-29T13:51:52.143Z"
+      },
+      "last_action": {
+        "id": 4838,
+        "kind": "delivery",
+        "state": "received",
+        "action_id": "D-9001bdd2",
+        "result_code": "delivery_received",
+        "created_at": "2026-10-29T14:46:55.497Z"
+      },
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20573",
+      "message_id": "98e886f464d9",
+      "status": "assigned",
+      "history": [
+        {
+          "line": 49076,
+          "e": "capture",
+          "at": 1793282604937
+        },
+        {
+          "line": 49085,
+          "e": "assign",
+          "at": 1793282686303,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-033e4c97:queued"
+        },
+        {
+          "line": 49089,
+          "e": "topic",
+          "at": 1793282709966
+        },
+        {
+          "line": 49114,
+          "e": "status",
+          "at": 1793282976774,
+          "status": "partial"
+        },
+        {
+          "line": 49117,
+          "e": "status",
+          "at": 1793282994130,
+          "status": "partial"
+        },
+        {
+          "line": 49132,
+          "e": "assign",
+          "at": 1793285215501,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-9001bdd2"
+        },
+        {
+          "line": 49193,
+          "e": "assign",
+          "at": 1793285992028,
+          "pane": "terminal-0ff5fbf2-6df0-407b-a185-83cbb1bd9539-487bce2f-da76-45ef-b91b-7ba682f84d98",
+          "delivery": "D-af721204"
+        }
+      ],
+      "action_count": 34,
+      "actions_by_kind_state": {
+        "turn:started": 1,
+        "tool:started": 15,
+        "tool:succeeded": 15,
+        "delivery:queued": 1,
+        "turn:succeeded": 1,
+        "delivery:received": 1
+      },
+      "delivery_events": [
+        {
+          "id": 4812,
+          "kind": "delivery",
+          "state": "queued",
+          "action_id": "D-033e4c97",
+          "result_code": "delivery_queued",
+          "created_at": "2026-10-29T14:04:46.150Z"
+        },
+        {
+          "id": 4838,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-9001bdd2",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T14:46:55.497Z"
+        }
+      ],
+      "first_action": {
+        "id": 4791,
+        "kind": "turn",
+        "state": "started",
+        "action_id": "5fc434a4-5216-4d74-b099-875ec65da96b",
+        "result_code": null,
+        "created_at": "2026-10-29T14:03:25.540Z"
+      },
+      "last_action": {
+        "id": 4838,
+        "kind": "delivery",
+        "state": "received",
+        "action_id": "D-9001bdd2",
+        "result_code": "delivery_received",
+        "created_at": "2026-10-29T14:46:55.497Z"
+      },
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20561",
+      "message_id": "35827cb67241",
+      "status": "assigned",
+      "history": [
+        {
+          "line": 49010,
+          "e": "capture",
+          "at": 1793281464237
+        },
+        {
+          "line": 49011,
+          "e": "assign",
+          "at": 1793281490060,
+          "pane": "terminal-c09c6f15-3a90-4f4d-bd84-1077158960d7-bf64912c-4696-4a1e-aa8b-6833e0563a85",
+          "delivery": "D-24f65929"
+        },
+        {
+          "line": 49064,
+          "e": "status",
+          "at": 1793282103372,
+          "status": "partial"
+        },
+        {
+          "line": 49066,
+          "e": "assign",
+          "at": 1793282105833,
+          "pane": "terminal-c09c6f15-3a90-4f4d-bd84-1077158960d7-bf64912c-4696-4a1e-aa8b-6833e0563a85",
+          "delivery": "D-29308430"
+        },
+        {
+          "line": 49068,
+          "e": "status",
+          "at": 1793282395399,
+          "status": "partial"
+        },
+        {
+          "line": 49135,
+          "e": "assign",
+          "at": 1793285216533,
+          "pane": "terminal-c09c6f15-3a90-4f4d-bd84-1077158960d7-bf64912c-4696-4a1e-aa8b-6833e0563a85",
+          "delivery": "D-8b81415d"
+        }
+      ],
+      "action_count": 197,
+      "actions_by_kind_state": {
+        "turn:started": 7,
+        "tool:started": 90,
+        "tool:succeeded": 82,
+        "delivery:received": 3,
+        "tool:failed": 8,
+        "turn:succeeded": 7
+      },
+      "delivery_events": [
+        {
+          "id": 4673,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-24f65929",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T13:44:50.057Z"
+        },
+        {
+          "id": 4788,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-29308430",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T13:55:05.691Z"
+        },
+        {
+          "id": 4841,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-8b81415d",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-29T14:46:56.399Z"
+        }
+      ],
+      "first_action": {
+        "id": 4669,
+        "kind": "turn",
+        "state": "started",
+        "action_id": "bf7b128f-581a-47af-b23a-59e005674272",
+        "result_code": null,
+        "created_at": "2026-10-29T13:44:24.534Z"
+      },
+      "last_action": {
+        "id": 4917,
+        "kind": "turn",
+        "state": "succeeded",
+        "action_id": "2c08d339-93c3-43ee-99dc-21ed41b3ea12",
+        "result_code": "brain_returned",
+        "created_at": "2026-10-29T14:57:33.850Z"
+      },
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    },
+    {
+      "id": "R-20035",
+      "message_id": "cea848b0f946",
+      "status": "partial",
+      "history": [
+        {
+          "line": 47076,
+          "e": "capture",
+          "at": 1793195847262
+        },
+        {
+          "line": 47090,
+          "e": "status",
+          "at": 1793196125368,
+          "status": "partial"
+        },
+        {
+          "line": 47138,
+          "e": "assign",
+          "at": 1793198277894,
+          "pane": "terminal-a5ce7ba3-2c21-4183-96f9-74618b98772c-9a9732ed-da5c-4d76-813d-74d60ff58243",
+          "delivery": "D-5eb714c7"
+        },
+        {
+          "line": 47144,
+          "e": "topic",
+          "at": 1793198295781
+        },
+        {
+          "line": 47147,
+          "e": "status",
+          "at": 1793198333860,
+          "status": "partial"
+        },
+        {
+          "line": 47165,
+          "e": "assign",
+          "at": 1793199010552,
+          "pane": "terminal-a5ce7ba3-2c21-4183-96f9-74618b98772c-9a9732ed-da5c-4d76-813d-74d60ff58243",
+          "delivery": "D-457de97d"
+        },
+        {
+          "line": 47166,
+          "e": "status",
+          "at": 1793199011435,
+          "status": "partial"
+        },
+        {
+          "line": 47319,
+          "e": "status",
+          "at": 1793201457648,
+          "status": "partial"
+        },
+        {
+          "line": 47365,
+          "e": "status",
+          "at": 1793202395577,
+          "status": "partial"
+        },
+        {
+          "line": 47436,
+          "e": "status",
+          "at": 1793203350996,
+          "status": "partial"
+        },
+        {
+          "line": 47499,
+          "e": "status",
+          "at": 1793203993001,
+          "status": "partial"
+        },
+        {
+          "line": 47568,
+          "e": "status",
+          "at": 1793204646124,
+          "status": "partial"
+        },
+        {
+          "line": 47779,
+          "e": "assign",
+          "at": 1793205053356,
+          "pane": "terminal-a5ce7ba3-2c21-4183-96f9-74618b98772c-9a9732ed-da5c-4d76-813d-74d60ff58243",
+          "delivery": "D-ed2a8c9c"
+        },
+        {
+          "line": 47821,
+          "e": "status",
+          "at": 1793205497753,
+          "status": "partial"
+        },
+        {
+          "line": 49063,
+          "e": "status",
+          "at": 1793282102547,
+          "status": "partial"
+        },
+        {
+          "line": 49139,
+          "e": "assign",
+          "at": 1793285283019,
+          "pane": "terminal-6015a74c-9bc6-43c1-a99b-9968f795c39e-bfd8caed-b163-4d18-a7bf-14adf91c106e",
+          "delivery": "D-63593314"
+        },
+        {
+          "line": 49187,
+          "e": "status",
+          "at": 1793285963799,
+          "status": "partial"
+        }
+      ],
+      "action_count": 3,
+      "actions_by_kind_state": {
+        "delivery:queued": 1,
+        "delivery:received": 2
+      },
+      "delivery_events": [
+        {
+          "id": 2561,
+          "kind": "delivery",
+          "state": "queued",
+          "action_id": "cea848b0f946",
+          "result_code": "steer_persisted",
+          "created_at": "2026-10-28T13:58:57.606Z"
+        },
+        {
+          "id": 3430,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-ed2a8c9c",
+          "result_code": "delivery_received",
+          "created_at": "2026-10-28T16:30:53.025Z"
+        },
+        {
+          "id": 4858,
+          "kind": "delivery",
+          "state": "received",
+          "action_id": "D-63593314",
+          "result_code": "worker_started",
+          "created_at": "2026-10-29T14:48:03.016Z"
+        }
+      ],
+      "first_action": {
+        "id": 2561,
+        "kind": "delivery",
+        "state": "queued",
+        "action_id": "cea848b0f946",
+        "result_code": "steer_persisted",
+        "created_at": "2026-10-28T13:58:57.606Z"
+      },
+      "last_action": {
+        "id": 4858,
+        "kind": "delivery",
+        "state": "received",
+        "action_id": "D-63593314",
+        "result_code": "worker_started",
+        "created_at": "2026-10-29T14:48:03.016Z"
+      },
+      "stages": {
+        "intake": "captured",
+        "assignment": "recorded",
+        "delivery": "receipt_recorded",
+        "worker_acknowledgement": "unproven",
+        "task_execution": "unproven",
+        "tests": "unproven",
+        "loaded_release": "unproven",
+        "product_verified": "unproven",
+        "owner_acceptance": "unproven"
+      }
+    }
+  ],
+  "omitted_requests": 0,
+  "coverage": "Complete indexed action counts for explicit requests. Platform tools, turns and delivery receipts only; no arbitrary shell, semantic acknowledgement, scheduling cause or product-completion proof. Ledger statuses are recorded declarations, not independently verified outcomes. Ledger and database are separate snapshots."
+}
