@@ -148,6 +148,26 @@ pub(crate) fn load_test_config(path: &std::path::Path) -> UserConfig {
     load_from_path(path)
 }
 
+/// Daemon startup must not call the legacy general configuration reader:
+/// only the bounded nonblocking attribution read is needed here.
+pub(crate) fn load_daemon_owner_config() -> UserConfig {
+    config_path()
+        .map(|path| daemon_owner_config_from_path(&path))
+        .unwrap_or_default()
+}
+
+fn daemon_owner_config_from_path(path: &std::path::Path) -> UserConfig {
+    UserConfig {
+        helper_owner_source: read_owner_source(path),
+        ..UserConfig::default()
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn load_test_daemon_owner_config(path: &std::path::Path) -> UserConfig {
+    daemon_owner_config_from_path(path)
+}
+
 /// No inferred roots or environment override for the source itself.
 pub(crate) fn helper_owner_source(config: &UserConfig) -> Option<&HelperOwnerSource> {
     config.helper_owner_source.as_ref()
@@ -198,6 +218,41 @@ pub fn agent_ops_root(config: &UserConfig) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn daemon_owner_config_never_reads_fifo_or_unbounded_ordinary_config() {
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::PermissionsExt;
+        let dir =
+            std::env::temp_dir().join(format!("termfleet-daemon-config-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let fifo = dir.join("fifo");
+        let cpath = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(cpath.as_ptr(), 0o600) }, 0);
+        assert!(helper_owner_source(&daemon_owner_config_from_path(&fifo)).is_none());
+        let path = dir.join("config.json");
+        let source = r#""helperOwnerSource":{"version":1,"kind":"termcontrol","callerReceiptsDir":"/srv/callers","botRecordsDir":"/srv/bots"}"#;
+        let valid = format!(r#"{{"projectRoots":["/unrelated"],{source}}}"#);
+        std::fs::write(&path, &valid).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let config = daemon_owner_config_from_path(&path);
+        assert!(helper_owner_source(&config).is_some());
+        assert!(
+            config.project_roots.is_empty(),
+            "daemon loader reads no ordinary fields"
+        );
+        let large = format!(
+            r#"{{"padding":"{}",{source}}}"#,
+            "x".repeat(MAX_OWNER_CONFIG_BYTES)
+        );
+        std::fs::write(&path, large).unwrap();
+        assert!(helper_owner_source(&daemon_owner_config_from_path(&path)).is_none());
+        std::fs::write(&path, valid).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(helper_owner_source(&daemon_owner_config_from_path(&path)).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[cfg(unix)]
     #[test]
