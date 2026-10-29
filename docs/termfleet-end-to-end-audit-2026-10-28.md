@@ -35,6 +35,15 @@ owner's registered bridge-only load, preserving the maintenance pause, two
 durable pending items and daemon/conversation identities. Source is frozen for
 that coordinated load. Readback command: `node /tmp/termfleet-progress-live.mjs`.
 
+Activation owner subsequently reports **manual_action_required**: automatic review
+rejected the exact live SIGUSR2/drain plus `termcontrol.service` restart before
+execution, citing possible paused-queue alteration/disruption and lack of direct
+owner authorization for that operation. No signal or restart occurred; PID85549
+remains current. The activation owner already has an explicit approval card
+pending. Do not duplicate it, bypass rejection, release the pause or replay the
+two durable pending messages. This is an installed-proof gate, not a failed
+source regression or a reason to reopen the completed bounded audit.
+
 Bounds:8192UTF-8 bytes per message,64 recent records per pane,600KiB maximum store
 read. This adds no cross-pane retention sweep or hard same-OS-user security
 boundary; missing Claude session identity fails rather than guessing by folder.
