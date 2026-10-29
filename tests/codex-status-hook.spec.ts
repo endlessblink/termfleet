@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { paneSidecarPath } from "../scripts/lib/agent-status-paths.mjs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { carryStatedLines, statedLinesNudge } from "../scripts/lib/agent-status-goal.mjs";
 import {
   buildCodexSidecar,
   codexActivityFromTool,
@@ -524,6 +527,51 @@ test("an update_plan Goal item never becomes the cockpit mission", () => {
 
 test("codexLastAgentMessage prefers the direct payload", () => {
   expect(codexLastAgentMessage({ last_assistant_message: "Done wiring it up." })).toBe("Done wiring it up.");
+});
+
+test("declared Goal and Task remain separate through every direct Codex payload alias", () => {
+  const text = "Goal: Keep progress visible in the conversation.\nTask: Checking the saved progress message.\n\nThe message is being checked.";
+  for (const key of ["last_assistant_message", "lastAssistantMessage", "last_agent_message"]) {
+    const message = codexLastAgentMessage({ [key]: text });
+    const stated = carryStatedLines({text:message,prev:null,sessionId:"s1"});
+    expect(stated).toEqual({statedGoal:"Keep progress visible in the conversation",statedTask:"Checking the saved progress message"});
+    expect(statedLinesNudge(stated)).toBe("");
+  }
+});
+
+test("declared Goal and Task remain separate through a bounded transcript message", () => {
+  const dir = mkdtempSync(join(tmpdir(), "termfleet-declared-lines-"));
+  const transcript = join(dir, "rollout.jsonl");
+  const message = "Goal: Show the current work accurately.\nTask: Checking the current work message.";
+  writeFileSync(transcript, JSON.stringify({type:"event_msg",payload:{type:"agent_message",message}})+"\n");
+  const stated = carryStatedLines({text:codexLastAgentMessage({transcript_path:transcript}),prev:null,sessionId:"s1"});
+  expect(stated).toEqual({statedGoal:"Show the current work accurately",statedTask:"Checking the current work message"});
+  expect(codexLastAgentMessage({last_assistant_message:"x".repeat(5000)})).toHaveLength(4000);
+  expect(codexLastAgentMessage({last_assistant_message:"  Checking a message.  "})).toBe("Checking a message.");
+});
+
+test("executable Codex hook carries declared lines during exec and commentary events before Stop", () => {
+  const dir=mkdtempSync(join(tmpdir(),"termfleet-declared-hook-"));
+  const pane="declared-hook-fixture", session="11111111-1111-4111-8111-111111111111";
+  const env={...process.env,XDG_DATA_HOME:dir,TERMFLEET_PANE_ID:pane,TERMFLEET_SESSION_SOAK_DIR:""};
+  const transcript=join(dir,"rollout.jsonl");
+  const message="Goal: Keep the conversation status accurate.\nTask: Checking the progress event.";
+  writeFileSync(transcript,JSON.stringify({type:"event_msg",payload:{type:"agent_message",message}})+"\n");
+  // The real writer path, isolated from every live status file and provider.
+  const file=join(dir,"terminal-workspace","agent-status",paneSidecarPath(pane).split("/").at(-1)!);
+  try {
+    for(const event of ["PreToolUse","PostToolUse","Stop"]) {
+      const payload={hook_event_name:event,session_id:session,cwd:dir,
+        ...(event==="Stop"?{last_assistant_message:message}:{tool_name:"functions.exec",tool_input:{},transcript_path:transcript})};
+      const result=spawnSync(process.execPath,[join(process.cwd(),"scripts/termfleet-codex-status-hook.mjs")],{input:JSON.stringify(payload),env,encoding:"utf8",timeout:10000});
+      expect(result.status,result.stderr).toBe(0);
+      const saved=JSON.parse(readFileSync(file,"utf8"));
+      expect(saved.paneId).toBe(pane);expect(saved.sessionId).toBe(session);
+      expect(saved.statedGoal).toBe("Keep the conversation status accurate");
+      expect(saved.statedTask).toBe("Checking the progress event");
+      expect(saved.turn).toBe(event==="Stop"?"idle":"working");
+    }
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });
 
 test("codexLastAgentMessage scans only the recent transcript tail", () => {

@@ -88,10 +88,10 @@ function promptFromPayload(payload) {
 // Codex's own last words for this turn: the Stop payload usually carries them directly;
 // otherwise fall back to the last `agent_message` in the rollout transcript.
 export function codexLastAgentMessage(payload) {
-  const direct = cleanField(
-    payload?.last_assistant_message ?? payload?.lastAssistantMessage ?? payload?.last_agent_message,
-    4000,
-  );
+  // Declared Goal/Task are separate lines; normalize only after extracting them.
+  const direct = String(
+    payload?.last_assistant_message ?? payload?.lastAssistantMessage ?? payload?.last_agent_message ?? "",
+  ).trim().slice(0, 4000);
   if (direct) return direct;
   const transcriptPath = payload?.transcript_path ?? payload?.transcriptPath;
   if (!transcriptPath) return "";
@@ -108,7 +108,7 @@ export function codexLastAgentMessage(payload) {
     // Rollout records: {type:"agent_message", message:"..."} — possibly wrapped in
     // {payload:{...}}. Keep the last one with real text.
     const node = entry?.type === "agent_message" ? entry : entry?.payload?.type === "agent_message" ? entry.payload : null;
-    const message = cleanField(node?.message, 4000);
+    const message = String(node?.message ?? "").trim().slice(0, 4000);
     if (message) text = message;
   }
   return text;
