@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T14:10:02.155Z",
+  "updatedAt": "2026-10-29T14:53:25.097Z",
   "issues": [
     {
       "id": "TF-001",
@@ -1439,14 +1439,14 @@
           "note": "R20561 canonical rebuild from frozen7f48dfc,539sourcefiles digest51a3d9 unchanged.27 installer/provenance tests PASS. Staged immutable candidate0f3b9ceda662 frontend72a3a30757a1 resources27230c3d5fe3 passes installed verifier. Actual private Xvfb window1987174 loaded exact candidateSHA and renders empty-profile shell; independent screenshot review clear, /tmp/tfr20561-private/result.json. This is not owner-window acceptance; live file promotion separately underway preserving existing processes."
         },
         {
-          "kind": "installed-release",
-          "at": "2026-10-29T13:59:09.179Z",
-          "note": "Installed7f48dfc-0f3b9ceda662-72a3a30757a1-27230c3d5fe3 using canonical installer, private runtime prevents service operations; exact native/frontend/resource verifier PASS. Host doctor Current release and Installed dock PASS; only2warnings remain for old running app and keeper. Actual installed binary privately rendered with exact loadedSHA0f3b9ceda662, /tmp/tfr20561-installed/result.json and independent screenshot review PASS. Real desktop1506185/aa4517a and daemon2068834/b9e857c unchanged; bridge85549/1afdda7c paused/durable2 preserved. Owner real-window loaded acceptance still open, no live-desktop completion claim."
-        },
-        {
           "kind": "source",
           "at": "2026-10-29T14:04:06.589Z",
           "note": "Doctor age comparator confirmed without changes. Native/frontend/resource content mismatch corrected by canonical installation from frozen7f48dfc, host doctor0failures2expectedwarnings. Separate R19521 tracing probe: existing termfleet-say refused No verified conversation identity; nothing saved. No environment identity injected, other pane used or bridge success claimed. Real owner-window adoption and automatic bridge-visible deployment trace remain open."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-10-29T14:53:25.097Z",
+          "note": "Fresh resume canonical installed verifier PASS /tmp/termfleet-release-resume-installed.log and27/27 installer checks /tmp/termfleet-release-resume-tests.log; host doctor0failures2warnings /tmp/termfleet-release-resume-doctor.log. Exact installed native0f3b9ced and unchanged real desktop1506185/aa4517a, keeper2068834/b9e857c read back /tmp/termfleet-release-resume-processes.json. Existing actual installed private loaded render remains /tmp/tfr20561-installed/result.json. Build freeze ended explicitly and0ff received coordination. Real-window adoption needs owner close/reopen dock; no rebuild justified for separate JS-only classifier source. R19521 automatic bridge ingestion of outside installer receipt remains unimplemented, not satisfied by manual tracker note or denied progress publication."
         }
       ],
       "owner": "termfleet",
@@ -1773,6 +1773,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Doctor age comparator confirmed without changes. Native/frontend/resource content mismatch corrected by canonical installation from frozen7f48dfc, host doctor0failures2expectedwarnings. Separate R19521 tracing probe: existing termfleet-say refused No verified conversation identity; nothing saved. No environment identity injected, other pane used or bridge success claimed. Real owner-window adoption and automatic bridge-visible deployment trace remain open."
+        },
+        {
+          "at": "2026-10-29T14:53:25.097Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Fresh resume canonical installed verifier PASS /tmp/termfleet-release-resume-installed.log and27/27 installer checks /tmp/termfleet-release-resume-tests.log; host doctor0failures2warnings /tmp/termfleet-release-resume-doctor.log. Exact installed native0f3b9ced and unchanged real desktop1506185/aa4517a, keeper2068834/b9e857c read back /tmp/termfleet-release-resume-processes.json. Existing actual installed private loaded render remains /tmp/tfr20561-installed/result.json. Build freeze ended explicitly and0ff received coordination. Real-window adoption needs owner close/reopen dock; no rebuild justified for separate JS-only classifier source. R19521 automatic bridge ingestion of outside installer receipt remains unimplemented, not satisfied by manual tracker note or denied progress publication."
         }
       ]
     },
@@ -13603,8 +13609,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-29T14:10:02.155Z",
-          "note": "Publication/noise correction: old delivery detector treats הגרסה המותקנת as delivery. RED /tmp/termfleet-delivery-noise-red.tap reproduces status and reminder regressions (plus preexisting stop_hook_active fixture mismatch). Candidate removes bare version labels, ignores quoted/blockquoted reports, requires affirmative delivery words and recognizes ordinary Hebrew unfinished wording. 17/17 focused delivery/publication tests PASS /tmp/termfleet-delivery-noise-final.tap, including real Bots fake-runner status publishes once with no repair turn, genuine unchecked report held, browser-checked repaired report publishes. No live bridge activation; exact prior recipient incident not fully traced."
+          "at": "2026-10-29T14:53:24.798Z",
+          "note": "Resume: installed executable termfleet-asks resolves to canonical source and passes5 isolated first-Stop checks (status, quoted complaint, new unresolved סוכן הגרסה phrase, real handoff blocked, genuine question preserved): /tmp/termfleet-installed-reporting-probe.json; moduleSHA5b1e8a3f146be9b255d179ad9ea89a24657f9b749c5b6ba3715206c7de8a61d4. Exact minimal supplied second-incident wording gives old=true/current=false /tmp/termfleet-delivery-second-repro.json; full historical text and loaded function bytes not claimed.17 focused publication tests pass /tmp/termfleet-delivery-resume-tests.tap. Authenticated14:50:18 bridge readback still85549/old1afdda7c, paused, no registered maintenance; no restart or source reload. Add bot-testing to future startup digest so activation proof covers classifier."
         }
       ],
       "owner": "termfleet",
@@ -13673,6 +13679,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Publication/noise correction: old delivery detector treats הגרסה המותקנת as delivery. RED /tmp/termfleet-delivery-noise-red.tap reproduces status and reminder regressions (plus preexisting stop_hook_active fixture mismatch). Candidate removes bare version labels, ignores quoted/blockquoted reports, requires affirmative delivery words and recognizes ordinary Hebrew unfinished wording. 17/17 focused delivery/publication tests PASS /tmp/termfleet-delivery-noise-final.tap, including real Bots fake-runner status publishes once with no repair turn, genuine unchecked report held, browser-checked repaired report publishes. No live bridge activation; exact prior recipient incident not fully traced."
+        },
+        {
+          "at": "2026-10-29T14:53:24.798Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Resume: installed executable termfleet-asks resolves to canonical source and passes5 isolated first-Stop checks (status, quoted complaint, new unresolved סוכן הגרסה phrase, real handoff blocked, genuine question preserved): /tmp/termfleet-installed-reporting-probe.json; moduleSHA5b1e8a3f146be9b255d179ad9ea89a24657f9b749c5b6ba3715206c7de8a61d4. Exact minimal supplied second-incident wording gives old=true/current=false /tmp/termfleet-delivery-second-repro.json; full historical text and loaded function bytes not claimed.17 focused publication tests pass /tmp/termfleet-delivery-resume-tests.tap. Authenticated14:50:18 bridge readback still85549/old1afdda7c, paused, no registered maintenance; no restart or source reload. Add bot-testing to future startup digest so activation proof covers classifier."
         }
       ]
     },

@@ -12,7 +12,7 @@ export function reportsDelivery(text) {
   return prose.split(/[.!?;\n]/).some((line) => {
     if (/\b(?:not|isn't|aren't|wasn't|never|will|unverified|pending)\b|(?:^|[^\p{L}\p{N}_])(?:לא|טרם|אתקן|תהיה)(?=$|[^\p{L}\p{N}_])/iu.test(line)) return false;
     // A bare version label (including Hebrew status headings) asserts no delivery.
-    return /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:is|works))\b|(?:^|[^\p{L}\p{N}_])(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|מוכנה לבדיקה|הותקנה|הותקן|נמסרה|נמסר|הושקה|הושק)(?=$|[^\p{L}\p{N}_])/iu.test(line);
+    return /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:is|works))\b|(?:^|[^\p{L}\p{N}_])ו?(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|מוכנה לבדיקה|הותקנה|הותקן|נמסרה|נמסר|הושקה|הושק)(?=$|[^\p{L}\p{N}_])/iu.test(line);
   });
 }
 

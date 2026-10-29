@@ -23,6 +23,7 @@ test('status discussion, quoted complaints and unfinished Hebrew are not deliver
     'הגרסה המותקנת נשארת קפואה. שילוב השאלות בשרת עדיין ממתין להפעלה.',
     'הגרסה המותקנת תכיל את הבנייה הנכונה ותזוהה במדויק.',
     'גרסה מותקנת: בדיקת הסטטוס עדיין בביצוע.',
+    'התקלה עדיין לא נפתרה. סוכן הגרסה ממתין לסיום ההקפאה וממשיך בבדיקת הסטטוס.',
     'Version A2r7: status investigation in progress.',
     'המשתמש כתב: "תוקן הסאונד" אבל הבדיקה עדיין בביצוע.',
     'The complaint says “The fix is ready.” I am investigating.',
@@ -35,7 +36,7 @@ test('status discussion, quoted complaints and unfinished Hebrew are not deliver
     assert.equal(testingHandoffProblem(text, ok), null, text);
   }
   for (const text of ['הגרסה החדשה הותקנה.', 'הגרסה מוכנה לבדיקה.',
-    'תיקנתי את הבחירה.', 'תיקנתי את המלאי.', 'The complaint says “not fixed.” Keyboard selection is fixed.',
+    'תיקנתי את הבחירה.', 'בדקתי ותיקנתי את הבחירה.', 'תיקנתי את המלאי.', 'The complaint says “not fixed.” Keyboard selection is fixed.',
     'The fix is ready.\n> This quote is not a claim.',
     'The fix is deployed and I am investigating another issue.',
     'תיקנתי את הסאונד והשיפור הבא בבדיקה.']) {
