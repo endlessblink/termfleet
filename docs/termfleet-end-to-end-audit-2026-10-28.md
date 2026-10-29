@@ -6,6 +6,46 @@ ordinary-use acceptance are separate statuses below. No longitudinal savings,
 billing attribution or universal task-success claim is made. The original
 diagnostic record is retained below as historical evidence, not current status.
 
+## Current status-card findings — 2026-10-29
+
+Verified owner message1ac8963d3f06 (R-20537/R-20538), plus R-20532, led to a
+bounded independent diagnosis. The reported worker had correlated tool calls
+and outputs through09:46UTC after its09:26task start, without a later completion;
+its sidecar remained at09:34:37 user-prompt state. Therefore the worker was
+performing work; the status observation was stale. The exact owner-visible
+checkmark/client payload was not captured. By current app source an idle/unread
+card checkmark denotes an unseen ended-turn answer, not a completed goal; that
+source distinction does not prove which state the owner saw.
+
+Confirmed separate parser fault: `codexLastAgentMessage` collapsed newlines
+before `carryStatedLines` parsed line-oriented Goal/Task declarations. A two-line
+declaration became one Goal containing the Task, with no Task field. Minimal
+repair **9ce65fa**, quality regression **cc28f4d**, preserves the bounded message
+line boundaries; existing field normalization, narration, pane/session ownership
+and4000-character cap remain. Registered hook invokes this canonical script on
+fresh events, requiring no bridge restart or provider/model call.
+
+Two tests failed before repair.56/56 focused status/owner/goal checks pass,
+including the actual executable in isolated XDG storage with PreToolUse and
+PostToolUse `functions.exec` plus transcript commentary and Stop. One additional
+label-quality regression passes; independent review found no blocker. Canonical
+`npm run verify:task-line` has104passed and2failed: active-terminal task coverage
+and recent machine-written Codex opening text. These broader failures remain
+open; no broad rerun or green-suite claim.
+
+Own organic sidecar at09:49:08 was still `codex-user-prompt`, same original
+conversation, with neither declared field. Registered PreToolUse/PostToolUse and
+Stop commands point at the correct script, but new organic tool-event receipt and
+actual card rendering are **not proved**. TF-157 / agent-ops BUG-97 remains
+verifying/in_progress. No fabricated live hook event, manual status overwrite,
+provider trial, forced stop or auth change was used to turn that gap green.
+
+| Current complaint | Confirmed / repaired | Exact remaining proof |
+| --- | --- | --- |
+| R-20532 work not shown | Real worker tool activity contradicts apparent inactivity; newline parser repaired and isolated executable events pass | Organic tool events reaching the exact pane and the current displayed card |
+| R-20537 inactive/checkmarked worker | Stale sidecar is confirmed; card versus message checkmark meanings identified in source | Owner-visible checkmark plus authenticated matching payload; its exact cause is not established |
+| R-20538 always verify | Source regression failed first; focused checks and canonical verifier were actually read, including their failures | Installed observation and broader active-coverage/machine-opening failures remain open |
+
 ## Progress receipt repair — 2026-10-29
 
 TF-150 / agent-ops BUG-96: source commit **5afb16d** replaces the progress CLI's

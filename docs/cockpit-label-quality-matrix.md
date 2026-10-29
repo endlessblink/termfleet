@@ -136,3 +136,7 @@ is what let this accumulate: a check nobody wrote is a class nobody sees.
 | Agent-authored goal, about-what or plan context | Mark Inferred goal / מטרה משוערת with original source time; captured user requests keep user provenance. Display never grants permission. | pane-context-presentation; pane-panel-visual |
 
 Rendered, pixel-reviewed evidence and native acceptance boundary: `docs/pane-context-tc205.md`. These examples do not expand the canonical queue or authorize work.
+
+### 2026-10-29 — declared line-boundary loss (TF-157)
+
+Observed bad shape: a stated Goal contains the following Task text, while the Task field is missing and repeated missing-declaration reminders persist. Keep raw message line breaks until extraction, then normalize each field. Do not infer a new goal or rewrite owner wording. Regression: tests/codex-status-hook.spec.ts direct aliases, bounded transcript and isolated executable events; tests/pane-label-audit.spec.ts declared task quality. Source9ce65fa/cc28f4d;57 focused checks pass. Actual organic event/card proof remains open; canonical task-line104pass2fail. No rendered/native completion claim.
