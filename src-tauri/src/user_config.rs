@@ -8,6 +8,87 @@ use serde::Deserialize;
 use std::path::PathBuf;
 
 const CONFIG_RELATIVE_PATH: &str = "termfleet/config.json";
+const MAX_OWNER_CONFIG_BYTES: usize = 256 * 1024;
+
+/// Only a trusted selected host config may construct this capability source.
+/// This configures attribution reads, never automatic closure or settlement.
+#[derive(Debug)]
+pub(crate) struct HelperOwnerSource {
+    caller_receipts_dir: PathBuf,
+    bot_records_dir: PathBuf,
+}
+
+impl HelperOwnerSource {
+    pub(crate) fn caller_receipts_dir(&self) -> &std::path::Path {
+        &self.caller_receipts_dir
+    }
+
+    pub(crate) fn bot_records_dir(&self) -> &std::path::Path {
+        &self.bot_records_dir
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OwnerSourceConfig {
+    version: u32,
+    kind: String,
+    caller_receipts_dir: String,
+    bot_records_dir: String,
+}
+
+fn literal_absolute_path(raw: &str) -> Option<PathBuf> {
+    if raw.len() > 4096
+        || !raw.starts_with('/')
+        || raw.chars().any(char::is_control)
+        || raw.split('/').any(|part| matches!(part, "." | ".."))
+    {
+        return None;
+    }
+    Some(PathBuf::from(raw))
+}
+
+#[cfg(unix)]
+fn read_owner_source(path: &std::path::Path) -> Option<HelperOwnerSource> {
+    use std::io::Read;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    let metadata = file.metadata().ok()?;
+    if !metadata.is_file()
+        || metadata.uid() != unsafe { libc::geteuid() }
+        || metadata.nlink() != 1
+        || metadata.mode() & 0o022 != 0
+        || metadata.len() > MAX_OWNER_CONFIG_BYTES as u64
+    {
+        return None;
+    }
+    let mut raw = Vec::new();
+    file.take((MAX_OWNER_CONFIG_BYTES + 1) as u64)
+        .read_to_end(&mut raw)
+        .ok()?;
+    if raw.len() > MAX_OWNER_CONFIG_BYTES {
+        return None;
+    }
+    let value: serde_json::Value = serde_json::from_slice(&raw).ok()?;
+    let source: OwnerSourceConfig =
+        serde_json::from_value(value.get("helperOwnerSource")?.clone()).ok()?;
+    if source.version != 1 || source.kind != "termcontrol" {
+        return None;
+    }
+    Some(HelperOwnerSource {
+        caller_receipts_dir: literal_absolute_path(&source.caller_receipts_dir)?,
+        bot_records_dir: literal_absolute_path(&source.bot_records_dir)?,
+    })
+}
+
+#[cfg(not(unix))]
+fn read_owner_source(_path: &std::path::Path) -> Option<HelperOwnerSource> {
+    None
+}
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -16,6 +97,10 @@ pub struct UserConfig {
     pub project_roots: Vec<String>,
     /// Root of an agent-ops style shared queue checkout, if the operator has one.
     pub agent_ops_root: Option<String>,
+    // Direct deserialization, missing/untrusted config and malformed optional
+    // source all remain unavailable without resetting unrelated config fields.
+    #[serde(skip)]
+    helper_owner_source: Option<HelperOwnerSource>,
 }
 
 pub fn config_path() -> Option<PathBuf> {
@@ -32,7 +117,11 @@ pub fn config_path() -> Option<PathBuf> {
         }
     }
     let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(".config").join(CONFIG_RELATIVE_PATH))
+    Some(
+        PathBuf::from(home)
+            .join(".config")
+            .join(CONFIG_RELATIVE_PATH),
+    )
 }
 
 /// Read the config file. A missing or unreadable file is not an error: it means
@@ -41,10 +130,21 @@ pub fn load() -> UserConfig {
     let Some(path) = config_path() else {
         return UserConfig::default();
     };
-    let Ok(raw) = std::fs::read_to_string(&path) else {
+    load_from_path(&path)
+}
+
+fn load_from_path(path: &std::path::Path) -> UserConfig {
+    let Ok(raw) = std::fs::read_to_string(path) else {
         return UserConfig::default();
     };
-    serde_json::from_str(&raw).unwrap_or_default()
+    let mut config: UserConfig = serde_json::from_str(&raw).unwrap_or_default();
+    config.helper_owner_source = read_owner_source(path);
+    config
+}
+
+/// No inferred roots or environment override for the source itself.
+pub(crate) fn helper_owner_source(config: &UserConfig) -> Option<&HelperOwnerSource> {
+    config.helper_owner_source.as_ref()
 }
 
 fn split_path_list(value: &str) -> Vec<String> {
@@ -92,6 +192,63 @@ pub fn agent_ops_root(config: &UserConfig) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn owner_source_requires_trusted_selected_file_and_preserves_other_config() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let dir = std::env::temp_dir().join(format!("termfleet-config-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("config.json");
+        let raw = r#"{"projectRoots":["/srv/work"],"agentOpsRoot":"/srv/queue","helperOwnerSource":{"version":1,"kind":"termcontrol","callerReceiptsDir":"/srv/callers","botRecordsDir":"/srv/bots"}}"#;
+        std::fs::write(&path, raw).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let config = load_from_path(&path);
+        let source = helper_owner_source(&config).unwrap();
+        assert_eq!(
+            source.caller_receipts_dir(),
+            std::path::Path::new("/srv/callers")
+        );
+        assert_eq!(source.bot_records_dir(), std::path::Path::new("/srv/bots"));
+        let direct: UserConfig = serde_json::from_str(raw).unwrap();
+        assert!(
+            helper_owner_source(&direct).is_none(),
+            "serde alone cannot certify host source"
+        );
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(helper_owner_source(&load_from_path(&path)).is_none());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = dir.join("link.json");
+        symlink(&path, &link).unwrap();
+        assert!(helper_owner_source(&load_from_path(&link)).is_none());
+        let hardlink = dir.join("hard.json");
+        std::fs::hard_link(&path, &hardlink).unwrap();
+        assert!(helper_owner_source(&load_from_path(&path)).is_none());
+        std::fs::remove_file(&hardlink).unwrap();
+        for invalid in [
+            r#"{"version":2,"kind":"termcontrol","callerReceiptsDir":"/a","botRecordsDir":"/b"}"#,
+            r#"{"version":1,"kind":"other","callerReceiptsDir":"/a","botRecordsDir":"/b"}"#,
+            r#"{"version":1,"kind":"termcontrol","callerReceiptsDir":"relative","botRecordsDir":"/b"}"#,
+            r#"{"version":1,"kind":"termcontrol","callerReceiptsDir":"/a/../b","botRecordsDir":"/b"}"#,
+            r#"{"version":1,"kind":"termcontrol","callerReceiptsDir":"/a/./b","botRecordsDir":"/b"}"#,
+            r#"{"version":1,"kind":"termcontrol","callerReceiptsDir":"/a","botRecordsDir":"/b","ownerId":"untrusted"}"#,
+            r#""wrong shape""#,
+            "null",
+        ] {
+            let raw = format!(
+                r#"{{"projectRoots":["/srv/work"],"agentOpsRoot":"/srv/queue","helperOwnerSource":{invalid}}}"#
+            );
+            std::fs::write(&path, raw).unwrap();
+            let config = load_from_path(&path);
+            assert!(helper_owner_source(&config).is_none(), "{invalid}");
+            assert_eq!(config.project_roots, vec!["/srv/work"]);
+            assert_eq!(config.agent_ops_root.as_deref(), Some("/srv/queue"));
+        }
+        std::fs::write(&path, " ".repeat(MAX_OWNER_CONFIG_BYTES + 1)).unwrap();
+        assert!(helper_owner_source(&load_from_path(&path)).is_none());
+        assert!(helper_owner_source(&load_from_path(&dir.join("missing"))).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn unconfigured_install_has_no_project_roots() {
