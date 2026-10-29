@@ -16,10 +16,12 @@ function ensureDir() {
 }
 
 /** One long-lived secret used to sign session cookies. */
-function sessionSecret() {
-  ensureDir();
-  if (!fs.existsSync(SECRET)) {
-    fs.writeFileSync(SECRET, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+function sessionSecret({ create = true } = {}) {
+  if (create) {
+    ensureDir();
+    if (!fs.existsSync(SECRET)) {
+      fs.writeFileSync(SECRET, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+    }
   }
   return fs.readFileSync(SECRET, 'utf8').trim();
 }
@@ -155,12 +157,15 @@ function idleLimitMs() {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export function readSession(cookie, now = Date.now()) {
+export function readSession(cookie, now = Date.now(), { readOnly = false } = {}) {
   if (!cookie) return null;
   const parts = String(cookie).split('.');
   if (parts.length !== 3) return null;
   const [id, expires, sig] = parts;
-  const expected = crypto.createHmac('sha256', sessionSecret()).update(`${id}.${expires}`).digest('hex');
+  let secret;
+  try { secret = sessionSecret({ create: !readOnly }); }
+  catch (error) { if (readOnly) return null; throw error; }
+  const expected = crypto.createHmac('sha256', secret).update(`${id}.${expires}`).digest('hex');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;

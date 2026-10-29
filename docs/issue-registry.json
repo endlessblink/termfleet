@@ -15790,18 +15790,18 @@
       "guard": "node --test termcontrol/test/automation-pause.test.mjs",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-10-29T16:16:35.677Z",
-          "note": "Shutdown-admission slice: stopping was only Connection close then handle still ran. Return 503 server_stopping before routes, streams or request accounting; all new routes refused. Accepted work remains accounted. Intentional prior200-during-shutdown behavior replaced with explicit unaccepted/manual-resend contract; old loaded code and unknown outcomes unchanged."
+          "kind": "focused-test",
+          "at": "2026-10-29T16:32:50.702Z",
+          "note": "Startup maintenance: 9/9 focused, explicit operational-import trap, three-file package missing-flag refusal, existing-session auth, byte-identical queued/uncertain fixtures and denied effects; 15/15 adjacent. /tmp/termfleet-startup-maintenance-focused.tap and /tmp/termfleet-startup-maintenance-adjacent.tap. Source only; live legacy outcomes remain unknown."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T16:16:35.709Z",
-          "note": "Shutdown-admission slice: RED4 failures/1control pass; GREEN5/5 exact callback real HTTP fresh/keepalive/SSE/read/accepted/error. Headless outbox390/1400 2/2: text remains failed, no automatic resend, manual retry same sendId. Real isolated service restart5/5 retains accepted-before message and rejects after; one-resume protection unchanged.25 adjacent PASS. Artifacts /tmp/termfleet-shutdown-admission-red.tap, /tmp/termfleet-shutdown-admission-green.tap, /tmp/termfleet-shutdown-outbox.tap, /tmp/termfleet-shutdown-restart-compat.tap, /tmp/termfleet-shutdown-adjacent.tap. No production signals/restart/providers/deploy."
+          "kind": "source",
+          "at": "2026-10-29T16:32:50.919Z",
+          "note": "Opt-in start.mjs loads maintenance graph only for exact flag1. Stateless identity-only server uses existing-session readOnly validation; normal defaults unchanged. No normal server/store/recovery imports. Separate reviewed service override and frozen three-file artifact required; no activation or normal rollback performed."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Review shutdown admission source guard and isolated preservation contract; keep production activation refused until scoped authority and legacy recovery boundaries are proven; never infer old outcomes settled.",
+      "nextAction": "Freeze exact three-file quarantine artifact; review effective bridge-only override and retained in-memory session readback. No live activation authorized, no automatic normal rollback; old accepted HTTP work and legacy effects remain unknown.",
       "history": [
         {
           "at": "2026-10-28T10:39:54.466Z",
@@ -15916,6 +15916,32 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Shutdown-admission slice: source guard and isolated synthetic checks pass; production old bridge unchanged. Preserve activation rejection and separate missing legacy outcome/recovery coverage."
+        },
+        {
+          "at": "2026-10-29T16:24:39.735Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "fixing",
+          "note": "Startup-quarantine slice: separate opt-in bootstrap avoids importing normal server, admits only existing-session identity GET and makes no store/daemon/provider/replay calls. Source and synthetic fixtures only."
+        },
+        {
+          "at": "2026-10-29T16:32:09.297Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Reviewed maintenance source/package passes synthetic guards. Next: freeze exact three-file artifact and review bridge-only quarantine override with existing session retained in memory. No live action authorized; never restore normal execution as automatic rollback."
+        },
+        {
+          "at": "2026-10-29T16:32:50.702Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Startup maintenance: 9/9 focused, explicit operational-import trap, three-file package missing-flag refusal, existing-session auth, byte-identical queued/uncertain fixtures and denied effects; 15/15 adjacent. /tmp/termfleet-startup-maintenance-focused.tap and /tmp/termfleet-startup-maintenance-adjacent.tap. Source only; live legacy outcomes remain unknown."
+        },
+        {
+          "at": "2026-10-29T16:32:50.919Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Opt-in start.mjs loads maintenance graph only for exact flag1. Stateless identity-only server uses existing-session readOnly validation; normal defaults unchanged. No normal server/store/recovery imports. Separate reviewed service override and frozen three-file artifact required; no activation or normal rollback performed."
         }
       ]
     },
