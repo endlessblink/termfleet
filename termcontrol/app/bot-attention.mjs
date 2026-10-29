@@ -32,11 +32,11 @@ export function botAttention(bot, { questions = [], messages = [], full = false 
 
   const sources = list(bot.helperDelivery?.sources).filter(value => text(value));
   const unresolved = bot.helperDelivery?.unresolved;
-  if (sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0)) return status(
+  if (sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0)) return { ...status(
     ['Update not verified', 'העדכון לא אומת'],
     ['A helper update could not be checked. No question for you is attached.', 'לא ניתן לבדוק עדכון מסוכן עזר. לא מצורפת שאלה עבורכם.'],
     sources.length ? [...sources] : ['The helper update has not been verified.'],
-  );
+  ), diagnosticOnly: true };
 
   if (typeof bot.helpersAsking === 'number' && bot.helpersAsking > 0) return status(
     ['Question unavailable', 'השאלה אינה זמינה'],

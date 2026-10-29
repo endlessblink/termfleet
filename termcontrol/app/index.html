@@ -1361,6 +1361,9 @@ body.bot-view #work-dashboard.expanded:not([hidden]){display:block;position:fixe
 .pane-more{display:none;flex:none;align-items:center;justify-content:center;width:24px;height:20px;border-radius:6px;color:var(--muted);font-size:15px;line-height:1}
 @media (hover:hover) and (pointer:fine){.pane:hover .pane-more,.pane:focus-visible .pane-more{display:inline-flex}.pane-more:hover{background:var(--control);color:var(--text)}}
 .pane-menu-share{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:2px 12px 8px;font-size:12px;opacity:.9}.pane-menu-share span{margin-inline-end:4px}.pane-menu .pane-menu-share button{width:auto;min-height:34px;padding:0 10px;border:1px solid var(--line);font-size:12px}.pane-menu .pane-menu-share button[aria-pressed=true]{background:var(--control);font-weight:500}
+:root{--menu-surface:#1f1d1b}:root[data-theme="light"]{--menu-surface:#fff}
+.pane-menu,.link-menu,.bot-menu-sheet,.composer-menu-panel,main .message-menu-panel,.bot-more[open]>.bot-actions{background:var(--menu-surface)!important;opacity:1;backdrop-filter:none}
+.group-view-notice{top:calc(64px + env(safe-area-inset-top));bottom:auto;pointer-events:none;max-width:720px;margin-inline:auto}
 .pane-menu{position:fixed;z-index:60;min-width:200px;max-width:calc(100vw - 24px);padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.28)}
 /* Links in messages: tappable, copyable, and kept left-to-right inside Hebrew text. */
 .msg-link{color:var(--accent);text-decoration:underline;text-underline-offset:2px;unicode-bidi:isolate;direction:ltr;overflow-wrap:anywhere;-webkit-touch-callout:none}
@@ -3211,6 +3214,7 @@ function botMenu(id,bot,state){
   const menu=()=>`<div class="sheet-grab" aria-hidden="true"></div>`
     +(helpers.length?item('agents',ui('Terminal agents it started','סוכני מסוף שהפעיל'),String(helpers.length),'big'):'')
     +item('activity',ui('Activity','פעילות'),ui('what it did','מה הוא עשה'))
+    +(state.diagnostic?item('diagnostics',ui('Diagnostics','אבחון')):'')
     +'<div class="menu-sep"></div>'
     +item('model',ui('Model and backup','מודל וגיבוי'),brain(bot?.active || bot?.provider))
     +item('memory',ui('Memory','זיכרון'),bot?.memoryPending?ui(`${bot.memoryPending} to review`,`${bot.memoryPending} לבדיקה`):'')
@@ -3234,6 +3238,7 @@ function botMenu(id,bot,state){
     if(act==='back')return show('menu');
     if(act==='agents')return show(act);
     if(act==='activity'){close();return botActivityDialog(id,bot?.name || '');}
+    if(act==='diagnostics')return press('.bot-diagnostics');
     if(act==='theme')return press('.theme-toggle');
     if(act==='schedule')return press('.bot-schedule');
     if(act==='del'){const b=e.target.closest('[data-act]');if(b.dataset.armed!=='true'){b.dataset.armed='true';b.querySelector('.menu-label').textContent=ui('Tap again to delete','הקישו שוב למחיקה');return;}close();const del=document.querySelector('.bot-delete');del?.click();del?.click();return;}
@@ -3412,17 +3417,18 @@ function botsHomeHtml(data){
   const bots=data?.bots || [];
   const row=b=>{
     const unread=Number(b.unread) || 0,n=Number(b.waitingOn) || 0,said=esc(b.last?.text || b.job || '');
-    const attention=botAttention(b);
+    const projected=botAttention(b),attention=projected?.diagnosticOnly?null:projected;
     const [kind,words,detail]=attention?[attention.kind==='status'?'pending':'needs-you',ui(...attention.label),'']:b.state==='working'?['working',ui('Working','עובד'),esc((b.activity || '')+stepFor(b.activitySince)).replace(/^ · /,'')]
-      :b.state==='needs-you'?['needs-you',ui('Needs you','נדרש מענה'),esc(b.blocked?.ask || '')]
+      :b.state==='needs-you' && !projected?.diagnosticOnly?['needs-you',ui('Needs you','נדרש מענה'),esc(b.blocked?.ask || '')]
       :b.helpersAsking?['needs-you',ui('Needs you','נדרש מענה'),ui('a terminal agent is asking you','סוכן בטרמינל שואל אותך')]
       :b.state==='failed'?['needs-you',ui('Something went wrong','משהו השתבש'),ui('open to see','פתחו לפרטים')]
       :n?['agents',ui(`Waiting on ${n} agent${n>1?'s':''}`,n>1?`ממתין ל-${n} סוכנים`:'ממתין לסוכן'),esc(b.helperNow || '')]
       :b.waitingForReset?['idle',ui('Waiting for a plan to reset','ממתין לאיפוס של תוכנית'),'']
       :b.openTasks?['pending',ui(`${b.openTasks} open task${b.openTasks>1?'s':''}`,b.openTasks===1?'משימה פתוחה אחת':`${b.openTasks} משימות פתוחות`),said]
+      :projected?.diagnosticOnly?['','',said]
       :unread?['done',ui('Done','הסתיים'),said]
       :['idle',ui('Idle','פנוי'),said];
-    const line=stateChip(kind,words)+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
+    const line=(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
     const at=Number(new Date(b.lastAt || 0));
     return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span>${attention?`<span class="bot-help-hint" dir="auto">${esc(ui(...attention.text))} <span>${esc(ui(...attention.action))} →</span></span>`:''}</span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
   };
@@ -3809,7 +3815,7 @@ async function openBot(id,{motion=null,attention=false}={}){
   document.body.append(bar);
   const unanswered=document.createElement('details');unanswered.className='bot-unanswered';unanswered.hidden=true;bar.prepend(unanswered);
   const help=document.createElement('section');help.className='bot-attention';help.hidden=true;help.tabIndex=-1;bar.prepend(help);
-  let currentAttention=null,currentStatusKey=null;
+  let currentAttention=null,currentStatusKey=null,currentDiagnostic=null;
   const openAttention=()=>{
     const target=currentAttention?.target;
     const selector=target?.kind==='terminal'?'[data-term-ask]':target?.kind==='blocked'?'[data-help-block]':'[data-qid]';
@@ -3821,7 +3827,10 @@ async function openBot(id,{motion=null,attention=false}={}){
   };
   help.onclick=event=>{if(event.target.closest('[data-help-dismiss]')){try{dismissAttention(localStorage,id,currentStatusKey);help.hidden=true;}catch(e){note(ui('Could not save this preference. ','לא ניתן לשמור את ההעדפה. ')+e.message,true);}return;}if(event.target.closest('[data-help-open]'))openAttention();};
   const showAttention=(bot,messages)=>{
-    currentAttention=botAttention(bot,{questions:unansweredChatQuestions(messages),messages,full:true});
+    const projected=botAttention(bot,{questions:unansweredChatQuestions(messages),messages,full:true});
+    currentDiagnostic=botAttention({...bot,state:'working',blocked:null},{full:true});
+    if(!currentDiagnostic?.diagnosticOnly)currentDiagnostic=null;
+    currentAttention=projected?.diagnosticOnly?null:projected;
     currentStatusKey=attentionStatusKey(bot,currentAttention);
     // A question or incomplete refresh must not erase a dismissed technical update.
     help.hidden=!currentAttention || Boolean(currentStatusKey && dismissedAttention(localStorage,id,currentStatusKey));if(!currentAttention){help.innerHTML='';help.dataset.signature='';return;}
@@ -4039,7 +4048,7 @@ async function openBot(id,{motion=null,attention=false}={}){
       :brainName(bot.provider)+(bot.model?` · ${((botModels)?.[bot.provider] || []).find(m=>m.id===bot.model)?.label || bot.model}`:'')+(bot.fallback?ui(` (backup: ${brainName(bot.fallback)})`,` (גיבוי: ${brainName(bot.fallback)})`):'');
     sub.textContent=[bot.job,plan].filter(Boolean).join(' · ');const brain=title.querySelector('.bot-brain');if(brain)brain.textContent=plan;
     if(!chatStatus.querySelector('.bot-actions')){
-      chatStatus.innerHTML=`<details class="bot-more"><summary>${ui('Bot options','אפשרויות הבוט')}</summary><span class="bot-actions"><button type="button" class="bot-memory">${ui('Memory','זיכרון')}<span class="bot-memory-count"></span></button><button type="button" class="bot-browser">${ui('Browser','דפדפן')}</button><button type="button" class="bot-model">${ui('Model and plan','מודל ותוכנית')}</button><button type="button" class="bot-edit">${ui('Name, job and rules','שם, תפקיד וכללים')}</button><button type="button" class="bot-notify"></button><button type="button" class="bot-limit"></button><button type="button" class="bot-pin"></button><button type="button" class="bot-hide"></button><button type="button" class="bot-schedule-menu">${ui('Add a schedule','הוספת תזמון')}</button><button type="button" class="bot-delete">${ui('Delete bot','מחיקת הבוט')}</button></span></details>`;
+      chatStatus.innerHTML=`<details class="bot-more"><summary>${ui('Bot options','אפשרויות הבוט')}</summary><span class="bot-actions"><button type="button" class="bot-diagnostics" hidden>${ui('Diagnostics','אבחון')}</button><button type="button" class="bot-memory">${ui('Memory','זיכרון')}<span class="bot-memory-count"></span></button><button type="button" class="bot-browser">${ui('Browser','דפדפן')}</button><button type="button" class="bot-model">${ui('Model and plan','מודל ותוכנית')}</button><button type="button" class="bot-edit">${ui('Name, job and rules','שם, תפקיד וכללים')}</button><button type="button" class="bot-notify"></button><button type="button" class="bot-limit"></button><button type="button" class="bot-pin"></button><button type="button" class="bot-hide"></button><button type="button" class="bot-schedule-menu">${ui('Add a schedule','הוספת תזמון')}</button><button type="button" class="bot-delete">${ui('Delete bot','מחיקת הבוט')}</button></span></details>`;
       const more=chatStatus.querySelector('.bot-more');more.addEventListener('click',e=>{if(e.target.closest('.bot-actions button') && !e.target.closest('.bot-delete'))more.open=false;});
       document.addEventListener('pointerdown',e=>{if(more.isConnected && more.open && !more.contains(e.target))more.open=false;});
       chatStatus.querySelector('.bot-schedule-menu').onclick=()=>document.querySelector('.bot-schedule')?.click();
@@ -4050,6 +4059,7 @@ async function openBot(id,{motion=null,attention=false}={}){
       chatStatus.querySelector('.bot-notify').onclick=()=>flip('notify');
       chatStatus.querySelector('.bot-limit').onclick=async()=>{const steps=[2,3,5,8],now=Number(current.maxTerminals) || 3,next=steps.find(n=>n>now) || steps[0];try{const r=await fetch('/api/bot/update',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,maxTerminals:next}),signal:AbortSignal.timeout(8000)});if(!r.ok)throw new Error((await r.json()).error);}catch(e){note(e.message || ui('That did not save.','השמירה נכשלה.'));}};
       chatStatus.querySelector('.bot-hide').onclick=()=>flip('hidden');
+      chatStatus.querySelector('.bot-diagnostics').onclick=()=>{if(!currentDiagnostic)return;const dialog=document.createElement('dialog');dialog.className='room-dialog';dialog.innerHTML=`<h2>${esc(ui('Diagnostics','אבחון'))}</h2><p>${esc(ui(...currentDiagnostic.label))}</p>${currentDiagnostic.details.map(detail=>`<p dir="auto" style="overflow-wrap:anywhere">${esc(detail)}</p>`).join('')}<form method="dialog"><button>${ui('Close','סגירה')}</button></form>`;dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();};
       chatStatus.querySelector('.bot-memory').onclick=()=>botMemoryDialog(id,current.name);
       chatStatus.querySelector('.bot-browser').onclick=()=>browserDialog();
       const del=chatStatus.querySelector('.bot-delete');
@@ -4073,6 +4083,8 @@ async function openBot(id,{motion=null,attention=false}={}){
     Object.assign(headState,{asks:visibleAsks(data.asks,schedules.map(r=>r.text)),helpers,schedules});
     showUnanswered(data.messages,data.questionDismissal===true);
     showAttention(bot,data.messages);
+    headState.diagnostic=currentDiagnostic;
+    chatStatus.querySelector('.bot-diagnostics').hidden=!currentDiagnostic;
     // The same hand-off sent to several terminals in a row is one line with a count (Noam 2026-10-24:
     // "הודעות סתם חוזרות על עצמן וממלאות את המסך": one message to 6 politic-fighter terminals showed 6 times).
     const handoffCount=new Map(),handoffSkip=new Set();
@@ -4522,9 +4534,7 @@ async function openGroup(id){
       chatStatus.innerHTML=`<span class="group-tools"><button type="button" class="group-edit">${ui('Name and members','שם וחברים')}</button><button type="button" class="group-view-close">${ui('Close group on this device','סגירת הקבוצה במכשיר הזה')}</button><button type="button" class="group-delete">${ui('Delete group','מחיקת הקבוצה')}</button></span>`;
       chatStatus.querySelector('.group-edit').onclick=()=>groupDialog(group);
       chatStatus.querySelector('.group-view-close').onclick=()=>closeChatGroup(id);
-      const del=chatStatus.querySelector('.group-delete');
-      del.onclick=async()=>{if(del.dataset.armed!=='true'){del.dataset.armed='true';del.textContent=ui('Tap again to delete','הקישו שוב למחיקה');setTimeout(()=>{if(del.isConnected){del.dataset.armed='false';del.textContent=ui('Delete group','מחיקת הקבוצה');}},4000);return;}
-        const response=await fetch('/api/bot-group/delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id})});if(response.ok){history.pushState({},'',location.pathname);fleet();}else note(ui('The group could not be deleted.','לא ניתן למחוק את הקבוצה.'),true);};
+      const del=chatStatus.querySelector('.group-delete');del.textContent=ui('Remove group…','הסרת הקבוצה…');del.onclick=()=>confirmChatGroupRemove(id,group.name);
     }
     const answering=members.filter(m=>m.answering);
     const html=data.messages.map(m=>{
@@ -4724,13 +4734,21 @@ function openRowMenu(row,x,y){if(row.matches('.group-row[data-group]')){openChat
 function closeChatGroup(id){
   try{setChatGroupClosed(localStorage,id,true);}catch(e){note(ui('Could not close this view. ','לא ניתן לסגור את התצוגה. ')+e.message,true);return;}
   if(location.hash==='#group:'+id){history.pushState({},'',location.pathname);fleet();}else fleet(otherView==='bot' || otherView==='group' || Boolean(focusedPane));
-  note(ui('Group hidden on this device. Reopen it under Closed groups. Bots keep working.','הקבוצה הוסתרה במכשיר הזה. ניתן לפתוח אותה בקבוצות שנסגרו. הבוטים ממשיכים לעבוד.'));
+  const notice=note(ui('Group hidden on this device. Reopen it under Closed groups. Bots keep working.','הקבוצה הוסתרה במכשיר הזה. ניתן לפתוח אותה בקבוצות שנסגרו. הבוטים ממשיכים לעבוד.'));notice.classList.add('group-view-notice');setTimeout(()=>notice.remove(),3000);
+}
+function confirmChatGroupRemove(id,name){
+  const dialog=document.createElement('dialog');dialog.className='room-dialog';
+  dialog.innerHTML=`<h2>${esc(ui(`Remove group ${name}?`,`להסיר את הקבוצה ${name}?`))}</h2><p>${ui('Remove this group from the shared list on all devices. Member bots, their conversations and running work stay unchanged. The group chat is retained in the archive; this menu cannot reopen it.','הקבוצה תוסר מהרשימה המשותפת בכל המכשירים. הבוטים החברים, השיחות והעבודה הפעילה שלהם לא ייפגעו. שיחת הקבוצה נשמרת בארכיון; לא ניתן לפתוח אותה מחדש מהתפריט הזה.')}</p><p class="room-error" role="alert"></p><div class="room-actions"><button type="button" data-cancel>${ui('Cancel','ביטול')}</button><button type="button" class="danger" data-confirm-remove>${ui('Remove group','הסרת הקבוצה')}</button></div>`;
+  dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+  dialog.querySelector('[data-confirm-remove]').onclick=async()=>{const go=dialog.querySelector('[data-confirm-remove]');go.disabled=true;try{const response=await fetch('/api/bot-group/delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});if(!response.ok)throw new Error((await response.json()).error || ui('Group removal failed.','הסרת הקבוצה נכשלה.'));dialog.close();if(location.hash==='#group:'+id)history.pushState({},'',location.pathname);fleet(otherView==='bot' || Boolean(focusedPane));}catch(e){dialog.querySelector('.room-error').textContent=e.message;go.disabled=false;}};
+  document.body.append(dialog);dialog.showModal();dialog.querySelector('[data-cancel]').focus();
 }
 function openChatGroupMenu(row,x,y){
   closePaneMenu();const id=row.dataset.group,name=row.querySelector('.room-name')?.textContent || ui('Group','קבוצה'),closed=row.hasAttribute('data-chat-closed');
   const menu=document.createElement('div');menu.className='pane-menu';menu.setAttribute('role','menu');
-  menu.innerHTML=`<b dir="auto">${esc(name)}</b><p>${ui('This device only. Bots and their work stay running.','במכשיר הזה בלבד. הבוטים והעבודה שלהם ממשיכים כרגיל.')}</p><button type="button" role="menuitem" data-chat-group-open>${ui('Open group','פתיחת הקבוצה')}</button><button type="button" role="menuitem" ${closed?'data-chat-group-reopen':'data-chat-group-close'}>${closed?ui('Reopen group','פתיחת הקבוצה מחדש'):ui('Close group','סגירת הקבוצה')}</button>`;
+  menu.innerHTML=`<b dir="auto">${esc(name)}</b><p>${ui('This device only. Bots and their work stay running.','במכשיר הזה בלבד. הבוטים והעבודה שלהם ממשיכים כרגיל.')}</p><button type="button" role="menuitem" data-chat-group-open>${ui('Open group','פתיחת הקבוצה')}</button><button type="button" role="menuitem" ${closed?'data-chat-group-reopen':'data-chat-group-close'}>${closed?ui('Reopen group','פתיחת הקבוצה מחדש'):ui('Close group','סגירת הקבוצה')}</button><button type="button" role="menuitem" class="danger" data-chat-group-remove>${ui('Remove group…','הסרת הקבוצה…')}</button>`;
   document.body.append(menu);const r=menu.getBoundingClientRect();menu.style.left=Math.max(12,Math.min(x,innerWidth-r.width-12))+'px';menu.style.top=Math.max(12,Math.min(y,innerHeight-r.height-12))+'px';
+  menu.querySelector('[data-chat-group-remove]').onclick=()=>{closePaneMenu();confirmChatGroupRemove(id,name);};
   menu.querySelector('[data-chat-group-open]').onclick=()=>{closePaneMenu();row.click();};
   menu.querySelector('[data-chat-group-close],[data-chat-group-reopen]').onclick=()=>{closePaneMenu();if(!closed){closeChatGroup(id);return;}try{setChatGroupClosed(localStorage,id,false);fleet(otherView==='bot' || otherView==='group' || Boolean(focusedPane));}catch(e){note(e.message,true);}};
   menu.onkeydown=e=>{const buttons=[...menu.querySelectorAll('button')];if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closePaneMenu();row.focus();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const at=buttons.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(at+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();}};

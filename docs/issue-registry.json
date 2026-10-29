@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T09:14:36.777Z",
+  "updatedAt": "2026-10-29T09:33:22.181Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16730,14 +16730,14 @@
           "note": "UI-only local group close/reopen and exact technical-status snapshot dismissal; questions/approvals cannot be dismissed; no backend changes."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T08:48:29.974Z",
-          "note": "/tmp/termfleet-chat-view-final.tap62/62 including local state7, UI2, attention11, dismissal13, group29. npm run build PASS."
+          "kind": "browser-render",
+          "at": "2026-10-29T09:30:11.137Z",
+          "note": "/tmp/termfleet-group-corrections-live.json authenticated installed390/1400 actual named group menu Remove group separate Close; explicit named confirmation/cancel, opaque background. No real close/remove. Existing endpoint archives only group folder, preserving member bots. Fixture expiry/navigation verification in /tmp/termfleet-group-toast-live.json."
         },
         {
-          "kind": "browser-render",
-          "at": "2026-10-29T08:48:30.008Z",
-          "note": "/tmp/termfleet-chat-view-live.json actual named group f4ac38847b22 menu; no real close. Actual fine-tuned banner dismissed across reload in disposable context, unchanged source retained;390/1400 independent visual PASS. HTML1050b200ab49b56938608050925877d85b0228c6ee3ea11743f9763b8ceafe69."
+          "kind": "focused-test",
+          "at": "2026-10-29T09:33:21.890Z",
+          "note": "Group removal real temporary store1/1 /tmp/termfleet-group-remove-store.tap preserves archive byte-for-byte and active member state; UI13/13 /tmp/termfleet-diagnostic-groups-final.tap validates exact group/cancel/removal and3s notice. Installed GET-only disposable group overlay /tmp/termfleet-group-toast-live.json390/1400 proves expiry after navigation and no composer obstruction. No real close/remove."
         }
       ],
       "owner": "termfleet",
@@ -16800,6 +16800,18 @@
           "type": "evidence",
           "kind": "browser-render",
           "note": "/tmp/termfleet-chat-view-live.json actual named group f4ac38847b22 menu; no real close. Actual fine-tuned banner dismissed across reload in disposable context, unchanged source retained;390/1400 independent visual PASS. HTML1050b200ab49b56938608050925877d85b0228c6ee3ea11743f9763b8ceafe69."
+        },
+        {
+          "at": "2026-10-29T09:30:11.137Z",
+          "type": "evidence",
+          "kind": "browser-render",
+          "note": "/tmp/termfleet-group-corrections-live.json authenticated installed390/1400 actual named group menu Remove group separate Close; explicit named confirmation/cancel, opaque background. No real close/remove. Existing endpoint archives only group folder, preserving member bots. Fixture expiry/navigation verification in /tmp/termfleet-group-toast-live.json."
+        },
+        {
+          "at": "2026-10-29T09:33:21.890Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Group removal real temporary store1/1 /tmp/termfleet-group-remove-store.tap preserves archive byte-for-byte and active member state; UI13/13 /tmp/termfleet-diagnostic-groups-final.tap validates exact group/cancel/removal and3s notice. Installed GET-only disposable group overlay /tmp/termfleet-group-toast-live.json390/1400 proves expiry after navigation and no composer obstruction. No real close/remove."
         }
       ]
     },
@@ -16811,27 +16823,27 @@
       "surface": "canvas",
       "matrixRefs": [],
       "symptom": "Update not verified remains above composer with no dismiss action although no owner question is attached.",
-      "rootCause": "Dismissal keyed volatile helper count/source arrays and was cleared by nonstatus attention; same oversized lifecycle record is retried at unchanged cursor.",
-      "guard": "Semantic same-failure dismissal migrates saved keys and persists across polling/reload/transient question or empty state; new actionable question remains visible; no verification success invented.",
+      "rootCause": "Helper enrollment verification errors with no owner-actionable question were promoted by shared attention projection into sidebar/composer. Hide-only preference did not satisfy owner requirement.",
+      "guard": "No-question helper verification is diagnosticOnly; primary surfaces retain substantive replies and true questions, blocked asks and meaningful errors. Diagnostics remain intentionally accessible, history and safety read bound unchanged.",
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-29T09:02:01.705Z",
-          "note": "Owner recurrence R-20507 invalidates prior ready acceptance. Same oversized lifecycle record is retried at unchanged cursor; UI discarded dismissal on non-status attention and fingerprinted volatile helper counts/duplicate reason order. Candidate now retains semantic dismissal across transient states and migrates saved v1 keys, without changing read safety or verification outcome."
-        },
-        {
-          "kind": "focused-test",
-          "at": "2026-10-29T09:14:36.199Z",
-          "note": "/tmp/termfleet-question-status-final.tap113/113 relevant focused checks; /tmp/termfleet-status-recurrence-red.tap reproduced original count/legacy-key and question-transition failure. Build PASS; doctor1failure desktop release predates rebuilt dist,2warnings, unrelated to directly served TermControl static UI."
+          "at": "2026-10-29T09:29:53.879Z",
+          "note": "Owner rejected hide-only acceptance. Exact helper enrollment under fine-tuned c0075cf70f9b maps same oversized Codex lifecycle read to helperDelivery, then shared projection promoted diagnostic to sidebar/composer. New projection diagnosticOnly preserves source and explicit Bot menu Diagnostics, no primary fallback; genuine question/blocked/error remains."
         },
         {
           "kind": "browser-render",
-          "at": "2026-10-29T09:14:36.486Z",
-          "note": "/tmp/termfleet-status-recurrence-live.json final actual authenticated installed390/1400 HTMLf6e34eba8ce2f46f0a9db2a9633a6372d3744a8b223e3ed2e876d9cf7992104c modulef7d1da0dfec726acdd21099903920469aa51bec96b1110909e3f345b03bcfa37. Hide persists real polling/reload; GET-only synthetic duplicate-count/order, empty refresh, new question then old error replay PASS. New question stays visible, history/source unchanged,0errors0overflow; independent visual PASS. Public fresh private session still login only."
+          "at": "2026-10-29T09:30:10.821Z",
+          "note": "/tmp/termfleet-diagnostic-only-live.json authenticated installed390/1400: primary generic fallback absent on real sidebar/composer, repeat/poll/reload preserved, Diagnostics accessible, source/history unchanged, synthetic actionable question visible; independent visuals PASS. No restart; HTML93484f549e29ccf898116aded9572bb6178a4e3b62c4fec81dc89f8a518c6010."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:31:15.214Z",
+          "note": "/tmp/termfleet-diagnostic-groups-final.tap13/13 (attention9+UI2+groupUI2); meaningful failed owner export remains in chat, genuine original question navigation works. /tmp/termfleet-diagnostic-ui-final.tap2/2. Build PASS. Group fixture tests confirm cancellation, exact selected group removal only, member state preservation and3s toast expiry."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Owner tries Hide this update and refresh; underlying oversized lifecycle source remains unresolved, current API cannot distinguish different identical-text failures.",
+      "nextAction": "Owner refreshes existing chat and sidebar; verify generic fallback absent and Diagnostics accessible. Underlying oversized lifecycle record remains unverified; no success claimed.",
       "history": [
         {
           "at": "2026-10-29T08:39:53.173Z",
@@ -16908,6 +16920,24 @@
           "type": "evidence",
           "kind": "browser-render",
           "note": "/tmp/termfleet-status-recurrence-live.json final actual authenticated installed390/1400 HTMLf6e34eba8ce2f46f0a9db2a9633a6372d3744a8b223e3ed2e876d9cf7992104c modulef7d1da0dfec726acdd21099903920469aa51bec96b1110909e3f345b03bcfa37. Hide persists real polling/reload; GET-only synthetic duplicate-count/order, empty refresh, new question then old error replay PASS. New question stays visible, history/source unchanged,0errors0overflow; independent visual PASS. Public fresh private session still login only."
+        },
+        {
+          "at": "2026-10-29T09:29:53.879Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Owner rejected hide-only acceptance. Exact helper enrollment under fine-tuned c0075cf70f9b maps same oversized Codex lifecycle read to helperDelivery, then shared projection promoted diagnostic to sidebar/composer. New projection diagnosticOnly preserves source and explicit Bot menu Diagnostics, no primary fallback; genuine question/blocked/error remains."
+        },
+        {
+          "at": "2026-10-29T09:30:10.821Z",
+          "type": "evidence",
+          "kind": "browser-render",
+          "note": "/tmp/termfleet-diagnostic-only-live.json authenticated installed390/1400: primary generic fallback absent on real sidebar/composer, repeat/poll/reload preserved, Diagnostics accessible, source/history unchanged, synthetic actionable question visible; independent visuals PASS. No restart; HTML93484f549e29ccf898116aded9572bb6178a4e3b62c4fec81dc89f8a518c6010."
+        },
+        {
+          "at": "2026-10-29T09:31:15.214Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "/tmp/termfleet-diagnostic-groups-final.tap13/13 (attention9+UI2+groupUI2); meaningful failed owner export remains in chat, genuine original question navigation works. /tmp/termfleet-diagnostic-ui-final.tap2/2. Build PASS. Group fixture tests confirm cancellation, exact selected group removal only, member state preservation and3s toast expiry."
         }
       ]
     },
@@ -16934,8 +16964,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-29T09:14:36.777Z",
-          "note": "Final /tmp/termfleet-question-status-final.tap113/113; /tmp/termfleet-progress-question-server.tap1/1 includes authenticated390/1400 typed UI choice, Hebrew own text, persisted exact answer ID/text/state, distinct-send rejection and replay idempotency. Additive adapter79b3d35; independent visual PASS. Backend production remains unactivated."
+          "at": "2026-10-29T09:33:22.181Z",
+          "note": "Independent additive commit cfe4128 plus integration5969bcf fresh parent replay32/32 /tmp/termfleet-question-compat-final.tap. Fresh-process legacy/typed replay original bytes/identity preserved, closed/unknown rejection; activation still manual gate."
         }
       ],
       "owner": "termfleet",
@@ -17004,6 +17034,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Final /tmp/termfleet-question-status-final.tap113/113; /tmp/termfleet-progress-question-server.tap1/1 includes authenticated390/1400 typed UI choice, Hebrew own text, persisted exact answer ID/text/state, distinct-send rejection and replay idempotency. Additive adapter79b3d35; independent visual PASS. Backend production remains unactivated."
+        },
+        {
+          "at": "2026-10-29T09:33:22.181Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Independent additive commit cfe4128 plus integration5969bcf fresh parent replay32/32 /tmp/termfleet-question-compat-final.tap. Fresh-process legacy/typed replay original bytes/identity preserved, closed/unknown rejection; activation still manual gate."
         }
       ]
     }

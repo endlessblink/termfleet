@@ -14,6 +14,7 @@ test('exact helper lifecycle failure is verification status, never an owner ques
   const reason='Codex lifecycle record exceeds the safe read bound.';
   const result=botAttention({state:'needs-you',blocked:null,helperDelivery:{unresolved:0,sources:[reason]}},{questions:[],messages:[],full:true});
   assert.equal(result.kind,'status');assert.equal(result.label[0],'Update not verified');assert.equal(result.target,null);assert.ok(result.details.includes(reason));assert.doesNotMatch(result.text[0],/answer|approval/i);
+  assert.equal(result.diagnosticOnly,true);
 });
 test('unresolved helper update without technical source is still status',()=>{
   assert.equal(botAttention({state:'needs-you',helperDelivery:{unresolved:2,sources:[]}}).label[0],'Update not verified');
