@@ -5,6 +5,7 @@ import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
 import { helperEventId, helperEventIds } from './helper-completions.mjs';
+import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -637,7 +638,7 @@ const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export class Bots {
-  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null } = {}) {
+  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, continuationObservation = () => null } = {}) {
     // The quick side responder for messages that arrive mid-turn (R-7173). Off unless given:
     // the bridge passes runSide; tests pass a stand-in and never reach a real plan.
     this.side = side;
@@ -656,6 +657,9 @@ export class Bots {
     this.contextOptions = contextOptions;
     this.actionEvidence = actionEvidence;
     this.callerIssuer = callerIssuer;
+    // Host-only execution permission. Unknown/missing pause and identity authority
+    // permits observation, never an additional model turn. No helper input/close.
+    this.continuationObservation = continuationObservation;
     this.running = new Map();   // id -> { activity, startedAt }
     this.queues = new Map();    // id -> [text]
     this.waitedFor = new Map(); // id -> [{ msgId, items }] of Noam's messages queued while a turn ran
@@ -735,6 +739,9 @@ export class Bots {
     const last = [...chat].reverse().find((m) => m.role !== 'activity');
     const working = this.running.get(id);
     const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
+      continuations: Object.entries(bot.helperEvents || {}).filter(([, event]) => event.continuation && event.continuation.state !== 'resolved')
+        .map(([eventId, event]) => ({ eventId, pane: event.identity.paneId, sessionId: event.identity.sessionId,
+          state: event.continuation.state, attempts: event.continuation.attempts, exhausted: event.continuation.exhausted === true })),
       sources: Object.values(bot.helperEnrollments || {}).filter((e) => e.unresolved).map((e) => e.unresolved) };
     const openTasks = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter((item) =>
       item.source === `bot:${id}` && !item.locked && !['done', 'ready', 'answered', 'context', 'dropped'].includes(item.status)).length;
@@ -1235,7 +1242,11 @@ export class Bots {
       return { ok: true, eventId, state: existing.state, duplicate: true };
     }
     const queueText = `[Event, not from Noam; helper event ${eventId}] ${text}`;
-    bot.helperEvents = { ...bot.helperEvents, [eventId]: { identity, text, queueText, state: 'pending', at: this.now() } };
+    const context = this.helperContinuationContext(id, { identity, enrollmentKey });
+    const continuation = captureContinuation(identity, context.items, context.ownerMessageId)
+      || (identity.kind === 'completion' ? { version: 1, identityKey: eventId, identity: { ...identity }, assignments: [], ownerMessageId: context.ownerMessageId, attempts: 0, state: 'unknown', reason: 'No complete assignment authority was captured.' } : null);
+    bot.helperEvents = { ...bot.helperEvents, [eventId]: { identity, text, queueText, state: 'pending', at: this.now(),
+      ...(continuation ? { continuation, enrollmentKey } : {}) } };
     bot.helperEnrollments = { ...bot.helperEnrollments, [enrollmentKey]: enrollment };
     bot.queued = [...(bot.queued || []), queueText];
     this.writeHelperState(bot);
@@ -1246,6 +1257,77 @@ export class Bots {
     try { this.append(id, { role: 'event', text, helperEventId: eventId }); } catch { /* durable pending receipt remains */ }
     if (!this.running.has(id)) this.drain(id);
     return { ok: true, eventId, state: 'pending' };
+  }
+
+  helperContinuationContext(id, event) {
+    const chat = this.messages(id);
+    let items = null;
+    try { items = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter(item => item.source === `bot:${id}`); } catch { /* unknown stays open */ }
+    // An old enrollment is historical, not a current pane/session observation.
+    // Only the owning host can supply the fresh exact identity and pause state.
+    let observed = null;
+    try { observed = this.continuationObservation(id, event); } catch { /* unavailable */ }
+    return { identity: observed?.identity, items, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null,
+      pendingQuestionIds: [...new Set([
+        ...projectInteractiveQuestions(chat).filter(question => question.status === 'pending').map(question => question.id),
+        ...chat.filter(message => message.role === 'terminal-ask' && message.pane === event.identity.paneId && !message.settled).map(message => message.id),
+      ])], activeTurn: observed?.activeTurn, automaticAllowed: observed?.automaticAllowed === true };
+  }
+
+  helperContinuationDecisions(id, eventIds, question = null) {
+    const bot = this.read(id);
+    return eventIds.flatMap(eventId => {
+      const event = bot?.helperEvents?.[eventId];
+      if (!event?.continuation) return [];
+      const context = this.helperContinuationContext(id, event);
+      if (question) context.pendingQuestionIds.push('current-parent-question');
+      return [{ eventId, ...evaluateContinuation(event.continuation, context) }];
+    });
+  }
+
+  continuationPermitted(id, event) {
+    const context = this.helperContinuationContext(id, event);
+    return context.automaticAllowed === true && evaluateContinuation(event.continuation, context).state === 'owed';
+  }
+
+  finishHelperTurn(id, eventIds, decisions) {
+    const bot = this.read(id), enqueue = [];
+    const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
+    bot.queued = (bot.queued || []).filter(text => !oldTexts.has(text));
+    if (!bot.queued.length) delete bot.queued;
+    for (const eventId of eventIds) {
+      const event = bot.helperEvents?.[eventId];
+      if (!event) continue;
+      event.state = 'delivered'; // Transport receipt only, never work resolution.
+      const decision = decisions.find(item => item.eventId === eventId);
+      if (!event.continuation || !decision) continue;
+      Object.assign(event.continuation, decision, { observedAt: this.now() });
+      if (decision.state !== 'owed') continue;
+      if (event.continuation.attempts >= 1) { event.continuation.exhausted = true; continue; }
+      if (!this.continuationPermitted(id, event)) continue;
+      // Persist the single review budget and exact queue entry BEFORE execution.
+      // This asks the parent to decide/act; it never replays helper input.
+      event.continuation.attempts = 1;
+      event.continuation.phase = 'review';
+      event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
+      event.state = 'pending';
+      bot.queued = [...(bot.queued || []), event.queueText];
+      enqueue.push(event.queueText);
+    }
+    delete bot.inflight;
+    this.writeHelperState(bot);
+    const queue = this.queues.get(id) || [];
+    for (const text of enqueue) if (!queue.includes(text)) queue.push(text);
+    this.queues.set(id, queue);
+  }
+
+  refreshHelperContinuations(id, excluding = []) {
+    const bot = this.read(id);
+    const ids = Object.keys(bot?.helperEvents || {}).filter(eventId => !excluding.includes(eventId) && bot.helperEvents[eventId].continuation);
+    const decisions = this.helperContinuationDecisions(id, ids);
+    for (const decision of decisions) Object.assign(bot.helperEvents[decision.eventId].continuation, decision, { observedAt: this.now() });
+    if (decisions.length) this.writeHelperState(bot);
+    // Observation only: no retry budget reset, queue insertion or helper action.
   }
 
   writeHelperState(bot) {
@@ -1709,7 +1791,21 @@ export class Bots {
   async drainTurns(id) {
     while ((this.queues.get(id) || []).length) {
       if (this.closing) { this.saveQueue(id); return; }
-      const texts = this.queues.get(id).splice(0);
+      const waiting = this.queues.get(id).splice(0);
+      const state = this.read(id);
+      const diagnostic = text => Object.values(state?.helperEvents || {}).find(event => event.state === 'pending' && event.continuation?.phase === 'review' && event.queueText === text);
+      // Revalidate after queueing and immediately before claiming a review. A
+      // newer owner message, assignment or turn cancels the stale action.
+      const diagnosticIds = helperEventIds(state, waiting).filter(eventId => state.helperEvents[eventId].continuation?.phase === 'review');
+      const staleDecisions = this.helperContinuationDecisions(id, diagnosticIds).filter(decision => decision.state !== 'owed');
+      const staleTexts = new Set(staleDecisions.map(decision => state.helperEvents[decision.eventId].queueText));
+      if (staleDecisions.length) this.finishHelperTurn(id, staleDecisions.map(decision => decision.eventId), staleDecisions);
+      const pausedReviews = waiting.filter(text => !staleTexts.has(text) && diagnostic(text) && !this.continuationPermitted(id, diagnostic(text)));
+      const texts = waiting.filter(text => !staleTexts.has(text) && !pausedReviews.includes(text));
+      this.queues.get(id).push(...pausedReviews);
+      if (!texts.length) return; // Pause never consumes a diagnostic review.
+      const diagnosticOnly = texts.every(text => Boolean(diagnostic(text)));
+      const ownerAtStart = this.messages(id).findLast(message => message.role === 'operator')?.id || null;
       const eventIds = helperEventIds(this.read(id), texts);
       if (eventIds.length) this.running.set(id, { task: texts.join('\n\n'), eventIds, startedAt: this.now(), steps: [] });
       // His messages that waited behind a turn which replied after they arrived (Noam 2026-10-24:
@@ -1881,7 +1977,13 @@ export class Bots {
       // Pictures, GIFs and videos it made show right in the chat (Noam 2026-10-24).
       const shown = asked && !result.error ? findMedia(asked.text) : { media: [] };
       if (shown.media.length) asked.text = shown.text;
-      const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || (held && !asked.text));
+      const continuationDecisions = this.helperContinuationDecisions(id, eventIds, asked?.question);
+      const quietDiagnostic = continuationDecisions.length > 0 && continuationDecisions.every(decision => decision.state === 'owed') && quietDiagnosticReply({
+        diagnosticOnly, ownerChanged: ownerAtStart !== (this.messages(id).findLast(message => message.role === 'operator')?.id || null),
+        hasQuestion: Boolean(asked?.question || listed?.checklist), hasMedia: shown.media.length > 0,
+        error: Boolean(result.error), stopped: Boolean(result.stopped), text: asked?.text || '',
+      });
+      const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || quietDiagnostic || (held && !asked.text));
       const answered = this.running.get(id)?.startedAt;
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
       else if (bot && !silent) this.append(id, result.error ? { role: 'error', text: result.error, ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : 'This turn ended without a written reply.'), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(duplicate ? { duplicate: true } : {}) });
@@ -1925,12 +2027,11 @@ export class Bots {
       }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).
       this.queueLeftSteer(id);
+      const completedEventIds = this.read(id)?.inflight?.eventIds || eventIds;
       if (eventIds.length) {
-        const finished = this.read(id);
-        for (const eventId of finished.inflight?.eventIds || eventIds) if (finished.helperEvents?.[eventId]) finished.helperEvents[eventId].state = 'delivered';
-        delete finished.inflight;
-        this.writeHelperState(finished);
+        this.finishHelperTurn(id, completedEventIds, this.helperContinuationDecisions(id, completedEventIds, asked?.question));
       }
+      this.refreshHelperContinuations(id, completedEventIds);
       this.running.delete(id);
     }
   }

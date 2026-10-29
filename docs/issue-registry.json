@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T15:16:12.916Z",
+  "updatedAt": "2026-10-29T15:18:58.685347+00:00",
   "issues": [
     {
       "id": "TF-001",
@@ -17312,7 +17312,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Freeze separate refusal foundation; keep all automatic close disabled. c09 reviews narrower explicit-parent completion lane versus single-daemon admission reservations described in TF-158 MASTER_PLAN. No admission writer changes authorized. Full queued-work and input acceptance fence, coordinated activation authority, disposable owned-helper closure and preserved history remain unverified.",
+      "nextAction": "Freeze separate refusal foundation; keep all automatic close disabled. c09 reviews narrower explicit-parent completion lane versus single-daemon admission reservations described in TF-158 MASTER_PLAN. No admission writer changes authorized. Full queued-work and input acceptance fence, coordinated activation authority, disposable owned-helper closure and preserved history remain unverified. Continuation source chain a37c125/5f2dd00/64d4e15 is integrated with default-null observation; require complete fresh identity/active-turn/assignment and supported manual blocker authority before any host permission adapter. No enablement from source tests; retain existing exact activation rejection.",
       "history": [
         {
           "at": "2026-10-29T09:56:13.852Z",
@@ -17377,6 +17377,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+        },
+        {
+          "at": "2026-10-29T15:18:58.685347+00:00",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "### TF-158 bounded continuation source integration — 2026-10-29 (verifying)\n\nReviewed and applied code-only exact isolated chain a37c125 +5f2dd0057b249762be2eca6042d1adeadeac2e07 +64d4e15042f08dc16dd56bfacdf33012712aae5f after git apply --check; no isolated docs replaced shared work. Existing Bots helperEvents retain exact completion/assignment disposition separately from delivered receipt, one durable parent-review budget, typed internal-only no-change outcome and reload guards. Canonical waiting without observed question and malformed additional same-pane disposition both refuse continuation; parent independent review found these gaps and worker added RED→GREEN regressions before integration. Parent49/49 focused /tmp/termfleet-continuation-canonical-focused.tap and72/72 adjacent /tmp/termfleet-continuation-canonical-compat.tap pass, including interactive answer/dismiss, publication, shared side-context and release observer compatibility. Syntax/diff checks and final independent review pass. Module included in startup source digest. No host authority adapter is wired: continuationObservation defaults null and automatic permission stays false. Generic partial/manual authority text is unsupported, old enrollment is not current authority, and no token/boolean/ref alone authorizes a retry. This is source-only; no model trial, real queue/session mutation, provider call, terminal close, live bridge/daemon activation or installed continuation success. Existing exact activation rejection and automatic-close input/ownership/completion fences remain unresolved."
         }
       ]
     },
