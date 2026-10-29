@@ -17139,6 +17139,85 @@
           "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
         }
       ]
+    },
+    {
+      "id": "TF-157",
+      "title": "Codex flattens declared goal and task before extraction",
+      "state": "verifying",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Task disappears and repeated missing-declaration reminders persist despite separate Goal and Task lines",
+      "rootCause": "codexLastAgentMessage applies cleanField whitespace flattening before carryStatedLines line parser",
+      "guard": "Direct and bounded transcript multiline payloads preserve separate labels across actual hook events and session changes",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:53:07.138Z",
+          "note": "56/56 focused Codex status, pane owner and conversation goal tests pass. Includes direct aliases, bounded transcript, actual executable hook in isolated XDG for PreToolUse/PostToolUse functions.exec + commentary and Stop, exact pane/session and working/idle. No provider trial. Organic own sidecar still UserPrompt-only09:49:08, no declared fields; actual event arrival/display remain unproved."
+        },
+        {
+          "kind": "source",
+          "at": "2026-10-29T09:55:03.592Z",
+          "note": "Source9ce65fa preserves bounded raw line boundaries before per-field extraction; registered script used on fresh invocation without service reload. 56 focused checks pass. Canonical verify:task-line104passed2failed: active pane task coverage and machine-written recent Codex opening text. No global/native display completion or exact checkmark cause claim; organic event receipt pending."
+        }
+      ],
+      "owner": "codex-termfleet-audit",
+      "nextAction": "Fail focused multiline regression before preserving line boundaries; verify installed hook without provider calls",
+      "history": [
+        {
+          "at": "2026-10-29T09:49:05.727Z",
+          "type": "created",
+          "note": "Pure installed registered hook reproduction and stale sidecar diagnosis; exact user checkmark cause unproved."
+        },
+        {
+          "at": "2026-10-29T09:49:27.466Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Exact multiline flattening confirmed; separate stale event-delivery and owner checkmark cause remain unproved."
+        },
+        {
+          "at": "2026-10-29T09:49:27.959Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Add failing parser-through-hook regression for direct aliases and transcript payloads before source change."
+        },
+        {
+          "at": "2026-10-29T09:53:06.200Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Both added multiline tests failed with combined Goal and undefined Task before repair; extraction preserved after repair."
+        },
+        {
+          "at": "2026-10-29T09:53:06.679Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Only bounded codexLastAgentMessage newline preservation; per-field normalization, ownership and other lifecycle paths unchanged."
+        },
+        {
+          "at": "2026-10-29T09:53:07.138Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "56/56 focused Codex status, pane owner and conversation goal tests pass. Includes direct aliases, bounded transcript, actual executable hook in isolated XDG for PreToolUse/PostToolUse functions.exec + commentary and Stop, exact pane/session and working/idle. No provider trial. Organic own sidecar still UserPrompt-only09:49:08, no declared fields; actual event arrival/display remain unproved."
+        },
+        {
+          "at": "2026-10-29T09:53:07.609Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Parser and isolated executable paths proven; actual installed non-Stop hook delivery, current UI and exact checkmark cause remain open."
+        },
+        {
+          "at": "2026-10-29T09:55:03.592Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Source9ce65fa preserves bounded raw line boundaries before per-field extraction; registered script used on fresh invocation without service reload. 56 focused checks pass. Canonical verify:task-line104passed2failed: active pane task coverage and machine-written recent Codex opening text. No global/native display completion or exact checkmark cause claim; organic event receipt pending."
+        }
+      ]
     }
   ]
 }
