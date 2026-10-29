@@ -11425,3 +11425,6 @@ manual_action_required remains exact pending approval for registered bridge-only
 ### 2026-10-29 — TF-157 separate declared Goal and Task (agent-ops BUG-97)
 
 Source9ce65fa +qualitycc28f4d; in_progress/verifying, no bridge reload. Two failing multiline regressions before minimal bound-preserving fix;56 focused status/owner/goal and1 quality test PASS, independent review no blocker. Canonical verify:task-line104pass2fail (active coverage, machine-written Codex opening); source syntax/diff checks PASS. Own09:49:08 sidecar still user-prompt-only, organic tool event/display unverified. Existing consolidated audit records original three complaint statuses and independent worker-activity evidence. No provider/model call or fabricated live status.
+
+
+2026-10-29T10:08:52.825UTC: complete for narrow parser/persistence correction. Natural final declaration retained separate exact Goal/Task in next organic own user-prompt, exact original pane/thread; c09 independently confirmed once. TF-157 resolved, BUG-97 DONE. Broader organic non-Stop event/card/checkmark and canonical coverage failures remain open; original three request items still partial.

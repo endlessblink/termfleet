@@ -17143,7 +17143,7 @@
     {
       "id": "TF-157",
       "title": "Codex flattens declared goal and task before extraction",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "high",
       "surface": "logic",
       "matrixRefs": [],
@@ -17158,8 +17158,8 @@
         },
         {
           "kind": "source",
-          "at": "2026-10-29T09:55:03.592Z",
-          "note": "Source9ce65fa preserves bounded raw line boundaries before per-field extraction; registered script used on fresh invocation without service reload. 56 focused checks pass. Canonical verify:task-line104passed2failed: active pane task coverage and machine-written recent Codex opening text. No global/native display completion or exact checkmark cause claim; organic event receipt pending."
+          "at": "2026-10-29T10:13:07.543Z",
+          "note": "9ce65fa/cc28f4d; actual natural final followed by installed10:08:52.825UTC own sidecar retains exact separate Hebrew Goal/Task and original pane/thread, carried into UserPromptSubmit. Independent c09 one-read PASS; missing-declaration nudge absent.57 focused tests pass. Narrow parser/persistence fixed; organic Pre/PostToolUse arrival, actual card and original checkmark remain separate open status proof, original three requests partial."
         }
       ],
       "owner": "codex-termfleet-audit",
@@ -17216,6 +17216,19 @@
           "type": "evidence",
           "kind": "source",
           "note": "Source9ce65fa preserves bounded raw line boundaries before per-field extraction; registered script used on fresh invocation without service reload. 56 focused checks pass. Canonical verify:task-line104passed2failed: active pane task coverage and machine-written recent Codex opening text. No global/native display completion or exact checkmark cause claim; organic event receipt pending."
+        },
+        {
+          "at": "2026-10-29T10:13:07.544Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "9ce65fa/cc28f4d; actual natural final followed by installed10:08:52.825UTC own sidecar retains exact separate Hebrew Goal/Task and original pane/thread, carried into UserPromptSubmit. Independent c09 one-read PASS; missing-declaration nudge absent.57 focused tests pass. Narrow parser/persistence fixed; organic Pre/PostToolUse arrival, actual card and original checkmark remain separate open status proof, original three requests partial."
+        },
+        {
+          "at": "2026-10-29T10:13:08.071Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "Narrow line-boundary extraction and installed declaration persistence independently proved. Broader TF-029 live status/TF-032 coverage and the three original complaint items remain open; no UI/checkmark/organic tool-event claim."
         }
       ]
     }
