@@ -79,3 +79,35 @@ python3 scripts/audit-request-lifecycle.py --ledger /home/endlessblink/.local/sh
 npm run verify:installed-release
 node scripts/termfleet-doctor.mjs
 ```
+
+## Follow-up after the owner's request to continue
+
+The installed official Superpowers systematic-debugging skill was found and read
+in the Codex plugin cache; the FlowState-local shortcut's missing target was not
+treated as proof that no installed skill existed. Root-cause investigation
+continued using the read-only [blocker authority map](blocker-authorities.md).
+
+Direct synthetic evaluation proves the next boundary: a partial note mentioning
+external approval still evaluates as `owed`, while canonical waiting without an
+observed authority evaluates as `unknown`. No existing mapped source supplies a
+complete arbitrary manual-blocker authority tied to current assignment and
+disposition revision. The current host callback remains absent, so automatic
+permission correctly remains false. This is a demonstrated source limitation,
+not a retroactive explanation for every stalled request.
+
+Coordinated narrow change `3170eef` adds an explicit diagnostic-only projection:
+fixed authority-unverified text, enum-only metadata, stale/malformed observation
+handling and no private note/transcript copying. Six focused tests failed for the
+missing interface before implementation and pass afterward; the combined
+continuation suite passes 55 checks. The integration owner independently reviewed
+the module and retains shared bridge/display ownership. This investigator also
+ran 17 diagnostic integration/attention checks successfully against the owner's
+work-in-progress source. Neither source checks nor the owner's fixture-backed
+browser checks prove a loaded bridge produced this diagnostic.
+
+Fresh installed-release verification still passes the same `7f48dfcbfbed` release.
+Doctor still reports exactly two warnings: the running window and keeper predate
+that installed release; the old 62-minute build warning remains absent. No signal,
+restart, pause release, replay, visible screen control or provider acceptance trial
+was performed. Runtime activation and authenticated original-request acceptance
+remain open, separately from the unsupported blocker authority itself.
