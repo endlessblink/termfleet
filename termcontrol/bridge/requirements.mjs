@@ -700,6 +700,22 @@ export function lockedToReverify(item, items) {
  * done/ready: evidence required, and every locked item on its topics re-checked.
  * partial: must list exactly which parts are still open.
  */
+/** Noam dismissed request #n of one terminal conversation in the app: close its items in the ledger,
+ * the one record of his requests. Items carry that transcript's path as their source. Returns how many. */
+export function dropDismissedAsk(source, n, { dir = ledgerDir() } = {}) {
+  let dropped = 0;
+  try {
+    for (const it of loadLedger({ dir }).items.values()) {
+      if (it.source !== source || it.askN !== n || ['done', 'ready', 'dropped', 'answered', 'context'].includes(it.status)) continue;
+      const marked = markItem({ status: 'dropped', id: it.id, note: 'Dismissed by Noam in the app', by: 'noam:app' }, { dir });
+      if (marked.error || !marked.events) continue;
+      record(marked.events.map((e) => ({ at: Date.now(), ...e })), { dir });
+      dropped += 1;
+    }
+  } catch { /* the app's own dismissed list still hides it */ }
+  return dropped;
+}
+
 export function markItem({ status, id, note = '', evidence = '', open = [], by = null, tryText = '', expected = '', artifact = '', testKind = 'experience' }, { dir = ledgerDir(), checkLinks = linkProblem } = {}) {
   const { items } = loadLedger({ dir });
   const it = items.get(id);

@@ -90,7 +90,7 @@ import { collectWaiting, createWaitingNotifier } from './waiting.mjs';
 import { asksForFile, isRealRequest, askTitle, dismissAsk, itemsByAsk, statusFromItems } from '../../scripts/termfleet-asks.mjs';
 import { botAsksFromItems } from './bot-request-panel.mjs';
 import { createAsksSidecarWriter, defaultAsksDir } from './asks-sidecar.mjs';
-import { itemsView, replyDetails, record as recordRequirement, loadLedger as loadRequirementLedger } from './requirements.mjs';
+import { itemsView, replyDetails, record as recordRequirement, loadLedger as loadRequirementLedger, dropDismissedAsk } from './requirements.mjs';
 import { recordOwnerWords } from './owner-words.mjs';
 import { tryNowItems } from './bot-testing.mjs';
 import { readInstalledPromotion } from './release-installation.mjs';
@@ -1309,7 +1309,10 @@ const handle = async (req, res) => {
     else if (body.pane) { const pane = (await currentPanes()).panes.find((p) => p.id === String(body.pane)); file = pane ? adapterFor(pane)?.transcriptPath(pane) : null; }
     if (!file || !String(file).endsWith('.jsonl')) return json(res, 404, { error: 'That conversation has no request list.' });
     dismissAsk(file, n);
-    return json(res, 200, { ok: true });
+    // The ledger is the one record of his requests: a dismissal closes the exact items there too.
+    // Terminal transcripts tag items with their own path; bot-chat numbering does not map, so only that case.
+    const dropped = body.bot ? 0 : dropDismissedAsk(file, n);
+    return json(res, 200, { ok: true, dropped });
   }
   if (url.pathname === '/api/bot/readiness' && req.method === 'GET') {
     const id = url.searchParams.get('id');
