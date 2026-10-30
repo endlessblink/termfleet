@@ -74,7 +74,10 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
                 || rows.some(row => row !== helper && (row.followed !== true || row.provider !== 'codex'
                   || !Number.isSafeInteger(row.at) || row.at < helper.at
                   || row.parentCaller?.generationId !== parent.generationId
-                  || row.parentCaller?.issuingTurnId !== parent.issuingTurnId
+                  // Receipt identity is the unique original pane/incarnation/session.
+                  // A later explicit follow may have another parent turn; that
+                  // does not grant that turn any continuation authority.
+                  || typeof row.parentCaller?.issuingTurnId !== 'string' || !row.parentCaller.issuingTurnId
                   || row.sessionId != null && row.sessionId !== pane.sessionId))) continue;
             }
             if (helper.sessionId != null && helper.sessionId !== pane.sessionId) continue;
