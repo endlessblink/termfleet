@@ -65,3 +65,6 @@ Waiting for Noam (cannot be finished without him):
 - The live end-to-end check (check 9) on his phone with one test bot.
 
 Next for the main agent (no approval needed): check 5 — done: no "crashed" from silence; one shared agent-state rule (a running tool is never stuck). Remaining: compute state once per refresh for every caller, demote screen-read prompts to "may be asking", tell "turn ended" from "task done"; then remove the self-clearing pause-card guard.
+
+## Live check (2026-10-31 00:55) — passed after two fixes
+Noam's phone -> pc-helper (Claude refused) -> moved to Codex -> answered -> no pause. It first failed on three hard stops in the provider switch (embedded picture, unfamiliar block, history size); all fixed, shipped, tested on pc-helper's real data. Automatic work back on since 00:31 (Noam: "Do it").
