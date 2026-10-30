@@ -111,6 +111,8 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
       let quotaReason = 'policy-unavailable';
       try {
         fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+        // A check takes milliseconds; a lock older than 2 minutes was left by a killed process.
+        try { if (at - fs.statSync(lock).mtimeMs > 2 * 60 * 1000) fs.rmdirSync(lock); } catch { /* no lock or already gone */ }
         try { fs.mkdirSync(lock, { mode: 0o700 }); acquired = true; }
         catch (error) { if (error.code === 'EEXIST') quotaReason = 'policy-busy'; throw error; }
         const latchFile = path.join(directory, 'claude-latch.json');

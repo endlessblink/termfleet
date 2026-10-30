@@ -1,0 +1,28 @@
+# Goal: TermFleet works end to end, reliably
+
+Owner: Noam. Main agent: this Claude session (mandate 2026-10-30 22:50–23:30: "you are the main agent on this", "touch everything, merge everything and get a working environment e2e", "just fix it properly and safely", run overnight while he sleeps).
+
+## Done means (each checked, with proof)
+
+1. **One code line.** What runs live is built from this branch only; no loose patches, no unsaved copies left that matter.
+2. **Nothing freezes.** A refused or exhausted plan moves the bot to its backup; a stale "Needs you" card clears itself.
+3. **Stop works.** A Stop button halts a working bot at once.
+4. **One record of requests and questions** with clear states (open → answered/dismissed → closed); closed things never come back, open things never vanish.
+5. **Real status, not guesses.** Agents report waiting / done / crashed; screen reading can only suggest.
+6. **"Done" needs proof.** A bot cannot mark work done without an attached check.
+7. **One terminal supervisor.** Idle terminals close, nothing piles up.
+8. **Simple release with undo.** One step to ship, one step to roll back.
+9. **End-to-end check passes:** a message from the phone reaches a bot, a terminal agent does the work, the result and proof come back, and the request closes — run automatically, headless, muted.
+
+## Overnight limits
+
+No Claude launches, no spending, no public posts or messages, no deletions, never use Noam's sign-in. Every live change is tested first and has an undo.
+
+## Progress
+
+- [x] Freeze fix live (2026-10-30 22:52)
+- [x] Live code saved as this branch; main + release-branch work merged (3 merge commits)
+- [x] Stale pause cards cleared; stuck Claude-check lock removed
+- [ ] Stop button, self-clearing pause, stale-lock self-heal — built, testing
+- [ ] Merged version live
+- [ ] Steps 4–9

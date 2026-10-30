@@ -219,20 +219,9 @@ export function markQuestionResolutions(messages) {
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(m.audit.requestId) &&
     ['authenticated-control', 'internal'].includes(m.audit.channel) ? m.audit.channel : 'unknown';
   let latest = null;
-  const openBeforeOp = [];
-  let awaitingTurnReply = [];
   for (const m of messages) {
     if (m.role !== 'operator') latest = null;
-    if (m.role === 'bot' && !m.guest && !m.side && awaitingTurnReply.length) {
-      for (const { qId, op } of awaitingTurnReply) {
-        if (!resolutions.has(qId)) resolutions.set(qId, { state: 'answered', source: 'turn-completed', id: op.id, text: op.text });
-      }
-      awaitingTurnReply = [];
-    }
-    if (m.role === 'bot' && m.question) {
-      latest = m;
-      openBeforeOp.push(m.id);
-    }
+    if (m.role === 'bot' && m.question) latest = m;
     if (m.role === 'question-resolution' && m.resolution === 'reopened' && auditChannel(m) !== 'unknown' && resolutions.get(m.questionId)?.state === 'dismissed')
       resolutions.delete(m.questionId);
     if (m.role === 'question-resolution' && ['answered', 'dismissed'].includes(m.resolution)) {
@@ -248,12 +237,6 @@ export function markQuestionResolutions(messages) {
       else if (latest && !m.from && !m.replyTo && !m.goAheadTo && !m.listTo &&
         latest.question.options?.includes(m.text))
         resolutions.set(latest.id, { state: 'answered', source: 'legacy-exact-choice', id: m.id, text: m.text });
-      if (!m.from && openBeforeOp.length) {
-        for (const qId of openBeforeOp) {
-          if (!resolutions.has(qId)) awaitingTurnReply.push({ qId, op: m });
-        }
-      }
-      openBeforeOp.length = 0;
     }
     latest = null;
   }

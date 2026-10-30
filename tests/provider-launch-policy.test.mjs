@@ -155,3 +155,15 @@ test('parallel launch attempts all deny and produce durable audit entries', asyn
   const latch = JSON.parse(fs.readFileSync(path.join(root, 'provider-policy/claude-latch.json')));
   assert.equal(latch.windows.five_hour.resetAt, NOW + 3600000);
 });
+
+test('a lock left by a killed check is cleared after 2 minutes; a fresh lock still reports busy', (t) => {
+  const root = temp(t);
+  const lock = path.join(root, 'provider-policy', 'claude.lock');
+  fs.mkdirSync(lock, { recursive: true });
+  const fresh = createProviderLaunchPolicy({ root, now: () => Date.now() });
+  assert.throws(() => fresh.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy');
+  const old = (Date.now() - 3 * 60 * 1000) / 1000;
+  fs.utimesSync(lock, old, old);
+  assert.throws(() => fresh.assertProviderLaunch('claude'), (error) => error.reason !== 'policy-busy');
+  assert.equal(fs.existsSync(lock), false, 'the lock is released after the check');
+});

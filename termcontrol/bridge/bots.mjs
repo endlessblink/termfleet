@@ -2403,7 +2403,17 @@ export class Bots {
   }
 
   async drain(id) {
-    try { await this.drainTurns(id); }
+    try {
+      await this.drainTurns(id);
+      // A pause whose work the bot has since answered is stale: a newer real reply clears it,
+      // so the "Needs you" card never outlives the problem.
+      const bot = this.read(id);
+      if (bot?.blocked?.code === 'provider-context' && !bot.blocked.queued?.length
+        && this.messages(id).some((m) => m.role === 'bot' && !m.side && m.text && m.at > bot.blocked.at)) {
+        delete bot.blocked;
+        this.write(bot);
+      }
+    }
     catch (error) {
       const task = this.running.get(id)?.task || '';
       this.holdProviderWork(id, task, `Work paused before continuing: ${String(error.message || error)}`);
