@@ -8,7 +8,7 @@
 - **One release step with an undo.** Shipping and rolling back are one command each, and a ship undoes itself if the service does not come back healthy.
 - **One writer for chat files.** Helper commands send chat notes to the service instead of writing the file, so answers can no longer vanish when two programs write at once.
 - **Requests:** helper reports no longer become "your requests"; closed terminals' old items clear; a closed request stays closed.
-- **Automatic work is still paused** (since 29 Oct). I tried letting tracking run during the pause as you chose, but it touched how finished helper results are captured, a guarantee the earlier repair built on purpose, so I undid it rather than force it at night. Turning automatic work back on after your check fixes stale cards and "idle with work left" in one step.
+- **Automatic work is back on** (00:31, your go): question cards settle again and bots hear when their terminals finish, crash or close. One step pauses it again if needed.
 - **End-to-end test repaired:** you type in the app → the bot passes your exact words on → the receiving agent verifies them.
 
 ## Also live since 00:20
@@ -17,12 +17,13 @@
 - Dismissing a request in the app closes it in the request ledger too, so it cannot come back.
 - Bots are no longer told "your agent most likely crashed, close it and start fresh" just because it was quiet; they are told to look first. A long tool call is quiet too.
 - The Claude-check lock knows who holds it, so a killed check never blocks it again (replaces a guess I made earlier).
+- One rule for an agent's state everywhere; an agent with a tool still running is never called stuck (00:35).
 - More honest tests: the end-to-end path and several screen tests were failing only because they were out of date.
 
 ## Needs you
 
 1. **Try Stop** on any working bot.
-2. **Turn automatic work back on?** It was paused on 29 Oct for an emergency restart and never lifted; while it is off, question cards do not settle and bots do not hear when their terminals finish.
+2. **Live check:** send "live check: what terminals do you have right now?" to pc-helper from your phone; I verify the full path.
 3. **The 1 GB leftover** is the only lean-ctx server on the machine, shared by other sessions; restart it when nothing important is running.
 
 ## Still open (goal checks)
