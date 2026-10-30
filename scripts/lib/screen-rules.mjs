@@ -29,6 +29,18 @@ function program(segment) {
 
 const BROWSERS = /^(firefox|google-chrome(-stable)?|chromium(-browser)?|chrome|brave(-browser)?|microsoft-edge|epiphany)$/;
 const DRIVERS = /^(xdotool|wmctrl|ydotool|xte|xdg-open|gnome-open)$/;
+const PROTECTED_WINDOWS = /\b(resolve|davinci|rough[-_ ]?cut|termfleet|zen|brave|chrome|chromium|firefox)\b/i;
+
+function isSafeWindowCleanup(segment, prog) {
+  if (PROTECTED_WINDOWS.test(segment)) return false;
+  if (prog === 'wmctrl') {
+    return /\bwmctrl\s+(-[lpxG]+|-(?:ic|c)\s+\S+)\s*$/.test(segment.trim());
+  }
+  if (prog === 'xdotool') {
+    return /\bxdotool\s+(?:search\b[^;&|]*|windowclose\s+\S+)\s*$/.test(segment.trim());
+  }
+  return false;
+}
 
 function scriptSource(segment) {
   const m = /\b(?:node|python3?|bash|sh|tsx)\s+(?:-[-\w]+\s+)*(\S+\.(?:mjs|js|ts|py|sh))/.exec(segment);
@@ -48,6 +60,7 @@ export function shellScreenRisk(command) {
     if (/--headed\b|\bPWDEBUG=1\b|--no-headless\b|headless[\s:=]+(?:false|False|0)\b/.test(segment)) return 'runs a visible (headed) browser';
     if (/\bplaywright\s+(?:codegen|open|show-report)\b|\bplaywright\s+test\b[^\n]*--ui\b/.test(segment)) return 'opens a Playwright window';
     if (/(?:^|\s)(?:npm run |npx |pnpm |yarn )?tauri[: ]dev\b|\brun-dev\.sh\b|\brun-native-vte-dev\.sh\b/.test(segment)) return 'opens the TermFleet app window';
+    if (isSafeWindowCleanup(segment, prog)) continue;
     if (/\bDISPLAY=:\d/.test(segment)) return 'uses your real screen (DISPLAY)';
     if (DRIVERS.test(prog)) return `runs ${prog}, which acts on your screen`;
     if (BROWSERS.test(prog) && !headless) return `opens a visible ${prog} window`;

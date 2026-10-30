@@ -69,15 +69,17 @@ test('a failed run is shown plainly and the bot stays usable', async () => {
   assert.equal(bots.view(bot.id).messages.at(-1).role, 'error');
 });
 
-test('the Claude brain reads and checks itself but cannot edit, and directs terminals through termfleet-team', () => {
+test('the Claude brain can do direct edits and directs terminals through termfleet-team', () => {
   const bot = { id: 'abcdefabcdef', name: 'Quill', job: 'Phone app', rules: 'Never push.', provider: 'claude', cwd: '/tmp', sessions: { claude: { id: 'S1', started: false } } };
   const first = brainCommand(bot, 'hello', { bins: { claude: '/bin/claude' } });
   assert.equal(first.bin, '/bin/claude');
   assert.deepEqual(first.args.slice(0, 2), ['-p', 'hello']);
   assert.ok(first.args.includes('--session-id') && first.args.includes('S1'));
   assert.ok(first.args.includes('Bash(termfleet-team:*)'));
+  const allowed = first.args.slice(first.args.indexOf('--allowedTools') + 1, first.args.indexOf('--disallowedTools'));
+  assert.ok(allowed.includes('Edit') && allowed.includes('Write'));
   const denied = first.args.slice(first.args.indexOf('--disallowedTools') + 1);
-  assert.ok(denied.includes('Edit') && denied.includes('Write'));
+  assert.ok(denied.includes('mcp__browser__browser_run_code_unsafe'));
   assert.ok(first.args.includes('dontAsk'));
   const later = brainCommand({ ...bot, sessions: { claude: { id: 'S1', started: true } } }, 'again');
   assert.ok(later.args.includes('--resume') && !later.args.includes('--session-id'));
@@ -210,6 +212,46 @@ test('out of credits: the bot switches to its backup between turns, says so in o
   assert.ok(after.some((m) => m.role === 'system' && /Back on Claude: its limit has reset/.test(m.text)));
   assert.equal(after.at(-1).text, 'answer from claude');
   assert.equal(bots.summary(bot.id).active, 'claude');
+});
+
+test('Claude limit resets but the launch guard still refuses Claude: the bot stays on Codex and answers, never pauses', async () => {
+  let now = new Date('2026-10-16T14:00:00').getTime();
+  const used = [];
+  const sources = tmp();
+  const providerGate = (provider) => {
+    if (provider !== 'claude' || now < new Date('2026-10-16T15:45:00').getTime()) return;
+    const error = new Error('Claude launch denied: quota-latched.');
+    error.code = 'CLAUDE_LAUNCH_DENIED';
+    throw error;
+  };
+  const bots = new Bots({ checks: readyComputer(), dir: tmp(), now: () => now, bins: { claude: '/c', codex: '/x' }, fill: () => null, providerGate,
+    contextOptions: { resolveTranscript: bot => {
+      const provider = bot.active || bot.provider, file = path.join(sources, `${provider}.jsonl`);
+      fs.writeFileSync(file, JSON.stringify(provider === 'codex' ? { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Keep the phone list calm' }] } } : { type: 'user', message: { content: 'Keep the phone list calm' } }) + '\n');
+      return file;
+    } },
+    run: async (bot, text, { extras, onEvent }) => {
+      if (extras.validateHandoff) {
+        const json = text.split(/<portable-context[^>]*>\n/)[1].split('\n</portable-context>')[0];
+        onEvent({ session: `${bot.provider}-test-session` });
+        return { text: JSON.stringify(contextReceipt(JSON.parse(json), crypto.createHash('sha256').update(json).digest('hex'))) };
+      }
+      used.push(bot.provider);
+      return bot.provider === 'claude' ? { limit: { text: "You've hit your session limit · resets 3:45pm", resetsAt: new Date('2026-10-16T15:45:00').getTime() }, error: 'usage limit' } : { text: `answer from ${bot.provider}` };
+    } });
+  const { bot } = bots.create({ name: 'Quill', cwd: os.tmpdir() });
+  bots.append(bot.id, { role: 'operator', text: 'Keep the phone list calm' });
+  bots.send(bot.id, 'status?');
+  await settle(bots, bot.id);
+  assert.equal(bots.summary(bot.id).active, 'codex');
+  now = new Date('2026-10-16T15:50:00').getTime();
+  bots.send(bot.id, 'and now?');
+  await settle(bots, bot.id);
+  const after = bots.view(bot.id).messages;
+  assert.equal(after.at(-1).text, 'answer from codex');
+  assert.ok(!after.some((m) => m.role === 'error'), 'no "Work paused" error');
+  assert.equal(bots.summary(bot.id).active, 'codex');
+  assert.deepEqual(used, ['claude', 'codex', 'codex']);
 });
 
 test('with no backup free, the message is kept and answered by itself after the reset', async () => {

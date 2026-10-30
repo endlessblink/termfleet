@@ -9,7 +9,7 @@ const WRAPPED = [
   'command-name', 'command-message', 'local-command-stdout', 'task-notification',
   'user-prompt-submit-hook', 'function_results', 'untrusted',
   'model_switch', 'collaboration_mode', 'multi_agent_mode', 'apps_instructions',
-  'plugins_instructions', 'cross-session-message',
+  'plugins_instructions', 'cross-session-message', 'send_user_message_question_reply',
 ];
 
 const PREFIXES = [
@@ -54,8 +54,8 @@ export function clean(text) {
     value=value.split(/(?:^|\n)\s*Base directory for this skill:\s*\/[^\n]+\/(?:\.claude|\.agents|\.codex)\/skills\//i,1)[0];
     value=value.replace(/<\/?pasted_content\b[^>]*>/gi,'');
     for(const tag of WRAPPED){
-      value=value.replace(new RegExp(`(^|\\n)\\s*<${tag}[\\s\\S]*?</${tag}>`,'gi'),'');
-      value=value.replace(new RegExp(`(^|\\n)\\s*<${tag}[\\s\\S]*$`,'i'),'');
+      value=value.replace(new RegExp(`\\s*<${tag}\\b[\\s\\S]*?</${tag}>`,'gi'),'');
+      value=value.replace(new RegExp(`(^|\\n)\\s*<${tag}\\b[\\s\\S]*$`,'i'),'');
     }
     return value;
   }).join('');

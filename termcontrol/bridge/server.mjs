@@ -33,7 +33,7 @@ import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposi
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
-import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree } from './idle-cleanup.mjs';
+import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree, pruneStaleSidecars } from './idle-cleanup.mjs';
 import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
@@ -414,6 +414,10 @@ async function idleCleanupPlan({fresh=false}={}) {
 async function sweepFinishedHelpers() {
   if(automatic.paused)return {closed:0,paused:true};
   const plan = await idleCleanupPlan();
+  try {
+    const openIds = new Set([...plan.offer.map((p) => p.id), ...plan.keep.map((p) => p.id)]);
+    pruneStaleSidecars({ dir: path.join(os.homedir(), '.local', 'share', 'terminal-workspace', 'agent-status'), openIds });
+  } catch { /* best-effort sidecar pruning */ }
   return autoCloseFinished({ plan, requestClose:automatic.guard(requestClose), canClose:async(item)=>{
     const fresh=await idleCleanupPlan({fresh:true});
     return fresh.offer.find(p=>p.id===item.id&&!p.warning&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid)?.completionToken || null;
@@ -1616,14 +1620,14 @@ const handle = async (req, res) => {
         const freshScreen = fresh ? live ?? visible ?? '' : '';
         const freshAsk = fresh && (pendingAsk(fresh, { screen: freshScreen }) || screenPermissionAsk(fresh, freshScreen));
         if (fresh && !String(live ?? '').trim()) return json(res, 503, { error: 'The current terminal question could not be verified. Your answer was not sent.', notSent: true });
+        if (!fresh || !freshAsk || freshAsk.id !== payload.askId) retireTerminalPrompt(bots, payload.pane, payload.askId);
         // Vendor/status records can outlive their approval and leave the same
         // card over a draft or shell. They never authorize a key by themselves.
         // Require the same permission parsed from the daemon's current screen,
         // including status fallbacks without a vendor timestamp or tool ID.
-        if (fresh?.provider === 'claude' && freshAsk?.kind === 'permission' && screenPermissionAsk(fresh, live)?.id !== freshAsk.id) {
+        if (fresh?.provider === 'claude' && freshAsk?.kind === 'permission' && freshAsk?.id === payload.askId && screenPermissionAsk(fresh, live)?.id !== freshAsk.id) {
           return json(res, 409, { error: 'This permission is not verified on the current terminal screen. Your answer was not sent; check the terminal.', notSent: true });
         }
-        if (!fresh || !freshAsk || freshAsk.id !== payload.askId) retireTerminalPrompt(bots, payload.pane, payload.askId);
         // A typed answer whose question is gone (answered at the PC, or withdrawn) still
         // reaches the agent, as a normal message. If another question is open instead, it
         // is refused and the page keeps the draft.
@@ -1684,6 +1688,8 @@ const handle = async (req, res) => {
           : answerPrompt(fresh, payload.choice, adapter?.approval, freshAsk.stage==='review'?'question-submit':freshAsk.kind));
         return json(res, result.error ? 400 : 200, result);
       }
+
+      if (!String(payload.text ?? '').trim()) return json(res, 400, { error: 'Nothing to send.', notSent: true });
 
       const screen = await screenOf(pane.id);
       const active = pendingAsk(pane, {screen}) || screenPermissionAsk(pane,screen);
@@ -1795,7 +1801,9 @@ const handle = async (req, res) => {
     const { panes } = await currentPanes();
     const pane = panes.find((p) => p.id === id);
     if (!pane) return json(res, 404, { error: 'That terminal has been closed.' });
-    return json(res, 200, { screen: await screenOf(pane.id), project: pane.project });
+    const liveScreen = await screenOf(pane.id);
+    const screen = (liveScreen && liveScreen.trim()) ? liveScreen : (visibleScreenOf(pane.id) || `${pane.project}${pane.task ? ` — ${pane.task}` : ''}`);
+    return json(res, 200, { screen, project: pane.project });
   }
 
   // The PC app shows this page inside a frame that drops "open in a new tab", so a link

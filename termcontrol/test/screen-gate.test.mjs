@@ -56,6 +56,9 @@ test('private virtual screens, headless runs and ordinary work pass without a qu
     'termfleet-asks done 3 "ran xdotool in a private display"',
     'npm run build && node scripts/termfleet-session-digest.mjs recent',
     'systemctl --user restart termcontrol.service',
+    'DISPLAY=:0 wmctrl -l',
+    'DISPLAY=:0 wmctrl -ic 0x04a00003',
+    'xdotool windowclose 12345678',
   ]) assert.equal(shellScreenRisk(command), null, `should not ask: ${command}`);
   for (const tool of ['Read', 'Edit', 'mcp__claude-in-chrome__tabs_context_mcp_FAKE_OK'.replace(/.*/, 'Write')]) assert.equal(screenRisk(tool, {}), null);
 });

@@ -58,6 +58,9 @@ function writeBinding(bindingsPath, conversationId, paneId, now) {
   try {
     const bindings = readBindings(bindingsPath);
     if (bindings[conversationId]?.paneId === paneId) return;
+    for (const [id, val] of Object.entries(bindings)) {
+      if (id !== conversationId && val?.paneId === paneId) delete bindings[id];
+    }
     bindings[conversationId] = { paneId, at: now };
     const tmp = `${bindingsPath}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(bindings));
@@ -102,9 +105,15 @@ export function resolveCodexPaneId({
   // the inherited terminal id is the right one.
   if (!owner || terminalOf(procRoot, owner)) return envPaneId;
 
-  if (!conversationId) return "";
   const windows = codexWindows(procRoot);
   const panes = (list) => [...new Set(list.map((window) => window.paneId))];
+  const folder = normalizeCwd(cwd);
+
+  if (!conversationId) {
+    if (envPaneId && windows.some((w) => w.paneId === envPaneId && (!folder || w.cwd === folder))) return envPaneId;
+    const byFolder = panes(windows.filter((w) => folder && w.cwd === folder));
+    return byFolder.length === 1 ? byFolder[0] : "";
+  }
 
   const exact = panes(windows.filter((window) => window.args.includes(conversationId)
     || holdsConversationFile(procRoot, window.pid, conversationId)));
@@ -128,7 +137,6 @@ export function resolveCodexPaneId({
   const resumedElsewhere = (window) => window.args.some(
     (arg) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(arg) && arg !== conversationId,
   );
-  const folder = normalizeCwd(cwd);
   const sameFolder = panes(
     windows.filter((window) => folder && window.cwd === folder && !taken.has(window.paneId) && !resumedElsewhere(window)),
   );

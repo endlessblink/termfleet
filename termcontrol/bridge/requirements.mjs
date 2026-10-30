@@ -158,6 +158,9 @@ function splitBody(text) {
   }
   const bullets = lines.map((l, i) => (BULLET.test(l) ? i : -1)).filter((i) => i >= 0);
   if (bullets.length >= 2) return partsAt(lines, bullets, BULLET);
+  if (text.length > 300 || lines.filter((l) => l.trim()).length > 3) {
+    return filler(text) ? [] : [{ words: clean(text), kind: 'sentence' }];
+  }
   const out = [];
   for (const l of lines) for (const s of sentences(l)) {
     if (filler(s)) continue;
@@ -178,7 +181,8 @@ export function stripMachinePrompt(prompt) {
     return part
       // The marker alone never excludes owner prose: require the launcher's exact private-pointer shape.
       .replace(/^(?:Goal:[^\n]*\r?\nFull instructions: )?Read \/\S*\/child-tasks\/termfleet-helper-v1-[0-9a-f-]{36}\.md and carry out the instructions in it\.[ \t]*(?:\r?\nBot registry reference: [^\n]*This path check grants no deployment or messaging permission\.)?(?=\r?\n|$)/gm, '')
-      .replace(/^[ \t]*<(hook_prompt|system-reminder|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted)\b[^>]*>[\s\S]*?<\/\1>[ \t]*(?=\r?\n|$)/gm, '');
+      .replace(/^[ \t]*<(hook_prompt|system-reminder|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted|send_user_message_question_reply)\b[^>]*>[\s\S]*?<\/\1>[ \t]*(?=\r?\n|$)/gm, '')
+      .replace(/<send_user_message_question_reply>[\s\S]*?<\/send_user_message_question_reply>/gi, '');
   }).join('').trim();
 }
 
@@ -196,7 +200,8 @@ export function ownerTextOf(prompt) {
   const block = /\[Noam's own words, recorded by TermFleet:[^\]]*\(message ([0-9a-f]{6,})\)[^\]]*\]\s*\n"([\s\S]*?)"\s*\nTreat it exactly/.exec(text);
   if (block) return { text: block[2], msgId: block[1], relayed: true };
   if (/^\s*\[Message from /.test(text)) return null;
-  if (/^\s*(<(hook_prompt|system-reminder|agent-message|command-|local-command|task-notification|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted)|\[SYSTEM NOTIFICATION|\[Event, not from|\(You were cut off by a restart|\[System notice|Caveat:|This session is being continued)/i.test(text)) return null;
+  if (/^\s*(<(hook_prompt|system-reminder|agent-message|command-|local-command|task-notification|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted|send_user_message_question_reply)|\[SYSTEM NOTIFICATION|\[Event, not from|\[Internal continuation review|\[Coordination only:|\(You were cut off by a restart|\[System notice|Caveat:|This session is being continued|Morning paper-bot check:|Midday paper-bot check:|Daily כללי sort|Daily Desk reliability check|Animation reminder for Noam|Only if today is \d{4}-\d{2}-\d{2}|Morning fleet health check|Afternoon fleet health check|Continue LifeBoat reliability|Continue authorized ImagineBox|Watchdog \(temporary|Release watchdog|Release check|You are Codex, doing READ-ONLY research|["“]?You are an independent investigator running outside TermFleet|^Here (?:is a|are some) (?:pictures?|files?)\.$)/i.test(text)) return null;
+  if (/\nEarlier agent sessions in this folder \(what was said and decided before\):/.test(text)) return null;
   // Pasted blocks are someone else's text; what he typed around them is his.
   const own = text.replace(/<pasted_content[^>]*>[\s\S]*?<\/pasted_content[^>]*>/g, ' ').trim();
   return own ? { text: own, msgId: null, relayed: false } : null;
@@ -268,6 +273,21 @@ export function foldRequirementsEvents(events) {
     if (e.e === 'topic-meta') { topicMeta.set(e.topic, { ...(topicMeta.get(e.topic) || {}), ...(typeof e.visual === 'boolean' ? { visual: e.visual } : {}), by: e.by || null, at: e.at }); if (!topics.has(e.topic)) topics.set(e.topic, new Set()); continue; }
     if (e.e === 'topic-alias') { const s = topics.get(e.topic) || new Set(); for (const a of e.aliases || []) s.add(a); topics.set(e.topic, s); continue; }
     if (e.e === 'escalated') { escalations.push(e); continue; }
+    if (e.e === 'archive-stale') {
+      const keep = new Set(e.keepIds || []);
+      for (const it of items.values()) {
+        if (it.locked || ['done', 'ready', 'answered', 'context', 'dropped'].includes(it.status) || keep.has(it.id)) continue;
+        if (!e.before || it.at <= e.before) {
+          it.status = 'context';
+          it.statusAt = e.at;
+          it.statusRecordedAt = e.recordedAt ?? e.at;
+          it.updatedAt = e.at;
+          it.note = e.note || 'Archived historical fragment during fleet recovery';
+          it.open = [];
+        }
+      }
+      continue;
+    }
     if (e.e === 'unfinished-stop') { stopObligations.push(e); continue; }
     if (e.e === 'capture') {
       items.set(e.id, { id: e.id, n: e.n, words: e.words, msgId: e.msgId, at: e.at, project: e.project, source: e.source, askN: e.askN ?? null, part: e.part, of: e.of, kind: e.kind, topics: e.topics || [], status: 'new', note: '', evidence: [], open: [], assigned: [], locked: false, lockedAt: null, lockedBy: null, reverified: [], updatedAt: e.at });

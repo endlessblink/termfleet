@@ -207,7 +207,7 @@ const fail = (text, code = 1) => { writeSync(2, `${text}\n`); process.exit(code)
 
 // On/off switches never take the next word: `--dry-run "text"` once swallowed the text,
 // so the switch was off and a test message went to a real terminal (2026-10-21).
-const SWITCHES = new Set(['interrupt', 'json', 'all', 'dry-run', 'no-wait', 'observe']);
+const SWITCHES = new Set(['interrupt', 'json', 'all', 'dry-run', 'no-wait', 'observe', 'worktree']);
 
 export function observationProblem(flags, command = 'send') {
   if (flags.observe !== true) return null;
@@ -521,6 +521,27 @@ async function main(argv) {
     // Every terminal gets a plain name: on its map card and in TermControl's list (complaint #17).
     const startName = terminalName(flags.name, taskText);
     if (startName && typeof flags.title !== 'string') flags.title = startName;
+    let worktreeMeta = null;
+    if (flags.files || flags.worktree === true) {
+      const { checkFileScopeConflicts, createHelperWorktree, parseFileClaims } = await import('./lib/parallel-worktree.mjs');
+      const targetCwd = typeof flags.cwd === 'string' && flags.cwd ? flags.cwd : process.cwd();
+      const claimed = parseFileClaims(flags.files);
+      if (claimed.length && ownDir && flags.worktree !== true) {
+        let helpers = [];
+        try { helpers = JSON.parse(readFileSync(join(ownDir, 'helpers.json'), 'utf8')); } catch { helpers = []; }
+        const liveIds = new Set((await fleetPanes()).filter((p) => p.alive).map((p) => p.id));
+        const check = checkFileScopeConflicts({ cwd: targetCwd, files: claimed, helpers, livePaneIds: liveIds });
+        if (!check.ok) fail(`Not started: ${check.error}`, 4);
+      }
+      if (flags.worktree === true) {
+        const wt = createHelperWorktree(targetCwd, { name: startName || 'helper' });
+        if (wt.error) fail(`Not started: ${wt.error}`, 2);
+        flags.cwd = wt.worktreePath;
+        worktreeMeta = { baseRepo: wt.baseRepo, worktree: wt.worktreePath, branch: wt.branch, ...(claimed.length ? { files: claimed } : {}) };
+      } else if (claimed.length) {
+        worktreeMeta = { files: claimed };
+      }
+    }
     // Reject explicitly; silently rewriting a prohibited choice hides the denial.
     try { assertProviderLaunch(flags.provider, { surface: 'team-start' }); }
     catch (error) { fail(error.message, 4); }
@@ -570,6 +591,7 @@ async function main(argv) {
         } catch { /* the card title still carries the name */ }
       }
       const registered = recordHelper({ paneId: made.childPaneId, provider: flags.provider || null, task: String(flags.task || flags.title || '').slice(0, 300), cwd: flags.cwd || null,
+        ...(worktreeMeta || {}),
         completionEnrollment: { kind: 'new-session', registeredAt: enrollmentStartedAt } });
       if (ownDir && !registered) fail(`Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
       recordInBot({ role: 'handoff', pane: made.childPaneId, to: 'a new terminal agent', text: String(flags.task || flags.title || '').slice(0, 600) });
@@ -640,7 +662,13 @@ async function main(argv) {
     const { requestClose } = await import('./lib/close-request.mjs');
     const query = positional.join(' ').trim();
     if (!dir && /^(self|me|myself)$/i.test(query)) {
-      const me = caller.paneId ? (await fleetPanes()).find((p) => p.id === caller.paneId) : null;
+      const allPanes = await fleetPanes();
+      let me = caller.paneId ? allPanes.find((p) => p.id === caller.paneId) : null;
+      if (!me) {
+        const cwd = process.cwd();
+        const inCwd = allPanes.filter((p) => p.alive && p.provider !== 'shell' && p.cwd && (p.cwd === cwd || cwd.startsWith(p.cwd + '/')));
+        if (inCwd.length === 1) me = inCwd[0];
+      }
       const r = await closeSelf({ pane: me, schedule: async (paneId) => {
         // A separate waiter, outside this terminal's process group, closes it once this reply is saved.
         // Inside Codex's box that waiter dies with this command, so a note also lets Codex's Stop
@@ -665,6 +693,32 @@ async function main(argv) {
     });
     if (json) return out(JSON.stringify(r));
     return r.ok ? out(r.text) : fail(r.text, 2);
+  }
+  if (command === 'integrate') {
+    const dir = botFolder();
+    const { integrateHelperWorktree, gitTopLevel } = await import('./lib/parallel-worktree.mjs');
+    const query = positional[0];
+    if (!query) fail('Usage: termfleet-team integrate <who> [--test "<cmd>"] [--url "<http://...>"]');
+    let helper = null;
+    if (dir) {
+      try {
+        const list = JSON.parse(readFileSync(join(dir, 'helpers.json'), 'utf8'));
+        helper = list.findLast((h) => h?.paneId && (h.paneId === query || h.paneId.includes(query) || h.branch === query));
+      } catch { helper = null; }
+    }
+    const baseRepo = helper?.baseRepo || (typeof flags.cwd === 'string' ? gitTopLevel(flags.cwd) : gitTopLevel(process.cwd()));
+    const worktreePath = helper?.worktree || (typeof flags.worktree === 'string' ? flags.worktree : null);
+    const branch = helper?.branch || (typeof flags.branch === 'string' ? flags.branch : null);
+    const res = await integrateHelperWorktree({
+      baseRepo,
+      worktreePath,
+      branch,
+      testCmd: typeof flags.test === 'string' ? flags.test : null,
+      liveUrl: typeof flags.url === 'string' ? flags.url : null,
+    });
+    if (json) return out(JSON.stringify(res));
+    if (!res.ok) fail(res.error, 2);
+    return out(`Integrated ${res.branch || query} into ${baseRepo} at ${res.head}.`);
   }
   if (command === 'verify') {
     // Checks a "Noam's own words" record. Without an id: the recent ones (in a bot: its own).

@@ -65,7 +65,7 @@ const textOf = (content) => typeof content === 'string' ? content
 /** Text the harness or a hook puts in a user turn is not Noam speaking. */
 export const injected = (text) => {
   const own = stripMachinePrompt(text);
-  return (Boolean(String(text || '').trim()) && !own) || /^\s*(<(hook_prompt|system-reminder|agent-message|command-|local-command|task-notification|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted)|\[SYSTEM NOTIFICATION|\[Message from (the agent|the bot|an orchestrating)|Caveat:|# AGENTS\.md|This session is being continued from a previous conversation|\[Request interrupted)/i.test(own);
+  return (Boolean(String(text || '').trim()) && !own) || /^\s*(<(hook_prompt|system-reminder|agent-message|command-|local-command|task-notification|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted|send_user_message_question_reply)|\[SYSTEM NOTIFICATION|\[Message from (the agent|the bot|an orchestrating)|\[Internal continuation review|\[Coordination only:|Caveat:|# AGENTS\.md|This session is being continued from a previous conversation|\[Request interrupted|Morning paper-bot check:|Midday paper-bot check:|Daily כללי sort|Daily Desk reliability check|Animation reminder for Noam|Only if today is \d{4}-\d{2}-\d{2}|Morning fleet health check|Afternoon fleet health check|Continue LifeBoat reliability|Continue authorized ImagineBox|Watchdog \(temporary|Release watchdog|Release check|You are Codex, doing READ-ONLY research)/i.test(own) || /\nEarlier agent sessions in this folder \(what was said and decided before\):/.test(own);
 };
 
 /** A short yes/go/continue is an answer, not a new request. */
