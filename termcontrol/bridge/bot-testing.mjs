@@ -4,15 +4,61 @@ import { hasBrowserReceipt } from './browser-receipts.mjs';
 import { testingInstructions } from './testing-instructions.mjs';
 export { testingInstructions } from './testing-instructions.mjs';
 
-export function reportsDelivery(text) {
+// The attribution guard and announcement check must agree on every boundary.
+const DELIVERY_PREDICATE = /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:is|works))\b|(?:^|[^\p{L}\p{N}_])ו?(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|מוכנה לבדיקה|הותקנה|הותקן|נמסרה|נמסר|הושקה|הושק)(?=$|[^\p{L}\p{N}_])/iu;
+
+function deliveryProse(text) {
   // Quoted reports are evidence under discussion, not the speaker's handoff.
-  const prose = String(text || '').replace(/```[\s\S]*?```/g, '')
+  return String(text || '').replace(/```[\s\S]*?```/g, '')
     .replace(/^\s*>.*$/gm, '')
     .replace(/"[^"\n]*"|“[^”]*”|«[^»]*»/g, '');
-  return prose.split(/[.!?;\n]/).some((line) => {
-    if (/\b(?:not|isn't|aren't|wasn't|never|will|unverified|pending)\b|(?:^|[^\p{L}\p{N}_])(?:לא|טרם|אתקן|תהיה)(?=$|[^\p{L}\p{N}_])/iu.test(line)) return false;
+}
+
+function withoutAttributedDelivery(prose) {
+  // A dated result attributed to an identified agent is also observation.
+  // Only its first installation proposition is recognized, with a bounded
+  // noun phrase that cannot consume another ready/fixed predicate.
+  prose = prose.replace(/(?:^|[^\p{L}\p{N}_])לפי תוצאת הסוכן [a-f0-9]{8,12} מ־\d{2}:\d{2},\s*((?:תיקון|התיקון|העדכון|הגרסה)(?:\s+[\p{L}\p{N}_'’־-]+){0,10}?)\s+(?:הותקן|הותקנה)(?=$|[^\p{L}\p{N}_])/giu,
+    (whole, subject) => DELIVERY_PREDICATE.test(subject) ? whole : ' ');
+  // Coordination may report what another agent said without announcing delivery.
+  // Remove only this small explicit proposition, never the rest of its sentence:
+  // a following independent 'ready/fixed' claim still needs the ordinary proof.
+  prose = prose.replace(/(?:^|[^\p{L}\p{N}_])(?:הסוכן(?:\s+(?:המזוהה|האחר|האחראי))?\s+(?:דיווח|אמר|כתב)\s+ש(?:התיקון|העדכון|הגרסה)\s+(?:הותקן|הותקנה|תוקן|תוקנה|מוכן לבדיקה|מוכנה לבדיקה))(?=$|[^\p{L}\p{N}_])/giu, ' ')
+    .replace(/\bthe agent\s+(?:reported|said|wrote)\s+(?:that\s+)?(?:the (?:fix|update|version)|it)\s+(?:is|was|has been)\s+(?:ready(?: to test)?|fixed|deployed|released|shipped)\b/gi, ' ');
+  return prose;
+}
+
+// Explicit attribution is necessary; both existing delivery policies must also
+// agree that its unconsumed prose makes no independent delivery claim.
+export function isAttributedDeliveryObservation(text) {
+  const prose=deliveryProse(text), residual=withoutAttributedDelivery(prose);
+  return residual!==prose && !reportsDelivery(residual)
+    && !reportsDelivery(residual,{attributedObservations:true});
+}
+
+export function reportsDelivery(text, { attributedObservations = false } = {}) {
+  let prose=deliveryProse(text);
+  if (attributedObservations === true) prose=withoutAttributedDelivery(prose);
+  // In the optional mode a disclaimer about some other evidence cannot negate
+  // an independent delivery clause. Default handoff classification is unchanged.
+  const clauses = attributedObservations === true
+    ? prose.split(/[.!?;,\n]|\b(?:but|however|and|while)\b|\s+(?:אבל|אך)\s+/iu)
+    : prose.split(/[.!?;\n]/);
+  return clauses.some((line) => {
     // A bare version label (including Hebrew status headings) asserts no delivery.
-    return /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:is|works))\b|(?:^|[^\p{L}\p{N}_])ו?(?:תוקן|תיקנתי|תיקנו|מוכן לבדיקה|מוכנה לבדיקה|הותקנה|הותקן|נמסרה|נמסר|הושקה|הושק)(?=$|[^\p{L}\p{N}_])/iu.test(line);
+    const delivery = new RegExp(DELIVERY_PREDICATE.source, 'giu');
+    if (attributedObservations === true) return [...line.matchAll(delivery)].some(claim => {
+      // Retain the ordinary broad "fix is" guard for independent claims.
+      // A following explicit negation still leaves negative readiness negative.
+      if (/^fix\s+is$/i.test(claim[0])
+        && /^\s+(?:not|never|pending|unverified)\b/i.test(line.slice(claim.index+claim[0].length))) return false;
+      const before = line.slice(0, claim.index);
+      // Negation/future belongs before its predicate. A later disclaimer about
+      // another evidence surface must never hide an independent positive claim.
+      return !/(?:\b(?:not|isn't|aren't|wasn't|never|will)|(?:^|[^\p{L}\p{N}_])(?:לא|טרם|אתקן|תהיה))(?:\s+[\p{L}'’]+){0,3}\s*$/iu.test(before);
+    });
+    if (/\b(?:not|isn't|aren't|wasn't|never|will|unverified|pending)\b|(?:^|[^\p{L}\p{N}_])(?:לא|טרם|אתקן|תהיה)(?=$|[^\p{L}\p{N}_])/iu.test(line)) return false;
+    return delivery.test(line);
   });
 }
 

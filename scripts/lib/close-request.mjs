@@ -38,13 +38,21 @@ const REASONS = {
   'guard-unavailable': 'Not closed: automatic closure has no verified work-admission fence yet.',
 };
 
-export async function requestClose(paneId, { by = 'unknown', finishedHelperProof, timeoutMs = 10_000, dir = closeRequestsDir(), pause = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, running = stillRunning, stop = stopInDaemon } = {}) {
+export async function requestClose(paneId, { by = 'unknown', finishedHelperProof, verifyAbsentOnly = false, timeoutMs = 10_000, dir = closeRequestsDir(), pause = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now, running = stillRunning, stop = stopInDaemon } = {}) {
   if (typeof paneId !== 'string' || !paneId.startsWith('terminal-')) return { ok: false, error: 'That is not a terminal.' };
   const automatic = by === 'auto-cleanup' || finishedHelperProof !== undefined;
   const refused = () => ({ ok: false, reason: 'guard-unavailable', error: REASONS['guard-unavailable'] });
   if (automatic && (finishedHelperProof?.version !== 1 || finishedHelperProof.paneId !== paneId || typeof finishedHelperProof.completionToken !== 'string' || !finishedHelperProof.completionToken.trim() || finishedHelperProof.completionToken.length > 16_384)) return refused();
+  // Explicit reconciliation reads the daemon only. It cannot close a replacement or
+  // turn a missing/unknown daemon response into proof that work has ended.
+  if (verifyAbsentOnly) {
+    if (automatic || (await running(paneId)) !== false) return { ok:false, reason:'absence-unverified', error:'The terminal is running or its absence cannot be verified.' };
+    return { ok:true, alreadyClosed:true, closure:{version:1,paneId,requestId:randomUUID(),closedAt:now(),daemonAbsent:true} };
+  }
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const requestId = randomUUID();
+  const closed = async result => (await running(paneId)) === false
+    ? { ...result, closure:{version:1,paneId,requestId,closedAt:now(),daemonAbsent:true} } : result;
   const requestPath = join(dir, `${requestId}.request.json`), resultPath = join(dir, `${requestId}.result.json`);
   // Distinct kind: older apps must refuse, never discard proof and run a manual close.
   writeFileSync(`${requestPath}.tmp`, JSON.stringify({ version: 1, kind: automatic ? 'close-finished-helper' : 'close', requestId, paneId, by: String(by).slice(0, 120), createdAt: now(), ...(automatic ? { finishedHelperProof } : {}) }), { mode: 0o600 });
@@ -66,11 +74,11 @@ export async function requestClose(paneId, { by = 'unknown', finishedHelperProof
       // stops it as an intentional close; its empty card goes with the next relaunch.
       // Noam 2026-10-21: closing has to work on what runs today, not only after a restart.
       const live = await running(paneId);
-      if (live === false) return { ok: true, alreadyClosed: true, title: null };
+      if (live === false) return closed({ ok: true, alreadyClosed: true, title: null });
       if (live === true) {
         const stopped = await stop(paneId);
         return stopped
-          ? { ok: true, stoppedInDaemon: true, title: null, note: 'Stopped. Its empty card stays on the map until TermFleet is next relaunched.' }
+          ? closed({ ok: true, stoppedInDaemon: true, title: null, note: 'Stopped. Its empty card stays on the map until TermFleet is next relaunched.' })
           : { ok: false, reason: 'app-outdated', error: 'TermFleet on the PC needs one relaunch before it can close terminals. Nothing was closed; the terminal keeps running.' };
       }
     }
@@ -79,7 +87,7 @@ export async function requestClose(paneId, { by = 'unknown', finishedHelperProof
     // processes). Give the app's own close a moment, then stop it in the daemon if still running.
     for (let i = 0; i < 8 && (await running(paneId)) === true; i++) await pause(250);
     if ((await running(paneId)) === true && !(await stop(paneId))) return { ok: false, reason: 'still-running', error: 'The card closed but its programs are still running. Check the PC.' };
-    return { ok: true, title: result.title || null };
+    return closed({ ok: true, title: result.title || null });
   }
   // Not picked up: take the request back so it can never fire later by surprise.
   let taken = false;

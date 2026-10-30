@@ -43,7 +43,7 @@ export const SIDE_TIMEOUT_MS = Number(process.env.TC_SIDE_TIMEOUT_MS) || 90_000;
 /** Everything the side responder knows, as one prompt. It sees only this. */
 import { formatActionEvidence } from './compact-action-evidence.mjs';
 
-export function sidePrompt({ bot, evidence = null, task = '', startedAt = null, steps = [], said = [], chat = [], incoming = [], openWork = [], terminals = '', forked = false, now = Date.now() }) {
+export function sidePrompt({ bot, evidence = null, questionContext = '', task = '', startedAt = null, steps = [], said = [], chat = [], incoming = [], openWork = [], terminals = '', forked = false, now = Date.now() }) {
   const mins = startedAt ? Math.max(0, Math.round((now - startedAt) / 60000)) : null;
   const lines = [
     `You are the quick side responder for "${bot.name}", a bot in TermFleet, Noam's agent cockpit. ${bot.name} is busy with a long piece of work right now and cannot read new messages until it finishes. Noam just wrote to it. Answer him now, as ${bot.name}, in 1 to 4 short plain sentences.`,
@@ -79,6 +79,7 @@ export function sidePrompt({ bot, evidence = null, task = '', startedAt = null, 
     '',
     'The recent chat, oldest first:',
     chat.length ? chat.map((m) => `${m.who}: ${clip(m.text, 500)}`).join('\n') : '(empty)',
+    questionContext,
     '',
     `Noam's new message${incoming.length === 1 ? '' : 's'}, to answer now:`,
     incoming.map((t) => `- ${clip(t, 1500)}`).join('\n'),

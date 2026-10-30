@@ -137,13 +137,16 @@ export function recoverProgressQuestions(messages) {
 
 // A choice between things to look at (looks, designs, versions, pages, pictures…): he cannot
 // pick what he cannot see, so such a card needs a link (Noam 2026-10-24).
-const VIEWABLE = /\b(?:looks?|designs?|versions?|mock-?ups?|layouts?|styles?|themes?|palettes?|colou?r (?:options?|schemes?)|previews?|images?|pictures?|photos?|logos?|banners?|thumbnails?|covers?|icons?|comparison|compare|variants?|directions?|concepts?|sketch(?:es)?)\b|(?:עיצוב|גרס|מראה|תמונ|השווא|לוגו|באנר|סקיצ|כיוון)/i;
+const VIEWABLE = /\b(?:looks?|designs?|versions?|mock-?ups?|layouts?|styles?|themes?|palettes?|colou?r (?:options?|schemes?)|previews?|images?|pictures?|photos?|logos?|banners?|thumbnails?|icons?|comparison|compare|variants?|directions?|concepts?|sketch(?:es)?)\b|(?:עיצוב|גרס|מראה|תמונ|השווא|לוגו|באנר|סקיצ|כיוון)/i;
+// "Which meals should the weekly plan cover?" uses a verb, not artwork.
+// Keep noun cover choices protected without classifying every use of that verb.
+const COVER_ARTWORK = /\bcovers\b|\b(?:book|album|front|back|magazine)\s+cover\b|\bcover\s+(?:design|art|image|photo)\b|\b(?:which|what|pick|choose|prefer|compare|between)\s+(?:(?:the|a|of|these|those)\s+)*cover\b/i;
 const CHOOSING = /\b(?:which|pick|choose|prefer|continue with|go with|keep|between)\b|(?:איזה|איזו|איזהו|לבחור|תבחר|להמשיך עם)/i;
-const LABELLED = /^(?:looks?|versions?|options?|designs?|mock-?ups?|directions?|variants?|styles?|concepts?|drafts?|layouts?|themes?|palettes?|עיצוב|גרסה|כיוון|אפשרות)\s*[A-Za-z0-9א-ת](?:\b|$)/i;
+const LABELLED = /^(?:looks?|versions?|options?|designs?|mock-?ups?|directions?|variants?|styles?|concepts?|drafts?|layouts?|themes?|palettes?|covers?|עיצוב|גרסה|כיוון|אפשרות)\s*[A-Za-z0-9א-ת](?:\b|$)/i;
 export function needsLink(q) {
   if (!q || q.link || (q.optionLinks || []).some(Boolean)) return false;
   const text = String(q.text || '');
-  return (CHOOSING.test(text) && VIEWABLE.test(text)) || (q.options || []).filter((o) => LABELLED.test(String(o).trim())).length >= 2;
+  return (CHOOSING.test(text) && (VIEWABLE.test(text) || COVER_ARTWORK.test(text))) || (q.options || []).filter((o) => LABELLED.test(String(o).trim())).length >= 2;
 }
 
 // The bot takes a question back (Noam 2026-10-24: an old Look A/B/C card stayed live after
@@ -211,12 +214,23 @@ export function markRepeatedQuestions(messages) {
  */
 export function markQuestionResolutions(messages) {
   const resolutions = new Map();
+  const auditChannel = m => m.audit?.version === 1 && m.audit.actor === 'unknown' &&
+    m.audit.operation === m.resolution && typeof m.audit.requestId === 'string' &&
+    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(m.audit.requestId) &&
+    ['authenticated-control', 'internal'].includes(m.audit.channel) ? m.audit.channel : 'unknown';
   let latest = null;
   for (const m of messages) {
     if (m.role !== 'operator') latest = null;
     if (m.role === 'bot' && m.question) latest = m;
-    if (m.role === 'question-resolution' && ['answered', 'dismissed'].includes(m.resolution))
-      resolutions.set(m.questionId, { state: m.resolution, source: 'owner', id: m.id, text: '' });
+    if (m.role === 'question-resolution' && m.resolution === 'reopened' && auditChannel(m) !== 'unknown' && resolutions.get(m.questionId)?.state === 'dismissed')
+      resolutions.delete(m.questionId);
+    if (m.role === 'question-resolution' && ['answered', 'dismissed'].includes(m.resolution)) {
+      // Keep legacy projections compatible; audited rows identify a channel,
+      // never a human actor that the shared control session cannot establish.
+      let source = 'owner';
+      if (Object.hasOwn(m, 'audit')) source = auditChannel(m);
+      resolutions.set(m.questionId, { state: m.resolution, source, id: m.id, text: '' });
+    }
     if (m.role !== 'operator') continue;
     if (m.deleted?.cancelled !== true) {
       if (m.answerTo) resolutions.set(m.answerTo, { state: 'answered', source: 'answerTo', id: m.id, text: m.text });

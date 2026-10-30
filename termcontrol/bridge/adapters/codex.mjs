@@ -8,11 +8,13 @@ export const provider = 'codex';
 
 let index = null;
 let indexedAt = 0;
+let duplicateSessionIds = new Set();
 
 /** Codex files are date-foldered; index once, refresh at most every 30s. */
-function rolloutIndex() {
-  if (index && Date.now() - indexedAt < 30_000) return index;
+function rolloutIndex(fresh = false) {
+  if (!fresh && index && Date.now() - indexedAt < 30_000) return index;
   const found = new Map();
+  const duplicates = new Set();
   const walk = (dir) => {
     let entries = [];
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -21,18 +23,20 @@ function rolloutIndex() {
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith('.jsonl')) {
         const m = e.name.match(/([0-9a-f-]{36})\.jsonl$/i);
-        if (m) found.set(m[1], p);
+        if (m) { if (found.has(m[1])) duplicates.add(m[1]); found.set(m[1], p); }
       }
     }
   };
   walk(PATHS.codexSessions);
   index = found;
+  duplicateSessionIds = duplicates;
   indexedAt = Date.now();
   return index;
 }
 
-export function transcriptPath(pane) {
-  return rolloutIndex().get(pane.sessionId) || null;
+export function transcriptPath(pane, { unique = false } = {}) {
+  const paths = rolloutIndex(unique);
+  return unique && duplicateSessionIds.has(pane.sessionId) ? null : paths.get(pane.sessionId) || null;
 }
 
 /** Lifecycle authority for completion delivery. Byte cursors never use the visible feed tail. */
@@ -56,11 +60,14 @@ export function completionLifecycle(pane, enrolled = null, file = transcriptPath
       pending = Buffer.concat([pending, buffer.subarray(0, n)]);
       let end;
       while ((end = pending.indexOf(10)) >= 0) {
-        if (end > 1024 * 1024) return { unresolved: 'Codex lifecycle record exceeds the safe read bound.' };
+        if (end > 4 * 1024 * 1024) return { unresolved: 'Codex lifecycle record exceeds the safe read bound.' };
         const line = pending.subarray(0, end).toString('utf8');
         const next = cursor + end + 1;
         let record;
         try { record = JSON.parse(line); } catch { return { unresolved: 'Codex lifecycle contains an unreadable record.' }; }
+        // Compaction snapshots contain no lifecycle transitions. Validate the whole
+        // bounded JSON record before allowing their larger stored message body.
+        if (end > 1024 * 1024 && record?.type !== 'compacted') return { unresolved: 'Codex lifecycle record exceeds the safe read bound.' };
         const p = record.payload;
         if (record.type === 'event_msg' && ['task_started', 'task_complete'].includes(p?.type)) {
           if (!p.turn_id) return { unresolved: 'Codex lifecycle turn identity is missing.' };
@@ -78,7 +85,7 @@ export function completionLifecycle(pane, enrolled = null, file = transcriptPath
         // Bound automatic fan-out as well as bytes: remaining results keep their cursor.
         if (completions.length >= 4) return { source, cursor, activeTurn, activeStartedAt, completions, more: cursor < endBoundary, endBoundary };
       }
-      if (pending.length > 1024 * 1024) return { unresolved: 'Codex lifecycle record exceeds the safe read bound.' };
+      if (pending.length > 4 * 1024 * 1024) return { unresolved: 'Codex lifecycle record exceeds the safe read bound.' };
     }
     if (pending.length && position === endBoundary) return { unresolved: 'Codex lifecycle has a partial record; waiting for a complete record.' };
     return { source, cursor, activeTurn, activeStartedAt, completions, more: cursor < endBoundary, endBoundary };

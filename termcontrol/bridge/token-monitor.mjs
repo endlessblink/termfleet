@@ -155,7 +155,11 @@ export function createTokenMonitor({ env = process.env, Client = Langfuse, write
         }
         if (provider === 'codex' && u) {
           intervalCount++;
-          recentIntervals.push({ botName, provider, sessionId: raw.sessionId, ...u });
+          // These describe the reported snapshot, not an inferred model or main-work
+          // label for the entire interval. Historical missing provenance stays unknown.
+          recentIntervals.push({ botName, provider, sessionId: raw.sessionId, ...u,
+            model: typeof raw.model === 'string' && raw.model ? raw.model : null,
+            surface: typeof raw.surface === 'string' && raw.surface ? raw.surface : null });
           if (recentIntervals.length > 100) recentIntervals.shift();
         }
       }

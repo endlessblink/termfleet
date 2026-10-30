@@ -111,7 +111,7 @@ export async function panesAfterTwoLooks(look, pause = (ms) => new Promise((r) =
  * Decide and do. `owned` lists the terminals this caller started: [{ paneId, task, at }].
  * Returns { ok, text } for the caller to print; never closes on a refusal.
  */
-export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, unsaved = unsavedWork, changes = filesTheAgentChanged, by }) {
+export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, recordClosed, unsaved = unsavedWork, changes = filesTheAgentChanged, by }) {
   const found = resolvePane(panes, query, {});
   if (found.error) return { ok: false, text: found.error };
   const pane = found.pane, mine = owned.find((h) => h.paneId === pane.id);
@@ -129,6 +129,7 @@ export async function closeOwnTerminal({ query, panes, owned, resolvePane, state
   }
   const result = await request(pane.id, { by });
   if (!result.ok) return { ok: false, text: `Not closed: ${result.error}` };
+  if (recordClosed && !recordClosed(mine, result.closure)) return {ok:false,text:'The terminal closed, but its saved closure could not be verified. Check it before archiving the bot.'};
   record({ role: 'note', text: `Closed the "${name}" terminal; its work was finished.` });
   return { ok: true, text: `Closed "${name}".` };
 }

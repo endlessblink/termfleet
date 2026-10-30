@@ -28,6 +28,7 @@ import { memoryGuard } from "./lib/spawn-guards.mjs";
 import { explainTaskRoute, explainProviderRoute } from "./lib/task-router.mjs";
 import { assertProviderLaunch } from "./lib/provider-launch-policy.mjs";
 import { resolveBotCaller } from './lib/bot-caller.mjs';
+import { prepareScopedChild } from './lib/scoped-child-transport.mjs';
 
 const VERSION = "2.0.0";
 const PROVIDERS = ["claude", "codex", "opencode", "shell"];
@@ -49,6 +50,7 @@ HELPER (you keep running, a new card is added): --task / --task-file.
 HANDOVER (your own card is replaced by a fresh instance): --dropoff <your HANDOFF.md>.
 A handover always continues in the same agent you are (Codex stays Codex, Claude stays Claude).
 Registered bot checkouts are checked automatically before launch; --bot selects an explicit reference.
+--scope-reservation FILE uses only a current host-authorized native scoped helper; it never falls back to an ordinary terminal.
 BOT_WORKFLOW_CHECKER and BOT_REGISTRY_PATH configure a fleet installed elsewhere.`;
 
 function fail(message, code = 1) {
@@ -165,16 +167,21 @@ function briefGoal(text, options) {
   return clean(options.title);
 }
 
+/** The existing private child-task store, shared by team start and child transport. */
+export function stageChildTask(text) {
+  const dir = join(dataRoot(), "child-tasks");
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = join(dir, `${HELPER_TASK_PREFIX}${randomUUID()}.md`);
+  writeFileSync(file, text, { mode: 0o600 });
+  return file;
+}
+
 function resolveTask(options) {
   const given = ["task", "task-file", "dropoff"].filter((key) => options[key] !== undefined);
   if (given.length !== 1) fail(`give exactly one of --task, --task-file, --dropoff\n${USAGE}`);
-  const root = dataRoot();
   const stash = (text, label) => {
     // Long text never rides on a command line: the child reads it from a private file.
-    const dir = join(root, "child-tasks");
-    mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const file = join(dir, `${HELPER_TASK_PREFIX}${randomUUID()}.md`);
-    writeFileSync(file, text, { mode: 0o600 });
+    const file = stageChildTask(text);
     // A bare "Read <file>" pointer names no work, so the card had nothing to show as the
     // helper's Goal and fell back to the agent's own guess (report 2026-10-14). The goal
     // rides in front of the pointer, where the opening-request reader finds it.
@@ -320,6 +327,43 @@ export function resolveCaller(env = process.env, procRoot = "/proc", selfPid = p
   return { provider: envPane ? callerProvider(envPane) : undefined, paneId: envPane || undefined };
 }
 
+async function spawnScopedCommand(options, cwd) {
+  const allowed = new Set(['scope-reservation', 'task', 'task-file', 'cwd', 'title', 'provider', 'timeout', 'no-start-app']);
+  if (Object.keys(options).some(key => !allowed.has(key)) || (options.provider && options.provider !== 'codex')
+    || Boolean(options.task) === Boolean(options['task-file'])) fail('scoped helpers require one exact task and the fixed Codex profile', 3);
+  const task = options['task-file'] ? readFileSync(resolve(options['task-file']), 'utf8') : options.task;
+  if (!task?.trim()) fail('scoped task is empty', 3);
+  const timeoutSeconds = Number(options.timeout ?? 20);
+  if (!Number.isFinite(timeoutSeconds) || timeoutSeconds <= 0) fail('--timeout must be positive', 3);
+  const memory = memoryGuard();
+  if (!memory.ok) fail(`scoped helper held: ${memory.message}`, 4);
+  const dir = childRequestsDir();
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // This lane never starts an app or falls back to an ordinary terminal.
+  await ensureListener(dir, false);
+  let request;
+  try { request = await prepareScopedChild({ reservationPath: resolve(options['scope-reservation']),
+    caller: resolveBotCaller(), task, cwd, title: options.title }); }
+  catch (error) { fail(error.message, 3); }
+  const requestPath = join(dir, `${request.requestId}.request.json`), resultPath = join(dir, `${request.requestId}.result.json`);
+  writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600, flag: 'wx' });
+  renameSync(`${requestPath}.tmp`, requestPath);
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  while (Date.now() < deadline) {
+    if (existsSync(resultPath)) {
+      const result = readFileSync(resultPath, 'utf8'); rmSync(resultPath);
+      writeSync(1, result + '\n');
+      let ok = false;
+      try { ok = JSON.parse(result).ok === true; } catch { /* malformed remains failed */ }
+      process.exit(ok ? 0 : 3);
+    }
+    await sleep(250);
+  }
+  // An accepted native intent is never retried after uncertain publication.
+  rmSync(requestPath, { force: true });
+  fail('scoped helper result is uncertain; the durable intent is retained and must not be retried', 3);
+}
+
 async function spawnCommand(options) {
   const cwd = resolve(options.cwd ?? process.cwd());
   let botWorkflow;
@@ -328,6 +372,7 @@ async function spawnCommand(options) {
   } catch (error) {
     fail(error.message, 2);
   }
+  if (options['scope-reservation'] !== undefined) return spawnScopedCommand(options, cwd);
   const projectId=options["project-id"];
   if(projectId!==undefined && (!/^[A-Za-z0-9_-]{1,120}$/.test(projectId) || !options.cwd || options.near || options.replace || options.dropoff))fail("--project-id requires --cwd and a new task; it cannot inherit, replace or hand over a card",2);
   const caller = projectId ? {} : resolveCaller();

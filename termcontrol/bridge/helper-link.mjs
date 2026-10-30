@@ -1,6 +1,5 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { mutateHelperHistory } from '../../scripts/lib/helper-history.mjs';
 import { completionEnrollment } from './adapters/codex.mjs';
 
 /** Owner-authenticated correction only: callers must authenticate before invoking.
@@ -21,16 +20,6 @@ export function linkObservedHelper({ botId, requestId, paneId }, { items, panes,
   // Bots.helpers() returns only the last 20 entries. Read the complete history
   // from the server-resolved folder so correction cannot erase older ownership.
   const file = path.join(bots.folder(botId), 'helpers.json');
-  let helpers;
-  try {
-    helpers = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (!Array.isArray(helpers)) return refuse('The helper history is invalid.');
-  } catch (error) {
-    if (error.code !== 'ENOENT') return refuse('The helper history is unavailable.');
-    helpers = [];
-  }
-  const existing = helpers.findLast((helper) => helper?.paneId === paneId);
-  if (existing) return { ok: true, helper: existing, created: false };
 
   const helper = {
     paneId, provider: pane.provider || null, cwd: pane.cwd || null,
@@ -38,12 +27,11 @@ export function linkObservedHelper({ botId, requestId, paneId }, { items, panes,
     sessionId: pane.sessionId, linkedBy: 'owner-correction', at,
     ...(pane.provider === 'codex' ? { completionEnrollment: completionEnrollment(pane, at) } : {}),
   };
-  const temporary = `${file}.${process.pid}.${randomBytes(8).toString('hex')}.tmp`;
   try {
-    fs.writeFileSync(temporary, JSON.stringify([...helpers, helper], null, 1), { flag: 'wx', mode: 0o600 });
-    fs.renameSync(temporary, file);
-  } finally {
-    try { fs.unlinkSync(temporary); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  }
-  return { ok: true, helper, created: true };
+    return mutateHelperHistory(file,helpers=>{
+      const existing=helpers.findLast(row=>row?.paneId===paneId);
+      return existing ? {next:null,value:{ok:true,helper:existing,created:false}}
+        : {next:[...helpers,helper],value:{ok:true,helper,created:true}};
+    });
+  }catch{return refuse('The helper observation could not be confirmed.');}
 }
