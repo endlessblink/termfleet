@@ -39,15 +39,16 @@ function startBridge() {
   const configDir = path.join(base, 'cfg'), botsHome = path.join(base, 'home'), uploads = path.join(base, 'up');
   for (const d of [configDir, botsHome, uploads]) fs.mkdirSync(d, { recursive: true });
   // A stand-in brain: takes four seconds, then answers. No real model is called.
-  const brain = path.join(base, 'claude');
+  // Claude launches are refused by policy, so the stand-in is a Codex brain.
+  const brain = path.join(base, 'codex');
   fs.writeFileSync(brain, `#!/bin/sh
-echo '{"type":"system","subtype":"init","session_id":"eyes-test"}'
+echo '{"type":"thread.started","thread_id":"eyes-test"}'
 sleep 4
-echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Got it, all done."}]}}'
-echo '{"type":"result","subtype":"success","result":"Got it, all done."}'
+echo '{"type":"item.completed","item":{"type":"agent_message","text":"Got it, all done."}}'
+echo '{"type":"turn.completed"}'
 `, { mode: 0o755 });
   const port = 7900 + Math.floor(Math.random() * 300);
-  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: brain, TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
+  const child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_UPLOAD_DIR: uploads, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: brain, TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
   return { port, stop: () => { child.kill('SIGKILL'); fs.rmSync(base, { recursive: true, force: true }); } };
 }
 async function ready(port) { for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); return; } catch { await wait(150); } } }
@@ -64,7 +65,7 @@ for (const [label, context] of [['phone', devices['Pixel 7']], ['PC', { viewport
       await p.goto(base + '/');
       await p.evaluate(() => { const e = document.querySelector('#email'); if (e) e.value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
       await p.waitForFunction(() => document.querySelector('.bots-home'), null, { timeout: 20000, polling: 250 });
-      const id = await p.evaluate(async () => { const r = await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Eyes' }) }); return (await r.json()).bot.id; });
+      const id = await p.evaluate(async () => { const r = await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Eyes', provider: 'codex' }) }); return (await r.json()).bot.id; });
       await p.evaluate((bid) => { location.hash = 'bot:' + bid; }, id);
       await p.waitForSelector('.bot-composer textarea', { timeout: 15000 });
       await p.fill('.bot-composer textarea', 'please check the popups');
