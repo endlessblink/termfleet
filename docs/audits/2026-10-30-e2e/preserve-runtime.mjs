@@ -34,7 +34,7 @@ for (const id of fs.readdirSync(path.join(config, 'bots')).filter(id => /^[a-f0-
     inflight: Boolean(bot.inflight), retry: Boolean(bot.retry), provider_switch: Boolean(bot.providerSwitch) });
   for (const name of ['bot.json', 'chat.jsonl']) await fingerprint(path.join(folder, name));
 }
-for (const name of ['automatic-actions.paused', 'routines.json', 'rooms.json', 'asks-dismissed.json']) await fingerprint(path.join(config, name));
+for (const name of ['automatic-actions.paused', 'routines.json', 'rooms.json', 'asks-dismissed.json', 'waiting-seen.json']) await fingerprint(path.join(config, name));
 await directory(path.join(config, 'automatic-operations'), /\.(?:pending|receipt)\.json$/);
 await directory(path.join(data, 'terminal-workspace/held-messages'), /\.jsonl(?:\.[a-z-]+)?$/);
 await fingerprint(path.join(data, 'termfleet/requirements/ledger.jsonl'));

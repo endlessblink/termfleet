@@ -74,11 +74,13 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
 }
 
 /** One phone push and one desktop notification per item the first time it appears. */
-export function createWaitingNotifier({ file, push = async () => {}, desktop = desktopNotify, now = () => Date.now() } = {}) {
+export function createWaitingNotifier({ file, push = async () => {}, desktop = desktopNotify, now = () => Date.now(), canNotify = () => true } = {}) {
   let seen = null;
   const load = () => { try { return new Set(JSON.parse(fs.readFileSync(file, 'utf8')).seen || []); } catch { return null; } };
   const save = () => { try { fs.mkdirSync(path.dirname(file), { recursive: true }); const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify({ seen: [...seen].slice(-500), at: now() }), { mode: 0o600 }); fs.renameSync(tmp, file); } catch { /* best effort */ } };
   return async function notifyNew(items) {
+    // A paused observation must not consume unseen questions or forget old ones.
+    if (!canNotify()) return [];
     if (!seen) {
       seen = load();
       // The very first run only learns what is already there: no burst of old news.

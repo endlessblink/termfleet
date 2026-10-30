@@ -1766,7 +1766,7 @@ setInterval(() => {
 // live service: tests and copies set TC_CONFIG_DIR.
 let waitingNow = [];
 const notifyWaiting = !process.env.TC_CONFIG_DIR && process.env.TC_NO_WAITING_NOTIFY !== '1'
-  ? createWaitingNotifier({ file: path.join(os.homedir(), '.config', 'termcontrol', 'waiting-seen.json'), push: (note) => push.notify(note) })
+  ? createWaitingNotifier({ file: path.join(os.homedir(), '.config', 'termcontrol', 'waiting-seen.json'), push: (note) => push.notify(note), canNotify: () => !automatic.paused })
   : null;
 let waitingBusy = false;
 // Until the first look a fresh bridge knows nothing; it must not answer "nothing waits" (TF-099).

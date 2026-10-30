@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-30T06:07:27.287Z",
+  "updatedAt": "2026-10-30T06:31:47.954Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17718,6 +17718,143 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent passive observer preserves outbound pause and participates in drain; actual process test passes at30s with byte-identical retained authority. Installed activation not yet claimed."
+        }
+      ]
+    },
+    {
+      "id": "TF-162",
+      "title": "Release-path scripts are mistaken for the running desktop",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Doctor reports the newly started bridge Node PID as the desktop app",
+      "rootCause": "",
+      "guard": "scripts/lib/doctor-app-processes.test.mjs",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Verify executable identity and preserve release freshness checks",
+      "history": [
+        {
+          "at": "2026-10-30T06:22:12.751Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T06:22:13.086Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Live bridge276181 is Node; original heuristic matches any command containing termfleet/releases"
+        },
+        {
+          "at": "2026-10-30T06:22:13.434Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T06:22:13.783Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Four new classifier regressions fail before change, including exact frozen bridge path"
+        },
+        {
+          "at": "2026-10-30T06:22:14.141Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T06:22:14.451Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Five tests pass; read-only executable inspection identifies actual desktop3880704 and excludes bridge276181. Canonical CLI integration is underway."
+        }
+      ]
+    },
+    {
+      "id": "TF-163",
+      "title": "Waiting notifications bypass an automatic-work pause",
+      "state": "verifying",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [
+        "TF-163"
+      ],
+      "symptom": "A paused bridge can consume pending notification state and send a phone or desktop notification",
+      "rootCause": "Waiting refresh runs outside automatic admission and notifier lacked a current-pause check before seen-state mutation and notification effects",
+      "guard": "node --test termcontrol/test/waiting-pause.test.mjs termcontrol/test/waiting.test.mjs termcontrol/test/helper-continuation-diagnostics-integration.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-10-30T06:31:47.433Z",
+          "note": "waiting.mjs checks canNotify before seen load/save/in-memory changes and effects; server.mjs passes current automatic.paused predicate. Default unpaused behavior retained. Audit docs/audits/2026-10-30-notification-pause.md."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-30T06:31:47.954Z",
+          "note": "Three RED failures plus existing positive control; agent GREEN 13/13 across waiting-pause, waiting and continuation-diagnostics integration. Parent independently ran 12 focused checks with a different selection. Private functions and production-initializer fixture only; no actual notification delivery. Logs /tmp/termfleet-waiting-pause-red.txt and /tmp/termfleet-waiting-pause-green.txt."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Verify frozen notifier and server predicate installation under retained pause; actual delivery remains unproven",
+      "history": [
+        {
+          "at": "2026-10-30T06:31:44.056Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T06:31:44.813Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Distinct from TF-143 outbound admission and TF-161 passive receipts: waiting refresh calls its own effectful notifier outside the barrier."
+        },
+        {
+          "at": "2026-10-30T06:31:45.299Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Private fixtures reproduce three failures: paused cold seen-state creation, retained-state mutation/effects, and missing current-pause server wiring."
+        },
+        {
+          "at": "2026-10-30T06:31:45.786Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Three RED controls fail before correction; unpaused real-question and quiet-diagnostic positive control passes."
+        },
+        {
+          "at": "2026-10-30T06:31:46.287Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Default-true canNotify entry guard checks current pause before loading or mutating seen state and before any push or desktop call; server supplies live pause predicate."
+        },
+        {
+          "at": "2026-10-30T06:31:46.924Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Agent 13/13 waiting and diagnostic checks pass; parent independently ran 12 focused checks. No actual phone or desktop notification delivery claim; frozen installed readback remains separate."
+        },
+        {
+          "at": "2026-10-30T06:31:47.433Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "waiting.mjs checks canNotify before seen load/save/in-memory changes and effects; server.mjs passes current automatic.paused predicate. Default unpaused behavior retained. Audit docs/audits/2026-10-30-notification-pause.md."
+        },
+        {
+          "at": "2026-10-30T06:31:47.954Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Three RED failures plus existing positive control; agent GREEN 13/13 across waiting-pause, waiting and continuation-diagnostics integration. Parent independently ran 12 focused checks with a different selection. Private functions and production-initializer fixture only; no actual notification delivery. Logs /tmp/termfleet-waiting-pause-red.txt and /tmp/termfleet-waiting-pause-green.txt."
         }
       ]
     }
