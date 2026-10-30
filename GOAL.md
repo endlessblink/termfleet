@@ -31,7 +31,9 @@ No Claude launches, no spending, no public posts or messages, no deletions, neve
 - [x] Pause stops terminal actions only; tracking (cards settle, bots hear about terminals) runs — Noam chose "tracking now, actions after test"
 - [x] Shipped (23:50): full suite 0 regressions vs live and vs previous ship
 - [x] End-to-end test path repaired (owner words: app -> bot -> receiver verifies) - private, headless; live check with Noam in the morning
-- [ ] Check 4 step 5: dismissals and done-marks go to the ledger
+- [x] Check 4 step 5: a dismissal in the app closes the exact ledger items (terminal conversations)
+- [x] Bot runs leave nothing behind (container stopped when the run ends)
+- [ ] Ship batch (full suite running)
 - [ ] Checks 5 and 7; live end-to-end check with Noam; then resume automatic terminal actions (his choice: after the test)
 - [ ] Remove the two symptom guards (self-clearing pause card, stale-lock cleanup) once the base makes them unnecessary
 
