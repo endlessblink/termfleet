@@ -5,6 +5,7 @@ import { REPORT_ORIGIN, HELD_REPORT_ERROR, repairOrigin, makeCoordinationReport,
 import { recoverCoordinationFinal } from './coordination-report-recovery.mjs';
 import { assignmentDigest, assignmentClaim, assignmentAcknowledged } from '../../scripts/lib/owner-assignment.mjs';
 import { isInternalCheckError } from '../app/internal-check-state.mjs';
+import { stateOf } from './orchestrate.mjs';
 import { gentleCommand } from '../../scripts/lib/cpu-priority.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { BOT_CALLER_TOKEN_ENV, validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent } from '../../scripts/lib/bot-caller.mjs';
@@ -718,7 +719,8 @@ const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
 export class Bots {
-  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null } = {}) {
+  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null } = {}) {
+    this.panesNow = panesNow;   // the bridge's pane facts, so terminal states use the one shared rule
     // The quick side responder for messages that arrive mid-turn (R-7173). Off unless given:
     // the bridge passes runSide; tests pass a stand-in and never reach a real plan.
     this.side = side;
@@ -1057,6 +1059,7 @@ export class Bots {
       if (this.live.busy) return;
       this.live.busy = true;
       this.liveTerminalIds().then((ids) => { Object.assign(this.live, { at: this.now(), ids, busy: false }); }, () => { this.live.busy = false; });
+      if (this.panesNow) this.panesNow().then((panes) => { this.live.panes = new Map((panes || []).map((p) => [p.id, p])); }, () => { this.live.panes = null; });
     };
     // Kept warm from the first use on, so the next turn reads a fresh list.
     if (!this.live.timer) { this.live.timer = setInterval(refresh, 15_000); this.live.timer.unref?.(); }
@@ -1087,6 +1090,14 @@ export class Bots {
       const name = h.paneId.length > 30 ? h.paneId.slice(9, 21) : h.paneId;
       // "working" is only the agent's last word about itself; a crashed agent never takes it back
       // (2026-10-26: this bot was told a dead Codex was working for 2 hours). Its own record decides.
+      const facts = this.live?.panes?.get(h.paneId);
+      if (facts) {
+        // The bridge knows more than the status file (a running tool, an open question): use the shared rule.
+        const state = stateOf(facts);
+        if (state === 'stuck') { lines.push(`- ${name} (${provider}, QUIET: no recorded activity for ${Math.round((facts.stalledForMs || 0) / 60_000)} minutes; its state is unconfirmed. Read it (termfleet-team read ${h.paneId}) before deciding anything; silence alone is not a reason to close or replace it.)`); continue; }
+        lines.push(`- ${name} (${provider}, ${state}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
+        continue;
+      }
       const stalled = turn === 'working' ? stalledFor({ turn, updatedAt: s?.updatedAt }, {}, 0, now, this.recordAt({ provider, sessionId: s?.sessionId, cwd: s?.cwd || h.cwd })) : 0;
       // Silence alone is not a crash: a long tool call is silent too. Report what is known, never order a close.
       if (stalled) { lines.push(`- ${name} (${provider}, QUIET: no recorded activity for ${Math.round(stalled / 60_000)} minutes; its state is unconfirmed. Read it (termfleet-team read ${h.paneId}) before deciding anything; silence alone is not a reason to close or replace it.)`); continue; }

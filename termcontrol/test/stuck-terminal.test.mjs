@@ -57,3 +57,19 @@ test("a bot is told a silent helper is QUIET (unconfirmed, read it first), and a
     if (prev === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = prev;
   }
 });
+
+test('with the bridge\'s pane facts, a helper mid-tool reads working and a truly silent one reads QUIET', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-facts-'));
+  const bots = new Bots({ dir: path.join(home, 'bots'), now: () => 10 * 3600_000, bins: {} });
+  const id = 'bbbbbbbbbbbb', busy = 'terminal-busy0000-0000-0000-0000-000000000000-p', silent = 'terminal-quiet000-0000-0000-0000-000000000000-p';
+  fs.mkdirSync(bots.folder(id), { recursive: true });
+  fs.writeFileSync(path.join(bots.folder(id), 'helpers.json'), JSON.stringify([busy, silent].map((paneId) => ({ paneId, provider: 'codex', task: 'Run the suite', at: 1 }))));
+  bots.live.panes = new Map([
+    [busy, { id: busy, alive: true, turn: 'working', stalledForMs: 30 * 60_000, pendingTools: true }],
+    [silent, { id: silent, alive: true, turn: 'working', stalledForMs: 30 * 60_000 }],
+  ]);
+  const digest = bots.terminalDigest(id, new Set([busy, silent]));
+  assert.match(digest, /busy0000.*codex, working/);
+  assert.match(digest, /quiet000.*QUIET: no recorded activity for 30 minutes/);
+  fs.rmSync(home, { recursive: true, force: true });
+});

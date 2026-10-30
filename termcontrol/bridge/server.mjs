@@ -500,7 +500,7 @@ automaticInterval(refreshAgentHealth, 60 * 60_000, 'agent-health');
 // Keep the established receipt authority shared with the ordinary agent CLIs.
 // Private tests inject a separate authority without changing runtime routing.
 const botCallerOptions = {};
-const bots = new Bots({ callerIssuer: input => issueBotCaller(input, botCallerOptions), actionEvidence: { recordActionEvidence, queryActionEvidence },
+const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, callerIssuer: input => issueBotCaller(input, botCallerOptions), actionEvidence: { recordActionEvidence, queryActionEvidence },
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });

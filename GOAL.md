@@ -70,7 +70,7 @@ Next for the main agent (no approval needed): check 5 — done: no "crashed" fro
 Noam's phone -> pc-helper (Claude refused) -> moved to Codex -> answered -> no pause. It first failed on three hard stops in the provider switch (embedded picture, unfamiliar block, history size); all fixed, shipped, tested on pc-helper's real data. Automatic work back on since 00:31 (Noam: "Do it").
 
 ## Exact next steps (for whoever continues)
-1. Check 5 step 2: `Bots.liveTerminalIds` (injected by server.mjs) returns only ids. Make it return the bridge's pane facts (turn, stalledForMs, pendingTools, attention, alive) and have `terminalDigest` (bots.mjs ~1068) use `stateOf` from orchestrate.mjs instead of re-reading pane-<fnv>.json sidecars (they carry no pendingTools). Tests: stuck-terminal, bot-events, agent-state-one-rule.
+1. [DONE 01:1x] Check 5 step 2: `Bots.liveTerminalIds` (injected by server.mjs) returns only ids. Make it return the bridge's pane facts (turn, stalledForMs, pendingTools, attention, alive) and have `terminalDigest` (bots.mjs ~1068) use `stateOf` from orchestrate.mjs instead of re-reading pane-<fnv>.json sidecars (they carry no pendingTools). Tests: stuck-terminal, bot-events, agent-state-one-rule.
 2. Check 5 step 4: screen-read prompts (`screenStillAsks`, `screenPromptAsk`) may only add "may be asking", never keep a card open against a recorded event.
 3. Check 5 step 5: Stop hooks record open todos so "turn ended" differs from "task done".
 4. Old bot question cards (e.g. pc-helper's TikTok question from 22 Oct) stay until Noam answers or dismisses - correct per "open things never vanish"; offer a one-tap "dismiss old questions" if he wants.
