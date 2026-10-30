@@ -29,7 +29,6 @@
 
 - Agents report real status instead of the screen being guessed (check 5): plan written in the goal file; first step (no 'crashed' from silence) done.
 - One supervisor that closes idle terminals (check 7, partly done).
-- Dismissals and done-marks written to the request ledger (check 4, last step).
 - Remove the self-clearing pause card guard once the base makes it unnecessary (the lock guard is already replaced by a proper fix).
 - 80 old test failures that existed before tonight; 8 belong to features the other agent left unfinished.
 
