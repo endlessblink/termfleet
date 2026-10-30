@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+// One step to ship TermControl, one step to undo it.
+//
+//   node scripts/tf-release.mjs status            what runs now, and what an undo would restore
+//   node scripts/tf-release.mjs build             make a release folder from this checkout's HEAD (clean tree only)
+//   node scripts/tf-release.mjs ship [--yes]      build, smoke-check privately, switch the service, verify; undo by itself on failure
+//   node scripts/tf-release.mjs rollback [--yes]  switch back to the release that ran before the last ship
+//
+// Live state that a ship changes, all recorded in history before it changes:
+//   - the systemd drop-in that names the release the bridge runs from
+//   - ~/.local/bin commands that point into a release folder
+// No AI provider is ever launched: the smoke check runs the bridge with stand-in brains.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '..');
+const home = os.homedir();
+const releases = process.env.TF_RELEASES_DIR || path.join(home, '.cache/termfleet/releases');
+const historyDir = path.join(releases, '.history');
+const dropIn = process.env.TF_DROPIN || path.join(home, '.config/systemd/user/termcontrol.service.d/zzz-request-workflow-20261030.conf');
+const binDir = process.env.TF_BIN_DIR || path.join(home, '.local/bin');
+const unit = 'termcontrol.service';
+const livePort = Number(process.env.TF_LIVE_PORT || 7810);
+const sharedLinks = { node_modules: path.join(repo, 'node_modules'), 'termcontrol/data': path.join(repo, 'termcontrol/data') };
+const parts = ['scripts', 'shared', 'termcontrol', 'package.json', 'package-lock.json'];
+
+const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+const say = (line) => process.stdout.write(`${line}\n`);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The release folder the drop-in currently names. */
+export function currentRelease(text = fs.readFileSync(dropIn, 'utf8')) {
+  const m = text.match(/(\S+?)\/termcontrol\/bridge\/server\.mjs/);
+  return m ? m[1] : null;
+}
+
+/** Commands in binDir that point into some release folder. */
+function releaseLinks() {
+  const out = {};
+  for (const name of fs.readdirSync(binDir)) {
+    const p = path.join(binDir, name);
+    try { if (!fs.lstatSync(p).isSymbolicLink()) continue; } catch { continue; }
+    const target = fs.readlinkSync(p);
+    if (target.startsWith(releases + '/')) out[name] = target;
+  }
+  return out;
+}
+
+function build() {
+  if (git('status', '--porcelain', '--untracked-files=no', '--', ...parts)) throw new Error('Uncommitted changes in shipped folders; commit first so the release equals a commit.');
+  const sha = git('rev-parse', '--short=10', 'HEAD');
+  const dest = path.join(releases, `unify-${sha}`);
+  if (fs.existsSync(dest)) { say(`Release already built: ${dest}`); return dest; }
+  const tmp = `${dest}.partial-${process.pid}`;
+  fs.mkdirSync(tmp, { recursive: true });
+  const tar = execFileSync('git', ['-C', repo, 'archive', '--format=tar', 'HEAD', ...parts]);
+  execFileSync('tar', ['-x', '-C', tmp], { input: tar });
+  for (const [link, target] of Object.entries(sharedLinks)) {
+    const p = path.join(tmp, link);
+    fs.rmSync(p, { recursive: true, force: true });
+    fs.symlinkSync(target, p);
+  }
+  fs.writeFileSync(path.join(tmp, 'release-info.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), builtAt: new Date().toISOString() }, null, 1));
+  fs.renameSync(tmp, dest);
+  execFileSync('chmod', ['-R', 'a-w', dest]);
+  say(`Built ${dest}`);
+  return dest;
+}
+
+const get = (port, p = '/login') => new Promise((resolve) => {
+  const req = http.get({ host: '127.0.0.1', port, path: p, timeout: 3000 }, (res) => { res.resume(); resolve(res.statusCode); });
+  req.on('error', () => resolve(0)); req.on('timeout', () => { req.destroy(); resolve(0); });
+});
+
+/** Starts the release's bridge privately (own config, stand-in brains) and checks it answers. */
+async function smoke(dest) {
+  for (const f of ['termcontrol/bridge/server.mjs', 'termcontrol/bridge/bots.mjs', 'scripts/termfleet-asks.mjs', 'scripts/termfleet-team.mjs']) execFileSync(process.execPath, ['--check', path.join(dest, f)]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-release-smoke-'));
+  const port = 8600 + Math.floor(Math.random() * 300);
+  const env = { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: path.join(tmp, 'cfg'), TC_BOTS_HOME: path.join(tmp, 'home'), TC_UPLOAD_DIR: path.join(tmp, 'up'),
+    TC_APP_DIR: path.join(dest, 'termcontrol/app'), TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1', TC_PAUSE_AUTOMATIC_ACTIONS: '1', TC_NO_WAITING_NOTIFY: '1', TC_NO_DOCK_ICON: '1' };
+  for (const d of [env.TC_CONFIG_DIR, env.TC_BOTS_HOME, env.TC_UPLOAD_DIR]) fs.mkdirSync(d, { recursive: true });
+  const child = spawn(process.execPath, [path.join(dest, 'termcontrol/bridge/server.mjs')], { env, stdio: 'ignore' });
+  try {
+    for (let i = 0; i < 60; i++) { if (await get(port) === 200) return true; await wait(250); }
+    throw new Error('The release did not answer in a private smoke check; nothing was switched.');
+  } finally { child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+
+function record(note) {
+  fs.mkdirSync(historyDir, { recursive: true });
+  const entry = { at: new Date().toISOString(), note, dropIn: fs.readFileSync(dropIn, 'utf8'), links: releaseLinks() };
+  const file = path.join(historyDir, `${Date.now()}.json`);
+  fs.writeFileSync(file, JSON.stringify(entry, null, 1));
+  return file;
+}
+
+function apply(release, links) {
+  const text = fs.readFileSync(dropIn, 'utf8');
+  const from = currentRelease(text);
+  if (!from) throw new Error('Could not find the release in the service settings; nothing was changed.');
+  fs.writeFileSync(`${dropIn}.tmp`, text.split(from).join(release));
+  fs.renameSync(`${dropIn}.tmp`, dropIn);
+  for (const [name, target] of Object.entries(links)) {
+    const p = path.join(binDir, name);
+    fs.rmSync(`${p}.tf-new`, { force: true });
+    fs.symlinkSync(target, `${p}.tf-new`);
+    fs.renameSync(`${p}.tf-new`, p);
+  }
+  execFileSync('systemctl', ['--user', 'daemon-reload']);
+  execFileSync('systemctl', ['--user', 'restart', unit], { timeout: 180000 });
+}
+
+async function healthy() {
+  for (let i = 0; i < 60; i++) {
+    let active = '';
+    try { active = execFileSync('systemctl', ['--user', 'is-active', unit], { encoding: 'utf8' }).trim(); } catch { active = 'failed'; }
+    if (active === 'active' && await get(livePort) === 200) return true;
+    await wait(500);
+  }
+  return false;
+}
+
+const retarget = (links, release) => Object.fromEntries(Object.entries(links).map(([name, target]) => {
+  const rel = target.slice(releases.length + 1).split('/').slice(1).join('/');
+  return [name, path.join(release, rel)];
+}));
+
+async function ship(yes) {
+  const dest = build();
+  await smoke(dest);
+  say('Private smoke check passed.');
+  const from = currentRelease();
+  if (from === dest) { say('Already live.'); return; }
+  if (!yes) { say(`Would switch ${from} -> ${dest}. Run again with --yes.`); return; }
+  const saved = record(`before shipping ${path.basename(dest)}`);
+  apply(dest, retarget(releaseLinks(), dest));
+  if (await healthy()) { say(`Live: ${dest}\nUndo: node scripts/tf-release.mjs rollback --yes (restores ${path.basename(from)})`); return; }
+  say('The live service did not come back healthy; undoing.');
+  const prev = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  apply(currentRelease(prev.dropIn), prev.links);
+  throw new Error(await healthy() ? 'Ship failed and was undone; the previous release is live again.' : 'Ship failed AND the undo did not come back healthy - check the service now.');
+}
+
+async function rollback(yes) {
+  const entries = fs.existsSync(historyDir) ? fs.readdirSync(historyDir).filter((f) => f.endsWith('.json')).sort() : [];
+  if (!entries.length) throw new Error('No earlier release recorded.');
+  const prev = JSON.parse(fs.readFileSync(path.join(historyDir, entries.at(-1)), 'utf8'));
+  const target = currentRelease(prev.dropIn);
+  if (!yes) { say(`Would switch back to ${target}. Run again with --yes.`); return; }
+  record(`before rolling back to ${path.basename(target)}`);
+  apply(target, prev.links);
+  say(await healthy() ? `Rolled back: ${target} is live.` : 'Rolled back, but the service is not healthy - check it now.');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const [cmd, flag] = process.argv.slice(2);
+  const yes = flag === '--yes';
+  try {
+    if (cmd === 'status') {
+      say(`Live release: ${currentRelease()}`);
+      for (const [n, t] of Object.entries(releaseLinks())) say(`  ${n} -> ${t}`);
+    } else if (cmd === 'build') build();
+    else if (cmd === 'ship') await ship(yes);
+    else if (cmd === 'rollback') await rollback(yes);
+    else { say('Usage: tf-release.mjs status|build|ship [--yes]|rollback [--yes]'); process.exitCode = 2; }
+  } catch (error) { say(String(error.message || error)); process.exitCode = 1; }
+}
