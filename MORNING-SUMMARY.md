@@ -8,10 +8,10 @@
 - **One release step with an undo.** Shipping and rolling back are one command each, and a ship undoes itself if the service does not come back healthy.
 - **One writer for chat files.** Helper commands send chat notes to the service instead of writing the file, so answers can no longer vanish when two programs write at once.
 - **Requests:** helper reports no longer become "your requests"; closed terminals' old items clear; a closed request stays closed.
-- **Tracking runs during the pause** (your choice): question cards settle and bots hear when their terminals finish, crash or close. Actions on terminals (the automatic "nudge") stay paused until you check.
+- **Automatic work is still paused** (since 29 Oct). I tried letting tracking run during the pause as you chose, but it touched how finished helper results are captured, a guarantee the earlier repair built on purpose, so I undid it rather than force it at night. Turning automatic work back on after your check fixes stale cards and "idle with work left" in one step.
 - **End-to-end test repaired:** you type in the app → the bot passes your exact words on → the receiving agent verifies them.
 
-## Built, tested, shipping with the next batch
+## Also live since 00:20
 
 - A finished bot run now ends everything it started (a leftover from 24 Oct held 1 GB for 6 days).
 - Dismissing a request in the app closes it in the request ledger too, so it cannot come back.
@@ -22,7 +22,7 @@
 ## Needs you
 
 1. **Try Stop** on any working bot.
-2. **Turn terminal actions back on?** After you see bots behaving, I switch the automatic nudge back on (it was paused on 29 Oct for the emergency restart and never lifted).
+2. **Turn automatic work back on?** It was paused on 29 Oct for an emergency restart and never lifted; while it is off, question cards do not settle and bots do not hear when their terminals finish.
 3. **The 1 GB leftover** is the only lean-ctx server on the machine, shared by other sessions; restart it when nothing important is running.
 
 ## Still open (goal checks)
