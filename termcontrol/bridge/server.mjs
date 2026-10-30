@@ -575,11 +575,13 @@ const helperCompletionObservationTimer = setInterval(() => {
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
 async function botEvents() {
-  if(automatic.paused)return;
+  // A pause stops actions on terminals (the recovery nudge below), never the tracking:
+  // cards must still settle and bots must still hear when their terminals finish or close.
+  if(automatic.draining)return;
   if (!bots.list().length) return;
   const current = await currentPanes();
-  if(automatic.paused)return;
-  if (current.daemon && !process.env.TC_CONFIG_DIR && process.env.TC_NO_TERMINAL_HEALTH !== '1' && !helperRecoveryRunning) {
+  if(automatic.draining)return;
+  if (!automatic.paused && current.daemon && !process.env.TC_CONFIG_DIR && process.env.TC_NO_TERMINAL_HEALTH !== '1' && !helperRecoveryRunning) {
     helperRecoveryRunning = true;
     try {
       await recoverBotHelpers({
@@ -601,7 +603,8 @@ async function botEvents() {
     } finally { helperRecoveryRunning = false; }
   }
   await checkBotEvents({
-    bots:automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen,
+    // While paused, waking a bot about its own terminal is tracking, not an action on a terminal.
+    bots:automatic.paused ? bots : automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen,
     readAnswerReceipt: (paneId, askId) => choiceReceipts.get(paneId, askId),
     recoveryHandled: (botId, pane) => (bots.messages(botId) || []).some((m) => m.role === 'helper-recovery' && m.pane === pane.id && m.sessionId === pane.sessionId),
     readAsk: async (pane) => { const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id); return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen); },
@@ -642,7 +645,11 @@ async function botEvents() {
   // Open requests with nothing running get one nudge after 15 quiet minutes (stall-wake.mjs).
   if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }));
 }
-automaticInterval(() => botEvents(), 30_000, 'bot-events');
+// Tracking runs on its own timer: the automatic-action pause must not stop cards settling or bots
+// hearing about their terminals (Noam 2026-10-30: "tracking now, actions after test"). Shutdown still stops it.
+const botEventsTimer = setInterval(() => { if (!automatic.draining) botEvents().catch(error => console.error('[bot-events]', error.message)); }, 30_000);
+botEventsTimer.unref?.();
+automatic.registerTimer(() => clearInterval(botEventsTimer));
 // Messages held for a Codex agent that was mid-turn go in together once that turn ends (held-messages.mjs).
 automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(async ({ panes, daemon }) => {
   if(automatic.paused)return;

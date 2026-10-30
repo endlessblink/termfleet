@@ -8,11 +8,15 @@ test('paused actual cleanup entry cannot call close or inspect real terminal scr
  await vm.runInNewContext(extract('async function sweepFinishedHelpers()','if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_CLEANUP)')+'\nsweepFinishedHelpers()',context);
  assert.equal(closed,0);assert.equal(planned,0,'pause must precede screen inspection');
 });
-test('paused actual bot-events entry cannot nudge, wake or read terminal prompts',async()=>{
- let inputs=0,reads=0;const bots={list:()=>[{}]};
- const context={automatic:paused,bots,automaticBots:bots,currentPanes:async()=>{reads++;return{daemon:true,panes:[]};},reconcileDeliveries(){},helperRecoveryRunning:false,process:{env:{}},recoverBotHelpers:async({nudge})=>nudge({},'fixture',{name:'fixture'}),itemsView:()=>({items:[]}),sendToPane:()=>{inputs++;return{};},checkBotEvents:async()=>{},checkStalledBots(){},console};
- await vm.runInNewContext(extract('async function botEvents()','automaticInterval(() => botEvents()')+'\nbotEvents()',context);
- assert.equal(inputs,0);assert.equal(reads,0);
+test('paused bot-events still tracks (reads terminals, runs the check) but never nudges a terminal',async()=>{
+ // Noam 2026-10-30: "tracking now, actions after test" - the pause stops actions on terminals, not tracking.
+ let inputs=0,reads=0,checked=0,woke=null;const bots={list:()=>[{}]},guarded={list:()=>[{}],guarded:true};
+ const context={automatic:paused,bots,automaticBots:guarded,currentPanes:async()=>{reads++;return{daemon:true,panes:[]};},reconcileDeliveries(){},helperRecoveryRunning:false,process:{env:{}},recoverBotHelpers:async({nudge})=>nudge({},'fixture',{name:'fixture'}),itemsView:()=>({items:[]}),sendToPane:()=>{inputs++;return{};},checkBotEvents:async(o)=>{checked++;woke=o.bots;},checkStalledBots(){},helperSeen:new Map(),choiceReceipts:{get:()=>null},visibleScreenOf:()=>'',screenOf:async()=>'',pendingAsk:()=>null,screenPermissionAsk:()=>null,console};
+ await vm.runInNewContext(extract('async function botEvents()','// Tracking runs on its own timer')+'\nbotEvents()',context);
+ assert.equal(inputs,0,'no text typed into a terminal while paused');
+ assert.ok(reads>0,'terminals are read for tracking');
+ assert.equal(checked,1,'the tracking check runs');
+ assert.equal(woke,bots,'bots can be told about their own terminals');
 });
 
 import os from 'node:os';import path from 'node:path';
