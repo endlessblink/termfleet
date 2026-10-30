@@ -80,6 +80,7 @@ test('end to end: Noam types to a bot in the app, the bot passes his words on, t
   const { spawn } = await import('node:child_process');
   const bridge = spawn(process.execPath, [fileURLToPath(new URL('../bridge/server.mjs', import.meta.url))], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: configDir, TC_HOST: '127.0.0.1', TC_BOTS_HOME: botsHome, TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' }, stdio: 'ignore' });
   const browser = await chromium.launch();
+  let issued = null;
   try {
     for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); break; } catch { await new Promise((r) => setTimeout(r, 150)); } }
     const p = await browser.newPage();
@@ -99,7 +100,10 @@ test('end to end: Noam types to a bot in the app, the bot passes his words on, t
     assert.equal(entry.text, 'Yes add the images');
 
     // Inside the bot: pass his words on (printed instead of typed into a real terminal).
-    const env = { TERMFLEET_BOT_ID: botId, TERMFLEET_BOT_NAME: 'paper-bot_dev' };
+    // A real bot's commands carry a caller identity the service signed for it; issue one the same way.
+    const { issueBotCaller, BOT_CALLER_TOKEN_ENV } = await import('../../scripts/lib/bot-caller.mjs');
+    issued = issueBotCaller({ id: botId, name: 'paper-bot_dev', provider: 'codex', botFolder: path.join(configDir, 'bots', botId) });
+    const env = { TERMFLEET_BOT_ID: botId, TERMFLEET_BOT_NAME: 'paper-bot_dev', [BOT_CALLER_TOKEN_ENV]: issued.token };
     const sent = cli(configDir, ['send', 'paper-bot', '--owner-words', 'latest', '--dry-run', 'Noam approved adding the images; go ahead.'], env);
     assert.equal(sent.status, 0, sent.stderr);
     assert.match(sent.stdout, /^\[Message from the bot "paper-bot_dev"/);
@@ -111,15 +115,23 @@ test('end to end: Noam types to a bot in the app, the bot passes his words on, t
     const checked = cli(configDir, ['verify', ref]);
     assert.equal(checked.status, 0, checked.stderr);
     assert.match(checked.stdout, /^Genuine: .*"paper-bot_dev"[\s\S]*"Yes add the images"/);
-  } finally { await browser.close(); bridge.kill('SIGKILL'); }
+  } finally { await browser.close(); bridge.kill('SIGKILL'); issued?.revoke(); }
 });
 
-test('a bot attaches its latest message from Noam; a missing one is refused, never invented', () => {
+test('a bot attaches its latest message from Noam; a missing one is refused, never invented', async () => {
   const base = tmp();
-  recordOwnerWords({ id: 'a1b2c3d4e5f6', at: Date.now(), botId: '0123456789ab', bot: 'paper-bot_dev', text: 'Yes add the images' }, { base });
-  const list = cli(base, ['verify'], { TERMFLEET_BOT_ID: '0123456789ab' });
-  assert.match(list.stdout, /a1b2c3d4e5f6 .* paper-bot_dev: Yes add the images/);
-  const other = cli(base, ['send', 'nobody-here', '--owner-words', 'latest', 'go'], { TERMFLEET_BOT_ID: 'bbbbbbbbbbbb' });
-  assert.notEqual(other.status, 0);
-  assert.match(other.stderr, /^No message from Noam matches "latest"/);
+  const { issueBotCaller, BOT_CALLER_TOKEN_ENV } = await import('../../scripts/lib/bot-caller.mjs');
+  const caller = (id, name) => {
+    const botFolder = path.join(base, 'bots', id); fs.mkdirSync(botFolder, { recursive: true });
+    return issueBotCaller({ id, name, provider: 'codex', botFolder });
+  };
+  const mine = caller('0123456789ab', 'paper-bot_dev'), stranger = caller('bbbbbbbbbbbb', 'other-bot');
+  try {
+    recordOwnerWords({ id: 'a1b2c3d4e5f6', at: Date.now(), botId: '0123456789ab', bot: 'paper-bot_dev', text: 'Yes add the images' }, { base });
+    const list = cli(base, ['verify'], { TERMFLEET_BOT_ID: '0123456789ab', [BOT_CALLER_TOKEN_ENV]: mine.token });
+    assert.match(list.stdout, /a1b2c3d4e5f6 .* paper-bot_dev: Yes add the images/);
+    const other = cli(base, ['send', 'nobody-here', '--owner-words', 'latest', 'go'], { TERMFLEET_BOT_ID: 'bbbbbbbbbbbb', [BOT_CALLER_TOKEN_ENV]: stranger.token });
+    assert.notEqual(other.status, 0);
+    assert.match(other.stderr, /^No message from Noam matches "latest"/);
+  } finally { mine.revoke(); stranger.revoke(); }
 });
