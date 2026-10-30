@@ -4,7 +4,7 @@ Owner: Noam. Main agent: this Claude session (mandate 2026-10-30 22:50–23:30: 
 
 ## Done means (each checked, with proof)
 
-1. **One code line.** What runs live is built from this branch only; no loose patches, no unsaved copies left that matter.
+1. **One code line.** ✅ live runs from this branch's commit. What runs live is built from this branch only; no loose patches, no unsaved copies left that matter.
 2. **Nothing freezes.** A refused or exhausted plan moves the bot to its backup; a stale "Needs you" card clears itself.
 3. **Stop works.** A Stop button halts a working bot at once.
 4. **One record of requests and questions** with clear states (open → answered/dismissed → closed); closed things never come back, open things never vanish.
@@ -23,8 +23,9 @@ No Claude launches, no spending, no public posts or messages, no deletions, neve
 - [x] Freeze fix live (2026-10-30 22:52)
 - [x] Live code saved as this branch; main + release-branch work merged (3 merge commits)
 - [x] Stale pause cards cleared; stuck Claude-check lock removed
-- [ ] Stop button, self-clearing pause, stale-lock self-heal — built, testing
-- [ ] Merged version live
+- [x] Stop button (whole process group), self-clearing pause, stale-lock self-heal — tested
+- [x] Merged version live via tf-release (2026-10-30 23:4x): 0 regressions vs live, 51 old failures fixed
+- [x] Check 8: tf-release ship/rollback with automatic undo
 - [ ] Steps 4–9
 
 ## Plan for check 4 (one record of requests and questions)
