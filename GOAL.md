@@ -57,3 +57,11 @@ Today six places decide an agent's state, each with its own rules; screen text c
 3. The bot's own stall check stops re-reading raw files; "most likely crashed" only when the process actually ended.
 4. Screen-read prompts become "may be asking", never "Needs you" by themselves.
 5. "Turn ended" is told apart from "task done"; panes without status hooks are flagged.
+
+## Where this stands (2026-10-31 00:25)
+
+Waiting for Noam (cannot be finished without him):
+- Lift the 29 Oct automatic-work pause or not: it blocks question cards settling, bots hearing about finished terminals, and the idle-terminal cleanup (check 7's supervisor already exists but is paused).
+- The live end-to-end check (check 9) on his phone with one test bot.
+
+Next for the main agent (no approval needed): check 5 steps 1–4 (one owner of agent state), then remove the self-clearing pause-card guard.
