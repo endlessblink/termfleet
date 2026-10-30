@@ -11,7 +11,9 @@ import {
   parseChildRequest,
   planChildLaunch,
   requestIdOf,
+  parseRuntimePaneId,
 } from "./childTerminals";
+import { createScopedChild, parseScopedChildRequest, planScopedChildProjection, type ScopedChildRequest } from './scopedChildCreation';
 import { createDefaultTab, useWorkspaceStore } from "../stores/workspace";
 import type { Tab } from "./types";
 
@@ -37,6 +39,14 @@ async function complete(requestId: string, result: Record<string, unknown>) {
 }
 
 async function handle(raw: string) {
+  const scoped = parseScopedChildRequest(raw);
+  if (scoped.kind !== 'legacy') {
+    if (scoped.kind === 'invalid') {
+      const requestId = requestIdOf(raw);
+      if (requestId) await complete(requestId, { ok: false, reason: scoped.reason });
+    } else await handleScoped(scoped.request);
+    return;
+  }
   const parsed = parseChildRequest(raw);
   if (!parsed.ok) {
     const requestId = requestIdOf(raw);
@@ -278,6 +288,42 @@ async function handle(raw: string) {
     replacedTabId: predecessor?.id ?? null,
     provider: request.provider,
   });
+}
+
+// This lane never creates a command or calls ordinary ensure-session. The
+// native receipt precedes the card, whose persisted binding is attach-only.
+async function handleScoped(request: ScopedChildRequest) {
+  const projection = () => {
+    const state = useWorkspaceStore.getState();
+    return planScopedChildProjection(request, { tabs: state.tabs, groups: state.groups, nodes: state.canvasState.nodes });
+  };
+  const plan = projection();
+  if (!plan.ok) { await complete(request.requestId, { ok: false, reason: plan.reason }); return; }
+  const now = Date.now();
+  recentLaunches = recentLaunches.filter(at => now - at < SPAWN_WINDOW_MS);
+  if (recentLaunches.length >= MAX_SPAWNS_PER_WINDOW) {
+    await complete(request.requestId, { ok: false, reason: 'rate-limited' }); return;
+  }
+  recentLaunches.push(now);
+  const { invoke } = await import('@tauri-apps/api/core');
+  const result = await createScopedChild(request, { invoke,
+    publish: async (created, receipt) => {
+      const fresh = projection();
+      const target = parseRuntimePaneId(created.scopeCreation.targetPaneId);
+      if (!fresh.ok || !target) throw Error('Scoped project or target changed before projection.');
+      useWorkspaceStore.getState().addTab({
+        id: target.tabId, activePaneId: target.paneId,
+        splitLayout: { id: target.paneId, type: 'terminal' },
+        title: created.title || 'Working on your request', emoji: '↳', color: HELPER_TERMINAL_COLOR,
+        initialCwd: created.cwd, projectCwd: created.cwd, groupId: created.projectId,
+        launchRequestId: created.requestId,
+        scopedRuntime: { targetPaneId: created.scopeCreation.targetPaneId,
+          runtimeRunId: receipt.runtimeRunId as string, authorityId: created.scopeCreation.authorityId,
+          creationRequestId: created.requestId, policySha256: created.scopeCreation.policySha256 },
+      }, fresh.placement, { preserveProjectOwnership: true, preserveSelection: true });
+    },
+  });
+  await complete(request.requestId, result);
 }
 
 /** UI projection identity only; the private host verifies native authority/scope. */

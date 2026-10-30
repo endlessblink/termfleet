@@ -11,6 +11,8 @@ import { traceTerminalLatency } from "../lib/terminalLatencyTrace";
 import { sanitizeTerminalLatencyTraceDetails } from "../lib/terminalLatencyTracePrivacy";
 import type { TerminalRuntimeStatus } from "../lib/types";
 import { statusForAttach } from "../lib/ptyAttachStatus";
+import { useWorkspaceStore } from "../stores/workspace";
+import { attachScopedRuntime, scopedRuntimeForSession } from "../lib/scopedRuntime";
 
 interface UsePtyOptions {
   terminal: Terminal | null;
@@ -476,6 +478,8 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
         const startingId = attachToPtyId ?? runtimeSessionId;
         onStatus?.("starting", { id: startingId ?? undefined });
 
+        const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, runtimeSessionId ?? attachToPtyId);
+        if (scoped !== undefined && !isTauriRuntime()) throw new Error('Scoped terminals require their exact native run; browser shell startup is refused.');
         if (!isTauriRuntime()) {
           transportRef.current = "browser";
           let id = attachToPtyId ?? runtimeSessionId ?? crypto.randomUUID();
@@ -567,7 +571,7 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
         if (useDaemon) {
           try {
             transportRef.current = "daemon";
-            ownsPtyRef.current = !attachToPtyId;
+            ownsPtyRef.current = scoped === undefined && !attachToPtyId;
             const daemonInputQueue = createDaemonInputQueue({
               getId: () => ptyIdRef.current,
               source: "xterm-onData",
@@ -611,7 +615,9 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
             });
             activateInputListener("daemon", id);
 
-            const ensured = await invoke<PtyEnsureResult>("daemon_ensure_session", {
+            const ensured = scoped !== undefined
+              ? await attachScopedRuntime(scoped, id, invoke)
+              : await invoke<PtyEnsureResult>("daemon_ensure_session", {
               id,
               cwd: cwd ?? null,
               command: command ?? null,
@@ -712,7 +718,8 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
         unlistenRef.current = null;
         ptyIdRef.current = null;
         transportRef.current = null;
-        if (!cancelled && isTauriRuntime()) {
+        const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, runtimeSessionId ?? attachToPtyId);
+        if (!cancelled && isTauriRuntime() && scoped === undefined) {
           const retryDelay = daemonReconnectDelay(daemonReconnectAttemptsRef.current);
           daemonReconnectAttemptsRef.current += 1;
           onStatus?.("starting", {

@@ -161,6 +161,8 @@ export interface SplitNode {
 }
 
 export interface Tab {
+  /** Exact native scoped run; restores attach only and never recreate a shell. */
+  scopedRuntime?: import("./scopedRuntime").ScopedRuntimeBinding;
   id: string;
   title: string;
   /** Operator-set topic, independent of status and automatic project titles. */
