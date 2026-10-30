@@ -26,3 +26,14 @@ No Claude launches, no spending, no public posts or messages, no deletions, neve
 - [ ] Stop button, self-clearing pause, stale-lock self-heal — built, testing
 - [ ] Merged version live
 - [ ] Steps 4–9
+
+## Plan for check 4 (one record of requests and questions)
+
+The R-item ledger is already the source of truth for requests; questions have none. Smallest safe steps, each shipped on its own:
+
+1. One "not Noam's words" filter: the transcript asks use the ledger's filter, so helper reports stop becoming requests.
+2. Per-terminal ask files are emptied when a terminal closes or has no asks; old files are ignored.
+3. Terminal-ask cards are settled by appending a resolution row (no whole-file rewrite, which could lose answers), and also when a terminal closes.
+4. Closed stays closed: a late assignment no longer reopens answered items; counters use the same "resolved" rule as the stop check.
+5. Dismissals and done-marks write to the ledger; the old side files become read-only history.
+6. Later: question open/answered/closed events in one ledger file next to the requests.
