@@ -28,17 +28,22 @@ export function createAsksSidecarWriter({ dir = defaultAsksDir(), asksOf, now = 
   return function write(panes) {
     let count = 0;
     for (const pane of panes || []) {
-      if (!pane?.id || pane.live === false) continue;
+      if (!pane?.id) continue;
       let asks = null;
-      try { asks = asksOf(pane); } catch { asks = null; }
-      if (!asks || !asks.length) continue;
-      const nowLabel = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '') : '';
-      const body = { paneId: pane.id, working: Boolean(pane.producing || pane.turn === 'working'), live: nowLabel || null, asks };
+      if (pane.live !== false) { try { asks = asksOf(pane); } catch { asks = null; } }
+      const file = path.join(dir, asksSidecarName(pane.id));
+      if (!asks || !asks.length) {
+        // A closed terminal, or one whose requests are gone: empty its file once so the
+        // desktop panel never keeps showing old items. Panes that never had a file stay untouched.
+        if (!written.has(pane.id) && !fs.existsSync(file)) continue;
+        asks = [];
+      }
+      const nowLabel = asks.length && pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '') : '';
+      const body = { paneId: pane.id, working: Boolean(asks.length && (pane.producing || pane.turn === 'working')), live: nowLabel || null, asks };
       const key = JSON.stringify(body);
       if (written.get(pane.id) === key) continue;
       try {
         fs.mkdirSync(dir, { recursive: true });
-        const file = path.join(dir, asksSidecarName(pane.id));
         const tmp = `${file}.${process.pid}.tmp`;
         fs.writeFileSync(tmp, JSON.stringify({ ...body, updatedAt: now() }));
         fs.renameSync(tmp, file);

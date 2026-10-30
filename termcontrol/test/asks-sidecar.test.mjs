@@ -27,3 +27,20 @@ test('requests are written per live terminal, rewritten only when they change, a
     assert.equal(fs.readdirSync(dir).length, 1, 'terminals without requests or not live get no file, no temp files left');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a closed terminal, or one with no requests left, gets its file emptied once; untouched panes get no file', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-asks-empty-'));
+  let asks = [{ n: 1, words: 'fix the header', status: 'open' }];
+  const write = createAsksSidecarWriter({ dir, asksOf: () => asks, now: () => 1 });
+  const pane = { id: 'pane-a', live: true };
+  const file = path.join(dir, asksSidecarName('pane-a'));
+  assert.equal(write([pane]), 1);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).asks.length, 1);
+  assert.equal(write([{ ...pane, live: false }]), 1, 'closing the terminal empties its file');
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).asks, []);
+  assert.equal(write([{ ...pane, live: false }]), 0, 'only once');
+  asks = [];
+  assert.equal(write([{ id: 'pane-b', live: true }]), 0);
+  assert.equal(fs.existsSync(path.join(dir, asksSidecarName('pane-b'))), false, 'a pane that never had requests gets no file');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
