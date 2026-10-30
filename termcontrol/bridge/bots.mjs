@@ -532,8 +532,8 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
   }
   // Brains (and every test suite they run) yield CPU and disk to Noam's own apps: their own
   // gentle scope beside the bridge, idle disk class (Agent-Manager 2026-10-22, PC unusable).
-  const { bin, args } = env.TERMFLEET_GENTLE_BRAINS === '0' ? command
-    : gentleCommand(command.bin, command.args, { unit: `termfleet-bot-${String(bot.id).replace(/[^A-Za-z0-9]/g, '')}-${Date.now()}` });
+  const scopeUnit = env.TERMFLEET_GENTLE_BRAINS === '0' ? null : `termfleet-bot-${String(bot.id).replace(/[^A-Za-z0-9]/g, '')}-${Date.now()}`;
+  const { bin, args } = scopeUnit ? gentleCommand(command.bin, command.args, { unit: scopeUnit }) : command;
   return new Promise((resolve) => {
     let child;
     try {
@@ -630,6 +630,9 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       clearInterval(idle);
+      // The run is over: end its container too, so nothing it started outlives it (a leftover
+      // daemon held 1 GB for 6 days). Only when it ran in its own scope.
+      if (scopeUnit && bin === 'systemd-run') { try { spawn('systemctl', ['--user', 'stop', `${scopeUnit}.scope`], { stdio: 'ignore', detached: true }).unref(); } catch { /* best effort */ } }
       keep('', `\n[exit ${code}]\n`);
       if (log !== null) try { fs.closeSync(log); } catch { /* closed */ }
       if (!limit && isLimitText(stderr)) limit = { text: stderr.trim().split('\n').pop().slice(0, 300), resetsAt: resetTime(stderr) };
