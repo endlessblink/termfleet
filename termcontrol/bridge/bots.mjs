@@ -1088,7 +1088,8 @@ export class Bots {
       // "working" is only the agent's last word about itself; a crashed agent never takes it back
       // (2026-10-26: this bot was told a dead Codex was working for 2 hours). Its own record decides.
       const stalled = turn === 'working' ? stalledFor({ turn, updatedAt: s?.updatedAt }, {}, 0, now, this.recordAt({ provider, sessionId: s?.sessionId, cwd: s?.cwd || h.cwd })) : 0;
-      if (stalled) { lines.push(`- ${name} (${provider}, STUCK: no progress for ${Math.round(stalled / 60_000)} minutes, the agent has most likely crashed. Close it (termfleet-team close ${h.paneId}) and start a fresh one for its task${task ? `: ${task.slice(0, 100)}` : ''})`); continue; }
+      // Silence alone is not a crash: a long tool call is silent too. Report what is known, never order a close.
+      if (stalled) { lines.push(`- ${name} (${provider}, QUIET: no recorded activity for ${Math.round(stalled / 60_000)} minutes; its state is unconfirmed. Read it (termfleet-team read ${h.paneId}) before deciding anything; silence alone is not a reason to close or replace it.)`); continue; }
       lines.push(`- ${name} (${provider}, ${turn}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
     }
     if (!lines.length) return '';

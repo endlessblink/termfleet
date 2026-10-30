@@ -32,7 +32,7 @@ test('waiting for a reply from a silent terminal ends at once and says to inspec
   assert.equal(stuckNote(pane), r.note);
 });
 
-test("a bot is told its dead helper is STUCK, and a closed one is left out", () => {
+test("a bot is told a silent helper is QUIET (unconfirmed, read it first), and a closed one is left out", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stuck-'));
   const status = path.join(home, 'terminal-workspace', 'agent-status');
   fs.mkdirSync(status, { recursive: true });
@@ -48,8 +48,9 @@ test("a bot is told its dead helper is STUCK, and a closed one is left out", () 
     for (const paneId of [dead, closed, ok]) fs.writeFileSync(path.join(status, `pane-${fnv(paneId)}.json`), JSON.stringify({ paneId, turn: 'working', sessionId: paneId, updatedAt: now - 3 * 3600_000 }));
     bots.recordAt = (p) => (p.sessionId === ok ? now - 60_000 : now - 150 * 60_000);
     const digest = bots.terminalDigest(id, new Set([dead, ok]));
-    assert.match(digest, /STUCK: no progress for 150 minutes/);
-    assert.match(digest, new RegExp(`termfleet-team close ${dead}`));
+    assert.match(digest, /QUIET: no recorded activity for 150 minutes; its state is unconfirmed/);
+    assert.match(digest, new RegExp(`termfleet-team read ${dead}`));
+    assert.doesNotMatch(digest, /crashed|termfleet-team close/, 'silence alone never orders a close');
     assert.doesNotMatch(digest, /gone0000/);
     assert.match(digest, /good0000.*codex, working/);
   } finally {

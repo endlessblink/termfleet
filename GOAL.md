@@ -47,3 +47,13 @@ The R-item ledger is already the source of truth for requests; questions have no
 4. Closed stays closed: a late assignment no longer reopens answered items; counters use the same "resolved" rule as the stop check.
 5. Dismissals and done-marks write to the ledger; the old side files become read-only history.
 6. Later: question open/answered/closed events in one ledger file next to the requests.
+
+## Plan for check 5 (real status, not guesses)
+
+Today six places decide an agent's state, each with its own rules; screen text can create "Needs you" and silence alone says "crashed".
+
+1. One pure function decides agent state, with a fixed order of trust: process gone > hook event > transcript facts > output timing (may say "quiet", never "crashed" while a tool runs) > screen text (may only say "may be asking").
+2. Compute it once per refresh; every other place reads it.
+3. The bot's own stall check stops re-reading raw files; "most likely crashed" only when the process actually ended.
+4. Screen-read prompts become "may be asking", never "Needs you" by themselves.
+5. "Turn ended" is told apart from "task done"; panes without status hooks are flagged.

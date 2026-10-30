@@ -38,7 +38,8 @@ test('a bot is told once when its terminal agent stops making progress, and agai
   await look({ stalledForMs: 25 * 60_000 });
   await look({ stalledForMs: 26 * 60_000 });
   assert.equal(woke.length, 1, 'told once, not every check');
-  assert.match(woke[0], /"run phone tests" has made no progress for 25 minutes.*most likely crashed.*termfleet-team close terminal-h.*start a fresh terminal for the same task/);
+  assert.match(woke[0], /"run phone tests" has no recorded activity for 25 minutes.*state is unconfirmed.*termfleet-team read terminal-h/);
+  assert.doesNotMatch(woke[0], /crashed|termfleet-team close/, 'silence alone never orders a close');
   assert.equal(bots.messages(bot.id).filter((m) => m.role === 'stuck').length, 1, 'one line in the chat');
   assert.ok(!woke.some((w) => /has finished/.test(w)), 'a crash is not reported as finished');
   await look({ stalledForMs: 0 });
