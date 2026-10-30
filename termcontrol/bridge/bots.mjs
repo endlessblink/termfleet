@@ -541,6 +541,8 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
         cwd: command.cwd || bot.cwd,
         env: childEnvironment,
         stdio: [command.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
+        // Own process group, so Stop and the time limits end the brain's tools too, not just the brain.
+        detached: true,
       });
       if (command.stdin) { child.stdin.on('error', () => {}); child.stdin.end(command.stdin); }
     } catch (error) { resolve({ error: String(error.message || error) }); return; }
@@ -571,16 +573,22 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
       } catch { /* missing usage or monitoring failure must not interrupt the reply */ }
     };
     // Noam closing the bot stops this reply the way the timeout does: a polite SIGTERM.
-    onStart?.(() => { stopped = true; child.kill('SIGTERM'); });
+    // A polite SIGTERM to the whole group, then SIGKILL for anything that ignores it.
+    const killTree = () => {
+      const send = (signal) => { try { process.kill(-child.pid, signal); } catch { try { child.kill(signal); } catch { /* already gone */ } } };
+      send('SIGTERM');
+      setTimeout(() => send('SIGKILL'), 5000).unref();
+    };
+    onStart?.(() => { stopped = true; killTree(); });
     // The last run's raw output, so a failure can be explained afterwards (capped).
     let log = null, logged = 0;
     if (logPath) { try { log = fs.openSync(logPath, 'w'); } catch { log = null; } }
     const keep = (prefix, chunk) => { if (log === null || logged > 2_000_000) return; const t = `${prefix}${chunk}`; logged += t.length; try { fs.writeSync(log, t); } catch { /* best effort */ } };
-    const timer = setTimeout(() => { ownKill = true; error = 'The bot took too long and was stopped.'; child.kill('SIGTERM'); }, timeoutMs);
+    const timer = setTimeout(() => { ownKill = true; error = 'The bot took too long and was stopped.'; killTree(); }, timeoutMs);
     // A brain that says nothing for a long time is stuck (a prompt nobody can answer,
     // a hung command): stop it and say so, instead of waiting out the full limit.
     let lastOutput = Date.now();
-    const idle = setInterval(() => { if (Date.now() - lastOutput > idleMs) { ownKill = true; error = 'The bot went quiet for too long (it may have been stuck on something) and was stopped.'; child.kill('SIGTERM'); } }, Math.min(30_000, idleMs));
+    const idle = setInterval(() => { if (Date.now() - lastOutput > idleMs) { ownKill = true; error = 'The bot went quiet for too long (it may have been stuck on something) and was stopped.'; killTree(); } }, Math.min(30_000, idleMs));
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
       lastOutput = Date.now();
@@ -608,7 +616,7 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
           }
           if (ev.text && !ev.final) pendingProgress = ev.text;
         }
-        if (ev.limit) { limit = limit || ev.limit; if (!ev.final) { ownKill = true; child.kill('SIGTERM'); } }
+        if (ev.limit) { limit = limit || ev.limit; if (!ev.final) { ownKill = true; killTree(); } }
         if (ev.text) { lastText = ev.text; if (ev.final) finalText = ev.text; else spoken.push(ev.text); }
         if (ev.said) spoken.push(ev.said);
         if (ev.completed) completed = true;
