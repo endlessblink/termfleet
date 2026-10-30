@@ -160,13 +160,13 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
   let json = JSON.stringify(payload);
   if (SECRET.test(json)) throw new Error('Potential credential content detected; switching stopped without copying it.');
   // Too long: leave out the oldest history (newest 20 of each kept) and say exactly what was left out.
-  const left = { chat: 0, records: 0, ownerRecords: 0 }, keep = { records: 20, chat: 20, ownerRecords: 10 };
-  const over = () => ['records', 'chat', 'ownerRecords'].find(key => Array.isArray(payload[key]) && payload[key].length > keep[key]);
+  const left = { chat: 0, records: 0, ownerRecords: 0, actions: 0, workLedger: 0 }, keep = { actions: 10, records: 20, chat: 20, workLedger: 10, ownerRecords: 5 };
+  const over = () => ['actions', 'records', 'chat', 'workLedger', 'ownerRecords'].find(key => Array.isArray(payload[key]) && payload[key].length > keep[key]);
   while (Buffer.byteLength(json) > maxBytes && over()) {
     const key = over();
     const cut = Math.max(1, Math.min(payload[key].length - keep[key], Math.ceil(payload[key].length / 10)));
     payload[key] = payload[key].slice(cut); left[key] += cut;
-    payload.coverage = `Newest history only: the oldest ${left.chat} chat messages, ${left.records} conversation records and ${left.ownerRecords} of Noam's recorded messages were left out to fit; they remain searchable with termfleet-memory search. No other text was shortened.`;
+    payload.coverage = `Newest history only: the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} of Noam's recorded messages were left out to fit; they remain searchable with termfleet-memory search. No other text was shortened.`;
     json = JSON.stringify(payload);
   }
   if (Buffer.byteLength(json) > maxBytes) throw new Error(`Portable context exceeds the ${maxBytes}-byte safety limit even with only the newest history; switching stopped.`);
