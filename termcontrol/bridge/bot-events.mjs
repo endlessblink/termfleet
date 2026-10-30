@@ -7,6 +7,7 @@ import { screenPromptAsk } from './asks.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { completionLifecycle } from './adapters/codex.mjs';
 import { observeCodexCompletion } from './helper-completions.mjs';
+import { stateOf } from './orchestrate.mjs';
 
 /**
  * TF-096 part 7: things that wake a bot without Noam writing (Grok Bot's event
@@ -48,9 +49,7 @@ export function leftOpen(bots, botId, paneId, recordedAt = Date.now()) {
 // "stuck": its status still says working, but its own conversation record has not moved for 20
 // minutes and no question is open (2026-10-26: a dead Codex read "working" for two hours, so its
 // bot was never told and the work stalled until Noam noticed).
-const stateOf = (pane) => (!pane ? 'closed' : pane.turn === 'waiting' ? 'waiting'
-  : (pane.turn === 'working' && pane.stalledForMs > 0 && !pane.attention) ? 'stuck'
-  : (pane.producing || pane.turn === 'working') ? 'working' : 'idle');
+
 
 /**
  * For the bot's row (Noam 2026-10-20): how many of the terminal agents it handed

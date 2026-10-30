@@ -83,9 +83,11 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
 
 /** Stuck is a silence diagnostic, never a crash or completion verdict. */
 export function stateOf(pane) {
-  if (!pane.alive) return 'closed';
+  // The one place that turns pane facts into an agent state; every caller reads this.
+  if (!pane || pane.alive === false) return 'closed';
   if (pane.turn === 'waiting') return 'waiting';
-  if (pane.turn === 'working' && pane.stalledForMs > 0) return pane.attention ? 'waiting' : 'stuck';
+  // A running tool is silent on purpose: a pending tool call is never "stuck".
+  if (pane.turn === 'working' && pane.stalledForMs > 0 && pane.pendingTools !== true) return pane.attention ? 'waiting' : 'stuck';
   if (pane.turn === 'working' || pane.producing) return 'working';
   return 'idle';
 }
