@@ -23,12 +23,12 @@ test('a closed terminal stays closed whatever its last word was', () => {
   assert.equal(stateOf({ alive: false, turn: 'working', stalledForMs: 99 * 60_000 }), 'closed');
 });
 
-test('waiting for a reply from a stuck terminal ends at once and says to replace it', async () => {
+test('waiting for a reply from a silent terminal ends at once and says to inspect it, never to replace it on silence alone', async () => {
   const pane = { id: 'terminal-x', alive: true, turn: 'working', stalledForMs: 40 * 60_000 };
   const r = await waitForReply('terminal-x', { pollMs: 1, timeoutMs: 1000, panesFn: async () => [pane] });
   assert.equal(r.state, 'stuck');
-  assert.match(r.note, /no progress for 40 minutes/i);
-  assert.match(r.note, /termfleet-team close terminal-x/);
+  assert.match(r.note, /no recorded activity for 40 minutes/i);
+  assert.match(r.note, /does not authorize closing, replacing or typing into it/);
   assert.equal(stuckNote(pane), r.note);
 });
 
