@@ -11,9 +11,13 @@
 - **Tracking runs during the pause** (your choice): question cards settle and bots hear when their terminals finish, crash or close. Actions on terminals (the automatic "nudge") stay paused until you check.
 - **End-to-end test repaired:** you type in the app → the bot passes your exact words on → the receiving agent verifies them.
 
-## Built, tested, not yet live (ships with the next batch)
+## Built, tested, shipping with the next batch
 
 - A finished bot run now ends everything it started (a leftover from 24 Oct held 1 GB for 6 days).
+- Dismissing a request in the app closes it in the request ledger too, so it cannot come back.
+- Bots are no longer told "your agent most likely crashed, close it and start fresh" just because it was quiet; they are told to look first. A long tool call is quiet too.
+- The Claude-check lock knows who holds it, so a killed check never blocks it again (replaces a guess I made earlier).
+- More honest tests: the end-to-end path and several screen tests were failing only because they were out of date.
 
 ## Needs you
 
@@ -23,10 +27,10 @@
 
 ## Still open (goal checks)
 
-- Agents report real status instead of the screen being guessed (check 5).
+- Agents report real status instead of the screen being guessed (check 5): plan written in the goal file; first step (no 'crashed' from silence) done.
 - One supervisor that closes idle terminals (check 7, partly done).
 - Dismissals and done-marks written to the request ledger (check 4, last step).
-- Remove two symptom guards I added early (self-clearing pause card, stale-lock cleanup) once the base makes them unnecessary.
+- Remove the self-clearing pause card guard once the base makes it unnecessary (the lock guard is already replaced by a proper fix).
 - 80 old test failures that existed before tonight; 8 belong to features the other agent left unfinished.
 
 Undo for everything shipped tonight: the release tool's rollback restores the previous version in one step.
