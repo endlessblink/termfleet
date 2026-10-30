@@ -252,10 +252,12 @@ function foldLedger(dir) {
   const topics = new Map(); // slug -> Set(aliases)
   const topicMeta = new Map(); // slug -> { visual, by, at }
   const escalations = [];
+  const stopObligations = [];
   for (const e of readEvents(dir)) {
     if (e.e === 'topic-meta') { topicMeta.set(e.topic, { ...(topicMeta.get(e.topic) || {}), ...(typeof e.visual === 'boolean' ? { visual: e.visual } : {}), by: e.by || null, at: e.at }); if (!topics.has(e.topic)) topics.set(e.topic, new Set()); continue; }
     if (e.e === 'topic-alias') { const s = topics.get(e.topic) || new Set(); for (const a of e.aliases || []) s.add(a); topics.set(e.topic, s); continue; }
     if (e.e === 'escalated') { escalations.push(e); continue; }
+    if (e.e === 'unfinished-stop') { stopObligations.push(e); continue; }
     if (e.e === 'capture') {
       items.set(e.id, { id: e.id, n: e.n, words: e.words, msgId: e.msgId, at: e.at, project: e.project, source: e.source, askN: e.askN ?? null, part: e.part, of: e.of, kind: e.kind, topics: e.topics || [], status: 'new', note: '', evidence: [], open: [], assigned: [], locked: false, lockedAt: null, lockedBy: null, reverified: [], updatedAt: e.at });
       for (const t of e.topics || []) if (!topics.has(t)) topics.set(t, new Set());
@@ -279,7 +281,36 @@ function foldLedger(dir) {
     it.visual = it.visualTopics.length > 0;
     if (it.visual && it.status === 'done' && !it.locked && !it.confirmedBy) { it.status = 'ready'; it.awaitingNoam = true; }
   }
-  return { items, topics, topicMeta, escalations };
+  return { items, topics, topicMeta, escalations, stopObligations };
+}
+
+/** Accounting only: no continuation, executor, approval or retry authority is granted here.
+ * The latest assignment must carry a delivery identity; historical pane ownership is insufficient.
+ * Keep this under the ledger lock so repeated hooks cannot duplicate the same obligation.
+ */
+export function accountPartialStop({ pane, session }, { dir = ledgerDir() } = {}) {
+  if (!pane || !session) return [];
+  return withLock(dir, () => {
+    const { items, stopObligations } = loadLedger({ dir });
+    const known = new Set(stopObligations.map((e) => e.key));
+    const events = [];
+    const ids = [];
+    const digest = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    for (const it of items.values()) {
+      const assignment = it.assigned.at(-1);
+      if (it.status !== 'partial' || assignment?.pane !== pane || !assignment.delivery) continue;
+      ids.push(it.id);
+      const assignmentDigest = digest([it.source, it.id, assignment]);
+      const dispositionDigest = digest([it.status, it.statusAt, it.statusRecordedAt, it.open, it.note, it.evidence]);
+      const key = digest([pane, session, assignmentDigest, dispositionDigest]);
+      if (known.has(key)) continue;
+      known.add(key);
+      events.push({ v: STORE_VERSION, e: 'unfinished-stop', at: Date.now(), key, id: it.id,
+        pane, session, assignmentDigest, dispositionDigest, disposition: 'unresolved' });
+    }
+    if (events.length) append(dir, events);
+    return ids;
+  });
 }
 
 export const projectOf = (cwd) => {

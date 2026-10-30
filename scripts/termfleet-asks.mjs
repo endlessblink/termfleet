@@ -32,7 +32,7 @@ import { stripOpenRequestReminder } from '../termcontrol/bridge/bot-request-pane
 import { testingHandoffProblem, readyThisTurn } from '../termcontrol/bridge/bot-testing.mjs';
 import {
   captureMessage, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
-  markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, clip as clipItem,
+  markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, accountPartialStop, clip as clipItem,
 } from '../termcontrol/bridge/requirements.mjs';
 import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-docs.mjs';
 import { findOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
@@ -469,9 +469,20 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
   }
   if (/^Stop$/i.test(event) || event === 'stop') {
     const last = String(payload.last_assistant_message || '') || lastAssistantText(lines);
+    // A partial status describes remaining work, but does not identify a running executor or
+    // a genuine pending question. Preserve that uncertainty before the one-reminder escape.
+    // This record is deliberately internal and never authorizes another tool or bot turn.
+    let partial = [], accountingFailed = false;
+    try {
+      if (ledgerOn(env, readLines)) partial = accountPartialStop({
+        pane: env.TERMFLEET_PANE_ID, session: payload.session_id,
+      }, { dir: reqDir(env) });
+    } catch { accountingFailed = true; } // Do not let the CLI's outer catch erase all Stop protection.
     // Once per finish (Noam chose lighter tracking, 2026-10-26): repeated blocks cost about half of
     // the helpers' output (534 blocks in 91 sessions). Open items stay open and visible to the bot.
     if (payload.stop_hook_active || payload.stopHookActive) return null;
+    if (accountingFailed) return { decision: 'block', reason: 'Could not retain Stop accountability because the requirements store is unavailable. This does not establish completion or permission for another action. Preserve the uncertainty and report the evidence retention issue. Do not retry denied actions.' };
+    if (partial.length) return { decision: 'block', reason: `Partial assigned work has no verified continuation disposition (${partial.join(', ')}). Continue only already authorized safe work, or record the genuine blocker and pending question. A prose promise or a closed approval is not executor evidence. Do not retry denied actions. If this turn must stop, the unresolved obligation stays recorded for review.` };
     if (env.TERMFLEET_BOT_ID) {
       const since = Number(env.TERMFLEET_BOT_TURN_STARTED_AT) || Date.now() - 30 * 60_000;
       const markedReady = readyThisTurn([...loadLedger({ dir: reqDir(env) }).items.values()], env.TERMFLEET_BOT_ID, since).length > 0;

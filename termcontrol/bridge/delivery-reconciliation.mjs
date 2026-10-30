@@ -107,3 +107,20 @@ export function createDeliveryReconciler({ pending, record, recordForPane }) {
       recordReceived: ({ proof, ...event }) => record({ ...event, source_ref: `session:${proof.session_id}/byte:${proof.offset}` }) });
   };
 }
+
+/** Separate already-observed input receipts from admission of new work. This
+ * entry has no send/wake/recovery/close callback and never settles task authority.
+ */
+export function createDeliveryObserver({ automatic, currentPanes, reconcile }) {
+  let running = false;
+  return async () => {
+    if (running) return;
+    running = true;
+    try {
+      return await automatic.observe(async () => {
+        const current = await currentPanes();
+        if (!automatic.draining && current.daemon) return reconcile(current.panes);
+      }, { label: 'passive delivery receipts' });
+    } finally { running = false; }
+  };
+}

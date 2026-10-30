@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T16:16:35.741Z",
+  "updatedAt": "2026-10-30T06:07:27.287Z",
   "issues": [
     {
       "id": "TF-001",
@@ -13463,8 +13463,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-26T15:25:42.475Z",
-          "note": "Focused49/49 and canonical51/51 pass in /tmp/termfleet-TF116-{focused,canonical}.log. Real same-conversation delivery proven; resumed progress unconfirmed. Full suite fails existing EISDIR cleanup."
+          "at": "2026-10-30T06:07:27.287Z",
+          "note": "2026-10-30 scoped first-Stop accountability and real CLI storage-failure RED then GREEN;59 focused Stop/ledger/request-origin checks pass. Combined authority/continuation subset128 pass. Durable unresolved accounting has no recovery consumer or execution authority; generic continuation remains fail-closed. Full installed continuation still open."
         }
       ],
       "owner": "termfleet",
@@ -13521,6 +13521,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Focused49/49 and canonical51/51 pass in /tmp/termfleet-TF116-{focused,canonical}.log. Real same-conversation delivery proven; resumed progress unconfirmed. Full suite fails existing EISDIR cleanup."
+        },
+        {
+          "at": "2026-10-30T06:07:27.287Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "2026-10-30 scoped first-Stop accountability and real CLI storage-failure RED then GREEN;59 focused Stop/ledger/request-origin checks pass. Combined authority/continuation subset128 pass. Durable unresolved accounting has no recovery consumer or execution authority; generic continuation remains fail-closed. Full installed continuation still open."
         }
       ]
     },
@@ -17631,6 +17637,87 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Independent source review clear; added its three recommended Stop bot/cross-source/mixed-item safety regressions. Final11 focused and55 related checks pass. No guard bypass, ledger writes or closure events added; natural conversation hook still separate."
+        }
+      ]
+    },
+    {
+      "id": "TF-161",
+      "title": "Maintenance pause hides already observed delivery receipts",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [
+        "TF-161"
+      ],
+      "symptom": "A queued delivery that the exact worker received stays queued while automatic actions are paused",
+      "rootCause": "Receipt reconciliation is enclosed by the outbound automatic action scheduler and pause checks",
+      "guard": "termcontrol/test/passive-delivery-observation.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-10-30T05:56:20.984Z",
+          "note": "36/36 passive receipt, pause barrier, reconciliation and delivery receipt checks pass; genuine retained pending-operation bytes survive; drain, overlap, missing daemon, context isolation and SQLite reopen covered."
+        },
+        {
+          "kind": "source",
+          "at": "2026-10-30T06:07:26.973Z",
+          "note": "Independent passive observer preserves outbound pause and participates in drain; actual process test passes at30s with byte-identical retained authority. Installed activation not yet claimed."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Add passive receipt observation with drain accounting, then verify no outbound effects during pause",
+      "history": [
+        {
+          "at": "2026-10-30T05:33:43.942Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T05:33:43.973Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T05:33:44.004Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T05:35:01.366Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Six new assertions fail on missing passive observer interface; existing continuation baseline 49 pass, not acceptance"
+        },
+        {
+          "at": "2026-10-30T05:35:01.399Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-10-30T05:56:20.660Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Passive observation candidate implemented; 36 focused and adjacent checks pass. Process and installed acceptance remain required."
+        },
+        {
+          "at": "2026-10-30T05:56:20.984Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "36/36 passive receipt, pause barrier, reconciliation and delivery receipt checks pass; genuine retained pending-operation bytes survive; drain, overlap, missing daemon, context isolation and SQLite reopen covered."
+        },
+        {
+          "at": "2026-10-30T06:07:26.973Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent passive observer preserves outbound pause and participates in drain; actual process test passes at30s with byte-identical retained authority. Installed activation not yet claimed."
         }
       ]
     }

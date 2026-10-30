@@ -98,7 +98,7 @@ function installedPromotion() {
 }
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
-import { createDeliveryReconciler } from './delivery-reconciliation.mjs';
+import { createDeliveryReconciler, createDeliveryObserver } from './delivery-reconciliation.mjs';
 import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS } from './terminal-health.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -467,15 +467,19 @@ const helperSeen = new Map();
 let helperRecoveryRunning = false;
 const reconcileDeliveries = createDeliveryReconciler({ pending: pendingActionDeliveries, record: recordActionEvidence,
   recordForPane: pane => ({ file: adapterFor(pane)?.transcriptPath(pane), provider: pane.provider, sessionId: pane.sessionId }) });
+// Receipt evidence remains observable during a maintenance pause. This cadence
+// cannot execute bot events and is cancelled/tracked by the ordinary drain.
+const observeDeliveryReceipts = createDeliveryObserver({ automatic, currentPanes, reconcile: reconcileDeliveries });
+const deliveryObservationTimer = setInterval(() => {
+  observeDeliveryReceipts().catch(() => console.error('[action evidence] late receipt reconciliation unavailable'));
+}, 30_000);
+deliveryObservationTimer.unref?.();
+automatic.registerTimer(() => clearInterval(deliveryObservationTimer));
 async function botEvents() {
   if(automatic.paused)return;
   if (!bots.list().length) return;
   const current = await currentPanes();
   if(automatic.paused)return;
-  if (current.daemon) {
-    try { reconcileDeliveries(current.panes); }
-    catch { console.error('[action evidence] late receipt reconciliation unavailable'); }
-  }
   if (current.daemon && !process.env.TC_CONFIG_DIR && process.env.TC_NO_TERMINAL_HEALTH !== '1' && !helperRecoveryRunning) {
     helperRecoveryRunning = true;
     try {

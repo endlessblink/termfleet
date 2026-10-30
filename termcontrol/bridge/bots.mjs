@@ -1292,6 +1292,17 @@ export class Bots {
     return context.automaticAllowed === true && evaluateContinuation(event.continuation, context).state === 'owed';
   }
 
+  queueHelperReview(bot, eventId, event) {
+    // Callers have revalidated current authority. Reserve the existing single
+    // review budget in the same durable write as its exact queue entry.
+    event.continuation.attempts = 1;
+    event.continuation.phase = 'review';
+    event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
+    event.state = 'pending';
+    bot.queued = [...(bot.queued || []), event.queueText];
+    return event.queueText;
+  }
+
   finishHelperTurn(id, eventIds, decisions) {
     const bot = this.read(id), enqueue = [];
     const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
@@ -1307,14 +1318,8 @@ export class Bots {
       if (decision.state !== 'owed') continue;
       if (event.continuation.attempts >= 1) { event.continuation.exhausted = true; continue; }
       if (!this.continuationPermitted(id, event)) continue;
-      // Persist the single review budget and exact queue entry BEFORE execution.
       // This asks the parent to decide/act; it never replays helper input.
-      event.continuation.attempts = 1;
-      event.continuation.phase = 'review';
-      event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
-      event.state = 'pending';
-      bot.queued = [...(bot.queued || []), event.queueText];
-      enqueue.push(event.queueText);
+      enqueue.push(this.queueHelperReview(bot, eventId, event));
     }
     delete bot.inflight;
     this.writeHelperState(bot);
@@ -1330,6 +1335,30 @@ export class Bots {
     for (const decision of decisions) Object.assign(bot.helperEvents[decision.eventId].continuation, decision, { observedAt: this.now() });
     if (decisions.length) this.writeHelperState(bot);
     // Observation only: no retry budget reset, queue insertion or helper action.
+  }
+
+  /** A later supported authority observation may admit the one unspent review.
+   * Unlike refresh, this is an explicit execution transition; it never retries
+   * an uncertain turn, resets a budget or infers authority from question closure.
+   */
+  reconcileHelperContinuations(id) {
+    const bot = this.read(id);
+    if (!bot || this.closing || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return { queued: 0 };
+    let queued = 0;
+    for (const [eventId, event] of Object.entries(bot.helperEvents || {})) {
+      if (event.state !== 'delivered' || event.continuation?.attempts !== 0
+        || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) continue;
+      const decision = this.helperContinuationDecisions(id, [eventId])[0];
+      if (decision?.state !== 'owed' || !this.continuationPermitted(id, event)) continue;
+      Object.assign(event.continuation, decision, { observedAt: this.now() });
+      this.queueHelperReview(bot, eventId, event);
+      queued++;
+    }
+    if (queued) {
+      this.writeHelperState(bot); // budget and outbox survive a process-local enqueue gap
+      this.reconcileHelperEvents(id);
+    }
+    return { queued };
   }
 
   writeHelperState(bot) {
@@ -1392,9 +1421,11 @@ export class Bots {
     try { takeSteer(this.folder(id)); } catch { /* nothing waiting */ }
     this.echoes.delete(id);
     const bot = this.read(id);
-    if (Object.values(bot?.helperEvents || {}).some((e) => e.state === 'pending')) {
+    const cancellable = e => e.state === 'pending' || (e.state === 'delivered' && e.continuation?.attempts === 0
+      && !['resolved', 'superseded', 'reassigned'].includes(e.continuation.state));
+    if (Object.values(bot?.helperEvents || {}).some(cancellable)) {
       // Stopping is explicit cancellation, not an implicit restart resurrection.
-      for (const e of Object.values(bot.helperEvents)) if (e.state === 'pending') e.state = 'cancelled';
+      for (const e of Object.values(bot.helperEvents)) if (cancellable(e)) e.state = 'cancelled';
       bot.queued = (bot.queued || []).filter((text) => !Object.values(bot.helperEvents).some((e) => e.queueText === text));
       this.writeHelperState(bot);
     }
