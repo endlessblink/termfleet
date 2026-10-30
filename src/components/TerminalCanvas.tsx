@@ -51,6 +51,7 @@ import {
   type SelectionRange,
 } from "../lib/selection";
 import { useWorkspaceStore } from "../stores/workspace";
+import { attachScopedRuntime, scopedRuntimeForSession } from "../lib/scopedRuntime";
 import type { GridSnapshot } from "../lib/gridSnapshot";
 import type { WorkstreamInput } from "../lib/types";
 import { syncTerminalLatencyTraceEnv, traceTerminalLatency } from "../lib/terminalLatencyTrace";
@@ -974,7 +975,10 @@ export function TerminalCanvas({
         throw new Error(daemonStatus.message);
       }
       const init = measure();
-      const ensured = await invoke<{
+      const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, `terminal-${tabId}-${paneId}`);
+      const ensured = scoped !== undefined
+        ? await attachScopedRuntime(scoped, sessionId, invoke)
+        : await invoke<{
         id: string;
         reused: boolean;
         cols?: number | null;
