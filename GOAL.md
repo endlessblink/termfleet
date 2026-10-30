@@ -29,9 +29,10 @@ No Claude launches, no spending, no public posts or messages, no deletions, neve
 - [x] One writer for chat files (helper scripts go through the bot service)
 - [x] Requests: one "not Noam's words" rule; closed terminals' items cleared; closed stays closed
 - [x] Pause stops terminal actions only; tracking (cards settle, bots hear about terminals) runs — Noam chose "tracking now, actions after test"
-- [ ] Ship the above (after full suite)
+- [x] Shipped (23:50): full suite 0 regressions vs live and vs previous ship
+- [x] End-to-end test path repaired (owner words: app -> bot -> receiver verifies) - private, headless; live check with Noam in the morning
 - [ ] Check 4 step 5: dismissals and done-marks go to the ledger
-- [ ] Checks 5–7, 9; then resume automatic actions after the end-to-end check
+- [ ] Checks 5 and 7; live end-to-end check with Noam; then resume automatic terminal actions (his choice: after the test)
 - [ ] Remove the two symptom guards (self-clearing pause card, stale-lock cleanup) once the base makes them unnecessary
 
 ## Plan for check 4 (one record of requests and questions)
