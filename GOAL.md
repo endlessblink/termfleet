@@ -64,4 +64,4 @@ Waiting for Noam (cannot be finished without him):
 - Lift the 29 Oct automatic-work pause or not: it blocks question cards settling, bots hearing about finished terminals, and the idle-terminal cleanup (check 7's supervisor already exists but is paused).
 - The live end-to-end check (check 9) on his phone with one test bot.
 
-Next for the main agent (no approval needed): check 5 steps 1–4 (one owner of agent state), then remove the self-clearing pause-card guard.
+Next for the main agent (no approval needed): check 5 — done: no "crashed" from silence; one shared agent-state rule (a running tool is never stuck). Remaining: compute state once per refresh for every caller, demote screen-read prompts to "may be asking", tell "turn ended" from "task done"; then remove the self-clearing pause-card guard.
