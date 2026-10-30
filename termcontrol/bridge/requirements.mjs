@@ -298,7 +298,8 @@ export function foldRequirementsEvents(events) {
     if (!it) continue;
     it.updatedAt = e.at;
     if (e.e === 'topic') { it.topics = [...new Set([...(e.replace ? [] : it.topics), ...(e.topics || [])])]; for (const t of e.topics || []) if (!topics.has(t)) topics.set(t, new Set()); }
-    else if (e.e === 'assign') { it.assigned.push({ pane: e.pane, delivery: e.delivery || null, at: e.at, by: e.by || null }); if (!['ready', 'done', 'dropped'].includes(it.status)) it.status = 'assigned'; }
+    else if (e.e === 'assign') { it.assigned.push({ pane: e.pane, delivery: e.delivery || null, at: e.at, by: e.by || null }); // Closed stays closed: a late assignment never reopens an answered, waiting or background item.
+      if (['new', 'partial', 'assigned'].includes(it.status)) it.status = 'assigned'; }
     else if (e.e === 'status') { delete it.testing; if(e.testing)it.testing=e.testing; it.statusAt = e.at; it.statusRecordedAt = e.recordedAt ?? e.at; it.status = e.status; it.confirmedBy = e.status === 'done' ? e.ownerMsg || null : null; it.note = e.note || ''; if (e.evidence) it.evidence.push({ at: e.at, what: e.evidence, by: e.by || null }); it.open = e.open || []; }
     else if (e.e === 'testing-handoff') { it.testing = { link: e.link, tryText: e.tryText, ...(e.expected?{expected:e.expected}:{}), ...(e.artifact?{artifact:e.artifact}:{}) }; }
     else if (e.e === 'lock') { it.locked = true; it.lockedAt = e.at; it.lockedBy = e.by || null; if (e.ownerMsg) it.confirmedBy = e.ownerMsg; }
