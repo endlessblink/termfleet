@@ -58,6 +58,7 @@ function build() {
   if (fs.existsSync(dest)) { say(`Release already built: ${dest}`); return dest; }
   const tmp = `${dest}.partial-${process.pid}`;
   fs.mkdirSync(tmp, { recursive: true });
+  try {
   const tar = execFileSync('git', ['-C', repo, 'archive', '--format=tar', 'HEAD', ...parts], { maxBuffer: 1024 * 1024 * 1024 });
   execFileSync('tar', ['-x', '-C', tmp], { input: tar });
   for (const [link, target] of Object.entries(sharedLinks)) {
@@ -67,6 +68,7 @@ function build() {
   }
   fs.writeFileSync(path.join(tmp, 'release-info.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), builtAt: new Date().toISOString() }, null, 1));
   fs.renameSync(tmp, dest);
+  } catch (error) { fs.rmSync(tmp, { recursive: true, force: true }); throw error; }
   execFileSync('chmod', ['-R', 'a-w', dest]);
   say(`Built ${dest}`);
   return dest;
