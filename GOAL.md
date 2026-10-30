@@ -26,7 +26,13 @@ No Claude launches, no spending, no public posts or messages, no deletions, neve
 - [x] Stop button (whole process group), self-clearing pause, stale-lock self-heal — tested
 - [x] Merged version live via tf-release (2026-10-30 23:4x): 0 regressions vs live, 51 old failures fixed
 - [x] Check 8: tf-release ship/rollback with automatic undo
-- [ ] Steps 4–9
+- [x] One writer for chat files (helper scripts go through the bot service)
+- [x] Requests: one "not Noam's words" rule; closed terminals' items cleared; closed stays closed
+- [x] Pause stops terminal actions only; tracking (cards settle, bots hear about terminals) runs — Noam chose "tracking now, actions after test"
+- [ ] Ship the above (after full suite)
+- [ ] Check 4 step 5: dismissals and done-marks go to the ledger
+- [ ] Checks 5–7, 9; then resume automatic actions after the end-to-end check
+- [ ] Remove the two symptom guards (self-clearing pause card, stale-lock cleanup) once the base makes them unnecessary
 
 ## Plan for check 4 (one record of requests and questions)
 
