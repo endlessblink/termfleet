@@ -156,14 +156,18 @@ test('parallel launch attempts all deny and produce durable audit entries', asyn
   assert.equal(latch.windows.five_hour.resetAt, NOW + 3600000);
 });
 
-test('a lock left by a killed check is cleared after 2 minutes; a fresh lock still reports busy', (t) => {
+test('a lock whose holder process is gone is taken over; a live holder always keeps it', (t) => {
   const root = temp(t);
   const lock = path.join(root, 'provider-policy', 'claude.lock');
+  const policy = createProviderLaunchPolicy({ root, now: () => Date.now() });
+  const old = (Date.now() - 60 * 60 * 1000) / 1000;
   fs.mkdirSync(lock, { recursive: true });
-  const fresh = createProviderLaunchPolicy({ root, now: () => Date.now() });
-  assert.throws(() => fresh.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy');
-  const old = (Date.now() - 3 * 60 * 1000) / 1000;
+  fs.writeFileSync(path.join(lock, 'owner'), String(process.pid));
   fs.utimesSync(lock, old, old);
-  assert.throws(() => fresh.assertProviderLaunch('claude'), (error) => error.reason !== 'policy-busy');
+  assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy', 'a live holder keeps even an old lock');
+  fs.writeFileSync(path.join(lock, 'owner'), '999999999');
+  assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason !== 'policy-busy', 'a gone holder is taken over');
   assert.equal(fs.existsSync(lock), false, 'the lock is released after the check');
+  fs.mkdirSync(lock, { recursive: true });
+  assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy', 'a just-made lock without an owner yet is busy');
 });
