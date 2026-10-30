@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium, webkit } from 'playwright';
 
-const source = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+const source = fs.readFileSync(process.env.TC_CHAT_VIEW_HTML || new URL('../app/index.html', import.meta.url), 'utf8');
 const start = source.indexOf('function linkToast(');
 const end = source.indexOf('// Native disclosures', start);
 assert.ok(start > 0 && end > start, 'find the actual link-opening handler');

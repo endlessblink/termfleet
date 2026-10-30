@@ -47,7 +47,7 @@ import { captureContext, checkContext, receiptPrompt, verifyReceipt } from './pr
 import { prepareContinuationReview, dispositionRevision, parseContinuationReview } from './continuation-review-authority.mjs';
 import { BotGroups } from './bot-groups.mjs';
 import { checkFolder } from './bot-folders.mjs';
-import { brainTokenUsage, traceTokenUsage } from './token-monitor.mjs';
+import { brainTokenUsage, traceTokenUsage, tokenCommandMetadata } from './token-monitor.mjs';
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
 
 /**
@@ -523,6 +523,7 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     return Promise.resolve({ error: String(error.message || error) });
   }
   const command = brainCommand(bot, text, { bins, extras });
+  const usageMetadata = tokenCommandMetadata(command);
   const childEnvironment = brainEnv(bot, env);
   if (extras?.continuationFiles) {
     // A file-only child has no caller receipt, bridge command authority, steer
@@ -549,7 +550,7 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     // previous text was intermediate; retain the last text for final publication.
     let pendingProgress = '';
     const calls = new Map();   // tool calls waiting for their result (action log)
-    let usageModel = bot.model || 'unknown';
+    let usageModel = usageMetadata.requestedModel || 'unknown', resolvedUsageModel = null;
     let usageSessionId = bot.sessions?.codex || null;
     let baselineKnownZero = !usageSessionId;
     const invocationStartedAt = new Date().toISOString();
@@ -560,10 +561,12 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
           if (usageSessionId && usageSessionId !== event.thread_id) baselineKnownZero = false;
           usageSessionId = event.thread_id;
         }
-        if (event.type === 'system' && event.subtype === 'init' && event.model) usageModel = event.model;
+        if (event.type === 'system' && event.subtype === 'init' && event.model) usageModel = resolvedUsageModel = event.model;
         for (const u of brainTokenUsage(bot.provider, event, usageModel)) {
           onUsage(bot.name, bot.provider, u.model, u.inputTokens, u.outputTokens, u.cost,
-            bot.provider === 'codex' ? { ...u, sessionId: usageSessionId, baselineKnownZero, invocationStartedAt } : u);
+            { ...u, ...usageMetadata, surface: 'bot-brain',
+              resolvedModel: bot.provider === 'claude' && event.modelUsage?.[u.model] ? u.model : resolvedUsageModel,
+              ...(bot.provider === 'codex' ? { sessionId: usageSessionId, baselineKnownZero, invocationStartedAt } : {}) });
         }
       } catch { /* missing usage or monitoring failure must not interrupt the reply */ }
     };

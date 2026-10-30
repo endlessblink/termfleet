@@ -205,8 +205,9 @@ const TRUST_SCREEN = 'Hooks need review\nHooks can run outside the sandbox.\n  1
 
 test('failure 4b: new Codex terminals sat on "Hooks need review" until someone sent 3 (which also left the hooks off); TermFleet\'s own hooks are now trusted and the start continues', async () => {
   assert.deepEqual(codexTrustPrompt(TRUST_SCREEN), { trustOption: '2', skipOption: '3' });
-  const own = [{ command: `node "${fileURLToPath(new URL('../../scripts/termfleet-codex-status-hook.mjs', import.meta.url))}"` }];
-  assert.equal(trustDecision(TRUST_SCREEN, { pending: own, root: REPO }).press, '2');
+  const hookPath = fs.realpathSync(fileURLToPath(new URL('../../scripts/termfleet-codex-status-hook.mjs', import.meta.url)));
+  const own = [{ command: `node "${hookPath}"` }];
+  assert.equal(trustDecision(TRUST_SCREEN, { pending: own, root: path.dirname(path.dirname(hookPath)) }).press, '2');
   const foreign = [{ command: 'node /tmp/some-project/.codex/evil.mjs' }];
   assert.match(trustDecision(TRUST_SCREEN, { pending: foreign, root: REPO }).error, /waiting for Noam to review 1 unknown hook/);
 
@@ -303,6 +304,21 @@ test('failure 6: agents said "done" and it was relayed unchecked; now each item 
   assert.match(stopProblem({ source: 'worker-conv', briefed: handed, lastMessage: 'Done: R-1 is ready, R-2 partial.' }, { dir }), /without item ids/);
   assert.doesNotMatch(briefBlock(briefItems(['R-1'], { dir })), /must contain a table|row per item/);
   assert.match(briefBlock(briefItems(['R-1'], { dir })), /1-3 plain sentences/);
+});
+
+test('answer-only briefs preserve requested work without inventing a software delivery', () => {
+  const dir = tmp();
+  captureMessage({ text: 'Which meals should my weekly plan cover?', project: 'health', source: 'bot:aaaaaaaaaaaa', msgId: 'meal-question' }, { dir });
+  const brief = briefBlock(briefItems(['R-1'], { dir }));
+  assert.match(brief, /answer-only requests/i);
+  assert.match(brief, /software changes.*live result/i);
+  assert.doesNotMatch(brief, /Ship the change first|Do not make or commit separate proof files/);
+  assert.deepEqual(briefedIds([brief]), ['R-1']);
+  assert.match(brief, /termfleet-asks ready\|done/);
+  assert.match(brief, /termfleet-asks answered <id>/);
+  const result = cli(['answered', 'R-1', 'The weekly plan covers breakfast, lunch, dinner and snacks.'], { TERMFLEET_REQ_DIR: dir });
+  assert.equal(result.ok, true);
+  assert.equal(loadLedger({ dir }).items.get('R-1').status, 'answered');
 });
 
 test('a finished item without evidence in the ledger still blocks a "done" reply', () => {

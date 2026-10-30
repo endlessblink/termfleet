@@ -24,6 +24,7 @@ mod platform_tty;
 mod pty;
 mod provider_launch_policy;
 mod search;
+mod scoped_provider_receipt;
 mod session_events;
 mod session_native;
 mod user_config;
@@ -103,6 +104,8 @@ pub fn run() {
             commands::terminal_geometry_log,
             commands::daemon_ensure_running,
             commands::daemon_ensure_session,
+            commands::daemon_prepare_helper_creation,
+            commands::daemon_spawn_prepared_helper,
             commands::handoff_lifecycle_quarantine,
             commands::handoff_unsent_recover,
             commands::handoff_framed_input,

@@ -1091,6 +1091,33 @@ pub fn daemon_ensure_running() -> DaemonStatus {
 }
 
 #[tauri::command]
+pub fn daemon_prepare_helper_creation(request: crate::pty::PrepareHelperCreationRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
+    match send_daemon_request(DaemonRequest::PrepareHelperCreation(request))? {
+        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
+        DaemonResponse::Error {message} => Err(message),
+        response => Err(format!("Unexpected daemon response: {response:?}")),
+    }
+}
+
+#[tauri::command]
+pub fn daemon_read_helper_creation(request: crate::pty::SpawnPreparedHelperRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
+    match send_daemon_request(DaemonRequest::ReadHelperCreation(request))? {
+        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
+        DaemonResponse::Error {message} => Err(message),
+        response => Err(format!("Unexpected daemon response: {response:?}")),
+    }
+}
+
+#[tauri::command]
+pub fn daemon_spawn_prepared_helper(request: crate::pty::SpawnPreparedHelperRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
+    match send_daemon_request(DaemonRequest::SpawnPreparedHelper(request))? {
+        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
+        DaemonResponse::Error {message} => Err(message),
+        response => Err(format!("Unexpected daemon response: {response:?}")),
+    }
+}
+
+#[tauri::command]
 pub fn daemon_ensure_session(
     id: Option<String>,
     cwd: Option<String>,

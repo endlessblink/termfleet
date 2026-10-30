@@ -67,13 +67,14 @@ test('dismissal remains distinct from answer and withdrawal; all closed states r
   assert.deepEqual(project([q(), q('q2')]).map(c => c.status), ['withdrawn', 'pending']);
 });
 
-test('cancelled/unrelated answers remain pending; legacy exact answer stays authoritative', () => {
+test('cancelled/unrelated answers remain pending; adjacent option does not invent an explicit answer', () => {
   const messages = [q(), { id: 'a1', role: 'operator', answerTo: 'q1', text: 'Yes', deleted: { cancelled: true } }, { id: 'u1', role: 'operator', text: 'Thanks' }];
   assert.equal(project(messages)[0].status, 'pending');
   assert.equal(validate(messages, 'q1', 'No').ok, true);
   const legacy = [q(), { id: 'a1', role: 'operator', text: 'No' }];
-  assert.equal(project(legacy)[0].answer.id, 'a1');
-  assert.equal(validate(legacy, 'q1', 'Yes').code, 'question-closed');
+  assert.equal(project(legacy)[0].status, 'pending');
+  assert.equal(project(legacy)[0].answer, undefined);
+  assert.equal(validate(legacy, 'q1', 'Yes').ok, true);
 });
 
 test('invalid input, unknown question and missing required preview fail without writes', () => {
@@ -83,6 +84,43 @@ test('invalid input, unknown question and missing required preview fail without 
   assert.equal(validate(messages, 'missing', 'Yes').code, 'unknown-question');
   assert.equal(validate([q('design', 'Which design do you prefer?')], 'design', 'Yes').code, 'preview-required');
   assert.deepEqual(messages, [q()]);
+});
+
+test('the exact weekly meal preference accepts its existing choice without a preview',()=>{
+ const messages=[{id:'meal-3',role:'bot',text:'',question:{text:'Question 3: Which meals should the weekly plan cover?',options:['Breakfast, lunch, dinner, and snacks','Breakfast, lunch, and dinner','Lunch and dinner','Let me choose meals each time'],recommended:0}}];
+ const before=JSON.stringify(messages);
+ const answer=validate(messages,'meal-3',{kind:'choice',optionId:'meal-3:0'});
+ assert.equal(answer.ok,true);
+ assert.equal(answer.text,'Breakfast, lunch, dinner, and snacks');
+ assert.equal(answer.answerTo,'meal-3');
+ assert.equal(JSON.stringify(messages),before);
+});
+
+test('cover artwork and other actual visual comparisons still require their previews',()=>{
+ for(const text of ['Which cover do you prefer?','Which of these covers do you prefer?','Which book cover should I use?','Which design should I keep?','Which design file should I use?','Which version should I deploy?'])
+  assert.equal(validate([q('visual',text)],'visual','Yes').code,'preview-required',text);
+ const labelled=q('cover','Which one?');labelled.question.options=['Cover A','Cover B'];
+ assert.equal(validate([labelled],'cover','Cover A').code,'preview-required');
+ assert.equal(validate([q('insurance','Which insurance cover should I choose?')],'insurance','Yes').ok,true);
+});
+
+test('unrelated owner activity and a subsequent bot reply cannot retire an unanswered approval after restart', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-unanswered-approval-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const options = { dir, checks: { home: dir, socket: '/nonexistent-fixture' }, notify: () => {} };
+  const bots = new Bots(options);
+  const { bot } = bots.create({ name: 'Unanswered approval fixture', cwd: os.tmpdir() });
+  bots.append(bot.id, q('approval', 'May I spend money publishing this artifact?'));
+  bots.append(bot.id, { id: 'unrelated-owner', role: 'operator', text: 'Please inspect the terminal labels.' });
+  bots.append(bot.id, { id: 'unrelated-reply', role: 'bot', text: 'I am checking the terminal labels.' });
+  bots.append(bot.id, q('resolved', 'Should the fixture export use English?'));
+  bots.append(bot.id, { id: 'exact-answer', role: 'operator', answerTo: 'resolved', text: 'Yes' });
+  const restarted = new Bots(options);
+  assert.deepEqual(project(restarted.messages(bot.id)).map(card => [card.id, card.status]), [
+    ['approval', 'pending'], ['resolved', 'answered'],
+  ]);
+  assert.deepEqual(restarted.summary(bot.id).pendingQuestions.map(card => card.id), ['approval']);
+  assert.equal(validate(restarted.messages(bot.id), 'approval', 'No').ok, true);
 });
 
 test('previews and labels remain unchanged and answers never infer approval', () => {
@@ -157,11 +195,10 @@ test('fresh process reconciles legacy history without migration or rewriting any
   assert.equal(child.status, 0, child.stderr);
   const result = JSON.parse(child.stdout);
   assert.deepEqual(result.cards.map(card => [card.id, card.status]), [
-    ['legacy', 'answered'], ['dismissed', 'dismissed'], ['withdrawn', 'withdrawn'], ['pending', 'pending'],
+    ['legacy', 'pending'], ['dismissed', 'dismissed'], ['withdrawn', 'withdrawn'], ['pending', 'pending'],
   ]);
-  assert.equal(result.cards[0].answer.id, 'legacy-answer');
-  assert.equal(result.cards[0].answer.text, 'No');
-  assert.deepEqual(result.errors, ['question-closed', 'question-closed', 'question-closed', 'unknown-question']);
+  assert.equal(result.cards[0].answer, undefined);
+  assert.deepEqual(result.errors, [null, 'question-closed', 'question-closed', 'unknown-question']);
   assert.equal(result.own.answerTo, 'pending');
   assert.equal(result.own.text, 'בשעה תשע');
   assert.equal(result.choice.questionAnswer.optionId, 'pending:1');
@@ -208,4 +245,16 @@ test('typed choice metadata and saved-send replay survive a fresh process with z
   assert.equal(result.calls, 0);
   assert.equal(result.queued, 0);
   assert.deepEqual(fs.readFileSync(file), original, 'all fresh-process retries preserve the original log exactly');
+});
+
+test('same original pending card validates after incidental legacy option and rejects ambiguous identity',()=>{
+ const original=q('d6e077a83ec9','Should paper-bot create a GPT Image 2 picture, with no text or logos, for every approved story that arrives without one? They\'d be posted publicly.');
+ original.question.options=['Yes, add pictures','No, keep text only'];
+ const rows=[original,{id:'incidental',role:'operator',text:'Yes, add pictures'}];
+ assert.equal(project(rows)[0].status,'pending');
+ assert.equal(project(rows)[0].answer,undefined);
+ const result=validate(rows,original.id,{kind:'choice',optionId:original.id+':0'});
+ assert.equal(result.ok,true);assert.equal(result.answerTo,original.id);assert.equal(result.text,'Yes, add pictures');
+ const duplicate=validate([...rows,{...original}],original.id,{kind:'choice',optionId:original.id+':0'});
+ assert.notEqual(duplicate.ok,true,'ambiguous originals cannot authorize an answer');
 });

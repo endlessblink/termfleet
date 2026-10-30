@@ -1,0 +1,155 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { helperEventId } from '../bridge/helper-completions.mjs';
+import { readOwnerFollowCompletion, validOwnerFollowAssignment, validOwnerFollowProof } from '../bridge/owner-follow-completion.mjs';
+const sha=text=>crypto.createHash('sha256').update(text).digest('hex');
+const row=(type,payload)=>JSON.stringify({type,payload,timestamp:'2026-10-30T17:00:00.000Z'})+'\n';
+const event=(type,turn_id)=>row('event_msg',{type,turn_id,last_agent_message:'untrusted result'});
+function fixture(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tf-owner-follow-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'session.jsonl'),sessionId='target-session',framed='[Message from exact parent.] task\n[delivery D-aabbccdd]';
+ fs.writeFileSync(file,row('session_meta',{id:sessionId})+event('task_started','old'));
+ const stat=fs.statSync(file),assignment={version:1,kind:'owner-follow-delivery-v1',id:crypto.randomUUID(),accepted:true,botId:'aaaaaaaaaaaa',claimId:crypto.randomUUID(),ownerMessageId:'owner',generationId:crypto.randomUUID(),issuingTurnId:crypto.randomUUID(),requestIds:['R-1'],paneId:'pane',provider:'codex',sessionId,deliveryId:'D-aabbccdd',framedSha256:sha(framed),checkpoint:{source:`${stat.dev}:${stat.ino}`,cursor:stat.size,activeTurn:'old',activeStartedAt:'2026-10-30T16:59:00.000Z'}};
+ const helper={paneId:'pane',provider:'codex',sessionId,at:1,followed:true,followAssignment:assignment,parentCaller:{generationId:assignment.generationId,issuingTurnId:assignment.issuingTurnId,taskClaimId:assignment.claimId}};
+ const pane={id:'pane',provider:'codex',sessionId,alive:true};
+ const append=(text=framed)=>fs.appendFileSync(file,event('task_complete','old')+event('task_started','new')+row('event_msg',{type:'user_message',message:text})+event('task_complete','new'));
+ return {file,assignment,helper,pane,framed,append,read:()=>readOwnerFollowCompletion(helper,pane,{file})};
+}
+test('exact follow binds its own input turn, never prior active completion; restart is deterministic',t=>{
+ const f=fixture(t);assert.equal(validOwnerFollowAssignment(f.helper,f.pane),true);
+ fs.appendFileSync(f.file,event('task_complete','old'));assert.equal(f.read().completion,undefined);
+ fs.appendFileSync(f.file,event('task_started','new')+row('event_msg',{type:'user_message',message:f.framed})+event('task_complete','new'));
+ const result=f.read();assert.equal(result.completion.turnId,'new');assert.equal(result.proof.assignmentId,f.assignment.id);assert.equal(result.proof.inputSha256,f.assignment.framedSha256);assert.deepEqual(f.read(),result);
+});
+for(const mode of ['token-only','quoted-frame','wrong-session','replacement-source','duplicate-input','unbound-input','partial-tail','foreign-parent','duplicate-turn','orphan-after-completion','unaccepted','missing-accepted'])test(`exact follow refuses ${mode}`,t=>{
+ const f=fixture(t);
+ if(mode==='token-only')f.append('[delivery D-aabbccdd] other task');
+ else if(mode==='quoted-frame')f.append('quoted '+f.framed);
+ else if(mode==='wrong-session'){f.pane.sessionId='other';f.append();}
+ else if(mode==='replacement-source'){fs.renameSync(f.file,f.file+'.old');fs.copyFileSync(f.file+'.old',f.file);f.append();}
+ else if(mode==='duplicate-input'){f.append();fs.appendFileSync(f.file,event('task_started','second')+row('event_msg',{type:'user_message',message:f.framed})+event('task_complete','second'));}
+ else if(mode==='unbound-input')fs.appendFileSync(f.file,event('task_complete','old')+row('event_msg',{type:'user_message',message:f.framed})+event('task_started','new')+event('task_complete','new'));
+ else if(mode==='partial-tail'){f.append();fs.appendFileSync(f.file,'{"partial":');}
+ else if(mode==='foreign-parent'){f.helper.parentCaller.issuingTurnId=crypto.randomUUID();f.append();}
+ else if(mode==='orphan-after-completion'){f.append();fs.appendFileSync(f.file,row('event_msg',{type:'user_message',message:'new unseen instruction'}));}
+ else if(mode==='missing-accepted'){delete f.assignment.accepted;f.append();}
+ else if(mode==='unaccepted'){f.assignment.accepted=false;f.append();}
+ else {f.append();fs.appendFileSync(f.file,event('task_started','new')+event('task_complete','new'));}
+ assert.equal(f.read().completion,undefined);
+});
+
+test('command receipt plus real structured input produces exactly the prospective follow event across observer restart',async t=>{
+ const {createHelperCompletionObserver}=await import('../bridge/helper-completion-observer.mjs');
+ const f=fixture(t);fs.appendFileSync(f.file,event('task_complete','old')+event('task_started','new')+row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:f.framed}]})+event('task_complete','new'));
+ const a=f.assignment,original={paneId:f.pane.id,provider:'codex',sessionId:f.pane.sessionId,at:1,parentCaller:{generationId:a.generationId,issuingTurnId:'old-parent'}};
+ const state={id:a.botId,generationId:a.generationId,ownerTaskReturn:{claimId:a.claimId,messageId:a.ownerMessageId,generationId:a.generationId,requestIds:a.requestIds,taskAssignmentVersion:1,state:'produced-unverified',helperReturn:{issuingTurnId:a.issuingTurnId,state:'granted'}},helperEvents:{},helperEnrollments:{}};
+ let accepted=0,saved=0;
+ const bots={list:()=>[{id:a.botId}],read:()=>state,writeHelperState:()=>{},saveHelperEnrollment:(_id,key,value)=>{saved++;state.helperEnrollments[key]=value;},acceptHelperEvent:(_id,input)=>{accepted++;assert.equal(input.identity.incarnation,a.id);state.helperEvents[helperEventId(input.identity)]=input;state.helperEnrollments[input.enrollmentKey]=input.enrollment;return {ok:true};}};
+ const observe=()=>createHelperCompletionObserver({automatic:{draining:false,observe:fn=>fn()},bots,currentPanes:async()=>({daemon:true,panes:[f.pane]}),readHelpers:()=>[original,f.helper],readLifecycle:()=>{throw Error('Original identity must not be relaxed');},readFollowCompletion:(helper,pane)=>readOwnerFollowCompletion(helper,pane,{file:f.file})})();
+ await observe();assert.equal(Object.keys(state.helperEvents).length,1);
+ assert.equal(Object.values(state.helperEvents)[0].identity.turnId,'new');
+ const first=structuredClone(state);await observe();assert.deepEqual(state,first);assert.equal(accepted,1,'restart does not republish an exact observed receipt');
+ fs.appendFileSync(f.file,row('event_msg',{type:'user_message',message:'new unbound input'}));
+ await observe();const enrollment=Object.values(state.helperEnrollments)[0];assert.deepEqual(enrollment.followProof,Object.values(first.helperEnrollments)[0].followProof,'uncertainty preserves accepted evidence');assert.ok(enrollment.unresolved);assert.equal(accepted,1);
+ const savedOnce=saved;await observe();assert.equal(saved,savedOnce,'unchanged uncertainty does not rewrite on every poll');
+});
+
+test('team prepares a distinct exact follow checkpoint from a fresh executing owner claim only',async t=>{
+ const {prepareOwnerFollowAssignment}=await import('../../scripts/termfleet-team.mjs');
+ const f=fixture(t),a=f.assignment;
+ const caller={botId:a.botId,generationId:a.generationId,provider:'codex',sessionId:'parent-session',issuingTurnId:a.issuingTurnId,workflowScope:{kind:'owner-request-v1',claimId:a.claimId,originMessageId:a.ownerMessageId,requestIds:a.requestIds}};
+ const bot={id:a.botId,generationId:a.generationId,provider:'codex',active:'codex',fallback:null,sessions:{codex:'parent-session'},inflight:{issuingTurnId:a.issuingTurnId,workflowScope:caller.workflowScope},ownerTaskReturn:{taskAssignmentVersion:1,state:'executing',claimId:a.claimId,messageId:a.ownerMessageId,generationId:a.generationId,requestIds:a.requestIds,helperReturn:{state:'granted',originMessageId:a.ownerMessageId,generationId:a.generationId,expiresAt:Date.now()+60000,provider:'codex',sessionId:'parent-session',providerSnapshot:{configuredProvider:'codex',activeProvider:'codex',fallback:null},issuingTurnId:a.issuingTurnId}}};
+ const input={caller,bot,pane:f.pane,requestIds:a.requestIds,framed:f.framed,checkpoint:a.checkpoint};
+ const first=prepareOwnerFollowAssignment(input),second=prepareOwnerFollowAssignment(input);
+ assert.notEqual(first.id,second.id);assert.equal(first.framedSha256,a.framedSha256);assert.deepEqual(first.checkpoint,a.checkpoint);assert.equal(first.accepted,true);
+ for(const changed of [{bot:{...bot,active:'claude'}},{caller:{...caller,sessionId:'changed'}},{bot:{...bot,paused:true}},{requestIds:['R-2']},{checkpoint:{...a.checkpoint,initializing:true}},{checkpoint:{kind:'registered-time',registeredAt:1}},{framed:'[delivery D-aabbccdd] [delivery D-aabbccdd]'},{bot:{...bot,ownerTaskReturn:{...bot.ownerTaskReturn,state:'produced-unverified'}}}])assert.throws(()=>prepareOwnerFollowAssignment({...input,...changed}));
+ assert.equal(prepareOwnerFollowAssignment({...input,pane:{...f.pane,provider:'claude'}}),null,'other providers preserve their existing send and observation path');
+ assert.equal(prepareOwnerFollowAssignment({...input,caller:{}}),null,'plain observation never creates owner return scope');
+});
+
+test('follow checkpoint reaches fixed boundary across lifecycle pages and large valid compactions',async t=>{
+ const module=await import('../bridge/owner-follow-completion.mjs');assert.equal(typeof module.captureOwnerFollowCheckpoint,'function');
+ const f=fixture(t);fs.writeFileSync(f.file,row('session_meta',{id:f.pane.sessionId})+Array.from({length:7},(_,i)=>event('task_started',`t${i}`)+event('task_complete',`t${i}`)).join('')+row('compacted',{text:'x'.repeat(2_900_000)}).repeat(4)+event('task_started','active'));
+ const expected=fs.statSync(f.file).size,result=module.captureOwnerFollowCheckpoint(f.pane,{file:f.file});
+ assert.equal(result.cursor,expected);assert.equal(result.activeTurn,'active');assert.equal(result.unresolved,undefined);
+});
+test('checkpoint retains initial boundary on append and refuses replacement between pages',async t=>{
+ const {captureOwnerFollowCheckpoint}=await import('../bridge/owner-follow-completion.mjs');
+ const {completionLifecycle}=await import('../bridge/adapters/codex.mjs');const f=fixture(t);
+ const original=row('session_meta',{id:f.pane.sessionId})+Array.from({length:7},(_,i)=>event('task_started',`t${i}`)+event('task_complete',`t${i}`)).join('');
+ for(const mode of ['append','replace']){
+  fs.writeFileSync(f.file,original);let calls=0;
+  const result=captureOwnerFollowCheckpoint(f.pane,{file:f.file,readLifecycle:(...args)=>{const found=completionLifecycle(...args);if(calls++===0){if(mode==='append')fs.appendFileSync(f.file,event('task_started','later'));else{fs.renameSync(f.file,f.file+'.old');fs.writeFileSync(f.file,original);}}return found;}});
+  if(mode==='append'){assert.equal(result.cursor,Buffer.byteLength(original));assert.equal(result.activeTurn,null);}else assert.ok(result.unresolved);
+ }
+});
+for(const mode of ['truncated-between-pages','partial-boundary','source-budget','page-budget'])test(`follow checkpoint refuses ${mode}`,async t=>{
+ const {captureOwnerFollowCheckpoint}=await import('../bridge/owner-follow-completion.mjs');
+ const {completionLifecycle}=await import('../bridge/adapters/codex.mjs');const f=fixture(t);
+ const count=mode==='page-budget'?1025:7;
+ fs.writeFileSync(f.file,row('session_meta',{id:f.pane.sessionId})+Array.from({length:count},(_,i)=>event('task_started',`t${i}`)+event('task_complete',`t${i}`)).join(''));
+ if(mode==='partial-boundary')fs.appendFileSync(f.file,'{"partial":');
+ if(mode==='source-budget'){const fd=fs.openSync(f.file,'r+');fs.ftruncateSync(fd,65*1024*1024);fs.closeSync(fd);}
+ let calls=0;const result=captureOwnerFollowCheckpoint(f.pane,{file:f.file,readLifecycle:(...args)=>{const value=completionLifecycle(...args);if(mode==='truncated-between-pages' && calls++===0)fs.truncateSync(f.file,10);return value;}});
+ assert.ok(result.unresolved);assert.equal(result.cursor,undefined);
+});
+
+const realInput=text=>row('response_item',{type:'message',role:'user',content:[{type:'input_text',text}]});
+for(const current of [false,true])test(`real provider input binds exact ${current?'checkpoint active':'new'} turn after earlier unrelated inputs`,t=>{
+ const f=fixture(t),turn=current?'old':'new';
+ fs.appendFileSync(f.file,(current?'':event('task_complete','old')+event('task_started',turn))+realInput('earlier unrelated instruction')+realInput(f.framed)+event('task_complete',turn));
+ const found=f.read();assert.equal(found.completion?.turnId,turn);assert.equal(found.proof.inputSha256,sha(f.framed));
+ const identity={kind:'completion',botId:f.assignment.botId,paneId:f.pane.id,provider:'codex',sessionId:f.pane.sessionId,incarnation:f.assignment.id,turnId:turn};
+ assert.equal(validOwnerFollowProof(f.helper,found.proof,identity),true);assert.deepEqual(f.read(),found);
+ if(current){assert.equal(validOwnerFollowProof(f.helper,{...found.proof,startedAt:'2026-10-30T16:58:00.000Z'},identity),false);}
+});
+for(const mode of ['trimmed','multipart','wrong-role','later-unrelated','later-duplicate','later-unsupported','missing-start-time','wrong-completion','precheckpoint-only'])test(`real provider input refuses ${mode}`,t=>{
+ const f=fixture(t);let body=realInput(f.framed);
+ if(mode==='trimmed')body=realInput(' '+f.framed+' ');
+ if(mode==='multipart')body=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:f.framed},{type:'input_text',text:''}]});
+ if(mode==='wrong-role')body=row('response_item',{type:'message',role:'assistant',content:[{type:'input_text',text:f.framed}]});
+ if(mode==='later-unrelated')body+=realInput('later instruction');
+ if(mode==='later-duplicate')body+=realInput(f.framed);
+ if(mode==='later-unsupported')body+=row('response_item',{type:'message',role:'user',content:[{type:'input_image',image_url:'not-read'}]});
+ if(mode==='missing-start-time')f.assignment.checkpoint.activeStartedAt=null;
+ if(mode==='precheckpoint-only'){fs.appendFileSync(f.file,body);f.assignment.checkpoint.cursor=fs.statSync(f.file).size;body='';}
+ fs.appendFileSync(f.file,body+event('task_complete',mode==='wrong-completion'?'other':'old'));
+ assert.equal(f.read().completion,undefined);
+});
+
+test('synthetic compatibility input can bind an exact checkpoint active turn with a known start',t=>{
+ const f=fixture(t);fs.appendFileSync(f.file,row('event_msg',{type:'user_message',message:f.framed})+event('task_complete','old'));
+ assert.equal(f.read().completion?.turnId,'old');
+});
+
+for(const mode of ['unbound-exact','late-after-completion','late-next-turn','invalid-checkpoint-start'])test(`real input lifecycle refuses ${mode}`,t=>{
+ const f=fixture(t);
+ if(mode==='unbound-exact')fs.appendFileSync(f.file,event('task_complete','old')+realInput(f.framed)+event('task_started','next')+event('task_complete','next'));
+ else {
+  if(mode==='invalid-checkpoint-start')f.assignment.checkpoint.activeStartedAt='invalid';
+  fs.appendFileSync(f.file,realInput(f.framed)+event('task_complete','old'));
+  if(mode==='late-after-completion')fs.appendFileSync(f.file,realInput('later instruction'));
+  if(mode==='late-next-turn')fs.appendFileSync(f.file,event('task_started','next')+realInput('later instruction')+event('task_complete','next'));
+ }
+ assert.equal(f.read().completion,undefined);
+});
+
+for(const replacement of ['regular','symlink'])test(`follow reader refuses ${replacement} path replacement during an open read`,t=>{
+ const f=fixture(t);f.append();const originalRead=fs.readSync;let replaced=false,result;
+ try{
+  fs.readSync=function(fd,buffer,offset,length,position){
+   const read=originalRead.call(this,fd,buffer,offset,length,position);
+   if(!replaced && position===f.assignment.checkpoint.cursor && length>1){
+    replaced=true;const detached=f.file+'.detached';fs.renameSync(f.file,detached);
+    if(replacement==='regular')fs.copyFileSync(detached,f.file);else fs.symlinkSync(detached,f.file);
+   }
+   return read;
+  };
+  result=f.read();
+ }finally{fs.readSync=originalRead;}
+ assert.equal(replaced,true);assert.equal(result.completion,undefined);assert.ok(result.unresolved);
+});

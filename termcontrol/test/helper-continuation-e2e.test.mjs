@@ -1,3 +1,4 @@
+import { fixtureCompletionObservation } from './fixtures/completion-admission.mjs';
 // Headless component flow only: real lifecycle parser/outbox/ledger, fake model.
 // This is not installed-app or real-provider acceptance evidence.
 import test from 'node:test';
@@ -26,7 +27,7 @@ async function fixture(t) {
   let permitted = true;
   const pane = { id: 'synthetic-helper', provider: 'codex', sessionId: 'synthetic-session', turn: 'working', alive: true, cwd: dir };
   const file = path.join(dir, 'synthetic-lifecycle.jsonl');
-  const options = { dir, bins: {}, fill: () => null, continuationObservation: id => {
+  const options = { completionObservation: fixtureCompletionObservation, dir, bins: {}, fill: () => null, continuationObservation: id => {
     const observed = completionLifecycle(pane, null, file);
     if (observed.unresolved) return null;
     return { identity: { botId: id, paneId: pane.id, incarnation: '1', provider: pane.provider,
@@ -36,6 +37,7 @@ async function fixture(t) {
   const bots = new Bots(options);
   isolate(bots);
   const { bot } = bots.create({ name: 'Synthetic component', cwd: dir });
+  bots.append(bot.id,{id:'synthetic-owner-input',role:'operator',text:'Repair the synthetic issue and verify its result.'});
   fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: pane.id, at: 1, task: 'Synthetic unfinished work' }]));
   captureMessage({ source: `bot:${bot.id}`, project: 'synthetic', msgId: 'synthetic-owner-input', at: 1, text: 'Repair the synthetic issue and verify its result.' }, { dir: bots.reqDir() });
   const append = (...events) => record(events, { dir: bots.reqDir() });

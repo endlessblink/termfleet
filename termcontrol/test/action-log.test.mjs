@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { classifyTool, classifyCommand, botApproval, paneApproval, standingRule, approvalText, foldFiles, paneLogFile, appendAction, readActions } from '../bridge/action-log.mjs';
 import { Bots, runBrain, brainToolUses, brainToolResults } from '../bridge/bots.mjs';
 import { recordOwnerWords } from '../bridge/owner-words.mjs';
+import { createEventLog } from '../bridge/events-db.mjs';
 import { handle } from '../../scripts/termfleet-action-log-hook.mjs';
 
 const repo = path.resolve('.');
@@ -142,6 +143,56 @@ test('brain output lines give every tool call and whether it succeeded, Claude a
   assert.deepEqual(brainToolResults('codex', JSON.stringify({ type: 'item.completed', item: { id: 'item_4', type: 'command_execution', exit_code: 1, status: 'failed' } })), [{ id: 'item_4', ok: false }]);
   assert.deepEqual(brainToolResults('codex', JSON.stringify({ type: 'item.completed', item: { id: 'item_3', type: 'mcp_tool_call', status: 'completed' } })), [{ id: 'item_3', ok: true }]);
   assert.deepEqual(brainToolUses('claude', 'nope'), []);
+});
+
+test('explicit Codex declined status stays distinct from ordinary failed tool results', () => {
+  const result = item => brainToolResults('codex', JSON.stringify({ type: 'item.completed', item }));
+  assert.deepEqual(result({ id: 'declined', type: 'command_execution', status: 'declined', exit_code: null }),
+    [{ id: 'declined', ok: false, denied: true }]);
+  assert.deepEqual(result({ id: 'failed', type: 'command_execution', status: 'failed', exit_code: 1, aggregated_output: 'permission denied' }),
+    [{ id: 'failed', ok: false }]);
+});
+
+test('declined outcomes survive normal parent execution and durable reopen without implying an action occurred', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-declined-evidence-'));
+  const file = path.join(dir, 'events.db');
+  let store = createEventLog({ file });
+  const lines = [
+    { type: 'thread.started', thread_id: 'declined-session' },
+    { type: 'item.started', item: { id: 'declined-started', type: 'command_execution', command: 'PRIVATE_COMMAND_NEVER_EXECUTED' } },
+    { type: 'item.completed', item: { id: 'declined-started', type: 'command_execution', status: 'declined', exit_code: null } },
+    { type: 'item.completed', item: { id: 'declined-without-start', type: 'command_execution', status: 'declined', exit_code: null, command: 'PRIVATE_OTHER_COMMAND' } },
+    { type: 'item.started', item: { id: 'failed', type: 'command_execution', command: 'pwd' } },
+    { type: 'item.completed', item: { id: 'failed', type: 'command_execution', status: 'failed', exit_code: 1, aggregated_output: 'permission denied' } },
+    { type: 'item.started', item: { id: 'succeeded', type: 'command_execution', command: 'pwd' } },
+    { type: 'item.completed', item: { id: 'succeeded', type: 'command_execution', status: 'completed', exit_code: 0 } },
+    { type: 'item.completed', item: { type: 'agent_message', text: 'The refused operation remains refused.' } },
+    { type: 'turn.completed' },
+  ];
+  const bin = path.join(dir, 'fake-codex.mjs');
+  fs.writeFileSync(bin, `#!${process.execPath}\n${lines.map(line => `console.log(${JSON.stringify(JSON.stringify(line))});`).join('\n')}\n`, { mode: 0o755 });
+  try {
+    const bots = new Bots({ dir: path.join(dir, 'bots'), bins: { codex: bin }, fill: () => null,
+      run: (bot, text, options) => runBrain(bot, text, { ...options, onUsage: () => {}, env: { TERMFLEET_GENTLE_BRAINS: '0' } }),
+      actionEvidence: { recordActionEvidence: event => store.recordActionEvidence(event), queryActionEvidence: filters => store.queryActionEvidence(filters) } });
+    const { bot } = bots.create({ name: 'Declined fixture', cwd: dir, provider: 'codex' });
+    bots.running.set(bot.id, {});
+    bots.handed.set('fixture', { bot: bot.id, brain: 'fixture task', items: ['R-1'] });
+    const result = await bots.turn(bot.id, 'fixture task');
+    assert.ok(!result.error, result.error);
+    store.close(); store = createEventLog({ file });
+    const rows = store.queryActionEvidence({ bot_id: bot.id, request_id: 'R-1', limit: 100 });
+    const denied = rows.filter(row => row.result_code === 'tool_permission_declined');
+    assert.deepEqual(denied.map(row => row.action_id).sort(), ['declined-started', 'declined-without-start']);
+    assert.ok(denied.every(row => row.state === 'failed' && row.session_id === 'declined-session'
+      && /^[0-9a-f-]{36}$/.test(row.turn_id) && row.tool === 'command_execution'));
+    assert.equal(rows.find(row => row.action_id === 'failed' && row.state === 'failed')?.result_code, 'tool_failed');
+    assert.equal(rows.find(row => row.action_id === 'succeeded' && row.state === 'succeeded')?.result_code, 'tool_returned_success');
+    assert.ok(rows.some(row => row.kind === 'turn' && row.state === 'succeeded'));
+    assert.equal(store.queryActionEvidence({ bot_id: 'foreign', request_id: 'R-1' }).length, 0);
+    assert.equal(readActions(path.join(dir, 'bots', bot.id, 'actions.jsonl')).length, 0);
+    assert.doesNotMatch(JSON.stringify(rows), /PRIVATE_|permission denied/);
+  } finally { store.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('a bot action is recorded only once its tool call succeeded; denied or failed calls never happened', async () => {

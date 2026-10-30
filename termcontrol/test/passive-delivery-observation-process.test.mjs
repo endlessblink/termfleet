@@ -54,7 +54,10 @@ for(const name of ['readFile','readdir','open']){const original=fs.promises[name
 const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function(...args){const target=Array.isArray(args[0])?args[0][0]:args[0];if(target!==${JSON.stringify(socket)} && target?.path!==${JSON.stringify(socket)})return deny('unexpected socket')();return connect.apply(this,args);};
 syncBuiltinESMExports();\n`);
   const env = { ...process.env, HOME: home, XDG_DATA_HOME: data, XDG_CONFIG_HOME: path.join(root, 'xdg-config'), XDG_CACHE_HOME: path.join(root, 'cache'), XDG_RUNTIME_DIR: path.join(root, 'runtime'),
-    TC_CONFIG_DIR: cfg, TC_PORT: String(port), TC_HOST: '127.0.0.1', TERMFLEET_DAEMON_SOCKET: socket, TERMFLEET_REQ_DIR: path.dirname(ledger) };
+    TC_CONFIG_DIR: cfg, TC_PORT: String(port), TC_HOST: '127.0.0.1', TERMFLEET_DAEMON_SOCKET: socket, TERMFLEET_REQ_DIR: path.dirname(ledger),
+    // Even an explicitly enabled advisory lane cannot bypass the pause or
+    // turn a passive delivery receipt into a provider invocation.
+    TC_ENABLE_CONTINUATION_REVIEW: '1', TC_ENABLE_FILE_CONTINUATION: '1' };
   delete env.TC_STARTUP_MAINTENANCE;
   const serverEntry = process.env.TC_TEST_SERVER_ENTRY || path.resolve('termcontrol/bridge/start.mjs');
   const child = spawn(process.execPath, ['--import', guard, serverEntry], { env, stdio: ['ignore', 'pipe', 'pipe'] });

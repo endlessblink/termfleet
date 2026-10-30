@@ -70,6 +70,7 @@ test('real isolated question panel reconciles answers and resolves one old card 
     { id: 'legacy-answer', at: now + 1, role: 'operator', text: 'Yes' },
     q('ambiguous', 'Should this historical choice remain available?', now + 2),
     { id: 'unrelated', at: now + 3, role: 'operator', text: 'Please inspect another issue.' },
+    { id: 'unrelated-reply', at: now + 3.5, role: 'bot', text: 'I am inspecting the other issue.' },
     q('current', 'Choose the new independent scope', now + 4),
     { id: 'terminal-fixture', at: now + 5, role: 'terminal-ask', settled: true, text: 'A terminal approval is separate', pane: 'not-live', askId: 'ask-fixture', options: [] },
   ];

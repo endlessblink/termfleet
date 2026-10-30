@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { issueBotCaller, BOT_CALLER_TOKEN_ENV } from '../../scripts/lib/bot-caller.mjs';
 
 import { Bots } from '../bridge/bots.mjs';
 import { checkBotEvents, helperState } from '../bridge/bot-events.mjs';
@@ -64,7 +66,7 @@ test('unfollow --all ends only follows; a named agent ends whatever it was', () 
   assert.equal(endFollows(list, { paneId: 'b', at: 7 }).list[1].ended, 7);
 });
 
-test('termfleet-team unfollow stops the wake-ups from inside a bot', () => {
+test('termfleet-team unfollow stops the wake-ups from inside a bot', t => {
   const config = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-unfollow-'));
   const id = 'abcdefabcdef';
   const folder = path.join(config, 'bots', id);
@@ -74,7 +76,42 @@ test('termfleet-team unfollow stops the wake-ups from inside a bot', () => {
     { paneId: 'terminal-rough', task: 'rough-cut', followed: true, at: 1 },
     { paneId: 'terminal-mine', task: 'my helper', at: 1 },
   ]));
-  const cli = (...args) => spawnSync(process.execPath, [path.join(here, '../../scripts/termfleet-team.mjs'), 'unfollow', ...args], { env: { ...process.env, TC_CONFIG_DIR: config, TERMFLEET_BOT_ID: id }, encoding: 'utf8' });
+  const generationId = randomUUID(), issuingTurnId = randomUUID(), sessionId = 'private-follow-session';
+  const coordinationScope = { ownerMessageId: 'private-owner', coordinationTurnId: randomUUID(), requestIds: ['R-1'] };
+  const bot = { id, name: 'Private follow fixture', provider: 'codex', active: 'codex', generationId,
+    sessions: { codex: sessionId }, inflight: { coordination: true, issuingTurnId, coordinationScope } };
+  const botFile = path.join(folder, 'bot.json');
+  fs.writeFileSync(botFile, JSON.stringify(bot));
+  fs.writeFileSync(path.join(folder, 'chat.jsonl'), JSON.stringify({ id: coordinationScope.ownerMessageId, role: 'operator', text: 'Stop the existing follows.' }) + '\n');
+  const authority = path.join(config, 'private-callers');
+  const receipt = issueBotCaller({ id, name: bot.name, provider: bot.provider, botFolder: folder,
+    sessionId, generationId, issuingTurnId, coordinationScope }, { base: authority });
+  t.after(() => { receipt.revoke(); fs.rmSync(config, { recursive: true, force: true }); });
+  // Only the authority-store location is isolated. The subprocess delegates to
+  // the real receipt, generation, turn, owner and session validators unchanged.
+  const callerUrl = pathToFileURL(fs.realpathSync(path.join(here, '../../scripts/lib/bot-caller.mjs'))).href;
+  const originalUrl = callerUrl + '?private-follow-authority';
+  const wrapper = path.join(config, 'private-caller.mjs'), loader = path.join(config, 'private-loader.mjs');
+  fs.writeFileSync(wrapper, `export * from ${JSON.stringify(originalUrl)};
+import { resolveBotCaller as resolve } from ${JSON.stringify(originalUrl)};
+export const resolveBotCaller = (env, options = {}) => resolve(env, { ...options, base: ${JSON.stringify(authority)} });\n`);
+  fs.writeFileSync(loader, `import { registerHooks } from 'node:module';
+registerHooks({ resolve(specifier, context, next) { const result = next(specifier, context);
+return result.url === ${JSON.stringify(callerUrl)} ? { url: ${JSON.stringify(pathToFileURL(wrapper).href)}, shortCircuit: true } : result; } });\n`);
+  const env = { ...process.env, TC_CONFIG_DIR: config, TERMFLEET_BOT_ID: id, TERMFLEET_BOT_NAME: bot.name,
+    [BOT_CALLER_TOKEN_ENV]: receipt.token, CODEX_THREAD_ID: sessionId, CODEX_SESSION_ID: sessionId };
+  delete env.TERMFLEET_PANE_ID;
+  const invoke = (args, callerEnv = env) => spawnSync(process.execPath, ['--import', loader,
+    path.join(here, '../../scripts/termfleet-team.mjs'), 'unfollow', ...args], { env: callerEnv, encoding: 'utf8' });
+  const cli = (...args) => invoke(args);
+  const helpersFile = path.join(folder, 'helpers.json'), originalHelpers = fs.readFileSync(helpersFile);
+  const refused = (callerEnv, reason) => { const result = invoke(['--all'], callerEnv);
+    assert.notEqual(result.status, 0, reason); assert.match(result.stderr, /Bot caller context/);
+    assert.deepEqual(fs.readFileSync(helpersFile), originalHelpers, reason + ' preserves helpers'); };
+  refused({ ...env, [BOT_CALLER_TOKEN_ENV]: '' }, 'ID-only attribution is not authority');
+  fs.writeFileSync(botFile, JSON.stringify({ ...bot, generationId: randomUUID() }));
+  refused(env, 'a stale generation is not authority');
+  fs.writeFileSync(botFile, JSON.stringify(bot));
   const one = cli('terminal-paper');
   assert.equal(one.status, 0, one.stderr);
   assert.match(one.stdout, /Stopped following paper-bot/);
@@ -84,6 +121,10 @@ test('termfleet-team unfollow stops the wake-ups from inside a bot', () => {
   assert.ok(list[0].ended && list[1].ended);
   assert.equal(list[2].ended, undefined, 'an agent it started is left alone by --all');
   assert.match(cli('--all').stdout, /not following anyone/);
-  const outside = spawnSync(process.execPath, [path.join(here, '../../scripts/termfleet-team.mjs'), 'unfollow', '--all'], { env: { ...process.env, TERMFLEET_BOT_ID: '' }, encoding: 'utf8' });
-  assert.notEqual(outside.status, 0);
+  const settledHelpers = fs.readFileSync(helpersFile);
+  receipt.revoke();
+  const revoked = invoke(['--all']); assert.notEqual(revoked.status, 0); assert.match(revoked.stderr, /Bot caller context/);
+  assert.deepEqual(fs.readFileSync(helpersFile), settledHelpers, 'revoked caller cannot mutate helper history');
+  const outsideEnv = { ...env, TERMFLEET_BOT_ID: '', TERMFLEET_BOT_NAME: '', [BOT_CALLER_TOKEN_ENV]: '' };
+  assert.notEqual(invoke(['--all'], outsideEnv).status, 0);
 });

@@ -1,11 +1,42 @@
 import { Langfuse } from 'langfuse';
 import { logEvent, queryEvents } from './events-db.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 
 const count = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const money = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const CODEX_SCOPE = 'codex-session-cumulative-v1';
 const iso = (value) => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const session = (value) => typeof value === 'string' && value.length > 0 && value.length <= 200;
+const modelName = value => typeof value === 'string' && value !== 'unknown' && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/.test(value) ? value : null;
+const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+
+// Read explicit launch arguments only. Inherited defaults and a requested model
+// are never evidence of a provider's resolved model. No command/prompt is retained.
+export function tokenCommandMetadata(command) {
+  const args = command.args || [];
+  let requestedModel = null, requestedReasoningEffort = null;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '-m' || arg === '--model') requestedModel = modelName(args[++i]);
+    else if (arg.startsWith('--model=')) requestedModel = modelName(arg.slice('--model='.length));
+    else if (arg === '-c') {
+      const match = /^model_reasoning_effort="?(none|minimal|low|medium|high|xhigh|max|ultra)"?$/.exec(args[++i] || '');
+      if (match) requestedReasoningEffort = match[1];
+    }
+  }
+  const prompt = typeof command.stdin === 'string' ? command.stdin : typeof args.at(-1) === 'string' && args.at(-1) !== '-' ? args.at(-1) : null;
+  return { invocationId: randomUUID(), requestedModel, requestedReasoningEffort,
+    promptBytes: prompt === null ? null : Buffer.byteLength(prompt),
+    promptSha256: prompt === null ? null : createHash('sha256').update(prompt).digest('hex') };
+}
+
+function tokenProvenance(raw) {
+  return { invocationId: uuid(raw.invocationId) ? raw.invocationId : null,
+    requestedModel: modelName(raw.requestedModel), resolvedModel: modelName(raw.resolvedModel),
+    requestedReasoningEffort: /^(none|minimal|low|medium|high|xhigh|max|ultra)$/.test(raw.requestedReasoningEffort || '') ? raw.requestedReasoningEffort : null,
+    promptBytes: count(raw.promptBytes) ? raw.promptBytes : null,
+    promptSha256: typeof raw.promptSha256 === 'string' && /^[0-9a-f]{64}$/.test(raw.promptSha256) ? raw.promptSha256 : null };
+}
 
 function codexInterval(payload, previous, details) {
   const unknown = (reason) => ({ status: 'unknown', reason });
@@ -78,7 +109,8 @@ export function createTokenMonitor({ env = process.env, Client = Langfuse, write
     details ||= {};
     const cachedInputTokens = count(details?.cachedInputTokens) && details.cachedInputTokens <= inputTokens ? details.cachedInputTokens : null;
     const payload = { model: model || 'unknown', inputTokens, outputTokens, cost: cost ?? null, cachedInputTokens };
-    if (details.surface === 'bot-side-reply') payload.surface = details.surface;
+    if (['bot-side-reply', 'bot-brain'].includes(details.surface)) payload.surface = details.surface;
+    if (uuid(details.invocationId)) Object.assign(payload, tokenProvenance(details));
     if (provider === 'codex') {
       payload.usageScope = CODEX_SCOPE;
       payload.sessionId = session(details.sessionId) ? details.sessionId : null;
@@ -159,7 +191,7 @@ export function createTokenMonitor({ env = process.env, Client = Langfuse, write
           // label for the entire interval. Historical missing provenance stays unknown.
           recentIntervals.push({ botName, provider, sessionId: raw.sessionId, ...u,
             model: typeof raw.model === 'string' && raw.model ? raw.model : null,
-            surface: typeof raw.surface === 'string' && raw.surface ? raw.surface : null });
+            surface: typeof raw.surface === 'string' && raw.surface ? raw.surface : null, ...tokenProvenance(raw) });
           if (recentIntervals.length > 100) recentIntervals.shift();
         }
       }
