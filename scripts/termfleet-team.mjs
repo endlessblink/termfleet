@@ -76,7 +76,18 @@ function botFolder(env = process.env, callerOptions = {}) {
 export function recordInBot(entry, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
   if (!dir) return false;
-  try { appendFileSync(join(dir, 'chat.jsonl'), JSON.stringify({ id: randomBytes(6).toString('hex'), at: Date.now(), ...entry }) + '\n', { mode: 0o600 }); return true; } catch { return false; }
+  // The bridge is the only writer of chat files (a second writer loses lines). Sent synchronously
+  // so a note is in the chat before this command moves on; the caller key goes by stdin, never argv.
+  const token = env.TERMFLEET_BOT_CALLER_TOKEN;
+  if (!/^[0-9a-f]{64}$/.test(token || '')) return false;
+  const base = env.TERMFLEET_BOT_BRIDGE_URL || `http://127.0.0.1:${env.TC_PORT || '7810'}`;
+  let target;
+  try { target = new URL(base); } catch { return false; }
+  if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1') return false;
+  const sent = spawnSync('curl', ['-sS', '--max-time', '5', '-o', '/dev/null', '-w', '%{http_code}', '-X', 'POST',
+    '-H', 'content-type: application/json', '-H', '@-', '--data-binary', JSON.stringify(entry), `${target.origin}/api/bot/chat-note`],
+    { input: `x-termfleet-bot-caller: ${token}\n`, encoding: 'utf8', timeout: 8000 });
+  return sent.status === 0 && String(sent.stdout).trim() === '200';
 }
 /** Prepare a fresh delivery checkpoint before any terminal input, never from a follow/watch alone. */
 export function prepareOwnerFollowAssignment({ caller, bot, pane, requestIds, framed, checkpoint, id = randomUUID() }) {

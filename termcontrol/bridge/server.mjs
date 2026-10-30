@@ -886,6 +886,25 @@ const handle = async (req, res) => {
     return json(res,result.ok?200:409,result);
   }
 
+  // The only way a helper script adds a line to a bot chat: the bridge stays the single writer of chat files.
+  if (url.pathname === '/api/bot/chat-note' && req.method === 'POST') {
+    if (!isLocalhost || !isLocalConnection) return json(res, 403, { ok: false, error: 'Local bot command required.' });
+    let caller;
+    try {
+      caller = resolveBotCaller({ [BOT_CALLER_TOKEN_ENV]: req.headers['x-termfleet-bot-caller'] }, botCallerOptions);
+      if (!caller) throw Error('missing caller');
+    } catch { return json(res, 401, { ok: false, error: 'Current bot caller required.' }); }
+    let body;
+    try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, error: 'Invalid note.' }); }
+    if (!['handoff', 'note'].includes(body?.role) || typeof body.text !== 'string' || !body.text.trim()) return json(res, 400, { ok: false, error: 'Invalid note.' });
+    const entry = { role: body.role, text: body.text.slice(0, 600) };
+    if (typeof body.pane === 'string') entry.pane = body.pane.slice(0, 200);
+    if (typeof body.to === 'string') entry.to = body.to.slice(0, 200);
+    if (!bots.read(caller.botId)) return json(res, 404, { ok: false, error: 'Bot not found.' });
+    bots.append(caller.botId, { id: randomUUID().replace(/-/g, '').slice(0, 12), at: Date.now(), ...entry });
+    return json(res, 200, { ok: true });
+  }
+
   if (url.pathname === '/api/bot/requirements/command' && req.method === 'POST') {
     const refuse = (status, code, message) => json(res, status, { ok: false, error: message, message, code, outcome: 'not_written' });
     if (!isLocalhost || !isLocalConnection) return refuse(403, 'requirements_local_caller_required', 'Local bot command required.');
