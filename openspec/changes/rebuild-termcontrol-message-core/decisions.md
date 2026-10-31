@@ -148,3 +148,6 @@ Quest points and timers come from record events (what Noam already does), not se
 
 ## Approvals
 - 31 Oct: Noam approved the one-record spec (specs/conversation-record/spec.md).
+
+## D38 — A Stop button on every chat, shown from the record (Noam: "a stop button was never added although requested")
+Found 31 Oct: a Stop exists only in bot chats and only while the app believes the bot state is "working"; it is hidden in terminal chats and whenever the guessed state is wrong. New rule: every chat (bot and terminal agent) shows Stop whenever the record says something is running for it (a turn, a helper, a queued item about to start). Stop ends the turn and its helpers at once and is recorded.

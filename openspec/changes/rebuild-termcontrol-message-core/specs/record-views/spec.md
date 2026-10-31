@@ -61,3 +61,15 @@ The new screens SHALL be served at a second link using the live record; the old 
 #### Scenario: Switching back
 - **WHEN** Noam opens the old link during the trial
 - **THEN** the old app still works
+
+### Requirement: Stop is on every chat whenever something runs
+Every chat, for bots and terminal agents, SHALL show a Stop control whenever the record shows a running turn, helper or starting item for it. Stop SHALL end the turn and its helpers at once and add a stopped entry.
+
+#### Scenario: Terminal agent working
+- **WHEN** Noam opens a terminal agent chat while the agent is working
+- **THEN** a Stop control is visible and pressing it halts the agent's turn at once
+
+#### Scenario: Bot state misread today
+- **GIVEN** a bot is running a helper while its own turn has ended
+- **WHEN** Noam opens the bot chat
+- **THEN** Stop is visible because the record shows the helper running

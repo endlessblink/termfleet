@@ -35,6 +35,7 @@ Each group is one piece with one owning agent at a time (D14). Every task's chec
 - [ ] 4.1 One chat screen for bots and terminals at the trial link, Grok Bot look kept; verified on real chats on phone and desktop widths
 - [ ] 4.2 Kind-based folding, ticks from events, attachment previews; verified by scenario tests and Noam's real picture messages
 - [ ] 4.3 Request list, question cards, sidebar, health and Quest as views; verified that phone and desktop show the same counts
+- [ ] 4.5 Stop on every bot and terminal chat whenever the record shows something running (D38); verified on a real working terminal chat and a bot with a running helper
 - [ ] 4.4 Desktop map cards read Goal/Task from the record; verified on live panes ("not reported" instead of guesses)
 
 ## 5. Terminal supervisor and policy lists (D11, D22, D23, D24) — after 1
