@@ -94,3 +94,7 @@ Release: `node scripts/tf-release.mjs ship --yes` from this worktree after a ful
 Final full-suite confirmation of the 02:1x ship: 2410 tests, 0 real regressions vs before tonight (two screen tests failed only under full load and pass alone 2/2). Goal met; remaining failures (78) all predate tonight.
 - 02:0x DONE: main checkout joined the unified line (merge 523d7c60; main's unsaved work preserved in 22aace72; code identical to the tested unified version; notes/plan/handoffs kept). Status and stop-check scripts parse and run from main. One code line everywhere: main = release source = live.
 - DONE 02:1x: Stop handlers record open todos ("turn ended" vs "task done") — change the hook scripts in main with a test, daytime (every agent session runs them).
+
+## Reopened 2026-10-31 09:55 (Noam: "your goal was not met. Not everything was tested and fixed")
+Morning use found two misses the tests did not: six pre-rule bots without a generation ID (fixed 09:35) and idle terminals never auto-closed.
+Next: in idle-cleanup.mjs autoCloseFinished, uncommitted changes in the project folder must not block closing a finished, bot-started helper (closing never deletes files) - Noam chose "Close and change rule". Test, full suite, ship. Then watch real use for a day before calling the goal met.
