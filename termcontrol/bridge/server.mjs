@@ -791,7 +791,7 @@ try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots
 // (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
 if (process.env.TC_NEW_BASE_MOVE === '1') {
   const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  let moving = false, done = false;
+  let moving = false, done = false, lastWhy = '';
   automaticInterval(async () => {
     if (moving || done) return; moving = true;
     try {
@@ -809,7 +809,7 @@ if (process.env.TC_NEW_BASE_MOVE === '1') {
       } catch { /* the move simply waits */ }
       const ready = await trialIntegration.control.readiness();
       if (ready.enabled) { done = true; return; }
-      if (!ready.canStart) return;
+      if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why) }); } return; }
       note({ moving: 'start' });
       await trialIntegration.control.command('on');
       done = true; note({ moved: 'on', enabled: (await trialIntegration.control.readiness()).enabled });
