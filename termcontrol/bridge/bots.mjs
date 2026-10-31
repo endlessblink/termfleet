@@ -51,6 +51,7 @@ import { checkFolder } from './bot-folders.mjs';
 import { brainTokenUsage, traceTokenUsage, tokenCommandMetadata } from './token-monitor.mjs';
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
 import { recordClaudeRunUsage } from './usage-limits.mjs';
+import { createWakeRules } from './wake-rules.mjs';
 
 /**
  * Bots (TF-096, after Grok Bot): managers that run OUTSIDE the terminals. Each bot
@@ -1384,9 +1385,11 @@ export class Bots {
    * it started finished, an approval expired, code changed in a folder it watches.
    * Shown in its chat as an event and handled like a message.
    */
-  wake(id, text) {
+  wake(id, text, kind) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
+    if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
     this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
     const queue = this.queues.get(id) || [];
     queue.push(`[Event, not from Noam] ${text}`);

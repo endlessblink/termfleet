@@ -217,19 +217,19 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {
           bots.endFollow?.(b.id, h.paneId);
-          bots.wake(b.id, `The terminal agent you followed ("${label}") has finished its turn, and the follow has now ended. Read its result (termfleet-team read ${h.paneId}) and, only if it is the job you told Noam you would report on, tell him in plain words. Follow it again only if Noam asked you to keep watching it.`);
+          bots.wake(b.id, `The terminal agent you followed ("${label}") has finished its turn, and the follow has now ended. Read its result (termfleet-team read ${h.paneId}) and, only if it is the job you told Noam you would report on, tell him in plain words. Follow it again only if Noam asked you to keep watching it.`, 'helper-finished');
         } else if (!finishedAt) {
           const files = closeCheck(pane, h);
           blocked = files.length > 0;
           finishedAt = now;
           bots.wake(b.id, `The terminal agent you started for "${label}" has finished. Read its result (termfleet-team read ${h.paneId}), check it, and tell Noam in plain words. ` + (blocked
             ? `It cannot be closed yet: it has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit, or leave it; you will be told once, when it can be closed. Do not try to close it before that.`
-            : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId));
+            : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished');
         }
       } else if (pane?.provider !== 'codex' && finishedAt && blocked && state === 'idle' && !closeCheck(pane, h).length) {
         // The one reminder after that: closing has become possible.
         blocked = false;
-        bots.wake(b.id, `The finished terminal agent for "${label}" has no unsaved work any more, so it can be closed now: termfleet-team close ${h.paneId} (unless you are sending it more work).`);
+        bots.wake(b.id, `The finished terminal agent for "${label}" has no unsaved work any more, so it can be closed now: termfleet-team close ${h.paneId} (unless you are sending it more work).`, 'helper-close');
       }
       // One card per prompt until Noam answers it (Noam 2026-10-22: "להשאיר את אותה אחת עד
       // שאני אענה"). The open card lives in the chat itself, so a restart or a re-detected
@@ -277,7 +277,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         } else if (ask?.id) {
           if (open) settleTerminalAsk(bots, b.id, open.id, {});
           open = bots.append(b.id, { ...terminalAskMessage(h.paneId, label, ask), promptState: 'active', provider: pane.provider, sessionId: pane.sessionId });
-          bots.wake(b.id, `Your terminal agent for "${label}" is waiting for Noam: "${String(ask.title || '').slice(0, 160)}". The prompt and its buttons are pinned at the bottom of his chat with you until he answers, his phone was notified${ask.kind === 'question' ? '' : ', and he is reminded after 5 minutes'}; his tap goes straight to that terminal. Tell him in one or two plain sentences what it is about and what you recommend. Never answer it yourself, and send nothing to that terminal while it waits.`);
+          bots.wake(b.id, `Your terminal agent for "${label}" is waiting for Noam: "${String(ask.title || '').slice(0, 160)}". The prompt and its buttons are pinned at the bottom of his chat with you until he answers, his phone was notified${ask.kind === 'question' ? '' : ', and he is reminded after 5 minutes'}; his tap goes straight to that terminal. Tell him in one or two plain sentences what it is about and what you recommend. Never answer it yourself, and send nothing to that terminal while it waits.`, 'helper-asks');
           alert({ title: `${b.name}: a terminal is waiting for you`, body: `"${label}" asks: ${String(ask.title || '').slice(0, 160)}`, url: `/#bot:${b.id}` });
         }
         // Unanswered: remind him after 5 minutes, then every 15, up to MAX_REMINDERS times.
@@ -302,7 +302,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         const minutes = Math.round((Number(pane.stalledForMs) || 0) / 60_000);
         // Silence alone is not a crash (a long tool call is silent too): say what is known, never order a close.
         bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `Terminal "${label}" has no recorded activity for ${minutes} minutes; its state is unconfirmed.` });
-        bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId));
+        bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId), 'helper-quiet');
         alert({ title: `${b.name}: a terminal went quiet`, body: `"${label}" has no recorded activity for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
       } else if (state === 'working' || state === 'idle') crashed = false;
       // Stopped on an error, a limit or a blocked command: Noam hears it now, once per problem.
@@ -313,7 +313,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         if (found && stuckKey !== stuck) {
           const what = { error: 'stopped on an error', limit: 'stopped on a usage limit', blocked: 'was blocked' }[found.kind];
           bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `Terminal "${label}" ${what}: ${found.line}` });
-          bots.wake(b.id, `Your terminal agent for "${label}" ${what}: "${found.line}". Noam already sees this line in his chat. Read it (termfleet-team read ${h.paneId}), then tell him in plain words what is wrong and what you will do about it.`);
+          bots.wake(b.id, `Your terminal agent for "${label}" ${what}: "${found.line}". Noam already sees this line in his chat. Read it (termfleet-team read ${h.paneId}), then tell him in plain words what is wrong and what you will do about it.`, 'helper-crashed');
           alert({ title: `${b.name}: a terminal is stuck`, body: `"${label}" ${what}: ${found.line}`.slice(0, 200), url: `/#bot:${b.id}` });
         }
         stuck = stuckKey;
@@ -325,7 +325,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on
       const current = head(w.path);
       if (!current) continue;
-      if (w.head && w.head !== current) bots.wake(b.id, `New code landed in ${w.path} (commit ${current.slice(0, 8)}). Look at what changed and act on it if it concerns your job.`);
+      if (w.head && w.head !== current) bots.wake(b.id, `New code landed in ${w.path} (commit ${current.slice(0, 8)}). Look at what changed and act on it if it concerns your job.`, 'code-landed');
       if (w.head !== current) bots.setWatch(b.id, { path: w.path, head: current });
     }
   }
