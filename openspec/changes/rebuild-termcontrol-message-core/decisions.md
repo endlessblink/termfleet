@@ -287,3 +287,4 @@ All 60 independent-review points answered (31 Oct). Next per R30: turn D1–D81 
 
 - 31 Oct: Noam approved the one-page plan (PLAN-SUMMARY.md): 5 slices, slice by slice.
 - 31 Oct: Noam picked chat design A — "Familiar chat" (mockups/option-a.html, option-a-desktop.png, option-a-phone.png). Locked as the approved design (D18, D55): S1.5 builds to it; changes need his OK.
+- 31 Oct: Noam chose health-coach_dev as the Slice 1 trial bot.
