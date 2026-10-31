@@ -94,3 +94,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - Plan limits, usage readings and the 80/85% alert memory now live in ONE file (provider-state.json) with one module as the only door; the old health file is imported once and no longer written. Left to move: the launch latch and owner grant (launch policy), the terminal status line's usage writer, and the bot.json switching fields.
 - **Proof from real use:** the Claude usage meter is fresh again (10 minutes old, source "claude-run") — a real bot run filled it with no terminal open. S2.2 works live.
 - Scorecard still shows tonight's errors (7 in 3 hours); they are the coach switching failures before the fixes; to be re-read after a clean day.
+
+## 31 Oct 22:05 (release unify-42430a582c) — overriding the 85% hold
+- Noam asked whether he can easily override the 80–85% limit. Now: the 80% line only sends a note (nothing is held). At 85% a real running window holds new Claude work, and his own "Allow Claude 24 hours" tap in the usage line (top-left) lifts that hold for 24 hours; the tap can be revoked. Tests rewritten (17 pass; private check 106/0). NOT YET: a card that appears by itself at 85% with the same tap (D86), the button is the way for now.
