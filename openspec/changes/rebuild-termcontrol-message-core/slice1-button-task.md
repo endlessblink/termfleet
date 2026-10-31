@@ -1,0 +1,8 @@
+Goal: Let Noam start and stop the health-coach trial with one button on the trial page.
+Task: Slice 1 — add the trial switch button (D82), then prove it privately.
+
+Read first: openspec/changes/rebuild-termcontrol-message-core/decisions.md (D82, D80, D38, R58), termcontrol/trial-control/README.md and switch.mjs, termcontrol/trial-chat/README.md and screen.tsx, design A (mockups/option-a.html — LOCKED; the button must fit its look).
+
+Build: on the trial page (served only to a signed-in owner) a clear control "Start trial on this chat" / "Back to the old chat", wired through the existing signed-in gateway to the existing switch (termcontrol/trial-control/switch.mjs) — the same safety checks (old bot idle, helpers closed, ownership verified, history unchanged), the same reversible undo. Before it runs, show Noam a plain-words readiness check (what is blocking: for example "9 helpers still open: <names>") with no jargon; never auto-close his terminals — closing helpers stays a separate explicit choice he makes. The control refuses when not signed in. Include Stop-style clear states: off / starting / on / returning / refused-with-reason.
+
+Prove it with private behaviour tests, fake providers only (no real AI): on, off, refusal while helpers are open, refusal when not signed in, repeated on/off, restart in the middle. Run the trial-chat, trial-control, core and runner suites with real AI blocked. Do NOT press the button on the live system, do NOT ship (the planner ships), never touch Noam's running terminals, never push to GitHub. Commit only your files on main; the tree must stay otherwise clean. Report in plain words. When done: termfleet-team close self
