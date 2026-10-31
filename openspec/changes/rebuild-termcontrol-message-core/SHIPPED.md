@@ -37,3 +37,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct (release unify-49c4727851; undo: `node scripts/tf-release.mjs rollback --yes`)
 - **Bot progress sentences are readable text** (15px, normal colour) instead of tiny grey step lines; short step labels stay muted. Test added.
 - **No more made-up "until Claude resets 18:06".** That time was invented: Claude was only waiting for your Allow tap, and the app guessed 30 minutes. Now it says "on Codex (backup) — Claude is waiting for your Allow tap". The real fix (both models always available, D86) is S2.3, NOT YET.
+
+## 31 Oct (S2.2) — Claude usage from each run's own output
+- Every bot run's own report (`rate_limit_event` with the 5-hour and weekly use) now fills the Claude meter, so it is true with no terminal Claude open. Test uses the real event shape from this PC. Takes effect on each bot's next Claude run; NOT YET seen on the live meter.
