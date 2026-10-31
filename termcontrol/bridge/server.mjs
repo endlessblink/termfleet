@@ -803,33 +803,39 @@ if (process.env.TC_TRIAL_AUTOSTART === '1') {
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
 // D90/D97: when the machine's configuration says so, the new chat base takes over the coach as soon as it is idle and ready
 // (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
-if (process.env.TC_NEW_BASE_MOVE === '1') {
+// S2.6b: the same loop moves further bots, one at a time in the configured order (TC_NEW_BASE_MOVE_BOTS), each only after the one before it
+// is on and only when the bot is idle and ready. Any failure stops the whole queue; nothing moves in parallel.
+const moveQueue = [...(process.env.TC_NEW_BASE_MOVE === '1' ? [TRIAL_BOT_ID] : []), ...(process.env.TC_NEW_BASE_MOVE === '1' ? configuredBotIds(process.env.TC_NEW_BASE_MOVE_BOTS) : [])].filter((id) => trialIntegrations.has(id));
+if (moveQueue.length) {
   const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  let moving = false, done = false, lastWhy = '', attempts = 0;
+  let moving = false, position = 0, lastWhy = '', attempts = 0;
   automaticInterval(async () => {
-    if (moving || done) return; moving = true; if (attempts++ === 0) note({ checking: 'first attempt' });
+    if (moving || position >= moveQueue.length) return; moving = true;
+    const botId = moveQueue[position], integration = trialIntegrations.get(botId), tag = botId === TRIAL_BOT_ID ? {} : { bot: botId };
+    if (attempts++ === 0) note({ checking: 'first attempt', ...tag });
     try {
-      // Helpers of the coach whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
+      // Helpers of this bot whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
       try {
-        const folder = bots.folder(TRIAL_BOT_ID);
+        const folder = bots.folder(botId);
         const inventory = await Promise.race([currentPanes({ fresh: true }), new Promise((r) => setTimeout(() => r(null), 10_000))]);
         const live = inventory?.panes || [];
         if (inventory?.daemon) {
-          const list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8'));
+          let list = []; try { list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8')); } catch { /* this bot has no helpers */ }
           for (const h of list.filter((x) => x && !x.followed && !x.ended && !hasVerifiedHelperClosure(folder, x))) {
             if (!live.some((p) => p.id === h.paneId && p.alive !== false)) recordHelperClosure(folder, h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
           }
         }
-        const botNow = bots.read(TRIAL_BOT_ID);
-        if (botNow?.failedProviderSwitch && !botNow.providerSwitch && !bots.running.has(TRIAL_BOT_ID)) { delete botNow.failedProviderSwitch; bots.write(botNow); }
+        const botNow = bots.read(botId);
+        if (botNow?.failedProviderSwitch && !botNow.providerSwitch && !bots.running.has(botId)) { delete botNow.failedProviderSwitch; bots.write(botNow); }
       } catch { /* the move simply waits */ }
-      const ready = await trialIntegration.control.readiness();
-      if (ready.enabled) { done = true; return; }
-      if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why) }); } return; }
-      note({ moving: 'start' });
-      await trialIntegration.control.command('on');
-      done = true; note({ moved: 'on', enabled: (await trialIntegration.control.readiness()).enabled });
-    } catch (error) { done = true; note({ failed: String(error?.message || error).slice(0, 300) }); }
+      const ready = await integration.control.readiness();
+      if (ready.enabled) { position++; attempts = 0; lastWhy = ''; return; }
+      if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why), ...tag }); } return; }
+      note({ moving: 'start', ...tag });
+      await integration.control.command('on');
+      note({ moved: 'on', enabled: (await integration.control.readiness()).enabled, ...tag });
+      position++; attempts = 0; lastWhy = '';
+    } catch (error) { position = moveQueue.length; note({ failed: String(error?.message || error).slice(0, 300), ...(botId === TRIAL_BOT_ID ? {} : { bot: botId }) }); }
     finally { moving = false; }
   }, 60_000, 'new-base-move');
 }

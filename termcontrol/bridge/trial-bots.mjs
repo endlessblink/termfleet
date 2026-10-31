@@ -50,6 +50,8 @@ export function seedBotRecordDirectory({ root, botId, bot }) {
     const seed = { version: 1, bot: botId, cwd: bot.cwd, provider: 'claude', model: 'sonnet', helpers: 16, historySnapshot: createHash('sha256').update(`seed:${botId}`).digest('hex') };
     const temporary = `${file}.${process.pid}.tmp`;
     fs.writeFileSync(temporary, JSON.stringify(seed), { mode: 0o600 }); fs.renameSync(temporary, file);
+    // The transfer notes are written here; the real copy of the history is made fresh at every Start, so the digest is only a placeholder.
+    fs.writeFileSync(path.join(directory, 'history-boundary.json'), JSON.stringify({ version: 1, snapshot: seed.historySnapshot, digest: createHash('sha256').update(`seed-digest:${botId}`).digest('hex'), audit: [] }), { mode: 0o600 });
   }
   return directory;
 }

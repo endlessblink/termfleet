@@ -25,9 +25,12 @@ const summary = (r.stdout || '').split('\n').filter((l) => /^# (pass|fail)/.test
 console.log(summary);
 if (r.status !== 0) { console.error('Private check FAILED; nothing recorded.'); process.exit(1); }
 // The whole coach move on a copy of his real data (S2.6a): list, switch on, open the new screen, send, answer, switch off.
-const mv = spawnSync(process.execPath, ['scripts/private-move-check.mjs'], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
-console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
-if (mv.status !== 0) { console.error(mv.stderr || ''); console.error('Private move check FAILED; nothing recorded.'); process.exit(1); }
+// S2.6b: the same whole move for each bot that is configured to move (Rough-Cut_dev first), on a copy of ITS data.
+for (const botArg of [[], ['6986898abbcb']]) {
+  const mv = spawnSync(process.execPath, ['scripts/private-move-check.mjs', ...botArg], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
+  console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
+  if (mv.status !== 0) { console.error(mv.stderr || ''); console.error(`Private move check FAILED${botArg[0] ? ` for ${botArg[0]}` : ''}; nothing recorded.`); process.exit(1); }
+}
 fs.mkdirSync(markerDir(), { recursive: true });
 fs.writeFileSync(markerFile(head), JSON.stringify({ head, at: new Date().toISOString(), summary, tests: TESTS }));
 console.log(`Private check passed on ${head.slice(0, 10)}; ship may proceed.`);
