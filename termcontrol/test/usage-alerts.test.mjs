@@ -17,3 +17,9 @@ test('jumping straight past 85 gives one note, and a renewed window is silent', 
   const u = usage(88); u.providers[0].windows[0].renewed = true; u.providers[0].windows[0].resetsAt = null;
   assert.equal(usageAlerts(u).notes.length, 0);
 });
+
+test('the note names the biggest user when it is known', () => {
+  const r = usageAlerts(usage(81), {}, { biggestUser: 'Freelance-desk_dev' });
+  assert.match(r.notes[0].body, /Biggest user this week: Freelance-desk_dev/);
+  assert.doesNotMatch(usageAlerts(usage(81)).notes[0].body, /Biggest user/);
+});

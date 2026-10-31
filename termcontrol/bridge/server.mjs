@@ -506,7 +506,9 @@ automaticInterval(refreshAgentHealth, 60 * 60_000, 'agent-health');
 {
   const providerState = createProviderState();
   automaticInterval(() => {
-    const { notes, state } = usageAlerts(readUsageLimits(), providerState.alerts());
+    let biggestUser = null;
+    try { biggestUser = getTokenSummary().byBot.filter((b) => b.botName && b.botName !== 'unknown').sort((x, y) => (y.inputTokens + y.outputTokens) - (x.inputTokens + x.outputTokens))[0]?.botName || null; } catch { /* the note goes without a name */ }
+    const { notes, state } = usageAlerts(readUsageLimits(), providerState.alerts(), { biggestUser });
     if (!notes.length) return;
     providerState.setAlerts(state);
     for (const note of notes) push.notify(note).catch((error) => console.error('[usage alert]', error.message));

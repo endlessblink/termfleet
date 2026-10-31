@@ -7,14 +7,15 @@ const NAMES = { claude: 'Claude', codex: 'GPT' };
 const WINDOW = { fiveHour: '5-hour', weekly: 'weekly' };
 const at = (ms) => new Date(ms).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
-export function usageAlerts(usage, sent = {}) {
+export function usageAlerts(usage, sent = {}, { biggestUser = null } = {}) {
+  const who = biggestUser ? ` Biggest user this week: ${biggestUser}.` : '';
   const notes = []; const next = { ...sent };
   for (const p of usage?.providers || []) {
     if (!p.known) continue;
     for (const w of p.windows || []) {
       if (w.renewed || w.resetsAt == null) continue;
       const used = 100 - w.remainingPercent;
-      for (const [level, text] of [[85, `${NAMES[p.id] || p.label} ${WINDOW[w.kind] || w.kind} use is at ${used}%. New ${NAMES[p.id] || p.label} work is held until it renews ${at(w.resetsAt)}; the other model stays available.`], [80, `${NAMES[p.id] || p.label} ${WINDOW[w.kind] || w.kind} use is at ${used}%. It renews ${at(w.resetsAt)}; the other model is available if you want to move work.`]]) {
+      for (const [level, text] of [[85, `${NAMES[p.id] || p.label} ${WINDOW[w.kind] || w.kind} use is at ${used}%. New ${NAMES[p.id] || p.label} work is held until it renews ${at(w.resetsAt)}; the other model stays available.${who}`], [80, `${NAMES[p.id] || p.label} ${WINDOW[w.kind] || w.kind} use is at ${used}%. It renews ${at(w.resetsAt)}; the other model is available if you want to move work.${who}`]]) {
         if (used < level) continue;
         const key = `${p.id}:${w.kind}:${level}:${w.resetsAt}`;
         // 85 covers 80: one note per window is enough once it is past both lines.
