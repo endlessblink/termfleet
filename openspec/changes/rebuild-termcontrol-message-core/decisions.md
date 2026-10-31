@@ -151,3 +151,16 @@ Quest points and timers come from record events (what Noam already does), not se
 
 ## D38 — A Stop button on every chat, shown from the record (Noam: "a stop button was never added although requested")
 Found 31 Oct: a Stop exists only in bot chats and only while the app believes the bot state is "working"; it is hidden in terminal chats and whenever the guessed state is wrong. New rule: every chat (bot and terminal agent) shows Stop whenever the record says something is running for it (a turn, a helper, a queued item about to start). Stop ends the turn and its helpers at once and is recorded.
+
+### D38 details (grill, 31 Oct)
+- Stop in a bot's chat halts the bot's current turn AND every helper working for it, at once. Terminals stay open, nothing is lost.
+- Items still waiting for that bot become "held after Stop", visible; Noam resumes or dismisses each. Nothing runs by itself after Stop.
+- No confirmation: Stop never deletes anything; resume is one tap.
+- Stop appears in every chat (bot and terminal) whenever something runs. Not in the lists, no global stop-everything (not chosen).
+
+## D39 — Every request Noam made is part of the plan (Noam: "all of this should be part of the one source of truth plan that the spec is based on")
+- The request audit (requests-audit.md) is a source of the plan, like coverage.md.
+- A request marked done/ready that does not really exist is reopened in Noam's list with the reason and becomes a plan row; nothing is called done again without real-use proof.
+- Each gap the audit finds is put to Noam as a grill question through the questions tool; his answer becomes a decision here.
+- From now on every new TermFleet/TermControl request is linked to a decision in this plan, or flagged as a gap, the same day.
+- No building starts until every audited request is covered or Noam marks it out of scope.
