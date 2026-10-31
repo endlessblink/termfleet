@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // termfleet-plan <id>                      name the plan task you are working on (unlocks code edits in the repo)
 // termfleet-plan list                      open Slice 1 tasks and approved exceptions
-// termfleet-plan cause "<rule that produced the failure>" "<rule this change replaces>"   record the root cause (no-patch gate)
+// termfleet-plan cause "<rule that produced the failure>" "<rule this change replaces>" [--test <regression test file>]   record the root cause (no-patch gate)
 // termfleet-plan exception "<what>" --req R-123   record work Noam asked for that is not in the plan
 import { writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -24,7 +24,8 @@ if (!command || command === 'list') {
   else { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify({ at: Date.now(), reason: rest.join(' ') || 'a question waits on Noam' })); out('Plan driver paused until Noam answers (max 6 hours).'); }
 } else if (command === 'cause') {
   const active = readActive();
-  const result = setCause({ task: active?.id, rule: rest[0], change: rest[1] });
+  const t = rest.indexOf('--test');
+  const result = setCause({ task: active?.id, rule: rest[0], change: rest[1], test: t < 0 ? null : rest[t + 1] });
   if (!result.ok) { process.stderr.write(result.error + '\n'); process.exit(1); }
   out(`Root cause recorded for ${active.id}.`);
 } else if (command === 'exception') {

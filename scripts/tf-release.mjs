@@ -17,6 +17,7 @@ import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { privateCheckDecision } from './lib/private-check-gate.mjs';
+import { fixProofDecision } from './lib/fix-proof.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -144,6 +145,9 @@ async function ship(yes) {
     let changed = [];
     try { changed = git('diff', '--name-only', liveSha, 'HEAD').split('\n').filter(Boolean); } catch { changed = []; }
     const decision = privateCheckDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD') });
+    // D101: a code change ships only with a regression test that failed on the live version and passes on this one.
+    const proof = fixProofDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD') });
+    if (!proof.ok) { say(`Refused (D101): this change touches ${proof.files.slice(0, 6).join(', ')}. Prove it fixes the failure first: node scripts/verify-fix.mjs <regression test file> (the test must fail on the live version and pass now).`); process.exitCode = 5; return; }
     if (!decision.ok) { say(`Refused (D97): this change touches ${decision.files.join(', ')}. Run the private end-to-end check first: node scripts/private-check.mjs`); process.exitCode = 4; return; }
   }
   const dest = build();

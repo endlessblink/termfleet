@@ -11,7 +11,7 @@ export const CAUSE_MAX_AGE_MS = 2 * 60 * 60_000;
 
 // Words that describe a change as a symptom-level patch. Negations ("not a patch", "no patches") are removed first.
 const PATCH = /\b(patch(es|ed|ing)?|stop-?gaps?|work-?arounds?|band-?aids?|safety nets?|quick fix(es)?|hack(s|ed)?|for now|temporary fix|until slice \d)\b/i;
-const NEGATED = /\b(not|no|never|isn't|aren't|without|won't be|instead of|rather than)\s+(a\s+|an\s+|any\s+|more\s+)?(patch(es)?|stop-?gaps?|work-?arounds?|band-?aids?|safety nets?|quick fix(es)?|hacks?)\b/gi;
+const NEGATED = /\b(not|no|never|isn't|aren't|without|won't be|instead of|rather than)[\s-]+(a\s+|an\s+|any\s+|more\s+)?(patch(es)?|stop-?gaps?|work-?arounds?|band-?aids?|safety nets?|quick fix(es)?|hacks?)\b/gi;
 
 export function patchTalk(text) {
   const cleaned = String(text || '').replace(NEGATED, ' ');
@@ -23,7 +23,7 @@ export function readCause(file = CAUSE_FILE) {
   try { const c = JSON.parse(readFileSync(file, 'utf8')); return c && typeof c.task === 'string' && Number.isFinite(c.at) ? c : null; } catch { return null; }
 }
 
-export function setCause({ task, rule, change }, { file = CAUSE_FILE, now = Date.now() } = {}) {
+export function setCause({ task, rule, change, test = null }, { file = CAUSE_FILE, now = Date.now() } = {}) {
   const r = String(rule || '').trim(), c = String(change || '').trim();
   if (!task) return { ok: false, error: 'Name the plan task first: node scripts/termfleet-plan.mjs <id>.' };
   if (r.length < 30) return { ok: false, error: 'Say which RULE or assumption produced the failure (at least a full sentence), not the symptom you saw.' };
@@ -31,7 +31,7 @@ export function setCause({ task, rule, change }, { file = CAUSE_FILE, now = Date
   const talk = patchTalk(`${r} ${c}`);
   if (talk) return { ok: false, error: `"${talk}" describes a patch. Name the root cause and change the rule that produced it (Noam: only fundamental fixes, no patches ever).` };
   mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ task, rule: r, change: c, at: now }));
+  writeFileSync(file, JSON.stringify({ task, rule: r, change: c, ...(test ? { test } : {}), at: now }));
   return { ok: true };
 }
 

@@ -11,7 +11,7 @@ test('describing the work as a patch, stopgap or workaround is caught', () => {
   for (const t of ['This is a patch.', 'a safety net for now', 'It is only a stopgap until Slice 3.', 'quick fix', 'A workaround that relays it.']) assert.ok(patchTalk(t), t);
 });
 test('plain statements, and saying it is NOT a patch, pass', () => {
-  for (const t of ['The handover is now a helper, not a gate.', 'This is not a patch.', 'No patches: the rule changed.', 'instead of a workaround we changed the gate']) assert.equal(patchTalk(t), null, t);
+  for (const t of ['The handover is now a helper, not a gate.', 'This is not a patch.', 'No patches: the rule changed.', 'instead of a workaround we changed the gate', 'The no-patch gate refuses it.', 'a no-patch rule']) assert.equal(patchTalk(t), null, t);
 });
 test('the stop check refuses patch talk in a plan session only', () => {
   assert.equal(decideStop({ text: 'This is a safety net.', active }).ok, false);
