@@ -140,3 +140,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 1 Nov 00:35 — plain status for Noam ("I don't understand what moves or not")
 - "Move" means: the coach bot's chat switches from the old chat engine to the new one (the rebuilt chat screen with the single record). NOT MOVED. The coach is still on the old chat, running on GPT, in your normal list, working. An automatic move is armed and starts by itself when the coach has no open work; it writes every attempt to a log. Nothing else moves until the coach has proven it.
 - Everything else listed as shipped is live now and independent of the move.
+
+## 1 Nov 00:40 (release unify-9dd48851e2) — a hidden freeze of ALL automatic actions found and fixed
+- Found while waiting for the coach move: a restart at 18:08 on 31 Oct interrupted a read-only health poll, and the bridge kept that unfinished marker forever and refused EVERY automatic action since ("unsettled automatic operations"): helper wake-ups, follow-ups, the usage notes, the move itself. User-sent messages were not affected, which is why it looked like random silence. Fix: interrupted polls that only read (terminal-health, agent-health, canary, browser-cleanup, usage-alerts, new-base-move) settle themselves at start; anything that might have sent something is still held. Test added; 4 older tests in the same area were already failing before today and are unchanged.
+- Likely contributor to earlier "silent bot" / "result never reached me" events after 18:08; the scorecard of the next day will show it.
