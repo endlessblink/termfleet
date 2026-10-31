@@ -214,3 +214,36 @@ Measured, last 7 days: Claude new tokens 644M — the Freelance Desk folder 72% 
 - D78 Other products' requests go to their own backlogs with Noam's exact words: R-16362 and R-20447 are already in the Freelance Desk's own register (P-0019 "Other…" button, P-0022 "said done but not seen"); R-20229 handed to the ImagineBox terminal with --req.
 - D79 The approved dashboard groups real work by topic, keeps corrections under Details, and shows useful Hebrew task and terminal summaries (R-19033, R-19040); part of D55.
 - Mapped without a new decision: R-19387 cloud delegation → D58 (after the core); R-20626 return-to-service → D35. Unrecoverable (original conversation missing): R-20746, R-20791 — kept on the list as "context lost", Noam can re-send if still relevant.
+
+## Independent review (independent-review.md), all 60 grilled one by one, 31 Oct
+- R1 (D6) Outage: reports wait in a small inbox outside the database; only the core moves them in. Database stays the one truth.
+- R2 (D63) "Everything in SQLite" means one truth; small temporary holding places are allowed where safety needs them.
+- R3 (D25) Hooks get a small time budget; a report that cannot be saved is shown as a visible failure, never silent.
+- R4 (D5 #10) Duplicates are blocked by task / provider conversation, not by folder; independent work in one folder is allowed.
+- R6 (D15) Proof must prove the request: tied to the request, its acceptance check and the exact live build; a random fresh screenshot or link does not count.
+- R7 (D17) Plain replies by structure: a short plain outcome first, evidence and detail behind Details; requested detail is honored. No ban list.
+- R8 (D18) Approved = locked is enforced where changes happen (edit, publish), tied to the exact approved content — not only noted in the record.
+- R5 (D12/D68) Context: a measured budget (Noam's words, rules, open items, recent messages) plus look-up — the full history stays in the record and agents search any part when needed. Noam asked why not move everything to the new instance: that is what costs the Desk ~350k tokens a turn, and huge contexts make models miss things.
+- R9 (D23) The supervisor owns helper runs, with or without a visible terminal; same stop, limits and owner; any run can be opened to watch live.
+- R10 (D27) Release = an exact approved build, read back after release to confirm it is the one running; one development line.
+- R11 (D29) Research is stored with date and scope and looked up when relevant; agents record which pieces they used. Replaces "attach all".
+- R12 (D35) A separate health watcher notices a failed core and tells Noam; on return the phone catches up exactly from where it stopped, or reloads fully when needed.
+- R13 (D36) Voice, sign-in recovery and remote access each get their own spec (behaviour + security) before building; the core stays private behind the phone's signed-in gateway.
+- R14 (D38) Stop is shown when work is running OR its state is unknown, and shows its progress ("stopping…", "stopped").
+- R15 (D39) One dated table: request → decision → test that proves it → owner, with outstanding and out-of-scope rows marked; a decision number alone is not coverage.
+- R16 (D43) The running animation needs fresh signs of life; when reports stop it shows "not sure" with how long ago it was last seen.
+- R17 (D48) Backups use the database's own consistent snapshot plus an attachment list, and a restore is test-run.
+- R18 (D51) Shared rules are enforced at the risky action itself (visible window, spending, deleting, publishing), so an agent cannot bypass them through its own shell.
+- R19 (D52) An approval tap approves one exact action and target, once; stale or repeated taps are refused; Noam may choose to approve a clearly limited range.
+- R20 (D56) Before a risky change the agent writes its theory, the evidence, and the check that would prove it wrong; a confidence level alone is not enough.
+- R21 (D57) The merge watcher merges only the exact version that passed and was approved; re-checks if anything changed; one merge at a time with a written undo step.
+- R22 (D66) Per-run cost and the account's weekly window are separate readings, each with its time; an unknown account window shows "unknown", never estimated from run totals.
+- R23 (design #2, D64) design.md and tasks are updated to the small separate local record service; the in-service wording is removed.
+- R24 (design #3, tasks 1.3/2.2) One report path: hook → small inbox → core → database; the per-process file recipe is removed from design and tasks.
+- R25 (design #4, D62) Direct runs carry message ids as structured data; text markers only for hand-driven terminals that support them.
+- R26 (design #5, D63) Policies are versioned tables (who/when, roll-back); "four files" wording removed.
+- R27 (design #6, task 1.6, D64) Old screens read through a thin adapter; old writers retire per moved conversation; the mirror task is removed.
+- R28 (design #7) Import is checked item by item: a full manifest, each old item linked to its new one, exact words/status/pictures verified; unclear rows flagged for Noam, never guessed.
+- R29 (rollback) The new record stays the truth after the switch; rollback swaps screens back and loses nothing that arrived since.
+- R30 (tasks/proposal) Every decision (D1–D79, R1–R60) becomes spec scenarios with a test and an owner before any parallel building starts.
+- R31 (identity) Every message, delivery attempt, event and run gets its own unguessable unique id, created before it is sent, with explicit links (request → attempt → run → result).
