@@ -71,7 +71,7 @@ Noam's phone -> pc-helper (Claude refused) -> moved to Codex -> answered -> no p
 
 ## Exact next steps (for whoever continues)
 1. [DONE 01:1x] Check 5 step 2: `Bots.liveTerminalIds` (injected by server.mjs) returns only ids. Make it return the bridge's pane facts (turn, stalledForMs, pendingTools, attention, alive) and have `terminalDigest` (bots.mjs ~1068) use `stateOf` from orchestrate.mjs instead of re-reading pane-<fnv>.json sidecars (they carry no pendingTools). Tests: stuck-terminal, bot-events, agent-state-one-rule.
-2. Check 5 step 4: screen-read prompts (`screenStillAsks`, `screenPromptAsk`) may only add "may be asking", never keep a card open against a recorded event.
+2. [DONE 01:5x: prompts need numbered choices] Check 5 step 4: screen-read prompts (`screenStillAsks`, `screenPromptAsk`) may only add "may be asking", never keep a card open against a recorded event.
 3. Check 5 step 5: Stop hooks record open todos so "turn ended" differs from "task done".
 4. Old bot question cards (e.g. pc-helper's TikTok question from 22 Oct) stay until Noam answers or dismisses - correct per "open things never vanish"; offer a one-tap "dismiss old questions" if he wants.
 5. Remove the self-clearing pause-card guard (bots.mjs drain) once provider switches can no longer strand a bot (now true after the 00:5x fixes) - verify with a test, then delete.
