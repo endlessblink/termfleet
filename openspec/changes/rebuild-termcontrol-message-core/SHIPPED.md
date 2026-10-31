@@ -20,3 +20,10 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Allow Claude 24h / Stop allowing** button in the usage panel (click the Claude/GPT line, top-left of TermControl). Live 17:12.
 - **Square Stop in the send button** while a bot works, and also when your latest message has no reply yet (the bot only looked "pending" before, so no Stop and no sign of life). Live 17:30.
 - **Plan gate** on: code edits in the repo are blocked unless tied to an open Slice 1 task or an exception tied to a request you wrote (exceptions.md).
+
+## 31 Oct 17:55 (release unify-12592ea4d3)
+- **The bot answers again.** A leftover "pending" receipt (saved when you message a busy bot, completed only by a note kept in memory that every restart loses) was making bots refuse every message in silence. It is now released when no turn is waiting on it. Found live on Freelance-desk_dev (queue of 13, silent since last night). Test added; the older busy-owner rules still pass.
+- **Square Stop always does something visible.** With nothing running it now says "Stopped. Nothing was running; your waiting messages were cleared." and clears what was waiting.
+- **Stop shows for any activity** (thinking, processing, a helper working).
+- **Freelance Desk open tasks 41 → 22.** 19 were lines of an instruction another agent pasted into the chat, split into fake tasks. Dropped with that reason; the 22 left are your real requests.
+- Latest ship that failed its safety check (unify-dc0dd8fd99) was not applied; the next ship went through.
