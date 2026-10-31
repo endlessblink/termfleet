@@ -79,3 +79,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Model picker (D93):** a pill in every bot chat's composer ("Claude · Sonnet") opens a "Select model" sheet with only the relevant models (Claude Fable, Opus, Sonnet; GPT models from Codex's own list), a one-line description each and the current one ticked; choosing one changes the bot's model for the next turn. Haiku is no longer offered (D69). NOT YET: the Effort row, the same pill on the new chat screen, and seeing it on his phone.
 - **Switching a bot back to Claude no longer stops** on a long context: it is cut to fit with a note saying what was left out (tested). health-coach_dev is back on Claude with its history; the message held since 20:52 was run again by itself.
 - Plan: D94, S2.11 (Claude-app chat reference, fitted to our design).
+
+## 31 Oct 21:22 — coach bot works again (on GPT)
+- health-coach_dev is running on GPT: its held message (Hebrew text with the picture) was run again by itself and the bot is working on it. The switch to Claude keeps failing at the "new provider confirms it read the whole context" step (the model's reply does not match); the receipt now asks for only the first 40 characters of the held text, still failing. NOT YET: why Claude's confirmation fails, and moving it back to Claude (S2.3b below).
