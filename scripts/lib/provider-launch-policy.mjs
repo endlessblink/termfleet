@@ -222,7 +222,7 @@ export function providerLaunchStatus() {
     });
   } catch { /* no audit yet */ }
   finally { if (fd !== undefined) fs.closeSync(fd); }
-  return { standingRule: 'owner-approval-required', claudeAllowed: false,
+  return { standingRule: 'always-available-below-85-percent (D86); the owner Allow lifts the 85% hold', claudeAllowed: !(Object.values(latch?.windows || {}).some((w) => w.resetAt > Date.now())) || Boolean(readClaudeOwnerGrant()),
     quota: evaluateClaudeQuota(usage, latch), recent, implementationHash,
     protection: 'cooperative-launch-checks', credentialIsolation: false };
 }
