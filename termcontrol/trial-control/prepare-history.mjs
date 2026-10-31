@@ -7,14 +7,22 @@ import { startPrivateCore } from '../core/import/runner.mjs';
 import { boundaryDigest, saveBoundary } from './history.mjs';
 import { TRIAL_BOT_ID } from './switch.mjs';
 
-export async function prepareHistory({ parent, botDirectory, ledgerFile, ownerWordsFile }) {
+export async function prepareHistory({ parent, botDirectory, ledgerFile, ownerWordsFile, progress = () => {} }) {
+  progress({ phase: 'copying', completed: 0, total: 0 });
   const directory = workspace({ parent: resolve(parent) });
   const backup = capture({ directory, botDirectory, ledgerFile, ownerWordsFile });
   const manifest = prepare({ directory, backup, botId: TRIAL_BOT_ID });
   let stop = await startPrivateCore(directory, manifest), result;
-  try { await importItems(directory, manifest); result = await verify(directory, manifest); } finally { await stop(); }
+  try {
+    await importItems(directory, manifest, counts => progress({ phase: 'copying', ...counts }));
+    progress({ phase: 'checking', completed: 0, total: manifest.entries.length });
+    result = await verify(directory, manifest);
+  } finally { await stop(); }
   stop = await startPrivateCore(directory, manifest);
-  try { await importItems(directory, manifest); await verify(directory, manifest); } finally { await stop(); }
+  try {
+    await importItems(directory, manifest, counts => progress({ phase: 'checking', ...counts }));
+    await verify(directory, manifest);
+  } finally { await stop(); }
   saveBoundary(directory, manifest.snapshot, boundaryDigest(backup));
   const receipt = { directory, ...result, restartVerified: true, enabled: false, source: 'record-core/1' };
   save(join(directory, 'verification.json'), JSON.stringify(receipt));

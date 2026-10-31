@@ -31,7 +31,7 @@ async function switchLock(directory) {
  * Every adapter operation is scoped to TRIAL_BOT_ID and may not close terminals.
  */
 export class TrialSwitch {
-  constructor({ directory, adapter }) { this.directory = resolve(directory); this.adapter = adapter; }
+  constructor({ directory, adapter }) { this.directory = resolve(directory); this.adapter = adapter; this.progress = null; }
 
   read() {
     let state;
@@ -65,24 +65,24 @@ export class TrialSwitch {
   }
 
   status(state = this.read()) {
-    return { bot: TRIAL_BOT_ID, mode: state.mode, enabled: state.mode === 'on', changedAt: state.changedAt, source: 'record-core/1', requiresRecovery: !['off', 'on'].includes(state.mode) };
+    return { bot: TRIAL_BOT_ID, mode: state.mode, enabled: state.mode === 'on', changedAt: state.changedAt, source: 'record-core/1', requiresRecovery: !['off', 'on'].includes(state.mode), progress: this.progress };
   }
 
   async readiness() {
     const status = await this.command('status');
     const reasons = [];
     if (status.mode === 'off') {
-      const old = await this.adapter.inspectOld();
-      if (old.verified !== true || !validSettings(old.settings)) reasons.push('The old chat and its unchanged history could not be confirmed.');
+      const old = await this.adapter.inspectOld({ allowObserved: !!this.adapter.prepareTransfer });
+      if (old.verified !== true || !validSettings(old.settings)) reasons.push('The old chat identity or its saved files could not be confirmed.');
       if (old.active !== true || old.archived !== false) reasons.push('The old chat is not ready to hand over.');
       if (old.busy !== false) reasons.push(old.busy === true ? 'The old chat is still working. Wait for it to finish.' : 'The old chat could not be confirmed idle.');
-      if (old.queued !== 0) reasons.push('The old chat still has waiting work, or it could not be checked. Settle it before starting.');
+      if (old.queued !== 0) reasons.push(...(old.waitingReasons?.length ? old.waitingReasons : ['The old chat still has waiting work, or it could not be checked. Settle it before starting.']));
       if (!Array.isArray(old.helpers)) reasons.push('Open helpers could not be checked.');
       else if (old.helpers.length) {
         const names = old.helpers.map(helper => String(helper.name || helper.title || helper.paneId || 'Unnamed helper').slice(0, 120));
         reasons.push(`${names.length} ${names.length === 1 ? 'helper' : 'helpers'} still open: ${names.join(', ')}. Close them yourself before starting.`);
       }
-    } else if (!status.enabled) reasons.push('The last change was not completed. Choose Back to the old chat to recover.');
+    } else if (!status.enabled && !this.progress) reasons.push('The last change was not completed. Choose Back to the old chat to recover.');
     return { ...status, canStart: status.mode === 'off' && !reasons.length, reasons };
   }
 
@@ -97,7 +97,7 @@ export class TrialSwitch {
     }
     if (!['on', 'off'].includes(action)) throw Error('Choose on, off or status');
     const unlock = await switchLock(this.directory);
-    let state;
+    let state, transferring = false;
     try {
       state = this.read();
       if (action === 'on') {
@@ -106,20 +106,42 @@ export class TrialSwitch {
           return this.status(state);
         }
         if (state.mode !== 'off') throw Error('Trial transfer incomplete; switch off to recover first');
-        const old = await this.adapter.inspectOld();
+        const old = await this.adapter.inspectOld({ allowObserved: !!this.adapter.prepareTransfer });
         if (!idle(old) || !validSettings(old.settings)) throw Error('Trial transfer requires verified idle old ownership, empty queue and no owned helpers');
         // Persist the exact settings before any side effect. New and old ingress
         // are both disabled from this point until ownership is proved.
-        state = this.save({ ...state, settings: structuredClone(old.settings) }, 'preparing');
+        transferring = true;
+        state = this.save({ ...state, settings: structuredClone(old.settings), transaction: null }, 'preparing');
+        if (this.adapter.prepareTransfer) {
+          // A retained backup and phase precede all changes to old storage.
+          this.progress = { phase: 'Copying history', completed: 0, total: 0 };
+          const copy = await this.adapter.prepareTransfer(value => { this.progress = value; });
+          const current = await this.adapter.inspectOld({ allowObserved: true });
+          if (!idle(current) || !isDeepStrictEqual(current.settings, old.settings)) throw Error('The old chat changed while copying. Nothing was moved; try again.');
+          // Snapshot old bytes only after the verified copy, before any mutation.
+          const transaction = await this.adapter.beginTransfer();
+          state = this.save({ ...state, transaction, recordDirectory: copy.directory }, 'preparing');
+          this.progress = { phase: 'Moving helper results', completed: 0, total: copy.moved.length };
+          const moved = await this.adapter.moveObserved(copy);
+          if (moved?.ok !== true || !validSettings(moved.settings)) throw Error('Copied helper results could not be settled');
+          state = this.save({ ...state, settings: moved.settings }, 'preparing');
+          this.progress = { phase: 'Verifying the new chat', completed: copy.moved.length, total: copy.moved.length };
+        }
         await this.check('verifyNew');
         if (!idle(await this.adapter.inspectOld())) throw Error('Old bot changed during transfer; exclusive ownership refused');
         await this.check('archiveOld');
         state = this.save(state, 'archived');
         if (!exclusive(await this.adapter.inspectOld())) throw Error('Old paths did not prove exclusive ownership');
         await this.check('verifyNew');
-        state = this.save(state, 'on');
+        state = this.save({ ...state, transaction: null }, 'on');
       } else {
         if (state.mode === 'off') return this.status(state);
+        if (state.mode !== 'on' && state.transaction && this.adapter.rollbackTransfer) {
+          await this.check('stopNew'); await this.check('reconcileNew');
+          await this.check('rollbackTransfer', state.transaction);
+          state = this.save({ ...state, transaction: null }, 'off');
+          return this.status(state);
+        }
         state = this.save(state, 'stopping');
         await this.check('stopNew');
         await this.check('reconcileNew');
@@ -128,16 +150,25 @@ export class TrialSwitch {
         if (old.verified !== true || (old.active && old.archived)) throw Error('Old ownership cannot be verified for restore');
         if (!old.active) await this.check('restoreOld');
         await this.check('restoreSettings', structuredClone(state.settings));
-        const restored = await this.adapter.inspectOld();
+        const restored = await this.adapter.inspectOld({ allowObserved: !!this.adapter.prepareTransfer });
         if (!idle(restored) || !isDeepStrictEqual(restored.settings, state.settings)) throw Error('Exact old ownership/settings restoration not verified');
         state = this.save(state, 'off');
       }
       return this.status(state);
     } catch (error) {
-      // Preflight failures do not disturb the old bot. Once a transfer begins,
-      // every failure holds both paths closed until explicit off recovery.
-      if (state && state.mode !== 'off') this.save(state, 'error');
+      // Failed fresh transfers restore exact old bytes after the private worker
+      // is proven stopped. Unreconciled work holds both paths closed for recovery.
+      if (state && state.mode !== 'off') {
+        if (action === 'on' && transferring && state.transaction && this.adapter.rollbackTransfer) {
+          try {
+            await this.check('stopNew'); await this.check('reconcileNew');
+            await this.check('rollbackTransfer', state.transaction);
+            state = this.save({ ...state, transaction: null }, 'off');
+          } catch { this.save(state, 'error'); }
+        } else if (action === 'on' && transferring && this.adapter.prepareTransfer) state = this.save({ ...state, transaction: null }, 'off');
+        else this.save(state, 'error');
+      }
       throw error;
-    } finally { await unlock(); }
+    } finally { this.progress = null; await unlock(); }
   }
 }

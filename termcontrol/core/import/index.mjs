@@ -69,7 +69,7 @@ export function prepare({ directory, backup, botId }) {
     const time = typeof rawTime === 'number' || typeof rawTime === 'string' ? new Date(rawTime) : null;
     const created = time && Number.isFinite(time.getTime()) ? time.toISOString() : receipt.capturedAt;
     if (!time || !Number.isFinite(time.getTime())) flags.push('missing-or-invalid-time: envelope uses snapshot time');
-    const sender = original?.role ?? original?.actor ?? original?.by ?? (item.store === 'owner-words' ? 'owner' : null);
+    const sender = original?.role ?? original?.actor ?? original?.by ?? (item.store === 'helpers' ? original?.identity?.paneId : null) ?? (item.store === 'owner-words' ? 'owner' : null);
     if (typeof sender !== 'string' || !sender) flags.push('sender-not-recorded');
     const senderName = typeof sender === 'string' && sender ? sender : 'legacy-unknown';
     if (!sources.has(senderName)) sources.set(senderName, { ...source, id: randomUUID(), run: randomUUID(), sender: senderName, token: randomUUID() });
@@ -116,11 +116,14 @@ export function prepare({ directory, backup, botId }) {
   return manifest;
 }
 
-export async function importItems(directory, manifest) {
+export async function importItems(directory, manifest, progress = () => {}) {
   privateWorkspace(directory);
-  for (const entry of [...manifest.entries, ...manifest.attachmentEntries]) {
+  const entries = [...manifest.entries, ...manifest.attachmentEntries];
+  progress({ completed: 0, total: entries.length });
+  for (const [index, entry] of entries.entries()) {
     const result = await call(directory, entry.envelope.token, 'POST', '/entries', entry.envelope);
     if (result.status !== 200 || result.body.status !== 'accepted') throw new Error(`IMPORT_REFUSED: ${entry.locator}: ${result.body.error ?? result.status}`);
+    progress({ completed: index + 1, total: entries.length });
   }
 }
 

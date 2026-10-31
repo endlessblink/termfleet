@@ -11654,3 +11654,25 @@ headless screenshots remain under /tmp/termcontrol-trial-chat-evidence/.
 Commands and retained failure details: termcontrol/trial-control/EVIDENCE.md.
 No release, live switch, operator-terminal action or push. Planner ships and
 performs live readback; TF-164 and Slice1 real-use proof remain in progress.
+
+
+### D83 fresh Start — 2026-10-31 (PRIVATE IMPLEMENTATION COMPLETE; live IN PROGRESS)
+
+Start takes a current consistent snapshot and verifies exact manifest/restart
+readback before marking historical observed helper results moved with new item
+ids. It retains prior trial records, restores exact old bytes on failed transfer,
+keeps moved dispositions through interrupted Back/retry, names every readiness
+reason, and polls copy counts while Start is pending. A reopened gateway checks
+the saved fresh record's worker marker before restoring old ownership.
+
+Final real-AI-blocked sequential core/import/runner/chat/control112/112 PASS,
+including opt-in copied-live health-coach proof for25 stuck results, fresh history,
+open helper refusal, injected archive failure, interrupted Back and repeat Start.
+Headless browser6/6, isolated runner18/18, strict trial TypeScript, frontend build,
+typography/map source checks, scoped syntax and diff checks pass. Concurrent
+wording/runner failures are retained and explained in trial-control/EVIDENCE.md.
+No release, live button press, real provider, push or operator-terminal action.
+An unrelated unbound granted handoff also blocks the unchanged live source; only
+the private fixture settled it. Planner must settle that real grant through its
+owner and separately authorize release/trial/phone/scorecard proof. TF-164 stays
+verifying. Only preexisting unrelated untracked files remain outside this slice.

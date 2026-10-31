@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-31T14:21:09.299Z",
+  "updatedAt": "2026-10-31T14:50:28.751Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17741,17 +17741,17 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-31T14:21:08.981Z",
-          "note": "D82 signed-in page button uses the existing exclusive switch and read-only readiness; helpers are named without closure, unknown ownership retains Stop, and interrupted or uncertain changes never replay automatically. Private source only; planner owns shipping and live acceptance."
+          "at": "2026-10-31T14:36:39.894Z",
+          "note": "D83 candidate: fresh manifest-verified history on Start, observed helper results copied visibly before recording moved item ids, private rollback snapshot, and progress/refusal display. Private-copy proof in progress; no release, live switch or terminal effects."
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-31T14:21:09.298Z",
-          "note": "D82 final sequential core/import/runner/trial-chat/trial-control suite98/98 passes with TC_CLAUDE_BIN and TC_CODEX_BIN=/usr/bin/false; fixtures supply only private fake executables. Focused switch/integration25/25, final browser/integration10/10 and isolated runner18/18 pass. First concurrent run97passed/1failure/1cancel retained: unchanged runner startup exceeded its3second fixture wait and leaked the test lifetime. No live switch, shipping, real AI, terminal closure or push."
+          "at": "2026-10-31T14:50:28.751Z",
+          "note": "D83 final sequential core/import/runner/trial-chat/trial-control112/112 PASS with fake providers first in PATH and provider overrides blocked, including opt-in private live-file copy of25 observed results, exact rollback and repeated Start/Back. Headless browser6/6, isolated runner18/18, strict trial types/build/typography/map/syntax/diff pass. Concurrent test wording and existing runner Stop failures retained. Unrelated unbound return grant remains a real live blocker; no release/live trial/terminal effects."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Planner reviews D82 private button commit, ships the signed-in control, then Noam uses its readiness check and start/return buttons; live phone and equal-window scorecard proof remain required.",
+      "nextAction": "Planner reviews D83 private source commit, settles unrelated unbound return grant through its owner, then separately authorizes release/trial; production phone use and equal-window scorecard proof remain open.",
       "history": [
         {
           "at": "2026-10-31T13:08:57.530Z",
@@ -17828,6 +17828,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "D82 final sequential core/import/runner/trial-chat/trial-control suite98/98 passes with TC_CLAUDE_BIN and TC_CODEX_BIN=/usr/bin/false; fixtures supply only private fake executables. Focused switch/integration25/25, final browser/integration10/10 and isolated runner18/18 pass. First concurrent run97passed/1failure/1cancel retained: unchanged runner startup exceeded its3second fixture wait and leaked the test lifetime. No live switch, shipping, real AI, terminal closure or push."
+        },
+        {
+          "at": "2026-10-31T14:36:39.894Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "D83 candidate: fresh manifest-verified history on Start, observed helper results copied visibly before recording moved item ids, private rollback snapshot, and progress/refusal display. Private-copy proof in progress; no release, live switch or terminal effects."
+        },
+        {
+          "at": "2026-10-31T14:50:28.751Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "D83 final sequential core/import/runner/trial-chat/trial-control112/112 PASS with fake providers first in PATH and provider overrides blocked, including opt-in private live-file copy of25 observed results, exact rollback and repeated Start/Back. Headless browser6/6, isolated runner18/18, strict trial types/build/typography/map/syntax/diff pass. Concurrent test wording and existing runner Stop failures retained. Unrelated unbound return grant remains a real live blocker; no release/live trial/terminal effects."
         }
       ]
     }

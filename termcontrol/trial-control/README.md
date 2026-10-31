@@ -26,10 +26,15 @@ writer, an unclean worker marker, or a changed import identity. It preallocates
 reusing an identity. The default proof checker refuses unverified evidence.
 
 The switch persists each transfer phase under a kernel lock. `on` refuses busy
-work, queues, pending admissions/steers, enrolled unclosed helpers, a changed
-old-chat snapshot, or unverifiable identity. It saves exact old bot settings,
-archives through the existing removal procedure, verifies exclusion, and only
-then admits new messages. The old store blocks this id while transfer is in
+work, queues, pending admissions/steers, enrolled unclosed helpers, or
+unverifiable identity. Start takes a fresh consistent history copy, imports and
+checks its manifest before and after a private core restart, and retains earlier
+trial records. Historical helper results stuck in `observed` are visible imported
+items with their recorded attribution. Only after verification are their old
+rows marked `moved`, with the new item id and retained record location. Unrelated
+pending handoffs remain blockers. It saves exact old bot settings, archives
+through the existing removal procedure, verifies exclusion, and only then admits
+new messages. Copy progress and every refusal reason appear beside Start. The old store blocks this id while transfer is in
 progress; every other bot remains available. The adapter never closes a terminal.
 
 `off` first blocks ingress, drains/stops owned direct processes, reconciles
@@ -38,10 +43,15 @@ the old directory and exact bot/routine/watch settings, then verifies exclusive
 old ownership. New trial history stays retained in the private record. It is
 not copied into the old chat: returning the old screen to the new record is
 separate read-adapter work. Known archive audit entries remain in old history.
-Only the exact audit rows written by the trusted transfer are excluded from
-the original history boundary. Rollback never rebases unrelated ledger/chat
-changes. Changed or missing picture bytes also refuse the next switch-on.
-Repeated on/off is tested. The owner's chat Stop remains a durable conversation
+Only exact audit rows written by the trusted transfer are excluded from an
+individual copy's history boundary. A change during copying refuses; a change
+since an earlier trial is included in the next fresh copy. Before mutating old
+storage a synced private backup is retained. Failed Start stops and reconciles
+its private worker, stages and verifies the old directory, then restores it and
+this bot's routine rows. If reconciliation cannot be proved, both paths stay
+closed for explicit recovery. Returning after a successful Start preserves the
+old `moved` dispositions; it never silently reopens those results. Repeated
+on/off and interrupted return are tested. The owner's chat Stop remains a durable conversation
 stop, distinct from switching ownership off.
 
 An unclean gateway/worker exit is deliberately a recovery gate: a dead gateway
@@ -82,9 +92,9 @@ the relevant release/trial authorization, not evidence of a live trial.
 
    Do not copy/move the finished SQLite record: attachment paths and the
    private workspace's inode-bound provenance refer to this final directory.
-   Long Unix-socket paths refuse explicitly. If old history changes after
-   import, `on` refuses; prepare a fresh reviewed snapshot instead of refreshing
-   its boundary by hand. Provision is journaled, excludes a live writer, and
+   Long Unix-socket paths refuse explicitly. Start creates a fresh verified sibling record when the old chat has changed;
+   the initial record supplies the reviewed runtime settings and private parent.
+   No history boundary is refreshed by hand. Provision is journaled, excludes a live writer, and
    can resume only the same pending transaction.
 
 3. Configure the existing gateway service's `TC_TRIAL_DIR` to the exact receipt

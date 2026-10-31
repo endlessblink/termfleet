@@ -5,6 +5,8 @@ import { TrialSwitch } from './switch.mjs';
 import { TrialRuntime } from './runtime.mjs';
 import { legacyAdapter } from './legacy.mjs';
 import { historyBoundary } from './history.mjs';
+import { prepareFreshTrial } from './refresh.mjs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { TRIAL_BOT_ID } from './switch.mjs';
 
@@ -14,10 +16,18 @@ function json(res, status, value) {
 export function createTrialIntegration({ directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
   let control;
   const history = historyBoundary({ directory, botDirectory: bots.folder(TRIAL_BOT_ID), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile });
-  const old = legacyAdapter({ bots, routines, helperClosed, history, blocksOld: () => control.blocksOld(), historyRequired: () => ['off', 'preparing'].includes(control.read().mode) });
+  const fresh = existsSync(join(directory, 'runtime.json')) && !!JSON.parse(readFileSync(join(directory, 'runtime.json'), 'utf8')).historySnapshot;
+  const old = legacyAdapter({ bots, routines, helperClosed, history, blocksOld: () => control.blocksOld(), transactionDirectory: join(directory, 'transfers'), historyRequired: () => !fresh && ['off', 'preparing'].includes(control.read().mode) });
+  const selectedRuntime = () => {
+    const selected = control.read().recordDirectory || directory;
+    if (runtime.runner && runtime.directory !== selected) throw Error('The running trial does not match its saved record. Return needs recovery.');
+    runtime.directory = selected;
+    return runtime;
+  };
   control = new TrialSwitch({ directory, adapter: { ...old,
-    verifyNew: () => control.read().mode === 'preparing' || control.read().mode === 'archived' ? runtime.start() : runtime.verify(),
-    stopNew: () => runtime.stop(), reconcileNew: () => runtime.close(),
+    ...(fresh ? { prepareTransfer: progress => prepareFreshTrial({ directory, botDirectory: bots.folder(TRIAL_BOT_ID), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile, progress }) } : {}),
+    verifyNew: () => ['preparing', 'archived'].includes(control.read().mode) ? selectedRuntime().start() : selectedRuntime().verify(),
+    stopNew: () => selectedRuntime().stop(), reconcileNew: () => selectedRuntime().close(),
   } });
   let serial = Promise.resolve(), handler, handlerRunner;
   const offlineScreen = createTrialChatHandler({ runner: { owner: { conversation: 'not-provisioned' } }, assetsDirectory });
@@ -26,10 +36,11 @@ export function createTrialIntegration({ directory, bots, routines, helperClosed
     control, runtime,
     async resume() {
       if (control.read().mode !== 'on') return;
+      selectedRuntime();
       const state = await old.inspectOld();
       if (!state.active && state.archived && state.refuses && !state.busy && !state.queued && !state.helpers.length) await runtime.start();
     },
-    close: () => serialize(async () => { try { await runtime.stop(); } finally { await runtime.close(); } }),
+    close: () => serialize(async () => { const selected = selectedRuntime(); try { await selected.stop(); } finally { await selected.close(); } }),
     async handle(req, res, url) {
       if (!(url.pathname === '/app/trial' || url.pathname.startsWith('/app/trial/') || url.pathname.startsWith('/api/trial-chat/'))) return false;
       if (!currentUser(req, { readOnly: true })) { json(res, 401, { error: 'Sign in required' }); return true; }
@@ -56,16 +67,18 @@ export function createTrialIntegration({ directory, bots, routines, helperClosed
           }
           if (handlerRunner !== runtime.runner) { handlerRunner = runtime.runner; handler = createTrialChatHandler({ runner: runtime.runner, allowMessages: () => control.allowMessages(), assetsDirectory }); }
           await handler(req, res, url);
-        } catch {
+        } catch (error) {
           const readiness = await control.readiness().catch(() => ({}));
-          json(res, 409, { ...readiness, error: readiness.reasons?.join(' ') || (readiness.mode === 'off'
+          json(res, 409, { ...readiness, error: [error.message, ...(readiness.reasons || [])].filter(Boolean).join(' ') || (readiness.mode === 'off'
             ? 'Trial could not start. The old chat is unchanged. Try checking again.'
             : 'Trial change refused. The saved chat or its running work could not be confirmed. Choose Back to the old chat to recover; if it still refuses, ask for help. Nothing will be repeated automatically.') });
         }
       };
       // A switch cannot overtake an accepted multipart write. Provider work is
       // asynchronous and Stop observes only this runtime's own direct children.
-      await serialize(action); return true;
+      if (url.pathname === '/api/trial-chat/switch' && req.method === 'GET') await action();
+      else await serialize(action);
+      return true;
     },
   };
 }

@@ -23,6 +23,43 @@ async function browserPage(t, f, viewport = { width: 1400, height: 940 }) {
   return page;
 }
 
+test('Start lists every refusal and polls copying progress while its response is pending', async t => {
+  const f = await fixture(t), page = await browserPage(t, f);
+  const reasons = ['The old chat is still working.', 'A helper is still open: Private helper.'];
+  let state = { mode: 'off', enabled: false, canStart: false, reasons }, posts = 0, finish;
+  await page.unroute('**/api/trial-chat/switch');
+  await page.route('**/api/trial-chat/switch', async route => {
+    if (route.request().method() === 'POST') {
+      posts++;
+      await new Promise(resolve => { finish = resolve; });
+      return route.fulfill({ status: 409, json: { ...state, error: 'Start was refused.', reasons: ['The copied history changed.', 'The result could not be checked.'] } });
+    }
+    return route.fulfill({ json: state });
+  });
+  await page.reload();
+  const control = page.getByRole('region', { name: 'Trial control' });
+  for (const reason of reasons) await control.getByText(reason, { exact: true }).waitFor();
+  assert.equal(await control.getByRole('button', { name: 'Start trial on this chat' }).isDisabled(), true);
+  state = { mode: 'off', enabled: false, canStart: true, reasons: [] };
+  await until(() => control.getByRole('button', { name: 'Start trial on this chat' }).isEnabled());
+  await control.getByRole('button', { name: 'Start trial on this chat' }).click();
+  await until(() => !!finish);
+  try {
+    state = { mode: 'preparing', enabled: false, canStart: false, reasons: [], progress: { phase: 'copying', completed: 4, total: 25 } };
+    await until(async () => (await control.textContent()).includes('Copying history: 4 of 25'));
+    assert.equal(await control.getByRole('button', { name: 'Starting…', exact: true }).isDisabled(), true);
+    await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Keep this draft until Start finishes');
+    assert.equal(await page.getByRole('button', { name: 'Send message', exact: true }).isDisabled(), true);
+    state = { mode: 'off', enabled: false, canStart: true, reasons: [] };
+  } finally { finish(); }
+  await until(async () => (await control.getAttribute('data-state')) === 'refused');
+  const refusal = await control.getByRole('alert').textContent();
+  assert.match(refusal, /Start was refused/);
+  assert.match(refusal, /The copied history changed/);
+  assert.match(refusal, /The result could not be checked/);
+  assert.equal(posts, 1);
+});
+
 test('phone picture and text drafts survive reload, send shows independent ticks, Stop ends real fake runner', async t => {
   const f = await fixture(t, { hang: true }), page = await browserPage(t, f, { width: 390, height: 844 });
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('תוכנית Workout 12:30');

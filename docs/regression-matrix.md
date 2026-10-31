@@ -1082,3 +1082,19 @@ sequential core/import/runner/chat/control98/98 pass with real provider defaults
 blocked. First concurrent run97pass/1failure/1cancel is retained: unchanged runner
 fixture startup timed out; isolated runner18/18 and sequential run pass. Private
 desktop/phone visual review fits locked design A; no live proof or ship claimed.
+
+
+### TF-164 / D83 — fresh Start and stuck historical helper results (2026-10-31, verifying)
+
+Symptom: Start silently refused stale history and 25 observed helper results.
+Candidate: copy and manifest-check current history on Start, expose attributed
+historical results, record moved item ids only after verification, and show all
+refusals plus copy counts. Private backups precede old-store mutation; failed
+Start restores exact old bytes after its selected private worker is reconciled.
+Returning after success preserves moved dispositions. Reopened phases check the
+saved record's worker marker. Guards: trial-control switch/history/refresh,
+recovery-copy and opt-in start-copy tests plus headless trial-chat browser checks.
+Live copied data also contains an unrelated unbound granted handoff: production
+continues refusing it; success tests settle it only in the private fixture.
+Source/private-copy coverage only. No live Start, shipment, terminal action or
+real-chat improvement is claimed; planner retains live acceptance ownership.

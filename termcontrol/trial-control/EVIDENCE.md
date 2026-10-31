@@ -176,3 +176,76 @@ The shared checkout began with unrelated untracked `.backups/`, `.worktrees/`,
 were included. Next: planner reviews the source commit and ships; Noam alone
 uses the signed-in page's readiness/start/return controls. Production readback,
 physical phone use and equal-window real-chat scorecards remain planner gates.
+
+
+## D83 — fresh Start and stuck helper results (31 October)
+
+Private implementation only; live Slice 1 and TF-164 remain in progress.
+Start now imports and manifest-verifies a fresh consistent snapshot, verifies
+again after core restart, and only then records moved old helper results with
+new item ids. Earlier trial records remain retained. Copy progress is polled
+while Start is pending; all independent readiness/refusal reasons are shown.
+A granted return handoff without a verified link to the observed results still
+refuses. No live source, provider, terminal, release, or public remote changed.
+
+The opt-in live-file test copies health-coach, ledger and saved owner words
+into a private temporary fixture and never prints source text. It proves all
+25 observed results have exact text, recorded attribution, visible imported
+items and corresponding old moved ids; fresh history after the earlier import;
+open-helper refusal with unchanged files; failure after archive with byte-exact
+old-folder and scoped-routine rollback; interrupted Back retry retaining moved
+states; repeated Start/Back; and retained earlier trial records. The unchanged
+copy additionally refuses an unrelated unbound granted return handoff. Only
+the private fixture explicitly cancels that separate grant to exercise success;
+the real grant is untouched and remains a live readiness gate.
+
+Review corrected recovery to select the durable fresh record before checking
+its worker marker in every reopened phase. Six reopened-phase marker guards
+pass. Rollback stages and verifies the replacement before displacing either old
+directory; backup bytes are synced before the switch journal references them.
+A restore-stage failure regression confirms the current old files and routines
+remain untouched. Helpers proven already closed use the same closure evidence
+in preflight and archive; no terminal is closed by the transfer.
+
+Required suite command (the provided runner places fake claude/codex first in
+PATH and sets both provider overrides to blockers):
+
+```sh
+TC_D83_COPY_LIVE=1 node /media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/run-blocked-ai.mjs \
+  --test-concurrency=1 --test-timeout=120000 \
+  termcontrol/core/test/*.test.mjs termcontrol/core/import/*.test.mjs \
+  termcontrol/runner/test/*.test.mjs termcontrol/trial-chat/test/*.test.mjs \
+  termcontrol/trial-control/test/*.test.mjs
+```
+
+The live-file test is opt-in; ordinary suite runs never read those private
+sources. Its source paths were resolved against the loaded gateway without
+reading credentials. An unbound granted handoff cannot be silently erased just
+to make Start pass. Planner must settle it through its owner before attempting
+a live trial, then separately authorize release and live/phone/scorecard proof.
+
+Retained runs: initial sequential104/104; concurrent110/111 (copy test expected
+old generic wording after the refusal became specific; test-only assertion
+corrected, focused copied-live rerun1/1); concurrent111/112 (unchanged runner
+Stop-from-another-client test failed; isolated runner18/18 passes). These failures
+are retained in /tmp/termfleet-d83-final-suites.log and
+/tmp/termfleet-d83-verified-suites.log; isolated diagnostics are in
+/tmp/termfleet-d83-runner-details.log. Final sequential result recorded below.
+
+Additional checks: headless chat browser6/6; strict trial TypeScript and frontend
+build pass (existing chunk warnings retained); typography/map source checks,
+scoped JS syntax and diff checks pass. No Rust changes. No production or physical
+phone success is claimed, and no scorecard improvement can be claimed without
+an authorized ship and equal real-chat windows.
+
+
+Final D83 sequential result: **112/112 PASS**, zero failures or skips, including
+the opt-in copied-live source test. Log /tmp/termfleet-d83-final-sequential.log,
+SHA-256 d828b8c80812b7182ee9f103b4b49ce6feaf78247c52935bacda7762c68d44e6.
+The failure run hashes are 1d69c144a845dc2d697a6efda2f9fa84149cb807f19f60d7dc077cb4143365be
+(test wording) and c2374514a576bb5a6f4c3e03b50cab6107bd28f623e5ef0d873dc1928a04b73c
+(concurrent runner Stop). No source change followed the final green run.
+The external bot registry received one scoped evidence line atop its existing
+dirty changes; none of that checkout's unrelated work was staged or committed.
+The configured project-notes utility is absent; the continuity entry was appended
+to the existing canonical TermFleet project note instead.

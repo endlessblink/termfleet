@@ -223,3 +223,39 @@ test('CLI refuses missing auth, unsafe cookie transport and unsuccessful gateway
   assert.equal(requested, false);
   await assert.rejects(trialSwitchCommand(['off', 'https://private.example'], { env: { TC_TRIAL_COOKIE: 'fixture-only' }, fetchRequest }), /HTTP 401/);
 });
+
+
+test('fresh Start verifies copy before moving results, and failed archive restores old bytes', async t => {
+  const f = await fixture(t);
+  let moved = false;
+  f.adapter.beginTransfer = async () => 'private-backup';
+  f.adapter.prepareTransfer = async progress => { f.calls.push('copy'); progress({ phase: 'Copying history', completed: 2, total: 2 }); return { directory: '/private/new', moved: [{ key: 'stuck', itemId: 'new-item' }] }; };
+  f.adapter.moveObserved = async copy => { assert.equal(copy.moved[0].itemId, 'new-item'); moved = true; f.calls.push('move'); return { ok: true, settings: f.settings }; };
+  f.adapter.rollbackTransfer = async backup => { assert.equal(backup, 'private-backup'); moved = false; Object.assign(f.old, { active: true, archived: false, refuses: false, settings: structuredClone(f.settings) }); return { ok: true }; };
+  f.adapter.archiveOld = async () => { assert.equal(moved, true); throw Error('archive failed after copy'); };
+  await assert.rejects(f.control.command('on'), /archive failed/);
+  assert.equal(moved, false);
+  assert.equal(f.control.read().mode, 'off');
+  assert.deepEqual(f.calls.slice(0, 2), ['copy', 'move']);
+  assert.equal(f.control.blocksOld(), false);
+});
+
+test('a failed fresh copy never moves old results and rollback holds until the private worker is closed', async t => {
+  const f = await fixture(t);
+  f.adapter.beginTransfer = async () => 'private-backup';
+  f.adapter.prepareTransfer = async () => { throw Error('copy mismatch'); };
+  f.adapter.moveObserved = async () => { assert.fail('unverified copy moved old work'); };
+  f.adapter.rollbackTransfer = async () => ({ ok: true });
+  await assert.rejects(f.control.command('on'), /copy mismatch/);
+  assert.equal(f.control.read().mode, 'off');
+  assert.equal(f.old.active, true);
+});
+
+
+test('readiness lists every independent waiting reason', async t => {
+  const f = await fixture(t);
+  Object.assign(f.old, { queued: 3, waitingReasons: ['A previous handoff is waiting.', 'A reply needs retrying.', 'A message is blocked.'] });
+  const readiness = await f.control.readiness();
+  assert.equal(readiness.canStart, false);
+  assert.deepEqual(readiness.reasons, f.old.waitingReasons);
+});

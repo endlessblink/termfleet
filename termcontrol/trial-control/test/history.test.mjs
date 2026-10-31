@@ -47,7 +47,7 @@ test('durable prepared history provisions privately, verifies before runner open
   assert.equal(boundary.matches(), false);
 });
 
-test('rollback restores old ownership after an external verdict but never admits that stale import again', async t => {
+test('rollback restores old ownership and next Start freshly imports an external verdict', async t => {
   const root = mkdtempSync('/tmp/tch-');
   let integration;
   t.after(async () => { await integration?.close(); rmSync(root, { recursive: true, force: true }); });
@@ -67,7 +67,8 @@ test('rollback restores old ownership after an external verdict but never admits
   appendFileSync(ledgerFile, JSON.stringify({ e: 'capture', id: 'external-verdict', source: `bot:${TRIAL_BOT_ID}`, words: 'Changed while archived', at: 1700000000002 }) + '\n');
   assert.equal((await integration.control.command('off')).mode, 'off');
   assert.ok(bots.read(TRIAL_BOT_ID));
-  await assert.rejects(integration.control.command('on'), /verified idle old ownership/);
-  assert.equal((await integration.control.command('status')).mode, 'off');
+  assert.equal((await integration.control.command('on')).enabled, true);
+  assert.ok((await integration.runtime.runner.view()).entries.some(entry => entry.payload.legacy?.original?.id === 'external-verdict'));
+  assert.equal((await integration.control.command('off')).mode, 'off');
   assert.equal(integration.runtime.runner, null);
 });
