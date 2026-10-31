@@ -169,6 +169,16 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
     payload.coverage = `Newest history only: the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} of Noam's recorded messages were left out to fit; they remain searchable with termfleet-memory search. No other text was shortened.`;
     json = JSON.stringify(payload);
   }
+  // Still too long (31 Oct: health-coach, long tool outputs inside the newest 20 records): cut what is kept stepwise, down to
+  // the newest 1 of each, and always say so in `coverage`. Nothing is dropped silently.
+  for (const limit of [10, 5, 3, 2, 1]) {
+    if (Buffer.byteLength(json) <= maxBytes) break;
+    for (const key of ['records', 'chat', 'actions', 'workLedger', 'ownerRecords']) {
+      if (Array.isArray(payload[key]) && payload[key].length > limit) { left[key] += payload[key].length - limit; payload[key] = payload[key].slice(-limit); }
+    }
+    payload.coverage = `Newest history only (cut again to fit): the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} owner records were left out; the full record stays in the bot's saved chat.`;
+    json = JSON.stringify(payload);
+  }
   if (Buffer.byteLength(json) > maxBytes) throw new Error(`Portable context exceeds the ${maxBytes}-byte safety limit even with only the newest history; switching stopped.`);
   const sha256 = digest(json);
   const receipt = contextReceipt(payload, sha256);

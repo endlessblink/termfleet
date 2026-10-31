@@ -3676,7 +3676,7 @@ export class Bots {
    * "retry" for a bug already repaired (31 Oct: the additional_tools record). Only named, fixed causes qualify.
    */
   retryFixedHolds() {
-    const FIXED = /Unsupported source record \(additional_tools\)/;
+    const FIXED = /Unsupported source record \(additional_tools\)|Portable context exceeds the \d+-byte safety limit/;
     const out = [];
     for (const { id } of this.list()) {
       const bot = this.read(id);

@@ -398,3 +398,14 @@ test('receipt completing during graceful shutdown keeps every waiting instructio
   assert.deepEqual(f.bots.read(f.bot.id).queued, arrivals);
   assert.equal(f.calls.filter(call => !call.validation).length, 0);
 });
+
+test('a context that is still too long after the first cut is cut further and says so', t => {
+  const f = fixture(t);
+  f.bot.provider = 'codex'; f.bot.sessions.codex = 'codex-source';
+  const big = 'x'.repeat(9000);
+  fs.writeFileSync(f.file, Array.from({ length: 30 }, (_, i) => ({ type: 'response_item', payload: { type: 'message', role: i % 2 ? 'assistant' : 'user', content: [{ type: i % 2 ? 'output_text' : 'input_text', text: `m${i} ${big}` }] } })).map(JSON.stringify).join('\n'));
+  const c = captureContext(f.bot, f.chat, { ...f.options, maxBytes: 65536 });
+  assert.ok(Buffer.byteLength(c.json) <= 65536);
+  assert.match(c.payload.coverage, /Newest history only/);
+  assert.match(c.json, /m29/);
+});
