@@ -1,3 +1,7 @@
+## 2026-10-31 — S1.6 health-coach history import (PRIVATE SCOPE COMPLETE)
+
+Importer and read-only backup under `termcontrol/core/import/`; evidence in `termcontrol/core/import/EVIDENCE.md`. `node --test termcontrol/core/import/import.test.mjs termcontrol/core/test/record.test.mjs`: 29/29 pass, no skips. `node termcontrol/core/import/verify-live.mjs` copies live originals into a private workspace, then verifies 3,517 original items and 3 attachment records through the isolated core writer, 160 open requests, no pending questions/queued rows, exact original objects and full old views, and zero additions after writer restart/replay. Unclear historical kinds, 644 absent senders, 37 image-only counts and 5 unavailable media references remain flagged, never guessed. No live write, terminal interaction, AI call or GitHub push. S1.5 must use the exported record-only legacy view; S1.7 live switching/real-use proof remains separate.
+
 ## 2026-10-27 — TF-122: Dashboard inside existing bot chat (VERIFYING)
 
 Open Tasks and Active Terminals are integrated in the existing chat shell using its tokens, with Hebrew statuses, exact source disclosures, per-bot/project grouping, complete lists beyond300, and one shared live terminal snapshot. Canonical stale updates are withheld; legacy declarations retained. Invalid/unavailable sources display unknown and recover on polling. Existing chat, composer, menu and original request-removal protections remain.
