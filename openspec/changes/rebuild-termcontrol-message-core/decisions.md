@@ -195,3 +195,10 @@ Found 31 Oct: a Stop exists only in bot chats and only while the app believes th
 - D64 (F4/F5) A small separate core service owns only the record; the phone/bot service is its client. No mirror into old files: the old app reads through a thin adapter during the trial.
 - D65 (F6) New screens are shared components (React, as the desktop uses), for phone and desktop, not one large page.
 - D66 (F7) Usage is read from each run's own output and recorded with its time, never from a status-line file that can go stale.
+
+## Tokens and weekly subscriptions (grilled 31 Oct; measured first)
+Measured, last 7 days: Claude new tokens 644M — the Freelance Desk folder 72% (486 separate SDK sessions, about one per message or routine, each reloading a huge context; single turns near 350k tokens). Codex 8.8B — politic-fighter 40%, agents fixing TermFleet itself 25%.
+- D67 One token policy for every bot and agent (Desk, Life-Boat, game bots, TermControl); the Desk is fixed first as the biggest drain.
+- D68 A turn's context is small and built from the record: Noam's exact words, standing rules, open items, recent messages, with a size cap; long history is summarized once and reused. No fresh session reloading everything per message.
+- D69 Model floor (Noam: cheap models "caused issues where new issues were being introduced… that is a big no no"): Claude work uses Sonnet at minimum; GPT work uses the model Noam named "sol 6.1" at minimum. Never route to Haiku, mini or local models to save tokens. Savings come from fewer and smaller turns (D5, D12, D68), not weaker models.
+- D70 Each bot has a visible weekly token share on the scorecard; at 80% Noam is told once, with the biggest consumers, and he decides. No automatic downgrade below the D69 floor, never a silent stop.
