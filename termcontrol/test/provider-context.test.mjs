@@ -65,6 +65,18 @@ test('Codex public records survive compaction; reasoning and encrypted content s
   assert.match(c.json, /\/work/); assert.doesNotMatch(c.json, /PRIVATE/);
 });
 
+test('Codex tool-list records (additional_tools) carry no conversation and do not stop a switch (Noam 31 Oct 20:53)', t => {
+  const f = fixture(t);
+  f.bot.provider = 'codex'; f.bot.sessions.codex = 'codex-source';
+  fs.writeFileSync(f.file, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Only decision' }] } },
+    { type: 'response_item', payload: { type: 'additional_tools', tools: [{ name: 'x' }] } },
+  ].map(JSON.stringify).join('\n'));
+  assert.match(captureContext(f.bot, f.chat, f.options).json, /Only decision/);
+  fs.appendFileSync(f.file, '\n' + JSON.stringify({ type: 'response_item', payload: { type: 'brand_new_unknown' } }));
+  assert.throws(() => captureContext(f.bot, f.chat, f.options), /Unsupported source record/);
+});
+
 function machine(t, { gate = () => {}, receipt = 'good', runWork } = {}) {
   const f = fixture(t), calls = [];
   const controls = { receipt, pause: null };

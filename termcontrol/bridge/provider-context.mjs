@@ -116,7 +116,7 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
           content = { type: p.type, id: p.call_id, name: p.name, arguments: p.arguments ?? p.input };
         } else if (['function_call_output', 'custom_tool_call_output'].includes(p?.type) && !excluded.some(e => e.id === p.call_id)) {
           content = { type: p.type, id: p.call_id, output: typeof p.output === 'string' ? p.output : publicBlocks(p.output, attachments, excluded) };
-        } else if (!['reasoning', 'function_call_output', 'custom_tool_call_output'].includes(p?.type)) {
+        } else if (!['reasoning', 'additional_tools', 'function_call_output', 'custom_tool_call_output'].includes(p?.type)) {
           throw new Error(`Unsupported source record (${p?.type || 'unknown'}); switching stopped instead of dropping it.`);
         }
       } else if (provider === 'codex' && d.type === 'compacted') {
