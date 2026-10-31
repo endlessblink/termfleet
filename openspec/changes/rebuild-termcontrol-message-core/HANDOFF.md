@@ -25,9 +25,10 @@ New Claude chat window (D87: no TermFleet helper terminals, no new instances ins
 5. Known, not mine: termcontrol/test/automation-drain-server.test.mjs fails (503) on commits before tonight.
 6. Git hygiene: `git add -A` once staged ~400 MB of .backups and embedded worktrees; undone before any push. Always add explicit paths. Untracked .backups/, .worktrees/, docs/design/, live.json are not to be committed.
 
-## Found at 00:35 (1 Nov), NOT yet fixed — read first
-- The coach's two helper results (Kettlebell request fix, 21:35 and 21:36 UTC) are stuck in state "observed" and never reach the bot: scorecard "stuck_results 2" on health-coach_dev, and the coach move waits for that same helper to be closed. The simple conditions of `completionEventPermitted` (termcontrol/bridge/bots.mjs ~1803) all pass for it (no failed switch, no blocked/retry, parent provider/generation/owner message match), so the cause is deeper: look at `completionObservation` and its `executionBlockers` (questions / denials / deliveries with refs) and `pendingChatQuestions(chat)`. This is the old "never delivered" bug class (Slice 3 in the plan); fix it with a private end-to-end check, then ship. Evidence scripts: scratchpad chk-ev.mjs / chk-ev2.mjs of the 1 Nov session.
-- The session cron (hourly plan check) dies when the old window closes; plan driver is PAUSED (resume with `node scripts/termfleet-plan.mjs resume`).
+## Found at 00:35–01:00 (1 Nov) — explained, not a bug to chase (D98)
+- The coach's two "stuck" helper results (and every "stuck_results" count on the scorecard) come from a deliberate fail-closed gate: production never supplies `completionObservation`, so `completionEventPermitted` is always false. The bot is still woken by the plain helper-finished event. Real fix = Slice 3 real agent events; do not wire a guess (decisions.md D98).
+- The coach move waits only because the finished helper's terminal (Kettlebell request fix) is still open: the coach is meant to close it itself (`termfleet-team close`). The move starts by itself afterwards (log: ~/.config/termcontrol/new-base-switch.log). Do not touch his terminals.
+- The session cron (hourly plan check) dies when the old window closes; the plan driver is PAUSED (resume with `node scripts/termfleet-plan.mjs resume`).
 
 ## Files and commands to know
 - Plan files: openspec/changes/rebuild-termcontrol-message-core/{decisions,tasks,SHIPPED,source-of-truth-map}.md. Plan gate: `node scripts/termfleet-plan.mjs <id>` before editing code (also `list`).
