@@ -6,6 +6,7 @@ import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-ad
 import http from 'node:http';
 import { createTrialIntegration } from '../trial-control/integration.mjs';
 import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
+import { withNewBaseBot } from './trial-list.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1084,16 +1085,8 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/bots' && req.method === 'GET') {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
     // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
-    const listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) }));
-    try {
-      const trial = trialIntegration.control.read();
-      if (trial.mode === 'on') {
-        const moved = bots.archived().find((b) => b.id === trial.bot || b.id === TRIAL_BOT_ID);
-        const i = listed.findIndex((b) => b.id === (moved?.id || TRIAL_BOT_ID));
-        if (i >= 0) listed[i] = { ...listed[i], trial: true };
-        else if (moved) listed.push({ ...moved, trial: true, state: 'idle', job: '', rules: '', messages: 0 });
-      }
-    } catch { /* the plain list stands */ }
+    let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) }));
+    try { listed = withNewBaseBot(listed, trialIntegration.control.read(), bots.archived(), TRIAL_BOT_ID); } catch { /* the plain list stands */ }
     return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
