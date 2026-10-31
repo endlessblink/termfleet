@@ -734,6 +734,15 @@ export function freshStartHandover(bot, chat, text = '') {
 const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
+let codeVersionCache = null;
+/** Identifies the handover code that is running (hash of the files that decide whether a handover works). */
+export function codeVersion() {
+  if (codeVersionCache) return codeVersionCache;
+  const hash = crypto.createHash('sha256');
+  for (const name of ['bots.mjs', 'provider-context.mjs']) { try { hash.update(fs.readFileSync(new URL(`./${name}`, import.meta.url))); } catch { /* version simply differs */ } }
+  return (codeVersionCache = hash.digest('hex').slice(0, 16));
+}
+
 export class Bots {
   constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null } = {}) {
     this.panesNow = panesNow;   // the bridge's pane facts, so terminal states use the one shared rule
@@ -2526,7 +2535,7 @@ export class Bots {
       return;
     }
     if (bot) {
-      bot.blocked = { code: 'provider-context', ask: error, text, queued: (this.queues.get(id) || []).splice(0), at: this.now(), target: bot.failedProviderSwitch?.target || null };
+      bot.blocked = { code: 'provider-context', build: codeVersion(), ask: error, text, queued: (this.queues.get(id) || []).splice(0), at: this.now(), target: bot.failedProviderSwitch?.target || null };
       delete bot.inflight; // Explicit Retry owns this work, never an automatic restart loop.
       delete bot.retry;
       this.write(bot);
@@ -3736,11 +3745,12 @@ export class Bots {
    * "retry" for a bug already repaired (31 Oct: the additional_tools record). Only named, fixed causes qualify.
    */
   retryFixedHolds() {
-    const FIXED = /Unsupported source record \(additional_tools\)|Portable context exceeds the \d+-byte safety limit|did not verify the full context/;
+    // A hold is re-run exactly once per new version of the handover code: it records which code version held it, and a different
+    // version means the cause may be fixed. (Replaces a hand-kept list of fixed messages, which Noam rightly called patching.)
     const out = [];
     for (const { id } of this.list()) {
       const bot = this.read(id);
-      if (bot?.blocked?.code === 'provider-context' && FIXED.test(String(bot.blocked.ask || ''))) out.push({ id, ...this.retry(id) });
+      if (bot?.blocked?.code === 'provider-context' && bot.blocked.build !== codeVersion()) out.push({ id, ...this.retry(id) });
     }
     return out;
   }

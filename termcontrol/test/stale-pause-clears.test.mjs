@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Bots } from '../bridge/bots.mjs';
+import { Bots, codeVersion } from '../bridge/bots.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-stale-pause-'));
 const settle = async (bots, id) => { for (let i = 0; i < 200 && bots.running.has(id); i++) await new Promise((r) => setTimeout(r, 5)); };
@@ -36,6 +36,6 @@ test('a message held by the fixed additional_tools problem is run again by itsel
   await settle(bots, bot.id);
   assert.equal(bots.read(bot.id).blocked, undefined);
   const other = bots.create({ name: 'Other', cwd: os.tmpdir(), provider: 'codex' }).bot;
-  const o = bots.read(other.id); o.blocked = { code: 'provider-context', ask: 'Work paused before continuing: Claude launch denied', text: 'x', queued: [], at: Date.now(), target: null }; bots.write(o);
-  assert.equal(bots.retryFixedHolds().length, 0, 'unrelated holds stay for Noam');
+  const o = bots.read(other.id); o.blocked = { code: 'provider-context', build: codeVersion(), ask: 'Work paused before continuing: Claude launch denied', text: 'x', queued: [], at: Date.now(), target: null }; bots.write(o);
+  assert.equal(bots.retryFixedHolds().length, 0, 'a hold made by this same code stays for Noam (no loop)');
 });
