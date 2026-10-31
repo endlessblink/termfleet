@@ -33,3 +33,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Helper cards show the goal in plain words**, not "Read /…/child-tasks/….md and carry out the instructions". The file text is folded under details.
 - **"Working on it" now needs fresh activity.** Two minutes with none shows "Not started yet — no activity for Nm" (or "No activity for Nm" if it spoke before). Test added. Shipped, NOT YET proven on a real helper card (S2.1 stays open until one is seen).
 - Plan: Slice 2 opened on Noam's word ("continue with the plan", "don't wait for me to click"). The trial chat at /app/trial/ stays available; I no longer wait on it.
+
+## 31 Oct (release unify-49c4727851; undo: `node scripts/tf-release.mjs rollback --yes`)
+- **Bot progress sentences are readable text** (15px, normal colour) instead of tiny grey step lines; short step labels stay muted. Test added.
+- **No more made-up "until Claude resets 18:06".** That time was invented: Claude was only waiting for your Allow tap, and the app guessed 30 minutes. Now it says "on Codex (backup) — Claude is waiting for your Allow tap". The real fix (both models always available, D86) is S2.3, NOT YET.
