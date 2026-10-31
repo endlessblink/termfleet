@@ -196,29 +196,20 @@ test('receipt command uses separate restricted configuration and stdin, without 
   assert.ok(!command.args.includes('workspace-write'));
 });
 
-test('failed transfer holds every queued message across restart and Retry, without an automatic retry loop', async t => {
+test('failed transfer never holds a message: the bot stays on its provider and runs every queued message there', async t => {
   const f = machine(t, { receipt: 'wrong' });
   f.bots.preflight = () => ({ ok: true });
+  const before = f.bots.read(f.bot.id).active;
   assert.equal(f.bots.changeProvider(f.bot.id, 'codex').ok, true);
   const messages = Array.from({ length: 35 }, (_, i) => `Unfinished task ${i}`);
   f.bots.queues.set(f.bot.id, messages.slice());
   await f.bots.drain(f.bot.id);
-  assert.equal(f.calls.filter(c => !c.validation).length, 0);
-  const held = f.bots.read(f.bot.id);
-  for (const message of messages) assert.ok(held.blocked.text.includes(message));
-  assert.equal(held.inflight, undefined);
-  const restarted = new Bots(f.options);
-  restarted.reqDir = f.bots.reqDir;
-  restarted.preflight = () => ({ ok: true });
-  assert.equal(restarted.resumeInterrupted(), 0, 'a rejected transfer needs explicit Retry');
-  f.controls.receipt = 'good';
-  assert.equal(restarted.retry(f.bot.id).ok, true);
-  // Wait only for this bounded local fake turn to settle.
-  for (let i = 0; i < 100 && restarted.running.has(f.bot.id); i++) await new Promise(resolve => setTimeout(resolve, 2));
-  assert.equal(restarted.running.has(f.bot.id), false);
-  assert.equal(restarted.read(f.bot.id).blocked, undefined);
-  assert.equal(f.calls.filter(c => !c.validation).length, 1);
-  for (const message of messages) assert.ok(f.calls.at(-1).text.includes(message));
+  for (let i = 0; i < 200 && (f.bots.running.has(f.bot.id) || (f.bots.queues.get(f.bot.id) || []).length); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  const after = f.bots.read(f.bot.id);
+  assert.equal(after.blocked, undefined, 'nothing is held');
+  assert.equal(after.active, before, 'stays on the provider it was on');
+  const ran = f.calls.filter(c => !c.validation).map(c => c.text).join('\n');
+  for (const message of messages) assert.ok(ran.includes(message), message);
 });
 
 test('one receipt runs at a time and incoming text reaches the verified provider before old work', async t => {
@@ -239,10 +230,12 @@ test('one receipt runs at a time and incoming text reaches the verified provider
   assert.equal(f.bots.queues.get(f.bot.id).length, 0);
 });
 
-test('legacy attachments cannot disappear silently and receipt field order is irrelevant', t => {
+test('legacy attachments are listed as not carried over (never stop the bot) and receipt field order is irrelevant', t => {
   const f = fixture(t);
   f.chat[4].images = 2;
-  assert.throws(() => captureContext(f.bot, f.chat, f.options), /attachment.*unavailable/i);
+  const lost = captureContext(f.bot, f.chat, f.options);
+  assert.equal(lost.payload.attachmentsNotCarried.length, 1);
+  assert.equal(lost.payload.attachmentsNotCarried[0].images, 2);
   delete f.chat[4].images;
   const c = captureContext(f.bot, f.chat, f.options);
   assert.equal(verifyReceipt(c, JSON.stringify(Object.fromEntries(Object.entries(c.receipt).reverse()))), true);
@@ -310,24 +303,16 @@ async function waitForLocal(predicate) {
   assert.fail('The local fake turn did not settle.');
 }
 
-test('failed idle receipt clears quota retry and timer cannot restart held work', async t => {
+test('failed idle receipt clears the quota retry and the bot is not held', async t => {
   const f = machine(t, { receipt: 'wrong' });
   const bot = f.bots.read(f.bot.id);
   bot.retry = { at: 0, text: 'Finish the quota-delayed task.' };
   f.bots.write(bot);
   assert.equal(f.bots.changeProvider(bot.id, 'codex').ok, true);
-  await waitForLocal(() => Boolean(f.bots.read(bot.id).blocked));
-  const held = f.bots.read(bot.id);
-  assert.equal(held.retry, undefined);
-  assert.equal(held.blocked.text, bot.retry.text);
-  f.bots.retryDue();
-  assert.equal(f.calls.filter(call => !call.validation).length, 0);
-  held.retry = bot.retry; // A stale disk retry must also respect the hold.
-  f.bots.write(held);
-  f.bots.retryDue();
-  assert.equal(f.calls.length, 1);
-  assert.equal(f.bots.running.has(bot.id), false);
-  assert.equal(f.bots.read(bot.id).blocked.code, 'provider-context');
+  await waitForLocal(() => f.calls.some(call => call.validation));
+  for (let i = 0; i < 200 && f.bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(f.bots.read(bot.id).blocked, undefined);
+  assert.equal(f.bots.read(bot.id).retry, undefined);
 });
 
 test('35 arrivals during stalled validation survive shutdown in order, including duplicates', async t => {

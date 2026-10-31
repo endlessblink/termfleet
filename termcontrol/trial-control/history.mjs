@@ -6,8 +6,8 @@ import { sourceItems } from '../core/import/index.mjs';
 import { encode } from '../core/envelope.mjs';
 import { TRIAL_BOT_ID } from './switch.mjs';
 
-export function boundaryDigest(backup, audit = []) {
-  const { items, receipt } = sourceItems(backup, TRIAL_BOT_ID);
+export function boundaryDigest(backup, audit = [], botId = TRIAL_BOT_ID) {
+  const { items, receipt } = sourceItems(backup, botId);
   const bot = JSON.parse(readFileSync(join(backup, 'bot.json'), 'utf8'));
   const ignored = new Set(audit.map(encode));
   const retained = items.filter(item => !(item.store === 'chat' && ignored.delete(encode(item.original))));
@@ -19,7 +19,7 @@ export function saveBoundary(directory, snapshot, value, audit = []) {
   writeFileSync(temporary, JSON.stringify({ version: 1, snapshot, digest: value, audit }), { mode: 0o600, flag: 'wx' });
   renameSync(temporary, file);
 }
-export function historyBoundary({ directory, botDirectory, ledgerFile, ownerWordsFile }) {
+export function historyBoundary({ botId = TRIAL_BOT_ID, directory, botDirectory, ledgerFile, ownerWordsFile }) {
   function config() {
     if (!existsSync(join(directory, 'runtime.json'))) return null;
     const runtime = JSON.parse(readFileSync(join(directory, 'runtime.json'), 'utf8'));
@@ -28,7 +28,7 @@ export function historyBoundary({ directory, botDirectory, ledgerFile, ownerWord
   const read = () => JSON.parse(readFileSync(join(directory, 'history-boundary.json'), 'utf8'));
   function current(audit) {
     const temporary = workspace();
-    try { return boundaryDigest(capture({ directory: temporary, botDirectory, ledgerFile, ownerWordsFile }), audit); }
+    try { return boundaryDigest(capture({ directory: temporary, botDirectory, ledgerFile, ownerWordsFile }), audit, botId); }
     finally { rmSync(temporary, { recursive: true, force: true }); }
   }
   return {

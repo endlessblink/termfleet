@@ -13,24 +13,24 @@ import { TRIAL_BOT_ID } from './switch.mjs';
 function json(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value));
 }
-export function createTrialIntegration({ directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
+export function createTrialIntegration({ botId = TRIAL_BOT_ID, botName, title, directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory, botId), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
   let control;
-  const history = historyBoundary({ directory, botDirectory: bots.folder(TRIAL_BOT_ID), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile });
+  const history = historyBoundary({ botId, directory, botDirectory: bots.folder(botId), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile });
   const fresh = existsSync(join(directory, 'runtime.json')) && !!JSON.parse(readFileSync(join(directory, 'runtime.json'), 'utf8')).historySnapshot;
-  const old = legacyAdapter({ bots, routines, helperClosed, history, blocksOld: () => control.blocksOld(), transactionDirectory: join(directory, 'transfers'), historyRequired: () => !fresh && ['off', 'preparing'].includes(control.read().mode) });
+  const old = legacyAdapter({ botId, ...(botName ? { botName } : {}), bots, routines, helperClosed, history, blocksOld: () => control.blocksOld(), transactionDirectory: join(directory, 'transfers'), historyRequired: () => !fresh && ['off', 'preparing'].includes(control.read().mode) });
   const selectedRuntime = () => {
     const selected = control.read().recordDirectory || directory;
     if (runtime.runner && runtime.directory !== selected) throw Error('The running trial does not match its saved record. Return needs recovery.');
     runtime.directory = selected;
     return runtime;
   };
-  control = new TrialSwitch({ directory, adapter: { ...old,
-    ...(fresh ? { prepareTransfer: progress => prepareFreshTrial({ directory, botDirectory: bots.folder(TRIAL_BOT_ID), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile, progress }) } : {}),
+  control = new TrialSwitch({ botId, directory, adapter: { ...old,
+    ...(fresh ? { prepareTransfer: progress => prepareFreshTrial({ botId, ...(botName ? { botName: botName.replace(/_dev$/, '') } : {}), directory, botDirectory: bots.folder(botId), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile, progress }) } : {}),
     verifyNew: () => ['preparing', 'archived'].includes(control.read().mode) ? selectedRuntime().start() : selectedRuntime().verify(),
     stopNew: () => selectedRuntime().stop(), reconcileNew: () => selectedRuntime().close(),
   } });
   let serial = Promise.resolve(), handler, handlerRunner;
-  const offlineScreen = createTrialChatHandler({ runner: { owner: { conversation: 'not-provisioned' } }, assetsDirectory });
+  const offlineScreen = createTrialChatHandler({ runner: { owner: { conversation: 'not-provisioned' } }, assetsDirectory, ...(title ? { title } : {}) });
   const serialize = action => { const result = serial.catch(() => {}).then(action); serial = result; return result; };
   return {
     control, runtime,
@@ -65,7 +65,7 @@ export function createTrialIntegration({ directory, bots, routines, helperClosed
             if (url.pathname === '/app/trial' || url.pathname.startsWith('/app/trial/')) { await offlineScreen(req, res, url); return; }
             json(res, 503, { error: 'Trial is off; no new messages accepted', source: 'record-core/1', enabled: false }); return;
           }
-          if (handlerRunner !== runtime.runner) { handlerRunner = runtime.runner; handler = createTrialChatHandler({ runner: runtime.runner, allowMessages: () => control.allowMessages(), assetsDirectory }); }
+          if (handlerRunner !== runtime.runner) { handlerRunner = runtime.runner; handler = createTrialChatHandler({ runner: runtime.runner, allowMessages: () => control.allowMessages(), assetsDirectory, ...(title ? { title } : {}) }); }
           await handler(req, res, url);
         } catch (error) {
           const readiness = await control.readiness().catch(() => ({}));

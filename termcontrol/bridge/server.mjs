@@ -7,6 +7,7 @@ import http from 'node:http';
 import { createTrialIntegration } from '../trial-control/integration.mjs';
 import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
 import { withNewBaseBot } from './trial-list.mjs';
+import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory } from './trial-bots.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -762,11 +763,24 @@ automaticInterval(async () => {
 // Scheduled messages go out through the same checked path as a typed one.
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
 // Default-off: no private process or provider starts merely by mounting routes.
+const trialDirectory = process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach');
 const trialIntegration = createTrialIntegration({
-  directory: process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach'),
+  directory: trialDirectory,
   bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
 });
 await trialIntegration.resume().catch(() => console.error('[trial] retained ownership requires verification; ingress remains closed'));
+// S2.6b: any other configured bot gets its own integration (own record folder, own switch), addressed by its id.
+const trialIntegrations = new Map([[TRIAL_BOT_ID, trialIntegration]]);
+for (const extraId of configuredBotIds(process.env.TC_NEW_BASE_BOTS).filter((id) => id !== TRIAL_BOT_ID)) {
+  try {
+    const bot = bots.read(extraId) || (() => { try { return JSON.parse(fs.readFileSync(path.join(bots.dir, 'archived', extraId, 'bot.json'), 'utf8')); } catch { return null; } })();
+    if (!bot?.name) { console.error('[trial] configured bot', extraId, 'was not found; skipped'); continue; }
+    const directory = seedBotRecordDirectory({ root: path.dirname(trialDirectory), botId: extraId, bot });
+    const integration = createTrialIntegration({ botId: extraId, botName: bot.name, title: bot.name.replace(/_dev$/, ''), directory, bots, routines, helperClosed: (helper) => hasVerifiedHelperClosure(bots.folder(extraId), helper) });
+    await integration.resume().catch(() => console.error('[trial] retained ownership of', bot.name, 'requires verification; ingress remains closed'));
+    trialIntegrations.set(extraId, integration);
+  } catch (error) { console.error('[trial] could not set up', extraId, error.message); }
+}
 // D90 (Noam 31 Oct: "Only production!" "I want to use it on my phone asap"): when the machine's configuration says so,
 // the new chat base takes over this bot at startup, through the same checked switch the page button uses.
 // The attempt and its refusal reasons are written down; nothing is retried in a loop.
@@ -1023,7 +1037,13 @@ const handle = async (req, res) => {
     return requireAuth(res);
   }
 
-  if (await trialIntegration.handle(req, res, url)) return;
+  {
+    const routed = routeTrialUrl(url);
+    if (routed.invalid) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"Unknown bot"}'); return; }
+    const target = routed.botId ? trialIntegrations.get(routed.botId) : trialIntegration;
+    if (routed.botId && !target) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"This bot is not on the new chat base"}'); return; }
+    if (await target.handle(req, res, routed.url)) return;
+  }
 
   if (req.method === 'GET' && url.pathname === '/api/release-installation') {
     res.setHeader('Cache-Control', 'no-store');
@@ -1119,7 +1139,7 @@ const handle = async (req, res) => {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
     // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
     let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) }));
-    try { listed = withNewBaseBot(listed, trialIntegration.control.read(), bots.archived(), TRIAL_BOT_ID); } catch { /* the plain list stands */ }
+    try { listed = withNewBaseBots(listed, [...trialIntegrations].map(([botId, integration]) => ({ botId, state: integration.control.read() })), bots.archived(), withNewBaseBot); } catch { /* the plain list stands */ }
     return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.

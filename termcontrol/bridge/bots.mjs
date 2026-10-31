@@ -1293,7 +1293,19 @@ export class Bots {
     const openItems = workLedger.filter(item => !item.locked && !['done', 'answered', 'context', 'dropped'].includes(item.status));
     const chatFile = path.join(this.folder(id), 'chat.jsonl');
     const chat = readRows(chatFile);
-    const context = captureContext(bot, chat, { memory: this.memory(id).card(), openItems, workLedger, queue: [...(bot.blocked?.queued || []), ...(this.queues.get(id) || [])], actions, ...this.contextOptions });
+    // A context that cannot be captured in full must NEVER stop the bot from answering (Noam 1 Nov: "it shouldn't happen in any chat ever").
+    // Full capture first; then the same without the old provider transcript and attachments; then the plain chat text alone. Each step says what was left out.
+    const captureOptions = { memory: this.memory(id).card(), openItems, workLedger, queue: [...(bot.blocked?.queued || []), ...(this.queues.get(id) || [])], actions, ...this.contextOptions };
+    let context;
+    try { context = captureContext(bot, chat, captureOptions); }
+    catch (fullError) {
+      const reason = String(fullError.message || fullError).slice(0, 300);
+      const limitation = `The full earlier conversation could not be carried over (${reason}) so only the saved chat text and memory travel. Say so briefly if something earlier is missing.`;
+      const noTranscript = () => null, bare = { ...bot, sessions: {} };
+      try { context = captureContext(bare, chat.map(({ attachments, images, files, ...rest }) => rest), { ...captureOptions, resolveTranscript: noTranscript, limitation }); }
+      catch { context = captureContext(bare, chat.slice(-6).map(({ attachments, images, files, ...rest }) => ({ ...rest, text: String(rest.text || '').slice(0, 2000) })), { ...captureOptions, resolveTranscript: noTranscript, limitation }); }
+      try { fs.appendFileSync(path.join(this.folder(id), 'provider-context-degraded.log'), `${new Date().toISOString()} ${reason}\n`); } catch { /* log only */ }
+    }
     const name = `provider-context-${context.sha256}.json`;
     const file = path.join(this.folder(id), name);
     if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify(context), { mode: 0o600, flag: 'wx' });
@@ -2493,12 +2505,12 @@ export class Bots {
 
   holdProviderWork(id, text, error) {
     const bot = this.read(id);
-    // A failed way BACK to the main provider (the bot prefers it but runs on its backup) never holds Noam's message:
+    // A failed switch to ANY provider (either direction, any bot) never holds Noam's message (1 Nov: "fundamentally fixed, not patched"):
     // stay on the backup, pause the way back for 3 hours, and run the message there (31 Oct, the coach).
     const failed = bot?.failedProviderSwitch;
-    if (bot && failed && bot.provider === failed.target && bot.active && bot.active !== failed.target && !(bot.inflight?.eventIds?.length)) {
+    if (bot && failed && bot.active && bot.active !== failed.target && !(bot.inflight?.eventIds?.length)) {
       this.markLimited(failed.target, { text: 'switch failed', resetsAt: this.now() + 3 * 3600_000 });
-      delete bot.failedProviderSwitch; this.write(bot);
+      delete bot.failedProviderSwitch; if (bot.retry && (!text || bot.retry.text === text)) delete bot.retry; this.write(bot);
       this.append(id, { role: 'system', text: `${providerName(failed.target)} could not confirm the carried-over context just now, so ${bot.name} stays on ${providerName(bot.active)} and will try ${providerName(failed.target)} again later.` });
       this.running.delete(id);
       const queue = this.queues.get(id) || [];

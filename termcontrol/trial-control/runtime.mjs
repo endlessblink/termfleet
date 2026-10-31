@@ -23,16 +23,16 @@ const executable = entry => entry.kind === 'owner-message' || entry.kind === 'ag
 
 // Constructing this supervisor starts nothing. Only an explicit switch starts it.
 export class TrialRuntime {
-  constructor(directory) { this.directory = resolve(directory); this.child = null; this.runner = null; this.wanted = false; this.ready = null; }
+  constructor(directory, botId = TRIAL_BOT_ID) { this.botId = botId; this.directory = resolve(directory); this.child = null; this.runner = null; this.wanted = false; this.ready = null; }
   marker() { return join(this.directory, 'runtime-worker.json'); }
   config() {
     const options = JSON.parse(readFileSync(join(this.directory, 'runtime.json'), 'utf8'));
     const { sources } = JSON.parse(readFileSync(join(this.directory, 'config.json'), 'utf8'));
-    if (options.version !== 1 || options.bot !== TRIAL_BOT_ID || !sources?.length || sources.filter(s => s.role === 'owner').length !== 1 || sources.filter(s => s.role === 'bot').length !== 1 || !sources.some(s => s.role === 'agent') || sources.some(s => s.conversation !== sources[0].conversation) || !existsSync(options.cwd)) throw Error('Trial is not provisioned');
+    if (options.version !== 1 || options.bot !== this.botId || !sources?.length || sources.filter(s => s.role === 'owner').length !== 1 || sources.filter(s => s.role === 'bot').length !== 1 || !sources.some(s => s.role === 'agent') || sources.some(s => s.conversation !== sources[0].conversation) || !existsSync(options.cwd)) throw Error('Trial is not provisioned');
     if (options.historySnapshot) {
       const manifest = JSON.parse(readFileSync(join(this.directory, 'manifest.json'), 'utf8'));
       const owner = sources.find(source => source.role === 'owner');
-      if (!/^[0-9a-f]{64}$/.test(options.historySnapshot) || manifest.botId !== TRIAL_BOT_ID || manifest.snapshot !== options.historySnapshot || !manifest.owner || ['id', 'conversation', 'run', 'token'].some(key => manifest.owner[key] !== owner[key])) throw Error('Imported history identity mismatch');
+      if (!/^[0-9a-f]{64}$/.test(options.historySnapshot) || manifest.botId !== this.botId || manifest.snapshot !== options.historySnapshot || !manifest.owner || ['id', 'conversation', 'run', 'token'].some(key => manifest.owner[key] !== owner[key])) throw Error('Imported history identity mismatch');
     }
     return { ...options, directory: this.directory, sources: sources.filter(source => source.role !== 'importer') };
   }
@@ -64,14 +64,14 @@ export class TrialRuntime {
     const receiptPath = join(this.directory, 'history-verified.json');
     if (existsSync(receiptPath)) {
       const receipt = JSON.parse(readFileSync(receiptPath, 'utf8'));
-      if (receipt.version !== 1 || receipt.bot !== TRIAL_BOT_ID || receipt.snapshot !== options.historySnapshot) throw Error('Imported history receipt mismatch');
+      if (receipt.version !== 1 || receipt.bot !== this.botId || receipt.snapshot !== options.historySnapshot) throw Error('Imported history receipt mismatch');
       return;
     }
     const manifest = JSON.parse(readFileSync(join(this.directory, 'manifest.json'), 'utf8'));
     const { verify } = await import('../core/import/index.mjs');
     const counts = await verify(this.directory, manifest);
     const temporary = `${receiptPath}.pending`;
-    writeFileSync(temporary, JSON.stringify({ version: 1, bot: TRIAL_BOT_ID, snapshot: options.historySnapshot, verifiedAt: new Date().toISOString(), counts }), { mode: 0o600 });
+    writeFileSync(temporary, JSON.stringify({ version: 1, bot: this.botId, snapshot: options.historySnapshot, verifiedAt: new Date().toISOString(), counts }), { mode: 0o600 });
     renameSync(temporary, receiptPath);
   }
   async start() {

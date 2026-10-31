@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 
 export const TRIAL_BOT_ID = '92e6640f5c55';
 const modes = new Set(['off', 'preparing', 'archived', 'on', 'stopping', 'restoring', 'error']);
-const initial = () => ({ version: 1, bot: TRIAL_BOT_ID, mode: 'off', generation: 'initial', changedAt: null, settings: null });
+const initial = (bot = TRIAL_BOT_ID) => ({ version: 1, bot, mode: 'off', generation: 'initial', changedAt: null, settings: null });
 const exclusive = old => old?.verified === true && old.active === false && old.archived === true && old.refuses === true && old.busy === false && old.queued === 0 && Array.isArray(old.helpers) && old.helpers.length === 0;
 const idle = old => old?.verified === true && old.active === true && old.archived === false && old.busy === false && old.queued === 0 && Array.isArray(old.helpers) && old.helpers.length === 0;
 const validSettings = settings => settings && Array.isArray(settings.routines) && Array.isArray(settings.watches);
@@ -28,16 +28,16 @@ async function switchLock(directory) {
 
 /** Trusted gateway library, with no import-time provisioning or service effects.
  * Old paths must consult blocksOld synchronously; only adapter operations bypass it.
- * Every adapter operation is scoped to TRIAL_BOT_ID and may not close terminals.
+ * Every adapter operation is scoped to its one bot id (default: the coach) and may not close terminals.
  */
 export class TrialSwitch {
-  constructor({ directory, adapter }) { this.directory = resolve(directory); this.adapter = adapter; this.progress = null; }
+  constructor({ directory, adapter, botId = TRIAL_BOT_ID }) { this.botId = botId; this.directory = resolve(directory); this.adapter = adapter; this.progress = null; }
 
   read() {
     let state;
     try { state = JSON.parse(readFileSync(join(this.directory, 'switch.json'), 'utf8')); }
-    catch (error) { if (error.code === 'ENOENT') return initial(); throw Error('Trial switch state unreadable; inspect retained state before recovery'); }
-    if (state.version !== 1 || state.bot !== TRIAL_BOT_ID || !modes.has(state.mode) || typeof state.generation !== 'string' || (state.mode !== 'off' && !validSettings(state.settings))) throw Error('Trial switch state invalid; inspect retained state before recovery');
+    catch (error) { if (error.code === 'ENOENT') return initial(this.botId); throw Error('Trial switch state unreadable; inspect retained state before recovery'); }
+    if (state.version !== 1 || state.bot !== this.botId || !modes.has(state.mode) || typeof state.generation !== 'string' || (state.mode !== 'off' && !validSettings(state.settings))) throw Error('Trial switch state invalid; inspect retained state before recovery');
     return state;
   }
 
@@ -65,7 +65,7 @@ export class TrialSwitch {
   }
 
   status(state = this.read()) {
-    return { bot: TRIAL_BOT_ID, mode: state.mode, enabled: state.mode === 'on', changedAt: state.changedAt, source: 'record-core/1', requiresRecovery: !['off', 'on'].includes(state.mode), progress: this.progress };
+    return { bot: this.botId, mode: state.mode, enabled: state.mode === 'on', changedAt: state.changedAt, source: 'record-core/1', requiresRecovery: !['off', 'on'].includes(state.mode), progress: this.progress };
   }
 
   async readiness() {

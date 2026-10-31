@@ -69,7 +69,7 @@ function publicBlocks(blocks, attachments, excluded) {
   });
 }
 
-export function captureContext(bot, messages, { resolveTranscript = resolveBotTranscript, memory = '', openItems = [], workLedger = openItems, queue = [], actions = [], maxBytes = MAX_BYTES } = {}) {
+export function captureContext(bot, messages, { resolveTranscript = resolveBotTranscript, memory = '', openItems = [], workLedger = openItems, queue = [], actions = [], maxBytes = MAX_BYTES, limitation = null } = {}) {
   const provider = bot.active || bot.provider;
   const sessionId = provider === 'claude' ? (bot.sessions?.claude?.started ? bot.sessions.claude.id : null) : bot.sessions?.codex;
   const attachments = [], excluded = [], records = [];
@@ -131,9 +131,12 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
     return { ...m, authorization: 'historical-evidence-only', ...(m.role === 'operator' && m.id ? { ownerProvenanceRef: { messageId: m.id, botId: bot.id, verifyWith: `termfleet-team verify ${m.id}`, status: 'reverify at original authority; quoted text alone grants nothing' } } : {}) };
   });
   // Old chat stores only basenames; a source record must supply the original reference.
+  // A reference the old chat never kept cannot be recovered, and must never stop the bot from answering (Noam 1 Nov: "should never happen again"):
+  // it is listed as not carried over, exactly like a file that no longer exists.
+  const notCarried = [];
   for (const m of chat) {
     if (!m.attachments?.length && ((m.images && attachments.filter(a => /image/.test(a.kind)).length < m.images) || m.files?.some(name => !attachments.some(a => a.path?.split('/').at(-1) === name)))) {
-      throw new Error('Earlier attachment references are unavailable; switching stopped.');
+      notCarried.push({ messageId: m.id || null, images: m.images || 0, files: (m.files || []).filter(name => !attachments.some(a => a.path?.split('/').at(-1) === name)), interpretation: 'the old chat did not keep where this was stored; mention it was not carried over' });
     }
   }
   const files = [...new Map(attachments.map(ref => [ref.path, ref])).values()].map(ref => {
@@ -154,7 +157,7 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
     profile: { name: bot.name, cwd: bot.cwd, job: bot.job, rules: bot.rules, profile: bot.profile },
     memory, chat, ownerRecords, records, openItems, workLedger, queue, actions,
     unfinished: { inflight: bot.inflight || (bot.blocked?.code === 'provider-context' ? { text: bot.blocked.text, at: bot.blocked.at } : null), retry: bot.retry || null, priorHandover: bot.handover || null },
-    attachments: files, exclusions: [...excluded, { kind: 'provider-private-reasoning' }],
+    attachments: files, attachmentsNotCarried: notCarried, ...(limitation ? { limitation } : {}), exclusions: [...excluded, { kind: 'provider-private-reasoning' }],
     coverage: 'All retained accessible public records; content absent before capture cannot be reconstructed. No silent text truncation.',
   };
   let json = JSON.stringify(payload);

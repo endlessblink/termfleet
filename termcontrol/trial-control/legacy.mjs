@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, mkdirSync, cpSync, rmSync, write
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { botClosePlan, removeBot } from '../bridge/bot-close.mjs';
-import { TRIAL_BOT_ID as id } from './switch.mjs';
+import { TRIAL_BOT_ID } from './switch.mjs';
 
 function syncTree(directory, expected = directory) {
   const entries = readdirSync(directory, { withFileTypes: true });
@@ -20,7 +20,7 @@ function syncTree(directory, expected = directory) {
 }
 
 /** Scoped admission around the actual old store. No terminal close is allowed. */
-export function legacyAdapter({ bots, routines, blocksOld, helperClosed = () => false, history, historyRequired = () => true, transactionDirectory }) {
+export function legacyAdapter({ botId: id = TRIAL_BOT_ID, botName = 'health-coach_dev', bots, routines, blocksOld, helperClosed = () => false, history, historyRequired = () => true, transactionDirectory }) {
   const privilege = new AsyncLocalStorage();
   const blocked = botId => botId === id && !privilege.getStore() && blocksOld();
   const original = Object.fromEntries(['read', 'write', 'append', 'restore'].map(name => [name, bots[name].bind(bots)]));
@@ -70,7 +70,7 @@ export function legacyAdapter({ bots, routines, blocksOld, helperClosed = () => 
       [steering, 'An instruction to the old chat is still waiting to be handled.'],
     ].filter(([waiting]) => !!waiting).map(([, reason]) => reason);
     const identity = active ? bot : archivedBot;
-    const verified = helperListVerified && identity?.id === id && identity?.name === 'health-coach_dev' && (!active || !history || !historyRequired() || history.matches());
+    const verified = helperListVerified && identity?.id === id && identity?.name === botName && (!active || !history || !historyRequired() || history.matches());
     const refuses = !active && !!bots.send(id, '').error && routines.forPane(`bot:${id}`).every(row => !row.enabled) && (archivedBot?.watches || []).every(watch => watch.paused);
     return { verified, active, archived, refuses, busy: !!busy, queued, waitingReasons, helpers, settings: active ? settings() : { routines: [], watches: [] } };
   }

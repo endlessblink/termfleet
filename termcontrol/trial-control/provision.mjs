@@ -17,7 +17,7 @@ function atomic(path, data) {
   renameSync(temporary, path);
   const dir = openSync(dirname(path), 'r'); try { fsyncSync(dir); } finally { closeSync(dir); }
 }
-export async function provision({ directory, cwd, provider = 'claude', model = 'sonnet', helpers = 16 }) {
+export async function provision({ botId = TRIAL_BOT_ID, botName = 'health-coach', directory, cwd, provider = 'claude', model = 'sonnet', helpers = 16 }) {
   directory = resolve(directory); cwd = resolve(cwd); checkModel(provider, model);
   if (!existsSync(cwd) || (existsSync(join(directory, 'runtime.json')) && !existsSync(join(directory, 'provision-pending.json')))) throw Error('Choose a fresh imported record');
   // The kernel lock, rather than socket existence, excludes a starting writer.
@@ -28,7 +28,7 @@ export async function provision({ directory, cwd, provider = 'claude', model = '
   try {
   const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'));
   const config = JSON.parse(readFileSync(join(directory, 'config.json'), 'utf8'));
-  if (manifest.botId !== TRIAL_BOT_ID || !manifest.owner || !manifest.snapshot || !existsSync(join(directory, 'record.sqlite')) || !config.sources?.some(source => source.id === manifest.owner.id)) throw Error('Verified health-coach import required');
+  if (manifest.botId !== botId || !manifest.owner || !manifest.snapshot || !existsSync(join(directory, 'record.sqlite')) || !config.sources?.some(source => source.id === manifest.owner.id)) throw Error('Verified import of this bot required');
   if (!Number.isSafeInteger(helpers) || helpers < 1 || helpers > 64) throw Error('Invalid helper pool');
   const source = (role, sender) => ({ id: randomUUID(), conversation: manifest.owner.conversation, run: randomUUID(), sender, role, token: randomUUID() });
   const pending = join(directory, 'provision-pending.json');
@@ -38,7 +38,7 @@ export async function provision({ directory, cwd, provider = 'claude', model = '
     if (transaction.runtime.helpers !== helpers || transaction.runtime.historySnapshot !== manifest.snapshot || transaction.runtime.cwd !== cwd || transaction.runtime.provider !== provider || transaction.runtime.model !== model || ![JSON.stringify(transaction.before), JSON.stringify(transaction.after)].includes(JSON.stringify(config))) throw Error('Pending provision differs; inspect retained transaction');
   } else {
     if (config.sources.some(item => !['owner', 'importer'].includes(item.role))) throw Error('Execution sources already provisioned');
-    transaction = { before: config, after: { ...config, sources: [...config.sources, source('bot', 'health-coach'), ...Array.from({ length: helpers }, (_, i) => source('agent', `health-coach-helper-${i + 1}`))] }, runtime: { version: 1, bot: TRIAL_BOT_ID, cwd, provider, model, helpers, historySnapshot: manifest.snapshot } };
+    transaction = { before: config, after: { ...config, sources: [...config.sources, source('bot', botName), ...Array.from({ length: helpers }, (_, i) => source('agent', `${botName}-helper-${i + 1}`))] }, runtime: { version: 1, bot: botId, cwd, provider, model, helpers, historySnapshot: manifest.snapshot } };
     atomic(pending, transaction);
   }
   chmodSync(directory, 0o700);
@@ -46,7 +46,7 @@ export async function provision({ directory, cwd, provider = 'claude', model = '
   atomic(join(directory, 'runtime.json'), transaction.runtime);
   const fd = openSync(directory, 'r'); try { fsyncSync(fd); } finally { closeSync(fd); }
   unlinkSync(pending);
-  return { bot: TRIAL_BOT_ID, source: 'record-core/1', enabled: false, helpers };
+  return { bot: botId, source: 'record-core/1', enabled: false, helpers };
   } finally { const exited = once(holder, 'exit'); holder.stdin.end(); await exited; }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
