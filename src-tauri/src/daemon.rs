@@ -61,6 +61,9 @@ pub enum DaemonRequest {
     Status,
     OwnerAdmissionSnapshot(crate::pty::OwnerSnapshotRequest),
     ReserveOwnerWork(crate::pty::OwnerReserveRequest),
+    PrepareHelperCreation(crate::pty::PrepareHelperCreationRequest),
+    SpawnPreparedHelper(crate::pty::SpawnPreparedHelperRequest),
+    ReadHelperCreation(crate::pty::SpawnPreparedHelperRequest),
     SettleOwnerWork { version: u16 },
     SessionAdmissionSnapshot { version: u16, id: String },
     ReserveSessionWork {
@@ -163,6 +166,7 @@ pub enum DaemonRequest {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonResponse {
     OwnerAdmission { receipt: crate::pty::OwnerAdmissionReceipt },
+    HelperCreation { receipt: crate::pty::HelperCreationReceipt },
     SessionAdmission { receipt: crate::pty::SessionAdmissionReceipt },
     HandoffLifecycle { receipt:serde_json::Value },
     HandoffUnsent { recovery:serde_json::Value },
@@ -1003,6 +1007,15 @@ fn handle_daemon_request(
             pty_manager.owner_admission_snapshot(request)),
         DaemonRequest::ReserveOwnerWork(request) => owner_admission_response(
             pty_manager.reserve_owner_work(request)),
+        DaemonRequest::PrepareHelperCreation(request) => match pty_manager.prepare_helper_creation(request) {
+            Ok(receipt) => DaemonResponse::HelperCreation {receipt}, Err(message) => DaemonResponse::Error {message},
+        },
+        DaemonRequest::SpawnPreparedHelper(request) => match pty_manager.spawn_prepared_helper(request) {
+            Ok(receipt) => DaemonResponse::HelperCreation {receipt}, Err(message) => DaemonResponse::Error {message},
+        },
+        DaemonRequest::ReadHelperCreation(request) => match pty_manager.read_helper_creation(request) {
+            Ok(receipt) => DaemonResponse::HelperCreation {receipt}, Err(message) => DaemonResponse::Error {message},
+        },
         // No token or caller-provided evidence can clear a captured obligation.
         DaemonRequest::SettleOwnerWork { .. } => DaemonResponse::Error {
             message: "admission_evidence_unsupported".into(),
@@ -1242,6 +1255,25 @@ fn write_daemon_response(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn helper_creation_wire_and_private_socket_refuse_forged_or_unavailable_spawn() {
+        use std::io::{BufRead, Write};
+        let manager = crate::pty::PtyManager::new();
+        let request = serde_json::json!({"type":"spawnPreparedHelper","version":1,"authorityId":"stale",
+            "creationRequestId":"request-1","reservationId":"claimed"});
+        let parsed: super::DaemonRequest = serde_json::from_value(request.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(),request);
+        let mut forged = request.clone(); forged["command"] = serde_json::json!("claimed shell");
+        assert!(serde_json::from_value::<super::DaemonRequest>(forged).is_err());
+        let (mut client,mut server) = crate::daemon_ipc::LocalStream::pair().unwrap();
+        client.write_all(format!("{request}\n").as_bytes()).unwrap();
+        super::handle_daemon_client(&mut server,&std::path::PathBuf::from("/unused-fixture.sock"),&manager).unwrap();
+        let mut result = String::new(); std::io::BufReader::new(client).read_line(&mut result).unwrap();
+        assert_eq!(serde_json::from_str::<super::DaemonResponse>(&result).unwrap(),
+            super::DaemonResponse::Error {message:"admission_authority".into()});
+        assert!(manager.list_sessions().is_empty());
+    }
+
     #[test]
     fn admission_v1_wire_is_additive_exact_and_requires_versioned_identity() {
         let requests = [

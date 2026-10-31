@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveLocalImage } from '../bridge/local-image.mjs';
 
 // Noam: "שהלינקים שהסוכנים נותנים יהיו לחיצים" + "ושיהיה קל להעתיק אותם אם צריך".
-const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../app/index.html'), 'utf8');
+const html = fs.readFileSync(process.env.TC_CHAT_VIEW_HTML || path.join(path.dirname(fileURLToPath(import.meta.url)), '../app/index.html'), 'utf8');
 const start = html.indexOf('const esc = ');
 const end = html.indexOf("return `<div class=\"rich\">${out.join('')}</div>`;\n}", start);
 const richText = new Function(`${html.slice(start, end)}return \`<div class="rich">\${out.join('')}</div>\`;\n}\nreturn richText;`)();
@@ -90,4 +90,11 @@ test('the PC-app link handler is registered on load, not inside another handler'
   const speakEnd = html.indexOf('speechSynthesis.speak(utterance);\n});', speak);
   assert.ok(speak > 0 && linkCode > 0 && speakEnd > 0);
   assert.ok(speakEnd < linkCode || speak > linkCode, 'read-aloud handler must close before the link code starts');
+});
+
+test('only exact authenticated artifact receipts become same-frame downloads, without loosening relative links',()=>{
+ const href='/api/bot-artifact?bot=bot123&message=reply123&link=0&revision='+'a'.repeat(64)+'&workspace='+'b'.repeat(64);
+ const out=richText(`[Result](${href}) [other](/api/local-file?path=/etc/passwd) [relative](result.json)`);
+ assert.deepEqual(links(out),[href]);assert.match(out,/<a[^>]+ download rel=/);assert.doesNotMatch(out,/href="\/api\/local-file/);
+ assert.deepEqual(links(richText(`[bad](${href}&path=/etc/passwd)`)),[]);
 });

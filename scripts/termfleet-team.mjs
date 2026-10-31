@@ -22,6 +22,7 @@
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
 //   termfleet-team start --provider P --task T [--cwd D] [--title X]
+//                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
 //                                            answers Codex's hook review for TermFleet's own hooks, and
 //                                            fails unless the agent really started its task (--no-wait skips)
@@ -36,9 +37,13 @@
 //                                          for Noam, or has unsaved work of its own
 //   termfleet-team close self              close YOUR OWN terminal once your work is done, checked and
 //                                          saved; it closes right after this reply is saved
+//   termfleet-team review-assignment <claim-id>  current bot turn acknowledges an existing task; no new grant
+//   termfleet-team identity --json         read your current caller identity without inspecting environment values
 //
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
+import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
+import { mutateHelperHistory } from './lib/helper-history.mjs';
 import { readFileSync, realpathSync, writeSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -47,15 +52,18 @@ import {
   fleetPanes, resolvePane, stateOf, stuckNote, recentMessages, delegate, waitForReply, framedMessage,
 } from '../termcontrol/bridge/orchestrate.mjs';
 import { endFollows } from '../termcontrol/bridge/follows.mjs';
-import { resolveCaller } from './termfleet-child.mjs';
+import { resolveCaller, stageChildTask } from './termfleet-child.mjs';
 import { assertProviderLaunch } from './lib/provider-launch-policy.mjs';
 import { findOwnerWords, recentOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
 import { Routines, describeDays } from '../termcontrol/bridge/routines.mjs';
 import { screenOf } from '../termcontrol/bridge/liveness.mjs';
 import { appendFileSync, existsSync, writeFileSync as writeFile } from 'node:fs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
-import { resolveBotCaller } from './lib/bot-caller.mjs';
+import { resolveBotCaller, ownerProviderSnapshotCurrent } from './lib/bot-caller.mjs';
+import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../termcontrol/bridge/owner-follow-completion.mjs';
+import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
+import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
 import { paneSidecarPath } from './lib/agent-status-paths.mjs';
 
 /** Inside a bot (TF-096 part 6): its chat shows what it handed over and to whom. */
@@ -68,19 +76,83 @@ function botFolder(env = process.env, callerOptions = {}) {
 export function recordInBot(entry, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
   if (!dir) return false;
-  try { appendFileSync(join(dir, 'chat.jsonl'), JSON.stringify({ id: randomBytes(6).toString('hex'), at: Date.now(), ...entry }) + '\n', { mode: 0o600 }); return true; } catch { return false; }
+  // The bridge is the only writer of chat files (a second writer loses lines). Sent synchronously
+  // so a note is in the chat before this command moves on; the caller key goes by stdin, never argv.
+  const token = env.TERMFLEET_BOT_CALLER_TOKEN;
+  if (!/^[0-9a-f]{64}$/.test(token || '')) return false;
+  const base = env.TERMFLEET_BOT_BRIDGE_URL || `http://127.0.0.1:${env.TC_PORT || '7810'}`;
+  let target;
+  try { target = new URL(base); } catch { return false; }
+  if (target.protocol !== 'http:' || target.hostname !== '127.0.0.1') return false;
+  const sent = spawnSync('curl', ['-sS', '--max-time', '5', '-o', '/dev/null', '-w', '%{http_code}', '-X', 'POST',
+    '-H', 'content-type: application/json', '-H', '@-', '--data-binary', JSON.stringify(entry), `${target.origin}/api/bot/chat-note`],
+    { input: `x-termfleet-bot-caller: ${token}\n`, encoding: 'utf8', timeout: 8000 });
+  return sent.status === 0 && String(sent.stdout).trim() === '200';
+}
+/** Prepare a fresh delivery checkpoint before any terminal input, never from a follow/watch alone. */
+export function prepareOwnerFollowAssignment({ caller, bot, pane, requestIds, framed, checkpoint, id = randomUUID() }) {
+  const scope=caller?.workflowScope,claim=bot?.ownerTaskReturn,grant=claim?.helperReturn;
+  if(scope?.kind!=='owner-request-v1' || pane?.provider!=='codex')return null;
+  if(bot.id!==caller.botId || bot.generationId!==caller.generationId || bot.paused===true
+    || caller.provider!=='codex' || caller.sessionId!==grant?.sessionId || !ownerProviderSnapshotCurrent(bot,grant)
+    || bot.inflight?.issuingTurnId!==caller.issuingTurnId || JSON.stringify(bot.inflight?.workflowScope)!==JSON.stringify(scope)
+    || claim?.taskAssignmentVersion!==1 || claim.state!=='executing' || claim.claimId!==scope.claimId
+    || claim.messageId!==scope.originMessageId || claim.generationId!==caller.generationId
+    || grant?.state!=='granted' || grant.issuingTurnId!==caller.issuingTurnId
+    || grant.originMessageId!==claim.messageId || grant.generationId!==caller.generationId
+    || !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt<=Date.now()
+    || JSON.stringify(claim.requestIds)!==JSON.stringify(requestIds) || JSON.stringify(scope.requestIds)!==JSON.stringify(requestIds)
+    || !checkpoint?.source || checkpoint.initializing || checkpoint.kind || typeof framed!=='string')throw new Error('Exact prospective follow authority or lifecycle checkpoint is unavailable; nothing was sent.');
+  const assignment={version:1,kind:'owner-follow-delivery-v1',id,accepted:true,botId:caller.botId,claimId:claim.claimId,
+    ownerMessageId:claim.messageId,generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,requestIds:[...requestIds],
+    paneId:pane.id,provider:pane.provider,sessionId:pane.sessionId,deliveryId:(framed.match(/\[delivery (D-[0-9a-f]{8})\]/g)||[]).length===1 ? framed.match(/\[delivery (D-[0-9a-f]{8})\]/)[1] : null,
+    framedSha256:createHash('sha256').update(framed).digest('hex'),checkpoint:{source:checkpoint.source,cursor:checkpoint.cursor,activeTurn:checkpoint.activeTurn??null,activeStartedAt:checkpoint.activeStartedAt??null}};
+  const helper={paneId:pane.id,provider:pane.provider,sessionId:pane.sessionId,followed:true,followAssignment:assignment,
+    parentCaller:{generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,taskClaimId:claim.claimId}};
+  if(!validOwnerFollowAssignment(helper,pane))throw new Error('Exact prospective follow identity is unavailable; nothing was sent.');
+  return assignment;
 }
 export function recordHelper(helper, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
   if (!dir) return false;
-  const file = join(dir, 'helpers.json');
-  let list = [];
-  try { list = JSON.parse(readFileSync(file, 'utf8')); } catch { list = []; }
-  const at = Date.now();
-  const completionEnrollment = helper.completionEnrollment || (helper.provider === 'codex'
-    ? adapterFor(helper).completionEnrollment(helper, at) : null);
-  list.push({ ...helper, at, ...(completionEnrollment ? { completionEnrollment } : {}) });
-  try { writeFile(file, JSON.stringify(list.slice(-50), null, 1), { mode: 0o600 }); return true; } catch { return false; }
+  try{return mutateHelperHistory(join(dir,'helpers.json'),list=>{
+    // Revalidate after lock acquisition, not against an earlier CLI snapshot.
+    const caller=resolveBotCaller(env,callerOptions);
+    if(!caller || caller.botFolder!==dir)throw Error('The helper caller changed.');
+    if(helper.followAssignment && list.some(row=>row?.followAssignment?.id===helper.followAssignment.id))throw Error('Duplicate follow receipt.');
+    const at=Date.now(),currentBot=caller.workflowScope?.kind==='owner-request-v1' ? JSON.parse(readFileSync(join(dir,'bot.json'),'utf8')) : null;
+    const taskClaimId=caller.workflowScope?.kind==='owner-request-v1' && currentBot?.ownerTaskReturn?.taskAssignmentVersion===1
+      && currentBot.ownerTaskReturn.claimId===caller.workflowScope.claimId && currentBot.ownerTaskReturn.state==='executing'
+      ? currentBot.ownerTaskReturn.claimId : null;
+    if(helper.followAssignment && (!taskClaimId || helper.followAssignment.claimId!==taskClaimId || helper.followAssignment.botId!==caller.botId))throw Error('The follow claim changed.');
+    const completionEnrollment=helper.completionEnrollment || (helper.provider==='codex' ? adapterFor(helper).completionEnrollment(helper,at) : null);
+    const row={...helper,at,...(completionEnrollment ? {completionEnrollment} : {}),
+      ...(caller.generationId && caller.issuingTurnId ? {parentCaller:{generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,...(taskClaimId ? {taskClaimId} : {})}} : {})};
+    if(helper.followAssignment && !validOwnerFollowAssignment(row,{id:row.paneId,provider:row.provider,sessionId:row.sessionId}))throw Error('Invalid follow receipt.');
+    return {next:[...list,row],value:true};
+  });}catch{return false;}
+}
+
+/** Scoped handoff preparation. Original words prove provenance; the private host
+ * grant supplies typed permission. Existing runtimes remain unsupported. New
+ * helpers use the exclusive native preparation path before any terminal effect.
+ */
+export function reserveScopedAssignment({ flags, ownerWords, requestIds, deliveryId, checkout, prompt, pane = null }, { env = process.env } = {}) {
+  if (flags['continuation-scope'] === undefined) return null;
+  if (flags['continuation-scope'] !== 'scoped-local-coding-v1') throw new Error('Unsupported continuation scope.');
+  const ownerRef = ownerWords?.id || flags['scope-owner-ref'];
+  if (flags.observe || typeof ownerRef !== 'string' || !requestIds.length) throw new Error('Scoped work requires the original authenticated owner reference and its exact canonical requests.');
+  const caller = resolveBotCaller(env);
+  if (!caller?.generationId || !caller.botFolder) throw new Error('Scoped work requires a current generation-bound bot caller.');
+  const directory = join(caller.botFolder, 'assignment-scopes');
+  const store = createAssignmentScopeStore({ directory, readAuthority: input => readAssignmentScopeSources(caller,
+    { ...input, target: pane ? { paneId: pane.id, provider: pane.provider ?? null, sessionId: pane.sessionId ?? null,
+      incarnationId: pane.incarnationId ?? null, runtimeRunId: pane.runtimeRunId ?? null } : null }, { env }) });
+  const reservation = store.reserve({ deliveryId, ownerRef, requestIds, checkout: realpathSync(checkout), prompt });
+  return { reservation, reservationPath: join(directory, deliveryId + '.json'),
+    allowed: reservation.authorization.interpretedScope && !pane,
+    reason: pane ? 'An existing terminal has no enforced scoped launch binding. No scoped work was sent.'
+      : 'The original owner reference was saved, but current authenticated typed scope admission is unavailable. No scoped work was sent.' };
 }
 import { requestDaemon, defaultDaemonSocket } from './termfleetctl.mjs';
 import { briefItems, briefBlock, newDeliveryId, normId, idsIn, record as recordRequirement, loadLedger } from '../termcontrol/bridge/requirements.mjs';
@@ -230,9 +302,25 @@ async function target(query, selfId) {
   return { pane: found.pane, panes };
 }
 
+/** Read-only attribution, never a new execution or approval grant. */
+export async function readCallerIdentity(caller, { readState } = {}) {
+  if (caller.kind !== 'bot') return { kind: 'terminal', paneId: caller.paneId || null };
+  if (!caller.generationId || !caller.issuingTurnId) throw Error('Current bot turn identity is unavailable.');
+  const read = readState || (await import('./lib/bot-caller.mjs')).readBotCallerState;
+  const state = read(caller.botFolder);
+  if (state?.id !== caller.botId || state.generationId !== caller.generationId
+    || (state.active || state.provider) !== caller.provider || state.inflight?.issuingTurnId !== caller.issuingTurnId)
+    throw Error('Current bot turn identity changed; no identity was confirmed.');
+  return { kind: 'bot', botId: caller.botId, generationId: caller.generationId,
+    issuingTurnId: caller.issuingTurnId, provider: caller.provider, paneId: null };
+}
+
 async function main(argv) {
   const [command, ...rest] = argv;
+  if (command === 'help' || command === '--help' || command === '-h') return out(USAGE);
   const { positional, flags } = parseArgs(rest);
+  if (flags['scope-owner-ref'] !== undefined && flags['continuation-scope'] === undefined) fail('--scope-owner-ref requires the explicit scoped launch profile.', 3);
+  if (flags['continuation-scope'] !== undefined && !['start', 'send', 'ask'].includes(command)) fail('Scoped work is supported only at an explicit handoff boundary.', 3);
   const observationError = observationProblem(flags, command);
   if (observationError) fail(observationError, 2);
   const caller = resolveCaller();
@@ -244,6 +332,15 @@ async function main(argv) {
   }
   const selfId = typeof flags.from === 'string' ? flags.from : caller.paneId || null;
   const json = flags.json === true;
+
+  if (command === 'review-assignment') {
+    if(caller.kind!=='bot' || positional.length!==1 || Object.keys(flags).some(key=>key!=='json'))fail('Use review-assignment with one original task claim from the current bot turn.',3);
+    const {reviewOwnerAssignment}=await import('./lib/owner-assignment-client.mjs');
+    const receipt=await reviewOwnerAssignment(positional[0]);
+    out(JSON.stringify(receipt));if(!receipt.ok)process.exitCode=3;return;
+  }
+
+  if (command === 'identity') return out(JSON.stringify(await readCallerIdentity(caller), null, 2));
 
 
   if (command === 'context') {
@@ -317,6 +414,10 @@ async function main(argv) {
     // A plain shell terminal has no agent to receive and queue a message; typing text into it
     // as commands is a safety bug. Refuse the send entirely.
     if (pane.provider === 'shell') fail(`Cannot send to ${pane.profile?.name || pane.project || pane.id} (${pane.id}): it is a plain shell with no agent. Text typed into it would run as commands. Hand it over first, or start an agent in it.`);
+    try {
+      const scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery, checkout: pane.cwd, pane });
+      if (scoped && !scoped.allowed) fail(scoped.reason, 3);
+    } catch (error) { fail(`Scoped work was not sent: ${error.message}`, 3); }
     // A bot runs outside the terminals; its messages say which bot sent them.
     const bot = caller.kind === 'bot' ? { id: `bot:${caller.botId}`, bot: caller.name } : null;
     const from = bot || panes.find((p) => p.id === selfId) || (selfId ? { id: selfId } : null);
@@ -339,6 +440,11 @@ async function main(argv) {
         out(startup.note);
       }
     }
+    // A fresh owner follow records its own pre-send checkpoint, never the old helper's incarnation.
+    const followCaller=!flags.observe ? resolveBotCaller() : null;
+    const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
+      ? prepareOwnerFollowAssignment({caller:followCaller,bot:JSON.parse(readFileSync(join(followCaller.botFolder,'bot.json'),'utf8')),pane,
+        requestIds:reqs.ids,framed:framedMessage(text,from,{ownerWords,requirements,delivery}),checkpoint:captureOwnerFollowCheckpoint(pane)}) : null;
     const since = Date.now();
     const wasBusy = pane.turn === 'working' || pane.producing === true;
     const sent = await delegate(pane, text, { from, ownerWords, requirements, delivery });
@@ -360,7 +466,8 @@ async function main(argv) {
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
     recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
-    if (receipt.queued && !flags.observe && botFolder()) recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
+    if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
+    if (!followAssignment && receipt.queued && !flags.observe && botFolder()) recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
@@ -373,7 +480,7 @@ async function main(argv) {
     const limit = inBot ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
     if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
+      if(!followAssignment)recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
       return out(`${pane.profile?.name || pane.project} is still working after ${limit} seconds. You are now following it and will be woken when it finishes its turn. Tell Noam in one plain sentence that it is in progress, then end your turn.`);
     }
     if (json) return out(JSON.stringify(result.error ? result : { state: result.state, reply: result.reply, note: result.note || null }, null, 2));
@@ -397,6 +504,12 @@ async function main(argv) {
   }
 
   if (command === 'start') {
+    const taskInputs = ['task', 'task-file', 'file'].filter(key => flags[key] !== undefined);
+    if (taskInputs.length !== 1) fail('Start needs exactly one of --task, --task-file or --file.', 2);
+    const taskInput = taskInputs[0];
+    if (typeof flags[taskInput] !== 'string' || !flags[taskInput].trim()) fail('The task input must not be empty.', 2);
+    let taskText = taskInput === 'task' ? flags.task : readFileSync(flags[taskInput], 'utf8');
+    if (!taskText.trim()) fail('The task file must contain a nonempty task.', 2);
     // One bot runs at most a few terminals at once (default 3): past that it closes one first.
     const ownDir = botFolder();
     if (ownDir) {
@@ -416,8 +529,7 @@ async function main(argv) {
     // TF-102: the task carries Noam's items in his words and a receipt mark, so the start is
     // confirmed only once the new agent has really begun (not stuck on a startup prompt).
     const startPictures = pictureFlags(flags);
-    let taskText = typeof flags['task-file'] === 'string' ? readFileSync(flags['task-file'], 'utf8') : typeof flags.task === 'string' ? flags.task : '';
-    //Every terminal gets a plain name: on its map card and in TermControl's list (complaint #17).
+    // Every terminal gets a plain name: on its map card and in TermControl's list (complaint #17).
     const startName = terminalName(flags.name, taskText);
     if (startName && typeof flags.title !== 'string') flags.title = startName;
     let worktreeMeta = null;
@@ -444,22 +556,37 @@ async function main(argv) {
     // Reject explicitly; silently rewriting a prohibited choice hides the denial.
     try { assertProviderLaunch(flags.provider, { surface: 'team-start' }); }
     catch (error) { fail(error.message, 4); }
-    const reqs = taskText ? requirementIds(flags, taskText, { selfId }) : { ids: [] };
+    const ownerWords = flags['owner-words'] === undefined ? null : findOwnerWords(String(flags['owner-words']), { botId: caller.kind === 'bot' ? caller.botId : null });
+    if (flags['owner-words'] !== undefined && !ownerWords) fail('No verified original owner message matches this start request.', 3);
+    const reqs = taskText ? requirementIds(flags, taskText, { selfId, ownerWords }) : { ids: [] };
     if (reqs.error) fail(reqs.error);
     const delivery = taskText ? newDeliveryId() : null;
     if (taskText) {
+      if (flags['continuation-scope'] !== undefined) {
+        const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error);
+        taskText = `${taskText.trim()}\n\nRestricted local assignment: edit, build, test and verify only in the authorized checkout. Network, plugins, hooks, external tools, delegation, later terminal input and post-exit shells are unavailable. Use headless checks only; never open a window on the operator's screen. Report the actual result and any limitation in your final answer. Do not update external request stores or claim a deployment.\nCanonical request items:\n${brief.named.map(item => `- ${item.id}: ${item.words}`).join('\n')}\n[delivery ${delivery}]`;
+      } else {
       // A new agent can read what earlier sessions in its folder said and decided (complaint #6).
       taskText = `${taskText.trim()}\n\nEarlier agent sessions in this folder (what was said and decided before): run \`termfleet-session-digest recent\`, or \`termfleet-session-digest search <words>\`, before asking Noam to repeat anything. Never run a headed (visible) browser or test, or open a window on Noam's screen, unless he approves it with a button question in the app: use headless runs or xvfb-run.`;
       if (reqs.ids.length) { const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error); taskText = `${taskText.trim()}\n\n${briefBlock(brief, { delivery })}`; }
       else taskText = `${taskText.trim()}\n\n[delivery ${delivery}]`;
+      }
     }
+    let scoped = null;
+    try {
+      if (flags['continuation-scope'] !== undefined && startPictures.length) throw new Error('Scoped work cannot send later terminal input.');
+      scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery,
+        checkout: flags.cwd || process.cwd(), prompt: taskText });
+      if (scoped && !scoped.allowed) fail(scoped.reason, 3);
+    } catch (error) { fail(`Scoped work was not started: ${error.message}`, 3); }
     const args = ['spawn'];
     for (const key of ['provider', 'model', 'cwd', 'title', 'goal', 'near']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
+    if (scoped) {
+      if (flags.model || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, near and goal overrides are unsupported.', 3);
+      args.push('--scope-reservation', scoped.reservationPath, '--no-start-app');
+    }
     if (taskText) {
-      const dir = join(os.homedir(), '.cache', 'termfleet', 'tasks');
-      mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const file = join(dir, `${delivery}.md`);
-      writeFile(file, taskText, { mode: 0o600 });
+      const file = stageChildTask(taskText);
       args.push('--task-file', file);
     }
     const enrollmentStartedAt = Date.now();
@@ -528,9 +655,13 @@ async function main(argv) {
       else { const { pane } = await target(query, null); paneId = pane.id; name = pane.profile?.name || pane.project || pane.id; }
       if (known) name = known.task || known.paneId;
     }
-    const { list: next, count } = endFollows(list, { paneId, all: flags.all === true });
+    let count;
+    try{count=mutateHelperHistory(file,current=>{
+      if(resolveBotCaller()?.botFolder!==dir)throw Error('The helper caller changed.');
+      const result=endFollows(current,{paneId,all:flags.all===true});
+      return {next:result.count?result.list:null,value:result.count};
+    });}catch{fail('The follow change could not be confirmed; it was not acknowledged.',3);}
     if (!count) return out(flags.all === true ? 'You were not following anyone.' : `You were not following ${name}.`);
-    writeFile(file, JSON.stringify(next, null, 1), { mode: 0o600 });
     return out(`Stopped following ${name}${count > 1 && flags.all === true ? ` (${count})` : ''}: its turns will not wake you.`);
   }
 
@@ -568,6 +699,7 @@ async function main(argv) {
     else owned = ownedChildren(panes, caller.paneId);
     const r = await closeOwnTerminal({
       query, panes, owned, resolvePane, stateOf,
+      recordClosed: dir ? (helper, receipt) => recordHelperClosure(dir, helper, receipt) : undefined,
       request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
     });
     if (json) return out(JSON.stringify(r));

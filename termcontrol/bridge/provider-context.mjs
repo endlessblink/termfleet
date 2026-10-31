@@ -2,6 +2,20 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { claudeTranscript } from './paths.mjs';
+import path from 'node:path';
+import { uploadDir } from './uploads.mjs';
+
+const EXT = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp', 'application/pdf': '.pdf' };
+/** Writes embedded bytes once (named by their hash) into the uploads folder; null if they cannot be kept. */
+function savedEmbedded(base64, mediaType) {
+  try {
+    const bytes = Buffer.from(base64, 'base64');
+    if (!bytes.length) return null;
+    const file = path.join(uploadDir(), `embedded-${crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 32)}${EXT[mediaType] || '.bin'}`);
+    if (!fs.existsSync(file)) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, bytes, { mode: 0o600 }); }
+    return file;
+  } catch { return null; }
+}
 import { transcriptPath as codexTranscript } from './adapters/codex.mjs';
 import { conversationRecords } from '../../scripts/lib/handoff-records.mjs';
 
@@ -34,6 +48,8 @@ function publicBlocks(blocks, attachments, excluded) {
       if (embedded) {
         const hash = digest(Buffer.from(embedded, 'base64'));
         ref = attachments.find(a => { try { return digest(fs.readFileSync(a.path)) === hash; } catch { return false; } })?.path;
+        // A picture that only lives inside the old conversation is saved as a file so it travels too.
+        if (!ref) ref = savedEmbedded(embedded, block.source?.media_type || String(block.image_url || '').slice(5).split(';')[0]);
       }
       if (typeof ref === 'string' && !ref.startsWith('data:')) attachments.push({ path: ref, kind: block.type });
       else throw new Error('An embedded attachment is unavailable as a portable local file; switching stopped.');
@@ -48,7 +64,8 @@ function publicBlocks(blocks, attachments, excluded) {
       if (typeof block.text === 'string') textReferences(block.text, attachments);
       return [{ ...block, ...(Array.isArray(block.content) ? { content: publicBlocks(block.content, attachments, excluded) } : {}) }];
     }
-    throw new Error(`Unsupported public content block (${block?.type || 'unknown'}); switching stopped.`);
+    // An unfamiliar block is left out (never copied, so nothing private can travel); it must not stop the move.
+    return [{ type: 'omitted', original: String(block?.type || 'unknown').slice(0, 40) }];
   });
 }
 
@@ -126,7 +143,10 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
       if (!fs.statSync(ref.path).isFile() || fs.statSync(ref.path).size > 32 * 1024 * 1024) throw new Error('Attachment size limit.');
       const bytes = fs.readFileSync(ref.path);
       return { ...ref, bytes: bytes.length, sha256: digest(bytes), interpretation: 'not verified; inspect before relying on it' };
-    } catch { throw new Error('An attachment is unavailable; switching stopped.'); }
+    } catch (error) {
+      if (/Private/.test(error?.message || '')) throw new Error('An attachment is unavailable or private; switching stopped.');
+      return { ...ref, unavailable: true, interpretation: 'file no longer exists; mention it was not carried over' };
+    }
   });
   const payload = {
     version: 1, source: { provider, sessionId: sessionId || null, transcript: file, sha256: transcript ? digest(transcript) : null },
@@ -137,9 +157,19 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
     attachments: files, exclusions: [...excluded, { kind: 'provider-private-reasoning' }],
     coverage: 'All retained accessible public records; content absent before capture cannot be reconstructed. No silent text truncation.',
   };
-  const json = JSON.stringify(payload);
+  let json = JSON.stringify(payload);
   if (SECRET.test(json)) throw new Error('Potential credential content detected; switching stopped without copying it.');
-  if (Buffer.byteLength(json) > maxBytes) throw new Error(`Portable context exceeds the ${maxBytes}-byte safety limit; switching stopped without truncation.`);
+  // Too long: leave out the oldest history (newest 20 of each kept) and say exactly what was left out.
+  const left = { chat: 0, records: 0, ownerRecords: 0, actions: 0, workLedger: 0 }, keep = { actions: 10, records: 20, chat: 20, workLedger: 10, ownerRecords: 5 };
+  const over = () => ['actions', 'records', 'chat', 'workLedger', 'ownerRecords'].find(key => Array.isArray(payload[key]) && payload[key].length > keep[key]);
+  while (Buffer.byteLength(json) > maxBytes && over()) {
+    const key = over();
+    const cut = Math.max(1, Math.min(payload[key].length - keep[key], Math.ceil(payload[key].length / 10)));
+    payload[key] = payload[key].slice(cut); left[key] += cut;
+    payload.coverage = `Newest history only: the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} of Noam's recorded messages were left out to fit; they remain searchable with termfleet-memory search. No other text was shortened.`;
+    json = JSON.stringify(payload);
+  }
+  if (Buffer.byteLength(json) > maxBytes) throw new Error(`Portable context exceeds the ${maxBytes}-byte safety limit even with only the newest history; switching stopped.`);
   const sha256 = digest(json);
   const receipt = contextReceipt(payload, sha256);
   return { payload, json, sha256, receipt };

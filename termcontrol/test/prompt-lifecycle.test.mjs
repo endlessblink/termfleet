@@ -48,6 +48,27 @@ test('disconnect and unknown screen preserve approval history but cannot remind;
   assert.equal(f.reminders().length, 1, 'a genuinely active unanswered approval may remind after reconnect');
 });
 
+test('idle with blank or unreadable output retains the original approval across restart and refresh', async t => {
+  const f = fixture(t); await f.look();
+  const originalId = f.cards()[0].id;
+  f.pane.turn = 'idle';
+  for (const screen of ['', '   \n', null]) {
+    await f.look({ current: null, screen });
+    const view = await refreshCards(f, { currentAsk: null, screen });
+    const card = view.messages.find(message => message.id === originalId);
+    assert.equal(card.settled, undefined, 'idle and missing output are not resolution authority');
+    assert.equal(card.promptState, 'unknown');
+    const restarted = new Bots({ dir: f.bots.dir, checks: { home: os.tmpdir() }, notify: () => {} });
+    assert.equal(restarted.messages(f.bot.id).find(message => message.id === originalId).settled, undefined);
+  }
+  assert.equal(f.cards().length, 1, 'unknown observation never duplicates the original approval');
+  assert.equal(f.reminders().length, 0, 'unknown approval is retained quietly');
+  f.pane.turn = 'waiting';
+  await f.look();
+  assert.equal(f.cards()[0].id, originalId);
+  assert.equal(f.cards()[0].promptState, 'active');
+});
+
 test('confirmed terminal exit immediately retires approval', async t => {
   const f = fixture(t); await f.look(); await f.look({ panes: [] });
   assert.equal(f.cards()[0].settled, true);
@@ -116,12 +137,12 @@ const server = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url),
 const start = server.indexOf('const current = await currentPanes({ fresh: true });', server.indexOf('const existing = choiceReceipts.get(pane.id, payload.askId)'));
 const end = server.indexOf('// A typed answer whose question is gone', start);
 assert.ok(start >= 0 && end > start, 'the send route has a fresh authority check');
-async function routeAuthority({ bots, pane, daemon = true, currentAsk = ask, screen = 'Live synthetic menu', cachedScreen = null, choice = '1' }) {
+async function routeAuthority({ bots, pane, daemon = true, currentAsk = ask, screen = 'Live synthetic menu', cachedScreen = null, choice = '1', screenAsk = currentAsk }) {
   return vm.runInNewContext(`(async () => { ${server.slice(start, end)} return {verified:true}; })()`, {
     bots, payload: { pane: pane.id, askId: ask.id, choice },
     currentPanes: async () => ({ daemon, panes: [pane] }),
     visibleScreenOf: () => cachedScreen, liveScreenOf: async () => screen,
-    pendingAsk: () => currentAsk, screenPermissionAsk: () => null,
+    pendingAsk: () => currentAsk, screenPermissionAsk: () => screenAsk,
     retireTerminalPrompt, res: {}, json: (_res, status, body) => ({ status, ...body }),
   });
 }
@@ -152,6 +173,17 @@ test('send route changed prompt retires exactly the old ID while invalid choice 
   assert.equal(f.cards()[0].settled, undefined, 'invalid choice is not proof that a live prompt ended');
   await routeAuthority({ bots: f.bots, pane: f.pane, currentAsk: { ...ask, id: 'replacement' } });
   assert.equal(f.cards()[0].settled, true);
+});
+
+test('a readable screen without the same live permission cannot retire or authorize the retained approval', async t => {
+  const f = fixture(t); await f.look();
+  for (const screenAsk of [null, { ...ask, id: 'different-screen-permission' }]) {
+    const result = await routeAuthority({ bots: f.bots, pane: f.pane, screenAsk });
+    assert.equal(result.status, 409);
+    assert.equal(result.notSent, true);
+    assert.equal(result.verified, undefined);
+    assert.equal(f.cards()[0].settled, undefined);
+  }
 });
 
 const refreshStart = server.indexOf('view.messages = await Promise.all(view.messages.map(async (card) => {', server.indexOf('// A chat refresh checks its open cards'));

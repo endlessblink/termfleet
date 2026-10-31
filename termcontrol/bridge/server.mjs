@@ -1,28 +1,35 @@
 #!/usr/bin/env node
+import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
 // reach it from a phone on the same network.
 import http from 'node:http';
+import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { retrieveActionEvidence } from './action-evidence.mjs';
-import { issueBotCaller } from '../../scripts/lib/bot-caller.mjs';
+import { issueBotCaller, resolveBotCaller, BOT_CALLER_TOKEN_ENV } from '../../scripts/lib/bot-caller.mjs';
+import { handleBotRequirementsCommand } from './bot-requirements-command.mjs';
+import { createContinuationReviewObserver } from './continuation-review-observer.mjs';
+import { createAuthenticatedScopeIntake, createAuthenticatedScopeLookup } from './authenticated-scope-intake.mjs';
+import { createFileContinuationRunner, canResumeFileContinuationOwner } from './continuation-file-runner.mjs';
 import { linkObservedHelper } from './helper-link.mjs';
 import { getTokenSummary } from './token-monitor.mjs';
 import { canvasSidebarView, listPanes, reconcileLivePanes, readWorkspace, inventoryVersion } from './inventory.mjs';
 import { rolloutForStart, promptToken, completionLifecycle } from './adapters/codex.mjs';
 import { claudeTranscript } from './paths.mjs';
 import { readFeed } from './feed.mjs';
-import { handleAuthRoutes, currentUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
+import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
+import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
@@ -66,7 +73,7 @@ import { createSendOnce } from './send-once.mjs';
 import { contextFill } from './context-fill.mjs';
 import { Routines, describeDays } from './routines.mjs';
 import { profiles, rulesMessage } from './profiles.mjs';
-import { Bots, PROVIDERS as BOT_PROVIDERS, modelChoices } from './bots.mjs';
+import { Bots, runBrain, PROVIDERS as BOT_PROVIDERS, modelChoices } from './bots.mjs';
 import { runSide } from './side-reply.mjs';
 import { knownFolders, startFolder, subfolders, makeFolder } from './bot-folders.mjs';
 import { listSkills, approveSkill, rejectSkill, suggestSkill, checkSkill } from './skills.mjs';
@@ -83,7 +90,7 @@ import { collectWaiting, createWaitingNotifier } from './waiting.mjs';
 import { asksForFile, isRealRequest, askTitle, dismissAsk, itemsByAsk, statusFromItems } from '../../scripts/termfleet-asks.mjs';
 import { botAsksFromItems } from './bot-request-panel.mjs';
 import { createAsksSidecarWriter, defaultAsksDir } from './asks-sidecar.mjs';
-import { itemsView, replyDetails, record as recordRequirement, loadLedger as loadRequirementLedger } from './requirements.mjs';
+import { itemsView, replyDetails, record as recordRequirement, loadLedger as loadRequirementLedger, dropDismissedAsk } from './requirements.mjs';
 import { recordOwnerWords } from './owner-words.mjs';
 import { tryNowItems } from './bot-testing.mjs';
 import { readInstalledPromotion } from './release-installation.mjs';
@@ -98,6 +105,8 @@ function installedPromotion() {
 }
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
+import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
+import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
 import { createDeliveryReconciler, createDeliveryObserver } from './delivery-reconciliation.mjs';
 import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS } from './terminal-health.mjs';
 
@@ -109,9 +118,14 @@ const automaticInterval = (action, ms, label) => automatic.schedule(action, {ms,
   onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,label,once:true,
   set:setTimeout,clear:clearTimeout,onError:error=>console.error(`[automatic ${label}]`,error.message)});
+const maintenanceAdmission = createMaintenanceAdmission();
+const currentUser = (req) => authenticatedUser(req, { readOnly: maintenanceAdmission.snapshot().sealed });
 let maintenanceDrain = null;
 const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOString(), get automatic_actions(){return {...automatic.status(),maintenance:maintenanceDrain};},
-  source_sha256: createHash('sha256').update(['server.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
+    registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
+    bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
+  source_sha256: createHash('sha256').update(['../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -132,6 +146,7 @@ const HOST = process.env.TC_HOST || '127.0.0.1';
 const MAX_AGE = Number(process.env.TC_MAX_AGE_HOURS || 24) * 3600 * 1000;
 
 const json = (res, code, body) => {
+  if (res.req && maintenanceAdmission.refused(res.req)) { code=503; body=maintenanceRefusal(); }
   const payload = JSON.stringify(body);
   res.writeHead(code, {
     'content-type': 'application/json; charset=utf-8',
@@ -196,6 +211,33 @@ async function currentPanes({ fresh = false } = {}) {
   const build = buildCurrentPanes().then((value) => { panesShared = { at: Date.now(), value }; return value; }).finally(() => { if (panesBuilding === build) panesBuilding = null; });
   if (!fresh) panesBuilding = build;
   return build;
+}
+
+async function currentBotClosePlan(bot) {
+  const inventory = await currentPanes({ fresh: true });
+  // The presentation inventory merges session IDs. Only an explicit, fresh raw
+  // daemon list can prove absence without hiding duplicate or unknown entries.
+  let absentFromDaemon = () => false;
+  try {
+    const result = await requestDaemon({ type: 'listSessions' }, defaultDaemonSocket());
+    const sessions = result?.value?.sessions;
+    if (result?.ok === true && Array.isArray(sessions) && sessions.every(s => s && typeof s.id === 'string')) {
+      absentFromDaemon = paneId => !sessions.some(s => s.id === paneId);
+    }
+  } catch { /* Unknown daemon state cannot consume a closure receipt. */ }
+  let enrolled = [];
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(bots.folder(bot.id), 'helpers.json'), 'utf8'));
+    if (Array.isArray(saved)) enrolled = saved;
+  } catch { /* Unknown enrollment cannot consume a closure receipt. */ }
+  return botClosePlan({ bot, panes: inventory.panes, routines: routines.forPane(`bot:${bot.id}`), watches: bots.watches(bot.id),
+    helperClosed: helper => {
+      const matching = enrolled.filter(h => h?.paneId === helper.paneId);
+      const panes = inventory.panes.filter(p => p.id === helper.paneId);
+      return inventory.daemon === true && absentFromDaemon(helper.paneId) && panes.length <= 1 && !panes.some(p => p.alive !== false)
+        && matching.length === 1 && JSON.stringify(matching[0]) === JSON.stringify(helper)
+        && hasVerifiedHelperClosure(bots.folder(bot.id), helper);
+    } });
 }
 
 async function buildCurrentPanes() {
@@ -455,7 +497,45 @@ function refreshAgentHealth() {
 }
 automaticTimeout(refreshAgentHealth, 90_000, 'agent-health-start');
 automaticInterval(refreshAgentHealth, 60 * 60_000, 'agent-health');
-const bots = new Bots({ callerIssuer: issueBotCaller, actionEvidence: { recordActionEvidence, queryActionEvidence }, side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
+// Keep the established receipt authority shared with the ordinary agent CLIs.
+// Private tests inject a separate authority without changing runtime routing.
+const botCallerOptions = {};
+const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, callerIssuer: input => issueBotCaller(input, botCallerOptions), actionEvidence: { recordActionEvidence, queryActionEvidence },
+  onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
+  continuationReviewObservation: (...args) => observeContinuationReview(...args),
+  side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
+const strictReviewRows = file => {
+  if (fs.statSync(file).size > 32 * 1024 * 1024) throw Error('Review source exceeds bounded read.');
+  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+};
+const observeContinuationReview = createContinuationReviewObserver({ automatic, bots, currentPanes,
+  readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
+  readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')),
+  loadItems: () => {
+    strictReviewRows(path.join(bots.reqDir(), 'ledger.jsonl'));
+    return [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
+  },
+  readLifecycle: completionLifecycle,
+  readQuestion: async pane => {
+    const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id);
+    return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen);
+  },
+});
+const findContinuationScope = createAuthenticatedScopeLookup({ getBots: () => bots, readWorkspace });
+const fileContinuations = createFileContinuationRunner({ bots, run: runBrain, providerGate: assertProviderLaunch,
+  findGrant: (id, _event, owner) => findContinuationScope({ botId: id, ownerRef: owner.id, generationId: bots.read(id)?.generationId }),
+  observe: async (id, event) => {
+    const observed = await observeContinuationReview(id, event);
+    if (!observed) return null;
+    const grant = findContinuationScope({ botId: id, ownerRef: observed.ownerMessageId, generationId: observed.botGeneration });
+    if (!grant) return null;
+    try {
+      const project = resolveProject(readWorkspace(), grant.project.id);
+      return { ...observed, cancelled: event.state === 'cancelled',
+        project: { id: project.id, checkout: project.cwd, realpath: fs.realpathSync(project.cwd) } };
+    } catch { return null; }
+  },
+});
 // Bind original methods to preserve bot state; only automatic wake is guarded.
 const automaticBots = new Proxy(bots,{get(target,key){const value=Reflect.get(target,key,target);return typeof value!=='function'?value:key==='wake'?automatic.guard(value.bind(target)):value.bind(target);}});
 
@@ -479,6 +559,21 @@ const deliveryObservationTimer = setInterval(() => {
 }, 30_000);
 deliveryObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(deliveryObservationTimer));
+const observeHelperCompletions = createHelperCompletionObserver({ automatic, bots, currentPanes,
+  readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
+  readLifecycle: completionLifecycle });
+const observeManualHelperReturns = createManualHelperReturnObserver({ automatic, bots, currentPanes,
+  readLifecycle: completionLifecycle,
+  readQuestion: async pane => {
+    const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id);
+    return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen) || null;
+  } });
+const helperCompletionObservationTimer = setInterval(() => {
+  observeHelperCompletions().then(() => observeManualHelperReturns())
+    .catch(() => console.error('[helper completion] observation unavailable'));
+}, 30_000);
+helperCompletionObservationTimer.unref?.();
+automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
 async function botEvents() {
   if(automatic.paused)return;
   if (!bots.list().length) return;
@@ -512,6 +607,38 @@ async function botEvents() {
     readAsk: async (pane) => { const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id); return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen); },
     readScreen: async (pane) => visibleScreenOf(pane.id) ?? await screenOf(pane.id),
   });
+  // Explicitly enabled file-only lane. It requires original host scope and
+  // complete fresh blocker coverage; the advisory observer retains unknowns.
+  // No unknown is promoted to clear to enable this path.
+  if (process.env.TC_ENABLE_FILE_CONTINUATION === '1') {
+    for (const summary of bots.list()) {
+      if (automatic.paused || automatic.draining) break;
+      const bot = bots.read(summary.id);
+      const candidate = Object.entries(bot?.helperEvents || {}).find(([, event]) =>
+        event.state === 'delivered' && event.continuation && !event.fileContinuation);
+      if (candidate) {
+        const result = await fileContinuations.execute(summary.id, candidate[0]);
+        // Only newer input saved by send during this exact restricted turn may
+        // resume here. Existing/automatic queues are never admitted by this path.
+        if (canResumeFileContinuationOwner({ bots, id: summary.id, result,
+          paused: automatic.paused, draining: automatic.draining,
+          readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')) })) {
+          await bots.drain(summary.id);
+        }
+      }
+    }
+  }
+  // Separate, explicitly enabled advisory lane. It never queues an ordinary
+  // parent turn or authorizes helper input, approval settlement, or closure.
+  if (process.env.TC_ENABLE_CONTINUATION_REVIEW === '1') {
+    for (const summary of bots.list()) {
+      if (automatic.paused) break;
+      const bot = bots.read(summary.id);
+      const candidate = Object.entries(bot?.helperEvents || {}).find(([, event]) =>
+        event.state === 'delivered' && event.continuation && !event.review);
+      if (candidate) await bots.reviewHelperContinuation(summary.id, candidate[0]);
+    }
+  }
   // Open requests with nothing running get one nudge after 15 quiet minutes (stall-wake.mjs).
   if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }));
 }
@@ -658,6 +785,7 @@ automaticInterval(async () => {
 async function readJson(req, max = 64 * 1024) {
   let raw = '';
   for await (const chunk of req) { raw += chunk; if (raw.length > max) throw Object.assign(new Error('Request too large.'), { code: 413 }); }
+  maintenanceAdmission.assertCurrent(req);
   try { return JSON.parse(raw || '{}'); } catch { throw Object.assign(new Error('Invalid request.'), { code: 400 }); }
 }
 
@@ -709,9 +837,10 @@ const handle = async (req, res) => {
 
   // Share target without an active worker (first use): drop the upload, open the app.
   if (url.pathname === '/share' && req.method === 'POST') {
-    req.resume();
-    req.on('end', () => { res.writeHead(303, { location: '/?share=0', 'cache-control': 'no-store' }); res.end(); });
-    return;
+    for await (const _chunk of req) { /* Discard the unsupported share payload. */ }
+    maintenanceAdmission.assertCurrent(req);
+    res.writeHead(303, { location: '/?share=0', 'cache-control': 'no-store' });
+    return res.end();
   }
   if (req.method === 'GET' && PUBLIC_APP_FILES.has(url.pathname)) return serveStatic(res, url.pathname.slice(5));
   // The notification worker must load before sign-in checks (it holds no data).
@@ -736,13 +865,60 @@ const handle = async (req, res) => {
     res.writeHead(200, { ...head, 'content-length': found.size });
     return fs.createReadStream(found.file).pipe(res);
   }
-  if (await handleAuthRoutes(req, res, url)) return;
+  if (await handleAuthRoutes(req, res, url, { beforeEffect: () => maintenanceAdmission.assertCurrent(req) })) return;
+  maintenanceAdmission.assertCurrent(req);
   if (res.writableEnded) return;
 
   // Event log endpoints: allow localhost without authentication (for agent hooks)
   const isLocalhost = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname);
   const remoteAddr = String(req.socket.remoteAddress || '');
   const isLocalConnection = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
+
+  // This is an attributed agent command, not a browser owner action. Never use
+  // a cookie, body-selected bot/folder, or localhost alone as write authority.
+  if (url.pathname === '/api/bot/assignment/review' && req.method === 'POST') {
+    if(!isLocalhost || !isLocalConnection)return json(res,403,{ok:false,message:'Local attributed bot command required.'});
+    let caller,body;
+    try {caller=resolveBotCaller({[BOT_CALLER_TOKEN_ENV]:req.headers['x-termfleet-bot-caller']},botCallerOptions);if(!caller)throw Error('missing caller');}
+    catch{return json(res,401,{ok:false,message:'Current bot caller required.'});}
+    try {body=await readJson(req,2048);}catch{return json(res,400,{ok:false,message:'Invalid task acknowledgment.'});}
+    const result=bots.acknowledgeOwnerAssignment(caller,body);
+    return json(res,result.ok?200:409,result);
+  }
+
+  // The only way a helper script adds a line to a bot chat: the bridge stays the single writer of chat files.
+  if (url.pathname === '/api/bot/chat-note' && req.method === 'POST') {
+    if (!isLocalhost || !isLocalConnection) return json(res, 403, { ok: false, error: 'Local bot command required.' });
+    let caller;
+    try {
+      caller = resolveBotCaller({ [BOT_CALLER_TOKEN_ENV]: req.headers['x-termfleet-bot-caller'] }, botCallerOptions);
+      if (!caller) throw Error('missing caller');
+    } catch { return json(res, 401, { ok: false, error: 'Current bot caller required.' }); }
+    let body;
+    try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, error: 'Invalid note.' }); }
+    if (!['handoff', 'note'].includes(body?.role) || typeof body.text !== 'string' || !body.text.trim()) return json(res, 400, { ok: false, error: 'Invalid note.' });
+    const entry = { role: body.role, text: body.text.slice(0, 600) };
+    if (typeof body.pane === 'string') entry.pane = body.pane.slice(0, 200);
+    if (typeof body.to === 'string') entry.to = body.to.slice(0, 200);
+    if (!bots.read(caller.botId)) return json(res, 404, { ok: false, error: 'Bot not found.' });
+    bots.append(caller.botId, { id: randomUUID().replace(/-/g, '').slice(0, 12), at: Date.now(), ...entry });
+    return json(res, 200, { ok: true });
+  }
+
+  if (url.pathname === '/api/bot/requirements/command' && req.method === 'POST') {
+    const refuse = (status, code, message) => json(res, status, { ok: false, error: message, message, code, outcome: 'not_written' });
+    if (!isLocalhost || !isLocalConnection) return refuse(403, 'requirements_local_caller_required', 'Local bot command required.');
+    let caller;
+    try {
+      caller = resolveBotCaller({ [BOT_CALLER_TOKEN_ENV]: req.headers['x-termfleet-bot-caller'] }, botCallerOptions);
+      if (!caller) throw Error('missing caller');
+    } catch { return refuse(401, 'requirements_caller_denied', 'Current bot caller required.'); }
+    let body;
+    try { body = await readJson(req, 8192); }
+    catch { return refuse(400, 'requirements_command_invalid', 'Invalid request command.'); }
+    const result = handleBotRequirementsCommand({ caller, body, bots });
+    return json(res, result.status, result.body);
+  }
 
   if (isLocalhost && isLocalConnection) {
     if (req.method === 'GET' && url.pathname === '/api/events/stats') return json(res, 200, agentEventStats());
@@ -889,9 +1065,10 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/push/key' && req.method === 'GET') return json(res, 200, { publicKey: push.keys().publicKey });
   if (url.pathname === '/api/push/latest' && req.method === 'GET') return json(res, 200, { note: push.latest() });
   if (url.pathname === '/api/presence' && req.method === 'POST') {
-    push.seen();
     let state = {};
     try { state = await readJson(req, 2048); } catch { state = {}; }
+    maintenanceAdmission.assertCurrent(req);
+    push.seen();
     // Which browsers run the current page (no content): explains a phone that never signs up.
     const ua = String(req.headers['user-agent'] || '').replace(/[^\w ./;()-]/g, '').slice(0, 120);
     if (!globalThis.__presenceSeen) globalThis.__presenceSeen = new Map();
@@ -902,6 +1079,7 @@ const handle = async (req, res) => {
     // A script error from a page we cannot inspect (the PC app's embedded WebKit). Text only.
     let body = {};
     try { body = await readJson(req, 2048); } catch { body = {}; }
+    maintenanceAdmission.assertCurrent(req);
     const ua = String(req.headers['user-agent'] || '').replace(/[^\w ./;()-]/g, '').slice(0, 80);
     console.error(`[page error] ${String(body.message || '?').slice(0, 300)} @ ${String(body.where || '?').slice(0, 200)} | ${ua}`);
     return json(res, 200, { ok: true });
@@ -909,6 +1087,7 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/push/report' && req.method === 'POST') {
     let body = {};
     try { body = await readJson(req, 4 * 1024); } catch { /* ignore a bad report */ }
+    maintenanceAdmission.assertCurrent(req);
     const step = String(body.step || "?").slice(0, 20);
     const line = `[push] phone ${step.startsWith("attach-") ? `picture ${step.slice(7)}: ${String(body.error || "").slice(0, 200)}` : step.startsWith("paste-") ? `pressed Paste picture: ${step.slice(6)}` : step === "tapped" ? "tapped Turn on notifications" : step === "on" ? "signed up for notifications" : `sign-up failed at "${step}": ${String(body.error || "").slice(0, 200)}`} (home screen app: ${Boolean(body.standalone)}; ${String(body.ua || '').slice(0, 160)})`;
     console.error(line);
@@ -996,6 +1175,16 @@ const handle = async (req, res) => {
     } catch (error) { result = { error: error.message || 'That did not work.' }; }
     return json(res, result.error ? 400 : 200, result);
   }
+  // Authenticated, exact saved-reply binding; never accepts a caller-supplied path.
+  if (url.pathname === '/api/bot-artifact' && req.method === 'GET') {
+    let artifact = null;
+    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')), url.searchParams); } catch {}
+    if (!artifact) return json(res, 404, { error: 'That result is not available in this bot’s workspace.' });
+    res.writeHead(200, { 'content-type': artifact.type, 'content-length': artifact.bytes.length,
+      'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/'/g, '%27')}`,
+      'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'" });
+    return res.end(artifact.bytes);
+  }
   if (url.pathname === '/api/bot' && req.method === 'GET') {
     let view = null;
     // read=1: the chat is on screen, so what it shows counts as read (unread badge in the list).
@@ -1032,6 +1221,7 @@ const handle = async (req, res) => {
     if (view) view.tryNow = tryNowItems(itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items);
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
+    if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages);
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });
   }
   // A bot's Activity (TF-098): what it and its terminal agents did, who approved it. Record only.
@@ -1084,6 +1274,7 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/ask/verdict' && req.method === 'POST') {
     let body = {};
     try { body = await readJson(req, 2048); } catch { body = {}; }
+    maintenanceAdmission.assertCurrent(req);
     const id = /^R-\d+$/.test(String(body.id || '')) ? String(body.id) : null;
     const works = body.verdict === 'works';
     if (!id || (!works && body.verdict !== 'broken')) return json(res, 400, { error: 'Which request, and does it work?' });
@@ -1103,6 +1294,7 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/asks/dismiss' && req.method === 'POST') {
     let body = {};
     try { body = await readJson(req, 1024); } catch { body = {}; }
+    maintenanceAdmission.assertCurrent(req);
     const n = Number(body.n);
     if (!Number.isInteger(n) || n < 1) return json(res, 400, { error: 'Which request?' });
     let file = null;
@@ -1110,19 +1302,72 @@ const handle = async (req, res) => {
     else if (body.pane) { const pane = (await currentPanes()).panes.find((p) => p.id === String(body.pane)); file = pane ? adapterFor(pane)?.transcriptPath(pane) : null; }
     if (!file || !String(file).endsWith('.jsonl')) return json(res, 404, { error: 'That conversation has no request list.' });
     dismissAsk(file, n);
-    return json(res, 200, { ok: true });
+    // The ledger is the one record of his requests: a dismissal closes the exact items there too.
+    // Terminal transcripts tag items with their own path; bot-chat numbering does not map, so only that case.
+    const dropped = body.bot ? 0 : dropDismissedAsk(file, n);
+    return json(res, 200, { ok: true, dropped });
   }
-  if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/question/resolve', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
+  if (url.pathname === '/api/bot/readiness' && req.method === 'GET') {
+    const id = url.searchParams.get('id');
+    if (!/^[a-f0-9]{12}$/.test(id || '')) return json(res, 400, { error: 'Provide one exact bot id.' });
+    return json(res, 200, bots.coordinationReadiness(id));
+  }
+  // Explicit authenticated agent management, with no human-message capability.
+  if (url.pathname === '/api/bot/agent-task' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    const result = bots.agentTask(body);
+    return result.ok ? json(res, 200, { ok: true, botId: body.id, sendId: body.sendId, messageId: result.messageId, repeated: result.repeated })
+      : json(res, 409, { ok: false, code: result.code || 'agent-task-refused' });
+  }
+  // Same authenticated control-session and cross-site boundary as owner sends,
+  // with fixed agent provenance and no answer, scope or owner-word capability.
+  if (['/api/bot/coordination-report-review','/api/bot/coordination-report-recover'].includes(url.pathname) && req.method === 'POST') {
+    let body;
+    try { body=await readJson(req,8192); } catch (error) { return json(res,error.code||400,{error:'Invalid report request.'}); }
+    const result=url.pathname.endsWith('-review') ? bots.reviewCoordinationReport(body) : bots.recoverCoordinationReport(body);
+    return json(res,result.ok?200:409,result);
+  }
+  if (url.pathname === '/api/bot/coordinate' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    if (!body || Array.isArray(body) || Object.keys(body).some(key => !['id', 'text', 'sendId', 'expected', 'requestIds'].includes(key))
+      || !body.expected || Array.isArray(body.expected) || Object.keys(body.expected).length !== 4
+      || typeof body.expected.ownerMessageId !== 'string' || !body.expected.ownerMessageId
+      || typeof body.expected.generationId !== 'string' || !body.expected.generationId || body.expected.provider !== 'codex' || body.expected.requireIdle !== true
+      || !/^[0-9a-f]{12}$/.test(body.id || '') || typeof body.text !== 'string' || !body.text.trim()
+      || typeof body.sendId !== 'string' || !/^[\w-]{8,80}$/.test(body.sendId))
+      return json(res, 400, { error: 'Provide only a bot id, coordination text and send identifier.' });
+    try {
+      const result = bots.send(body.id, body.text, { owner: false, from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, sendId: body.sendId, expected: body.expected, requestIds: body.requestIds });
+      if (!result.ok || !result.message?.id) return json(res, 400, { error: 'Coordination was not accepted.', code: result.code || 'coordination-refused' });
+      return json(res, 200, { ok: true, botId: body.id, messageId: result.message.id, sendId: body.sendId,
+        repeated: result.repeated === true, queued: result.queued === true });
+    } catch { return json(res, 503, { error: 'Coordination could not be confirmed.' }); }
+  }
+  if (url.pathname === '/api/bot/question/resolve' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    if (!body || Array.isArray(body) || Object.keys(body).some(key => !['id', 'questionId', 'resolution'].includes(key))
+      || !/^[a-f0-9]{12}$/.test(body.id || '') || typeof body.questionId !== 'string' || !body.questionId || body.questionId.length > 100)
+      return json(res, 400, { error: 'Invalid question resolution request.' });
+    try {
+      const result = bots.resolveQuestion(body.id, body.questionId, body.resolution,
+        { requestId: randomUUID(), channel: 'authenticated-control' });
+      return json(res, result.error ? 400 : 200, result);
+    } catch { return json(res, 503, { error: 'Question resolution could not be confirmed.' }); }
+  }
+  if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
     let result;
     try {
       result = url.pathname === '/api/bots' ? bots.create(body)
         : url.pathname === '/api/provider' ? bots.changeProvider(body.botId, body.provider)
-        : url.pathname === '/api/bot/send' ? bots.send(body.id, body.text, { images: body.images, files: body.files, owner: true, answerTo: body.answerTo, questionAnswer: body.questionAnswer, replyTo: body.replyTo, replyMedia: body.replyMedia, listTo: body.listTo, choices: body.choices, sendId: body.sendId })
-          : url.pathname === '/api/bot/question/resolve' ? bots.resolveQuestion(body.id, body.questionId, body.resolution)
+        : url.pathname === '/api/bot/send' ? bots.send(body.id, body.text, { images: body.images, files: body.files, owner: true, answerTo: body.answerTo, questionAnswer: body.questionAnswer, replyTo: body.replyTo, replyMedia: body.replyMedia, listTo: body.listTo, choices: body.choices, sendId: body.sendId, scopeIntent: body.scopeIntent })
           : url.pathname === '/api/bot/update' ? bots.update(body.id, body)
             : url.pathname === '/api/bot/retry' ? bots.retry(body.id)
+            : url.pathname === '/api/bot/stop' ? bots.stop(body.id)
             : url.pathname === '/api/bot/retract' ? bots.retract(body.id, body.msgId)
               : url.pathname === '/api/bot/profile/accept' ? bots.acceptProfile(body.id, body)
                 : url.pathname === '/api/bot/profile/dismiss' ? bots.dismissProfile(body.id)
@@ -1159,6 +1404,7 @@ const handle = async (req, res) => {
     let body = {};
     if (req.method === 'POST') {
       let raw = ''; for await (const chunk of req) { raw += chunk; if (raw.length > 4096) return json(res, 413, { error: 'Request too large.' }); }
+      maintenanceAdmission.assertCurrent(req);
       try { body = raw ? JSON.parse(raw) : {}; } catch { return json(res, 400, { error: 'Invalid request.' }); }
     }
     if (url.pathname === '/api/sleep' && req.method === 'GET') {
@@ -1183,15 +1429,17 @@ const handle = async (req, res) => {
     if (req.method === 'GET') return json(res, 200, listFolders.read(currentUser(req).id));
     if (req.method === 'POST') {
       let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>4096)return json(res,413,{error:'Request too large.'});}
+      maintenanceAdmission.assertCurrent(req);
       let body;try{body=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid change.'});}
       try{return json(res,200,listFolders.apply(currentUser(req).id,body));}catch(error){return json(res,400,{error:error.message || 'That did not work.'});}
     }
   }
   if (url.pathname === '/api/visit' && req.method === 'POST') {
     let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>1024)return json(res,413,{error:'Request too large.'});}
+    maintenanceAdmission.assertCurrent(req);
     let body;try{body=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid visit.'});}
     // Opening a sleeping terminal on the phone wakes it; its conversation shows meanwhile.
-    if (sleepMarked(String(body?.pane || ''))) wakePane(String(body.pane), { ask: daemonAsk }).catch(() => {});
+    if (sleepMarked(String(body?.pane || ''))) await wakePane(String(body.pane), { ask: daemonAsk }).catch(() => {});
     const {panes}=await currentPanes();if(!panes.some(p=>p.id===body.pane))return json(res,409,{error:'That conversation is no longer available.'});
     try{return json(res,200,{ok:true,lastUsedAt:visits.record(currentUser(req).id,body.pane)});}catch{return json(res,503,{error:'Recent conversation history could not be saved.'});}
   }
@@ -1199,19 +1447,19 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/prefs') {
     if (req.method === 'PUT' || req.method === 'POST') {
       let raw = '';
-      req.on('data', (c) => { raw += c; if (raw.length > 32768) req.destroy(); });
-      req.on('end', async () => {
+      for await (const chunk of req) { raw += chunk; if (raw.length > 32768) return json(res, 413, { error: 'Request too large.' }); }
+      maintenanceAdmission.assertCurrent(req);
         let body = {};
         try { body = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'bad request' }); }
 
         if (body.move && (body.direction === 'up' || body.direction === 'down')) {
           const { panes } = await currentPanes();
+          maintenanceAdmission.assertCurrent(req);
           const order = moveInOrder(panes, readPrefs().order, body.move, body.direction);
           return json(res, 200, writePrefs({ view: 'manual', order }));
         }
         return json(res, 200, writePrefs(body));
-      });
-      return;
+
     }
     return json(res, 200, readPrefs());
   }
@@ -1258,6 +1506,7 @@ const handle = async (req, res) => {
   // as a normal visible card in TermFleet; nothing existing is touched.
   if (url.pathname === '/api/spawn' && req.method === 'POST') {
     let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>16384)return json(res,413,{error:'Request too large.'});}
+    maintenanceAdmission.assertCurrent(req);
     let body;try{body=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid request.'});}
     const provider=PROJECT_PROVIDERS.some(p=>p.id===body.provider)?body.provider:null;
     const task=typeof body.task==='string'?body.task.trim():'';
@@ -1277,11 +1526,14 @@ const handle = async (req, res) => {
       try{project=resolveProject(readWorkspace(),body.projectId);}catch(error){return json(res,409,{error:error.message});}
       if(!projectLaunchReady(projectLaunchCapabilityPath()))return json(res,409,{error:'Open the updated TermFleet app before starting project agents.'});
     }
+    const {execFile}=await import('node:child_process');
+    maintenanceAdmission.assertCurrent(req);
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tc-spawn-'));const file=path.join(dir,'task.md');
     fs.writeFileSync(file,task,{mode:0o600});
     const args=legacy?spawnArgs(legacy,provider,file):projectLaunchArgs(project,provider,file);
-    const {execFile}=await import('node:child_process');
-    return execFile('termfleet-child',args,{timeout:60000},(err,stdout,stderr)=>{
+    return new Promise((resolve, reject) => {
+      execFile('termfleet-child',args,{timeout:60000},(err,stdout,stderr)=>{
+      try {
       fs.rmSync(dir,{recursive:true,force:true});
       let out={};try{out=JSON.parse(stdout);}catch{}
       if(err){
@@ -1296,6 +1548,8 @@ const handle = async (req, res) => {
       }
       if(out.ok!==true || !out.childPaneId)return json(res,502,{error:'The new terminal was not confirmed. Check TermFleet before retrying.',uncertain:true});
       return json(res,200,{ok:true,childPaneId:out.childPaneId});
+      } catch (error) { reject(error); } finally { resolve(); }
+      });
     });
   }
 
@@ -1315,7 +1569,7 @@ const handle = async (req, res) => {
     const id = botId || body.bot;
     const bot = bots.list().find((b) => b.id === id);
     if (!bot) return json(res, 404, { error: 'That bot no longer exists.' });
-    const plan = botClosePlan({ bot, panes: (await currentPanes()).panes, routines: routines.forPane(`bot:${bot.id}`), watches: bots.watches(bot.id) });
+    const plan = await currentBotClosePlan(bot);
     if (req.method === 'GET') return json(res, 200, plan);
     const result = await closeBotItems({ botId: bot.id, ids: Array.isArray(body.items) ? body.items.map(String) : [], plan, bots, routines, requestClose });
     return json(res, 200, result);
@@ -1327,7 +1581,7 @@ const handle = async (req, res) => {
     if (url.pathname === '/api/bot/restore') { const r = bots.restore(body.id); return json(res, r.ok ? 200 : 409, r); }
     const bot = bots.list().find((b) => b.id === body.bot);
     if (!bot) return json(res, 404, { error: 'That bot no longer exists.' });
-    const plan = botClosePlan({ bot, panes: (await currentPanes()).panes, routines: routines.forPane(`bot:${bot.id}`), watches: bots.watches(bot.id) });
+    const plan = await currentBotClosePlan(bot);
     const result = await removeBot({ bot, plan, bots, routines, requestClose, confirmManager: body.confirmManager === true });
     return json(res, result.ok ? 200 : 409, result);
   }
@@ -1354,8 +1608,8 @@ const handle = async (req, res) => {
 
   if (url.pathname === '/api/send' && req.method === 'POST') {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 12 * 1024 * 1024) req.destroy(); });
-    req.on('end', async () => {
+    for await (const chunk of req) { raw += chunk; if (raw.length > 12 * 1024 * 1024) return json(res, 413, { error: 'Request too large.' }); }
+    maintenanceAdmission.assertCurrent(req);
       let payload = {};
       try { payload = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'bad request' }); }
       const { panes, daemon } = await currentPanes();
@@ -1466,8 +1720,6 @@ const handle = async (req, res) => {
 
       const result = await sendOnce(payload.sendId, payload.text, () => sendToPane(pane, payload.text, { force: Boolean(payload.force) }), {scope:pane.id});
       return json(res, result.error && !result.busy ? 400 : 200, result);
-    });
-    return;
   }
 
   // The owner's own "heard -> correct" list for dictation, shared by PC and phone.
@@ -1476,6 +1728,7 @@ const handle = async (req, res) => {
     if (req.method === 'POST' || req.method === 'DELETE') {
       let raw = '';
       for await (const chunk of req) { raw += chunk; if (raw.length > 4096) return json(res, 413, { error: 'Request too large.' }); }
+      maintenanceAdmission.assertCurrent(req);
       let body; try { body = JSON.parse(raw || '{}'); } catch { return json(res, 400, { error: 'bad request' }); }
       try {
         const result = req.method === 'POST' ? addWordFix(body.heard, body.correct) : removeWordFix(body.heard);
@@ -1502,6 +1755,7 @@ const handle = async (req, res) => {
     const received = performance.now();
     let audio;
     try { audio = await readBody(req, MAX_AUDIO_BYTES); } catch { return json(res, 413, { error: 'That recording is too long.' }); }
+    maintenanceAdmission.assertCurrent(req);
     const uploadMs = Math.round((performance.now() - received) * 10) / 10;
     const lang = ['he', 'en'].includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : null;
     try {
@@ -1528,6 +1782,7 @@ const handle = async (req, res) => {
     } catch {
       return json(res, 413, { error: 'That image is too large.' });
     }
+    maintenanceAdmission.assertCurrent(req);
     const file = firstFile(body, req.headers['content-type']);
     if (!file) return json(res, 400, { error: 'No image was received.' });
 
@@ -1581,6 +1836,7 @@ const handle = async (req, res) => {
     if (!isLocalRecoveryRequest(req, url)) return json(res, 403, { error: 'Links open on the PC only from the PC app.' });
     let body = '';
     for await (const chunk of req) { body += chunk; if (body.length > 8192) return json(res, 413, { error: 'too long' }); }
+    maintenanceAdmission.assertCurrent(req);
     let target = '';
     try { target = String(JSON.parse(body).url || ''); } catch {}
     const picture = target.startsWith('/api/local-image?') ? resolveLocalImage(new URL(target, 'http://x').searchParams.get('path')) : null;
@@ -1649,14 +1905,19 @@ const server = http.createServer((req, res) => {
     res.setHeader('cache-control', 'no-store');
     return json(res, 503, { code: 'server_stopping', error: 'Server is shutting down. This request was not accepted.' });
   }
+  if (!maintenanceAdmission.admit(req)) {
+    res.setHeader('connection','close');
+    return json(res,503,maintenanceRefusal());
+  }
   const stream = req.url?.startsWith('/api/session-events');
   if (stream) { streams.add(res); res.on('close', () => streams.delete(res)); }
   else { inFlight++; res.on('close', () => { inFlight--; }); }
   handle(req, res).catch((error) => {
+    if (error?.maintenanceAdmission) { if (!res.headersSent) json(res,503,maintenanceRefusal()); else res.end(); return; }
     console.error('bridge request failed:', error?.message || error);
     if (!res.headersSent) json(res, 500, { error: 'Something went wrong on your machine.' });
     else res.end();
-  });
+  }).finally(() => maintenanceAdmission.finish(req));
 });
 
 // Liveness needs two looks to know whether output moved, so the bridge takes
@@ -1718,6 +1979,7 @@ liveness().catch(() => {});
 // Read back this capability and the exact loaded PID before using SIGUSR2.
 // The old process has no handler: sending that signal to it would terminate it.
 async function pauseAutomaticWork({timeoutMs=10000}={}) {
+  maintenanceAdmission.seal();
   const marker=automatic.persistPause();
   if(!marker.ok)return maintenanceDrain={registered_work_settled:false,restart_boundary_proven:false,error:marker.error};
   automatic.beginDrain();

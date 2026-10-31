@@ -111,7 +111,15 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
       let quotaReason = 'policy-unavailable';
       try {
         fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-        try { fs.mkdirSync(lock, { mode: 0o700 }); acquired = true; }
+        // The lock names its holder; one whose holder process is gone (killed mid-check) is taken over.
+        try {
+          let holder = null;
+          try { holder = Number(fs.readFileSync(path.join(lock, 'owner'), 'utf8')); } catch { /* no owner yet */ }
+          const holderGone = holder > 0 ? (() => { try { process.kill(holder, 0); return false; } catch (e) { return e.code === 'ESRCH'; } })()
+            : at - fs.statSync(lock).mtimeMs > 10_000;
+          if (holderGone) fs.rmSync(lock, { recursive: true, force: true });
+        } catch { /* no lock */ }
+        try { fs.mkdirSync(lock, { mode: 0o700 }); acquired = true; fs.writeFileSync(path.join(lock, 'owner'), String(process.pid), { mode: 0o600 }); }
         catch (error) { if (error.code === 'EEXIST') quotaReason = 'policy-busy'; throw error; }
         const latchFile = path.join(directory, 'claude-latch.json');
         const latch = readJson(latchFile);
@@ -123,7 +131,7 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
       } catch { /* every policy/storage failure denies; never discard a corrupt latch */ }
       finally {
         if (acquired) {
-          try { fs.rmdirSync(lock); } catch { quotaReason = 'policy-unavailable'; }
+          try { fs.rmSync(path.join(lock, 'owner'), { force: true }); fs.rmdirSync(lock); } catch { quotaReason = 'policy-unavailable'; }
         }
       }
       const reason = quotaReason === 'quota-below-limit' ? 'owner-approval-required' : quotaReason;

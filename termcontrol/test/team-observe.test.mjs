@@ -11,8 +11,8 @@ const script = fileURLToPath(new URL('../../scripts/termfleet-team.mjs', import.
 const loader = `
 export async function load(url, context, next) {
  let code;
- if(url.endsWith('/scripts/termfleet-child.mjs')) code='export const resolveCaller=()=>({kind:"bot",botId:"aaaaaaaaaaaa",name:"Audit"});';
- if(url.endsWith('/scripts/lib/bot-caller.mjs')) code='export const resolveBotCaller=()=>({botFolder:process.env.AUDIT_BOT_FOLDER});';
+ if(url.endsWith('/scripts/termfleet-child.mjs')) code='export * from '+JSON.stringify(url+'?actual')+';export const resolveCaller=()=>({kind:"bot",botId:"aaaaaaaaaaaa",name:"Audit"});';
+ if(url.endsWith('/scripts/lib/bot-caller.mjs')) code='export * from '+JSON.stringify(url+'?actual')+';export const resolveBotCaller=()=>({botFolder:process.env.AUDIT_BOT_FOLDER});';
  if(url.endsWith('/termcontrol/bridge/orchestrate.mjs')) code=\`
   import fs from 'node:fs';
   export * from '\${url}?actual';

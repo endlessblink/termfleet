@@ -50,7 +50,8 @@ test('real terminal self-call remains terminal and bot commands disable the shar
 
 test('fresh and resumed Codex bot shells receive only core environment and scoped caller context',()=>{
   const core=['PATH','SHELL','TMPDIR','TEMP','TMP','HOME','LANG','LC_ALL','LC_CTYPE','LOGNAME','USER'];
-  const context=['TERMFLEET_BOT_ID','TERMFLEET_BOT_NAME',BOT_CALLER_TOKEN_ENV,'TERMFLEET_BOT_TURN_STARTED_AT','TERMFLEET_BOT_STEER'];
+  const context=['TERMFLEET_BOT_ID','TERMFLEET_BOT_NAME',BOT_CALLER_TOKEN_ENV,'TERMFLEET_BOT_TURN_STARTED_AT','TERMFLEET_BOT_STEER',
+    'TERMFLEET_BOT_BRIDGE_URL','TERMFLEET_BOT_TURN_ID','TERMFLEET_BOT_GENERATION_ID','TERMFLEET_REQUIREMENTS_ADVISORY'];
   const permitted=new Set([...core,...context,'LEAN_CTX_DISABLED']);
   for(const sessions of [{},{codex:'existing-bot-thread'}]){
     const bot={id:'aaaaaaaaaaaa',name:'A',provider:'codex',cwd:'/tmp',sessions,callerToken:'fixture-capability-never-in-argv'};
@@ -83,6 +84,10 @@ test('service-issued context follows actual session and is revoked on completion
       const caller=resolveBotCaller(env,{base:f.options.base});
       assert.equal(caller.botId,bot.id);
       assert.equal(caller.botFolder,bots.folder(bot.id));
+      assert.equal(env.TERMFLEET_BOT_TURN_ID, caller.issuingTurnId);
+      assert.equal(env.TERMFLEET_BOT_GENERATION_ID, caller.generationId);
+      assert.equal(env.TERMFLEET_REQUIREMENTS_ADVISORY,path.join(bots.folder(bot.id),'.requirements-write-advisory.json'));
+      assert.equal(new URL(env.TERMFLEET_BOT_BRIDGE_URL).hostname,'127.0.0.1');
       return {text:'Observed correctly'};
     }});
   const {bot}=bots.create({name:'Capability test',cwd:f.root,provider:'codex'});

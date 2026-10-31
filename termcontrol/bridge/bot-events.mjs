@@ -7,6 +7,7 @@ import { screenPromptAsk } from './asks.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { completionLifecycle } from './adapters/codex.mjs';
 import { observeCodexCompletion } from './helper-completions.mjs';
+import { stateOf } from './orchestrate.mjs';
 
 /**
  * TF-096 part 7: things that wake a bot without Noam writing (Grok Bot's event
@@ -48,9 +49,7 @@ export function leftOpen(bots, botId, paneId, recordedAt = Date.now()) {
 // "stuck": its status still says working, but its own conversation record has not moved for 20
 // minutes and no question is open (2026-10-26: a dead Codex read "working" for two hours, so its
 // bot was never told and the work stalled until Noam noticed).
-const stateOf = (pane) => (!pane ? 'closed' : pane.turn === 'waiting' ? 'waiting'
-  : (pane.turn === 'working' && pane.stalledForMs > 0 && !pane.attention) ? 'stuck'
-  : (pane.producing || pane.turn === 'working') ? 'working' : 'idle');
+
 
 /**
  * For the bot's row (Noam 2026-10-20): how many of the terminal agents it handed
@@ -87,7 +86,8 @@ export function screenStillAsks(screen) {
   if (!tail) return false;
   return /Esc to cancel/i.test(tail) && /(^|\n)\s*(❯\s*)?1\.\s+\S/.test(tail)
     || /\besc skip\b/i.test(tail) && /(^|\n)\s*(›|❯|>)?\s*1\.\s+\S/.test(tail)
-    || /Do you want to (proceed|make this edit|create|allow|run|overwrite|delete)\b[^\n]*\?/i.test(tail)
+    // A real prompt shows numbered choices; the same words in an agent's reply text are not one.
+    || /Do you want to (proceed|make this edit|create|allow|run|overwrite|delete)\b[^\n]*\?/i.test(tail) && /(^|\n)\s*(›|❯|>)?\s*1\.\s+\S/.test(tail)
     || /Allow (command|this|the \S+ server)[^\n]*\?/i.test(tail) && /(^|\n)\s*(›|❯|>)?\s*1\.\s+\S/.test(tail);
 }
 
@@ -300,9 +300,10 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (state === 'stuck' && !asking && !crashed && !h.followed && !recoveryHandled(b.id, pane)) {
         crashed = true;
         const minutes = Math.round((Number(pane.stalledForMs) || 0) / 60_000);
-        bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `Terminal "${label}" has made no progress for ${minutes} minutes and has most likely crashed.` });
-        bots.wake(b.id, `Your terminal agent for "${label}" has made no progress for ${minutes} minutes: its own record stopped while it still says it is working, so it has most likely crashed (Noam already sees one line about it). Close it (termfleet-team close ${h.paneId}) and start a fresh terminal for the same task, telling it to check git log and the working tree for what was already done. Then tell Noam in one plain sentence.` + leftOpen(bots, b.id, h.paneId));
-        alert({ title: `${b.name}: a terminal crashed`, body: `"${label}" made no progress for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
+        // Silence alone is not a crash (a long tool call is silent too): say what is known, never order a close.
+        bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `Terminal "${label}" has no recorded activity for ${minutes} minutes; its state is unconfirmed.` });
+        bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId));
+        alert({ title: `${b.name}: a terminal went quiet`, body: `"${label}" has no recorded activity for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
       } else if (state === 'working' || state === 'idle') crashed = false;
       // Stopped on an error, a limit or a blocked command: Noam hears it now, once per problem.
       let { stuck = null } = before;

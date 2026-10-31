@@ -9,6 +9,17 @@ import { requestClose } from '../../scripts/lib/close-request.mjs';
 
 const fastPause = () => new Promise((r) => setTimeout(r, 5));
 
+test('explicit absence reconciliation never writes a close request or stops anything',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tc-absence-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  for(const state of [true,null,false]){
+    const r=await requestClose('terminal-owned',{dir,verifyAbsentOnly:true,running:async()=>state,stop:async()=>{throw Error('must not stop');}});
+    assert.equal(r.ok,state===false);
+    assert.equal(Boolean(r.closure),state===false);
+    assert.deepEqual(fs.readdirSync(dir),[]);
+  }
+});
+
 test('automatic cleanup without exact proof never writes a manual close request', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-guarded-close-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -54,7 +65,9 @@ test('the app answers: closed, or refused with a plain reason', async () => {
     }
   }, 5);
   try {
-    assert.deepEqual(await requestClose('terminal-tab-a-p1', { by: 'phone:owner', dir, pause: fastPause, running: async () => false }), { ok: true, title: 'Fix the photo upload' });
+    const closed = await requestClose('terminal-tab-a-p1', { by: 'phone:owner', dir, pause: fastPause, running: async () => false });
+    assert.equal(closed.ok,true); assert.equal(closed.title,'Fix the photo upload');
+    assert.equal(closed.closure.daemonAbsent,true); assert.equal(closed.closure.paneId,'terminal-tab-a-p1');
     const refused = await requestClose('terminal-tab-b-p2', { by: 'phone:owner', dir, pause: fastPause, running: async () => false });
     assert.equal(refused.ok, false);
     assert.match(refused.error, /several terminals/);
@@ -85,7 +98,7 @@ test('an app from before the close fix says "not found" for a running terminal: 
     assert.match(outdated.error, /needs one relaunch/);
     // Already ended: that is closed, so removing its bot is not blocked.
     const gone = await requestClose('terminal-tab-a-p1', { dir, pause: fastPause, running: async () => false, stop: async () => { throw new Error('nothing to stop'); } });
-    assert.deepEqual(gone, { ok: true, alreadyClosed: true, title: null });
+    assert.equal(gone.ok,true); assert.equal(gone.alreadyClosed,true); assert.equal(gone.closure.daemonAbsent,true);
   } finally { clearInterval(app); }
 });
 
@@ -94,7 +107,7 @@ test('a bot\'s close sheet closes its terminals at the same time, not one after 
   let open = 0, most = 0;
   const requestClose = async () => { open++; most = Math.max(most, open); await new Promise((r) => setTimeout(r, 30)); open--; return { ok: true }; };
   const plan = { items: ['a', 'b', 'c'].map((x) => ({ id: `terminal:terminal-${x}`, kind: 'terminal', label: x })) };
-  const r = await closeBotItems({ botId: 'b1', ids: plan.items.map((i) => i.id), plan, bots: { append() {} }, routines: {}, requestClose });
+  const r = await closeBotItems({ botId: 'b1', ids: plan.items.map((i) => i.id), plan, bots: { append() {},summary:()=>({helpers:['a','b','c'].map(x=>({paneId:`terminal-${x}`}))}) }, routines: {}, requestClose });
   assert.equal(r.ok, true);
   assert.equal(most, 3);
   assert.deepEqual(r.results.map((x) => x.label), ['a', 'b', 'c'], 'results keep the sheet order');

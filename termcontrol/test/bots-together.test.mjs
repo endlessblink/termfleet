@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawn, spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -72,10 +73,19 @@ test('handoffs show in the sender\'s chat too: a terminal agent\'s and a bot\'s'
   const callerOptions = { base: path.join(root, 'callers') };
   const issued = issueBotCaller({ id, name: 'Test bot', provider: 'codex', botFolder: path.join(root, 'bots', id) }, callerOptions);
   const env = { TERMFLEET_BOT_ID: id, TC_CONFIG_DIR: '/wrong', [BOT_CALLER_TOKEN_ENV]: issued.token };
-  assert.equal(recordInBot({ role: 'handoff', pane: 'terminal-x', to: 'botson', text: 'Run the checks' }, env, callerOptions), true);
+  // The bridge is the single writer of chat files: the note goes to it, never straight into the file.
+  const port = 9100 + Math.floor(Math.random() * 400), seen = path.join(root, 'seen.json');
+  const server = spawn(process.execPath, ['-e', `const http=require('http');const fs=require('fs');const s=http.createServer((q,r)=>{let b='';q.on('data',c=>b+=c);q.on('end',()=>{if(b)fs.writeFileSync(${JSON.stringify(seen)},JSON.stringify({path:q.url,caller:q.headers['x-termfleet-bot-caller'],body:JSON.parse(b)}));r.end('{}');});});s.listen(${port},'127.0.0.1');setTimeout(()=>process.exit(0),15000);`], { stdio: 'ignore' });
+  for (let i = 0; i < 50 && spawnSync('curl', ['-s', '-o', '/dev/null', `http://127.0.0.1:${port}/`]).status !== 0; i++) spawnSync('sleep', ['0.1']);
+  const viaBridge = { ...env, TERMFLEET_BOT_BRIDGE_URL: `http://127.0.0.1:${port}` };
+  assert.equal(recordInBot({ role: 'handoff', pane: 'terminal-x', to: 'botson', text: 'Run the checks' }, viaBridge, callerOptions), true);
+  server.kill();
+  const got = JSON.parse(fs.readFileSync(seen, 'utf8'));
+  assert.equal(got.path, '/api/bot/chat-note');
+  assert.equal(got.caller, issued.token);
+  assert.deepEqual(got.body, { role: 'handoff', pane: 'terminal-x', to: 'botson', text: 'Run the checks' });
+  assert.equal(fs.existsSync(path.join(root, 'bots', id, 'chat.jsonl')), false, 'the script never writes the chat file itself');
   assert.equal(recordHelper({ paneId: 'terminal-y', task: 'phone tests' }, env, callerOptions), true);
-  const chat = fs.readFileSync(path.join(root, 'bots', id, 'chat.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-  assert.equal(chat[0].role, 'handoff');
   const bots = new Bots({ dir: path.join(root, 'bots'), run: async () => ({ text: '' }) });
   assert.equal(recordInBot({ role: 'handoff' }, {}), false, 'outside a bot nothing is written');
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'bots', id, 'helpers.json'), 'utf8'))[0].paneId, 'terminal-y');

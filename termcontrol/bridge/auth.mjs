@@ -15,8 +15,8 @@ function cookies(req) {
   return out;
 }
 
-export function currentUser(req) {
-  return readSession(cookies(req)[COOKIE]);
+export function currentUser(req, { readOnly = false } = {}) {
+  return readSession(cookies(req)[COOKIE], Date.now(), { readOnly });
 }
 
 const clientIp = (req) => clientKey(req);
@@ -72,7 +72,8 @@ function embedSignIn(req, res, url) {
 }
 
 /** Returns true when this request was an auth route and has been handled. */
-export async function handleAuthRoutes(req, res, url) {
+export async function handleAuthRoutes(req, res, url, { beforeEffect = () => {} } = {}) {
+  beforeEffect();
   if (url.pathname === '/embed') return embedSignIn(req, res, url);
   const setup = url.pathname === '/setup';
   const login = url.pathname === '/login';
@@ -96,6 +97,7 @@ export async function handleAuthRoutes(req, res, url) {
   if (!hasAccount()) {
     if (req.method === 'POST') {
       const f = await body(req);
+      beforeEffect();
       const made = createAccount(f.get('email'), f.get('password'));
       if (made.error) return page(res, 400, { mode: 'setup', error: made.error, email: f.get('email') });
       const user = verify(f.get('email'), f.get('password'));
@@ -107,6 +109,7 @@ export async function handleAuthRoutes(req, res, url) {
   if (recover) {
     if (req.method === 'POST') {
       const f = await body(req);
+      beforeEffect();
       if (!verifyRecoveryToken(f.get('recoveryToken'))) {
         return page(res, 403, {
           mode: 'recover',
@@ -131,6 +134,7 @@ export async function handleAuthRoutes(req, res, url) {
 
   if (req.method === 'POST') {
     const f = await body(req);
+    beforeEffect();
     const user = verifyOwner(f.get('password'));
     if (!user) {
       if (tooManyAttempts(clientIp(req))) {

@@ -1,3 +1,4 @@
+import { fixtureCompletionObservation } from './fixtures/completion-admission.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,8 +10,9 @@ import { record, captureMessage } from '../bridge/requirements.mjs';
 function fixture(t, { gate = () => true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-continuation-integration-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bots = new Bots({ dir, fill: () => null, continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: gate() }) });
+  const bots = new Bots({ completionObservation: fixtureCompletionObservation, dir, fill: () => null, continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: gate() }) });
   const { bot } = bots.create({ name: 'Synthetic continuation', cwd: dir });
+  bots.append(bot.id,{id:'synthetic-request',role:'operator',text:'Repair, test and verify the isolated issue.'});
   bots.drain = () => {};
   bots.preflight = () => ({ ok: true });
   bots.terminalDigest = () => '';
@@ -42,7 +44,7 @@ test('safe-next-step premature stop gets one durable parent continuation and ver
   assert.equal(turns, 2, 'a final reply alone cannot abandon safe remaining work');
   assert.equal(f.state().continuation.state, 'resolved');
   assert.equal(f.state().state, 'delivered');
-  const reopened = new Bots({ dir: f.dir, fill: () => null });
+  const reopened = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   assert.equal(reopened.read(f.bot.id).helperEvents[f.accepted.eventId].continuation.state, 'resolved');
 });
 
@@ -119,7 +121,7 @@ test('uncertain model outcome preserves existing no-replay semantics', async t =
   await f.drain();
   assert.equal(turns, 1);
   assert.equal(f.state().state, 'unresolved');
-  const restored = new Bots({ dir: f.dir, fill: () => null });
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => { throw Error('no blind replay'); };
   restored.resumeInterrupted();
   assert.equal(restored.read(f.bot.id).helperEvents[f.accepted.eventId].state, 'unresolved');
@@ -164,4 +166,130 @@ test('canonical manual wait without a question receipt retains uncertainty and n
   assert.equal(f.state().continuation.state, 'unknown');
   assert.equal(f.state().continuation.attempts, 0);
   assert.ok(f.bots.messages(f.bot.id).some(message => message.text === 'The existing approval gate remains in effect.'));
+});
+
+test('late host authority schedules a delivered unfinished obligation once across restart and duplicate ticks', async t => {
+  let allowed = false;
+  const f = fixture(t, { gate: () => allowed });
+  let turns = 0;
+  f.bots.turn = async () => { turns++; return { text: 'Safe assigned work remains.' }; };
+  await f.drain();
+  assert.equal(f.state().state, 'delivered');
+  assert.equal(f.state().continuation.attempts, 0);
+  const reopened = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null,
+    continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: allowed }) });
+  for (const name of ['drain', 'preflight', 'terminalDigest', 'liveNow', 'withSideNotes', 'returnIfReset', 'freshStartIfFull']) reopened[name] = f.bots[name];
+  assert.equal(typeof reopened.reconcileHelperContinuations, 'function', 'late continuation reconciliation is missing');
+  assert.equal(reopened.reconcileHelperContinuations(f.bot.id).queued, 0);
+  allowed = true;
+  assert.equal(reopened.reconcileHelperContinuations(f.bot.id).queued, 1);
+  assert.equal(reopened.reconcileHelperContinuations(f.bot.id).queued, 0);
+  assert.equal(f.state().continuation.attempts, 1);
+  assert.equal(reopened.read(f.bot.id).queued.length, 1);
+  assert.equal(reopened.queues.get(f.bot.id).length, 1);
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null,
+    continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: allowed }) });
+  for (const name of ['drain', 'preflight', 'terminalDigest', 'liveNow', 'withSideNotes', 'returnIfReset', 'freshStartIfFull']) restored[name] = f.bots[name];
+  restored.reconcileHelperEvents(f.bot.id);
+  assert.equal(restored.reconcileHelperContinuations(f.bot.id).queued, 0);
+  assert.equal(restored.queues.get(f.bot.id).length, 1);
+  restored.turn = async () => {
+    turns++;
+    f.append({ e: 'status', id: 'R-1', at: 4, status: 'done', open: [], evidence: '/tmp/synthetic-late-reviewed-result' });
+    return { text: 'The assigned result was independently checked.' };
+  };
+  await Bots.prototype.drain.call(restored, f.bot.id);
+  assert.equal(turns, 2);
+  assert.equal(f.state().continuation.state, 'resolved');
+  assert.equal(f.state().continuation.attempts, 1);
+});
+
+for (const change of ['question', 'assignment', 'owner', 'identity', 'unknown', 'waiting', 'cancelled', 'unresolved', 'executing', 'held', 'exhausted', 'blocked-provider']) {
+  test(`late authority never resurrects ${change} work`, async t => {
+    let allowed = false;
+    const f = fixture(t, { gate: () => allowed });
+    let turns = 0;
+    f.bots.turn = async () => { turns++; return { text: 'Safe assigned work remains.' }; };
+    await f.drain();
+    if (change === 'question') f.bots.append(f.bot.id, { role: 'bot', text: '', question: { text: 'Which approved result?', options: ['One', 'Two'] } });
+    if (change === 'assignment') f.append({ e: 'assign', id: 'R-1', at: 4, pane: 'other-helper', delivery: 'D-new:queued' });
+    if (change === 'owner') f.bots.append(f.bot.id, { role: 'operator', text: 'Keep this task read-only.' });
+    if (change === 'identity') f.bots.continuationObservation = (_id, event) => ({ identity: { ...event.identity, sessionId: 'different-session' }, activeTurn: null, automaticAllowed: true });
+    if (change === 'unknown') f.bots.continuationObservation = () => null;
+    if (change === 'waiting') f.append({ e: 'status', id: 'R-1', at: 4, status: 'waiting', note: 'Existing exact owner approval is required.', open: ['Owner approval.'] });
+    if (['cancelled', 'unresolved', 'executing', 'held', 'exhausted', 'blocked-provider'].includes(change)) {
+      const bot = f.bots.read(f.bot.id), event = bot.helperEvents[f.accepted.eventId];
+      if (['cancelled', 'unresolved', 'executing'].includes(change)) event.state = change;
+      if (change === 'held') bot.unresolvedHelperTurns = [{ eventIds: [f.accepted.eventId], text: event.queueText, reason: 'Unknown result', at: 4 }];
+      if (change === 'exhausted') event.continuation.attempts = 1;
+      if (change === 'blocked-provider') bot.blocked = { code: 'provider-context', ask: 'Explicit retry required' };
+      f.bots.writeHelperState(bot);
+    }
+    allowed = true;
+    assert.equal(typeof f.bots.reconcileHelperContinuations, 'function', 'late continuation reconciliation is missing');
+    assert.equal(f.bots.reconcileHelperContinuations(f.bot.id).queued, 0);
+    assert.equal((f.bots.queues.get(f.bot.id) || []).length, 0);
+    assert.equal(turns, 1);
+  });
+}
+
+test('stopping after delivery cancels an unspent unfinished continuation before later authority arrives', async t => {
+  let allowed = false;
+  const f = fixture(t, { gate: () => allowed });
+  f.bots.turn = async () => ({ text: 'Safe assigned work remains.' });
+  await f.drain();
+  f.bots.stop(f.bot.id);
+  assert.equal(f.state().state, 'cancelled', 'Stop must cancel the unspent continuation, not merely the empty queue');
+  allowed = true;
+  assert.equal(f.bots.reconcileHelperContinuations(f.bot.id).queued, 0);
+});
+
+test('a correction after late queueing is rechecked before claim without spending a provider turn', async t => {
+  let allowed = false;
+  const f = fixture(t, { gate: () => allowed });
+  let turns = 0;
+  f.bots.turn = async () => { turns++; return { text: 'Safe assigned work remains.' }; };
+  await f.drain();
+  allowed = true;
+  assert.equal(typeof f.bots.reconcileHelperContinuations, 'function', 'late continuation reconciliation is missing');
+  assert.equal(f.bots.reconcileHelperContinuations(f.bot.id).queued, 1);
+  f.bots.append(f.bot.id, { role: 'operator', text: 'Cancel this repair.' });
+  await f.drain();
+  assert.equal(turns, 1);
+  assert.equal(f.state().continuation.state, 'superseded');
+});
+
+test('a durable-write success followed by failure cannot reset the late review budget or lose its outbox', async t => {
+  let allowed = false;
+  const f = fixture(t, { gate: () => allowed });
+  f.bots.turn = async () => ({ text: 'Safe assigned work remains.' });
+  await f.drain();
+  allowed = true;
+  const persist = f.bots.writeHelperState.bind(f.bots);
+  f.bots.writeHelperState = bot => { persist(bot); throw Error('synthetic loss after persistence'); };
+  assert.throws(() => f.bots.reconcileHelperContinuations(f.bot.id), /loss after persistence/);
+  assert.equal(f.state().state, 'pending');
+  assert.equal(f.state().continuation.attempts, 1);
+  assert.equal((f.bots.queues.get(f.bot.id) || []).length, 0);
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null,
+    continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: true }) });
+  restored.drain = () => {};
+  restored.reconcileHelperEvents(f.bot.id);
+  restored.reconcileHelperEvents(f.bot.id);
+  assert.equal(restored.queues.get(f.bot.id).length, 1);
+  assert.equal(restored.reconcileHelperContinuations(f.bot.id).queued, 0);
+  assert.equal(f.state().continuation.attempts, 1);
+});
+
+test('stopping retains an already evidenced resolved helper receipt', async t => {
+  const f = fixture(t);
+  f.bots.turn = async () => {
+    f.append({ e: 'status', id: 'R-1', at: 4, status: 'done', open: [], evidence: '/tmp/synthetic-verified-result' });
+    return { text: 'The assigned result was independently checked.' };
+  };
+  await f.drain();
+  assert.equal(f.state().continuation.state, 'resolved');
+  const before = structuredClone(f.state());
+  f.bots.stop(f.bot.id);
+  assert.deepEqual(f.state(), before);
 });

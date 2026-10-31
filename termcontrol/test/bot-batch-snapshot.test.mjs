@@ -34,3 +34,14 @@ test('durable queue and main or side work always block',async()=>{
 test('unsaved results and verification failure never permit helper closure',async()=>{
   const f=fixture();f.setUnsaved(['work.mjs']);assert.match((await f.snapshot(ID)).blocked,/unsaved/i);
 });
+test('only verified durable closure plus fresh daemon absence permits a missing enrollment',async()=>{
+  const f=fixture();
+  const make=(daemon,panes,closed)=>createBotBatchSnapshot({bots:f.bots,routines:{forPane:()=>[]},currentPanes:async()=>({daemon,panes}),helperClosed:()=>closed,runGit:()=>({status:0,stdout:''}),unsavedWork:()=>[],filesTheAgentChanged:()=>[]});
+  assert.equal((await make(true,[],true)(ID)).blocked,null);
+  assert.ok((await make(true,[],false)(ID)).blocked);
+  assert.ok((await make(false,[],true)(ID)).blocked);
+  assert.ok((await make(true,[{...f.pane,alive:false}],false)(ID)).blocked);
+  assert.ok((await make(true,[{...f.pane,alive:false},{...f.pane,turn:'working'}],true)(ID)).blocked);
+  f.pane.turn='working';
+  assert.ok((await make(true,[f.pane],true)(ID)).blocked,'a closed enrollment cannot hide a live replacement');
+});

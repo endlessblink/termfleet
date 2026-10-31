@@ -16,7 +16,8 @@ use tauri::{AppHandle, Emitter, Runtime};
 
 #[path = "helper_owner.rs"]
 mod helper_owner;
-pub use helper_owner::{OwnerAdmissionReceipt, OwnerReserveRequest, OwnerSnapshotRequest};
+pub use helper_owner::{OwnerAdmissionReceipt, OwnerReserveRequest, OwnerSnapshotRequest,
+    PrepareHelperCreationRequest, SpawnPreparedHelperRequest, HelperCreationReceipt};
 
 // Per-session scrollback we retain in RAM and replay on restore. 200KB was far
 // too small for agent CLIs (Claude/Codex): their output is escape-sequence-heavy
@@ -223,6 +224,7 @@ impl AdmissionState {
 
 struct PtyEntry {
     runtime_run_id: String,
+    scoped_provider_observer: Option<Arc<Mutex<crate::scoped_provider_receipt::ScopedProviderObserver>>>,
     admission: AdmissionState,
     handoff_generation: Option<String>,
     handoff_operation_id: Option<String>,
@@ -520,6 +522,7 @@ struct PtyRegistry {
     sessions: HashMap<String, PtyEntry>,
     owners: HashMap<(String, String), helper_owner::OwnerEntry>,
     owner_validations: std::collections::HashSet<String>,
+    helper_creations: HashMap<String, helper_owner::HelperCreation>,
 }
 impl std::ops::Deref for PtyRegistry {
     type Target = HashMap<String, PtyEntry>;
@@ -545,9 +548,10 @@ impl Drop for OwnerValidation<'_> {
 pub struct PtyManager {
     ptys: Mutex<PtyRegistry>,
     admission_authority_id: String,
-    // No default roots or public setter. The private owning-bridge config
-    // provider does not exist yet; production owner operations fail explicitly.
+    // No default roots or public setter. Only selected trusted host config may
+    // supply attribution sources; this never enables automatic closure.
     owner_sources: Option<helper_owner::OwnerSources>,
+    scoped_helper_source: Option<crate::user_config::ScopedHelperSource>,
     // Serialize session creation so concurrent renderer attaches cannot launch
     // two copies of the same provider conversation before the first PTY is
     // inserted. Codex rejects that second writer as an active-writer error.
@@ -985,6 +989,7 @@ impl PtyManager {
             ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
+            scoped_helper_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1006,6 +1011,7 @@ impl PtyManager {
             ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
+            scoped_helper_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1021,6 +1027,8 @@ impl PtyManager {
     }
 
     fn from_host_config(mut manager: Self, config: &crate::user_config::UserConfig) -> Self {
+        manager.scoped_helper_source = crate::user_config::helper_owner_source(config)
+            .and_then(|source| source.scoped_spawn()).cloned();
         manager.owner_sources = crate::user_config::helper_owner_source(config).map(|source| helper_owner::OwnerSources {
             issuer: source.caller_receipts_dir().to_path_buf(),
             bots: source.bot_records_dir().to_path_buf(),
@@ -1035,6 +1043,7 @@ impl PtyManager {
             ptys: Mutex::new(PtyRegistry::default()),
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
+            scoped_helper_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1159,15 +1168,30 @@ impl PtyManager {
             }
             if reserved{return Err("native handoff target outcome unknown; no ordinary launch/retry".into());}
         }
-        self.ensure_with_sink_mode(event_sink,id,cwd,command,cols,rows,None)
+        self.ensure_with_sink_mode(event_sink,id,cwd,command,cols,rows,None,None)
     }
 
     fn ensure_with_sink_mode<S: PtyEventSink>(
         &self,event_sink:S,id:Option<String>,cwd:Option<String>,command:Option<String>,
         cols:Option<u16>,rows:Option<u16>,handoff:Option<&crate::handoff_native::Intent>,
+        scoped:Option<&helper_owner::ScopedProcessLaunch>,
     ) -> Result<(String, bool), String> {
         let id = id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let _ensure_guard = self.ensure_lock.lock().unwrap();
+        if scoped.is_none() && self.scoped_helper_target_reserved(&id) { return Err("scoped_helper_reserved".into()); }
+        if let Some(launch)=scoped {
+            if id!=launch.target_pane_id||handoff.is_some(){return Err("admission_binding".into());}
+            let registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
+            let creation=registry.helper_creations.get(&launch.creation_request_id).ok_or("scoped_creation_unknown")?;
+            if !creation.spawn_attempted||creation.receipt.reservation_id!=launch.reservation_id||registry.contains_key(&id){return Err("admission_binding".into());}
+            if self.persist_dir.as_ref().is_none_or(|dir|[meta_path(dir,&id),scrollback_path(dir,&id),history_path(dir,&id),lifecycle_path(dir,&id)]
+                .iter().any(|path|!matches!(fs::symlink_metadata(path),Err(error) if error.kind()==std::io::ErrorKind::NotFound))){
+                return Err("scoped_target_owned".into());
+            }
+            let request=creation.request.clone();drop(registry);
+            let capture=self.owner_sources.as_ref().ok_or("admission_source_unconfigured")?.capture_current_turn(&request.caller_receipt_ref)?;
+            self.validate_scoped_host_authority(&request.scope_policy,&capture)?;
+        }
         if let Some(intent)=handoff {
             let ptys=self.ptys.lock().map_err(|_|"native session registry unavailable")?;
             let source=ptys.get(&intent.source_pane).ok_or("native handoff source missing")?;
@@ -1224,7 +1248,7 @@ impl PtyManager {
         // the grid (see the buffer build below) and the fresh shell reopens at the
         // saved working directory. The replay is made safe for dead full-screen
         // apps by appending RESTORE_NORMALIZE_SEQUENCE.
-        let mut persisted = if handoff.is_some(){None}else{self
+        let mut persisted = if handoff.is_some()||scoped.is_some(){None}else{self
             .persist_dir
             .as_ref()
             .and_then(|dir| load_persisted(dir, &id))};
@@ -1238,7 +1262,7 @@ impl PtyManager {
             .as_ref()
             .map(|dir| is_sidecar_recovery_allowed(read_session_disposition(dir, &id)))
             .unwrap_or(true);
-        let needs_sidecar_recovery = handoff.is_none() && sidecar_recovery_allowed
+        let needs_sidecar_recovery = handoff.is_none() && scoped.is_none() && sidecar_recovery_allowed
             && persisted.as_ref().map_or(true, |entry| {
                 entry.recovery_kind != Some(SessionRecoveryKind::AgentTerminal)
                     && entry
@@ -1385,7 +1409,7 @@ impl PtyManager {
             .map_err(|e| e.to_string())?;
 
         let initial_cwd = cwd.clone();
-        let shell = default_shell::shell_command(command);
+        let shell = scoped.map(|launch|launch.executable.to_string_lossy().into_owned()).unwrap_or_else(||default_shell::shell_command(command));
         let command_label = shell.clone();
         let mut cmd = if default_shell::is_inline_shell_command(&shell) {
             let login_shell = default_shell::login_shell_command();
@@ -1415,7 +1439,7 @@ impl PtyManager {
         // (`ensure`) and daemon-owned (`ensure_detached`) spawns — both route here.
         cmd.env("TERMFLEET_PANE_ID", &id);
         // A fresh PTY process has a fresh publisher run; reattach keeps this environment.
-        let runtime_run_id=uuid::Uuid::new_v4().to_string();
+        let runtime_run_id=scoped.map(|launch|launch.runtime_run_id.clone()).unwrap_or_else(||uuid::Uuid::new_v4().to_string());
         cmd.env("TERMFLEET_STATUS_RUN_ID", &runtime_run_id);
         if let Some(intent)=handoff {
             // The known SessionStart injector reads this environment channel.
@@ -1437,7 +1461,19 @@ impl PtyManager {
         }
 
         // Spawn the child process on the slave side
-        let child = pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?;
+        let (child,scoped_stdout,scoped_stderr):(Box<dyn Child+Send+Sync>,_,_)=if let Some(launch)=scoped {
+            let mut process=std::process::Command::new(&launch.executable);
+            process.args(launch.argv()).env_clear().current_dir(&launch.checkout)
+                .env("PATH","/usr/bin:/bin").env("HOME",&launch.home).env("CODEX_HOME",&launch.codex_home)
+                .env("TERM","xterm-256color").env("COLORTERM","truecolor").env("LANG","C.UTF-8").env("LC_CTYPE","C.UTF-8")
+                .env("TERMFLEET_PANE_ID",&id).env("TERMFLEET_STATUS_RUN_ID",&runtime_run_id)
+                .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+            #[cfg(unix)] {use std::os::unix::process::CommandExt;process.process_group(0);}
+            let mut child=process.spawn().map_err(|error|error.to_string())?;
+            let stdout=child.stdout.take().ok_or("scoped stdout unavailable")?;
+            let stderr=child.stderr.take().ok_or("scoped stderr unavailable")?;
+            (Box::new(child),Some(stdout),Some(stderr))
+        }else{(pair.slave.spawn_command(cmd).map_err(|e| e.to_string())?,None,None)};
         let child_pid = child.process_id();
         let pane_cgroup = create_pane_cgroup(&id, child_pid);
         let child = Arc::new(Mutex::new(child));
@@ -1456,7 +1492,9 @@ impl PtyManager {
         drop(pair.slave);
 
         // Get reader and writer from master
-        let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
+        let mut reader:Box<dyn Read+Send>=match scoped_stdout {Some(stdout)=>Box::new(stdout),None=>pair.master.try_clone_reader().map_err(|e|e.to_string())?};
+        let scoped_provider_observer=scoped.map(|_|Arc::new(Mutex::new(crate::scoped_provider_receipt::ScopedProviderObserver::new())));
+        let reader_provider_observer=scoped_provider_observer.clone();
         let writer: Arc<Mutex<Box<dyn Write + Send>>> = Arc::new(Mutex::new(
             pair.master.take_writer().map_err(|e| e.to_string())?,
         ));
@@ -1543,6 +1581,16 @@ impl PtyManager {
             .name(format!("pty-reader-{id}"))
             .stack_size(READER_THREAD_STACK_BYTES)
             .spawn(move || {
+                let stderr_thread=scoped_stderr.map(|mut stderr|{
+                    let output=output_reader.clone();let subscribers=subscribers_reader.clone();let sink=event_sink.clone();
+                    let id=event_id.clone();let stop=reader_stop_thread.clone();
+                    std::thread::spawn(move||{let mut bytes=[0u8;4096];let mut carry=Vec::new();
+                        while let Ok(n)=stderr.read(&mut bytes){if n==0||stop.load(Ordering::Relaxed){break;}
+                            let data=decode_utf8_stream(&mut carry,&bytes[..n]);
+                            append_pty_output(&output,&data);broadcast_pty_output(&subscribers,&data);let _=sink.emit_pty_data(&id,&data);
+                        }
+                    })
+                });
                 let mut buf = [0u8; 4096];
                 let mut utf8_carry: Vec<u8> = Vec::new();
                 let end_event = loop {
@@ -1562,6 +1610,7 @@ impl PtyManager {
                             );
                         }
                         Ok(n) => {
+                            if let Some(observer)=reader_provider_observer.as_ref(){let _=observer.lock().unwrap().feed(&buf[..n]);}
                             // A stop requested mid-read: discard the bytes and exit so a
                             // killed/duplicate shell can never broadcast after shutdown.
                             if reader_stop_thread.load(Ordering::Relaxed) {
@@ -1594,6 +1643,8 @@ impl PtyManager {
                         }
                     }
                 };
+                if let Some(observer)=reader_provider_observer.as_ref(){observer.lock().unwrap().finish();}
+                if let Some(thread)=stderr_thread{let _=thread.join();}
                 if let Some(mut event) = end_event {
                     // Controlled reader kill/reap/metadata transition cannot run
                     // during the whole private host operation. Natural process
@@ -1693,6 +1744,7 @@ impl PtyManager {
         if ptys.contains_key(&id) {
             let mut loser = PtyEntry {
                 runtime_run_id:runtime_run_id.clone(),
+                scoped_provider_observer:scoped_provider_observer.clone(),
                 admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
                 handoff_operation_id:handoff.map(|i|i.operation_id.clone()),
@@ -1732,6 +1784,7 @@ impl PtyManager {
             id.clone(),
             PtyEntry {
                 runtime_run_id,
+                scoped_provider_observer,
                 admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
                 handoff_operation_id:handoff.map(|i|i.operation_id.clone()),
@@ -1781,6 +1834,50 @@ impl PtyManager {
         self.ensure_with_sink(DetachedPtyEventSink, id, cwd, command, cols, rows)
     }
 
+    /// Native pipe transport foundation. Public scoped spawn remains refused
+    /// until configuration-source confinement is proven; no caller JSON argv.
+    fn start_scoped_process(&self,launch:&helper_owner::ScopedProcessLaunch)->Result<HelperCreationReceipt,String>{
+        let _operation=self.ordinary_operation()?;
+        let request={let registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
+            let row=registry.helper_creations.get(&launch.creation_request_id).ok_or("scoped_creation_unknown")?;
+            if row.receipt.reservation_id!=launch.reservation_id
+                ||row.request.target_pane_id!=launch.target_pane_id||row.request.scope_policy.checkout!=launch.checkout
+                ||row.request.scope_policy.prompt!=launch.prompt{return Err("admission_binding".into());}
+            if row.spawn_attempted{
+                return if row.receipt.state=="created"&&row.receipt.runtime_run_id.as_deref()==Some(&launch.runtime_run_id){Ok(row.receipt.clone())}
+                    else{Err("scoped_creation_unknown".into())};
+            }
+            row.request.clone()};
+        let source=self.scoped_helper_source.as_ref().ok_or("scoped_source_unconfigured")?;
+        if launch.executable!=source.executable||uuid::Uuid::parse_str(&launch.runtime_run_id).is_err(){return Err("admission_binding".into());}
+        let capture=self.owner_sources.as_ref().ok_or("admission_source_unconfigured")?.capture_current_turn(&request.caller_receipt_ref)?;
+        let admission=self.validate_scoped_host_authority(&request.scope_policy,&capture)?;
+        {
+            let mut registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
+            let row=registry.helper_creations.get_mut(&launch.creation_request_id).ok_or("scoped_creation_unknown")?;
+            if row.spawn_attempted||row.receipt.grant_binding_sha256.as_deref()!=Some(&admission.binding_sha256){return Err("admission_binding".into());}
+            row.spawn_attempted=true;
+        }
+        // The pre-effect marker is create-new and fsynced, not a replayable
+        // request. Any failure after this point leaves unknown/attempted work.
+        let dir=self.persist_dir.as_ref().ok_or("scoped_persistence_unavailable")?;
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut marker=OpenOptions::new().write(true).create_new(true).mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC)
+            .open(dir.join(format!("scoped-attempt-{}.json",launch.target_pane_id))).map_err(|_|"scoped_persistence_unavailable")?;
+        let bytes=serde_json::to_vec(&serde_json::json!({"version":1,"creationRequestId":launch.creation_request_id,
+            "reservationId":launch.reservation_id,"targetPaneId":launch.target_pane_id,"runtimeRunId":launch.runtime_run_id,
+            "state":"attempted","automaticCloseEnabled":false})).map_err(|_|"scoped_persistence_unavailable")?;
+        marker.write_all(&bytes).and_then(|_|marker.sync_all()).and_then(|_|File::open(dir)?.sync_all()).map_err(|_|"scoped_persistence_unavailable")?;
+        let(id,reused)=self.ensure_with_sink_mode(DetachedPtyEventSink,Some(launch.target_pane_id.clone()),Some(launch.checkout.clone()),
+            None,Some(80),Some(24),None,Some(launch))?;
+        let mut registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
+        if reused||registry.get(&id).is_none_or(|entry|entry.runtime_run_id!=launch.runtime_run_id){return Err("scoped_creation_unknown".into());}
+        let row=registry.helper_creations.get_mut(&launch.creation_request_id).ok_or("scoped_creation_unknown")?;
+        row.receipt.runtime_run_id=Some(launch.runtime_run_id.clone());row.receipt.argv_submitted=Some(true);row.receipt.state="created".into();
+        // Transport creation is not provider acceptance or a confinement proof.
+        Ok(row.receipt.clone())
+    }
+
     /// Called only inside a current private host-owned broker lifecycle commit.
     /// It never reuses/restores/kills a source or target and never writes a draft.
     fn ensure_handoff_fresh(&self,intent:&crate::handoff_native::Intent)->Result<crate::handoff_native::NativeRun,String>{
@@ -1788,7 +1885,7 @@ impl PtyManager {
         // bare binaries start idle; no invented provider flags or guessed UUID.
         let idle=idle_provider_command(&intent.launch.provider)?;
         let(id,reused)=self.ensure_with_sink_mode(DetachedPtyEventSink,Some(intent.target_pane.clone()),
-            intent.launch.cwd.clone(),Some(idle.into()),Some(intent.launch.cols),Some(intent.launch.rows),Some(intent))?;
+            intent.launch.cwd.clone(),Some(idle.into()),Some(intent.launch.cols),Some(intent.launch.rows),Some(intent),None)?;
         {
             let mut ptys=self.ptys.lock().map_err(|_|"native source protection unavailable")?;
             ptys.get_mut(&intent.source_pane).ok_or("native source disappeared")?.protected_source_operation=Some(intent.operation_id.clone());
@@ -1849,6 +1946,7 @@ impl PtyManager {
 
     pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
         let _operation=self.ordinary_operation()?;
+        if self.scoped_helper_target_reserved(id) { return Err("scoped_input_denied".into()); }
         self.deny_protected_effect(id)?;
         trace_pty(
             "pty.write.start",
@@ -3618,6 +3716,7 @@ mod tests {
         let pair = native_pty_system().openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 }).unwrap();
         manager.ptys.lock().unwrap().insert("terminal-fixture".into(), PtyEntry {
             runtime_run_id: "fixture-run".into(), admission: AdmissionState::default(),
+            scoped_provider_observer:None,
             handoff_generation: None, handoff_operation_id: None, handoff_startup: None,
             protected_source_operation: None, provider_binding: None, master: pair.master,
             writer: Arc::new(Mutex::new(writer)), child: Arc::new(Mutex::new(Box::new(AdmissionNoChild))),

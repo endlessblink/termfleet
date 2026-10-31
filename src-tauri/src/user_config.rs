@@ -16,9 +16,28 @@ const MAX_OWNER_CONFIG_BYTES: usize = 256 * 1024;
 pub(crate) struct HelperOwnerSource {
     caller_receipts_dir: PathBuf,
     bot_records_dir: PathBuf,
+    scoped_spawn: Option<ScopedHelperSource>,
+}
+
+/// Selected host paths only. Their presence does not prove launcher isolation.
+#[derive(Debug, Clone)]
+pub(crate) struct ScopedHelperSource {
+    pub(crate) executable: PathBuf,
+    pub(crate) workspace_roots: Vec<PathBuf>,
+    pub(crate) scope_authorization_root: Option<PathBuf>,
+    pub(crate) requirements_ledger_path: Option<PathBuf>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ScopedSpawnConfig {
+    version: u32, kind: String, executable: String, workspace_roots: Vec<String>,
+    #[serde(default)] scope_authorization_root: Option<String>,
+    #[serde(default)] requirements_ledger_path: Option<String>,
 }
 
 impl HelperOwnerSource {
+    pub(crate) fn scoped_spawn(&self) -> Option<&ScopedHelperSource> { self.scoped_spawn.as_ref() }
     pub(crate) fn caller_receipts_dir(&self) -> &std::path::Path {
         &self.caller_receipts_dir
     }
@@ -35,6 +54,8 @@ struct OwnerSourceConfig {
     kind: String,
     caller_receipts_dir: String,
     bot_records_dir: String,
+    #[serde(default)]
+    scoped_spawn: Option<serde_json::Value>,
 }
 
 fn literal_absolute_path(raw: &str) -> Option<PathBuf> {
@@ -79,9 +100,20 @@ fn read_owner_source(path: &std::path::Path) -> Option<HelperOwnerSource> {
     if source.version != 1 || source.kind != "termcontrol" {
         return None;
     }
+    let scoped_spawn = source.scoped_spawn.and_then(|raw| {
+        let profile: ScopedSpawnConfig = serde_json::from_value(raw).ok()?;
+        if profile.version != 1 || profile.kind != "scoped-local-coding-v1"
+            || profile.workspace_roots.is_empty() || profile.workspace_roots.len() > 32 { return None; }
+        Some(ScopedHelperSource { executable: literal_absolute_path(&profile.executable)?,
+            workspace_roots: profile.workspace_roots.iter().map(|root| literal_absolute_path(root)).collect::<Option<Vec<_>>>()?,
+            scope_authorization_root: match profile.scope_authorization_root {Some(raw) => Some(literal_absolute_path(&raw)?),None => None},
+            requirements_ledger_path: match profile.requirements_ledger_path {Some(raw) => Some(literal_absolute_path(&raw)?),None => None},
+        })
+    });
     Some(HelperOwnerSource {
         caller_receipts_dir: literal_absolute_path(&source.caller_receipts_dir)?,
         bot_records_dir: literal_absolute_path(&source.bot_records_dir)?,
+        scoped_spawn,
     })
 }
 
@@ -218,6 +250,36 @@ pub fn agent_ops_root(config: &UserConfig) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn scoped_spawn_profile_comes_only_from_selected_host_config() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("tf-scoped-config-{}",uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap(); let path = dir.join("config.json");
+        let mut value = serde_json::json!({"helperOwnerSource":{"version":1,"kind":"termcontrol",
+            "callerReceiptsDir":"/srv/callers","botRecordsDir":"/srv/bots",
+            "scopedSpawn":{"version":1,"kind":"scoped-local-coding-v1","executable":"/usr/bin/codex","workspaceRoots":["/srv/project"]}}});
+        std::fs::write(&path,value.to_string()).unwrap();
+        std::fs::set_permissions(&path,std::fs::Permissions::from_mode(0o600)).unwrap();
+        let config = load_test_daemon_owner_config(&path);
+        let profile = helper_owner_source(&config).unwrap().scoped_spawn().unwrap();
+        assert_eq!(profile.executable,PathBuf::from("/usr/bin/codex"));
+        assert_eq!(profile.workspace_roots,vec![PathBuf::from("/srv/project")]);
+        let direct: UserConfig = serde_json::from_value(value.clone()).unwrap();
+        assert!(helper_owner_source(&direct).is_none());
+        for invalid in [serde_json::json!({"version":1,"kind":"other"}),
+            serde_json::json!({"version":1,"kind":"scoped-local-coding-v1","executable":"relative","workspaceRoots":["/srv/project"]}),
+            serde_json::json!({"version":1,"kind":"scoped-local-coding-v1","executable":"/usr/bin/codex","workspaceRoots":["/srv/../project"]})] {
+            value["helperOwnerSource"]["scopedSpawn"] = invalid;
+            std::fs::write(&path,value.to_string()).unwrap();
+            let config = load_test_daemon_owner_config(&path);
+            let source = helper_owner_source(&config).unwrap();
+            assert!(source.scoped_spawn().is_none());
+            assert_eq!(source.bot_records_dir(),std::path::Path::new("/srv/bots"));
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[cfg(unix)]
     #[test]

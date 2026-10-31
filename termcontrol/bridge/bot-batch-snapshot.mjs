@@ -1,22 +1,24 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { botClosePlan } from './bot-close.mjs';
+import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 
 const defaultRunGit = (args, cwd) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 5000 });
 
 // Unknown activity or unsaved-work state stays outside group operations.
-export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWork, filesTheAgentChanged, runGit = defaultRunGit }) {
+export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWork, filesTheAgentChanged, runGit = defaultRunGit, helperClosed = (id, helper) => hasVerifiedHelperClosure(bots.folder?.(id), helper) }) {
   return async function snapshot(id) {
     const inventory = await currentPanes({ fresh: true });
     const bot = bots.summary(id), raw = bots.read(id);
     if (!bot || !raw) return null;
     const owned = (bot.helpers || []).filter(h => !h.followed);
+    const closures = owned.map(h => [h.paneId, helperClosed(id,h)]);
     const panes = owned.map(h => inventory.panes.find(p => p.id === h.paneId)).filter(p => p && p.alive !== false);
-    const plan = botClosePlan({ bot, panes: inventory.panes, routines: routines.forPane(`bot:${id}`), watches: bots.watches(id) });
+    const plan = botClosePlan({ bot, panes: inventory.panes, routines: routines.forPane(`bot:${id}`), watches: bots.watches(id), helperClosed:h => inventory.daemon && helperClosed(id,h) });
     const side = bots.sides.get(id);
     let blocked = bots.running.has(id) || bot.state === 'needs-you' || raw.inflight || raw.retry || raw.providerSwitch || raw.handover || (raw.queued || []).length || (bots.queues.get(id) || []).length || side?.busy || side?.pending?.length || side?.inflight?.length
       ? 'It is working, waiting for you, or has queued work. Check it individually first.' : null;
-    if (owned.some(h => !inventory.panes.some(p => p.id === h.paneId)) || (panes.length && !inventory.daemon)) blocked ||= 'A helper cannot be verified. Check its terminal first.';
+    if (owned.some((h,i) => inventory.panes.filter(p => p.id === h.paneId).length > 1 || (!inventory.panes.some(p => p.id === h.paneId && p.alive !== false) && !(inventory.daemon && closures[i][1]))) || (panes.length && !inventory.daemon)) blocked ||= 'A helper cannot be verified. Check its terminal first.';
     const sessions = panes.map(p => ({ id:p.id, session:p.sessionId || p.runtimeSessionId || null, pid:p.pid || null, startedAt:p.startedAt || null, turn:p.turn || null, producing:Boolean(p.producing), lastActiveAt:p.lastActiveAt || null }));
     for (const pane of panes) {
       if (!pane.sleeping && (pane.turn !== 'idle' || !pane.pid || !pane.startedAt)) blocked ||= 'A helper is not confirmed idle. Check its terminal first.';
@@ -35,6 +37,6 @@ export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWo
     const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
     const config = hash([raw.name,raw.job,raw.provider,raw.model,raw.cwd,raw.helpers]);
     const conversation = hash(bots.messages(id).filter(m => !['note','activity','question-resolution'].includes(m.role)).map(m => m.id));
-    return { id, name:bot.name, plan, blocked, identity:{ bot:hash(raw), config, conversation, sessions } };
+    return { id, name:bot.name, plan, blocked, identity:{ bot:hash(raw), config, conversation, sessions, closures } };
   };
 }

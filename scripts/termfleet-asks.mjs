@@ -36,6 +36,11 @@ import {
 } from '../termcontrol/bridge/requirements.mjs';
 import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-docs.mjs';
 import { findOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
+import { botRequirementsCommand } from './lib/requirements-command-client.mjs';
+import { resolveBotCaller, readBotCallerMessages } from './lib/bot-caller.mjs';
+import { pendingChatQuestions } from '../termcontrol/bridge/continuation-review-observer.mjs';
+import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from '../termcontrol/bridge/bot-requirements-command.mjs';
+import { requirementsAdvisory } from './lib/requirements-advisory.mjs';
 
 const TAIL_BYTES = 8 * 1024 * 1024;
 // ready = built and live, waiting for Noam to try it (Noam 2026-10-20: "how will I know what
@@ -60,6 +65,8 @@ const textOf = (content) => typeof content === 'string' ? content
 /** Text the harness or a hook puts in a user turn is not Noam speaking. */
 export const injected = (text) => {
   const own = stripMachinePrompt(text);
+  // One rule with the request ledger: what it refuses as Noam's words is not his request here either.
+  if (String(text || '').trim() && ownerTextOf(text) === null) return true;
   return (Boolean(String(text || '').trim()) && !own) || /^\s*(<(hook_prompt|system-reminder|agent-message|command-|local-command|task-notification|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted|send_user_message_question_reply)|\[SYSTEM NOTIFICATION|\[Message from (the agent|the bot|an orchestrating)|\[Internal continuation review|\[Coordination only:|Caveat:|# AGENTS\.md|This session is being continued from a previous conversation|\[Request interrupted|Morning paper-bot check:|Midday paper-bot check:|Daily כללי sort|Daily Desk reliability check|Animation reminder for Noam|Only if today is \d{4}-\d{2}-\d{2}|Morning fleet health check|Afternoon fleet health check|Continue LifeBoat reliability|Continue authorized ImagineBox|Watchdog \(temporary|Release watchdog|Release check|You are Codex, doing READ-ONLY research)/i.test(own) || /\nEarlier agent sessions in this folder \(what was said and decided before\):/.test(own);
 };
 
@@ -320,6 +327,11 @@ export function statusFromItems(ask, parts) {
     const derived = statusFromItems({ ...ask, status: 'open' }, parts);
     return derived === 'done' || derived === 'open' ? 'ready' : derived;
   }
+  // Canonical unfinished items outrank a transcript-only legacy success, including
+  // a command that failed to acquire the store lock in a bot's restricted shell.
+  if (parts?.some(it => !ITEM_CLOSED.has(state(it))) && ['done', 'ready', 'dropped'].includes(ask.status)) {
+    return statusFromItems({ ...ask, status: 'open' }, parts);
+  }
   if (!parts?.length || !['open', 'partial'].includes(ask.status)) return ask.status;
   const open = parts.filter((it) => !ITEM_CLOSED.has(state(it))).length;
   if (parts.every((it) => state(it) === 'dropped')) return 'dropped';
@@ -429,7 +441,21 @@ function lastAssistantText(lines) {
 }
 
 export function hook(payload, { readLines = null, env = process.env, cacheDir } = {}) {
-  if (env.TERMFLEET_ASKS === 'off') return null;
+  let caller = null, requestIds = null, pendingQuestions = [];
+  try {
+    if (env.TERMFLEET_BOT_CALLER_TOKEN) caller = resolveBotCaller(env);
+    requestIds = caller?.workflowScope?.requestIds || caller?.coordinationScope?.requestIds || null;
+    if (requestIds) {
+      if (requestIds.length) {
+      const snapshot = loadStrictRequirementsLedger(reqDir(env), { requestedIds: requestIds });
+      if (requestIds.some(id => snapshot.items.get(id)?.source !== `bot:${caller.botId}`)) throw Error('scope');
+      } else {
+        try { loadStrictRequirementsSnapshot(reqDir(env)); } catch(error) { if(error.code!=='ENOENT')throw error; }
+      }
+      pendingQuestions = pendingChatQuestions(readBotCallerMessages(caller.botFolder));
+    }
+  } catch { return { decision: 'block', reason: 'The current bot caller or bounded request context could not be confirmed. Preserve unresolved work and report this blocker; do not retry automatically.' }; }
+  if (env.TERMFLEET_ASKS === 'off' && !requestIds) return null;
   const event = payload?.hook_event_name || payload?.hookEventName || '';
   const transcript = payload?.transcript_path;
   let lines = [];
@@ -441,16 +467,18 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
     } catch { asks = []; lines = []; }
   }
 
+  // Old transcript asks are context, not new work for a host-bounded check.
+  if (requestIds) asks = [];
   if (/^UserPromptSubmit$/i.test(event) || event === 'user_prompt_submit') {
     const prompt = stripMachinePrompt(stripOpenRequestReminder(payload.prompt ?? payload.user_prompt ?? ''));
     let newest = null;
     // The new message is not in the record yet when this runs.
-    if (prompt && !injected(prompt) && !acknowledgement(prompt) && !asks.some((a) => a.text === prompt && a === asks.at(-1))) {
+    if (!requestIds && prompt && !injected(prompt) && !acknowledgement(prompt) && !asks.some((a) => a.text === prompt && a === asks.at(-1))) {
       newest = { n: asks.length + 1, text: prompt, status: 'open', note: '' };
       asks.push(newest);
     }
     const inBotChat = String(sourceOf(payload, env) || '').startsWith('bot:');
-    const items = ledgerOn(env, readLines) && (newest || inBotChat) ? captureItems(payload, prompt, newest?.n ?? null, env) : '';
+    const items = ledgerOn(env, readLines) && (newest || inBotChat) ? captureItems(payload, prompt, newest?.n ?? null, env, requestIds) : '';
     // Each request line names the item ids it was split into.
     reconcileHookAsks(asks, payload, env, readLines);
     // Only when he wrote something new, and short: the list on every prompt was most of what the
@@ -478,11 +506,18 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
         pane: env.TERMFLEET_PANE_ID, session: payload.session_id,
       }, { dir: reqDir(env) });
     } catch { accountingFailed = true; } // Do not let the CLI's outer catch erase all Stop protection.
+    if (requestIds && pendingQuestions.length)
+      return { decision: 'block', reason: 'A genuine question remains unanswered. The bounded check cannot resolve it or infer approval.' };
     // Once per finish (Noam chose lighter tracking, 2026-10-26): repeated blocks cost about half of
     // the helpers' output (534 blocks in 91 sessions). Open items stay open and visible to the bot.
     if (payload.stop_hook_active || payload.stopHookActive) return null;
     if (accountingFailed) return { decision: 'block', reason: 'Could not retain Stop accountability because the requirements store is unavailable. This does not establish completion or permission for another action. Preserve the uncertainty and report the evidence retention issue. Do not retry denied actions.' };
     if (partial.length) return { decision: 'block', reason: `Partial assigned work has no verified continuation disposition (${partial.join(', ')}). Continue only already authorized safe work, or record the genuine blocker and pending question. A prose promise or a closed approval is not executor evidence. Do not retry denied actions. If this turn must stop, the unresolved obligation stays recorded for review.` };
+    const writeAdvisory = requirementsAdvisory(env);
+    if (writeAdvisory && !writeAdvisory.reported) {
+      writeAdvisory.report();
+      return { decision: 'block', reason: `${writeAdvisory.outcome === 'not_written' ? 'Request status was not saved' : 'The request command outcome is unconfirmed'}. Retain the delivered answer, read back the exact item, and report the storage blocker once. Do not retry the ledger command automatically.` };
+    }
     if (env.TERMFLEET_BOT_ID) {
       const since = Number(env.TERMFLEET_BOT_TURN_STARTED_AT) || Date.now() - 30 * 60_000;
       const markedReady = readyThisTurn([...loadLedger({ dir: reqDir(env) }).items.values()], env.TERMFLEET_BOT_ID, since).length > 0;
@@ -492,7 +527,7 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
     // The requirements gate (TF-102) is not a reminder: it blocks every time until each of
     // Noam's items is taken, capped so a stuck agent cannot loop forever (then it is escalated
     // into Noam's own list instead of being dropped).
-    const gate = ledgerOn(env, readLines) ? itemsGate(payload, lines, asks, last, env) : null;
+    const gate = ledgerOn(env, readLines) ? itemsGate(payload, lines, asks, last, env, writeAdvisory, requestIds) : null;
     if (gate) return gate;
     if (payload.stop_hook_active || payload.stopHookActive) return null;   // reminder mode: once per finish
     // Noam 2026-10-17: "they say that they will do something and just never do it".
@@ -526,7 +561,7 @@ const reqDir = (env) => ledgerDir(env);
 const ledgerOn = (env, readLines) => env.TERMFLEET_REQUIREMENTS !== 'off' && (!readLines || Boolean(env.TERMFLEET_REQ_DIR));
 
 /** Splits his new message into items and says so; returns the text the agent is shown. */
-export function captureItems(payload, prompt, askN, env = process.env) {
+export function captureItems(payload, prompt, askN, env = process.env, requestIds = null) {
   const source = sourceOf(payload, env);
   if (!source) return '';
   const dir = reqDir(env);
@@ -539,7 +574,7 @@ export function captureItems(payload, prompt, askN, env = process.env) {
     try { items = captureMessage({ text: own.text, msgId: own.msgId, project: projectFor(payload, env), source, askN }, { dir }); } catch { return ''; }
   } else {
     // A bot sees every unfinished item of its chat on every turn, with the ids its hand-offs must name.
-    try { items = [...loadLedger({ dir }).items.values()].filter((it) => it.source === source && !it.locked && !['done', 'dropped', 'context', 'answered'].includes(it.status)).sort((a, b) => a.n - b.n).slice(-25); } catch { return ''; }
+    try { items = [...loadLedger({ dir }).items.values()].filter((it) => it.source === source && (!requestIds || requestIds.includes(it.id)) && !it.locked && !['done', 'dropped', 'context', 'answered'].includes(it.status)).sort((a, b) => a.n - b.n).slice(-25); } catch { return ''; }
   }
   if (!items.length) return '';
   const bot = source.startsWith('bot:');
@@ -549,7 +584,7 @@ export function captureItems(payload, prompt, askN, env = process.env) {
   for (const it of items) lines.push(`- ${it.id}${bot ? ` [${it.status}]` : ''}${it.topics.length ? ` (${it.topics.join(', ')})` : ''}: "${clipItem(it.words, 300)}"`);
   // His earlier words on the same screen travel with the new ones (the "it's empty" failure).
   try {
-    const related = briefItems(items.map((it) => it.id), { dir });
+    const related = requestIds ? { error: true } : briefItems(items.map((it) => it.id), { dir });
     if (!related.error) {
       if (related.open.length) lines.push('Still open on the same topic:', ...related.open.slice(0, 10).map((it) => `- ${it.id}: "${clipItem(it.words, 200)}"`));
       if (related.locked.length) lines.push('Locked (Noam confirmed these work; re-check each before marking this topic ready):', ...related.locked.slice(0, 10).map((it) => `- ${it.id}: "${clipItem(it.words, 200)}"`));
@@ -583,7 +618,7 @@ function blockCount(dir, source, change) {
   return count;
 }
 
-export function itemsGate(payload, lines, asks, last, env = process.env) {
+export function itemsGate(payload, lines, asks, last, env = process.env, writeAdvisory = null, requestIds = null) {
   const source = sourceOf(payload, env);
   if (!source) return null;
   const dir = reqDir(env);
@@ -591,10 +626,18 @@ export function itemsGate(payload, lines, asks, last, env = process.env) {
   try {
     const pane = env.TERMFLEET_PANE_ID || '';
     const assignedHere = pane ? [...loadLedger({ dir }).items.values()].filter((it) => it.assigned.some((a) => a.pane === pane)).map((it) => it.id) : [];
-    const briefed = [...new Set([...briefedIds(userTextsOf(lines)), ...assignedHere])];
+    const briefed = requestIds || [...new Set([...briefedIds(userTextsOf(lines)), ...assignedHere])];
     const askMarks = asks.filter((a) => a.status === 'done' || a.status === 'ready').map((a) => ({ status: a.status, n: a.n }));
-    problem = stopProblem({ source, briefed, lastMessage: last, askMarks }, { dir });
-  } catch { return null; }
+    problem = stopProblem({ source, briefed, lastMessage: last, askMarks, requestIds }, { dir });
+    // Suppress only a reported reminder whose complete unresolved scope is exactly
+    // the failed marks. Other work, evidence checks and handed-off requests still gate.
+    if (problem && writeAdvisory?.reported && /^Noam's message has \d+ items? nobody has taken yet\./.test(problem)) {
+      const failed = new Set(writeAdvisory.ids || [writeAdvisory.id]);
+      const mine = [...loadLedger({ dir }).items.values()].filter(it => it.source === source && (!requestIds || requestIds.includes(it.id)));
+      const onlyFailed = mine.every(it => (failed.has(it.id) && it.status === 'new') || ['answered', 'context', 'dropped'].includes(it.status) || it.locked);
+      if (onlyFailed && briefed.every(id => failed.has(id))) return null;
+    }
+  } catch { return requestIds ? { decision: 'block', reason: 'The bounded request status could not be read. Retain unresolved work and report the storage blocker.' } : null; }
   if (!problem) { blockCount(dir, source, 'reset'); return null; }
   const count = blockCount(dir, source, 'add');
   if (count > MAX_BLOCKS) {
@@ -726,6 +769,7 @@ export function itemsCli(args, env = process.env) {
 }
 
 export function cli(args, env = process.env) {
+  if (env.TERMFLEET_BOT_ID && !['items', 'list', 'show'].includes(args[0])) return { ok: false, message: 'Bot request marks require the authenticated host command and an exact R-id; numbered transcript marks do not update the canonical ledger.' };
   if (['items', 'list', 'show'].includes(args[0]) || ['topic', 'topic-meta', 'lock', 'reverify', 'assign'].includes(args[0]) || normId(String(args[1] || '').split(',')[0])) return itemsCli(args, env);
   const [status, nums, ...rest] = args;
   if (!STATUSES.includes(status)) return { ok: false, message: 'Use: termfleet-asks done|ready|partial|dropped <n[,n]> "<proof or note>"' };
@@ -736,6 +780,32 @@ export function cli(args, env = process.env) {
   if (status === 'ready' && note.length < 6) return { ok: false, message: 'Say exactly what Noam should try, in a few words (e.g. "open a bot chat on the phone and tap 25/30").' };
   if (!note) return { ok: false, message: `Say ${status === 'partial' ? 'what is still missing' : 'why, and who decided'}.` };
   return { ok: true, message: `Marked #${list.join(', #')} ${status}.` };
+}
+
+export async function runAsksCommand(args, env = process.env, options = {}) {
+  if (env.TERMFLEET_BOT_ID || env.TERMFLEET_BOT_CALLER_TOKEN) {
+    if (['items', 'list', 'show'].includes(args[0])) {
+      let caller;
+      try { caller = env.TERMFLEET_BOT_CALLER_TOKEN ? resolveBotCaller(env) : null; }
+      catch { return { ok: false, message: 'The current bot caller context could not be confirmed.' }; }
+      if (caller?.workflowScope || caller?.coordinationScope) {
+        const ids = (caller.workflowScope || caller.coordinationScope).requestIds;
+        if (args[0] === 'show') return botRequirementsCommand(args, env, options);
+        if (!ids.length) {
+          try { loadStrictRequirementsSnapshot(reqDir(env)); }
+          catch(error) { if(error.code!=='ENOENT')return {ok:false,message:'The bounded request context could not be read.'}; }
+          return {ok:true,message:JSON.stringify({items:[],scope:[]})};
+        }
+        try {
+          const { items } = loadStrictRequirementsLedger(reqDir(env), { requestedIds: ids });
+          return { ok: true, message: JSON.stringify({ items: [...items.values()], scope: ids }) };
+        } catch { return { ok: false, message: 'The bounded request context could not be read.' }; }
+      }
+      return cli(args, env);
+    }
+    return botRequirementsCommand(args, env, options);
+  }
+  return cli(args, env);
 }
 
 const startedAsCommand = (() => {
@@ -752,7 +822,7 @@ if (startedAsCommand) {
     if (result) process.stdout.write(JSON.stringify(result) + '\n');
     process.exit(0);
   }
-  const result = cli(args);
+  const result = await runAsksCommand(args);
   process.stdout.write(result.message + '\n');
   process.exit(result.ok ? 0 : 1);
 }

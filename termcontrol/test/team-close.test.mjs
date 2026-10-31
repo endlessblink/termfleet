@@ -22,6 +22,16 @@ const setup = () => {
 const panes = [pane('terminal-a-done', 'idle'), pane('terminal-b-busy', 'working'), pane('terminal-c-ask', 'waiting'), pane('terminal-d-other', 'idle')];
 const owned = [{ paneId: 'terminal-a-done', task: 'run phone tests', at: 1 }, { paneId: 'terminal-b-busy', task: 'build', at: 1 }, { paneId: 'terminal-c-ask', task: 'render', at: 1 }];
 
+test('owned close passes only confirmed receipt to durable disposition and refuses unknown proof',async()=>{
+  const receipt={version:1,paneId:'terminal-a-done',daemonAbsent:true};
+  const saved=[];
+  const run=(result,save)=>closeOwnTerminal({query:'terminal-a-done',panes,owned,resolvePane,stateOf,unsaved:()=>[],changes:()=>null,request:async()=>result,record:()=>{},recordClosed:save});
+  assert.equal((await run({ok:true,closure:receipt},(h,r)=>{saved.push([h,r]);return true;})).ok,true);
+  assert.deepEqual(saved,[[owned[0],receipt]]);
+  assert.equal((await run({ok:true},(_h,r)=>Boolean(r))).ok,false);
+  await run({ok:false,error:'refused'},()=>{throw Error('must not save');});
+});
+
 test('a finished terminal the bot started closes, and the bot chat says so', async () => {
   const t = setup();
   const r = await t.run('terminal-a-done', panes, owned);

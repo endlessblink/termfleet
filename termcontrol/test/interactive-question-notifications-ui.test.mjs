@@ -32,13 +32,22 @@ for (const width of [390, 1400]) test(`global question notification opens origin
     if (!url.pathname.startsWith('/api/')) return route.continue();
     if (req.method() !== 'GET') { if (url.pathname !== '/api/presence') writes.push(url.pathname); return route.fulfill({ json: { ok: true } }); }
     let data = { ok: true, bots: [bot], groups: [], panes: [], folders: [], skills: [], routines: [], asks: [], items: [] };
-    if (url.pathname === '/api/waiting') data = { items: collectWaiting({ bots: [bot] }) };
+    if (url.pathname === '/api/waiting') {
+      // Exercise the initial asynchronous notification response independently of
+      // document navigation; loaded HTML is not proof that Waiting has rendered.
+      await new Promise(resolve => setTimeout(resolve, 150));
+      data = { items: collectWaiting({ bots: [bot] }) };
+    }
     if (url.pathname === '/api/bot') data = { bot, messages, requirements: [], asks: [], tryNow: [], details: {} };
     return route.fulfill({ json: data });
   });
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
   await page.goto(base + '/');
+  await page.locator('.waiting-panel').waitFor();
+  assert.equal(await page.locator('.waiting-panel').evaluate(el => el.open), false);
+  await page.locator('.waiting-panel > summary').click();
+  await page.locator('.waiting-row[data-question-id="original-question"]').waitFor();
   assert.equal(await page.locator('.waiting-row').count(), 1);
   assert.match(await page.locator('.bot-row').innerText(), /Needs you/);
   await page.locator('.waiting-row[data-question-id="original-question"]').click();

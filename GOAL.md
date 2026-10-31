@@ -1,0 +1,82 @@
+# Goal: TermFleet works end to end, reliably
+
+Owner: Noam. Main agent: this Claude session (mandate 2026-10-30 22:50–23:30: "you are the main agent on this", "touch everything, merge everything and get a working environment e2e", "just fix it properly and safely", run overnight while he sleeps).
+
+## Done means (each checked, with proof)
+
+1. **One code line.** ✅ live runs from this branch's commit. What runs live is built from this branch only; no loose patches, no unsaved copies left that matter.
+2. **Nothing freezes.** A refused or exhausted plan moves the bot to its backup; a stale "Needs you" card clears itself.
+3. **Stop works.** A Stop button halts a working bot at once.
+4. **One record of requests and questions** with clear states (open → answered/dismissed → closed); closed things never come back, open things never vanish.
+5. **Real status, not guesses.** Agents report waiting / done / crashed; screen reading can only suggest.
+6. **"Done" needs proof.** A bot cannot mark work done without an attached check.
+7. **One terminal supervisor.** Idle terminals close, nothing piles up.
+8. **Simple release with undo.** One step to ship, one step to roll back.
+9. **End-to-end check passes:** a message from the phone reaches a bot, a terminal agent does the work, the result and proof come back, and the request closes — run automatically, headless, muted.
+
+## Overnight limits
+
+No Claude launches, no spending, no public posts or messages, no deletions, never use Noam's sign-in. Every live change is tested first and has an undo.
+
+## Progress
+
+- [x] Freeze fix live (2026-10-30 22:52)
+- [x] Live code saved as this branch; main + release-branch work merged (3 merge commits)
+- [x] Stale pause cards cleared; stuck Claude-check lock removed
+- [x] Stop button (whole process group), self-clearing pause, stale-lock self-heal — tested
+- [x] Merged version live via tf-release (2026-10-30 23:4x): 0 regressions vs live, 51 old failures fixed
+- [x] Check 8: tf-release ship/rollback with automatic undo
+- [x] One writer for chat files (helper scripts go through the bot service)
+- [x] Requests: one "not Noam's words" rule; closed terminals' items cleared; closed stays closed
+- [ ] Tracking during the pause: tried, reverted (interfered with passive helper-completion capture); decide with Noam whether to lift the pause instead
+- [x] Shipped (23:50): full suite 0 regressions vs live and vs previous ship
+- [x] End-to-end test path repaired (owner words: app -> bot -> receiver verifies) - private, headless; live check with Noam in the morning
+- [x] Check 4 step 5: a dismissal in the app closes the exact ledger items (terminal conversations)
+- [x] Bot runs leave nothing behind (container stopped when the run ends)
+- [x] Shipped 00:20: bot runs leave nothing behind, dismiss closes ledger items, no 'crashed' from silence, holder-based lock
+- [ ] Checks 5 and 7; live end-to-end check with Noam; then resume automatic terminal actions (his choice: after the test)
+- [ ] Remove the two symptom guards (self-clearing pause card, stale-lock cleanup) once the base makes them unnecessary
+
+## Plan for check 4 (one record of requests and questions)
+
+The R-item ledger is already the source of truth for requests; questions have none. Smallest safe steps, each shipped on its own:
+
+1. One "not Noam's words" filter: the transcript asks use the ledger's filter, so helper reports stop becoming requests.
+2. Per-terminal ask files are emptied when a terminal closes or has no asks; old files are ignored.
+3. Terminal-ask cards are settled by appending a resolution row (no whole-file rewrite, which could lose answers), and also when a terminal closes.
+4. Closed stays closed: a late assignment no longer reopens answered items; counters use the same "resolved" rule as the stop check.
+5. Dismissals and done-marks write to the ledger; the old side files become read-only history.
+6. Later: question open/answered/closed events in one ledger file next to the requests.
+
+## Plan for check 5 (real status, not guesses)
+
+Today six places decide an agent's state, each with its own rules; screen text can create "Needs you" and silence alone says "crashed".
+
+1. One pure function decides agent state, with a fixed order of trust: process gone > hook event > transcript facts > output timing (may say "quiet", never "crashed" while a tool runs) > screen text (may only say "may be asking").
+2. Compute it once per refresh; every other place reads it.
+3. The bot's own stall check stops re-reading raw files; "most likely crashed" only when the process actually ended.
+4. Screen-read prompts become "may be asking", never "Needs you" by themselves.
+5. "Turn ended" is told apart from "task done"; panes without status hooks are flagged.
+
+## Where this stands (2026-10-31 00:25)
+
+Waiting for Noam (cannot be finished without him):
+- Lift the 29 Oct automatic-work pause or not: it blocks question cards settling, bots hearing about finished terminals, and the idle-terminal cleanup (check 7's supervisor already exists but is paused).
+- The live end-to-end check (check 9) on his phone with one test bot.
+
+Next for the main agent (no approval needed): check 5 — done: no "crashed" from silence; one shared agent-state rule (a running tool is never stuck). Remaining: compute state once per refresh for every caller, demote screen-read prompts to "may be asking", tell "turn ended" from "task done"; then remove the self-clearing pause-card guard.
+
+## Live check (2026-10-31 00:55) — passed after two fixes
+Noam's phone -> pc-helper (Claude refused) -> moved to Codex -> answered -> no pause. It first failed on three hard stops in the provider switch (embedded picture, unfamiliar block, history size); all fixed, shipped, tested on pc-helper's real data. Automatic work back on since 00:31 (Noam: "Do it").
+
+## Exact next steps (for whoever continues)
+1. [DONE 01:1x] Check 5 step 2: `Bots.liveTerminalIds` (injected by server.mjs) returns only ids. Make it return the bridge's pane facts (turn, stalledForMs, pendingTools, attention, alive) and have `terminalDigest` (bots.mjs ~1068) use `stateOf` from orchestrate.mjs instead of re-reading pane-<fnv>.json sidecars (they carry no pendingTools). Tests: stuck-terminal, bot-events, agent-state-one-rule.
+2. [DONE 01:5x: prompts need numbered choices] Check 5 step 4: screen-read prompts (`screenStillAsks`, `screenPromptAsk`) may only add "may be asking", never keep a card open against a recorded event.
+3. Check 5 step 5: Stop hooks record open todos so "turn ended" differs from "task done".
+4. Old bot question cards (e.g. pc-helper's TikTok question from 22 Oct) stay until Noam answers or dismisses - correct per "open things never vanish"; offer a one-tap "dismiss old questions" if he wants.
+5. Remove the self-clearing pause-card guard (bots.mjs drain) once provider switches can no longer strand a bot (now true after the 00:5x fixes) - verify with a test, then delete.
+Release: `node scripts/tf-release.mjs ship --yes` from this worktree after a full suite run with real AI blocked (fake claude/codex first in PATH, TC_CLAUDE_BIN/TC_CODEX_BIN set).
+- 01:2x shipped unify-89f678592d: bot terminal view uses bridge pane facts + shared rule (full suite 0 regressions).
+- Note for step 2 (screen prompts): bot-events keeps a card open via `screenStillAsks` when status is not 'waiting' on purpose (Codex menus stay on screen after status says idle). Demote only for turn==='working' with a recorded working event, and add a test with a real Codex idle-with-menu screen first.
+- Step 3 ("turn ended" vs "task done") is blocked on order, not approval: agent status hooks run from the MAIN checkout's scripts and ~/.local/share/termfleet/agent-hooks (every Claude/Codex session, including the operator's own). First bring the main checkout onto this unified line (its 38 dirty files are already merged here; verify identical, then fast-forward main), then change the Stop handlers (scripts/termfleet-claude-status-hook.mjs ~635, codex ~332) to record openTodos, with a test, in daytime.
+- The stale-pause auto-clear is kept on purpose: provider-context pauses can still happen (credential/private-path stops), and clearing a pause the bot has since answered past is correct state hygiene, not a symptom guard.

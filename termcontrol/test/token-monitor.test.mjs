@@ -5,8 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createHash } from 'node:crypto';
 import { deadPort } from './helpers/link-server.mjs';
-import { brainTokenUsage, createTokenMonitor } from '../bridge/token-monitor.mjs';
+import { brainTokenUsage, createTokenMonitor, tokenCommandMetadata } from '../bridge/token-monitor.mjs';
 import { createEventLog } from '../bridge/events-db.mjs';
 import { runBrain } from '../bridge/bots.mjs';
 
@@ -57,6 +58,34 @@ test('resumed Codex snapshots exclude the unknown baseline and count only proven
   assert.equal(db.queryEvents({})[1].payload.inputTokens, 81500, 'raw snapshot remains intact');
   assert.equal(summary.measurementCoverage.recentIntervals[0].from, '2026-10-28T14:31:00.000Z');
   assert.equal(summary.measurementCoverage.recentIntervals[0].until, '2026-10-28T14:32:00.000Z');
+});
+
+test('trusted interval readback preserves reported model and surface without inferring missing provenance', t => {
+  let time = Date.parse('2026-10-28T14:31:00Z');
+  const { db, monitor } = fixture(t, { env: {}, now: () => time });
+  monitor.traceTokenUsage('A', 'codex', 'reported-main-model', 10, 1, null,
+    freshSnapshot('main', { cachedInputTokens: 8 }));
+  time += 1000;
+  monitor.traceTokenUsage('A', 'codex', 'reported-side-model', 20, 2, null,
+    freshSnapshot('side', { cachedInputTokens: 15, surface: 'bot-side-reply' }));
+  db.logEvent('legacy', 'A', 'codex', 'token_usage', {
+    usageScope: 'codex-session-cumulative-v1', sessionId: 'legacy-provenance',
+    inputTokens: 5, outputTokens: 1,
+    interval: { status: 'interval', baseline: 'prior-snapshot',
+      from: '2026-10-28T14:30:00.000Z', until: '2026-10-28T14:31:00.000Z',
+      inputTokens: 5, outputTokens: 1, cachedInputTokens: null },
+  });
+  const summary = monitor.getTokenSummary();
+  assert.deepEqual(summary.measurementCoverage.recentIntervals.map(({ model, surface }) => ({ model, surface })), [
+    { model: 'reported-main-model', surface: null },
+    { model: 'reported-side-model', surface: 'bot-side-reply' },
+    { model: null, surface: null },
+  ]);
+  assert.equal(summary.total.inputTokens, 35);
+  assert.equal(summary.total.outputTokens, 4);
+  assert.equal(summary.total.cachedInputTokens, 23);
+  assert.equal(summary.total.uncachedInputTokens, 7);
+  assert.equal(summary.total.unknownCacheGenerations, 1);
 });
 
 test('snapshot baselines survive monitor recreation without treating renamed bots as new sessions', t => {
@@ -207,6 +236,53 @@ test('completed totals include Claude cache tokens once and preserve Codex input
     [{ model: 'claude-test', inputTokens: 5, outputTokens: 4, cost: 0.1 }]);
 });
 
+test('prospective invocation provenance separates requested and resolved models without rewriting history', t => {
+  const {db,monitor}=fixture(t,{env:{}});
+  monitor.traceTokenUsage('A','codex','requested-model',10,2,null,freshSnapshot('prospective',{
+    surface:'bot-brain',requestedModel:'requested-model',resolvedModel:null,requestedReasoningEffort:'low',
+    invocationId:'00000000-0000-4000-8000-000000000001',promptBytes:42,promptSha256:'a'.repeat(64),
+    privatePrompt:'Never retain this private prompt',settings:{secret:'Never retain config'},cachedInputTokens:6,
+  }));
+  const row=db.queryEvents({})[0].payload;
+  assert.equal(row.surface,'bot-brain');assert.equal(row.requestedModel,'requested-model');assert.equal(row.resolvedModel,null);
+  assert.equal(row.requestedReasoningEffort,'low');assert.equal(row.promptBytes,42);assert.equal(row.promptSha256,'a'.repeat(64));
+  assert.equal(row.invocationId,'00000000-0000-4000-8000-000000000001');
+  assert.equal(row.privatePrompt,undefined);assert.equal(row.settings,undefined);
+  const interval=monitor.getTokenSummary().measurementCoverage.recentIntervals[0];
+  assert.equal(interval.requestedModel,'requested-model');assert.equal(interval.resolvedModel,null);assert.equal(interval.promptBytes,42);
+  assert.equal(interval.inputTokens,10);assert.equal(interval.cachedInputTokens,6);assert.equal(interval.outputTokens,2);
+});
+
+test('launch provenance reads explicit arguments and hashes the actual input without retaining it',()=>{
+  const text='Private Unicode input שלום';
+  const actual=tokenCommandMetadata({args:['exec','-m','explicit-model','-c','model_reasoning_effort="low"','-'],stdin:text});
+  assert.equal(actual.requestedModel,'explicit-model');assert.equal(actual.requestedReasoningEffort,'low');
+  assert.equal(actual.resolvedModel,undefined,'an explicit request is not a resolved provider model');
+  assert.equal(actual.promptBytes,Buffer.byteLength(text));assert.equal(actual.promptSha256,createHash('sha256').update(text).digest('hex'));
+  assert.equal(JSON.stringify(actual).includes(text),false);
+  const inherited=tokenCommandMetadata({args:['exec','--json',text]});
+  assert.equal(inherited.requestedModel,null);assert.equal(inherited.requestedReasoningEffort,null);
+  assert.equal(inherited.promptSha256,actual.promptSha256);assert.notEqual(inherited.invocationId,actual.invocationId);
+});
+
+test('a requested model remains unresolved until the fake provider actually reports its model',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tc-token-model-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  for(const reported of [false,true]){
+    const events=[{type:'thread.started',thread_id:`model-fixture-${reported}`},
+      ...(reported?[{type:'system',subtype:'init',model:'provider-reported-model'}]:[]),
+      {type:'item.completed',item:{type:'agent_message',text:'Ready'}},
+      {type:'turn.completed',usage:{input_tokens:10,cached_input_tokens:6,output_tokens:2}}];
+    const bin=path.join(root,'codex');fs.writeFileSync(bin,`#!/bin/sh\ncat <<'TOKEN_FIXTURE'\n${events.map(e=>JSON.stringify(e)).join('\n')}\nTOKEN_FIXTURE\n`,{mode:0o700});
+    const {monitor}=fixture(t,{env:{}});
+    const result=await runBrain({id:'model-fixture',name:'Fixture',provider:'codex',cwd:root,model:'requested-model',sessions:{}},'Synthetic task',{
+      bins:{codex:bin},env:{PATH:'/usr/bin:/bin',TERMFLEET_GENTLE_BRAINS:'0'},onUsage:monitor.traceTokenUsage});
+    assert.equal(result.error,null);
+    const row=monitor.getTokenSummary().measurementCoverage.recentIntervals[0];
+    assert.equal(row.requestedModel,'requested-model');assert.equal(row.resolvedModel,reported?'provider-reported-model':null);
+    assert.equal(row.model,reported?'provider-reported-model':'requested-model');
+  }
+});
+
 test('Claude totals parse without a launch, and the Codex response stream reaches the mocked monitor', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-token-brain-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -237,6 +313,10 @@ test('Claude totals parse without a launch, and the Codex response stream reache
     }
     assert.equal(result.text, 'Ready');
     assert.equal(result.error, null);
+    const row=monitor.getTokenSummary().measurementCoverage.recentIntervals.at(-1);
+    assert.equal(row.surface,'bot-brain');assert.equal(row.requestedModel,null);assert.equal(row.resolvedModel,null);
+    assert.equal(row.requestedReasoningEffort,null);assert.match(row.invocationId,/^[0-9a-f-]{36}$/);
+    assert.ok(row.promptBytes>0);assert.match(row.promptSha256,/^[0-9a-f]{64}$/);
   }
   assert.equal(generations.length, 2);
   assert.equal(generations[0].model, 'claude-test');

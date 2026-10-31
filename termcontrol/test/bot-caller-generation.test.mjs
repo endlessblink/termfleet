@@ -79,7 +79,6 @@ test('new bot generation is persisted once and exact fresh turn reaches issuer; 
   delete legacy.generationId;
   bots.write(legacy);
   await bots.turn(legacy.id, 'legacy');
-  assert.equal(captured[2].generationId, undefined);
-  assert.equal(captured[2].issuingTurnId, undefined);
+  assert.equal(captured.length, 2, 'an unowned legacy turn cannot issue a caller or launch');
   assert.equal(bots.read(legacy.id).generationId, undefined);
 });

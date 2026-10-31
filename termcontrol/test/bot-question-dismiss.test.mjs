@@ -8,10 +8,18 @@ import { chromium } from 'playwright';
 import { Bots } from '../bridge/bots.mjs';
 import { markQuestionResolutions } from '../bridge/bot-questions.mjs';
 
-test('dismissal records an honest resolution, validates input and never answers a terminal', () => {
+function resolutionFixture(t, messages) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-dismiss-unit-'));
+  const save = () => fs.writeFileSync(path.join(folder, 'chat.jsonl'), messages.map(m => JSON.stringify(m)).join('\n') + '\n');
+  save(); t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  return { read: () => ({}), folder: () => folder, messages: () => messages,
+    append: (_, m) => { const entry = { id: `audit-${messages.length}`, ...m }; messages.push(entry); save(); return entry; } };
+}
+
+test('dismissal records an honest resolution, validates input and never answers a terminal', t => {
   const messages = [{ id: 'q', role: 'bot', question: { text: 'Old choice?', options: ['Yes', 'No'] } },
     { id: 'terminal', role: 'terminal-ask', text: 'Allow access?' }];
-  const fixture = { read: () => ({}), messages: () => messages, append: (_, m) => messages.push({ id: 'audit', ...m }) };
+  const fixture = resolutionFixture(t, messages);
   const resolve = (...args) => Bots.prototype.resolveQuestion.call(fixture, 'bot', ...args);
   assert.ok(resolve('q', 'invalid').error);
   assert.ok(resolve('terminal', 'dismissed').error);
@@ -20,17 +28,17 @@ test('dismissal records an honest resolution, validates input and never answers 
   resolve('q', 'dismissed');
   assert.equal(messages.filter(m => m.role === 'question-resolution').length, 1);
   assert.equal(messages.some(m => m.role === 'operator'), false);
-  messages.push({ id: 'other', role: 'bot', question: { text: 'Another?', options: ['Yes'] } });
+  fixture.append(null, { id: 'other', role: 'bot', question: { text: 'Another?', options: ['Yes'] } });
   resolve('other');
   assert.equal(markQuestionResolutions(messages).find(m => m.id === 'other').questionResolution.state, 'answered');
 });
 
-test('dismissal arriving after an answer preserves the answer and its audit history', () => {
+test('dismissal arriving after an answer preserves the answer and its audit history', t => {
   for (const answer of [{ id: 'reply', role: 'operator', answerTo: 'q', text: 'Yes' },
     { id: 'legacy-reply', role: 'operator', text: 'No' },
     { id: 'resolved', role: 'question-resolution', questionId: 'q', resolution: 'answered' }]) {
     const messages = [{ id: 'q', role: 'bot', question: { text: 'Choice?', options: ['Yes', 'No'] } }, answer];
-    const fixture = { read: () => ({}), messages: () => messages, append: (_, m) => messages.push(m) };
+    const fixture = resolutionFixture(t, messages);
     const before = structuredClone(markQuestionResolutions(messages)[0].questionResolution);
     const original = structuredClone(messages);
     assert.deepEqual(Bots.prototype.resolveQuestion.call(fixture, 'bot', 'q', 'dismissed'), { ok: true });
@@ -79,6 +87,11 @@ test('owner removes old questions through the real bridge, retaining a question 
     assert.match(await page.locator(`[data-qid="${original[0].id}"]`).innerText(), /Dismissed/);
     assert.doesNotMatch(await page.locator(`[data-qid="${original[0].id}"]`).innerText(), /already answered/i);
     assert.equal(await page.locator(`[data-qid="${original[0].id}"]`).evaluate(el => el.classList.contains('answered')), false);
+    await page.locator(`[data-qid="${original[0].id}"] [data-reopen-question]`).click({timeout:1500});
+    await page.waitForFunction(qid=>document.querySelector(`[data-qid="${qid}"] [data-answer]`)?.disabled===false,original[0].id);
+    assert.equal(await page.locator(`[data-qid="${original[0].id}"] [data-answer]`).first().isEnabled(),true);
+    await page.locator(`[data-question-remove="${original[0].id}"]`).click();
+    await page.waitForFunction(qid=>document.querySelector(`[data-qid="${qid}"] [data-answer]`)?.disabled===true,original[0].id);
     const sent = []; let started;
     const startedPromise = new Promise(r => { started = r; });
     const held = new Promise(r => { release = r; });
@@ -102,8 +115,9 @@ test('owner removes old questions through the real bridge, retaining a question 
     assert.equal(await page.locator(`[data-question-jump="${fresh.id}"]`).count(), 1);
     assert.deepEqual(await page.locator('.bot-note').allTextContents(), notesBefore, 'internal resolution audits must not become empty or undefined chat messages');
     const history = store.messages(id), audits = history.filter(m => m.role === 'question-resolution');
-    assert.equal(audits.length, 9);
-    assert.ok(audits.every(m => m.resolution === 'dismissed'));
+    assert.equal(audits.length, 11);
+    assert.equal(audits.filter(m => m.resolution === 'dismissed').length, 10);
+    assert.equal(audits.filter(m => m.resolution === 'reopened').length, 1);
     assert.ok(original.every(q => history.some(m => m.id === q.id && m.question)));
     assert.equal(history.some(m => m.role === 'operator'), false, 'no answer or work was sent');
     assert.equal(history.some(m => m.questionId === fresh.id || m.questionId === terminal.id), false);

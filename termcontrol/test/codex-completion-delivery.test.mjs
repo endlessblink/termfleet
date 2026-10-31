@@ -1,3 +1,4 @@
+import { fixtureCompletionObservation } from './fixtures/completion-admission.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,8 +12,9 @@ import { helperEventIds } from '../bridge/helper-completions.mjs';
 function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-codex-completion-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bots = new Bots({ dir, fill: () => null });
+  const bots = new Bots({ completionObservation: fixtureCompletionObservation, dir, fill: () => null });
   const { bot } = bots.create({ name: 'Completion fixture', cwd: dir });
+  bots.append(bot.id,{id:'fixture-owner',role:'operator',text:'Review the isolated helper result.'});
   bots.drain = () => {};
   fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'helper', at: 1, task: 'fixture work' }]));
   const pane = { id: 'helper', provider: 'codex', sessionId: 'session-fixture', turn: 'working' };
@@ -62,7 +64,7 @@ test('durable queue is recovered once and identity stays through successful publ
   const f = fixture(t), accepted = admit(f);
   f.bots.saveQueue(f.bot.id);
   assert.equal(f.bots.read(f.bot.id).queued.length, 1, 'shutdown does not duplicate an already durable event');
-  const restored = new Bots({ dir: f.dir, fill: () => null });
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => {};
   restored.resumeInterrupted();
   assert.equal(restored.queues.get(f.bot.id).length, 1);
@@ -111,7 +113,7 @@ test('restart and killed model outcomes retain the full batch as unresolved with
   state.helperEvents[accepted.eventId].state = 'executing';
   delete state.queued;
   f.bots.write(state);
-  const restored = new Bots({ dir: f.dir, fill: () => null });
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => { throw new Error('must not automatically replay ambiguous work'); };
   restored.resumeInterrupted();
   assert.equal(restored.read(f.bot.id).helperEvents[accepted.eventId].state, 'unresolved');
@@ -126,7 +128,7 @@ test('unchanged Codex result is one durable obligation across working flickers a
   await Promise.all([f.tick(), f.tick()]);
   f.pane.turn = 'working'; await f.tick(); await f.tick();
   f.pane.turn = 'idle'; await f.tick();
-  const reopened = new Bots({ dir: f.dir, fill: () => null });
+  const reopened = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   assert.equal(Object.keys(reopened.read(f.bot.id).helperEvents || {}).length, 1);
   assert.equal(reopened.read(f.bot.id).queued.length, 1);
   f.lifecycle.cursor = 4;
@@ -184,7 +186,7 @@ test('unsaved then closeable is one independent event after restarts; approval p
   assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents).length, 1, 'pending approval cannot authorize closure');
   delete f.pane.attention;
   await f.tick(); await f.tick();
-  const restored = new Bots({ dir: f.dir, fill: () => null });
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => {};
   await checkBotEvents({ bots: restored, seen: new Map(), panes: [f.pane], readAsk: async () => null, readCompletion: () => f.lifecycle, closeCheck: () => [] });
   assert.deepEqual(Object.values(restored.read(f.bot.id).helperEvents).map((e) => e.identity.kind).sort(), ['closeability', 'completion']);
@@ -252,7 +254,7 @@ test('preprocessing fault retains event identity and full mixed batch for usable
   const state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'unresolved');
   assert.match(state.unresolvedHelperTurns[0].text, /owner words retained/);
-  const restored = new Bots({ dir: f.dir, fill: () => null });
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => { throw new Error('must not replay unresolved preprocessing batch'); };
   restored.resumeInterrupted();
   assert.equal(restored.queues.get(f.bot.id)?.length || 0, 0);
@@ -296,7 +298,7 @@ test('queue claim and publication acknowledgment faults never lose a durable obl
   }
 });
 
-test('messages merged during actual provider verification retain identities and full retry payload', async (t) => {
+test('a pending provider transfer cannot dispatch initial completion or merge more work', async (t) => {
   const f = fixture(t), first = admit(f);
   fakeBrain(f);
   const state = f.bots.read(f.bot.id);
@@ -315,10 +317,11 @@ test('messages merged during actual provider verification retain identities and 
   f.bots.run = async () => ({ error: 'simulated uncertain provider result' });
   f.bots.turn = (id, text) => Bots.prototype.turn.call(f.bots, id, text);
   await Bots.prototype.drain.call(f.bots, f.bot.id);
-  const held = f.bots.read(f.bot.id).unresolvedHelperTurns[0];
-  assert.deepEqual(held.eventIds.sort(), [first.eventId, second.eventId].sort());
-  assert.match(held.text, /new exact payload during transfer/);
-  assert.match(held.text, /owner message during transfer/);
+  assert.equal(second, undefined, 'provider verification cannot run from an unadmitted completion');
+  const retained = f.bots.read(f.bot.id);
+  assert.equal(retained.helperEvents[first.eventId].state, 'pending');
+  assert.equal(retained.queued.length, 1);
+  assert.equal(retained.inflight, undefined);
 });
 
 test('large initial enrollment checkpoints bounded scans without replaying remaining history', async (t) => {
@@ -362,4 +365,50 @@ test('an initially absent source retries successfully when the lifecycle record 
   await tick();
   assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents).length, 1);
   assert.equal(f.bots.summary(f.bot.id).helperDelivery.sources.length, 0);
+});
+
+const compactedRecord = (bytes=1_567_762, message='') => {
+  const row={type:'compacted',payload:{message}};
+  row.payload.message+='x'.repeat(bytes-Buffer.byteLength(JSON.stringify(row)));
+  return JSON.stringify(row)+'\n';
+};
+test('bounded large compaction records preserve the actual matched lifecycle and byte cursor',t=>{
+ const f=fixture(t),file=path.join(f.dir,'compacted.jsonl');
+ fs.writeFileSync(file,event('task_started','current')+compactedRecord(1_567_762,event('task_complete','fake','not authority'))+compactedRecord(2_894_957)+event('task_complete','current','exact result'));
+ const observed=completionLifecycle(f.pane,null,file);
+ assert.equal(observed.unresolved,undefined);assert.deepEqual(observed.completions.map(row=>row.turnId),['current']);
+ assert.equal(observed.completions[0].result,'exact result');assert.equal(observed.cursor,fs.statSync(file).size);
+ assert.deepEqual(completionLifecycle(f.pane,observed,file).completions,[]);
+});
+
+for(const mode of ['malformed','unknown','oversized-lifecycle','over-four-mib','partial-tail'])test(`large compaction exception keeps ${mode} unresolved`,t=>{
+ const f=fixture(t),file=path.join(f.dir,'refused.jsonl');let line=compactedRecord();
+ if(mode==='malformed')line=line.slice(0,-3)+'!}\n';
+ if(mode==='unknown')line=line.replace('"compacted"','"unknown_type"');
+ if(mode==='oversized-lifecycle')line=event('task_complete','current','x'.repeat(1_100_000));
+ if(mode==='over-four-mib')line=compactedRecord(4*1024*1024+1);
+ if(mode==='partial-tail')line=line.slice(0,-1);
+ fs.writeFileSync(file,event('task_started','current')+line+ (mode==='partial-tail'?'':event('task_complete','current','must not publish')));
+ const result=completionLifecycle(f.pane,null,file);assert.ok(result.unresolved);assert.equal(result.completions,undefined);
+ assert.match(result.unresolved,mode==='malformed'?/unreadable/:mode==='partial-tail'?/partial record/:/safe read bound/);
+});
+test('partial large compaction can settle later without losing its active turn or admitting fake events',t=>{
+ const f=fixture(t),file=path.join(f.dir,'partial-large.jsonl');fs.writeFileSync(file,event('task_started','current'));
+ const enrolled=completionLifecycle(f.pane,null,file),line=compactedRecord(1_567_762,event('task_complete','fake','fake'));
+ fs.appendFileSync(file,line.slice(0,-1));assert.match(completionLifecycle(f.pane,enrolled,file).unresolved,/partial record/);
+ fs.appendFileSync(file,'\n'+event('task_complete','current','real'));
+ const completed=completionLifecycle(f.pane,enrolled,file);assert.deepEqual(completed.completions.map(row=>row.turnId),['current']);
+});
+test('large compaction poll budget resumes exact cursor and preserves source replacement guards',t=>{
+ const f=fixture(t),file=path.join(f.dir,'budget.jsonl');fs.writeFileSync(file,event('task_started','current')+compactedRecord(2_894_957).repeat(3)+event('task_complete','current','after budget'));
+ const first=completionLifecycle(f.pane,null,file);assert.equal(first.unresolved,undefined);assert.equal(first.more,true);assert.deepEqual(first.completions,[]);assert.equal(first.activeTurn,'current');
+ const next=completionLifecycle(f.pane,first,file);assert.equal(next.unresolved,undefined);assert.deepEqual(next.completions.map(row=>row.turnId),['current']);assert.equal(next.more,false);
+ assert.deepEqual(completionLifecycle(f.pane,next,file).completions,[]);
+ fs.renameSync(file,file+'.old');fs.writeFileSync(file,event('task_complete','current','replacement'));
+ assert.match(completionLifecycle(f.pane,next,file).unresolved,/replaced or truncated/);
+});
+test('large compaction never supplies a missing matching start or missing turn identity',t=>{
+ const f=fixture(t),file=path.join(f.dir,'identity.jsonl');
+ for(const type of ['unmatched','missing']){fs.writeFileSync(file,compactedRecord()+event('task_complete',type==='unmatched'?'orphan':undefined,'result'));
+ assert.match(completionLifecycle(f.pane,null,file).unresolved,type==='unmatched'?/matching active turn/:/identity is missing/);}
 });

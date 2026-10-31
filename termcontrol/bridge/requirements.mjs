@@ -84,6 +84,7 @@ const NUM_INLINE = /(?:^|\s)\((\d{1,2})\)\s+/g;
 const BULLET = /^\s*(?:[-*•▪◦]|–)\s+/;
 
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+export const normalizeRequirementOpenParts = parts => parts.map(clean).filter(Boolean);
 const wordsIn = (s) => clean(s).split(' ').filter(Boolean).length;
 
 function sentences(text) {
@@ -233,8 +234,13 @@ function withLock(dir, fn) {
   try { return fn(); } finally { try { fs.rmdirSync(lock); } catch { /* gone */ } }
 }
 
-function append(dir, events) {
-  fs.appendFileSync(ledgerFile(dir), events.map((e) => JSON.stringify(e)).join('\n') + '\n', { mode: 0o600 });
+function append(dir, events, durable = false) {
+  const text = events.map((e) => JSON.stringify(e)).join('\n') + '\n';
+  if (!durable) { fs.appendFileSync(ledgerFile(dir), text, { mode: 0o600 }); return; }
+  const fd = fs.openSync(ledgerFile(dir), fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  const directory = fs.openSync(dir, 'r');
+  try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
 }
 
 /** Folds the event file into items by id, plus the topic aliases. */
@@ -253,12 +259,17 @@ export function loadLedger({ dir = ledgerDir() } = {}) {
 }
 
 function foldLedger(dir) {
+  return foldRequirementsEvents(readEvents(dir));
+}
+
+/** Canonical fold shared by the strict host snapshot and ordinary cached reader. */
+export function foldRequirementsEvents(events) {
   const items = new Map();
   const topics = new Map(); // slug -> Set(aliases)
   const topicMeta = new Map(); // slug -> { visual, by, at }
   const escalations = [];
   const stopObligations = [];
-  for (const e of readEvents(dir)) {
+  for (const e of events) {
     if (e.e === 'topic-meta') { topicMeta.set(e.topic, { ...(topicMeta.get(e.topic) || {}), ...(typeof e.visual === 'boolean' ? { visual: e.visual } : {}), by: e.by || null, at: e.at }); if (!topics.has(e.topic)) topics.set(e.topic, new Set()); continue; }
     if (e.e === 'topic-alias') { const s = topics.get(e.topic) || new Set(); for (const a of e.aliases || []) s.add(a); topics.set(e.topic, s); continue; }
     if (e.e === 'escalated') { escalations.push(e); continue; }
@@ -287,7 +298,8 @@ function foldLedger(dir) {
     if (!it) continue;
     it.updatedAt = e.at;
     if (e.e === 'topic') { it.topics = [...new Set([...(e.replace ? [] : it.topics), ...(e.topics || [])])]; for (const t of e.topics || []) if (!topics.has(t)) topics.set(t, new Set()); }
-    else if (e.e === 'assign') { it.assigned.push({ pane: e.pane, delivery: e.delivery || null, at: e.at, by: e.by || null }); if (!['ready', 'done', 'dropped'].includes(it.status)) it.status = 'assigned'; }
+    else if (e.e === 'assign') { it.assigned.push({ pane: e.pane, delivery: e.delivery || null, at: e.at, by: e.by || null }); // Closed stays closed: a late assignment never reopens an answered, waiting or background item.
+      if (['new', 'partial', 'assigned'].includes(it.status)) it.status = 'assigned'; }
     else if (e.e === 'status') { delete it.testing; if(e.testing)it.testing=e.testing; it.statusAt = e.at; it.statusRecordedAt = e.recordedAt ?? e.at; it.status = e.status; it.confirmedBy = e.status === 'done' ? e.ownerMsg || null : null; it.note = e.note || ''; if (e.evidence) it.evidence.push({ at: e.at, what: e.evidence, by: e.by || null }); it.open = e.open || []; }
     else if (e.e === 'testing-handoff') { it.testing = { link: e.link, tryText: e.tryText, ...(e.expected?{expected:e.expected}:{}), ...(e.artifact?{artifact:e.artifact}:{}) }; }
     else if (e.e === 'lock') { it.locked = true; it.lockedAt = e.at; it.lockedBy = e.by || null; if (e.ownerMsg) it.confirmedBy = e.ownerMsg; }
@@ -386,8 +398,19 @@ export function normId(s) {
 export const idsIn = (text) => [...new Set([...String(text || '').matchAll(/\bR-(\d+)\b/g)].map((m) => `R-${Number(m[1])}`))];
 
 /** Appends events for existing items; throws a plain sentence when an id is unknown. */
-export function record(events, { dir = ledgerDir(), ownerBase = undefined } = {}) {
+export function record(events, { dir = ledgerDir(), ownerBase = undefined, expectedLedgerSha256 = undefined, fsync = false } = {}) {
   return withLock(dir, () => {
+    if (expectedLedgerSha256 !== undefined) {
+      if (!/^[a-f0-9]{64}$/.test(expectedLedgerSha256)) throw Object.assign(Error('Invalid ledger revision.'), { code: 'requirements_ledger_changed' });
+      const fd = fs.openSync(ledgerFile(dir), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+      let actual;
+      try {
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw Object.assign(Error('Ledger unavailable.'), { code: 'requirements_ledger_invalid' });
+        actual = createHash('sha256').update(fs.readFileSync(fd)).digest('hex');
+      } finally { fs.closeSync(fd); }
+      if (actual !== expectedLedgerSha256) throw Object.assign(Error('Ledger changed before the command was saved.'), { code: 'requirements_ledger_changed' });
+    }
     const { items } = loadLedger({ dir });
     for (const e of events) if (e.id && !items.has(e.id)) throw new Error(`${e.id} is not in Noam's list. termfleet-asks items shows the ids.`);
     // Every writer goes through here, including app verdicts and CLI batches. Validate
@@ -411,7 +434,7 @@ export function record(events, { dir = ledgerDir(), ownerBase = undefined } = {}
     });
     // Caller-supplied historical at values cannot backdate when a new revision reached
     // this writer. This is chronology validation, not protection against direct file edits.
-    if (fresh.length) append(dir, fresh.map((e) => ({ v: STORE_VERSION, at, ...e, recordedAt: at })));
+    if (fresh.length) append(dir, fresh.map((e) => ({ v: STORE_VERSION, at, ...e, recordedAt: at })), fsync);
     return true;
   });
 }
@@ -677,6 +700,22 @@ export function lockedToReverify(item, items) {
  * done/ready: evidence required, and every locked item on its topics re-checked.
  * partial: must list exactly which parts are still open.
  */
+/** Noam dismissed request #n of one terminal conversation in the app: close its items in the ledger,
+ * the one record of his requests. Items carry that transcript's path as their source. Returns how many. */
+export function dropDismissedAsk(source, n, { dir = ledgerDir() } = {}) {
+  let dropped = 0;
+  try {
+    for (const it of loadLedger({ dir }).items.values()) {
+      if (it.source !== source || it.askN !== n || ['done', 'ready', 'dropped', 'answered', 'context'].includes(it.status)) continue;
+      const marked = markItem({ status: 'dropped', id: it.id, note: 'Dismissed by Noam in the app', by: 'noam:app' }, { dir });
+      if (marked.error || !marked.events) continue;
+      record(marked.events.map((e) => ({ at: Date.now(), ...e })), { dir });
+      dropped += 1;
+    }
+  } catch { /* the app's own dismissed list still hides it */ }
+  return dropped;
+}
+
 export function markItem({ status, id, note = '', evidence = '', open = [], by = null, tryText = '', expected = '', artifact = '', testKind = 'experience' }, { dir = ledgerDir(), checkLinks = linkProblem } = {}) {
   const { items } = loadLedger({ dir });
   const it = items.get(id);
@@ -699,7 +738,7 @@ export function markItem({ status, id, note = '', evidence = '', open = [], by =
     if (stale.length) return { error: `${id} touches ${it.topics.join(', ')}, where Noam already approved ${stale.map((s) => s.id).join(', ')}. Re-check each one on the live result first: ${stale.map((s) => `termfleet-asks reverify ${s.id} --for ${id} --evidence "<screenshot or test output>" (${s.id}: "${clip(s.words, 70)}")`).join('; ')}` };
   }
   if (status === 'partial') {
-    const parts = open.map(clean).filter(Boolean);
+    const parts = normalizeRequirementOpenParts(open);
     if (!parts.length) return { error: `A partial ${id} must list exactly which parts are still open: --open "<part one>; <part two>"` };
     return { events: [{ e: 'status', id, status, note, open: parts, evidence: evidence || null, by }] };
   }
@@ -741,12 +780,12 @@ const itemLine = (it) => `- ${it.id}${it.topics.length ? ` (${it.topics.join(', 
 
 export function briefBlock({ named, open, locked }, { delivery = null } = {}) {
   const out = [
-    `${BRIEF_HEADER} Work through EVERY item below. Ship the change first; then mark the items with ONE link that shows it (the tester link or a test run; one link may cover several items). Do not make or commit separate proof files. your final reply is 1-3 plain sentences: what is now true, what is not done yet, what to try. No item ids, no quoted words, no table: the chat shows the per-item list under Details.]`,
+    `${BRIEF_HEADER} Work through EVERY item below according to what Noam actually requested. For answer-only requests, provide the answer and record evidence of that answer; do not invent a software task. For software changes, implement and verify the live result before marking ready, with a working tester link and relevant test evidence. Keep technical evidence in Details. Your final reply is 1-3 plain sentences: what is now true, what is not done yet, what to try when relevant. No item ids, no quoted words, no table: the chat shows the per-item list under Details.]`,
     ...named.map(itemLine),
   ];
   if (open.length) out.push('Still open on the same topic (his earlier words, keep them in mind):', ...open.map(itemLine));
   if (locked.length) out.push('Locked: Noam confirmed these work. Re-check each one on the live result before you mark anything on this topic ready:', ...locked.map(itemLine));
-  out.push('Mark each item: termfleet-asks ready|done <id> --evidence "<the tester link or test output>"; partial needs --open "<what is still open>"; a question for Noam: termfleet-asks waiting <id> "<question>". Re-check a locked item: termfleet-asks reverify <id> --for <your id> --evidence "<proof>".');
+  out.push('Mark each item: for an answer-only result use termfleet-asks answered <id> "<the actual answer>"; for delivered changes use termfleet-asks ready|done <id> --evidence "<evidence of the requested result>"; partial needs --open "<what is still open>"; a question for Noam: termfleet-asks waiting <id> "<question>". Re-check a locked item: termfleet-asks reverify <id> --for <your id> --evidence "<proof>".');
   if (delivery) out.push(`[delivery ${delivery}]`);
   return out.join('\n');
 }
@@ -780,14 +819,14 @@ const CLAIMS = /\b(done|fixed|finished|completed?|works now|is live|all set|read
  *  - a reply that lists item ids or a per-item table (Noam 2026-10-23: "המסך הזה לא כלכך עוזר לי").
  *    He reads 1-3 plain sentences; the per-item list is under the reply's Details toggle.
  */
-export function stopProblem({ source, briefed = [], lastMessage = '', askMarks = [] }, { dir = ledgerDir() } = {}) {
+export function stopProblem({ source, briefed = [], lastMessage = '', askMarks = [], requestIds = null }, { dir = ledgerDir() } = {}) {
   const { items } = loadLedger({ dir });
-  const mine = [...items.values()].filter((it) => it.source === source);
+  const mine = [...items.values()].filter((it) => it.source === source && (!requestIds || requestIds.includes(it.id)));
   const unseen = mine.filter((it) => it.status === 'new');
   if (unseen.length) {
     return `Noam's message has ${unseen.length} item${unseen.length === 1 ? '' : 's'} nobody has taken yet. For each one: do it and mark it (termfleet-asks ready|done <id> --evidence "..."), hand it over (termfleet-team send <who> --req <id> "..."), answer it (termfleet-asks answered <id> "..."), ask him (termfleet-asks waiting <id> "..."), or mark it background (termfleet-asks context <id> "..."). Items: ${unseen.slice(0, 8).map((it) => `${it.id} "${clip(it.words, 70)}"`).join('; ')}${unseen.length > 8 ? ` (+${unseen.length - 8} more)` : ''}`;
   }
-  const handed = briefed.map((id) => items.get(id)).filter(Boolean);
+  const handed = briefed.filter(id => !requestIds || requestIds.includes(id)).map((id) => items.get(id)).filter(Boolean);
   const unmarked = handed.filter((it) => it.status === 'assigned' || it.status === 'new');
   if (unmarked.length) {
     return `You were handed ${unmarked.map((it) => it.id).join(', ')} and have not marked ${unmarked.length === 1 ? 'it' : 'them'}. Mark each: termfleet-asks ready|done <id> --evidence "...", partial <id> --open "...", or waiting <id> "<question for Noam>". ${unmarked.slice(0, 6).map((it) => `${it.id} "${clip(it.words, 70)}"`).join('; ')}`;
@@ -839,15 +878,49 @@ export function escalate({ source, reason }, { dir = ledgerDir() } = {}) {
   withLock(dir, () => append(dir, [{ v: STORE_VERSION, e: 'escalated', at: Date.now(), source, reason: clip(reason, 400) }]));
 }
 
+// Legacy Stop reasons are immutable history, not current item state. Recognize
+// only complete producer grammars; arbitrary mentions and clipped reasons do
+// not establish which present obligation a historical warning belongs to.
+function escalationReferences(reason) {
+  if (typeof reason !== 'string') return null;
+  const parts = reason.match(/^Request #([1-9]\d*) is marked (?:done|ready), but its parts ((?:R-\d+ \[(?:new|assigned|answered|waiting|context|ready|done|partial|dropped)\])(?:, R-\d+ \[(?:new|assigned|answered|waiting|context|ready|done|partial|dropped)\])*) are not\. Mark each part with its own evidence, or mark #\1 partial and list the open parts\.$/);
+  if (parts) {
+    const ids = parts[2].split(', ').map(part => part.split(' ')[0]);
+    return new Set(ids).size === ids.length ? { ids, kind: 'parts' } : null;
+  }
+  const evidence = reason.match(/^Your reply says the work is finished, but ((?:R-\d+)(?:, R-\d+)*) (?:has|have) no evidence attached\. Mark each again with it: termfleet-asks ready\|done <id> --evidence "<screenshot path or test output>"\.$/);
+  if (evidence) {
+    const ids = evidence[1].split(', ');
+    return new Set(ids).size === ids.length ? { ids, kind: 'evidence' } : null;
+  }
+  return null;
+}
+
 /** Noam's view: items by project and topic, newest first. */
 export function itemsView({ project = null, topic = null, includeClosed = false, source = null } = {}, { dir = ledgerDir() } = {}) {
   const { items, escalations } = loadLedger({ dir });
-  const list = [...items.values()]
-    .filter((it) => (!project || it.project === project) && (!topic || it.topics.includes(topic)) && (!source || it.source === source))
+  const scoped = [...items.values()]
+    .filter((it) => (!project || it.project === project) && (!topic || it.topics.includes(topic)) && (!source || it.source === source));
+  const list = scoped
     .filter((it) => includeClosed || it.locked || !['done', 'dropped', 'context'].includes(it.status))
     .sort((a, b) => b.n - a.n);
-  const sources = new Set([...items.values()].filter((it) => !project || it.project === project).map((it) => it.source));
-  return { items: list, escalations: escalations.filter((e) => sources.has(e.source)) };
+  const sources = new Set(scoped.map(it => it.source));
+  const scope = new Map(scoped.map(it => [it.id, it]));
+  const history = escalations.filter(event => sources.has(event.source));
+  const actionable = history.flatMap(event => {
+    const references = escalationReferences(event.reason);
+    if (!references || !Number.isFinite(event.at)) return [];
+    const current = references.ids.map(id => scope.get(id)).filter(it => it && it.source === event.source
+      && Number.isFinite(it.at) && it.at <= event.at && !it.locked
+      && (references.kind === 'evidence' ? ['done', 'ready'].includes(it.status) && !it.evidence.length
+        : !['done', 'ready', 'dropped', 'context', 'answered'].includes(it.status)));
+    if (!current.length) return [];
+    return [{ at: event.at, source: event.source, itemIds: current.map(it => it.id),
+      reason: current.map(it => `${it.id} [${it.status}]`).join(', ') }];
+  });
+  // Historical metadata remains inspectable without leaking a reason containing
+  // another topic's words. The complete immutable events remain in loadLedger.
+  return { items: list, escalations: actionable, historicalEscalations: history.map(({ at, source }) => ({ at, source })) };
 }
 
 export function itemsText(view, { max = 30 } = {}) {
@@ -860,6 +933,6 @@ export function itemsText(view, { max = 30 } = {}) {
     for (const it of list) out.push(`  ${it.id} [${it.locked ? 'locked' : it.status}${it.open.length ? `: open ${it.open.join('; ')}` : ''}]${it.topics.length ? ` (${it.topics.join(', ')})` : ''} "${clip(it.words, 140)}"`);
   }
   if (view.items.length > max) out.push(`(${view.items.length - max} more)`);
-  for (const e of view.escalations.slice(-3)) out.push(`Needs attention: an agent stopped with items unresolved: ${e.reason}`);
+  for (const e of view.escalations.slice(-3)) out.push(`Needs attention: current unresolved requests: ${e.reason}`);
   return out.join('\n');
 }
