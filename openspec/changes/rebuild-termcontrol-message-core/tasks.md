@@ -20,7 +20,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [ ] S2.3 Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button
 - [ ] S2.4 (rule list shipped; zero reminder turns still to prove on the scorecard) Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard
 - [ ] S2.5 Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard
-- [ ] S2.7 Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now
+- [x] S2.7 (shipped; it has refused my stops all session) Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now
 - [x] S2.8 (shipped; proof on real use pending) Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bot
 - [ ] S2.9 TokenEconomizer evaluation (D92): one helper folder, equal-window scorecard comparison of tokens and failures; keep only if the saving is real
 - [ ] S2.6 Remaining bots move to the new base one at a time, each checked on real chats
