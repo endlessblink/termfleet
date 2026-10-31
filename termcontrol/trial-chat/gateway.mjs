@@ -21,6 +21,14 @@ function publicEntry(entry) {
   const { location, file, data, token, ...payload } = entry.payload;
   return { ...entry, payload };
 }
+function publicView(view) {
+  const projection = view.projection;
+  return { ...view, entries: view.entries.map(publicEntry), ...(projection ? { projection: { ...projection,
+    openItems: projection.openItems.map(publicEntry), activity: { ...projection.activity,
+      active: projection.activity.active.map(publicEntry), running: projection.activity.running.map(publicEntry),
+      waiting: projection.activity.waiting.map(publicEntry), latestReport: projection.activity.latestReport ? publicEntry(projection.activity.latestReport) : null },
+  } } : {}) };
+}
 function pictureBytes(picture) {
   const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/.exec(picture.data || '');
   if (!match) throw Error('Choose a supported picture');
@@ -66,7 +74,7 @@ export function createTrialChatHandler({ runner, allowMessages = async () => fal
         if (!Number.isSafeInteger(limit) || (before && (!Number.isSafeInteger(Number(before)) || Number(before) < 1))) throw Error('Invalid page');
         const result = await call(runner.directory, runner.owner.token, 'GET', `/view?limit=${limit}${before ? `&before=${before}` : ''}`);
         if (result.status !== 200) { send(res, 503, { error: 'Record unavailable' }); return true; }
-        send(res, 200, { title, ownerSender: runner.owner.sender, source: 'record-core/1', view: { ...result.body, entries: result.body.entries.map(publicEntry) } }); return true;
+        send(res, 200, { title, ownerSender: runner.owner.sender, source: 'record-core/1', view: publicView(result.body) }); return true;
       }
       if (req.method === 'GET' && route.startsWith('/attachments/')) {
         const id = route.slice('/attachments/'.length); if (!UUID.test(id)) throw Error('Invalid attachment');

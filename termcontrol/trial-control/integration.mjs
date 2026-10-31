@@ -1,0 +1,61 @@
+import { currentUser } from '../bridge/auth.mjs';
+import { crossSiteWrite } from '../bridge/guard.mjs';
+import { createTrialChatHandler } from '../trial-chat/gateway.mjs';
+import { TrialSwitch } from './switch.mjs';
+import { TrialRuntime } from './runtime.mjs';
+import { legacyAdapter } from './legacy.mjs';
+import { historyBoundary } from './history.mjs';
+import { join, dirname } from 'node:path';
+import { TRIAL_BOT_ID } from './switch.mjs';
+
+function json(res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value));
+}
+export function createTrialIntegration({ directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
+  let control;
+  const history = historyBoundary({ directory, botDirectory: bots.folder(TRIAL_BOT_ID), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile });
+  const old = legacyAdapter({ bots, routines, helperClosed, history, blocksOld: () => control.blocksOld(), historyRequired: () => ['off', 'preparing'].includes(control.read().mode) });
+  control = new TrialSwitch({ directory, adapter: { ...old,
+    verifyNew: () => control.read().mode === 'preparing' || control.read().mode === 'archived' ? runtime.start() : runtime.verify(),
+    stopNew: () => runtime.stop(), reconcileNew: () => runtime.close(),
+  } });
+  let serial = Promise.resolve(), handler, handlerRunner;
+  const offlineScreen = createTrialChatHandler({ runner: { owner: { conversation: 'not-provisioned' } }, assetsDirectory });
+  const serialize = action => { const result = serial.catch(() => {}).then(action); serial = result; return result; };
+  return {
+    control, runtime,
+    async resume() {
+      if (control.read().mode !== 'on') return;
+      const state = await old.inspectOld();
+      if (!state.active && state.archived && state.refuses && !state.busy && !state.queued && !state.helpers.length) await runtime.start();
+    },
+    close: () => serialize(async () => { try { await runtime.stop(); } finally { await runtime.close(); } }),
+    async handle(req, res, url) {
+      if (!(url.pathname === '/app/trial' || url.pathname.startsWith('/app/trial/') || url.pathname.startsWith('/api/trial-chat/'))) return false;
+      if (!currentUser(req, { readOnly: true })) { json(res, 401, { error: 'Sign in required' }); return true; }
+      if (crossSiteWrite(req)) { json(res, 403, { error: 'Same-site request required' }); return true; }
+      const action = async () => {
+        try {
+          if (url.pathname === '/api/trial-chat/switch') {
+            let command = 'status';
+            if (req.method === 'POST') {
+              let body = ''; for await (const part of req) { body += part; if (Buffer.byteLength(body) > 1024) throw Error('Too large'); }
+              command = JSON.parse(body).action;
+              if (!['on', 'off'].includes(command)) throw Error('Invalid switch');
+            } else if (req.method !== 'GET') { json(res, 405, {}); return; }
+            json(res, 200, await control.command(command)); return;
+          }
+          if (!runtime.runner) {
+            if (url.pathname === '/app/trial' || url.pathname.startsWith('/app/trial/')) { await offlineScreen(req, res, url); return; }
+            json(res, 503, { error: 'Trial is off; no new messages accepted', source: 'record-core/1', enabled: false }); return;
+          }
+          if (handlerRunner !== runtime.runner) { handlerRunner = runtime.runner; handler = createTrialChatHandler({ runner: runtime.runner, allowMessages: () => control.allowMessages(), assetsDirectory }); }
+          await handler(req, res, url);
+        } catch { json(res, 409, { error: 'Trial change refused. Inspect status and switch off to recover.', ...(await control.command('status').catch(() => ({}))) }); }
+      };
+      // A switch cannot overtake an accepted multipart write. Provider work is
+      // asynchronous and Stop observes only this runtime's own direct children.
+      await serialize(action); return true;
+    },
+  };
+}

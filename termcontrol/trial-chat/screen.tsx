@@ -47,9 +47,9 @@ export const Message = memo(function Message({ entry, attachments, stages, stage
 export function WorkingRow({ view, entries, online, stopping, partial }: { view: View | null; entries: Entry[]; online: boolean; stopping: boolean; partial: boolean }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
-  const active = entries.filter(e => ['owner-message', 'request', 'agent-hand-off'].includes(e.kind) && ['waiting', 'delivered', 'received', 'working'].includes(e.state));
+  const active = view?.projection?.activity.active ?? entries.filter(e => ['owner-message', 'request', 'agent-hand-off'].includes(e.kind) && ['waiting', 'delivered', 'received', 'working'].includes(e.state));
   const activeIds = new Set(active.map(e => e.id));
-  const last = entries.filter(e => e.relates_to && activeIds.has(e.relates_to) && (e.kind === 'progress' || (e.kind === 'delivery-event' && e.payload.state === 'received'))).at(-1);
+  const last = view?.projection?.activity.latestReport ?? entries.filter(e => e.relates_to && activeIds.has(e.relates_to) && (e.kind === 'progress' || (e.kind === 'delivery-event' && e.payload.state === 'received'))).at(-1);
   const seen = last?.created || active.at(-1)?.created;
   const age = seen ? Math.max(0, Math.floor((now - Date.parse(seen)) / 1000)) : null;
   const fresh = online && !!active.length && age !== null && age < 30 && !!last && !view?.stopped && !stopping;
@@ -154,10 +154,12 @@ export function ChatScreen({ endpoint }: { endpoint: string }) {
   function togglePanel() { const next = !panel; setPanel(next); setMenu(false); try { if (view) localStorage.setItem(`trial-panel:${view.conversation}`, next ? 'shown' : 'hidden'); } catch {} }
   const reading = useMemo(() => entries.filter(e => readingKinds.has(e.kind)), [entries]);
   const showPicture = useCallback((url: string) => setPicture(url), []);
-  const items = (view?.entries || []).filter(e => (e.kind === 'question' || (e.kind === 'request' && e.payload.ownerVisible === true)) && ['waiting', 'working', 'waiting-for-answer', 'held-after-stop'].includes(e.state));
+  const items = (view?.projection?.openItems || view?.entries || []).filter(e => (e.kind === 'question' || (e.kind === 'request' && e.payload.ownerVisible === true)) && !['closed', 'dismissed', 'finished-proven'].includes(e.state));
+  const imported = view?.projection?.imported;
+  const oldItems = [...(imported?.openRequests || []), ...(imported?.questions || []), ...(imported?.terminalQuestions || [])];
   // Without a core-wide activity summary, a partial page must stay honestly unknown.
-  const partialState = !!view?.entries.length && (view.entries[0].ordinal > 1);
-  const active = !online || !view || (!view.stopped && (partialState || view.entries.some(e => ['owner-message', 'request', 'agent-hand-off'].includes(e.kind) && ['waiting', 'delivered', 'received', 'working'].includes(e.state))));
+  const partialState = !view?.projection && !!view?.entries.length && (view.entries[0].ordinal > 1);
+  const active = !online || !view || (!view.stopped && (partialState || (view.projection ? view.projection.counts.active > 0 : view.entries.some(e => ['owner-message', 'request', 'agent-hand-off'].includes(e.kind) && ['waiting', 'delivered', 'received', 'working'].includes(e.state)))));
   return <div className={`shell${nav ? ' nav-open' : ''}`} onKeyDown={e => { if (e.key === 'Escape') { setMenu(false); setNav(false); } }}>
     <nav className="sidebar" aria-label="Chats"><button className="nav-close icon" aria-label="Close chats" onClick={() => setNav(false)}><Icon name="close" /></button>
       <div className="brand"><span className="brand-mark">↗</span> TermFleet</div><div><div className="side-label">CHATS <span>1</span></div>
@@ -180,9 +182,10 @@ export function ChatScreen({ endpoint }: { endpoint: string }) {
         <WorkingRow view={view} entries={view?.entries || []} online={online} stopping={stopping} partial={partialState} />
         {error && <p className="error-note" role="alert">{error}</p>}
         {view && <Composer key={view.conversation} conversation={view.conversation} disabled={!online || view.stopped} onSend={async (draft, id) => { await request(`${endpoint}/message`, { id, text: draft.text, pictures: draft.pictures }); }} />}
-      </section><aside className="requests" hidden={!panel} aria-label="Requests"><div className="requests-heading"><h2>Requests <small>{items.length}</small></h2><button className="icon" aria-label="Hide requests" onClick={togglePanel}><Icon name="close" /></button></div>
+      </section><aside className="requests" hidden={!panel} aria-label="Requests"><div className="requests-heading"><h2>Requests <small>{items.length + oldItems.length}</small></h2><button className="icon" aria-label="Hide requests" onClick={togglePanel}><Icon name="close" /></button></div>
         {items.map(entry => <article className="request" key={entry.id}><small>{entry.state === 'held-after-stop' ? 'Held after Stop' : entry.state === 'working' ? 'In progress' : 'Waiting'}</small><p dir="auto">{entry.payload.text || entry.reason}</p>{typeof entry.payload.next === 'string' && <div className="next" dir="auto">{entry.payload.next}</div>}</article>)}
-        {!items.length && <p className="request-empty">No open requests.</p>}</aside></div>
+        {oldItems.map((entry, index) => <article className="request" key={`imported-${entry.id}-${index}`}><small>Imported · original status retained</small><p dir="auto">{entry.text || ('words' in entry ? entry.words : '') || 'Historical open item'}</p></article>)}
+        {!items.length && !oldItems.length && <p className="request-empty">No open requests.</p>}</aside></div>
     </section><dialog className="picture" ref={dialog} onClose={() => setPicture('')}><div className="dialog-head"><span>Picture preview</span><button className="icon" aria-label="Close preview" onClick={() => dialog.current?.close()}><Icon name="close" /></button></div>{picture && <img src={picture} alt="Expanded attached picture" />}</dialog>
   </div>;
 }

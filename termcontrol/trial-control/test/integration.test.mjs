@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+
+const root = mkdtempSync(join(tmpdir(), 'tc-s1-integration-'));
+process.env.TC_CONFIG_DIR = join(root, 'auth');
+const { createAccount, verify, mintSession } = await import('../../bridge/accounts.mjs');
+const { Bots } = await import('../../bridge/bots.mjs');
+const { Routines } = await import('../../bridge/routines.mjs');
+const { createTrialIntegration } = await import('../integration.mjs');
+const { trialSwitchCommand } = await import('../cli.mjs');
+const { TRIAL_BOT_ID: id } = await import('../switch.mjs');
+const { call } = await import('../../core/client.mjs');
+createAccount('integration@example.test', 'fixture-only-password');
+const cookie = `tc_session=${mintSession(verify('integration@example.test', 'fixture-only-password')).value}`;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(check) { for (let i = 0; i < 500; i++) { if (await check()) return; await wait(20); } throw Error('Private condition timed out'); }
+
+async function fixture(t) {
+  const directory = mkdtempSync(join(root, 'record-'));
+  const bin = join(directory, 'bin'); mkdirSync(bin);
+  const script = `#!/usr/bin/env node
+(async()=>{let input='';for await(const part of process.stdin)input+=part;const p=JSON.parse(input);
+const event=(kind,body={})=>console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:JSON.stringify({protocol:'tc-run/1',...p.identity,kind,...body})}]}}));
+event('received');event('result',{decision:{reply:'Private trial reply.'}});})();`;
+  for (const name of ['claude', 'codex']) writeFileSync(join(bin, name), script, { mode: 0o700 });
+  const sources = ['owner', 'bot', 'agent'].map(role => ({ id: randomUUID(), conversation: '6d455ff0-24c6-4d30-a844-0f8fc349e922', run: randomUUID(), sender: role, role, token: randomUUID() }));
+  writeFileSync(join(directory, 'config.json'), JSON.stringify({ sources }));
+  writeFileSync(join(directory, 'runtime.json'), JSON.stringify({ version: 1, bot: id, cwd: directory, provider: 'claude', model: 'sonnet', env: { PATH: `${bin}:${process.env.PATH}`, TC_CLAUDE_BIN: join(bin, 'claude'), TC_CODEX_BIN: join(bin, 'codex') } }));
+  const bots = new Bots({ dir: join(directory, 'old-bots'), bins: { claude: join(bin, 'claude'), codex: join(bin, 'codex') }, panesNow: async () => [] });
+  bots.write({ id, name: 'health-coach_dev', provider: 'claude', cwd: directory, watches: [{ path: directory, head: 'saved-head', paused: false }], sessions: {} });
+  const otherId = 'aaaaaaaaaaaa'; bots.write({ id: otherId, name: 'Other bot', provider: 'claude', sessions: {} });
+  const routines = new Routines({ file: join(directory, 'routines.json') });
+  routines.create({ pane: `bot:${id}`, text: 'Saved routine', days: [1, 2], time: '09:15' });
+  const saved = { routines: structuredClone(routines.forPane(`bot:${id}`)), watches: structuredClone(bots.watches(id)), bot: structuredClone(bots.read(id)) };
+  const integration = createTrialIntegration({ directory, bots, routines });
+  const server = createServer(async (req, res) => { if (!await integration.handle(req, res, new URL(req.url, 'http://private'))) { res.writeHead(404); res.end(); } });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (route, body, signedIn = true) => fetch(`${base}${route}`, { method: body ? 'POST' : 'GET', headers: { ...(signedIn ? { cookie } : {}), origin: base, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const command = action => trialSwitchCommand([action, base], { env: { TC_TRIAL_COOKIE: cookie } });
+  t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await integration.close(); rmSync(directory, { recursive: true, force: true }); });
+  return { directory, integration, bots, routines, saved, request, command, otherId, sources };
+}
+
+test('mounted trial is authenticated and default-off without starting private processes', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.request('/api/trial-chat/switch', undefined, false)).status, 401);
+  assert.equal((await f.command('status')).enabled, false);
+  assert.equal(f.integration.runtime.child, null);
+  assert.equal(existsSync(join(f.directory, 'core.sock')), false);
+  assert.equal((await f.request('/api/trial-chat/message', { id: randomUUID(), text: 'Do not execute' })).status, 503);
+  assert.ok(f.bots.read(id));
+});
+
+test('single command transfers exclusive ownership, replies via fake provider, restarts private core, and restores exact old settings', async t => {
+  const f = await fixture(t);
+  assert.equal((await f.command('on')).enabled, true);
+  assert.equal(f.bots.read(id), null);
+  assert.ok(f.bots.read(f.otherId));
+  assert.match(f.bots.send(id, 'must refuse').error, /no longer exists/);
+  assert.equal(f.bots.restore(id).ok, false);
+  const response = await f.request('/api/trial-chat/message', { id: randomUUID(), text: 'Exact private words שלום', pictures: [] });
+  assert.equal(response.status, 200);
+  await until(async () => (await f.integration.runtime.runner.view()).entries.some(entry => entry.kind === 'bot-answer' && entry.payload.text === 'Private trial reply.'));
+  const first = f.integration.runtime.child; first.kill('SIGTERM'); await once(first, 'exit');
+  await until(async () => { try { return f.integration.runtime.child && f.integration.runtime.child !== first && (await f.integration.runtime.verify()).ok; } catch { return false; } });
+  const page = await (await f.request('/api/trial-chat/view?limit=1')).json();
+  assert.equal(page.source, 'record-core/1'); assert.equal(page.view.entries.length, 1); assert.equal(page.view.projection.version, 1);
+  assert.equal((await f.command('off')).enabled, false);
+  assert.ok(f.bots.read(id)); assert.ok(f.bots.read(f.otherId));
+  assert.deepEqual(f.routines.forPane(`bot:${id}`), f.saved.routines);
+  assert.deepEqual(f.bots.watches(id), f.saved.watches);
+  assert.deepEqual(f.bots.read(id), f.saved.bot);
+  assert.equal(existsSync(join(f.directory, 'record.sqlite')), true);
+  assert.equal(f.integration.runtime.child, null);
+  assert.equal((await f.request('/api/trial-chat/message', { id: randomUUID(), text: 'Off stays off' })).status, 503);
+  assert.equal((await f.command('on')).enabled, true);
+  assert.equal((await f.command('off')).enabled, false);
+});
+
+test('old work and owned helpers refuse transfer without touching a terminal or starting a core', async t => {
+  const f = await fixture(t);
+  f.bots.queues.set(id, ['Pending owner words']);
+  await assert.rejects(f.command('on'), /HTTP 409/); assert.equal(f.integration.runtime.child, null);
+  f.bots.queues.delete(id);
+  writeFileSync(join(f.bots.folder(id), 'helpers.json'), JSON.stringify([{ paneId: 'operator-pane', followed: false }]));
+  await assert.rejects(f.command('on'), /HTTP 409/); assert.ok(f.bots.read(id)); assert.equal(f.integration.runtime.child, null);
+});

@@ -66,6 +66,9 @@ function build() {
     fs.rmSync(p, { recursive: true, force: true });
     fs.symlinkSync(target, p);
   }
+  // Build the second chat link from the exact archived commit, before making
+  // the release immutable. The ignored local dist is never copied as proof.
+  execFileSync(process.execPath, [path.join(tmp, 'termcontrol/trial-chat/build.mjs')], { stdio: 'pipe' });
   fs.writeFileSync(path.join(tmp, 'release-info.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), builtAt: new Date().toISOString() }, null, 1));
   fs.renameSync(tmp, dest);
   } catch (error) { fs.rmSync(tmp, { recursive: true, force: true }); throw error; }

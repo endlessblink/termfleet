@@ -98,7 +98,12 @@ A claimed wake is not replayed. Simultaneous worker death during a core outage
 can leave stdout not yet submitted; it is unknown work, not a claimed durable
 result. This does not claim lossless persistence of unsubmitted provider output.
 
-## Trial ownership switch — documented only, NOT performed
+## Trial ownership switch — automated privately, NOT performed live
+
+The [integration controller](../trial-control/README.md) now automates this
+procedure with default-off admission, exclusive old/new checks, persistent
+phases, exact settings restoration and private fake-provider E2E coverage.
+The following remains the operational contract; no live transfer is claimed.
 
 Source inspection found the old bridge defaults to
 `~/.config/termcontrol/bots`. Its configured immutable service override points at

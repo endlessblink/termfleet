@@ -1,8 +1,9 @@
 # Design A trial chat — S1.5
 
-**Status: in_progress.** The isolated screen and route adapter are implemented
-and privately tested. They are not mounted in the running gateway, deployed,
-or connected to a live bot. This is not completion of Slice 1.
+**Status: in_progress.** The screen, authenticated server mount, private runtime
+and reversible ownership switch are implemented and privately tested. They are
+not deployed or connected to a live bot. See [integration procedure and
+evidence](../trial-control/README.md). This is not completion of Slice 1.
 
 Registry reference: **termcontrol**, surface **termcontrol-web**. The workflow
 checker accepted this checkout before edits. Existing owner, web identity,
@@ -70,10 +71,11 @@ require an explicit matching received event/state. Working, exit, completion
 and seeing a picture do not imply read. A picture's receipt is independent of
 its text. Unknown receipt stays unknown. No Read label is fabricated.
 
-Activity animation requires an active item in the latest core page and a
+Activity animation requires an active item in the conversation-wide projection and a
 matching fresh report within 30 seconds. A stale report becomes “Not sure”
-with elapsed time; Stop remains available. An incomplete page cannot prove
-idle, so Stop remains available and the summary stays unknown. Confirmed Stop
+with elapsed time; Stop remains available. A complete projection proves global
+idle independently of paging; older cores without it keep an incomplete page's
+summary unknown and Stop available. Confirmed Stop
 immediately halts the animation, without waiting for the next poll.
 
 Draft text and image bytes are stored per conversation in IndexedDB. A pending
@@ -82,12 +84,11 @@ and locks the draft across refresh; no automatic resend occurs. The owner
 can explicitly return to editing after inspecting the conversation. Storage
 failure is visible and never claims a saved draft.
 
-## Parent integration — not performed
+## Parent integration — implemented, not deployed
 
-The existing server has no route registration hook, and importing it starts
-the old bot machinery. This module therefore exports an effect-free handler.
-The parent must mount it inside `bridge/server.mjs` after the existing identity
-check and before the old static fallback, using the same signed-in gateway:
+The module exports an effect-free handler. `bridge/server.mjs` now mounts the
+default-off integration after the existing identity check and before the old
+static fallback, using the same signed-in gateway. The underlying adapter is:
 
 ```js
 import { createTrialChatHandler } from '../trial-chat/gateway.mjs';
@@ -121,20 +122,18 @@ pictures only.
 
 ## Gates still open
 
-1. **R41 / R42:** The current core supplies paged entries but no complete
-   conversation-wide open-item/activity projection. An unresolved request
-   outside the recent page is not available to this panel. Cached old states
-   must not substitute for that projection. Add the shared projection in the
-   core and consume it before claiming complete request counts or global idle.
-   Large real-chat speed/memory acceptance is also unproven; no private
-   85-message test is claimed as proof of Noam's biggest chats.
+1. **R41 / R42:** Shared conversation-wide open/activity counts now accompany
+   paged reads and drive the panel and working row. Private 3,500+ item tests
+   cover native and imported histories; buried-question browser coverage passes.
+   These synthetic performance checks do not prove real phone performance.
 2. **D44 / locked A:** Per-request dismissal with real Undo is missing.
    The core currently makes dismissed state terminal, so a UI-only Undo would
    lie or create a duplicate item. No fake button/action is shipped. The
    request rows consequently differ from A (shorter headers/separator spacing).
    Add core-backed reversible dismissal, then the controls and their tests.
    This is an explicit incomplete requirement, not an approved deviation.
-3. **Gateway / R58:** Parent mounting, frozen packaging and exclusive old/new
+3. **Gateway / R58:** Authenticated mounting, frozen packaging and the exclusive
+   reversible switch are implemented and privately tested. Deployment and live
    ownership transfer have not occurred. No working live trial URL is claimed.
 4. **Real use:** No real provider, human owner/device, live chat scorecard,
    production readback or one-day parallel trial has been run. Keep S1.5 and

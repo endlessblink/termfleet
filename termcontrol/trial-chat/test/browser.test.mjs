@@ -45,9 +45,17 @@ test('phone picture and text drafts survive reload, send shows independent ticks
 
 test('older history pages from core, new messages do not move the reader or replace unchanged message nodes', async t => {
   const f = await fixture(t);
+  const buried = await f.runner.write(f.runner.bot, 'question', { text: 'An older question still needs an answer' });
   for (let i = 0; i < 85; i++) await f.runner.write(f.runner.bot, 'message', { text: `Earlier answer ${i} · שלום health-coach\n${'A useful plan. '.repeat(14)}` });
   const page = await browserPage(t, f);
   assert.ok(await page.locator('.message').count() < 85);
+  assert.equal(await page.locator('.requests .request').count(), 1);
+  assert.match(await page.locator('.requests').textContent(), /An older question still needs an answer/);
+  assert.equal(await page.getByRole('button', { name: 'Stop', exact: true }).count(), 0);
+  // Refreshing only the latest page must remove a settled older question, even
+  // though its original history page has never been loaded into the browser.
+  await f.runner.write(f.runner.owner, 'dismiss', { reason: 'Settled for the fixture' }, buried.id);
+  await until(async () => await page.locator('.requests .request').count() === 0);
   await page.locator('.feed').evaluate(node => { node.scrollTop = 160; });
   const anchor = await page.locator('.message').nth(2).getAttribute('data-entry');
   const initial = await page.locator(`[data-entry="${anchor}"]`).evaluate(node => { window.savedTrialNode = node; return node.getBoundingClientRect().top; });

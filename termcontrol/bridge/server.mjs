@@ -4,6 +4,7 @@ import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-ad
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
 // reach it from a phone on the same network.
 import http from 'node:http';
+import { createTrialIntegration } from '../trial-control/integration.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -744,6 +745,12 @@ automaticInterval(async () => {
 
 // Scheduled messages go out through the same checked path as a typed one.
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
+// Default-off: no private process or provider starts merely by mounting routes.
+const trialIntegration = createTrialIntegration({
+  directory: process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach'),
+  bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
+});
+await trialIntegration.resume().catch(() => console.error('[trial] retained ownership requires verification; ingress remains closed'));
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});
@@ -947,6 +954,8 @@ const handle = async (req, res) => {
     if (url.pathname.startsWith('/api/')) return json(res, 401, { error: 'unauthorised' });
     return requireAuth(res);
   }
+
+  if (await trialIntegration.handle(req, res, url)) return;
 
   if (req.method === 'GET' && url.pathname === '/api/release-installation') {
     res.setHeader('Cache-Control', 'no-store');
@@ -2006,6 +2015,7 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   if (stopping) return;
   stopping = true;
   automatic.beginDrain();
+  await trialIntegration.close().catch(() => console.error('[trial] cleanup unconfirmed; retained ownership requires reconciliation'));
   console.log(`[bridge] stopping (${reason}); ${inFlight} request(s) in flight, ${streams.size} stream(s) open`);
   // Bot replies finish first (the phone keeps working meanwhile); new ones wait for the new bridge.
   if (bots.running.size) console.log(`[bridge] waiting for ${bots.running.size} bot repl${bots.running.size === 1 ? 'y' : 'ies'} to finish`);

@@ -6,7 +6,11 @@ export type Entry = {
     step?: number; total?: number; details?: string; [key: string]: unknown };
 };
 export type View = { conversation: string; revision: number; viewVersion: string; asOf: string;
-  stopped: boolean; task: string; entries: Entry[]; nextBefore: number | null };
+  stopped: boolean; task: string; entries: Entry[]; nextBefore: number | null;
+  projection?: { version: number; viewVersion: string; asOf: string; openItems: Entry[];
+    counts: { open: number; requests: number; questions: number; active: number; waiting: number };
+    activity: { active: Entry[]; latestReport: Entry | null };
+    imported?: { openRequests: { id: string; status: string; text?: string; words?: string; next?: string }[]; questions: { id: string; text: string }[]; terminalQuestions: { id: string; text: string }[] } | null } };
 export const readingKinds = new Set(['owner-message', 'bot-answer', 'question', 'legacy-unknown']);
 export const detailKinds = new Set(['agent-hand-off', 'progress', 'helper-result']);
 export function receipt(entry: Entry, entries: Entry[]) {

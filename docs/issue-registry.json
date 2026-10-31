@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T16:32:50.919Z",
+  "updatedAt": "2026-10-31T13:30:10.678Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17723,6 +17723,99 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Independent source review clear; added its three recommended Stop bot/cross-source/mixed-item safety regressions. Final11 focused and55 related checks pass. No guard bypass, ledger writes or closure events added; natural conversation hook still separate."
+        }
+      ]
+    },
+    {
+      "id": "TF-164",
+      "title": "Trial chat lacks complete open-work counts and exclusive ownership transfer",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [
+        "TF-164"
+      ],
+      "symptom": "Older open requests are missing from recent pages and the trial has no safe old-to-new ownership switch.",
+      "rootCause": "Recent-page state could not prove whole-conversation work; the isolated runner had no authenticated exclusive old-to-new transfer.",
+      "guard": "node --test termcontrol/core/test/*.test.mjs termcontrol/trial-control/test/*.test.mjs termcontrol/trial-chat/test/*.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-10-31T13:22:30.556Z",
+          "note": "Conversation-wide projection, authenticated default-off mount, private import/provision, scoped runtime and reversible ownership switch implemented. Live proof remains open; retain verifying."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-10-31T13:30:10.678Z",
+          "note": "Final post-review combined suite95/95 passed, no failures/cancellations/skips,52.9s. Includes exact audit-only exclusion, immutable history baseline, changed/missing image refusal and real old-ownership rollback with external verdict drift. Earlier95-run screenshot Protocol error retained, repeat passed; no live proof claimed."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Planner reviews clean release, imports real history privately, ships default-off, then obtains explicit trial approval and live phone/scorecard proof.",
+      "history": [
+        {
+          "at": "2026-10-31T13:08:57.530Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-10-31T13:08:58.336Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Concrete candidate: conversation-wide core projection plus default-off exclusive transfer and exact rollback; no live trial authorized."
+        },
+        {
+          "at": "2026-10-31T13:08:58.638Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Core projection regression initially fails; trial server mount and ownership command are absent."
+        },
+        {
+          "at": "2026-10-31T13:08:58.924Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Behavior tests lock old requests beyond the recent page, ownership refusal, fake reply, core restart and exact rollback."
+        },
+        {
+          "at": "2026-10-31T13:08:59.249Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Implementing source-only private integration with fake providers; live bot remains untouched."
+        },
+        {
+          "at": "2026-10-31T13:22:29.683Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Private source integration passes; no release, live ownership transfer or real-phone scorecard has been performed."
+        },
+        {
+          "at": "2026-10-31T13:22:30.145Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final synthetic core/import/runner/chat/control suite: 94 passed, zero failures/cancellations/skips. Both provider paths are fake; private auth, restart, old exclusion and exact rollback covered. Full parent comparison and live gates documented in termcontrol/trial-control/EVIDENCE.md."
+        },
+        {
+          "at": "2026-10-31T13:22:30.556Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Conversation-wide projection, authenticated default-off mount, private import/provision, scoped runtime and reversible ownership switch implemented. Live proof remains open; retain verifying."
+        },
+        {
+          "at": "2026-10-31T13:28:42.914Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Independent source review found and corrected rollback boundary rebasing and missing attachment fingerprints. New real Bots/core on-external-ledger-change-off test restores old ownership but refuses stale re-on; changed/missing image bytes refuse. Combined95 run:94 passed, screenshot capture Protocol error retained; repeating for final verification."
+        },
+        {
+          "at": "2026-10-31T13:30:10.678Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final post-review combined suite95/95 passed, no failures/cancellations/skips,52.9s. Includes exact audit-only exclusion, immutable history baseline, changed/missing image refusal and real old-ownership rollback with external verdict drift. Earlier95-run screenshot Protocol error retained, repeat passed; no live proof claimed."
         }
       ]
     }
