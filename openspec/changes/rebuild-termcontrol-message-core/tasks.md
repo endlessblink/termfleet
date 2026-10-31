@@ -53,7 +53,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 ## 5. Terminal supervisor and policy lists (D11, D22, D23, D24) — after 1
 
 - [ ] 5.1 Usage readings with read time; reset-passed counts as renewed; stale never blocks; verified with the 28 Oct stale reading that blocked Claude
-- [ ] 5.2 Launch policy list and prompt policy list; verified by tests and a real helper start in a known folder
+- [ ] 5.2 Launch policy list (D86: both providers always available, 80% notice, 85% hold with one tap) and prompt policy list; verified by tests and a real helper start in a known folder
 - [ ] 5.3 Supervisor closes finished bot helpers, caps helpers, refuses under memory pressure; verified on real use for a day
 
 ## 6. Trial and switch-over

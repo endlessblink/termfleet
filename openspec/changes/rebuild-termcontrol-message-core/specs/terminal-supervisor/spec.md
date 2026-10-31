@@ -52,3 +52,18 @@ Prompts a new agent shows (folder trust, hook trust, routine permissions) SHALL 
 #### Scenario: Known project folder
 - **WHEN** a new helper in a registered project folder asks to trust the folder
 - **THEN** it is answered per the list and the answer is recorded
+
+### Requirement: Both providers are always available until a real limit is near
+Claude and Codex SHALL both be available to every bot and agent at all times. A provider SHALL be held only when a fresh usage reading shows it near its limit, and then the owner SHALL be told at once with a one-tap choice to continue or move the work to the other provider. The owner SHALL be warned once when usage passes 80%.
+
+#### Scenario: Claude usage passes 80%
+- **WHEN** a fresh reading shows Claude at 81%
+- **THEN** Noam gets one notice naming the biggest consumers, and Claude stays available
+
+#### Scenario: Claude usage reaches 85%
+- **WHEN** a fresh reading shows Claude at 85%
+- **THEN** new Claude starts are held, Noam is told immediately, and one tap continues or moves the work to Codex
+
+#### Scenario: No fresh reading
+- **WHEN** the last reading is older than its refresh window
+- **THEN** both providers stay available and the usage shows "not known since <time>"
