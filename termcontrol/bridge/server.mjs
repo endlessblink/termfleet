@@ -787,6 +787,24 @@ if (process.env.TC_TRIAL_AUTOSTART === '1') {
   } catch (error) { note({ failed: String(error?.message || error).slice(0, 300) }); }
 }
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
+// D90/D97: when the machine's configuration says so, the new chat base takes over the coach as soon as it is idle and ready
+// (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
+if (process.env.TC_NEW_BASE_MOVE === '1') {
+  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
+  let moving = false, done = false;
+  automaticInterval(async () => {
+    if (moving || done) return; moving = true;
+    try {
+      const ready = await trialIntegration.control.readiness();
+      if (ready.enabled) { done = true; return; }
+      if (!ready.canStart) return;
+      note({ moving: 'start' });
+      await trialIntegration.control.command('on');
+      done = true; note({ moved: 'on', enabled: (await trialIntegration.control.readiness()).enabled });
+    } catch (error) { done = true; note({ failed: String(error?.message || error).slice(0, 300) }); }
+    finally { moving = false; }
+  }, 60_000, 'new-base-move');
+}
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});

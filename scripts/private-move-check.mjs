@@ -79,11 +79,13 @@ event('received');event('result',{decision:{reply:'Fake answer from the private 
   await page.locator(`[data-bot="${BOT}"]`).click();
   await page.waitForURL(/\/app\/trial\//, { timeout: 10000 });
   step('tapping it opens the new chat screen', true);
-  await page.waitForSelector('textarea, [contenteditable="true"]', { timeout: 20000 });
-  const composer = page.locator('textarea').first();
-  await composer.fill('private check message');
-  await composer.press('Enter');
-  await page.waitForFunction(() => /Fake answer from the private check/.test(document.body.innerText), null, { timeout: 30000 });
+  const box = page.getByRole('textbox', { name: 'Message', exact: true });
+  await box.waitFor({ timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector('[role="textbox"], textarea')?.disabled, null, { timeout: 20000 });
+  await box.fill('private check message');
+  await page.getByRole('button', { name: 'Send message', exact: true }).click();
+  try { await page.waitForFunction(() => /Fake answer from the private check/.test(document.body.innerText), null, { timeout: 30000 }); }
+  catch (e) { console.error('screen text:', (await page.evaluate(() => document.body.innerText)).slice(-700)); console.error('bridge output:', out.slice(-800)); throw e; }
   step('a sent message gets the (fake) answer on the new screen', true);
   const off = await call('POST', '/api/trial-chat/switch', { action: 'off' });
   step('switch off returns the old chat', off.status === 200 && off.json.enabled === false, off);
