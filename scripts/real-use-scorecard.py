@@ -23,6 +23,35 @@ def ms(text):
     return dt.datetime.fromisoformat(text).replace(tzinfo=ZONE).timestamp() * 1000
 
 
+def token_use(db_path, start, end):
+    """S2.5 (D70): tokens per bot in the window, from the token record. Claude rows are per turn; Codex rows count only proven intervals."""
+    import sqlite3
+    out = {}
+    try:
+        db = sqlite3.connect(f'file:{db_path}?mode=ro', uri=True)
+    except sqlite3.Error:
+        return out
+    lo = dt.datetime.fromtimestamp(start / 1000, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    hi = dt.datetime.fromtimestamp(end / 1000, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    for name, provider, payload in db.execute(
+            "select bot_name, provider, payload from agent_events where event_type='token_usage' and created_at >= ? and created_at < ?", (lo, hi)):
+        try:
+            p = json.loads(payload)
+        except ValueError:
+            continue
+        if provider == 'codex':
+            iv = p.get('interval') or {}
+            if iv.get('status') != 'interval':
+                continue
+            n = (iv.get('inputTokens') or 0) + (iv.get('outputTokens') or 0)
+        else:
+            n = (p.get('inputTokens') or 0) + (p.get('outputTokens') or 0)
+        t = out.setdefault(name, {'tokens': 0, 'turns': 0})
+        t['tokens'] += n
+        t['turns'] += 1
+    return out
+
+
 def score(bot_dir, start, end, now):
     bot = json.loads((bot_dir / 'bot.json').read_text())
     chat = bot_dir / 'chat.jsonl'
@@ -72,19 +101,26 @@ def main():
     parser.add_argument('--until', help='local time; default now')
     parser.add_argument('--config', type=Path, default=Path.home() / '.config/termcontrol')
     parser.add_argument('--json', action='store_true')
+    parser.add_argument('--events-db', type=Path, default=Path(__file__).resolve().parent.parent / 'termcontrol/data/agent_events.db')
     args = parser.parse_args()
     now = dt.datetime.now(ZONE).timestamp() * 1000
     start, end = ms(args.since), ms(args.until) if args.until else now
     results = [score(f.parent, start, end, now) for f in sorted((args.config / 'bots').glob('*/bot.json'))]
+    use = token_use(args.events_db, start, end)
+    for r in results:
+        t = use.get(r['bot'], {'tokens': 0, 'turns': 0})
+        r['turns'], r['k_tokens'] = t['turns'], round(t['tokens'] / 1000)
+        r['k_per_turn'] = round(t['tokens'] / t['turns'] / 1000) if t['turns'] else 0
     results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results']]
     if args.json:
         print(json.dumps(results, indent=2))
         return
-    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity']
+    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'k_per_turn']
     print('bot'.ljust(20) + ''.join(c[:13].rjust(14) for c in cols))
     for r in results:
         print(r['bot'][:19].ljust(20) + ''.join(str(r[c]).rjust(14) for c in cols))
     total = {c: sum(r[c] for r in results) for c in cols}
+    total['k_per_turn'] = round(total['k_tokens'] / total['turns']) if total['turns'] else 0
     print('TOTAL'.ljust(20) + ''.join(str(total[c]).rjust(14) for c in cols))
     bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
