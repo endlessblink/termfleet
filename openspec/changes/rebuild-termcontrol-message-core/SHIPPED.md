@@ -111,3 +111,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 22:45 — the 85% card
 - When Claude is held at 85% a card appears by itself over the phone screen: "Claude is at 85% — new work uses GPT until it resets <time>", with "Continue with Claude" (one tap, stays on until you stop it) and "Keep using GPT" (dismisses it for this hold). Checked on a private bridge and headless phone (tap sends the allow, the card disappears); private check passed. NOT YET: the biggest-using bot named in the 80% note.
+
+## 31 Oct 22:55 (release unify-5095f9ac38) — S2.3c done
+- The 80% and 85% notes now say who used the most this week ("Biggest user this week: Freelance-desk_dev"), taken from the token record. With the reset time and the 85% card, all of S2.3c is shipped; proof comes when a real window reaches 80%.
