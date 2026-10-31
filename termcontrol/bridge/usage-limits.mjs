@@ -50,6 +50,33 @@ export function claudeUsageFrom(record, now = Date.now()) {
   return { id: 'claude', label: 'Claude', known: windows.length > 0, observedAt: finite(record.observedAt), windows };
 }
 
+/**
+ * S2.2 (D11, D66): every Claude run reports its own plan usage in its output
+ * (`rate_limit_event.rate_limit_info.unifiedWindows`, utilization 0..1). Keep the newest copy in the same file the
+ * terminal status line used, so the meter is true with no terminal session open. Nothing here calls Anthropic.
+ */
+export function recordClaudeRunUsage(info, now = Date.now()) {
+  const windows = info?.unifiedWindows;
+  if (!windows || typeof windows !== 'object') return false;
+  const next = {};
+  for (const [from, to] of [['five_hour', 'five_hour'], ['seven_day', 'seven_day']]) {
+    const w = windows[from]; const u = finite(w?.utilization);
+    if (u == null || u < 0 || u > 1) continue;
+    next[to] = { used_percentage: Math.round(u * 100), resets_at: finite(w.resetsAt) };
+  }
+  if (!Object.keys(next).length) return false;
+  const file = claudeUsageFile();
+  try {
+    let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+    const rate_limits = { ...(old?.rate_limits && now - (old.observedAt || 0) < STALE_READING_MS ? old.rate_limits : {}), ...next };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.run`;
+    fs.writeFileSync(tmp, JSON.stringify({ observedAt: now, rate_limits, source: 'claude-run' }));
+    fs.renameSync(tmp, file);
+    return true;
+  } catch { return false; }
+}
+
 export function codexUsageFrom(rateLimits, observedAt, now = Date.now()) {
   if (!rateLimits || typeof rateLimits !== 'object') return { id: 'codex', label: 'GPT', known: false, windows: [] };
   const windows = [];

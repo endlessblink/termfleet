@@ -50,6 +50,7 @@ import { BotGroups } from './bot-groups.mjs';
 import { checkFolder } from './bot-folders.mjs';
 import { brainTokenUsage, traceTokenUsage, tokenCommandMetadata } from './token-monitor.mjs';
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
+import { recordClaudeRunUsage } from './usage-limits.mjs';
 
 /**
  * Bots (TF-096, after Grok Bot): managers that run OUTSIDE the terminals. Each bot
@@ -453,6 +454,7 @@ export function parseBrainLine(provider, line) {
     return null;
   }
   if (o.type === 'system' && o.subtype === 'init' && o.session_id) return { session: o.session_id };
+  if (o.type === 'rate_limit_event') recordClaudeRunUsage(o.rate_limit_info);
   if (o.type === 'rate_limit_event' && o.rate_limit_info?.status === 'rejected') {
     const r = Number(o.rate_limit_info.resetsAt);
     return { limit: { text: 'usage limit reached', resetsAt: Number.isFinite(r) ? (r < 1e12 ? r * 1000 : r) : null } };
