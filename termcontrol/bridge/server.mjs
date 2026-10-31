@@ -791,14 +791,16 @@ try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots
 // (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
 if (process.env.TC_NEW_BASE_MOVE === '1') {
   const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  let moving = false, done = false, lastWhy = '';
+  let moving = false, done = false, lastWhy = '', attempts = 0;
   automaticInterval(async () => {
-    if (moving || done) return; moving = true;
+    if (moving || done) return; moving = true; if (attempts++ === 0) note({ checking: 'first attempt' });
     try {
       // Helpers of the coach whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
       try {
-        const folder = bots.folder(TRIAL_BOT_ID); const live = (await currentPanes({ fresh: true })).panes || [];
-        if ((await currentPanes({ fresh: true })).daemon) {
+        const folder = bots.folder(TRIAL_BOT_ID);
+        const inventory = await Promise.race([currentPanes({ fresh: true }), new Promise((r) => setTimeout(() => r(null), 10_000))]);
+        const live = inventory?.panes || [];
+        if (inventory?.daemon) {
           const list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8'));
           for (const h of list.filter((x) => x && !x.followed && !x.ended && !hasVerifiedHelperClosure(folder, x))) {
             if (!live.some((p) => p.id === h.paneId && p.alive !== false)) recordHelperClosure(folder, h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
