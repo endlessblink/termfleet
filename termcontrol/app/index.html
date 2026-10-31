@@ -4081,9 +4081,13 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const bot=data.bot;current=bot;
     if(!title.querySelector('.bot-avatar.head'))title.innerHTML=`${botAvatar(bot,30,true)}<span class="bot-names"><bdi dir="auto"></bdi><small class="bot-brain" dir="auto"></small></span>`;
     title.querySelector('.bot-names bdi').textContent=bot.name;
-    title.querySelector('.bot-avatar.head').classList.toggle('working',bot.state==='working');
+    // Noam 2026-10-31: "no stop button or any acknowledgment". A message he sent that has no answer yet means the bot is busy with it,
+    // even when its state is only 'pending' (open tasks) - show the working animation and the square Stop.
+    const sentMsgs=data.messages||[],lastOwn=sentMsgs.findLastIndex(m=>m.role==='operator'),lastReply=sentMsgs.findLastIndex(m=>m.role==='bot'),awaitingReply=lastOwn>lastReply && !['failed','needs-you'].includes(bot.state);
+    const busyNow=bot.state==='working' || awaitingReply;
+    title.querySelector('.bot-avatar.head').classList.toggle('working',busyNow);
     {const sb=bar.querySelector('.bot-stop');if(sb)sb.hidden=bot.state!=='working';}
-    bar.dataset.working=String(bot.state==='working');bar._applyStopMode?.();
+    bar.dataset.working=String(busyNow);bar._applyStopMode?.();
     const brainName=p=>p==='codex'?'Codex':'Claude';
     const plan=bot.active && bot.active!==bot.provider
       ?ui(`on ${brainName(bot.active)} (backup)${bot.mainResetsAt?` until ${brainName(bot.provider)} resets ${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`,`על ${brainName(bot.active)} (גיבוי)${bot.mainResetsAt?` עד ש-${brainName(bot.provider)} מתאפס ב-${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`)
