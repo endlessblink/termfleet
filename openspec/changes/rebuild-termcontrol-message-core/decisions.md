@@ -288,3 +288,4 @@ All 60 independent-review points answered (31 Oct). Next per R30: turn D1–D81 
 - 31 Oct: Noam approved the one-page plan (PLAN-SUMMARY.md): 5 slices, slice by slice.
 - 31 Oct: Noam picked chat design A — "Familiar chat" (mockups/option-a.html, option-a-desktop.png, option-a-phone.png). Locked as the approved design (D18, D55): S1.5 builds to it; changes need his OK.
 - 31 Oct: Noam chose health-coach_dev as the Slice 1 trial bot.
+- 31 Oct 16:06: Slice 1 shipped (release unify-e06e51dafb; undo: tf-release rollback --yes). Trial is OFF. health-coach history prepared (3,521 items) and provisioned; TC_TRIAL_DIR set (env backup ~/.config/termcontrol.env.before-trial-20261031). Switch-on needs Noams signed-in cookie (TC_TRIAL_COOKIE) via the cli; old bot has 9 helper enrollments that must be closed before on. Scorecard before: 80 things hit on 31 Oct 00:00-now (health-coach 20).
