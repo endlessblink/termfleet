@@ -1409,7 +1409,7 @@ const handle = async (req, res) => {
       let body;
       try { body = await readJson(req, 4 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
       const hours = Number(body?.hours);
-      if (!Number.isFinite(hours) || hours < 0 || hours > 168) return json(res, 400, { error: 'Hours must be between 0 and 168.' });
+      if (!Number.isFinite(hours) || hours < 0 || hours > 87600) return json(res, 400, { error: 'Hours must be between 0 and 87600.' });
       try { setClaudeOwnerGrant({ hours }); } catch { return json(res, 503, { error: 'The approval could not be saved.' }); }
     }
     const grant = readClaudeOwnerGrant();

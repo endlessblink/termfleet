@@ -107,7 +107,8 @@ function appendAudit(file, entry) {
  * Owner grant (31 Oct): Noam approves Claude starts in the app. The signed-in
  * bridge alone writes it; a grant never overrides a still-valid >= 85% latch.
  */
-const GRANT_MAX_HOURS = 24 * 7;
+// Noam 31 Oct: 24 hours is limiting. The grant now lasts until he stops it (the button sends 10 years; revoking is one tap).
+const GRANT_MAX_HOURS = 24 * 365 * 10;
 export function readClaudeOwnerGrant({ root, now = Date.now } = {}) {
   const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
   const grant = stateFor(dataRoot, Boolean(root)).ownerGrant() || legacyJson(path.join(dataRoot, 'provider-policy/owner-grant.json'));
