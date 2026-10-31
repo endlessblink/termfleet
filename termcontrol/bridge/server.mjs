@@ -771,7 +771,12 @@ await trialIntegration.resume().catch(() => console.error('[trial] retained owne
 if (process.env.TC_TRIAL_AUTOSTART === '1') {
   const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
   try {
-    const ready = await trialIntegration.control.readiness();
+    let ready = await trialIntegration.control.readiness();
+    // A switch cut short by a restart is recovered first (the same "Back to the old chat" step), then tried once more.
+    if (!ready.enabled && (ready.reasons || []).some((r) => /not completed/i.test(r))) {
+      await trialIntegration.control.command('off'); note({ recovered: 'back on the old chat' });
+      ready = await trialIntegration.control.readiness();
+    }
     if (ready.enabled) note({ already: 'on' });
     else if (!ready.canStart) note({ refused: ready.reasons });
     else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
