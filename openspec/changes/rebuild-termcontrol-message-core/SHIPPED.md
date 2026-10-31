@@ -67,3 +67,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 21:08 — outage I caused (about 5 minutes in total, phone showed Bad gateway at 21:08)
 - Cause: I shipped several times while the health-coach move to the new chat base was running at bridge start. Each restart cut the move off, and its helper processes stayed alive and blocked the next start, so the service gave up. Production is back (public address answers); the old chat is back for health-coach (move undone cleanly).
 - Rule from this: no automatic move at start-up, no release while a move is running. The start-up step is now recover-only. The move to the new base needs its own safe path (S2.6), checked on a private copy first.
+
+## 31 Oct 21:10 — health-coach_dev is on the new chat base in production
+- The move ran undisturbed: mode on, old chat archived with its history copied, 25 stuck helper results carried over as visible items. It appears in the normal bot list and opens the new chat screen. Bridge stayed up. NOT YET seen on his phone; undo = the page's "Back to the old chat" button, or TC_TRIAL_AUTOSTART removed plus the switch off.
