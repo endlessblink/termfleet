@@ -777,7 +777,8 @@ if (process.env.TC_TRIAL_AUTOSTART === '1') {
       await trialIntegration.control.command('off'); note({ recovered: 'back on the old chat' });
       ready = await trialIntegration.control.readiness();
     }
-    if (process.env.TC_TRIAL_AUTOSTART_MODE === 'recover-only') note({ recoverOnly: true, mode: ready.mode, canStart: ready.canStart });
+    if (process.env.TC_TRIAL_AUTOSTART_MODE === 'return-old') { await trialIntegration.control.command('off'); note({ returned: 'old chat', mode: (await trialIntegration.control.readiness()).mode }); }
+    else if (process.env.TC_TRIAL_AUTOSTART_MODE === 'recover-only') note({ recoverOnly: true, mode: ready.mode, canStart: ready.canStart });
     else if (ready.enabled) note({ already: 'on' });
     else if (!ready.canStart) note({ refused: ready.reasons });
     else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
