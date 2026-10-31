@@ -5,7 +5,7 @@ Noam: "The several places is a total fail. The entire decision session was about
 ## Domain 1 — Claude / provider (the one that hurt tonight)
 | Fact | Where it lives now | Writers |
 |---|---|---|
-| Plan usage (5-hour, weekly) | usage/claude.json (+ Codex rollout files read separately) | terminal status line, each bot run (new), nothing else |
+| Plan usage (5-hour, weekly) | ONE home: provider-state.json (`usage.claude`); usage/claude.json is only the terminal status line's INBOX, ingested by the bridge when it reads (1 Nov); Codex rollout files read separately | the bridge only (ingests the inbox, writes each bot run's reading) |
 | "Claude is limited / refused" | provider-health.json | bot runs, the launch guard |
 | May Claude launch? | claude-latch.json, provider-policy audit.jsonl, owner-grant.json | launch policy, owner button |
 | Which provider a bot uses now | bot.json: provider, active, fallback, sessions, providerSwitch, lastProviderSwitch, blocked | switch code, retry, update API, me by hand tonight |

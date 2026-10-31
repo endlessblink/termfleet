@@ -17,7 +17,7 @@ const event = { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', 
 
 test('a run event writes a fresh reading the meter shows', () => {
   parseBrainLine('claude', JSON.stringify(event));
-  const rec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rec = JSON.parse(fs.readFileSync(process.env.TC_PROVIDER_STATE_FILE, 'utf8')).usage.claude;
   const u = claudeUsageFrom(rec, rec.observedAt + 1000);
   assert.equal(u.known, true);
   assert.equal(u.windows.find((w) => w.kind === 'fiveHour').remainingPercent, 60);

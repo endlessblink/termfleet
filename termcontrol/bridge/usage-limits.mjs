@@ -66,15 +66,12 @@ export function recordClaudeRunUsage(info, now = Date.now()) {
     next[to] = { used_percentage: Math.round(u * 100), resets_at: finite(w.resetsAt) };
   }
   if (!Object.keys(next).length) return false;
-  const file = claudeUsageFile();
+  // S2.12/D96: the one provider-state record is the only home of usage; the status line's file is an inbox the reader ingests (below).
   try {
-    let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+    const state = createProviderState();
+    const old = state.usage('claude');
     const rate_limits = { ...(old?.rate_limits && now - (old.observedAt || 0) < STALE_READING_MS ? old.rate_limits : {}), ...next };
-    try { createProviderState().setUsage('claude', { observedAt: now, rate_limits, source: 'claude-run' }); } catch { /* the legacy copy below still stands */ }
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    const tmp = `${file}.${process.pid}.run`;
-    fs.writeFileSync(tmp, JSON.stringify({ observedAt: now, rate_limits, source: 'claude-run' }));
-    fs.renameSync(tmp, file);
+    state.setUsage('claude', { observedAt: now, rate_limits, source: 'claude-run' });
     return true;
   } catch { return false; }
 }
@@ -96,13 +93,18 @@ export function codexUsageFrom(rateLimits, observedAt, now = Date.now()) {
 }
 
 function readClaude(now) {
-  // One home (provider-state.json) plus the terminal status line's file, which still writes until its hook is retired (S2.12):
-  // the newest reading wins.
-  let legacy = null, kept = null;
-  try { legacy = JSON.parse(fs.readFileSync(claudeUsageFile(), 'utf8')); } catch { /* none */ }
-  try { kept = createProviderState().usage('claude'); } catch { /* none */ }
-  const newest = [legacy, kept].filter(Boolean).sort((a, b) => (b.observedAt || 0) - (a.observedAt || 0))[0] || null;
-  return claudeUsageFrom(newest, now);
+  // The terminal status line drops its reading in an inbox file (it is an outside script and cannot write the one record).
+  // The bridge is the only writer: it moves a newer inbox reading into provider-state, then reads provider-state alone.
+  const state = createProviderState();
+  try {
+    const drop = JSON.parse(fs.readFileSync(claudeUsageFile(), 'utf8'));
+    if (drop?.rate_limits && finite(drop.observedAt) && drop.observedAt > (state.usage('claude')?.observedAt || 0)) {
+      state.setUsage('claude', { observedAt: drop.observedAt, rate_limits: drop.rate_limits, source: 'status-line' });
+    }
+  } catch { /* no inbox reading */ }
+  let kept = null;
+  try { kept = state.usage('claude'); } catch { /* none */ }
+  return claudeUsageFrom(kept, now);
 }
 
 /** Newest few rollout files by modification time, from the last 8 day folders. */
