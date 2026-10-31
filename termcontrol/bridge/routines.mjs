@@ -6,9 +6,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 
 export const LATE_LIMIT_MS = 2 * 60 * 60 * 1000;
 const defaultFile = () => path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'routines.json');
+const ONE_TIME_RE = /\b(?:one-time today|only if today is (\d{4}-\d{2}-\d{2})|then remove this (?:temporary )?routine|remove this (?:temporary )?routine once)\b/i;
+
+function isExpiredDateRoutine(text, nowMs) {
+  const m = /\bonly if today is (\d{4}-\d{2}-\d{2})\b/i.exec(String(text || ''));
+  if (!m) return false;
+  const todayIso = new Date(nowMs).toLocaleDateString('en-CA');
+  return todayIso > m[1];
+}
 
 /** Next local time at or after `from` that falls on one of `days` (0=Sunday) at "HH:MM". */
 export function nextRunAt(days, time, from = Date.now()) {
@@ -109,7 +118,13 @@ export class Routines {
   async tick(panes, { send = this.send } = {}) {
     this.load();
     let changed = false;
+    const toRemove = new Set();
     for (const routine of this.data.routines) {
+      if (isExpiredDateRoutine(routine.text, this.now())) {
+        toRemove.add(routine.id);
+        changed = true;
+        continue;
+      }
       if (!routine.enabled || !routine.nextRunAt || routine.nextRunAt > this.now()) continue;
       const late = this.now() - routine.nextRunAt;
       const pane = panes.find((p) => p.id === routine.pane);
@@ -118,17 +133,37 @@ export class Routines {
         routine.nextRunAt = nextRunAt(routine.days, routine.time, this.now() + 60_000);
         changed = true;
       };
-      if (!pane) { advance({ at: this.now(), ok: false, reason: 'The agent was closed, so this one was skipped.' }); continue; }
+      if (!pane) {
+        if (String(routine.pane || '').startsWith('terminal-') && routine.lastResult?.reason === 'The agent was closed, so this one was skipped.') {
+          routine.enabled = false;
+        }
+        advance({ at: this.now(), ok: false, reason: 'The agent was closed, so this one was skipped.' });
+        continue;
+      }
       const busy = pane.turn === 'working' || pane.producing === true;
       if (busy && late < LATE_LIMIT_MS) continue;   // wait for it to be free
       if (busy) { advance({ at: this.now(), ok: false, reason: 'The agent stayed busy for two hours, so this one was skipped.' }); continue; }
+      if (routine.precheck && typeof routine.precheck === 'string') {
+        const check = spawnSync('bash', ['-c', routine.precheck], { cwd: pane.cwd || os.homedir(), timeout: 15_000, encoding: 'utf8' });
+        if (check.status !== 0) {
+          routine.lastRunAt = this.now();
+          advance({ at: this.now(), ok: true, skippedPrecheck: true, reason: 'Precheck reported no new changes (0 tokens used).' });
+          continue;
+        }
+      }
       let result;
       try { result = await send(pane, routine.text, {kind:'routine',source_id:`${routine.id}:${routine.nextRunAt}`,
         pane_id:pane.id,provider:pane.provider,session_id:pane.sessionId || null}); } catch (error) { result = { error: error.message }; }
       if (result?.paused && result?.notSent) continue; // keep the original due occurrence; never consume a maintenance refusal
       routine.lastRunAt = this.now();
+      if (result?.ok && (routine.once === true || ONE_TIME_RE.test(routine.text))) {
+        toRemove.add(routine.id);
+        changed = true;
+        continue;
+      }
       advance(result?.ok ? { at: this.now(), ok: true } : { at: this.now(), ok: false, reason: result?.error || 'Not sent.' });
     }
+    if (toRemove.size) this.data.routines = this.data.routines.filter((r) => !toRemove.has(r.id));
     if (changed) this.save();
     return changed;
   }

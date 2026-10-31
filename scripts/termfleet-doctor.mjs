@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { paneSidecarPath, sidecarFresh, statusDir } from "./lib/agent-status-paths.mjs";
 import { isCockpitTaskSource } from "./lib/cockpit-task-sources.mjs";
+import { classifyAppProcesses } from "./lib/doctor-app-processes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const results = [];
@@ -461,25 +462,18 @@ try {
 
 // 6. Running app process vs binary: a rebuilt binary changes nothing until relaunch.
 try {
-  const ps = spawnSync("ps", ["-eo", "pid=,etimes=,args="], { encoding: "utf8" }).stdout;
-  const appProcs = ps
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) =>
-      !line.includes("--terminal-workspace-daemon") &&
-      (line.includes("target/release/terminal-workspace") ||
-        line.includes("/.local/bin/termfleet") ||
-        line.includes("/termfleet/releases/"))
-    )
-    .map((line) => {
-      const [pid, etimes] = line.split(/\s+/);
-      return { pid, startedAt: Date.now() - Number(etimes) * 1000 };
-    });
-  if (appProcs.length === 0) {
+  const processList = spawnSync("ps", ["-eo", "pid=,etimes=,args="], { encoding: "utf8" });
+  if (processList.error || processList.status !== 0) throw new Error("process listing unavailable");
+  const ps = processList.stdout;
+  const { apps: appProcs, unverified } = classifyAppProcesses(ps);
+  if (unverified.length) {
+    report("warn", "Running app identity", `could not verify desktop executable identity for candidate pid(s) ${unverified.join(", ")}`);
+  }
+  if (appProcs.length === 0 && !unverified.length) {
     report("info", "Running app", "desktop app is not currently running");
   } else if ((installedBinaryMtime ?? binaryMtime) && appProcs.some((proc) => proc.startedAt < (installedBinaryMtime ?? binaryMtime))) {
     report("warn", "Running app", "the running dock app predates the installed release — relaunch it from the dock");
-  } else {
+  } else if (appProcs.length) {
     report("ok", "Running app", `running and newer than the binary build (pid ${appProcs[0].pid})`);
   }
 } catch (error) {

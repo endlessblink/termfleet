@@ -10,7 +10,7 @@ import path from 'node:path';
 const TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif' };
 const MAX_BYTES = 25 * 1024 * 1024;
 
-export function resolveLocalImage(raw, { home = os.homedir(), roots = [home, os.tmpdir(), '/tmp'] } = {}) {
+export function resolveLocalImage(raw, { home = os.homedir(), roots = [home, os.tmpdir(), '/tmp', '/media', '/mnt'] } = {}) {
   const asked = String(raw || '').trim();
   if (!asked || asked.includes('\0')) return null;
   const full = asked.startsWith('~/') ? path.join(home, asked.slice(2)) : asked;
@@ -36,7 +36,7 @@ export function resolveLocalImage(raw, { home = os.homedir(), roots = [home, os.
  * hands over only its address). Same places as a pasted picture; folders, links that
  * lead elsewhere and files over 25 MB are refused.
  */
-export function resolveLocalFile(raw, { home = os.homedir(), roots = [home, os.tmpdir(), '/tmp'] } = {}) {
+export function resolveLocalFile(raw, { home = os.homedir(), roots = [home, os.tmpdir(), '/tmp', '/media', '/mnt'] } = {}) {
   const asked = String(raw || '').trim();
   if (!asked || asked.includes('\0')) return null;
   const full = asked.startsWith('~/') ? path.join(home, asked.slice(2)) : asked;

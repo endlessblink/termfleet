@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-29T16:16:35.741Z",
+  "updatedAt": "2026-10-29T16:32:50.919Z",
   "issues": [
     {
       "id": "TF-001",
@@ -14468,14 +14468,14 @@
       "guard": "Validated per-run caller capability, conflicting identity rejection and terminal caller regressions.",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-10-28T15:18:45.083Z",
-          "note": "Read-only review 2026-10-28T15: Reviewer767d3792e7b8 bot metadata has no helpers field and helpers.json absent. R20059 latest assignment targets review pane e3bf5a6f with deliveryD-2bd2ad92, but completion poll enumerates only registered helpers. Live caller absence reported by reviewer; issuer-to-spawn source preserves capability, actual Codex shell boundary remains unproved. Identity-only denial is expected protection. Owner-authenticated helper-observation is existing recovery route; no caller spoof, recovery mutation or deployment performed."
+          "kind": "focused-test",
+          "at": "2026-10-28T15:39:19.836Z",
+          "note": "Codex installed CLI offline Responses fixture reproduces core shell caller loss (bot:null/threadMatches:false) and verifies scoped invocation fix (bot:aaaaaaaaaaaa/threadMatches:true), zero provider requests. Fresh/resume scoped allowlist and authority/completion/observer suites36/36 pass. Authenticated supported owner observer registered exact reviewer767d3792e7b8 requestR20059 worker pane/session without changing worker authority. Runtime2040585 still old; natural completion receipt and coordinated activation pending."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-10-28T15:18:45.561Z",
-          "note": "Baseline diagnosis only: node --test termcontrol/test/bot-caller.test.mjs termcontrol/test/codex-completion-delivery.test.mjs termcontrol/test/follows.test.mjs termcontrol/test/token-monitor.test.mjs =>52/53 PASS. Failing follows CLI fixture injects only BOT_ID, no issued capability; refusal expected under current authority contract. Caller9/9 and completion lifecycle protections pass, but no real Codex tool-shell propagation or reviewer notification acceptance proven."
+          "kind": "source",
+          "at": "2026-10-28T16:23:43.890Z",
+          "note": "Independent authenticated readback2026-10-28T16:22:49.489Z confirms new loaded PID2845687/digestf153987f6fb41e5d72c87dec4b5a60bf038c72063d494efdcddff3ddd31f3108. Exact reviewer helper completion b333b6c192c312555b097f3c4a70f5b75c10cdb62b4b76caeefba35b87a543fb remains delivered to bot767d3792e7b8 and original pane/thread; zero unresolved helper turns/inflight/queued. Scoped caller de86aaf included in coordinated load; no authority bypass or restart by reviewer."
         }
       ],
       "owner": "termfleet",
@@ -14556,6 +14556,42 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Baseline diagnosis only: node --test termcontrol/test/bot-caller.test.mjs termcontrol/test/codex-completion-delivery.test.mjs termcontrol/test/follows.test.mjs termcontrol/test/token-monitor.test.mjs =>52/53 PASS. Failing follows CLI fixture injects only BOT_ID, no issued capability; refusal expected under current authority contract. Caller9/9 and completion lifecycle protections pass, but no real Codex tool-shell propagation or reviewer notification acceptance proven."
+        },
+        {
+          "at": "2026-10-28T15:39:19.836Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Codex installed CLI offline Responses fixture reproduces core shell caller loss (bot:null/threadMatches:false) and verifies scoped invocation fix (bot:aaaaaaaaaaaa/threadMatches:true), zero provider requests. Fresh/resume scoped allowlist and authority/completion/observer suites36/36 pass. Authenticated supported owner observer registered exact reviewer767d3792e7b8 requestR20059 worker pane/session without changing worker authority. Runtime2040585 still old; natural completion receipt and coordinated activation pending."
+        },
+        {
+          "at": "2026-10-28T15:40:43.425Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Reviewed source commit de86aaf owns only bots.mjs scoped Codex environment and bot-caller regression. Installed CLI no-inference red/green proves actual shell propagation;36 focused tests pass. Bridge2040585 remains prior source by explicit coordinator hold for active bot315a. Secure observer registration read back; supported routine68561d58c3 scheduled exact worker pane17:45 local on28Oct to verify natural completion receipt and remove itself. Runtime activation/delivery remain verifying."
+        },
+        {
+          "at": "2026-10-28T15:47:39.707Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Authenticated readback2026-10-28T15:45:37Z confirms exact reviewer completion event b333b6c192c312555b097f3c4a70f5b75c10cdb62b4b76caeefba35b87a543fb delivered; pane/session/turn identities match assigned helper, zero unresolved/inflight/queued. Reviewer independently reports receipt. Removed now-unneeded routine68561d58c3. Loaded runtime still2040585/a96b5a46. Coordinator reports automatic approval rejected scoped shell-policy activation as outside existing authority; explicit operator question pending. No bypass/restart."
+        },
+        {
+          "at": "2026-10-28T16:09:02.552Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Separate native terminal self-identification diagnosis: tool env has exact CODEX_THREAD_ID/CODEX_SESSION_ID matching own pane sidecar session, no TERMFLEET_PANE_ID. Own entry absent from codex-chat-panes index, no conflicting pane bindings. Current handover resolver refuses despite exact sidecar; no fake binding/env override used. Required handover failed exit2 with no child; continued in original terminal. This is distinct from service-bot capability fix de86aaf."
+        },
+        {
+          "at": "2026-10-28T16:13:56.275Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent authenticated16:13:23 confirms activated2761374 loaded16:09:58.071UTC digestfd42421d82dd0d8ae3c5d74416c6c5a85034b7fef35827373a476c51f2d53c1b matches owner cutover, includesde86aaf. Owner reports95/95 and unchanged daemon/session/chat identities. Pausedfalse, no pending deliveries. Reviewer completion remains delivered. Removed obsolete routine81473bda69. Future organic bot tool-caller behavior remains acceptance gate; no model trial."
+        },
+        {
+          "at": "2026-10-28T16:23:43.891Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent authenticated readback2026-10-28T16:22:49.489Z confirms new loaded PID2845687/digestf153987f6fb41e5d72c87dec4b5a60bf038c72063d494efdcddff3ddd31f3108. Exact reviewer helper completion b333b6c192c312555b097f3c4a70f5b75c10cdb62b4b76caeefba35b87a543fb remains delivered to bot767d3792e7b8 and original pane/thread; zero unresolved helper turns/inflight/queued. Scoped caller de86aaf included in coordinated load; no authority bypass or restart by reviewer."
         }
       ]
     },
@@ -15604,16 +15640,6 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-10-28T10:18:53.906Z",
-          "note": "Actual /tmp/termfleet-unanswered-final-focused.tap10/10 and served-final.tap5/5 pass. History/operator barriers, repeated questions and allocation regression; phone/desktop exact jumps, drafts, deleted answers, send failures, refresh/switch and delayed-response refusal. Natural headless existing-bot jump readback passed without answers; backend not loaded."
-        },
-        {
-          "kind": "source",
-          "at": "2026-10-28T12:18:47.149Z",
-          "note": "Pending owner maintenance choice, no reply/approval. Review saved in runtime-truth includes exact conditional bridge-only commands, exclusive durable startup marker, existing-service infinity/no-force-kill runtime override, preservation and nonrecoverable rollback boundaries. /tmp/termfleet-maintenance-review.json12:15:58Z: old2252271/8d3ea43c,10bot queues0durable0,one working inflight,6terminal identities,daemon2068834 unchanged. Unknown legacy-effect count explicitly null, not0. New startup guard partial/manual HTTP not globally blocked. Disposable systemd unit verify validates proposed stop directives; no live config or conditional command applied. Feature remains partial, terminal open, existing choice not repeated."
-        },
-        {
-          "kind": "focused-test",
           "at": "2026-10-28T18:23:47.603Z",
           "note": "Question dismissal final focused suite13/13 PASS, including real disposable bridge/browser, direct/legacy answered metadata race, exact frozen clear IDs, new arrival retention, rejected terminal dismissal and legacy loaded-backend capability gate. Build and syntax/diff checks PASS. Adjacent bot-question suite22/23 has baseline pre-existing skills-close regex failure. No live cleanup claimed; current working fine-tuned bot blocks no-loss activation."
         },
@@ -16549,6 +16575,91 @@
       ]
     },
     {
+      "id": "TF-150",
+      "title": "Progress command reports delivery without a message receipt",
+      "state": "verifying",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "termfleet-say exits successfully even when nested tool calls are absent from displayed progress",
+      "rootCause": "CLI only prints a success line; feed reconstruction depends on a truncated top-level command summary",
+      "guard": "Nested, batched and long progress messages require exact pane-bound delivery read-back without duplicate final replies",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-10-29T09:38:57.714Z",
+          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
+        },
+        {
+          "kind": "source",
+          "at": "2026-10-29T09:42:35.789Z",
+          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Replace inferred delivery with an explicit pane-bound progress receipt and synthetic failure tests",
+      "history": [
+        {
+          "at": "2026-10-28T15:21:55.948Z",
+          "type": "created",
+          "note": "Read-only source and synthetic extraction diagnosis; real authenticated delivery unverified."
+        },
+        {
+          "at": "2026-10-28T15:24:40.504Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Source and bounded summary extraction confirm success is not a delivery receipt; no authenticated live proof."
+        },
+        {
+          "at": "2026-10-28T15:24:41.115Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "docs/termfleet-audit-extraction.mjs reproduces missed nested summary and truncated progress text."
+        },
+        {
+          "at": "2026-10-28T15:25:08.524Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "2026-10-28 audit: progress CLI only prints success; nested summary absent and long text truncated in docs/termfleet-audit-extraction.mjs. Authenticated production receipt unverified."
+        },
+        {
+          "at": "2026-10-29T09:38:55.177Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Two baseline regressions failed before repair; exact durable receipt and tool-input-only guards now pass."
+        },
+        {
+          "at": "2026-10-29T09:38:56.016Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "BUG-96: strict live conversation match, bounded fsync/read-back store, cached feed integration; no bot authority fallback."
+        },
+        {
+          "at": "2026-10-29T09:38:57.714Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
+        },
+        {
+          "at": "2026-10-29T09:38:59.239Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and 36 focused tests pass; coordinate bridge-only load preserving maintenance pause, then authenticated feed/render exact receipt read-back."
+        },
+        {
+          "at": "2026-10-29T09:42:35.789Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
+        }
+      ]
+    },
+    {
       "id": "TF-151",
       "title": "Short folder corrections can be dropped or paraphrased by the quick responder",
       "state": "verifying",
@@ -16566,8 +16677,8 @@
         },
         {
           "kind": "source",
-          "at": "2026-10-28T16:33:20.784Z",
-          "note": "Latest correction lives on per-bot side state across turn replacement. Delayed prose withheld after correction; original prior question/attachments delivered once with exact current context, no correction replay or inferred read. Retracted question/correction guarded. Activation pending release owner."
+          "at": "2026-10-28T16:41:28.552Z",
+          "note": "Final reviewed e20f8aa activated2026-10-28T16:36:53.011Z PID3090042; authenticated28-module digest f5c1e6b422606ec5beb4b724ef79ebf8db213c5e4d11781c181c15fefde10ca5 independently matches disk and service-manager. Owner confirms preserved terminal/conversation identities and released temporary hold. Affected98/98; release-owner106/106. R20144 ready for ordinary-use check; semantic acceptance and savings remain unproved."
         }
       ],
       "owner": "termfleet",
@@ -16636,6 +16747,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Latest correction lives on per-bot side state across turn replacement. Delayed prose withheld after correction; original prior question/attachments delivered once with exact current context, no correction replay or inferred read. Retracted question/correction guarded. Activation pending release owner."
+        },
+        {
+          "at": "2026-10-28T16:41:28.552Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Final reviewed e20f8aa activated2026-10-28T16:36:53.011Z PID3090042; authenticated28-module digest f5c1e6b422606ec5beb4b724ef79ebf8db213c5e4d11781c181c15fefde10ca5 independently matches disk and service-manager. Owner confirms preserved terminal/conversation identities and released temporary hold. Affected98/98; release-owner106/106. R20144 ready for ordinary-use check; semantic acceptance and savings remain unproved."
         }
       ]
     },
@@ -17168,91 +17285,6 @@
       ]
     },
     {
-      "id": "TF-150",
-      "title": "Progress command reports delivery without a message receipt",
-      "state": "verifying",
-      "severity": "high",
-      "surface": "logic",
-      "matrixRefs": [],
-      "symptom": "termfleet-say exits successfully even when nested tool calls are absent from displayed progress",
-      "rootCause": "CLI only prints a success line; feed reconstruction depends on a truncated top-level command summary",
-      "guard": "Nested, batched and long progress messages require exact pane-bound delivery read-back without duplicate final replies",
-      "evidence": [
-        {
-          "kind": "focused-test",
-          "at": "2026-10-29T09:38:57.714Z",
-          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
-        },
-        {
-          "kind": "source",
-          "at": "2026-10-29T09:42:35.789Z",
-          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
-        }
-      ],
-      "owner": "termfleet",
-      "nextAction": "Replace inferred delivery with an explicit pane-bound progress receipt and synthetic failure tests",
-      "history": [
-        {
-          "at": "2026-10-28T15:21:55.948Z",
-          "type": "created",
-          "note": "Read-only source and synthetic extraction diagnosis; real authenticated delivery unverified."
-        },
-        {
-          "at": "2026-10-28T15:24:40.504Z",
-          "type": "transition",
-          "from": "reported",
-          "to": "triaged",
-          "note": "Source and bounded summary extraction confirm success is not a delivery receipt; no authenticated live proof."
-        },
-        {
-          "at": "2026-10-28T15:24:41.115Z",
-          "type": "transition",
-          "from": "triaged",
-          "to": "reproducing",
-          "note": "docs/termfleet-audit-extraction.mjs reproduces missed nested summary and truncated progress text."
-        },
-        {
-          "at": "2026-10-28T15:25:08.524Z",
-          "type": "evidence",
-          "kind": "focused-test",
-          "note": "2026-10-28 audit: progress CLI only prints success; nested summary absent and long text truncated in docs/termfleet-audit-extraction.mjs. Authenticated production receipt unverified."
-        },
-        {
-          "at": "2026-10-29T09:38:55.177Z",
-          "type": "transition",
-          "from": "reproducing",
-          "to": "guarded",
-          "note": "Two baseline regressions failed before repair; exact durable receipt and tool-input-only guards now pass."
-        },
-        {
-          "at": "2026-10-29T09:38:56.016Z",
-          "type": "transition",
-          "from": "guarded",
-          "to": "fixing",
-          "note": "BUG-96: strict live conversation match, bounded fsync/read-back store, cached feed integration; no bot authority fallback."
-        },
-        {
-          "at": "2026-10-29T09:38:57.714Z",
-          "type": "evidence",
-          "kind": "focused-test",
-          "note": "2026-10-29: node --test termcontrol/test/progress-publication.test.mjs 8/8; mobile-control-regression/bots-together/queued-messages 28/28. Includes Codex nested long message, Claude feed cache, storage failure, conflicting/missing callers, reuse and single final. Independent caller_regression review found no blockers. Actual own CLI saved ce8adbb499777256b76bf04836df49ff; installed feed not loaded yet."
-        },
-        {
-          "at": "2026-10-29T09:38:59.239Z",
-          "type": "transition",
-          "from": "fixing",
-          "to": "verifying",
-          "note": "Source and 36 focused tests pass; coordinate bridge-only load preserving maintenance pause, then authenticated feed/render exact receipt read-back."
-        },
-        {
-          "at": "2026-10-29T09:42:35.789Z",
-          "type": "evidence",
-          "kind": "source",
-          "note": "5afb16d exact provider/session/pane progress receipt and feed store; authenticated old feed0 receipts, saved ce8adbb499777256b76bf04836df49ff. manual_action_required: activation owner reports auto-review rejected exact SIGUSR2/service restart before execution for missing direct approval and paused-work disruption risk; existing exact approval card pending, no bypass. Report docs/termfleet-end-to-end-audit-2026-10-28.md."
-        }
-      ]
-    },
-    {
       "id": "TF-157",
       "title": "Codex flattens declared goal and task before extraction",
       "state": "resolved",
@@ -17358,9 +17390,9 @@
       "guard": "termcontrol/test/idle-cleanup.test.mjs",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T10:36:53.746Z",
-          "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
+          "kind": "source",
+          "at": "2026-10-29T11:21:42.794Z",
+          "note": "Frozen private startup hookup ded89cb exact3files pty.rs/daemon.rs/helper_owner.rs atop parent bounded loader e585265; separate own TF158 notes append only. Dedicated trusted bounded daemon loader, normal constructors None, no public setter/root inference. No actual config registration/read, daemon restart/contact, launch/close or activation. Creator descriptor/run binding remains proposal only; ordinary frontend usePty auto-ensure can precede childRequestLoop ensure and must be gated before any owned launch. Authenticated owner-phone/cross-bot target ingress, input acceptance and completion authority unresolved; automatic false, settlement unsupported."
         },
         {
           "kind": "focused-test",
@@ -17369,7 +17401,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Freeze separate refusal foundation; keep all automatic close disabled. c09 reviews narrower explicit-parent completion lane versus single-daemon admission reservations described in TF-158 MASTER_PLAN. No admission writer changes authorized. Full queued-work and input acceptance fence, coordinated activation authority, disposable owned-helper closure and preserved history remain unverified. Continuation source chain a37c125/5f2dd00/64d4e15 is integrated with default-null observation; require complete fresh identity/active-turn/assignment and supported manual blocker authority before any host permission adapter. No enablement from source tests; retain existing exact activation rejection.",
+      "nextAction": "Keep automatic close disabled. Private owner-source startup source ded89cb and bounded loader e585265 are saved, with synthetic proof only; actual exact bridge-root registration/readback and activation are absent. Agree exact child descriptor and immutable fresh-run binding before launch edits, including blocking ordinary frontend auto-ensure for the owned lane. Parent retains authenticated owner-phone/cross-bot target ingress and JS queue writers. Upstream input acceptance, verified disposition/settlement, restart coverage, activation authority, disposable owned-helper closure and preserved history remain unverified. Continuation source chain a37c125/5f2dd00/64d4e15 is integrated with default-null observation; require complete fresh identity/active-turn/assignment and supported manual blocker authority before any host permission adapter. No enablement from source tests; retain existing exact activation rejection.",
       "history": [
         {
           "at": "2026-10-29T09:56:13.852Z",
@@ -17436,10 +17468,70 @@
           "note": "Disabled session-only daemon foundation: 14 admission Rust tests and 2 legacy daemon protocol controls pass. Cargo check and clippy succeed with preexisting warnings. Tests use pure state, synthetic writers and unattached PTY handles/socketpairs; no child process or installed daemon. Production conditional close remains unconditional admission_disabled, no enable path. Global owner queue and upstream input admission remain unproved."
         },
         {
+          "at": "2026-10-29T10:40:30.897Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh parent independent source readback f4433b3 exact2Rust files and CARGO_BUILD_JOBS=1 cargo test admission_ PASS14/14 /tmp/termfleet-admission-rust-parent.tap, no live daemon/process/provider action. Includes parse-before-lock guard and resume ownership rollback. Client f7bbdde6/6, parent refusal subset43/43 (worker64 combined distinct), registry4e587d2. Automatic close remains harddisabled; no current source tests prove owner-scope queue admission, upstream input/restart or installed lifecycle. Next owner-scope protocol slice assigned to same helper; parent retains JS writers."
+        },
+        {
+          "at": "2026-10-29T10:53:55.793Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Parent issuer source slice: NEW Bots.create generationId UUID, existing turnId passed as issuingTurnId only for certified generation; v2 existing caller receipt adds exact pair and filename digest reference, no token/path. Legacyv1 unchanged, no legacy generation retrofit or helper adoption. RED then14/14 caller tests and35/35 caller/question compatibility PASS /tmp/termfleet-caller-generation-compat.tap; independent review no blockers. No real bot/receipt files changed by tests. Owner registry verifier remains disabled source; idle owner-phone ingress, cross-bot recipient authority, disposition verification and full input/restart coverage still unresolved. No closure or activation."
+        },
+        {
+          "at": "2026-10-29T11:07:07.587Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Disabled captured-owner slice: 9/9 synthetic owner tests, 14/14 existing admission tests, 2/2 manual session protocol controls; clippy lib/no-deps succeeds with 33 existing warnings, diff and issue checks pass. Independent source review found no remaining blocker for disabled slice. Fixed-root synthetic verifier only, all production constructors unconfigured, no public setter, owned launch, settlement or automatic close. Exact authority-wide work IDs retain descriptor/reference history; validation slots bounded64, owner identities128, per-owner reservations1024 with no eviction. Missing private bridge-root provider, fresh creator launch binding, idle phone/cross-bot ingress, upstream UI acceptance and completion authority remain blockers. No real receipt/config/token reads, process action, runtime restart or activation."
+        },
+        {
+          "at": "2026-10-29T11:09:30.524Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Frozen disabled owner source465265ef2839f7def56c8e54b14d0e0ab5cc3b45 exact3 files helper_owner.rs/pty.rs/daemon.rs; docs2cc3a3a own append only. No runtime activation. Next design: optional validated private host UserConfig root provider proposed by c09; no hookup edits before exact interface agreement. Actual creator launch binding, idle owner-phone/cross-bot ingress, upstream input acceptance, verified completion/settlement and installed lifecycle remain unverified."
+        },
+        {
+          "at": "2026-10-29T11:14:16.553Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Parent independently reproduced frozen465265e synthetic owner9/9. Optional private host-root parser RED missing interface then GREEN4/4 user_config tests; no runtime config writes or activation. Independent parser review no blockers. Full lifecycle remains verifying: creator binding, target ingress, completion and input fences unresolved."
+        },
+        {
+          "at": "2026-10-29T11:20:20.833Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Bounded daemon owner-config loader replaces proposed generic startup load. Missing-entry RED then config5/5 including FIFO and oversize, cargo check and independent review PASS. Worker owns separate constructor freeze. No live settings mutation or restart; full lifecycle remains disabled and unproved."
+        },
+        {
+          "at": "2026-10-29T11:20:28.387Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private host-source startup candidate: RED missing private constructor, then10/10 owner synthetic tests including trusted configured/unconfigured conversion,14/14 admission tests,2/2 legacy manual protocol controls; parent user_config5/5 including FIFO/oversize independently rerun. Dedicated bounded nonblocking trusted daemon loader avoids generic load read_to_string startup hang. Cargo check/clippy succeed with preexisting warnings, independent final source review clear. No production config reads/registration, restart, daemon contact, PTY launch or closure. Ordinary constructors stay None; automatic close disabled and settlement evidence unsupported. Fresh creator binding, ordinary frontend auto-ensure gap, authenticated owner-phone/cross-bot target ingress, upstream input acceptance and completion remain unresolved."
+        },
+        {
+          "at": "2026-10-29T11:21:42.794Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Frozen private startup hookup ded89cb exact3files pty.rs/daemon.rs/helper_owner.rs atop parent bounded loader e585265; separate own TF158 notes append only. Dedicated trusted bounded daemon loader, normal constructors None, no public setter/root inference. No actual config registration/read, daemon restart/contact, launch/close or activation. Creator descriptor/run binding remains proposal only; ordinary frontend usePty auto-ensure can precede childRequestLoop ensure and must be gated before any owned launch. Authenticated owner-phone/cross-bot target ingress, input acceptance and completion authority unresolved; automatic false, settlement unsupported."
+        },
+        {
+          "at": "2026-10-29T11:22:58.888Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Parent independently verified ded89cb10/10 owner tests including synthetic configured/unconfigured startup. Config e5852655/5, cargo check and review pass. No actual registration or restart, automaticfalse and unsupported settlement unchanged. Creator auto-ensure ordering, target ingress, disposition and input fencing remain unresolved."
+        },
+        {
           "at": "2026-10-29T15:18:58.685347+00:00",
           "type": "evidence",
           "kind": "focused-test",
           "note": "### TF-158 bounded continuation source integration — 2026-10-29 (verifying)\n\nReviewed and applied code-only exact isolated chain a37c125 +5f2dd0057b249762be2eca6042d1adeadeac2e07 +64d4e15042f08dc16dd56bfacdf33012712aae5f after git apply --check; no isolated docs replaced shared work. Existing Bots helperEvents retain exact completion/assignment disposition separately from delivered receipt, one durable parent-review budget, typed internal-only no-change outcome and reload guards. Canonical waiting without observed question and malformed additional same-pane disposition both refuse continuation; parent independent review found these gaps and worker added RED→GREEN regressions before integration. Parent49/49 focused /tmp/termfleet-continuation-canonical-focused.tap and72/72 adjacent /tmp/termfleet-continuation-canonical-compat.tap pass, including interactive answer/dismiss, publication, shared side-context and release observer compatibility. Syntax/diff checks and final independent review pass. Module included in startup source digest. No host authority adapter is wired: continuationObservation defaults null and automatic permission stays false. Generic partial/manual authority text is unsupported, old enrollment is not current authority, and no token/boolean/ref alone authorizes a retry. This is source-only; no model trial, real queue/session mutation, provider call, terminal close, live bridge/daemon activation or installed continuation success. Existing exact activation rejection and automatic-close input/ownership/completion fences remain unresolved."
+        },
+        {
+          "at": "2026-10-29T15:40:00.460Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Independent follow-up: blocker-authorities map plus synthetic production-evaluator boundary confirms prose-only partial cannot establish a manual gate. New diagnostic-only projection six tests RED missing interface then GREEN;55 combined continuation tests PASS. Enum-only output excludes private notes/transcripts, stale decisions are unknown; no authority, retry, persistence, notification or runtime claim. Integration and installed proof remain open."
         },
         {
           "at": "2026-10-29T15:48:45.244471+00:00",

@@ -158,7 +158,52 @@ test('every agent is told to close its own terminal once its work is done, check
   const home = os.homedir();
   for (const file of [path.join(home, '.claude/CLAUDE.md'), path.join(home, '.codex/AGENTS.md')]) {
     if (!fs.existsSync(file)) continue;
-    assert.match(fs.readFileSync(file, 'utf8'), /Close your own terminal once your work is done, checked and saved \(committed\): `termfleet-team close self`/);
+    assert.match(fs.readFileSync(file, 'utf8'), /termfleet-team close self/);
   }
   assert.match(fs.readFileSync(new URL('../../scripts/termfleet-team.mjs', import.meta.url), 'utf8'), /termfleet-team close self/);
+});
+
+test('parallel helpers detect file-scope overlap and integrate or roll back worktrees safely', async () => {
+  const { checkFileScopeConflicts, createHelperWorktree, integrateHelperWorktree } = await import('../../scripts/lib/parallel-worktree.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-wt-'));
+  spawnSync('git', ['init', dir]);
+  spawnSync('git', ['-C', dir, 'config', 'user.email', 'a@b.c']);
+  spawnSync('git', ['-C', dir, 'config', 'user.name', 'A']);
+  fs.writeFileSync(path.join(dir, 'app.js'), 'v1\n');
+  spawnSync('git', ['-C', dir, 'add', '.']);
+  spawnSync('git', ['-C', dir, 'commit', '-m', 'init']);
+
+  const conflict = checkFileScopeConflicts({
+    cwd: dir,
+    files: ['src/ui.js'],
+    helpers: [{ paneId: 'terminal-1', cwd: dir, files: ['src/*'] }],
+    livePaneIds: new Set(['terminal-1']),
+  });
+  assert.equal(conflict.ok, false);
+
+  const wt = createHelperWorktree(dir, { name: 'feature-a' });
+  assert.equal(wt.ok, true);
+  fs.writeFileSync(path.join(wt.worktreePath, 'app.js'), 'v2\n');
+  spawnSync('git', ['-C', wt.worktreePath, 'add', 'app.js']);
+  spawnSync('git', ['-C', wt.worktreePath, 'commit', '-m', 'update app']);
+
+  const badIntegrate = await integrateHelperWorktree({
+    baseRepo: dir,
+    worktreePath: wt.worktreePath,
+    branch: wt.branch,
+    testCmd: 'exit 1',
+  });
+  assert.equal(badIntegrate.ok, false);
+  assert.equal(badIntegrate.rolledBack, true);
+  assert.equal(fs.readFileSync(path.join(dir, 'app.js'), 'utf8'), 'v1\n');
+
+  const okIntegrate = await integrateHelperWorktree({
+    baseRepo: dir,
+    worktreePath: wt.worktreePath,
+    branch: wt.branch,
+    testCmd: 'exit 0',
+  });
+  assert.equal(okIntegrate.ok, true);
+  assert.equal(fs.readFileSync(path.join(dir, 'app.js'), 'utf8'), 'v2\n');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

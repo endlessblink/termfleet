@@ -272,3 +272,28 @@ export function cardlessSessions({ liveById, ownedIds, agents = new Map(), now =
   }
   return out;
 }
+
+/**
+ * Prune stale sidecar screenshot (.png) and event (.events.jsonl) files for closed terminals
+ * older than `maxAgeMs` (default 7 days) so ~/.local/share/terminal-workspace/agent-status/ stays fast.
+ */
+export function pruneStaleSidecars({ dir, openIds = new Set(), maxAgeMs = 7 * 24 * 60 * 60_000, now = Date.now() } = {}) {
+  if (!dir) return { removed: 0 };
+  let entries = [];
+  try { entries = fs.readdirSync(dir); } catch { return { removed: 0 }; }
+  let removed = 0;
+  for (const name of entries) {
+    if (!name.startsWith('terminal-') || (!name.endsWith('.png') && !name.endsWith('.events.jsonl'))) continue;
+    const paneId = name.replace(/\.(?:png|events\.jsonl)$/, '');
+    if (openIds.has(paneId)) continue;
+    const full = path.join(dir, name);
+    try {
+      const stat = fs.statSync(full);
+      if (now - stat.mtimeMs > maxAgeMs) {
+        fs.unlinkSync(full);
+        removed++;
+      }
+    } catch { /* ignore concurrent unlink */ }
+  }
+  return { removed };
+}

@@ -899,8 +899,7 @@ async function main() {
   });
 
   child.kill('SIGKILL');
-  for (const f of fs.readdirSync(configDir)) fs.unlinkSync(path.join(configDir, f));
-  fs.rmdirSync(configDir);
+  fs.rmSync(configDir, { recursive: true, force: true });
 
   console.log(`\n${pass} passed, ${fail} failed`);
   if (fail) {

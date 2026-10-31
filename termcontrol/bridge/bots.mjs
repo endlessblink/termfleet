@@ -159,8 +159,8 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     bot.rules ? `Standing rules from Noam (keep them above any single request):\n${bot.rules}` : '',
     '',
     'How you work:',
-    '- Do light work yourself: read files, search, check status, answer questions.',
-    '- Real changes, builds, tests and long jobs go to terminal agents, which you direct with the termfleet-team command:',
+    '- Do light work and quick fixes yourself: read files, search, check status, answer questions, or edit a single file directly when no terminal agent is working on that file.',
+    '- Larger changes, builds, tests, parallel work and long jobs go to terminal agents, which you direct with the termfleet-team command:',
     '  `termfleet-team list` (who is working on what), `termfleet-team read <who>` (their latest messages),',
     '  `termfleet-team send <who> "<task>"` (hand work over), `termfleet-team ask <who> "<question>"` (waits at most 20 seconds for the answer; if it is not ready you are woken when it finishes, so then just tell Noam it is in progress and stop: never wait or poll in a loop),',
     '  `termfleet-team start --cwd <folder> --task "<task>"` (open a new terminal agent for a job; it starts in Codex. Add `--provider claude` only when the job needs complex reasoning or handling a conversation),',
@@ -174,7 +174,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Always close a terminal you started once its work is done: right after you checked its result and told Noam, run `termfleet-team close <who>`, unless you are sending it more work now. Never leave a finished terminal open "just in case"; Noam does not want finished terminals piling up. The command refuses while one is working, waiting for Noam, or has unsaved work: then leave it open, say why, and close it once that is resolved. A terminal agent may also close itself when its work is done (`termfleet-team close self`); that is fine.',
     '- Keep Noam\'s requests in his exact words. For a new or unclear request, read it back as a short numbered list first.',
     '- Every reply reporting a fix, version, release or ready item must include a plain line: Try: <exact action Noam should take> <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
-    '- Never say "done" without proof (what ran and what it showed). If you did less than asked, say so in your first sentence.',
+    '- Never say "done" without proof (what ran and what it showed).',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
     '- Keep going: when Noam asked for something, or the next step is safe and can be undone (reading, planning, drafting, building, testing, saving, handing work to a terminal), do it now in this same turn. Never stop to ask for his go ("say go when you want me to", "want me to start?") for that: he does not want the flow to stop. End with "Waiting for Noam: <what>" only for spending money, posting publicly, messaging people, deleting, a step only he can do (signing in, a code, trying it), or a real choice between two truly different outcomes (ask that as a question card). The Go ahead buttons under your messages are for those real approvals only.',
     '- Write to Noam in his language (Hebrew when he writes Hebrew, English when he writes English), in short, plain, everyday sentences: no code, file paths or jargon unless he asks.',
@@ -305,7 +305,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     // terminal agents (the helper-request folder, the terminal service's socket, its
     // own bot folder), and never stop to ask: nobody is at a bot's keyboard.
     const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`;
-    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME()];
+    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME(), requirementsLedgerDir(), path.join(os.homedir(), '.cache', 'termfleet'), ...(bot.cwd ? [bot.cwd] : [])];
     const config = ['-c', 'sandbox_mode="workspace-write"', '-c', `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`, '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
       '-c', 'shell_environment_policy.inherit="all"', '-c', 'shell_environment_policy.ignore_default_excludes=true',
       '-c', `shell_environment_policy.include_only=${JSON.stringify(CODEX_BOT_SHELL_ENV)}`,
@@ -329,6 +329,8 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
   const args = ['-p', ...(stdin ? ['--input-format', 'stream-json'] : [text]), '--output-format', 'stream-json', '--verbose',
     '--append-system-prompt', brainBrief(bot, extras),
     '--add-dir', uploadDir(),   // pictures Noam attaches
+    '--add-dir', requirementsLedgerDir(),
+    ...(bot.cwd ? ['--add-dir', bot.cwd] : []),
     '--permission-mode', 'dontAsk',
     ...(bot.model ? ['--model', bot.model] : []),
     '--mcp-config', JSON.stringify({ mcpServers: { browser: browserMcp(bot) } }),
@@ -490,7 +492,11 @@ export function brainReplyText(provider, { completed, finalText = '', lastText =
 /** Runs one brain turn as a child process and reports events as they come. */
 export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsage, bins, extras, env = process.env, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000, logPath = null } = {}) {
   try { assertProviderLaunch(bot.provider === 'codex' ? 'codex' : 'claude', { surface: 'bot-brain' }); }
-  catch (error) { return Promise.resolve({ error: String(error.message || error) }); }
+  catch (error) {
+    // A refused plan counts like an exhausted one, so the bot moves to its backup instead of failing.
+    if (error?.code === 'CLAUDE_LAUNCH_DENIED') return Promise.resolve({ limit: { text: 'Claude launch guard refused', resetsAt: null }, error: String(error.message || error) });
+    return Promise.resolve({ error: String(error.message || error) });
+  }
   const command = brainCommand(bot, text, { bins, extras });
   // Brains (and every test suite they run) yield CPU and disk to Noam's own apps: their own
   // gentle scope beside the bridge, idle disk class (Agent-Manager 2026-10-22, PC unusable).
@@ -1190,7 +1196,13 @@ export class Bots {
     const bot = this.read(id);
     if (!bot || bot.providerSwitch || !bot.active || bot.active === bot.provider) return;
     if (!this.available(bot.provider)) return;
-    this.switchTo(id, bot.provider, `Back on ${providerName(bot.provider)}: its limit has reset. ${bot.name} carried the conversation over.`);
+    try { this.switchTo(id, bot.provider, `Back on ${providerName(bot.provider)}: its limit has reset. ${bot.name} carried the conversation over.`); }
+    catch (error) {
+      // The launch guard still refuses the main plan (Claude blocked): stay on the working
+      // backup and look again later, never pause the bot over it.
+      if (error?.code !== 'CLAUDE_LAUNCH_DENIED') throw error;
+      this.markLimited(bot.provider, { text: 'launch guard refused', resetsAt: null });
+    }
   }
 
   /**
@@ -1264,7 +1276,12 @@ export class Bots {
   helperContinuationContext(id, event) {
     const chat = this.messages(id);
     let items = null;
-    try { items = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter(item => item.source === `bot:${id}`); } catch { /* unknown stays open */ }
+    try {
+      const all = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter(item => item.source === `bot:${id}`);
+      items = all.length > 1000
+        ? all.filter(item => (Array.isArray(item.assigned) && item.assigned.length > 0) || !['done', 'context', 'dropped'].includes(item.status)).slice(-1000)
+        : all;
+    } catch { /* unknown stays open */ }
     // An old enrollment is historical, not a current pane/session observation.
     // Only the owning host can supply the fresh exact identity and pause state.
     let observed = null;
@@ -1292,6 +1309,17 @@ export class Bots {
     return context.automaticAllowed === true && evaluateContinuation(event.continuation, context).state === 'owed';
   }
 
+  queueHelperReview(bot, eventId, event) {
+    // Callers have revalidated current authority. Reserve the existing single
+    // review budget in the same durable write as its exact queue entry.
+    event.continuation.attempts = 1;
+    event.continuation.phase = 'review';
+    event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
+    event.state = 'pending';
+    bot.queued = [...(bot.queued || []), event.queueText];
+    return event.queueText;
+  }
+
   finishHelperTurn(id, eventIds, decisions) {
     const bot = this.read(id), enqueue = [];
     const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
@@ -1307,14 +1335,8 @@ export class Bots {
       if (decision.state !== 'owed') continue;
       if (event.continuation.attempts >= 1) { event.continuation.exhausted = true; continue; }
       if (!this.continuationPermitted(id, event)) continue;
-      // Persist the single review budget and exact queue entry BEFORE execution.
       // This asks the parent to decide/act; it never replays helper input.
-      event.continuation.attempts = 1;
-      event.continuation.phase = 'review';
-      event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
-      event.state = 'pending';
-      bot.queued = [...(bot.queued || []), event.queueText];
-      enqueue.push(event.queueText);
+      enqueue.push(this.queueHelperReview(bot, eventId, event));
     }
     delete bot.inflight;
     this.writeHelperState(bot);
@@ -1330,6 +1352,30 @@ export class Bots {
     for (const decision of decisions) Object.assign(bot.helperEvents[decision.eventId].continuation, decision, { observedAt: this.now() });
     if (decisions.length) this.writeHelperState(bot);
     // Observation only: no retry budget reset, queue insertion or helper action.
+  }
+
+  /** A later supported authority observation may admit the one unspent review.
+   * Unlike refresh, this is an explicit execution transition; it never retries
+   * an uncertain turn, resets a budget or infers authority from question closure.
+   */
+  reconcileHelperContinuations(id) {
+    const bot = this.read(id);
+    if (!bot || this.closing || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return { queued: 0 };
+    let queued = 0;
+    for (const [eventId, event] of Object.entries(bot.helperEvents || {})) {
+      if (event.state !== 'delivered' || event.continuation?.attempts !== 0
+        || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) continue;
+      const decision = this.helperContinuationDecisions(id, [eventId])[0];
+      if (decision?.state !== 'owed' || !this.continuationPermitted(id, event)) continue;
+      Object.assign(event.continuation, decision, { observedAt: this.now() });
+      this.queueHelperReview(bot, eventId, event);
+      queued++;
+    }
+    if (queued) {
+      this.writeHelperState(bot); // budget and outbox survive a process-local enqueue gap
+      this.reconcileHelperEvents(id);
+    }
+    return { queued };
   }
 
   writeHelperState(bot) {
@@ -1392,9 +1438,11 @@ export class Bots {
     try { takeSteer(this.folder(id)); } catch { /* nothing waiting */ }
     this.echoes.delete(id);
     const bot = this.read(id);
-    if (Object.values(bot?.helperEvents || {}).some((e) => e.state === 'pending')) {
+    const cancellable = e => e.state === 'pending' || (e.state === 'delivered' && e.continuation?.attempts === 0
+      && !['resolved', 'superseded', 'reassigned'].includes(e.continuation.state));
+    if (Object.values(bot?.helperEvents || {}).some(cancellable)) {
       // Stopping is explicit cancellation, not an implicit restart resurrection.
-      for (const e of Object.values(bot.helperEvents)) if (e.state === 'pending') e.state = 'cancelled';
+      for (const e of Object.values(bot.helperEvents)) if (cancellable(e)) e.state = 'cancelled';
       bot.queued = (bot.queued || []).filter((text) => !Object.values(bot.helperEvents).some((e) => e.queueText === text));
       this.writeHelperState(bot);
     }
@@ -1547,7 +1595,7 @@ export class Bots {
     // copy so the bot can pass his exact words on and the receiver can check them.
     if (owner) { try { recordOwnerWords({ id: msg.id, at: msg.at, botId: id, bot: bot.name, text: said0 }, this.ownerWordsBase ? { base: this.ownerWordsBase } : {}); } catch { /* the message itself is saved */ } }
     // TF-102: his message, split into items (R-n) the bot cannot end its turn without taking.
-    const items = owner ? this.captureRequirements(id, bot, msg, said0) : [];
+    const items = (owner && Boolean(clean(text, LIMITS.message))) ? this.captureRequirements(id, bot, msg, said0) : [];
     const said = skillPrompt(said0) || said0;   // "/grill-me" etc. carry the skill's steps
     const quoted = replied?.media ? `[Noam is replying to ${replied.role === 'bot' ? 'your' : 'his own'} ${replied.media.kind === 'video' ? 'video' : 'picture'} "${replied.media.name}" (${replied.media.href}) from message ${replied.id} in this chat. His words below are about that ${replied.media.kind === 'video' ? 'video' : 'picture'}; the quote is context only, not a new request or approval.${replied.text ? `\nThat message said: "${replied.text}"` : ''}]\n`
       : replied ? `[Noam is replying to ${replied.role === 'bot' ? 'your' : 'his own'} earlier message in this chat (message ${replied.id}), quoted as context only, not as a new request or approval:\n"${replied.text}"]\n` : '';

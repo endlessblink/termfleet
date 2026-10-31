@@ -130,6 +130,21 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
   };
   return {
     get paused() { return Boolean(reason()); }, status, beginDrain,
+    get draining() { return draining; },
+    // Host-selected additive evidence reads only. No durable execution intent,
+    // replay, or inherited admission for a nested delivery. Drain still awaits it.
+    observe(action, { label = 'passive observation' } = {}) {
+      if (draining) return refused();
+      const id = randomUUID();
+      active.set(id, { id, label, reference: null });
+      const finish = () => active.delete(id);
+      try {
+        const value = context.run(undefined, action);
+        if (value && typeof value.then === 'function') return Promise.resolve(value).finally(finish);
+        finish();
+        return value;
+      } catch (error) { finish(); throw error; }
+    },
     run: execute,
     delivery(reference, action, {receipt = value => value?.received === true && typeof value.receipt === 'string' ? value.receipt : null} = {}) {
       if (!reference || typeof reference.source_id !== 'string' || !reference.source_id || typeof reference.pane_id !== 'string') return refused();
