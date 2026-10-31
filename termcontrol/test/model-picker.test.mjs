@@ -33,6 +33,14 @@ test('model pill opens the Select model sheet, an effort tap changes the bot and
     const sheet = await page.locator('.mp-sheet').innerText();
     assert.match(sheet, /Select model/); assert.match(sheet, /Sonnet/); assert.match(sheet, /Effort/);
     assert.doesNotMatch(sheet, /Haiku/, 'only relevant models');
+    // Back closes the sheet and leaves us in the same chat (phone Back button)
+    const hashBefore = await page.evaluate(() => location.hash);
+    await page.goBack();
+    await page.waitForSelector('.mp-wrap', { state: 'detached', timeout: 5000 });
+    assert.equal(await page.evaluate(() => location.hash), hashBefore, 'still in the same chat');
+    assert.equal(await page.locator('.bot-model-pill').count(), 1, 'the chat composer is still there');
+    await page.locator('.bot-model-pill').click();
+    await page.waitForSelector('.mp-sheet');
     await page.locator('.mp-eff[data-e="high"]').click();
     await page.waitForSelector('.mp-wrap', { state: 'detached' });
     const effort = await page.evaluate(async (id) => (await (await fetch('/api/bots')).json()).bots.find(b => b.id === id).effort, bot.id);
