@@ -2,7 +2,30 @@
 
 Method: every known problem is a row; each row must point to a decision (D#) that removes its cause, or be marked a GAP. Nothing is built while a row is a GAP, unless Noam marks it out of scope. Sources: Noam's own complaints 22–30 Oct (docs/review-2026-10-30-why-it-keeps-breaking.md: 12 themes, archived chats, his 28 Oct audit, 1,156 bot hand-offs) and today's real-chat findings. Still to add: the ~160 rows of the issue registry (docs/issue-registry.json), one by one.
 
-Result (31 Oct 11:15): 14 covered, 5 partly, 17 GAPS. The plan is NOT complete.
+Result (31 Oct 11:15): 14 covered, 5 partly, 17 GAPS.
+Update (31 Oct, after the second grill): every partial row and every gap now has a decision (D15–D33, mapping below). Still open: the ~160 issue-registry rows must be mapped the same way before building.
+
+| Former gap / partial | Decision |
+|---|---|
+| Done without proof | D15 |
+| Misreads asks, ignores rules | D16 |
+| Jargon in replies | D17 |
+| Approved work overwritten | D18 |
+| No time estimates | D19 |
+| Pictures/files not arriving | D20 |
+| Provider switch drops context | D21 |
+| Folder-trust/hook prompts; routine permission stalls | D22 |
+| Idle terminals, freezes, memory | D23 |
+| Expensive models / past allowance | D24 |
+| Broken hook kills turns; busy shown as crashed | D25 |
+| PC-only links on the phone | D26 |
+| Old build published; version sprawl | D27 |
+| Made-up options | D28 |
+| Research ignored | D29 |
+| Stale/repeated questions | D30 |
+| Slow or no reply | D31 |
+| Other phone screens | D32 |
+| Misfiring guards | D33 |
 
 ## Covered
 | Problem | Decision |

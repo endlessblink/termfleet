@@ -77,3 +77,60 @@ Approvals and "Noam's own words" stay verified as today; agent text never become
 
 ## Next
 Write the record-format spec (D10) for Noam's approval; then start the terminal check (D9) and the parallel pieces.
+
+## D15 — "Done" needs a checked proof item (gap: done without proof)
+A "finished" item must link a proof item: a test run after the change, a screenshot, or a link. The system checks the proof exists, is newer than the change, and (for links) opens live. Without it the item shows "claimed, not proven" and nothing closes. No extra reviewer agent by default.
+
+## D16 — Every task carries Noam's exact words and standing rules (gap: misreads asks, ignores rules)
+Each task or hand-off links Noam's exact words from the record and the standing rules for that bot/project, attached automatically by the writer. A bot's summary may be added but never replaces them.
+
+## D17 — Replies pass an automatic plain-language check (gap: jargon, walls of text)
+Before a bot reply is shown, a rule check (no file paths, code, internal ids, over-length) runs without AI cost. A failing reply gets one rewrite; the original stays under Details.
+
+## D18 — Approved = locked (gap: approved work overwritten)
+Noam's approval saves that exact version in the record. A later change to it is blocked until he OKs it, and the agent is told which approval blocks it.
+
+## D19 — Every task shows an estimate and one slip alert (gap: no time estimates)
+A task starts with an estimate shown next to its live progress. If it runs past the estimate, Noam gets one plain notice with the new estimate and the reason.
+
+## D20 — Attachments have their own id and receipt (gap: pictures/files not arriving)
+Each picture or file is stored once where every agent can reach it, gets its own id in the record, and the receiving agent confirms it per file. Noam sees a preview and a separate tick per attachment. No file paths pasted into text.
+
+## D21 — A provider switch rebuilds context from the record (gap: switch drops context)
+The new provider reads the same record (Noam's words, rules, recent items, open tasks); no history is copied between providers. Anything that cannot move is named exactly; nothing is claimed "carried over" without proof.
+
+## D22 — A policy list answers startup and routine permission prompts (gaps: folder-trust/hook prompts, routine permission stalls)
+A list Noam approves (same mechanism as D8) says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.
+
+## D23 — One terminal supervisor (gap: idle terminals, PC freezes, memory)
+One part owns every helper terminal: it closes a bot-started helper once its result is recorded, closes Noam's own terminals only with his tap, caps the number of live helpers, and refuses new ones while the PC is under memory pressure (shown to Noam as the reason).
+
+## D24 — A launch policy list chooses models (gap: expensive models, launches past the allowance)
+A list Noam approves says which model each kind of task uses and the allowance limits. Every launch is checked against it and against fresh usage (D11).
+
+## D25 — Hooks never block; the system watches their health (gap: broken hook kills turns; busy shown as crashed)
+A hook only drops its report into the local outbox (D6) and exits at once, so it can never stop or slow an agent's turn. An agent that stops reporting is shown as "reporting broken" — never guessed busy or crashed — and the fault is fixed at the hook.
+
+## D26 — Links are checked from where Noam will open them (gap: PC-only links sent to the phone)
+Every link is checked to open from the phone side before it is sent. A PC-only link is converted to one he can open, or marked "opens on the PC only".
+
+## D27 — One code line and only the newest approved build is published (gaps: old build published, version sprawl)
+One code line per project (main = release = live). Only the newest build Noam approved can be published; what is live is read back and shown with its version.
+
+## D28 — Choice options are checked against reality (gap: made-up options)
+Each option on a choice card points to a real thing (file, character, version, link) that is checked to exist. Anything else is labelled "new idea".
+
+## D29 — Research lives in the record (gap: paid research ignored)
+Research results are saved as items attached to the project and attached automatically to every task on that topic, like standing rules (D16).
+
+## D30 — Question cards close only when settled (partial: stale/repeated questions)
+A card closes when Noam answers or dismisses it, or when the asking agent records it no longer needs it, with the reason. Never by timer, never by guessing from screen text.
+
+## D31 — Reaction speed: received at once, turn starts within 30 seconds (partial: slow or no reply)
+The received tick shows immediately. The bot's turn starts within 30 seconds, or Noam sees why it is waiting (D7). Slow starts are counted on the scorecard.
+
+## D32 — Every phone screen is a view of the record (partial: other phone screens)
+Terminals list, requests, health and chats all read the one record, so no two screens can disagree. The look stays the same.
+
+## D33 — Every guard follows the list-and-record rule (partial: misfiring guards)
+Each guard (delivery warnings, watchdogs, reminders) is a row in a list like D8, reports once into the record, and clears itself when its cause is gone. No day-old or repeated warnings.
