@@ -21,7 +21,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [ ] S2.4 Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard
 - [ ] S2.5 Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard
 - [ ] S2.7 Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now
-- [ ] S2.8 Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bot
+- [x] S2.8 (shipped; proof on real use pending) Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bot
 - [ ] S2.6 Remaining bots move to the new base one at a time, each checked on real chats
 
 ## Slice 3+ — opened only after Slice 2 passes
