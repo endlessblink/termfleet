@@ -18,6 +18,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [ ] S2.1 Live progress on every helper card (D88, D43, R16): the task shows in plain words (no file path); "Working" only with a fresh event; no first event in 2 minutes shows "not started yet" + reason + Stop; verified on a real helper card
 - [ ] S2.2 True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open
 - [ ] S2.3 Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button
+- [ ] S2.12 CLAUDE END TO END (D95): the chain (1)-(8) in decisions.md closed and proven: every bot on its chosen provider and back on Claude by itself, scorecard shows zero provider-switch errors, zero switching cards, zero silent bots for a full day on his real chats
 - [ ] S2.3b Find why Claude's confirmation of the carried-over context never matches (log its raw answer), fix it, then let bots return to Claude by themselves; verified on health-coach_dev
 - [ ] S2.4 (rule list shipped; zero reminder turns still to prove on the scorecard) Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard
 - [ ] S2.5 Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard
