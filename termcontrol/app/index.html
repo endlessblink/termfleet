@@ -1438,6 +1438,7 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .usage-chev{width:12px;height:12px;flex:none;margin-inline-start:auto;transition:transform .2s cubic-bezier(.16,1,.3,1)}
 .usage-line[open] .usage-chev{transform:rotate(180deg)}
 .usage-line .usagebar{margin:4px 0 0}
+.send.stopping{background:var(--accent);color:var(--bg)}.send.stopping svg path{fill:currentColor}
 .usage-line .claude-approval-btn{margin-inline-start:8px;padding:2px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font:500 12px var(--ui);cursor:pointer}.usage-line .claude-approval-btn:hover{border-color:var(--accent)}
 .fleet-tabs{margin:0 0 8px;padding:3px;border-radius:12px}
 .fleet-tabs button{min-height:38px;font-size:14px;gap:6px;border-radius:9px}
@@ -1761,7 +1762,7 @@ const refreshFleet=()=>{if(document.visibilityState!=='hidden')liveRefresh();};
 window.addEventListener('online',refreshFleet);window.addEventListener('pageshow',refreshFleet);document.addEventListener('visibilitychange',refreshFleet);
 const recordVisit=id=>fetch('/api/visit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane:id}),signal:AbortSignal.timeout(6000)}).then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error);visitNotice=null;return result;}).catch(()=>{visitNotice=id;const status=document.getElementById('chat-status');if(status && location.hash==='#'+id)status.textContent=ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.');});
 const projectLabel=name=>name==='freelance-desk'?'Freelance Desk':String(name || 'Agent');
-const icons={person:'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 21c1.4-3.8 4.3-5.8 7.5-5.8s6.1 2 7.5 5.8',back:'M15 5l-7 7 7 7',copy:'M9 7h10v14H9z M5 17V3h10',mic:'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z M5 11a7 7 0 0014 0 M12 18v3',attach:'M8 12l6-6a4 4 0 015 5l-9 9a6 6 0 01-8-8l10-10',paste:'M9 4h6v3H9z M7 5.5H5.5v15h13v-15H17 M9 12h6 M9 16h4',terminal:'M5 7l5 5-5 5 M13 17h6',send:'M12 19V5 M5 12l7-7 7 7',sun:'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6L7 7 M17 17l1.4 1.4 M5.6 18.4L7 17 M17 7l1.4-1.4 M16 12a4 4 0 11-8 0 4 4 0 018 0',search:'M10 18a8 8 0 110-16 8 8 0 010 16z M16 16l6 6',clock:'M12 21a9 9 0 110-18 9 9 0 010 18z M12 7v5l3 2',speaker:'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',fix:'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'};
+const icons={stop:'M7 7h10v10H7z',person:'M12 12a4 4 0 100-8 4 4 0 000 8z M4.5 21c1.4-3.8 4.3-5.8 7.5-5.8s6.1 2 7.5 5.8',back:'M15 5l-7 7 7 7',copy:'M9 7h10v14H9z M5 17V3h10',mic:'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3z M5 11a7 7 0 0014 0 M12 18v3',attach:'M8 12l6-6a4 4 0 015 5l-9 9a6 6 0 01-8-8l10-10',paste:'M9 4h6v3H9z M7 5.5H5.5v15h13v-15H17 M9 12h6 M9 16h4',terminal:'M5 7l5 5-5 5 M13 17h6',send:'M12 19V5 M5 12l7-7 7 7',sun:'M12 3v2 M12 19v2 M3 12h2 M19 12h2 M5.6 5.6L7 7 M17 17l1.4 1.4 M5.6 18.4L7 17 M17 7l1.4-1.4 M16 12a4 4 0 11-8 0 4 4 0 018 0',search:'M10 18a8 8 0 110-16 8 8 0 010 16z M16 16l6 6',clock:'M12 21a9 9 0 110-18 9 9 0 010 18z M12 7v5l3 2',speaker:'M4 9h4l5-4v14l-5-4H4z M16 9a4 4 0 010 6 M19 6a8 8 0 010 12',fix:'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'};
 const icon=name=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name] || icons.terminal}"/></svg>`;
 let viewTabs=document.createElement('div');
 const side=document.getElementById('fleet-side'),sideContent=side.querySelector('.side-content');
@@ -3896,7 +3897,11 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   const stopBtn=bar.querySelector('.bot-stop');
   if(stopBtn)stopBtn.onclick=async()=>{stopBtn.disabled=true;try{await fetch('/api/bot/stop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}finally{stopBtn.disabled=false;}};
   try{field.value=sessionStorage.getItem(draftKey) || '';}catch{}
-  const grow=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight,160)+'px';send.disabled=(!field.value.trim() && !(bar.querySelector('.bot-pics .bot-pic'))) || bar.dataset.sending==='true';try{sessionStorage.setItem(draftKey,field.value);}catch{}};
+  // Noam 2026-10-31: while the bot works and nothing is typed, the send arrow becomes the square Stop button that halts the generation.
+  const stopNow=async()=>{send.disabled=true;try{await fetch('/api/bot/stop',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id}),signal:AbortSignal.timeout(10000)});}catch{}finally{applyStopMode();}};
+  const applyStopMode=()=>{const stop=bar.dataset.working==='true' && !field.value.trim() && !bar.querySelector('.bot-pics .bot-pic');if((bar.dataset.stopMode==='true')===stop)return;bar.dataset.stopMode=String(stop);send.classList.toggle('stopping',stop);send.setAttribute('aria-label',stop?ui('Stop','עצירה'):ui('Send','שליחה'));send.innerHTML=icon(stop?'stop':'send');if(stop)send.disabled=false;};
+  bar._applyStopMode=applyStopMode;
+  const grow=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight,160)+'px';send.disabled=(!field.value.trim() && !(bar.querySelector('.bot-pics .bot-pic'))) || bar.dataset.sending==='true';applyStopMode();if(bar.dataset.stopMode==='true')send.disabled=false;try{sessionStorage.setItem(draftKey,field.value);}catch{}};
   // Complete the slash token at the cursor, keeping the rest of the draft.
   const picker=bar.querySelector('.skill-picker');let skillList=null,skillLoad=null,providerPicking=false,pickerVersion=0,activeSkill=0;
   picker.id='bot-skill-picker';picker.setAttribute('aria-label',ui('Commands and skills','פקודות וסקילים'));
@@ -4052,7 +4057,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const entry={text,images,files,state:'sending',...(replyTarget?{replyTo:replyTarget}:{})};pendingSends.push(entry);bar.setReply(null);
     await deliver(entry);
   };
-  send.onclick=post;
+  send.onclick=()=>bar.dataset.stopMode==='true'?stopNow():post();
   field.onkeydown=event=>{if(event.isComposing)return;if(tags.key(event))return;if(event.key==='Escape' && !picker.hidden){event.preventDefault();hidePicker();return;}if(!picker.hidden && ['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();selectSkill(activeSkill+(event.key==='ArrowDown'?1:-1));return;}if(!event.shiftKey && ['Enter','Tab'].includes(event.key) && !picker.hidden){const selected=picker.querySelectorAll('button:not(:disabled)')[activeSkill];if(selected){event.preventDefault();selected.click();return;}}if(event.key==='Enter' && !event.shiftKey && !matchMedia('(pointer:coarse)').matches){event.preventDefault();post();}};
   let renderRevision=0,renderPending=null,renderAgain=false;
   // Polls may take longer than their interval. Finish one read before starting
@@ -4078,6 +4083,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     title.querySelector('.bot-names bdi').textContent=bot.name;
     title.querySelector('.bot-avatar.head').classList.toggle('working',bot.state==='working');
     {const sb=bar.querySelector('.bot-stop');if(sb)sb.hidden=bot.state!=='working';}
+    bar.dataset.working=String(bot.state==='working');bar._applyStopMode?.();
     const brainName=p=>p==='codex'?'Codex':'Claude';
     const plan=bot.active && bot.active!==bot.provider
       ?ui(`on ${brainName(bot.active)} (backup)${bot.mainResetsAt?` until ${brainName(bot.provider)} resets ${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`,`על ${brainName(bot.active)} (גיבוי)${bot.mainResetsAt?` עד ש-${brainName(bot.provider)} מתאפס ב-${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`)
