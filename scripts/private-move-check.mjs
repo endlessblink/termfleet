@@ -70,7 +70,9 @@ event('received');event('result',{decision:{reply:'Fake answer from the private 
   const step = (name, cond, detail) => { if (!cond) throw new Error(`FAILED: ${name} ${detail ? JSON.stringify(detail).slice(0, 600) : ''}`); log(`ok   ${name}`); };
 
   step('the coach is in the list before the move', (await call('GET', '/api/bots')).json.bots.some((b) => b.id === BOT));
-  const ready = await call('GET', API + '/switch');
+  // The real move loop retries every minute; give the private bridge's own background pass up to 90 seconds to settle leftovers.
+  let ready = await call('GET', API + '/switch');
+  for (let i = 0; i < 18 && !ready.json.canStart && !ready.json.enabled; i++) { await new Promise((r) => setTimeout(r, 5000)); ready = await call('GET', API + '/switch'); }
   log(`     readiness: ${JSON.stringify({ mode: ready.json.mode, canStart: ready.json.canStart, reasons: (ready.json.reasons || []).map((r) => r.slice(0, 90)) })}`);
   const on = await call('POST', API + '/switch', { action: 'on' });
   step('switch on works on the copy', on.status === 200 && on.json.enabled === true, on);

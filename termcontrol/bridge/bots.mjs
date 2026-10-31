@@ -1866,6 +1866,10 @@ export class Bots {
 
   reconcileHelperEvents(id) {
     const bot = this.read(id);
+    // A delivered result with no assignment authority owes nothing; close it so the bot is not reported as owing a follow-up forever.
+    let closed = false;
+    for (const event of Object.values(bot?.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
+    if (closed) { this.writeHelperState(bot); }
     const eligible = Object.values(bot?.helperEvents || {}).filter(event =>
       ['observed', 'pending'].includes(event.state) && this.completionEventPermitted(id, event));
     if (!eligible.length) return;

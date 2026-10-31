@@ -16,3 +16,18 @@ test('results that DO carry assignments, or are not delivered yet, are left alon
   const owed = unowned(); owed.continuation.state = 'owed';
   assert.equal(closeUnownedDelivery(owed, 1), false);
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Bots } from '../bridge/bots.mjs';
+test('the regular reconcile pass closes already-delivered results (the coach case) and saves it', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-unowned-'));
+  const bots = new Bots({ dir, fill: () => null });
+  const { bot } = bots.create({ name: 'Coach', cwd: dir });
+  const saved = bots.read(bot.id);
+  saved.helperEvents = { e1: { ...unowned(), identity: { botId: bot.id } } };
+  bots.writeHelperState(saved);
+  bots.reconcileHelperEvents(bot.id);
+  assert.equal(bots.read(bot.id).helperEvents.e1.continuation.state, 'resolved');
+});
