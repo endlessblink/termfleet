@@ -66,3 +66,14 @@ Agents that cannot report (plain shells, providers without hooks) SHALL show the
 #### Scenario: Plain shell
 - **WHEN** a message is sent to a plain shell terminal
 - **THEN** it shows "sent, receipt unknown" and no read tick
+
+### Requirement: A delivered task is shown in plain words and working needs proof
+The task an agent receives SHALL be shown to the owner in plain words, never as a file path or instruction file. An agent SHALL be shown as working only after its first event for that task; with no first event within 2 minutes it SHALL show "not started yet" with the reason and a Stop.
+
+#### Scenario: Helper never starts
+- **WHEN** a helper is started and sends no event for 2 minutes
+- **THEN** its card says "not started yet" with the likely reason and shows Stop, and never "Working on it"
+
+#### Scenario: Task text
+- **WHEN** a helper card is opened
+- **THEN** it shows the task in plain words, not "Read <file> and carry out the instructions"
