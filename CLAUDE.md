@@ -138,6 +138,10 @@ daemon process is stopped, where every log lives, and the agent resume rules.
 Read it before diagnosing a restore, freeze, or "the fix didn't take" report —
 each rule in it is there because an agent reported something false without it.
 
+## "Fixed" means fixed in Noam's real chats — ALWAYS (2026-10-31)
+
+Tests passing never makes a TermControl fix "done". Noam: "how can we make sure that it will never be based on only tests passing". Before and after every ship, run `python3 scripts/real-use-scorecard.py --since <time>` on the live bot chats (read-only) and compare equal windows. Report the change in what Noam would have hit (silent bots, slow answers, results that never reached him, failed hand-offs, errors). A fix is "done" only when the scorecard shows that failure gone in real chats after the ship; until then say "shipped, not yet proven".
+
 ## Diagnose before debugging — ALWAYS
 
 **If cockpit titles, the TASKS panel, or agent status look wrong/stale/empty, run

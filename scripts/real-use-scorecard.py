@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Real-use scorecard: what Noam actually experienced in the bot chats, read-only.
+
+Counts the failures he reports, straight from live chat records, not from tests:
+silent bots, slow answers, results that never reached him, failed hand-offs,
+errors, duplicate routine firings and noise. Run after every ship and compare
+with the window before it. Conversation bodies are never printed.
+
+  python3 scripts/real-use-scorecard.py --since 2026-10-31T00:00 [--until ...]
+"""
+import argparse
+import datetime as dt
+import json
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ZONE = ZoneInfo('Asia/Jerusalem')
+SLOW_MIN = 15          # an answer later than this counts as slow
+STUCK_RESULT_MIN = 10  # a finished helper result not handed over after this counts as stuck
+
+
+def ms(text):
+    return dt.datetime.fromisoformat(text).replace(tzinfo=ZONE).timestamp() * 1000
+
+
+def score(bot_dir, start, end, now):
+    bot = json.loads((bot_dir / 'bot.json').read_text())
+    chat = bot_dir / 'chat.jsonl'
+    rows = []
+    if chat.exists():
+        for line in chat.read_text().splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row.get('at'), (int, float)) and start <= row['at'] < end:
+                rows.append(row)
+    s = {'bot': bot.get('name') or bot['id'], 'owner': 0, 'silent': 0, 'slow': 0, 'answers': 0,
+         'errors': 0, 'not_delivered': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0}
+    last_owner_minute = None
+    for i, row in enumerate(rows):
+        role, text = row.get('role'), str(row.get('text', ''))
+        s['answers'] += role == 'bot'
+        s['errors'] += role == 'error'
+        s['activity'] += role == 'activity'
+        s['not_delivered'] += 'NOT delivered' in text
+        if role != 'operator':
+            continue
+        s['owner'] += 1
+        minute = int(row['at'] // 60000)
+        s['same_minute_owner'] += minute == last_owner_minute
+        last_owner_minute = minute
+        later = rows[i + 1:]
+        nxt = next((r['at'] for r in later if r.get('role') == 'operator'), float('inf'))
+        answer = next((r for r in later if r.get('role') == 'bot' and r['at'] < nxt), None)
+        if answer is None:
+            # no reply before his next message (or before now): only an error is not "silent"
+            if not any(r.get('role') == 'error' and r['at'] < nxt for r in later):
+                s['silent'] += 1
+        elif (answer['at'] - row['at']) / 60000 > SLOW_MIN:
+            s['slow'] += 1
+    for event in bot.get('helperEvents', {}).values():
+        at = event.get('at', 0)
+        if start <= at < end and event.get('state') == 'observed' and (now - at) / 60000 > STUCK_RESULT_MIN:
+            s['stuck_results'] += 1
+    return s
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--since', required=True, help='local time, e.g. 2026-10-31T00:00')
+    parser.add_argument('--until', help='local time; default now')
+    parser.add_argument('--config', type=Path, default=Path.home() / '.config/termcontrol')
+    parser.add_argument('--json', action='store_true')
+    args = parser.parse_args()
+    now = dt.datetime.now(ZONE).timestamp() * 1000
+    start, end = ms(args.since), ms(args.until) if args.until else now
+    results = [score(f.parent, start, end, now) for f in sorted((args.config / 'bots').glob('*/bot.json'))]
+    results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results']]
+    if args.json:
+        print(json.dumps(results, indent=2))
+        return
+    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity']
+    print('bot'.ljust(20) + ''.join(c[:13].rjust(14) for c in cols))
+    for r in results:
+        print(r['bot'][:19].ljust(20) + ''.join(str(r[c]).rjust(14) for c in cols))
+    total = {c: sum(r[c] for r in results) for c in cols}
+    print('TOTAL'.ljust(20) + ''.join(str(total[c]).rjust(14) for c in cols))
+    bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
+    print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
+          f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, errors {total['errors']})")
+
+
+if __name__ == '__main__':
+    main()

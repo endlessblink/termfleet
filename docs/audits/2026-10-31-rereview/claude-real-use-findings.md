@@ -1,0 +1,14 @@
+# Real-use findings, 31 Oct 00:00–10:30 (read-only, Claude session)
+
+Source: each bot's chat.jsonl and helperEvents in ~/.config/termcontrol/bots. Nothing was changed.
+
+1. **Freelance-desk_dev answers nothing, silently.** Routine messages at 00:31 (two, catch-up), 07:00 and 07:30 got no bot reply, no error row and no activity. Only an hourly "You have 37 of Noam's requests that are not finished" event, which nobody acts on (00:46, 01:46, 02:47, 09:59). 14 helper results still 'observed' (since 30 Oct 14:35). A drop with no error is the worst case: Noam sees nothing at all.
+2. **paper-bot morning check never reports.** 09:53 the check started a helper and said "is checking…"; at 09:57 both helpers finished, and both results sit 'observed'. Noam never got the answer. This is the helper-return gap in live use today, not only historical records.
+3. **Missed routines all fire at once on restart.** At 00:31 paper-bot got the morning AND midday check together; freelance got both daily routines together; Agent-Manager and health-coach got two owner rows in the same minute.
+4. **Hourly identity errors all night** (Life-Boat 00:31–09:33, fine-tuned 00:31–08:47, paper-bot 00:31/08:00). No rows after 09:35, so the 09:35 repair looks like it holds - re-check after the next routine hour.
+5. **health-coach:** 2 NOT delivered to pane cfb49027 at 09:54, then a second agent was started for the same work and a "concurrency alert" was posted (10:00). 18 helper results 'observed'. 47 activity rows vs 14 answers today.
+6. **Noise example from Noam (10:3x screenshot):** a `termfleet-team send --req` hand-off shows in the terminal chat in full: the open-items list, the "Mark each item: termfleet-asks …" instruction block, `[delivery D-…]` and "(Answer in this conversation as usual…)", with "Checking something" activity lines running into the text. That whole wrapper is meant for the agent, not for Noam's eyes; it should fold behind Details like other hand-off bodies.
+7. **Terminal chat page is "super noisy and unstructured" (Noam 10:4x, cfb49027 screenshot).** An agent-to-agent report shows as a long English wall with internal ids, "(Answer in this conversation as usual…)" and `[delivery D-…]`; then a separate Goal/Task bubble; then the real Hebrew answer with an inline link and copy icon breaking the line. Header crowds "Close terminal", memory and weekly-limit text and the request counter onto three small lines. Wanted: the real answer first and plain; agent-to-agent text, delivery ids and Goal/Task folded behind Details; a calm header.
+
+## Scorecard (scripts/real-use-scorecard.py), same hours 00:00–10:40
+- 29 Oct: 2 things Noam would have hit; 30 Oct: 0; 31 Oct: 56 (silent 6, slow 1, results never reached him 18, failed hand-offs 6, errors 25). Earlier days had little traffic, so this is not a trend, but today is clearly not fixed.
