@@ -202,3 +202,15 @@ Measured, last 7 days: Claude new tokens 644M — the Freelance Desk folder 72% 
 - D68 A turn's context is small and built from the record: Noam's exact words, standing rules, open items, recent messages, with a size cap; long history is summarized once and reused. No fresh session reloading everything per message.
 - D69 Model floor (Noam: cheap models "caused issues where new issues were being introduced… that is a big no no"): Claude work uses Sonnet at minimum; GPT work uses the model Noam named "sol 6.1" at minimum. Never route to Haiku, mini or local models to save tokens. Savings come from fewer and smaller turns (D5, D12, D68), not weaker models.
 - D70 Each bot has a visible weekly token share on the scorecard; at 80% Noam is told once, with the biggest consumers, and he decides. No automatic downgrade below the D69 floor, never a silent stop.
+
+## Screenshot-request gaps (context-recovery.md), grilled 31 Oct
+- D71 Langfuse (R-16555, approved 25 Oct, never built): every bot and agent turn is traced in a local self-hosted Langfuse; cost per bot, task and turn; the scorecard and the D70 80% alert read from it.
+- D72 Nothing internal in Noam's view (R-16924, 17010, 18127, 19390, 20519): only items meant for Noam show; agent instructions, checks, warnings and testing panels stay under Details or are not shown; no broken markup, odd quote marks or cut-off titles; his ready-to-test list holds only checks he can do himself.
+- D73 Design choices come as at least three mockups (R-18898): built inside the real interface, with links; his pick is locked (D18).
+- D74 Investigate before "I don't know" (R-19319, 19320): an agent must check the record of what happened and say what it found; an empty "I don't know / forwarded" is refused by the plain-reply check (D17).
+- D75 Requests are split into points and worked in parallel (R-19336, R-20524): each point is a record item; independent points run in parallel within the supervisor's limits (D23), each showing owner and next step; the request closes only when every point is settled.
+- D76 Questions from a closed terminal close with a reason (R-18547): "the terminal that asked has closed"; the question stays in history. Extends D30.
+- D77 Every notice has an exact recipient (R-20522): stamped in the record; shown only in that bot's chat; a notice without a clear recipient goes to the health screen, never to a random bot.
+- D78 Other products' requests go to their own backlogs with Noam's exact words: R-16362 and R-20447 are already in the Freelance Desk's own register (P-0019 "Other…" button, P-0022 "said done but not seen"); R-20229 handed to the ImagineBox terminal with --req.
+- D79 The approved dashboard groups real work by topic, keeps corrections under Details, and shows useful Hebrew task and terminal summaries (R-19033, R-19040); part of D55.
+- Mapped without a new decision: R-19387 cloud delegation → D58 (after the core); R-20626 return-to-service → D35. Unrecoverable (original conversation missing): R-20746, R-20791 — kept on the list as "context lost", Noam can re-send if still relevant.
