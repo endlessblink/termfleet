@@ -123,3 +123,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 23:35 — S2.5 measurement and the live model pill (release unify-69b67b9df7)
 - **Tokens per turn are now on the scorecard** (`python3 scripts/real-use-scorecard.py --since <time>`: columns turns, k_tokens, k_per_turn). BASELINE for 31 Oct 00:00–23:30, before the 20% fresh-start cap and the smaller turns: 55 measured turns, 27.7M tokens, about 505k per turn on average (Freelance-desk 768k, health-coach 737k, fine-tuned 433k, Rough-Cut 192k). Compare the same-length window after a clean day.
 - **The model pill shows the model that is actually running** (the run reports its model; GPT falls back to its configured model; never "Default"; "starting…" before a bot's first run). Private check 227/0.
+
+## 31 Oct 23:45 — S2.4 proof
+- Reminder wakes written into bot chats ("requests not finished" and similar): 59 between 00:00 and 17:30 on 31 Oct, 0 after the 17:30 release, over the following five hours. Recheck after a full day. An hourly plan check (session cron) now reruns the small checks and the scorecard and picks the next plan task.
