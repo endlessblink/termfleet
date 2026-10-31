@@ -52,3 +52,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct (release unify-82c1f14425) — S2.4 wake rules
 - **What wakes a bot is now a list** with one row per D5 case (helper finished, asks, quiet, crashed, limit, …). Rows can be switched off, every change is logged, and there is no row for hourly reminders or timers, so they cannot exist. Test per row. Every existing wake in the helper watcher carries its kind. NOT YET: some older wake calls (self-checks) pass no kind and still wake; zero reminder turns still to be shown on the scorecard.
 - Plan: D92 adds a TokenEconomizer evaluation (S2.9).
+
+## 31 Oct — S2.3 part 2: usage notices
+- **You are told once at 80% and once at 85%** per usage window (Claude and GPT), on the phone/app notification; a renewed window starts fresh. Test added. NOT YET: naming the bot that used most; the one-tap "continue anyway" card at 85% (the 85% hold still has no tap); the old Allow button is still in the usage panel.
