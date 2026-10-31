@@ -2,7 +2,7 @@
 
 Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; nothing stays hidden. Each line says LIVE (running now) or NOT YET, with the evidence.
 
-## LIVE since 17:08 on 31 Oct (release unify-5797ccb49e; undo: `node scripts/tf-release.mjs rollback --yes`)
+## LIVE (latest ship 17:30, release unify-79b2811c8a; undo: `node scripts/tf-release.mjs rollback --yes`)
 - **Remove bot works again** for bots whose helper has follow-up records (Life-Boat). Cause: the closing code demanded exactly one record per helper terminal. Test added.
 - **Claude token meter no longer shows a false 100%.** A reading older than 30 minutes now shows "unknown". (A true number needs a fresh source: still NOT YET, see below.)
 - **No more hourly reminder wakes for requests waiting on you**, and an unchanged list is not woken again for a day. Applies to every bot. Tests added.
@@ -15,3 +15,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - A true Claude usage number (needs a source that works in the desktop app; the old one only worked in the terminal status line).
 - The repeated Life-Boat question you answered many times (cause not yet found).
 - Slice 2 and later of the rebuild.
+
+## Added since (17:12–17:30)
+- **Allow Claude 24h / Stop allowing** button in the usage panel (click the Claude/GPT line, top-left of TermControl). Live 17:12.
+- **Square Stop in the send button** while a bot works, and also when your latest message has no reply yet (the bot only looked "pending" before, so no Stop and no sign of life). Live 17:30.
+- **Plan gate** on: code edits in the repo are blocked unless tied to an open Slice 1 task or an exception tied to a request you wrote (exceptions.md).
