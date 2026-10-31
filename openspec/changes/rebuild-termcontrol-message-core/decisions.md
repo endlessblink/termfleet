@@ -247,3 +247,15 @@ Measured, last 7 days: Claude new tokens 644M — the Freelance Desk folder 72% 
 - R29 (rollback) The new record stays the truth after the switch; rollback swaps screens back and loses nothing that arrived since.
 - R30 (tasks/proposal) Every decision (D1–D79, R1–R60) becomes spec scenarios with a test and an owner before any parallel building starts.
 - R31 (identity) Every message, delivery attempt, event and run gets its own unguessable unique id, created before it is sent, with explicit links (request → attempt → run → result).
+- R32 (pane identity) A terminal keeps its exact conversation across restart/resume; one conversation never runs in two terminals; a restart is a new run with the same identity.
+- R33 (conflicts) Every change states the state it expects; a stale second action is refused ("already answered").
+- R34 (event order) Each source numbers its events; the core keeps true order and ignores a stale "running" arriving after Stop or finish.
+- R35 (uncertain sends) An uncertain send is held as "unsure" and checked, never blindly resent.
+
+## D80 — Build in thin slices (Noam asked: "is what we are building too over engineered and hardcoded or still right?")
+Answer given: the base (record, ids, events, direct runs, rule lists as data) is right and not hardcoded; the full plan drifts toward over-engineering for a one-person, one-PC system. Decided: after the specs, build the record plus ONE real chat end to end (Noam's message → bot → helper → result back, with Stop) on the trial link within days, judge it on real use, then add the rest slice by slice. Defense against hostile local programs (e.g. R-review "database protection") is deferred until something needs it.
+- R36 (wake execution) Each wake is saved with its event and rule and claimed by one worker; after a restart it is resumed or marked failed, never run twice.
+- R37 (Stop execution) Stop sets a cut-off: queued work is held, late results from before Stop are ignored, child helpers stop, and the actual stop time of each is shown.
+- R38 (provider switching) After a failure before any action, the backup continues; if something may already have happened, the work is held for review, never repeated blindly.
+- R39 (outage limits) Reserved disk headroom; near-full storage refuses new work with a clear notice; nothing already accepted is lost.
+- Paused at review question 40 of 60 (Noam dismissed the card, 31 Oct). Remaining: 40 schema upgrades, 41 shared view, 42 large history, 43 core access, 44 database protection (deferred by D80), 45 phone identity, 46 untrusted content, 47 attachments access, 48 read ticks, 49 reporter health, 50 deadlines/scheduler, 51 rule precedence, 52 restart truth, 53 safe cleanup, 54 task authority (agent-ops), 55 retention, 56 observability, 57 behavioral tests, 58 trial ownership, 59 scorecard fairness, 60 terminal-check unknowns (report: 2 fixed, 0 broken, 42 unknown).
