@@ -1,6 +1,6 @@
 import { constants, openSync, closeSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, lstatSync, realpathSync, fsyncSync, fstatSync, linkSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep, isAbsolute } from 'node:path';
+import { join, resolve, sep, isAbsolute, dirname } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 
 export const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -15,20 +15,43 @@ export function save(path, value) {
 export function syncDirectory(directory) {
   const fd = openSync(directory, 'r'); try { fsyncSync(fd); } finally { closeSync(fd); }
 }
-export function workspace() {
-  const directory = mkdtempSync(join(tmpdir(), 'termcontrol-import-'));
-  save(join(directory, 'private-import.json'), JSON.stringify({ purpose: 'S1.6-private-import', version: 1 }));
-  syncDirectory(directory);
+function privateDirectory(path) {
+  const real = realpathSync(path), stat = lstatSync(path);
+  if (real !== resolve(path) || !stat.isDirectory() || (stat.mode & 0o777) !== 0o700 ||
+      typeof process.getuid !== 'function' || stat.uid !== process.getuid()) throw new Error('PRIVATE_IMPORT_PARENT_REQUIRED');
+  return { path: real, dev: stat.dev, ino: stat.ino, uid: stat.uid };
+}
+export function workspace({ parent } = {}) {
+  const identity = parent === undefined ? null : privateDirectory(parent);
+  const base = identity?.path ?? tmpdir();
+  // Linux sockaddr_un is limited to 107 path bytes; include the runner's longest socket.
+  if (Buffer.byteLength(join(base, 'termcontrol-import-XXXXXX', 'runner-control.sock')) > 107) throw new Error('PRIVATE_IMPORT_PATH_TOO_LONG');
+  const directory = mkdtempSync(join(base, 'termcontrol-import-'));
+  const marker = identity ? { purpose: 'S1.6-private-import', version: 2, parent: identity, workspace: privateDirectory(directory) }
+    : { purpose: 'S1.6-private-import', version: 1 };
+  save(join(directory, 'private-import.json'), JSON.stringify(marker));
+  syncDirectory(directory); syncDirectory(dirname(directory));
   return directory;
 }
 export function privateWorkspace(directory) {
-  const real = realpathSync(directory);
-  if (real !== resolve(directory) || !real.startsWith(realpathSync(tmpdir()) + sep) ||
-      !real.split(sep).at(-1).startsWith('termcontrol-import-') || (lstatSync(real).mode & 0o077) ||
-      JSON.parse(readFileSync(join(real, 'private-import.json'))).purpose !== 'S1.6-private-import') {
+  try {
+    const identity = privateDirectory(directory), real = identity.path;
+    const markerPath = join(real, 'private-import.json'), markerStat = lstatSync(markerPath);
+    if (!markerStat.isFile() || markerStat.uid !== process.getuid() || (markerStat.mode & 0o077)) throw new Error('invalid marker');
+    const marker = JSON.parse(read(markerPath, true));
+    if (!real.split(sep).at(-1).startsWith('termcontrol-import-') || marker.purpose !== 'S1.6-private-import') throw new Error('invalid workspace');
+    if (marker.version === 1) {
+      if (!real.startsWith(realpathSync(tmpdir()) + sep)) throw new Error('temporary workspace required');
+    } else if (marker.version === 2) {
+      const parent = privateDirectory(dirname(real));
+      for (const key of ['path','dev','ino','uid']) {
+        if (marker.parent?.[key] !== parent[key] || marker.workspace?.[key] !== identity[key]) throw new Error('workspace identity changed');
+      }
+    } else throw new Error('unknown workspace marker');
+    return real;
+  } catch {
     throw new Error('PRIVATE_IMPORT_WORKSPACE_REQUIRED');
   }
-  return real;
 }
 function read(path, required) {
   try {
