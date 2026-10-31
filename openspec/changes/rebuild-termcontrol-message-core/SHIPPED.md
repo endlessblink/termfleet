@@ -126,3 +126,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 23:45 — S2.4 proof
 - Reminder wakes written into bot chats ("requests not finished" and similar): 59 between 00:00 and 17:30 on 31 Oct, 0 after the 17:30 release, over the following five hours. Recheck after a full day. An hourly plan check (session cron) now reruns the small checks and the scorecard and picks the next plan task.
+
+## 31 Oct 23:55 (release unify-67dada0a9e) — Effort row
+- The Select model sheet now has Effort (Low / Medium / High). It is saved per bot and passed to the provider's own command (Claude `--effort`, GPT `model_reasoning_effort`); the pill reads "Claude · Sonnet 5.5 · High". Checked on a private bridge with a headless phone (open pill, see models and Effort without Haiku, tap High, pill shows High); private check passed. NOT YET: the same pill on the new chat screen (it belongs to the screen move, S2.6).
