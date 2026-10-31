@@ -25,6 +25,10 @@ New Claude chat window (D87: no TermFleet helper terminals, no new instances ins
 5. Known, not mine: termcontrol/test/automation-drain-server.test.mjs fails (503) on commits before tonight.
 6. Git hygiene: `git add -A` once staged ~400 MB of .backups and embedded worktrees; undone before any push. Always add explicit paths. Untracked .backups/, .worktrees/, docs/design/, live.json are not to be committed.
 
+## Found at 00:35 (1 Nov), NOT yet fixed — read first
+- The coach's two helper results (Kettlebell request fix, 21:35 and 21:36 UTC) are stuck in state "observed" and never reach the bot: scorecard "stuck_results 2" on health-coach_dev, and the coach move waits for that same helper to be closed. The simple conditions of `completionEventPermitted` (termcontrol/bridge/bots.mjs ~1803) all pass for it (no failed switch, no blocked/retry, parent provider/generation/owner message match), so the cause is deeper: look at `completionObservation` and its `executionBlockers` (questions / denials / deliveries with refs) and `pendingChatQuestions(chat)`. This is the old "never delivered" bug class (Slice 3 in the plan); fix it with a private end-to-end check, then ship. Evidence scripts: scratchpad chk-ev.mjs / chk-ev2.mjs of the 1 Nov session.
+- The session cron (hourly plan check) dies when the old window closes; plan driver is PAUSED (resume with `node scripts/termfleet-plan.mjs resume`).
+
 ## Files and commands to know
 - Plan files: openspec/changes/rebuild-termcontrol-message-core/{decisions,tasks,SHIPPED,source-of-truth-map}.md. Plan gate: `node scripts/termfleet-plan.mjs <id>` before editing code (also `list`).
 - Private check helpers: scratchpad run-blocked-ai.mjs, check-module.mjs (page syntax), fakebin/ (fake claude/codex) in /media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/ (earlier session's scratchpad); this session's scratch scripts (chk-bot2.mjs shows a bot's state and last chat rows) are in .../ea43c3c8-ff32-465b-aa33-34bd8da2d961/scratchpad/.
