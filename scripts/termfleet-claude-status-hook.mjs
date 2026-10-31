@@ -655,6 +655,8 @@ async function main() {
       mainTaskSource: prev?.mainTaskSource,
       userTask: submittedUserTask || cleanField(prev?.userTask, 220) || undefined,
       turn: "idle",
+      // A turn ending is not the task ending: say how many of its own planned steps are still open.
+      openTodos: todos.filter((todo) => todo && todo.status !== "completed").length,
     };
   } else if (payload.tool_name === "TodoWrite") {
     // Legacy authoritative path (CLAUDE_CODE_ENABLE_TASKS=0): rewrite from the array.

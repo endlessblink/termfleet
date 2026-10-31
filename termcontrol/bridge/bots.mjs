@@ -1095,13 +1095,15 @@ export class Bots {
         // The bridge knows more than the status file (a running tool, an open question): use the shared rule.
         const state = stateOf(facts);
         if (state === 'stuck') { lines.push(`- ${name} (${provider}, QUIET: no recorded activity for ${Math.round((facts.stalledForMs || 0) / 60_000)} minutes; its state is unconfirmed. Read it (termfleet-team read ${h.paneId}) before deciding anything; silence alone is not a reason to close or replace it.)`); continue; }
-        lines.push(`- ${name} (${provider}, ${state}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
+        const openSteps = state === 'idle' && fresh && Number(s?.openTodos) > 0 ? ` - its turn ended with ${Number(s.openTodos)} planned step${Number(s.openTodos) === 1 ? '' : 's'} not done` : '';
+        lines.push(`- ${name} (${provider}, ${state}${openSteps}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
         continue;
       }
       const stalled = turn === 'working' ? stalledFor({ turn, updatedAt: s?.updatedAt }, {}, 0, now, this.recordAt({ provider, sessionId: s?.sessionId, cwd: s?.cwd || h.cwd })) : 0;
       // Silence alone is not a crash: a long tool call is silent too. Report what is known, never order a close.
       if (stalled) { lines.push(`- ${name} (${provider}, QUIET: no recorded activity for ${Math.round(stalled / 60_000)} minutes; its state is unconfirmed. Read it (termfleet-team read ${h.paneId}) before deciding anything; silence alone is not a reason to close or replace it.)`); continue; }
-      lines.push(`- ${name} (${provider}, ${turn}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
+      const openSteps = turn === 'idle' && fresh && Number(s?.openTodos) > 0 ? ` - its turn ended with ${Number(s.openTodos)} planned step${Number(s.openTodos) === 1 ? '' : 's'} not done` : '';
+      lines.push(`- ${name} (${provider}, ${turn}${openSteps}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
     }
     if (!lines.length) return '';
     return `[Your terminals right now — use this to answer status questions directly instead of calling termfleet-team list/read:\n${lines.join('\n')}]`;
