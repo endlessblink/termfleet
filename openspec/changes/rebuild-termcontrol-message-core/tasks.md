@@ -16,7 +16,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 ## Slice 2 — all bots on the new base, small turns, true usage (opened 31 Oct by D89)
 
 - [ ] S2.1 Live progress on every helper card (D88, D43, R16): the task shows in plain words (no file path); "Working" only with a fresh event; no first event in 2 minutes shows "not started yet" + reason + Stop; verified on a real helper card
-- [ ] S2.2 True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open
+- [x] S2.2 (proven live: fresh reading from a bot run, 31 Oct 22:00) True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open
 - [ ] S2.3 Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button
 - [ ] S2.12 CLAUDE END TO END = PROVIDER STATE IN ONE PLACE (D95, D96): one table in the record, one writer, one view for the meter, launch decision, alerts and bot switching; delete provider-health.json, claude-latch/owner-grant, usage/claude.json writers and tonight's patches as sources (map in source-of-truth-map.md); verified by the scorecard on his real chats: zero provider-switch errors, zero switching cards, zero silent bots for a full day
 - [ ] S2.13 Release gate (D97): tf-release ship refuses a change to provider-switching, launch policy or bot-move files unless a private end-to-end check passed on that exact commit (marker written by the check); verified by trying a ship without it

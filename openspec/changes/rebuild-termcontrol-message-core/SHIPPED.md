@@ -89,3 +89,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 21:45 — private check first, then production (D97, S2.13)
 - `node scripts/private-check.mjs` runs 13 test files (102 tests, fake providers, a private bridge and a headless phone) and records a marker for the exact commit; `tf-release ship` now REFUSES changes to Claude/provider switching, launch policy, bot-event or bot-move files without that marker. First run passed (102/0) and this ship went through it.
 - The check already paid off: the headless phone showed that a moved bot's list row would not have opened the new screen (it read a frozen list). Fixed before shipping; this was one of the reasons the coach vanished on his phone earlier.
+
+## 31 Oct 22:00 (release unify-dd1cd1cab7) — provider state in one file (S2.12, first step) + a first proof
+- Plan limits, usage readings and the 80/85% alert memory now live in ONE file (provider-state.json) with one module as the only door; the old health file is imported once and no longer written. Left to move: the launch latch and owner grant (launch policy), the terminal status line's usage writer, and the bot.json switching fields.
+- **Proof from real use:** the Claude usage meter is fresh again (10 minutes old, source "claude-run") — a real bot run filled it with no terminal open. S2.2 works live.
+- Scorecard still shows tonight's errors (7 in 3 hours); they are the coach switching failures before the fixes; to be re-read after a clean day.
