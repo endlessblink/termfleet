@@ -160,8 +160,8 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
   let json = JSON.stringify(payload);
   if (SECRET.test(json)) throw new Error('Potential credential content detected; switching stopped without copying it.');
   // Too long: leave out the oldest history (newest 20 of each kept) and say exactly what was left out.
-  const left = { chat: 0, records: 0, ownerRecords: 0, actions: 0, workLedger: 0 }, keep = { actions: 10, records: 20, chat: 20, workLedger: 10, ownerRecords: 5 };
-  const over = () => ['actions', 'records', 'chat', 'workLedger', 'ownerRecords'].find(key => Array.isArray(payload[key]) && payload[key].length > keep[key]);
+  const left = { chat: 0, records: 0, ownerRecords: 0, actions: 0, workLedger: 0, openItems: 0 }, keep = { actions: 10, records: 20, chat: 20, workLedger: 10, ownerRecords: 5, openItems: 25 };
+  const over = () => ['actions', 'records', 'chat', 'workLedger', 'ownerRecords', 'openItems'].find(key => Array.isArray(payload[key]) && payload[key].length > keep[key]);
   while (Buffer.byteLength(json) > maxBytes && over()) {
     const key = over();
     const cut = Math.max(1, Math.min(payload[key].length - keep[key], Math.ceil(payload[key].length / 10)));
@@ -173,10 +173,10 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
   // the newest 1 of each, and always say so in `coverage`. Nothing is dropped silently.
   for (const limit of [10, 5, 3, 2, 1]) {
     if (Buffer.byteLength(json) <= maxBytes) break;
-    for (const key of ['records', 'chat', 'actions', 'workLedger', 'ownerRecords']) {
+    for (const key of ['records', 'chat', 'actions', 'workLedger', 'ownerRecords', 'openItems']) {
       if (Array.isArray(payload[key]) && payload[key].length > limit) { left[key] += payload[key].length - limit; payload[key] = payload[key].slice(-limit); }
     }
-    payload.coverage = `Newest history only (cut again to fit): the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} owner records were left out; the full record stays in the bot's saved chat.`;
+    payload.coverage = `Newest history only (cut again to fit): the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows, ${left.openItems} open items and ${left.ownerRecords} owner records were left out; the full record stays in the bot's saved chat.`;
     json = JSON.stringify(payload);
   }
   // Last resort: one single record can be bigger than the whole limit (a huge tool output). Shorten its long texts to
@@ -189,7 +189,7 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
       if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shorten(x)]));
       return v;
     };
-    for (const key of ['records', 'chat', 'ownerRecords', 'actions', 'workLedger', 'queue']) payload[key] = shorten(payload[key]);
+    for (const key of ['records', 'chat', 'ownerRecords', 'actions', 'workLedger', 'openItems', 'queue']) payload[key] = shorten(payload[key]);
     payload.unfinished = shorten(payload.unfinished);
     payload.coverage = `${payload.coverage} ${cutChars} characters of very long texts were shortened (start and end kept).`;
     json = JSON.stringify(payload);
