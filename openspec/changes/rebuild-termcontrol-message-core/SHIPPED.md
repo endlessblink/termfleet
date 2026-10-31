@@ -55,3 +55,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct — S2.3 part 2: usage notices
 - **You are told once at 80% and once at 85%** per usage window (Claude and GPT), on the phone/app notification; a renewed window starts fresh. Test added. NOT YET: naming the bot that used most; the one-tap "continue anyway" card at 85% (the 85% hold still has no tap); the old Allow button is still in the usage panel.
+
+## 31 Oct 21:00 (release unify-64cc790de9; undo: `node scripts/tf-release.mjs rollback --yes`)
+- **health-coach_dev "The bot could not answer: Unsupported source record (additional_tools)" fixed.** Cause: letting Claude start without a tap (S2.3) made bots that had been parked on Codex since 28 Oct try to move back to Claude, and the context-carry step refused a Codex record type (a tool list) it had never seen. That type carries no conversation and is now skipped; any other unknown type still stops the switch. Test added. His stuck message may need one new message to retry: NOT YET confirmed on his chat.
+- **Bots start a fresh conversation at 20% of the context window instead of 80%** (S2.5, D68): each turn re-read up to 800k tokens. Takes effect on each bot's next turn.
+- Known, not mine: automation-drain-server test fails the same way on the commit before today's work (503); left as is.
