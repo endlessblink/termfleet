@@ -164,8 +164,11 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
         quotaReason = decision.reason;
         // D86 (Noam 31 Oct): Claude is always available. Only a real, still-running >= 85% window holds it; a stale or
         // missing reading or a missing approval never does.
-        if (grantDecision(decision.reason, decision.latch, at)) {
-          try { appendAudit(auditFile, { version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'allowed', reason: readClaudeOwnerGrant({ root: dataRoot, now: () => at }) ? 'owner-grant' : 'always-available', quotaReason: decision.reason, pid: process.pid, surface: typeof surface === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(surface) ? surface : 'unknown' }); }
+        // Noam 31 Oct: "will I be able to easily overwrite the 80-85 limit if I need to?" Yes: his own Allow tap (a signed-in
+        // grant, at most 24 hours at a time) lifts the 85% hold too; without it the hold stands.
+        const ownerGrant = readClaudeOwnerGrant({ root: dataRoot, now: () => at });
+        if (ownerGrant || grantDecision(decision.reason, decision.latch, at)) {
+          try { appendAudit(auditFile, { version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'allowed', reason: ownerGrant ? 'owner-grant' : 'always-available', quotaReason: decision.reason, pid: process.pid, surface: typeof surface === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(surface) ? surface : 'unknown' }); }
           catch { /* unavailable audit cannot authorize */ throw new Error('audit-unavailable'); }
           allowedByGrant = { allowed: true, provider: 'claude', via: 'always-available', usage: decision.reason };
         }

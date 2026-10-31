@@ -192,14 +192,18 @@ test('D86: stale usage and expired 85 percent latches never hold Claude, with or
   assert.equal(audit.at(-1).outcome, 'allowed');
 });
 
-test('an owner grant never overrides a still-running 85 percent window, and expires or is revoked', (t) => {
+test('D86: an owner grant lifts a still-running 85 percent hold; without it the hold stands; the grant expires or is revoked', (t) => {
   const root = temp(t);
   fs.mkdirSync(path.join(root, 'usage'));
   fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(90)));
   const policy = createProviderLaunchPolicy({ root, now: () => NOW });
+  assert.throws(() => policy.assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'fresh 90 percent: held');
   setClaudeOwnerGrant({ hours: 24, root, now: () => NOW });
-  assert.throws(() => policy.assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'fresh 90 percent: the tripwire stops it');
+  assert.equal(policy.assertProviderLaunch('claude').via, 'always-available');
+  assert.equal(policy.assertProviderLaunch('claude').allowed, true, 'his tap lifts the hold');
   assert.equal(readClaudeOwnerGrant({ root, now: () => NOW + 25 * 3600000 }), null, 'expired');
   setClaudeOwnerGrant({ hours: 0, root });
   assert.equal(readClaudeOwnerGrant({ root, now: () => NOW }), null, 'revoked');
+  assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW }).assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'back to held after revoke');
 });
+
