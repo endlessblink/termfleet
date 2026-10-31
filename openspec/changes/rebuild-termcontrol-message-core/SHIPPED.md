@@ -82,3 +82,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 21:22 — coach bot works again (on GPT)
 - health-coach_dev is running on GPT: its held message (Hebrew text with the picture) was run again by itself and the bot is working on it. The switch to Claude keeps failing at the "new provider confirms it read the whole context" step (the model's reply does not match); the receipt now asks for only the first 40 characters of the held text, still failing. NOT YET: why Claude's confirmation fails, and moving it back to Claude (S2.3b below).
+
+## 31 Oct 21:30 — S2.12 step (6): the handoff receipt
+- The new provider no longer has to count records or re-type ids and a long Hebrew message: the payload carries a small "counts" block and the provider copies five short values. If it still fails, its raw answer is saved next to the bot's chat (receipt-last-failure.json). Tests updated (35 pass). NOT YET proven with real Claude: the coach stays on GPT until Claude is chosen again (model pill); first real attempt will show.
