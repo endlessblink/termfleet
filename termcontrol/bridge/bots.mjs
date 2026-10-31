@@ -2474,6 +2474,20 @@ export class Bots {
 
   holdProviderWork(id, text, error) {
     const bot = this.read(id);
+    // A failed way BACK to the main provider (the bot prefers it but runs on its backup) never holds Noam's message:
+    // stay on the backup, pause the way back for 3 hours, and run the message there (31 Oct, the coach).
+    const failed = bot?.failedProviderSwitch;
+    if (bot && failed && bot.provider === failed.target && bot.active && bot.active !== failed.target && !(bot.inflight?.eventIds?.length)) {
+      this.markLimited(failed.target, { text: 'switch failed', resetsAt: this.now() + 3 * 3600_000 });
+      delete bot.failedProviderSwitch; this.write(bot);
+      this.append(id, { role: 'system', text: `${providerName(failed.target)} could not confirm the carried-over context just now, so ${bot.name} stays on ${providerName(bot.active)} and will try ${providerName(failed.target)} again later.` });
+      this.running.delete(id);
+      const queue = this.queues.get(id) || [];
+      if (text && !/^\[Retry the context transfer only/.test(text)) queue.unshift(text);
+      this.queues.set(id, queue);
+      if (queue.length) Promise.resolve().then(() => this.drain(id)).catch(() => {});
+      return;
+    }
     const eventIds = [...new Set([...(bot?.inflight?.eventIds || []), ...(this.running.get(id)?.eventIds || [])])];
     if (eventIds.length) {
       this.holdHelperTurn(id, bot.inflight?.text || text, eventIds, error);

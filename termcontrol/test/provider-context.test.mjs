@@ -423,3 +423,19 @@ test('one record bigger than the whole limit is shortened with a note, not refus
   assert.ok(Buffer.byteLength(c.json) <= 65536);
   assert.match(c.payload.coverage, /characters of very long texts were shortened/);
 });
+
+test('a failed way BACK to the main provider keeps the bot on its backup and lets the message through (31 Oct, the coach)', async t => {
+  const f = machine(t, { receipt: 'wrong' });
+  f.bots.preflight = () => ({ ok: true });
+  const bot = f.bots.read(f.bot.id);
+  bot.provider = 'claude'; bot.active = 'codex'; bot.fallback = 'codex'; bot.sessions = { ...bot.sessions, codex: 'codex-source' }; f.bots.write(bot);
+  fs.writeFileSync(f.file, JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'earlier question' }] } }));
+  f.bots.switchTo(f.bot.id, 'claude', 'Back on Claude');
+  f.bots.queues.set(f.bot.id, ['Please answer this']);
+  await f.bots.drain(f.bot.id);
+  const after = f.bots.read(f.bot.id);
+  assert.equal(after.blocked, undefined, 'no Needs-you card');
+  assert.equal(after.active, 'codex', 'still on the backup');
+  assert.ok(f.bots.health().claude?.limitedUntil > Date.now() - 1, 'the way back is paused for a while');
+  assert.equal(f.calls.filter(c => !c.validation).some(c => /Please answer this/.test(c.text)), true, 'the message was answered');
+});
