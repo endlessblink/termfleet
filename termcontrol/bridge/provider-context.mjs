@@ -179,6 +179,21 @@ export function captureContext(bot, messages, { resolveTranscript = resolveBotTr
     payload.coverage = `Newest history only (cut again to fit): the oldest ${left.chat} chat messages, ${left.records} conversation records, ${left.actions} logged actions, ${left.workLedger} work-ledger rows and ${left.ownerRecords} owner records were left out; the full record stays in the bot's saved chat.`;
     json = JSON.stringify(payload);
   }
+  // Last resort: one single record can be bigger than the whole limit (a huge tool output). Shorten its long texts to
+  // the start and end, and say exactly how much was left out; the full text stays in the original transcript.
+  if (Buffer.byteLength(json) > maxBytes) {
+    let cutChars = 0;
+    const shorten = (v) => {
+      if (typeof v === 'string' && v.length > 6000) { cutChars += v.length - 5000; return `${v.slice(0, 3000)}\n[... ${v.length - 5000} characters left out of this carried-over copy; the full text is in the original transcript ...]\n${v.slice(-2000)}`; }
+      if (Array.isArray(v)) return v.map(shorten);
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, shorten(x)]));
+      return v;
+    };
+    for (const key of ['records', 'chat', 'ownerRecords', 'actions', 'workLedger', 'queue']) payload[key] = shorten(payload[key]);
+    payload.unfinished = shorten(payload.unfinished);
+    payload.coverage = `${payload.coverage} ${cutChars} characters of very long texts were shortened (start and end kept).`;
+    json = JSON.stringify(payload);
+  }
   if (Buffer.byteLength(json) > maxBytes) throw new Error(`Portable context exceeds the ${maxBytes}-byte safety limit even with only the newest history; switching stopped.`);
   const sha256 = digest(json);
   const receipt = contextReceipt(payload, sha256);

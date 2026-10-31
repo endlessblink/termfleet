@@ -409,3 +409,16 @@ test('a context that is still too long after the first cut is cut further and sa
   assert.match(c.payload.coverage, /Newest history only/);
   assert.match(c.json, /m29/);
 });
+
+test('one record bigger than the whole limit is shortened with a note, not refused', t => {
+  const f = fixture(t);
+  f.bot.provider = 'codex'; f.bot.sessions.codex = 'codex-source';
+  fs.writeFileSync(f.file, [
+    { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'real question' }] } },
+    { type: 'response_item', payload: { type: 'function_call', call_id: 'a', name: 'x', arguments: '{}' } },
+    { type: 'response_item', payload: { type: 'function_call_output', call_id: 'a', output: 'y'.repeat(200000) } },
+  ].map(JSON.stringify).join('\n'));
+  const c = captureContext(f.bot, f.chat, { ...f.options, maxBytes: 65536 });
+  assert.ok(Buffer.byteLength(c.json) <= 65536);
+  assert.match(c.payload.coverage, /characters of very long texts were shortened/);
+});
