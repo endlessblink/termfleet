@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PATHS } from './paths.mjs';
 import { tailLines } from './tail.mjs';
+import { createProviderState } from './provider-state.mjs';
 
 /**
  * How much of each plan's usage is left and when it renews, read ONLY from what
@@ -69,6 +70,7 @@ export function recordClaudeRunUsage(info, now = Date.now()) {
   try {
     let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
     const rate_limits = { ...(old?.rate_limits && now - (old.observedAt || 0) < STALE_READING_MS ? old.rate_limits : {}), ...next };
+    try { createProviderState().setUsage('claude', { observedAt: now, rate_limits, source: 'claude-run' }); } catch { /* the legacy copy below still stands */ }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.${process.pid}.run`;
     fs.writeFileSync(tmp, JSON.stringify({ observedAt: now, rate_limits, source: 'claude-run' }));
@@ -94,8 +96,13 @@ export function codexUsageFrom(rateLimits, observedAt, now = Date.now()) {
 }
 
 function readClaude(now) {
-  try { return claudeUsageFrom(JSON.parse(fs.readFileSync(claudeUsageFile(), 'utf8')), now); }
-  catch { return claudeUsageFrom(null, now); }
+  // One home (provider-state.json) plus the terminal status line's file, which still writes until its hook is retired (S2.12):
+  // the newest reading wins.
+  let legacy = null, kept = null;
+  try { legacy = JSON.parse(fs.readFileSync(claudeUsageFile(), 'utf8')); } catch { /* none */ }
+  try { kept = createProviderState().usage('claude'); } catch { /* none */ }
+  const newest = [legacy, kept].filter(Boolean).sort((a, b) => (b.observedAt || 0) - (a.observedAt || 0))[0] || null;
+  return claudeUsageFrom(newest, now);
 }
 
 /** Newest few rollout files by modification time, from the last 8 day folders. */

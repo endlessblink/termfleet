@@ -89,6 +89,7 @@ import { startWatchdog } from './watchdog.mjs';
 import { recoverBotHelpers } from './helper-recovery.mjs';
 import { Push } from './push.mjs';
 import { usageAlerts } from './usage-alerts.mjs';
+import { createProviderState } from './provider-state.mjs';
 import { createDockIcon } from './dock-icon.mjs';
 import { collectWaiting, createWaitingNotifier } from './waiting.mjs';
 import { asksForFile, isRealRequest, askTitle, dismissAsk, itemsByAsk, statusFromItems } from '../../scripts/termfleet-asks.mjs';
@@ -503,13 +504,11 @@ automaticTimeout(refreshAgentHealth, 90_000, 'agent-health-start');
 automaticInterval(refreshAgentHealth, 60 * 60_000, 'agent-health');
 // S2.3: one note at 80% and one at 85% per usage window (D86, D70).
 {
-  const alertFile = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'usage-alerts.json');
+  const providerState = createProviderState();
   automaticInterval(() => {
-    let sent = {}; try { sent = JSON.parse(fs.readFileSync(alertFile, 'utf8')); } catch { /* first run */ }
-    const { notes, state } = usageAlerts(readUsageLimits(), sent);
+    const { notes, state } = usageAlerts(readUsageLimits(), providerState.alerts());
     if (!notes.length) return;
-    fs.mkdirSync(path.dirname(alertFile), { recursive: true });
-    fs.writeFileSync(alertFile, JSON.stringify(state));
+    providerState.setAlerts(state);
     for (const note of notes) push.notify(note).catch((error) => console.error('[usage alert]', error.message));
   }, 5 * 60_000, 'usage-alerts');
 }

@@ -33,7 +33,7 @@ check('Claude is not held back without a real 85% window', async () => {
   catch (e) { return `held: ${e.reason}`; }
 });
 check('no backup banner is showing a made-up reset time', () => {
-  const h = json(path.join(home, '.config/termcontrol/bots/provider-health.json'));
+  const h = json(path.join(home, '.config/termcontrol/bots/provider-state.json')).limits || {};
   const bad = Object.entries(h).filter(([, v]) => /launch guard/i.test(v.text || '') && v.kind !== 'launch-guard');
   return bad.length ? `unmarked: ${bad.map(([k]) => k)}` : 'ok';
 });

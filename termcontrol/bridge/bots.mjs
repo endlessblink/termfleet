@@ -52,6 +52,7 @@ import { brainTokenUsage, traceTokenUsage, tokenCommandMetadata } from './token-
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
 import { recordClaudeRunUsage } from './usage-limits.mjs';
 import { createWakeRules } from './wake-rules.mjs';
+import { createProviderState } from './provider-state.mjs';
 
 /**
  * Bots (TF-096, after Grok Bot): managers that run OUTSIDE the terminals. Each bot
@@ -738,6 +739,7 @@ export class Bots {
     this.codexHome = process.env.TC_CODEX_HOME || os.homedir();
     this.notify = notify;   // phone notification for a reply or a "needs you" (part 7)
     this.fill = fill;
+    this.providerState = createProviderState({ file: path.join(dir, 'provider-state.json') });
     this.checks = checks;   // where to look for logins and the terminal service (tests point these elsewhere)
     this.dir = dir;
     this.run = run;
@@ -1190,20 +1192,11 @@ export class Bots {
   }
 
   /** Which plans are out of credits, shared by all bots (one login per tool). */
-  health() {
-    try { return JSON.parse(fs.readFileSync(path.join(this.dir, 'provider-health.json'), 'utf8')) || {}; } catch { return {}; }
-  }
+  health() { return this.providerState.limits(); }
 
   markLimited(provider, limit) {
-    const health = this.health();
     const launchGuard = /launch guard/i.test(limit?.text || '');
-    health[provider] = { limitedUntil: limit?.resetsAt || this.now() + 30 * 60 * 1000, resetKnown: Boolean(limit?.resetsAt), text: limit?.text || '', at: this.now(), ...(launchGuard ? { kind: 'launch-guard' } : {}) };
-    fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
-    const file = path.join(this.dir, 'provider-health.json');
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(health, null, 1), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-    return health[provider];
+    return this.providerState.setLimit(provider, { limitedUntil: limit?.resetsAt || this.now() + 30 * 60 * 1000, resetKnown: Boolean(limit?.resetsAt), text: limit?.text || '', at: this.now(), ...(launchGuard ? { kind: 'launch-guard' } : {}) });
   }
 
   available(provider) {
