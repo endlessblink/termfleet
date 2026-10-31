@@ -134,3 +134,14 @@ Terminals list, requests, health and chats all read the one record, so no two sc
 
 ## D33 — Every guard follows the list-and-record rule (partial: misfiring guards)
 Each guard (delivery warnings, watchdogs, reminders) is a row in a list like D8, reports once into the record, and clears itself when its cause is gone. No day-old or repeated warnings.
+
+## D34 — Everything reads the one record; nothing stays on its own data (Noam: "terminals should pull from the same source of truth, why should something stay untouched?")
+Desktop map cards, sidebar, phone screens, the Quest game layer and every status label read the one record. "Keep the terminals" now means only the terminal engine (running shells and drawing their text), which is checked under D9 — not any status, label or card around it. Supersedes the narrower scope line above and D32's "phone screens" limit.
+
+## D35 — The core service restarts without dropping the phone and has a memory ceiling (TF-097)
+On restart the phone reconnects and catches up from the record; nothing in flight is lost. The service has a memory ceiling and reports its own health into the record.
+
+## D36 — Voice on the phone, sign-in recovery and private remote access are in this rebuild (TF-083, TF-030, TF-135)
+
+## D37 — Workstream Quest is rebuilt on the record too (TF-021, 024, 027, 048)
+Quest points and timers come from record events (what Noam already does), not separate timers.

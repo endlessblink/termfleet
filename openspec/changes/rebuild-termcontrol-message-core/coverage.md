@@ -74,3 +74,32 @@ Update (31 Oct, after the second grill): every partial row and every gap now has
 | Branch and version sprawl | archived chats |
 | Made-up options on choice cards | archived chats |
 | Paid prior research ignored | archived chats |
+
+## Issue registry (145 open of 158; 121 of them "verifying" = never confirmed fixed in real use)
+Mapped 31 Oct by title; each row's owner piece re-reads the full issue before closing it with real-use proof.
+
+| Issues | Covered by |
+|---|---|
+| TF-076, 084, 099, 103, 106, 110, 111, 112, 114, 115, 116, 129, 141, 153, 156, 160 | D1/D7/D30/D32 — one record, visible states, views agree |
+| TF-044, 060, 073, 117, 131, 138, 140, 145, 149, 158, 161 | D2/D25 — agents report, no guessing |
+| TF-095, 126, 133, 137, 139, 150, 162 | D1/D2/D6 — message ids, receipts, outbox |
+| TF-107, 127, 143, 148 | D8/D33 — rule lists, guards clear themselves |
+| TF-130, 128, 151 | D16/D17 — exact words, plain replies |
+| TF-118, 119, 142, 144 | D15/D26 — proof checked, links checked |
+| TF-125 | D21 — switch rebuilds from the record |
+| TF-124, 132, 147 | D11/D12/D24 — fresh usage, launch policy, token cost |
+| TF-134, 104, 105, 070, 067 | D20 — attachments (desktop clipboard parts → terminal check D9) |
+| TF-029, 043, 050, 054, 056, 098, 108, 109, 120, 121, 122, 123, 152, 154, 155, 087, 078, 079 | D3/D32 — one chat screen, all screens views of the record |
+| TF-068, 074, 085, 086, 100, 113 | D23 — terminal supervisor |
+| TF-012 | D27 — one line, approved build |
+| TF-003 | D8 — rules as testable lists |
+| TF-002, 004, 005, 007, 011, 013, 014, 015, 016, 017, 018, 019, 020, 025, 026, 031, 033, 034, 035, 040, 041, 042, 049, 052, 053, 055, 059, 062, 063, 064, 066, 069, 071, 075, 082, 088, 090, 091, 093, 006, 010, 080, 081, 092 | D9 — terminal/desktop reliability check |
+
+### Gaps found in the registry — now decided (D34–D37)
+| Issues | Problem |
+|---|---|
+| TF-032, 039, 047, 058, 061, 065, 089, 094 | Desktop map cards still guess Goal/Task/status from text — desktop is "kept", so it is outside D32 |
+| TF-097 | The bridge service itself drops the phone on restart; memory peaked at 5.2 GB |
+| TF-083 | Voice capture fails on the phone |
+| TF-030, 135 | Sign-in recovery and private remote access |
+| TF-021, 024, 027, 048 | Workstream Quest (game layer) |
