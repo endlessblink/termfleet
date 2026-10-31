@@ -734,6 +734,14 @@ export function freshStartHandover(bot, chat, text = '') {
 const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
+/** A delivered helper result with no captured assignment authority owes nothing further; leaving it 'unknown' blocks the bot forever. */
+export function closeUnownedDelivery(event, now) {
+  const c = event?.continuation;
+  if (!c || event.state !== 'delivered' || c.state !== 'unknown' || (c.assignments || []).length) return false;
+  c.state = 'resolved'; c.reason = 'Delivered; no assignment authority was captured, so nothing further is owed.'; c.observedAt = now;
+  return true;
+}
+
 let codeVersionCache = null;
 /** Identifies the handover code that is running (hash of the files that decide whether a handover works). */
 export function codeVersion() {
@@ -1633,6 +1641,7 @@ export class Bots {
       if (!event) continue;
       event.state = 'delivered'; // Transport receipt only, never work resolution.
       const decision = decisions.find(item => item.eventId === eventId);
+      if (event.continuation && !decision) closeUnownedDelivery(event, this.now());
       if (!event.continuation || !decision) continue;
       Object.assign(event.continuation, decision, { observedAt: this.now() });
       if (decision.state !== 'owed') continue;
@@ -1665,6 +1674,9 @@ export class Bots {
     const bot = this.read(id);
     if (!bot || this.closing || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return { queued: 0 };
     let queued = 0;
+    let closed = false;
+    for (const event of Object.values(bot.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
+    if (closed) this.writeHelperState(bot);
     for (const [eventId, event] of Object.entries(bot.helperEvents || {})) {
       if (event.state !== 'delivered' || event.continuation?.attempts !== 0
         || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) continue;
