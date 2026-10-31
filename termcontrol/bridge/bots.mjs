@@ -79,14 +79,17 @@ const heldCardNote = (q) => `[Event, not from Noam] Your question card "${String
 
 // Which model a bot thinks with is a per-bot choice (TF-096, Noam 2026-10-19: "need a
 // way to change the bots model after it was started"). Empty = the plan's own default.
+// D93 (Noam 31 Oct): only the relevant models, each with one plain line. Claude is Sonnet and up (D69 floor); no Haiku.
 const CLAUDE_MODELS = [
-  { id: 'fable', label: 'Fable' }, { id: 'opus', label: 'Opus' }, { id: 'sonnet', label: 'Sonnet' }, { id: 'haiku', label: 'Haiku' },
+  { id: 'fable', label: 'Fable', note: 'For your toughest challenges' },
+  { id: 'opus', label: 'Opus', note: 'For complex work and everyday tasks' },
+  { id: 'sonnet', label: 'Sonnet', note: 'Most efficient for simpler tasks' },
 ];
 export function modelChoices(provider, { home = os.homedir() } = {}) {
   if (provider === 'claude') return CLAUDE_MODELS;
   try {
     const cache = JSON.parse(fs.readFileSync(path.join(home, '.codex', 'models_cache.json'), 'utf8'));
-    return (cache.models || []).filter((m) => m.visibility === 'list' && m.slug).map((m) => ({ id: m.slug, label: m.display_name || m.slug }));
+    return (cache.models || []).filter((m) => m.visibility === 'list' && m.slug).map((m) => ({ id: m.slug, label: m.display_name || m.slug, note: String(m.description || '').slice(0, 90) }));
   } catch { return []; }
 }
 /** Every bot works in its own folder side by side here (Noam: "each agent next to the other, under Termfleet"). */
