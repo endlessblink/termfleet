@@ -784,6 +784,7 @@ if (process.env.TC_TRIAL_AUTOSTART === '1') {
     else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
   } catch (error) { note({ failed: String(error?.message || error).slice(0, 300) }); }
 }
+try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});

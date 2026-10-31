@@ -23,3 +23,19 @@ test('an old provider pause clears itself once the bot answers a newer message',
   assert.equal(bots.view(bot.id).messages.at(-1).text, 'answer from codex');
   assert.equal(bots.read(bot.id).blocked, undefined, 'the stale Needs you card is gone');
 });
+
+test('a message held by the fixed additional_tools problem is run again by itself', async () => {
+  const bots = new Bots({ checks: readyComputer(), dir: tmp(), bins: { claude: '/c', codex: '/x' }, fill: () => null, providerGate: () => {},
+    run: async () => ({ text: 'answered after the fix' }) });
+  const { bot } = bots.create({ name: 'Coach2', cwd: os.tmpdir(), provider: 'codex' });
+  const saved = bots.read(bot.id);
+  saved.blocked = { code: 'provider-context', ask: 'Work paused before continuing: Unsupported source record (additional_tools); switching stopped instead of dropping it.', text: 'held question', queued: [], at: Date.now(), target: null };
+  bots.write(saved);
+  const again = bots.retryFixedHolds();
+  assert.equal(again.length, 1);
+  await settle(bots, bot.id);
+  assert.equal(bots.read(bot.id).blocked, undefined);
+  const other = bots.create({ name: 'Other', cwd: os.tmpdir(), provider: 'codex' }).bot;
+  const o = bots.read(other.id); o.blocked = { code: 'provider-context', ask: 'Work paused before continuing: Claude launch denied', text: 'x', queued: [], at: Date.now(), target: null }; bots.write(o);
+  assert.equal(bots.retryFixedHolds().length, 0, 'unrelated holds stay for Noam');
+});

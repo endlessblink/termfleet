@@ -3671,6 +3671,20 @@ export class Bots {
     if (bot.notify !== false) { try { this.notify({ title: `${bot.name} needs you`, body: problem.ask, url: `/#bot:${id}` }); } catch { /* never block a bot on a notification */ } }
   }
 
+  /**
+   * A message held by a switch problem that has since been fixed is run again by itself, so Noam never has to tap
+   * "retry" for a bug already repaired (31 Oct: the additional_tools record). Only named, fixed causes qualify.
+   */
+  retryFixedHolds() {
+    const FIXED = /Unsupported source record \(additional_tools\)/;
+    const out = [];
+    for (const { id } of this.list()) {
+      const bot = this.read(id);
+      if (bot?.blocked?.code === 'provider-context' && FIXED.test(String(bot.blocked.ask || ''))) out.push({ id, ...this.retry(id) });
+    }
+    return out;
+  }
+
   /** Noam's one tap: run the kept message again. */
   retry(id) {
     const bot = this.read(id);
