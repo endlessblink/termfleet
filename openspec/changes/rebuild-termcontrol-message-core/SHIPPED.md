@@ -85,3 +85,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 21:30 — S2.12 step (6): the handoff receipt
 - The new provider no longer has to count records or re-type ids and a long Hebrew message: the payload carries a small "counts" block and the provider copies five short values. If it still fails, its raw answer is saved next to the bot's chat (receipt-last-failure.json). Tests updated (35 pass). NOT YET proven with real Claude: the coach stays on GPT until Claude is chosen again (model pill); first real attempt will show.
+
+## 31 Oct 21:45 — private check first, then production (D97, S2.13)
+- `node scripts/private-check.mjs` runs 13 test files (102 tests, fake providers, a private bridge and a headless phone) and records a marker for the exact commit; `tf-release ship` now REFUSES changes to Claude/provider switching, launch policy, bot-event or bot-move files without that marker. First run passed (102/0) and this ship went through it.
+- The check already paid off: the headless phone showed that a moved bot's list row would not have opened the new screen (it read a frozen list). Fixed before shipping; this was one of the reasons the coach vanished on his phone earlier.
