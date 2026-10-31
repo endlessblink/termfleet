@@ -344,8 +344,8 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     // bots were ever viewed; 2026-10-26). `=` keeps the flag to one file, so the prompt stays the prompt.
     const images = attachedPictures(text).map((p) => `--image=${p}`);
     const args = first
-      ? ['exec', '--json', '--skip-git-repo-check', '-C', bot.cwd, '-s', 'workspace-write', ...(bot.model ? ['-m', bot.model] : []), ...config, ...images, prompt]
-      : ['exec', 'resume', bot.sessions.codex, '--json', '--skip-git-repo-check', ...(bot.model ? ['-m', bot.model] : []), ...config, ...images, prompt];
+      ? ['exec', '--json', '--skip-git-repo-check', '-C', bot.cwd, '-s', 'workspace-write', ...(bot.model ? ['-m', bot.model] : []), ...effortArgs('codex', bot), ...config, ...images, prompt]
+      : ['exec', 'resume', bot.sessions.codex, '--json', '--skip-git-repo-check', ...(bot.model ? ['-m', bot.model] : []), ...effortArgs('codex', bot), ...config, ...images, prompt];
     // Large handoffs go through stdin rather than the OS's per-argument limit.
     if (Buffer.byteLength(prompt) > 32000) { args[args.length - 1] = '-'; return { bin, args, stdin: prompt }; }
     return { bin, args };
@@ -362,6 +362,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     ...(bot.cwd ? ['--add-dir', bot.cwd] : []),
     '--permission-mode', 'dontAsk',
     ...(bot.model ? ['--model', bot.model] : []),
+    ...effortArgs('claude', bot),
     '--mcp-config', JSON.stringify({ mcpServers: { browser: browserMcp(bot) } }),
     // Only the bot's own browser tool: the ~18 global tool servers it may not use cost ~1.7 s per turn (2026-10-26).
     ...(process.env.TC_BOT_FULL_TOOLS === '1' ? [] : ['--strict-mcp-config']),
@@ -525,6 +526,10 @@ export function brainReplyText(provider, { completed, finalText = '', lastText =
   const reply = carryCard(finalText.trim() || lastText.trim() || lastSaid, spoken);
   return completed ? recoverProgressQuestion(reply, spoken) : reply;
 }
+
+// D93: how hard the model thinks. Only the levels both providers' own commands accept; empty means the provider's own default.
+export const EFFORTS = ['low', 'medium', 'high'];
+export const effortArgs = (provider, bot) => !EFFORTS.includes(bot?.effort) ? [] : provider === 'claude' ? ['--effort', bot.effort] : ['-c', `model_reasoning_effort="${bot.effort}"`];
 
 /** Runs one brain turn as a child process and reports events as they come. */
 export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsage, bins, extras, env = process.env, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000, logPath = null } = {}) {
@@ -895,7 +900,7 @@ export class Bots {
       // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
       mainResetsAt: (bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind !== 'launch-guard') ? (this.health()[bot.provider]?.limitedUntil || null) : null,
       mainNeedsApproval: Boolean(bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind === 'launch-guard'),
-      id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
+      id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, effort: bot.effort || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
       state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
       internalCheckFailure,
@@ -999,6 +1004,7 @@ export class Bots {
       if (wanted && !modelChoices(next.provider, { home: this.codexHome }).some((m) => m.id === wanted)) return { error: 'That model is not available for this plan.' };
       next.model = wanted || null;
     }
+    if ('effort' in patch) { const e = String(patch.effort || '').trim(); if (e && !EFFORTS.includes(e)) return { error: 'Effort is low, medium or high.' }; next.effort = e || null; }
     if ('fallback' in patch) next.fallback = PROVIDERS.includes(patch.fallback) && patch.fallback !== next.provider ? patch.fallback : null;
     // A new folder (Noam 2026-10-22): empty means back to its own home folder. The brain's
     // conversation belongs to the old folder, so it starts fresh there with a handover.

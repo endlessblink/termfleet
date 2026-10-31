@@ -74,3 +74,17 @@ test('the model pill source: a run reports its model; GPT falls back to its conf
   assert.equal(bots.summary(c.id).liveModel, null, 'unknown until its first run: the page says starting, not Default');
   assert.deepEqual(parseBrainLineForTest(), { session: 's1', model: 'claude-sonnet-5-5' });
 });
+
+test('effort: low, medium or high reaches each provider\'s own command; anything else is refused; empty means the default', async () => {
+  const { effortArgs } = await import('../bridge/bots.mjs');
+  assert.deepEqual(effortArgs('claude', { effort: 'high' }), ['--effort', 'high']);
+  assert.deepEqual(effortArgs('codex', { effort: 'low' }), ['-c', 'model_reasoning_effort="low"']);
+  assert.deepEqual(effortArgs('claude', {}), []); assert.deepEqual(effortArgs('codex', { effort: 'max;rm' }), []);
+  const dir = tmp(); const bots = new Bots({ dir, run: async () => ({ text: 'x' }) });
+  const { bot } = bots.create({ name: 'Effort T', provider: 'claude', cwd: os.tmpdir() });
+  assert.equal(bots.update(bot.id, { id: bot.id, effort: 'high' }).ok, true);
+  assert.equal(bots.summary(bot.id).effort, 'high');
+  assert.ok(bots.update(bot.id, { id: bot.id, effort: 'ultra' }).error);
+  assert.equal(bots.update(bot.id, { id: bot.id, effort: '' }).ok, true);
+  assert.equal(bots.summary(bot.id).effort, null);
+});

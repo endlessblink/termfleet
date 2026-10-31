@@ -66,7 +66,7 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
 
 // The fields of a bot that say which provider runs it and how it got there (S2.12). Their one home is provider-state.json,
 // kept next to the bot folders (<bots>/provider-state.json). Anything that reads a bot.json straight from disk calls this.
-export const PROVIDER_FIELDS = ['provider', 'active', 'fallback', 'model', 'sessions', 'providerSwitch', 'lastProviderSwitch', 'handover', 'codexBrief'];
+export const PROVIDER_FIELDS = ['provider', 'active', 'fallback', 'model', 'effort', 'sessions', 'providerSwitch', 'lastProviderSwitch', 'handover', 'codexBrief'];
 export function overlayProviderFields(bot, folder) {
   if (!bot || typeof bot !== 'object') return bot;
   let kept = null;
