@@ -353,3 +353,10 @@ Rule: every "I am working on it / I handed it to an agent" promise is closed tow
 1. When a helper agent finishes, Noam gets a plain update in his own language at once: the task, the quoted result preview (marked "not yet checked") and "I have not checked the result yet; I will tell you what I find." (shipped: `plainHelperUpdate`).
 2. The held follow-up stays a visible open item with the stall nudge (15 quiet minutes) until the bot answers; Slice 3 real events replace the gate (D98), the update in 1 stays.
 3. Still to build (S2.14): a status line for an agent that is still running after 30 minutes ("still working, last activity <time>"), and one when its terminal ended without any report.
+
+## D101 — A gate stops patches (Noam 1 Nov: "no patches ever", "you should have been stopped by a gate for suggesting a patch")
+Why no gate caught it: the existing gates only check the plan task (D80), trial talk (D90) and open tasks (D91); nothing looked at WHETHER A CHANGE FIXES THE CAUSE. So a relay beside a broken gate (D100 step 1) and a fallback list passed.
+Rule, enforced by scripts/termfleet-no-patch-gate.mjs (installed in Claude Code settings; backup settings.json.before-no-patch-20261101):
+1. Before any code change in the repo the agent records the root cause for the active task: `node scripts/termfleet-plan.mjs cause "<the rule that produced the failure>" "<the rule this change replaces>"`; each at least a full sentence; words like patch/stopgap/workaround/safety net/for now are refused in it. Valid 2 hours, per task.
+2. A final message that calls the work a patch, stopgap, workaround, band-aid, safety net, quick fix, hack, "for now" or "until Slice N" is refused (negations like "not a patch" pass). A stopgap is never reported as the fix.
+Off only with TERMFLEET_NO_PATCH=off when Noam says so. Tests: tests/no-patch-gate.test.mjs.
