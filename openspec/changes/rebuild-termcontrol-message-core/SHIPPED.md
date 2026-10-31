@@ -129,3 +129,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 23:55 (release unify-67dada0a9e) — Effort row
 - The Select model sheet now has Effort (Low / Medium / High). It is saved per bot and passed to the provider's own command (Claude `--effort`, GPT `model_reasoning_effort`); the pill reads "Claude · Sonnet 5.5 · High". Checked on a private bridge with a headless phone (open pill, see models and Effort without Haiku, tap High, pill shows High); private check passed. NOT YET: the same pill on the new chat screen (it belongs to the screen move, S2.6).
+
+## 1 Nov 00:10 — Back button on the model picker
+- On the phone, Back while the Select model sheet is open now closes the sheet and leaves you in the same chat (the sheet takes one history step of its own). Checked on a private bridge with a headless phone (open sheet, go back: sheet gone, same chat, composer still there); private check passed.
