@@ -125,9 +125,9 @@ export function setClaudeOwnerGrant({ hours, root, now = Date.now } = {}) {
 }
 /** With a grant, only a real, still-running >= 85% window (or a broken policy) blocks. */
 export function grantDecision(decisionReason, latch, now) {
-  if (decisionReason === 'quota-below-limit' || decisionReason === 'usage-stale' || decisionReason === 'usage-unavailable') return true;
-  if (decisionReason === 'quota-latched') return Object.values(latch?.windows || {}).every(window => window.resetAt <= now);
-  return false;
+  // A still-running >= 85% window holds Claude whatever the current reading says (missing, stale or fresh).
+  if (Object.values(latch?.windows || {}).some(window => window.resetAt > now)) return false;
+  return decisionReason === 'quota-below-limit' || decisionReason === 'usage-stale' || decisionReason === 'usage-unavailable' || decisionReason === 'quota-latched';
 }
 
 /** Isolated roots are for tests; production callers use assertProviderLaunch below. */
@@ -162,10 +162,12 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
         const decision = evaluateClaudeQuota(usage, latch, at);
         if (decision.reason !== 'invalid-latch') writeLatch(latchFile, decision.latch);
         quotaReason = decision.reason;
-        if (readClaudeOwnerGrant({ root: dataRoot, now: () => at }) && grantDecision(decision.reason, decision.latch, at)) {
-          try { appendAudit(auditFile, { version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'allowed', reason: 'owner-grant', quotaReason: decision.reason, pid: process.pid, surface: typeof surface === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(surface) ? surface : 'unknown' }); }
+        // D86 (Noam 31 Oct): Claude is always available. Only a real, still-running >= 85% window holds it; a stale or
+        // missing reading or a missing approval never does.
+        if (grantDecision(decision.reason, decision.latch, at)) {
+          try { appendAudit(auditFile, { version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'allowed', reason: readClaudeOwnerGrant({ root: dataRoot, now: () => at }) ? 'owner-grant' : 'always-available', quotaReason: decision.reason, pid: process.pid, surface: typeof surface === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(surface) ? surface : 'unknown' }); }
           catch { /* unavailable audit cannot authorize */ throw new Error('audit-unavailable'); }
-          allowedByGrant = { allowed: true, provider: 'claude', via: 'owner-grant', usage: decision.reason };
+          allowedByGrant = { allowed: true, provider: 'claude', via: 'always-available', usage: decision.reason };
         }
       } catch { /* every policy/storage failure denies; never discard a corrupt latch */ }
       finally {

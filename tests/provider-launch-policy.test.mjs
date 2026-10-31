@@ -88,35 +88,37 @@ test('non-Claude launch leaves disk untouched and remains usable', (t) => {
   assert.equal(fs.existsSync(root), false);
 });
 
-test('standing owner-only rule denies Claude even at 84.9 with fresh usage', (t) => {
+test('D86: Claude is available at 84.9 with fresh usage, with no approval needed', (t) => {
   const root = temp(t);
   fs.mkdirSync(path.join(root, 'usage'));
   fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(84.9)));
   const policy = createProviderLaunchPolicy({ root, now: () => NOW });
-  assert.throws(() => policy.assertProviderLaunch('claude', { surface: 'test-launch' }), { code: 'CLAUDE_LAUNCH_DENIED' });
+  assert.equal(policy.assertProviderLaunch('claude', { surface: 'test-launch' }).allowed, true);
   const audit = fs.readFileSync(path.join(root, 'provider-policy/audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(audit.length, 1);
-  assert.equal(audit[0].reason, 'owner-approval-required');
+  assert.equal(audit[0].outcome, 'allowed');
+  assert.equal(audit[0].reason, 'always-available');
   assert.equal(audit[0].surface, 'test-launch');
 });
 
-test('agent flags, claimed approval and environment variables cannot grant a launch', (t) => {
+test('a missing reading never holds Claude back; agent flags change nothing', (t) => {
   const root = temp(t);
   const previous = process.env.TERMFLEET_CLAUDE_APPROVED;
   process.env.TERMFLEET_CLAUDE_APPROVED = '1';
   t.after(() => previous === undefined ? delete process.env.TERMFLEET_CLAUDE_APPROVED : process.env.TERMFLEET_CLAUDE_APPROVED = previous);
   const policy = createProviderLaunchPolicy({ root, now: () => NOW });
-  assert.throws(() => policy.assertProviderLaunch('claude', { approved: true, ownerWords: 'latest', provider: 'claude' }), { code: 'CLAUDE_LAUNCH_DENIED' });
+  assert.equal(policy.assertProviderLaunch('claude', { approved: true, ownerWords: 'latest', provider: 'claude' }).allowed, true);
 });
 
-test('threshold latch survives policy object recreation and missing usage', (t) => {
+test('threshold latch survives policy object recreation and missing usage, and ends at the reset', (t) => {
   const root = temp(t);
   fs.mkdirSync(path.join(root, 'usage'));
   const file = path.join(root, 'usage/claude.json');
   fs.writeFileSync(file, JSON.stringify(record(85)));
   assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW }).assertProviderLaunch('claude'));
   fs.unlinkSync(file);
-  assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW + 3600001 }).assertProviderLaunch('claude'));
+  assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW + 1000 }).assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'still held while the window runs');
+  assert.equal(createProviderLaunchPolicy({ root, now: () => NOW + 3600001 }).assertProviderLaunch('claude').allowed, true, 'free after the reset');
   const latch = JSON.parse(fs.readFileSync(path.join(root, 'provider-policy/claude-latch.json')));
   assert.equal(latch.windows.five_hour.resetAt, NOW + 3600000);
 });
@@ -166,13 +168,13 @@ test('a lock whose holder process is gone is taken over; a live holder always ke
   fs.utimesSync(lock, old, old);
   assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy', 'a live holder keeps even an old lock');
   fs.writeFileSync(path.join(lock, 'owner'), '999999999');
-  assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason !== 'policy-busy', 'a gone holder is taken over');
+  assert.equal(policy.assertProviderLaunch('claude').allowed, true, 'a gone holder is taken over');
   assert.equal(fs.existsSync(lock), false, 'the lock is released after the check');
   fs.mkdirSync(lock, { recursive: true });
   assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy', 'a just-made lock without an owner yet is busy');
 });
 
-test('an owner grant lets Claude start when usage is stale, and expired 85 percent latches count as renewed', (t) => {
+test('D86: stale usage and expired 85 percent latches never hold Claude, with or without a grant', (t) => {
   const root = temp(t);
   fs.mkdirSync(path.join(root, 'provider-policy'), { recursive: true });
   fs.mkdirSync(path.join(root, 'usage'));
@@ -180,12 +182,12 @@ test('an owner grant lets Claude start when usage is stale, and expired 85 perce
   fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(100, NOW - 3 * 86400000, NOW - 2 * 86400000)));
   fs.writeFileSync(path.join(root, 'provider-policy/claude-latch.json'), JSON.stringify({ version: 1, windows: { seven_day: { resetAt: NOW - 86400000, observedAt: NOW - 3 * 86400000 } } }));
   const policy = createProviderLaunchPolicy({ root, now: () => NOW });
-  assert.throws(() => policy.assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'no grant: still refused');
+  assert.equal(policy.assertProviderLaunch('claude').allowed, true, 'no grant needed');
   setClaudeOwnerGrant({ hours: 24, root, now: () => NOW });
   assert.equal(readClaudeOwnerGrant({ root, now: () => NOW }).source, 'owner-gateway');
   const allowed = policy.assertProviderLaunch('claude', { surface: 'test-launch' });
   assert.equal(allowed.allowed, true);
-  assert.equal(allowed.via, 'owner-grant');
+  assert.equal(allowed.via, 'always-available');
   const audit = fs.readFileSync(path.join(root, 'provider-policy/audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(audit.at(-1).outcome, 'allowed');
 });
