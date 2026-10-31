@@ -854,7 +854,9 @@ export class Bots {
       pinned: Boolean(bot.pinned), hidden: Boolean(bot.hidden), notify: bot.notify !== false,
       proposedProfile: bot.proposedProfile || null,
       helpers: this.helpers(id),
-      mainResetsAt: (bot.active && bot.active !== bot.provider) ? (this.health()[bot.provider]?.limitedUntil || null) : null,
+      // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
+      mainResetsAt: (bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind !== 'launch-guard') ? (this.health()[bot.provider]?.limitedUntil || null) : null,
+      mainNeedsApproval: Boolean(bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind === 'launch-guard'),
       id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
       state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
@@ -1186,7 +1188,8 @@ export class Bots {
 
   markLimited(provider, limit) {
     const health = this.health();
-    health[provider] = { limitedUntil: limit?.resetsAt || this.now() + 30 * 60 * 1000, resetKnown: Boolean(limit?.resetsAt), text: limit?.text || '', at: this.now() };
+    const launchGuard = /launch guard/i.test(limit?.text || '');
+    health[provider] = { limitedUntil: limit?.resetsAt || this.now() + 30 * 60 * 1000, resetKnown: Boolean(limit?.resetsAt), text: limit?.text || '', at: this.now(), ...(launchGuard ? { kind: 'launch-guard' } : {}) };
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const file = path.join(this.dir, 'provider-health.json');
     const tmp = `${file}.${process.pid}.tmp`;
