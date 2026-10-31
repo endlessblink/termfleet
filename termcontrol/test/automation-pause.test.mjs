@@ -52,3 +52,14 @@ test('paused actual sleep entry cannot inspect or kill a terminal',async()=>{
  await vm.runInNewContext(extract('export async function sweepIdleAgents()','if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_SLEEP)').replace('export async','async')+'\nsweepIdleAgents()',context);
  assert.equal(effects,0);
 });
+
+test('an interrupted read-only poll settles itself at start and no longer freezes every automatic action (31 Oct 18:08)', t => {
+  const dir = temporary(t);
+  const write = (name, row) => fs.writeFileSync(path.join(dir, name), JSON.stringify(row));
+  write('11111111-1111-4111-8111-111111111111.pending.json', { version: 1, id: '11111111-1111-4111-8111-111111111111', label: 'terminal-health', reference: null, at: 1 });
+  const ok = createAutomaticActionBarrier({ env: {}, operationsDir: dir });
+  assert.equal(ok.paused, false, 'a leftover poll does not pause anything');
+  assert.equal(fs.readdirSync(dir).length, 0, 'its marker is gone');
+  write('22222222-2222-4222-8222-222222222222.pending.json', { version: 1, id: '22222222-2222-4222-8222-222222222222', label: 'routine-poll', reference: null, at: 1 });
+  assert.equal(createAutomaticActionBarrier({ env: {}, operationsDir: dir }).paused, true, 'anything that might have sent something is still retained');
+});

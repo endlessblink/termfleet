@@ -7,6 +7,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * Records contain operation references only, never queue words or terminal input.
  * An interrupted/unknown operation is retained, never reclaimed or replayed here.
  */
+// Labels of polls that only read state or write their own notes; an interrupted one is safe to forget.
+export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move']);
 export function createAutomaticActionBarrier({ file, env = process.env, stat = fs.lstatSync,
   operationsDir, now = Date.now } = {}) {
   let draining = false, storageBlocked = false;
@@ -39,6 +41,9 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
             trimCompleted();
             continue;
           }
+          // 1 Nov: a restart in the middle of a read-only poll (terminal-health, 18:08 on 31 Oct) left a marker that froze EVERY automatic
+          // action until someone cleaned it by hand. Polls that only look, never send, settle themselves; deliveries and anything else are still retained.
+          if (row.kind !== 'delivery' && SELF_SETTLING.has(String(row.label))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
           if (row.kind === 'delivery') deliveries.set(row.id, {...row, state:'uncertain'});
           retained.set(row.id, { id: row.id, label: String(row.label || 'automatic operation'), reference: row.reference ?? null, reason: 'interrupted operation' });
         } catch { storageBlocked = true; }
