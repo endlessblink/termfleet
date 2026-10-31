@@ -114,3 +114,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 22:55 (release unify-5095f9ac38) — S2.3c done
 - The 80% and 85% notes now say who used the most this week ("Biggest user this week: Freelance-desk_dev"), taken from the token record. With the reset time and the 85% card, all of S2.3c is shipped; proof comes when a real window reaches 80%.
+
+## 31 Oct 23:20 (release unify-0916de7d79) — S2.12: bot provider fields in one home; a failed way back never holds a message
+- Which provider a bot uses, its backup, model, sessions and switch state now have one home (provider-state.json, per bot). bot.json is no longer a copy: its first write after this release moves those fields out; every reader (the bridge and the team/caller scripts) goes through the same door, so nothing reads a stale copy. Old bots read correctly before their first write. Private check 227/0.
+- **A failed way back to Claude no longer stops the bot.** If a bot that prefers Claude but runs on GPT fails the carry-over, it stays on GPT, pauses the way back for 3 hours, tells the chat in one plain line, and answers the message. Covered by a test of exactly the coach's case. Next real message to each parked bot will try Claude with the new, simpler confirmation: first live proof of S2.12 step 6.
+- Left in S2.12: the terminal status line's usage writer (outside HUD script) and deleting the old files once nothing reads them.
