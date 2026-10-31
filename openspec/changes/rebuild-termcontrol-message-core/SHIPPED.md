@@ -70,3 +70,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 21:10 — health-coach_dev is on the new chat base in production
 - The move ran undisturbed: mode on, old chat archived with its history copied, 25 stuck helper results carried over as visible items. It appears in the normal bot list and opens the new chat screen. Bridge stayed up. NOT YET seen on his phone; undo = the page's "Back to the old chat" button, or TC_TRIAL_AUTOSTART removed plus the switch off.
+
+## 31 Oct 21:11 — health-coach_dev is back on the OLD chat (rolled back)
+- Within a minute of the move Noam reported "Healthbot doesn't exist now / I don't see the coach anywhere": the bot was archived by the move and my list entry for it did not show on his phone. I returned it to the old chat (release unify-a56776cd44, bot back in the bots list, history intact). The earlier "live on the new chat" line above is superseded.
+- Lesson (hard rule): a bot move to the new base needs a private render check of the bot LIST and the new screen on his real data copy BEFORE any production switch. Added to S2.6; no more switching on a live bot to find out.
