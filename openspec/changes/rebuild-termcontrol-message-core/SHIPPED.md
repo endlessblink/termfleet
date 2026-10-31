@@ -28,3 +28,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Freelance Desk open tasks 41 → 22.** 19 were lines of an instruction another agent pasted into the chat, split into fake tasks. Dropped with that reason; the 22 left are your real requests.
 - Latest ship that failed its safety check (unify-dc0dd8fd99) was not applied; the next ship went through.
 - 31 Oct 18:20: fresh Claude usage reading arrived from the new Sonnet terminal instance (46% 5h, 15% week); the meter shows real numbers while a terminal Claude session runs. Still NOT YET: a source that works without one (Slice 2).
+
+## 31 Oct (release unify-7c5799e052; undo: `node scripts/tf-release.mjs rollback --yes`) — Slice 2 opened (D89)
+- **Helper cards show the goal in plain words**, not "Read /…/child-tasks/….md and carry out the instructions". The file text is folded under details.
+- **"Working on it" now needs fresh activity.** Two minutes with none shows "Not started yet — no activity for Nm" (or "No activity for Nm" if it spoke before). Test added. Shipped, NOT YET proven on a real helper card (S2.1 stays open until one is seen).
+- Plan: Slice 2 opened on Noam's word ("continue with the plan", "don't wait for me to click"). The trial chat at /app/trial/ stays available; I no longer wait on it.
