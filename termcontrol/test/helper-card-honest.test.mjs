@@ -33,3 +33,11 @@ test('a helper that spoke before and went quiet says no activity, not working', 
   const t = busyWords({ stalledForMs: 300_000 }, [{ kind: 'user' }, { kind: 'assistant', text: 'ok' }]);
   assert.match(t, /^No activity for 5m/);
 });
+
+test('a real sentence of progress is readable text, a short step label stays muted', () => {
+  const c = vm.createContext({});
+  vm.runInContext(grab('const activityClass=', '\n'), c);
+  vm.runInContext('this.f=activityClass', c);
+  assert.equal(c.f('Checking something'), 'bot-activity');
+  assert.equal(c.f("Desk and the job board are both running, but its health page reports a failure."), 'bot-activity bot-narration');
+});
