@@ -105,3 +105,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 22:25 — Allow lasts until you stop it
 - Noam: "24 hours is limiting." The usage line now has "Allow until I stop it" (one tap) and "Stop allowing" (one tap); the grant has no 24-hour end (10 years). The line says what is true: "Available · usage below 85%", "Held at 85% · tap Allow to continue", or "Allowed until you stop it".
 - How the reset time is known: Claude reports it itself with every run (the five-hour and weekly windows each carry a reset time), and the hold ends by the clock at that time. If Claude ever refuses without giving a time, the app guesses 30 minutes and looks again; that case is the only one that is not exact. NOT YET: a visible "reset at HH:MM" for a held window.
+
+## 31 Oct 22:35 — S2.3c part: reset time on a held window
+- When Claude is held at 85% the usage line now says "Held at 85% · resets Sat 18:06 · or tap Allow" (the time comes from Claude's own report, kept in the one provider-state file). NOT YET: the card that appears by itself with the one tap, and the biggest-using bot named in the 80% note. Plan driver: the bot-switching fields move (S2.12) needs its own design pass first; they are read in several hundred places in bots.mjs.
