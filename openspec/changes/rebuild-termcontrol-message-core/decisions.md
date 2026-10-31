@@ -164,3 +164,18 @@ Found 31 Oct: a Stop exists only in bot chats and only while the app believes th
 - Each gap the audit finds is put to Noam as a grill question through the questions tool; his answer becomes a decision here.
 - From now on every new TermFleet/TermControl request is linked to a decision in this plan, or flagged as a gap, the same day.
 - No building starts until every audited request is covered or Noam marks it out of scope.
+
+## Request-audit gaps (requests-audit.md), grilled 31 Oct
+- D40 Drafts saved (R-16412): text and attachments being typed are saved per chat and survive refreshes, restarts and switching chats until sent or cleared.
+- D41 Scroll never jumps (R-16423, 16429, 16432, 16435): the chat stays where Noam is reading; new items never pull him down unless he is at the bottom; a "new below" chip instead.
+- D42 No flashing (R-20823): only the changed message redraws; nothing else blinks or moves while a reply streams in.
+- D43 Truthful running animation (R-16564, R-17156): shown only while the record says a turn or tool is running; stops the moment it ends.
+- D44 Dismiss and hide (R-16460, R-18704): any task or request can be dismissed with one tap (recorded, undoable); the requests panel can be hidden per chat and stays hidden.
+- D45 Groups (R-20481, R-20527): right-click or long-press a group to close it; "Delete group" removes it for good after one confirmation; the chats inside are kept.
+- D46 Group dialog (R-16385, R-16392): a clean, readable add-bots / new-group dialog on phone and desktop, approved by Noam from a picture first.
+- D47 Solid menus (R-20526): every menu and popup has a solid background on phone and desktop.
+- D48 The one record is a SQLite database from day one (Noam: "why not 2? isn't not having a db the reason for some of these issues?" and "why didn't you suggest sql lite from the get go"). Yes: many JSON files rewritten whole by several writers, with no all-or-nothing saves and no duplicate refusal, are a direct cause of lost, half-saved, duplicated and returning items. The writer is the only process that changes it; every view, agent and the Obsidian copies read from it; uniqueness of ids is enforced by the database itself. Supersedes the "append-only files" choice in design.md. Why it was not proposed first: the design was fitted to the existing files to keep the change small — the same habit as patching.
+- D49 Complaints (R-17164, 17244, 17309, 17318, 17388): a complaint is a record item first (cause, status), copied automatically to an Obsidian note; agents get the open complaints with every related task; it closes only with real-use proof.
+- D50 Request notes (R-16364): every request keeps its own Obsidian note, written automatically one-way from the record.
+- D51 Shared rules are enforced in code (R-17671, R-18602): every agent reads and writes the one record (D48) through the writer, and shared rules are enforced by the writer and the policy lists, not only by instructions.
+- D52 Approvals as policy rows (R-18149, 18580, 18581, 20031): screen takeover, spending and deleting are rows in the policy list that always require Noam's button approval, recorded in the record.

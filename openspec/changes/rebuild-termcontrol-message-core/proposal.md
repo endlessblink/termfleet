@@ -6,7 +6,7 @@ TermControl keeps the same facts (messages, requests, questions, hand-offs, help
 
 ## What Changes
 
-- **BREAKING (internal):** one append-only record per conversation, written by one writer, replaces the separate chat, request, owner-word, question, hand-off and helper stores (D1). Old history is imported once, read-only.
+- **BREAKING (internal):** one record in a SQLite database (append-only entries per conversation), written by one writer, replaces the separate chat, request, owner-word, question, hand-off and helper stores (D1). Old history is imported once, read-only.
 - Agents report received / working / waiting / finished for each message id through their own hooks into a local outbox; nothing is inferred from screen or log text (D2, D6, D25).
 - Every item carries a kind stamped at write time (D4); every waiting item has a visible state and reason (D7).
 - Bots wake only on rows of an editable wake-rule list; everything else is shown to Noam at no token cost (D5, D8, D12).
