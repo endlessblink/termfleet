@@ -91,4 +91,4 @@ Release: `node scripts/tf-release.mjs ship --yes` from this worktree after a ful
 7. Terminal supervisor — DONE: automatic work (incl. idle cleanup) back on since 00:31; bot runs leave nothing behind.
 8. Release with undo — DONE: tf-release ship/rollback with automatic undo, used for every ship tonight.
 9. End-to-end check — DONE: repaired private e2e test (app -> bot -> receiver verifies) + live phone check 00:54.
-Final full-suite confirmation of the 02:1x ship is running; on any regression: rollback.
+Final full-suite confirmation of the 02:1x ship: 2410 tests, 0 real regressions vs before tonight (two screen tests failed only under full load and pass alone 2/2). Goal met; remaining failures (78) all predate tonight.
