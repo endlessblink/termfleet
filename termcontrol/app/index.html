@@ -1487,8 +1487,11 @@ const ui=(en,he)=>chromeLocale==='he'?he:en;
 const composerPlaceholder=name=>innerWidth<360?ui("Message…","הודעה…"):ui(`Message \u2068${name}\u2069…`,`הודעה אל \u2068${name}\u2069…`);
 const noticeSummary=content=>{if(content==='Technical context')return ui('Technical details','פרטים טכניים');const first=content.split('\n')[0];const count=first.match(/Planning check blocked: (\d+) open items/);return count?ui(`${count[1]} planning items need review`,`${count[1]} פריטי תכנון דורשים בדיקה`):/Planning check blocked/i.test(first)?ui('Planning needs review','התכנון דורש בדיקה'):first.slice(0,160);};
 const deliveryError=message=>{const errors=[[/request changed|question changed|no longer current/i,'The question changed. Refresh and review it again.','השאלה השתנתה. רעננו ובדקו אותה שוב.'],[/already.*(sent|dispatch)|already answered/i,'An answer has already been sent. Check the terminal.','תשובה כבר נשלחה. בדקו במסוף.'],[/Custom answers are disabled/i,'Custom answers are disabled until this terminal form is verified.','תשובות אישיות מושבתות עד לאימות הטופס הזה.']];const known=errors.find(([pattern])=>pattern.test(message));return known?ui(known[1],known[2]):message;};
-const shortTask=text=>{let t=String(text||'').replace(/\s+/g,' ').trim();if(!t)return '';if(/^(?:Read|Open)\s+\//i.test(t))return ui('Continuing from a handoff','ממשיך מהעברה');t=t.replace(/^[-–•*>\s]+/,'').replace(/\/[\w.\-\/]{6,}/g,'').replace(/\s+/g,' ').trim();let first=t.split(/(?<=[.!?:])\s/)[0]||t;if(first.length<20&&first.endsWith(':'))first=t;return first.length>46?first.slice(0,44).replace(/\s+\S*$/,'')+'…':first;};
-const technicalTask=text=>/^\s*(?:Read|Open)\s+\/[^\n]+\/HANDOFF[^\n/]*\.md\.?\s*$/i.test(String(text || ''));
+const childTaskGoal=text=>{const m=/(?:^|\n)\s*Goal:\s*(.+?)(?:\s+Full instructions:|\n|$)/i.exec(String(text||''));return m&&/child-tasks\/[\w-]+\.md/.test(String(text))?m[1].replace(/\s+/g,' ').trim():''};
+const shortTask=text=>{let t=String(text||'').replace(/\s+/g,' ').trim();if(!t)return '';const goalOnly=childTaskGoal(text);if(goalOnly)return goalOnly.length>160?goalOnly.slice(0,157)+'…':goalOnly;if(/^(?:Read|Open)\s+\//i.test(t))return ui('Continuing from a handoff','ממשיך מהעברה');t=t.replace(/^[-–•*>\s]+/,'').replace(/\/[\w.\-\/]{6,}/g,'').replace(/\s+/g,' ').trim();let first=t.split(/(?<=[.!?:])\s/)[0]||t;if(first.length<20&&first.endsWith(':'))first=t;return first.length>46?first.slice(0,44).replace(/\s+\S*$/,'')+'…':first;};
+const technicalTask=text=>/^\s*(?:Read|Open)\s+\/[^\n]+\/HANDOFF[^\n/]*\.md\.?\s*$/i.test(String(text || ''))||/Read \S*child-tasks\/[\w-]+\.md and carry out the instructions/.test(String(text || ''));
+// D88: "Working" needs fresh evidence. A pane that shows no activity for 2 minutes is never called working.
+const busyWords=(pane,events)=>{const quiet=Number(pane?.stalledForMs)||0;if(quiet<120000||pane?.producing)return ui('Working on it','עובד על זה');const heard=(events||[]).some(e=>e.kind!=='user'&&e.kind!=='notice');return heard?ui(`No activity for ${stallAge(quiet)}`,`ללא פעילות ${stallAge(quiet)}`):ui(`Not started yet — no activity for ${stallAge(quiet)}`,`עדיין לא התחיל — ללא פעילות ${stallAge(quiet)}`)};
 let visitNotice=null,focusedPane=null;
 // Freeze the rendered fleet order for one traversal; polling never retargets a swipe.
 let fleetPaneRecords=new Map(),chatOrder=[],chatNavigationBusy=false,saveChatView=null;
@@ -5144,7 +5147,7 @@ async function chat(id,{motion=null,initialFeed=null}={}) {
     })
       + unconfirmedSent(sentQueue,visibleEvents).map(entry=>messageHtml('user',entry.text,'you',entry.delivered?'sent — waiting for the agent to read it':'sending…',' mine pendingmsg')).join('')
       + (d.producing || ['working','producing'].includes(avatarState(d.pane))
-        ? `<div class="busyline" role="status"><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${ui('Working on it','עובד על זה')}</span></div>`
+        ? `<div class="busyline" role="status"><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${busyWords(d.pane,visibleEvents)}</span></div>`
         : '');
 
     // Once the agent's own record shows it, stop holding our copy.
