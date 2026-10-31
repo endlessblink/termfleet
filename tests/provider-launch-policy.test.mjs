@@ -208,3 +208,12 @@ test('D86: an owner grant lifts a still-running 85 percent hold; without it the 
   assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW }).assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'back to held after revoke');
 });
 
+
+test('the held window carries the time it resets, so the app can say when the hold ends', (t) => {
+  const root = temp(t);
+  fs.mkdirSync(path.join(root, 'usage'));
+  fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(90)));
+  assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW }).assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' });
+  const latch = createProviderState({ file: path.join(root, 'provider-policy/provider-state.json') }).latch();
+  assert.ok(Object.values(latch.windows).every((w) => w.resetAt > NOW), 'a reset time is recorded for each held window');
+});

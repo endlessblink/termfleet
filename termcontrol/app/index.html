@@ -1964,7 +1964,8 @@ const claudeApprovalText=()=>{if(!claudeApproval)return ui('checking…','בוד
   const use=a.usage==='quota-latched'?ui('stopped: 85% reached','נעצר: הגעת ל־85%'):a.usage==='usage-stale'||a.usage==='usage-unavailable'?ui('usage not known','הצריכה לא ידועה'):ui('usage below 85%','הצריכה מתחת ל־85%');
   const forever=a.allowed && a.until-Date.now()>365*86400000;
   if(a.allowed)return forever?ui(`Allowed until you stop it · ${use}`,`מאושר עד שתפסיק · ${use}`):ui(`Approved until ${new Date(a.until).toLocaleString(usageLocale())} · ${use}`,`מאושר עד ${new Date(a.until).toLocaleString(usageLocale())} · ${use}`);
-  return a.usage==='quota-latched'?ui('Held at 85% · tap Allow to continue','מוחזק ב־85% · לחץ אישור להמשך'):ui(`Available · ${use}`,`זמין · ${use}`);};
+  const at=a.holdUntil?new Date(a.holdUntil).toLocaleString(usageLocale(),{weekday:'short',hour:'2-digit',minute:'2-digit'}):null;
+  return a.usage==='quota-latched'?(at?ui(`Held at 85% · resets ${at} · or tap Allow`,`מוחזק ב־85% · מתאפס ${at} · או לחץ אישור`):ui('Held at 85% · tap Allow to continue','מוחזק ב־85% · לחץ אישור להמשך')):ui(`Available · ${use}`,`זמין · ${use}`);};
 async function claudeApprovalCall(hours){try{const r=await fetch('/api/claude-approval',hours===undefined?{credentials:'same-origin',cache:'no-store'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({hours})});
   claudeApproval=r.ok?await r.json():{error:ui('Sign in again to change this.','התחבר שוב כדי לשנות.')};}catch{claudeApproval={error:ui('Could not reach the app.','אין חיבור לאפליקציה.')};}
   document.querySelectorAll('.claude-approval-state').forEach(el=>{el.textContent=claudeApprovalText();});}

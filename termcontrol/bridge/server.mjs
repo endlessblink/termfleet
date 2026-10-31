@@ -1414,7 +1414,9 @@ const handle = async (req, res) => {
     }
     const grant = readClaudeOwnerGrant();
     const status = providerLaunchStatus();
-    return json(res, 200, { allowed: Boolean(grant), until: grant?.until || null, usage: status.quota?.reason || null, lastRefusal: status.recent.filter(entry => entry.outcome === 'denied').at(-1) || null });
+    // When the hold ends: the latest reset time among the windows that reached 85% and are still running (from Claude's own report).
+    const holdUntil = Math.max(0, ...Object.values(status.quota?.latch?.windows || {}).map((w) => Number(w.resetAt) || 0).filter((t) => t > Date.now())) || null;
+    return json(res, 200, { allowed: Boolean(grant), until: grant?.until || null, holdUntil, usage: status.quota?.reason || null, lastRefusal: status.recent.filter(entry => entry.outcome === 'denied').at(-1) || null });
   }
   if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;
