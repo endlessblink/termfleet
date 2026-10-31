@@ -258,7 +258,29 @@ Answer given: the base (record, ids, events, direct runs, rule lists as data) is
 - R37 (Stop execution) Stop sets a cut-off: queued work is held, late results from before Stop are ignored, child helpers stop, and the actual stop time of each is shown.
 - R38 (provider switching) After a failure before any action, the backup continues; if something may already have happened, the work is held for review, never repeated blindly.
 - R39 (outage limits) Reserved disk headroom; near-full storage refuses new work with a clear notice; nothing already accepted is lost.
-- Paused at review question 40 of 60 (Noam dismissed the card, 31 Oct). Remaining: 40 schema upgrades, 41 shared view, 42 large history, 43 core access, 44 database protection (deferred by D80), 45 phone identity, 46 untrusted content, 47 attachments access, 48 read ticks, 49 reporter health, 50 deadlines/scheduler, 51 rule precedence, 52 restart truth, 53 safe cleanup, 54 task authority (agent-ops), 55 retention, 56 observability, 57 behavioral tests, 58 trial ownership, 59 scorecard fairness, 60 terminal-check unknowns (report: 2 fixed, 0 broken, 42 unknown).
 
 ## D81 — "One user" means one trusted owner, not light use (Noam: "as a single user, I encountered enough issues for several users because I use what I build as a power user")
 Keep everything that handles heavy real use: many bots, many terminals, parallel helpers, long histories, restarts, duplicates, ordering, concurrent actions, disk limits (R31–R39 stand). Cut only defenses against untrusted parties (hostile local programs, multi-tenant security) and ceremony without a reliability payoff. D80 is enforced by tasks.md: only Slice 1 may be started; later slices open after Slice 1 passes on real use.
+- R40 (schema) Each database layout change is a numbered upgrade run after a checked backup, all-or-nothing; an incompatible old client is refused clearly.
+- R41 (derived views) The core computes the current state once; every screen reads that shared view and knows its freshness.
+- R42 (history) Recent messages load instantly, older ones page in on scroll; tested on Noam's biggest real chats for speed and memory.
+- R43 (core access) Each agent may report only about its own conversation and run; owner actions come only through the signed-in phone/desktop. Light-weight, per D81.
+- R44 (database protection) Deferred per D81: all our parts go through the core; revisit only if needed.
+- R45 (phone identity) Phone requests are signed in and checked at the gateway, then forwarded; the core is never exposed to the network.
+- R46 (untrusted content) Sender and kind are set by the core, never by text; links are checked safely; text cannot pose as Noam's approval.
+- R47 (attachments) Stored once, checked, and handed only to agents in that conversation, with a per-agent receipt.
+- R48 (ticks) Each tick means one exact checked stage (sent / agent received); nothing shows "read" or "understood" unless really known.
+- R49 (reporter health) Each agent's reporting is checked with a small probe, so idle and reporting-broken are told apart, never guessed from silence.
+- R50 (deadlines) One saved scheduler fires time-based events once each, surviving restarts; a bot gets a turn only when a rule needs judgment. No nagging timers.
+- R51 (rule precedence) Rules have a defined order ("never" beats "do"); each change is versioned, tested against the others and can be rolled back.
+- R52 (restart truth) The real process exit is recorded and matched with any late final report; "exited", "crashed" or "unknown" only from evidence.
+- R53 (safe cleanup) Before closing a finished helper: result delivered, owned by the bot, no unsaved work or independent chat inside; otherwise it stays open and says why.
+- R54 (task authority) agent-ops stays the one shared task list; the record stores links to those tasks and what ran.
+- R55 (retention) History is kept; anything sensitive can be redacted or removed on Noam's request, consistently in backups and copies.
+- R56 (observability) Every step logs the same ids, so any lost or stuck message can be followed to the exact step where it stopped.
+- R57 (behavioral proof) Tests run the real database and core with fake AI and deliberately crash, duplicate, delay and race things; no tests that only read source text.
+- R58 (trial ownership) Each trial chat is handled by exactly one backend; both screens are views of it; nothing sent or answered twice.
+- R59 (scorecard) Fair comparison: equal windows, rates per message, cost and speed spreads, and Noam's own use counted.
+- R60 (terminal unknowns) Each of the 42 unknown terminal issues gets one small private test that settles it; those affecting daily use block the switch-over until settled; the rest stay listed.
+
+All 60 independent-review points answered (31 Oct). Next per R30: turn D1–D81 and R1–R60 into spec scenarios with tests and owners, then start Slice 1 only (D80).
