@@ -19,12 +19,16 @@ const read = (file) => { try { return readFileSync(file, 'utf8'); } catch { retu
 /** Open tasks of the slice that may be built now: lines "- [ ] S1.4 ..." under the Slice 1 heading. */
 export function openTasks(planDir = PLAN_DIR) {
   const text = read(path.join(planDir, 'tasks.md'));
-  const start = text.search(/^## Slice 1\b/m);
-  if (start < 0) return [];
-  const rest = text.slice(start + 1);
-  const next = rest.search(/^## /m);
-  const section = next < 0 ? rest : rest.slice(0, next);
-  return [...section.matchAll(/^- \[ \] (S1\.\d+)\b(.*)$/gm)].map((m) => ({ id: m[1], text: m[2].trim().slice(0, 140) }));
+  const out = [];
+  for (const slice of ['1', '2']) { // D89: Slice 2 opened on Noam's word
+    const start = text.search(new RegExp(`^## Slice ${slice}\\b`, 'm'));
+    if (start < 0) continue;
+    const rest = text.slice(start + 1);
+    const next = rest.search(/^## /m);
+    const section = next < 0 ? rest : rest.slice(0, next);
+    for (const m of section.matchAll(new RegExp(`^- \\[ \\] (S${slice}\\.\\d+)\\b(.*)$`, 'gm'))) out.push({ id: m[1], text: m[2].trim().slice(0, 140) });
+  }
+  return out;
 }
 
 /** Exceptions: "- E-3: what (Noam R-20965)". Only Noam's own request ids make an exception. */

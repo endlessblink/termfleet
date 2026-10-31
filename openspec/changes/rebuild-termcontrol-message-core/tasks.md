@@ -13,7 +13,16 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [x] S1.6 (private import proven; live switch remains S1.7) Import that one chat's history, checked item by item (R28); 3,517 originals and 3 attachment blobs, 160 open requests, exact old views and restart replay verified; see termcontrol/core/import/EVIDENCE.md
 - [ ] S1.7 Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong
 
-## Slice 2+ — opened only after Slice 1 passes
+## Slice 2 — all bots on the new base, small turns, true usage (opened 31 Oct by D89)
+
+- [ ] S2.1 Live progress on every helper card (D88, D43, R16): the task shows in plain words (no file path); "Working" only with a fresh event; no first event in 2 minutes shows "not started yet" + reason + Stop; verified on a real helper card
+- [ ] S2.2 True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open
+- [ ] S2.3 Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button
+- [ ] S2.4 Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard
+- [ ] S2.5 Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard
+- [ ] S2.6 Remaining bots move to the new base one at a time, each checked on real chats
+
+## Slice 3+ — opened only after Slice 2 passes
 ## Later — terminal engine (parallel check done: 2 fixed, 0 broken, 42 unknown) (parallel, D9) — owner: Codex "Terminal reliability check"
 
 - [ ] 0.1 Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file
