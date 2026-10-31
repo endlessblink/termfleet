@@ -22,7 +22,7 @@ let text = 'Continued after the verified transfer.';
 if(validation) {
   const json=input.split(/<portable-context[^>]*>\\n/)[1].split('\\n</portable-context>')[0];
   const p=JSON.parse(json);
-  text=JSON.stringify({sha256:crypto.createHash('sha256').update(json).digest('hex'),turns:p.chat.length,records:p.records.length,openItems:p.openItems.map(i=>i.id),lastAction:{inflight:p.unfinished.inflight?.text||null,retry:p.unfinished.retry?.text||null,lastRecordLine:p.records.at(-1)?.line??null},unavailable:[]});
+  text=JSON.stringify({sha256:crypto.createHash('sha256').update(json).digest('hex'),turns:p.counts.turns,records:p.counts.records,openItems:p.counts.openItems,lastRecordLine:p.counts.lastRecordLine});
 }
 console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text}}));
 console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:1,output_tokens:1}}));

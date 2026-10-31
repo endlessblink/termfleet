@@ -1327,6 +1327,10 @@ export class Bots {
         onStart: stop => { const current = this.running.get(id); if (current) current.stop = stop; },
         onEvent: event => { if (event.session) session = event.session; if (event.action || event.step) usedTool = true; },
       });
+      if (!verifyReceipt(context, result.text)) {
+        // Evidence for the next fix: what the new provider actually answered (no secrets: it is a short JSON receipt or prose).
+        try { fs.writeFileSync(path.join(this.folder(id), 'receipt-last-failure.json'), JSON.stringify({ at: this.now(), target: transfer.target, expected: context.receipt, answered: String(result.text ?? '').slice(0, 3000), error: result.error ? String(result.error).slice(0, 300) : null, usedTool, session: !!session, code: result.code ?? null }), { mode: 0o600 }); } catch { /* evidence only */ }
+      }
       if (result.error || result.killed || result.stopped || (result.code != null && result.code !== 0) || usedTool || !session || !verifyReceipt(context, result.text)) throw new Error('The new provider did not verify the full context and open work.');
       checkContext(context);
       this.providerGate(transfer.target, { surface: 'bot-provider-commit', scope: id });
@@ -1338,7 +1342,7 @@ export class Bots {
       delete current.providerSwitch;
       delete current.handover;
       this.write(current);
-      this.append(id, { role: 'system', text: `${providerName(transfer.target)} acknowledged ${context.receipt.turns} chat entries, ${context.receipt.records} public source records and ${context.receipt.openItems.length} open requests. Private reasoning is excluded; identical understanding cannot be guaranteed.` });
+      this.append(id, { role: 'system', text: `${providerName(transfer.target)} acknowledged ${context.receipt.turns} chat entries, ${context.receipt.records} public source records and ${context.receipt.openItems} open requests. Private reasoning is excluded; identical understanding cannot be guaranteed.` });
       return null;
     } catch (error) {
       const current = this.read(id);

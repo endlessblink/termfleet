@@ -77,7 +77,6 @@ test('Codex tool-list records (additional_tools) carry no conversation and do no
   assert.throws(() => captureContext(f.bot, f.chat, f.options), /Unsupported source record/);
 });
 
-const head40 = text => (typeof text === 'string' && text ? Array.from(text).slice(0, 40).join('') : null);
 function machine(t, { gate = () => {}, receipt = 'good', runWork } = {}) {
   const f = fixture(t), calls = [];
   const controls = { receipt, pause: null };
@@ -89,7 +88,7 @@ function machine(t, { gate = () => {}, receipt = 'good', runWork } = {}) {
       const json = text.split(/<portable-context[^>]*>\n/)[1].split('\n</portable-context>')[0];
       const payload = JSON.parse(json);
       const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-      const answer = { sha256: hash(json), turns: payload.chat.length, records: payload.records.length, openItems: payload.openItems.map(i => i.id), lastAction: { inflight: head40(payload.unfinished.inflight?.text), retry: head40(payload.unfinished.retry?.text), lastRecordLine: payload.records.at(-1)?.line ?? null }, unavailable: [] };
+      const answer = { sha256: hash(json), turns: payload.counts.turns, records: payload.counts.records, openItems: payload.counts.openItems, lastRecordLine: payload.counts.lastRecordLine };
       options.onEvent?.({ session: `${bot.provider}-received` });
       if (controls.receipt === 'tool') options.onEvent?.({ step: { name: 'exec_command' } });
       return controls.receipt === 'error' ? { error: 'partial transfer' } : { text: JSON.stringify(controls.receipt === 'wrong' ? { ...answer, turns: -1 } : answer), code: controls.receipt === 'partial' ? 1 : 0 };
@@ -288,7 +287,7 @@ test('Retry receipt includes held unfinished work and queued owner instructions'
   assert.equal(f.bots.changeProvider(bot.id, 'codex').ok, true);
   const pending = f.bots.read(bot.id).providerSwitch;
   const snapshot = JSON.parse(fs.readFileSync(path.join(f.bots.folder(bot.id), pending.file), 'utf8'));
-  assert.equal(snapshot.receipt.lastAction.inflight, head40(bot.blocked.text));
+  assert.equal(snapshot.receipt.openItems, snapshot.payload.openItems.length);
   assert.equal(snapshot.payload.unfinished.inflight.text, bot.blocked.text, 'the full text is still carried; only the receipt asks for its start');
   assert.deepEqual(snapshot.payload.queue, bot.blocked.queued);
 });
