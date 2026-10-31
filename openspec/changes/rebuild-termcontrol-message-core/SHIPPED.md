@@ -132,3 +132,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 1 Nov 00:10 — Back button on the model picker
 - On the phone, Back while the Select model sheet is open now closes the sheet and leaves you in the same chat (the sheet takes one history step of its own). Checked on a private bridge with a headless phone (open sheet, go back: sheet gone, same chat, composer still there); private check passed.
+
+## 1 Nov 00:35 (release unify-505a06bf89) — the coach move: private end-to-end check passed, then production
+- `node scripts/private-move-check.mjs` (also part of `private-check`) runs the WHOLE coach move on a copy of his real data with a fake provider: list before, switch on, the coach row still in the list and flagged, the phone opens the new screen, a sent message gets an answer, switch off brings the old chat back, no page errors. It found and fixed real problems on the way (a list row that did not open the new screen; stale leftovers in the coach's state). It passed on this commit.
+- Live: with TC_NEW_BASE_MOVE=1 the bridge moves the coach by itself, one attempt a minute, only when it is idle and ready (closure proof written for helpers whose terminals are gone; a stale failed-switch note cleared; nothing is forced while it works). Outcomes are in new-base-switch.log. Undo: the page's "Back to the old chat", or remove TC_NEW_BASE_MOVE and restart. NOT YET: the move itself has not happened (the coach is busy with its helper).
