@@ -5,8 +5,8 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 ## Slice 1 — one real chat end to end on the new base (start here)
 
 - [x] S1.0 Design cleanup of the chat screen (design-cleanup.md): three mockups inside the real interface with links (D73); Noam picks one; his pick is locked (D18/D55) before S1.5 starts; verified by Noam's choice recorded in decisions.md
-- [ ] S1.1 SQLite record with the conversation-record schema (unique ids, kinds, states, transactions); verified by a test per scenario in specs/conversation-record that applies to one chat
-- [ ] S1.2 Small local core service as the only writer, plus the outside inbox for reports (R1, R24); verified by a restart test: a report sent during an outage lands exactly once
+- [x] S1.1 (built, 26/27 behaviour tests pass, import deferred to S1.6; real-use proof at S1.7) SQLite record with the conversation-record schema (unique ids, kinds, states, transactions); verified by a test per scenario in specs/conversation-record that applies to one chat
+- [x] S1.2 (built and tested with restarts, duplicates, late events; real-use proof at S1.7) Small local core service as the only writer, plus the outside inbox for reports (R1, R24); verified by a restart test: a report sent during an outage lands exactly once
 - [ ] S1.3 One bot's chat on the record: Noam's message → bot turn → one helper as a direct run (D62) with structured ids → result with proof back in the chat; verified on a private bridge with fake providers, then on one real bot chat checked by Noam
 - [ ] S1.4 Stop in that chat (D38, R14, R37): halts the bot and its helper at once, holds queued items; verified on a real running helper
 - [ ] S1.5 That chat's screen at the trial link, built to the mockup Noam picked in S1.0 (D3, D4, D40–D43, D72): ticks from events, folded internal items, no jumping, no flashing, Grok Bot look; verified on Noam's phone and desktop with his real messages
