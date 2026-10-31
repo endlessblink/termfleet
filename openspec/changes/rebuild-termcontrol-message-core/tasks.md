@@ -1,13 +1,24 @@
 # Tasks
 
-Each group is one piece with one owning agent at a time (D14). Every task's check runs with real AI blocked; a piece is done only when the real-use scorecard on live chats shows its problem gone (never tests alone).
+Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice opens when the previous one passes on Noam's real use (scorecard + his own try), never on tests alone. Each slice has one owning agent at a time (D14). Checks run with real AI blocked.
 
-## 0. Terminal engine check (parallel, D9) — owner: Codex "Terminal reliability check"
+## Slice 1 — one real chat end to end on the new base (start here)
+
+- [ ] S1.1 SQLite record with the conversation-record schema (unique ids, kinds, states, transactions); verified by a test per scenario in specs/conversation-record that applies to one chat
+- [ ] S1.2 Small local core service as the only writer, plus the outside inbox for reports (R1, R24); verified by a restart test: a report sent during an outage lands exactly once
+- [ ] S1.3 One bot's chat on the record: Noam's message → bot turn → one helper as a direct run (D62) with structured ids → result with proof back in the chat; verified on a private bridge with fake providers, then on one real bot chat checked by Noam
+- [ ] S1.4 Stop in that chat (D38, R14, R37): halts the bot and its helper at once, holds queued items; verified on a real running helper
+- [ ] S1.5 That chat's screen at the trial link (D3, D4, D40–D43): ticks from events, folded internal items, no jumping, no flashing, Grok Bot look; verified on Noam's phone and desktop with his real messages
+- [ ] S1.6 Import that one chat's history, checked item by item (R28); verified by the import manifest matching every old item
+- [ ] S1.7 Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong
+
+## Slice 2+ — opened only after Slice 1 passes
+## Later — terminal engine (parallel check done: 2 fixed, 0 broken, 42 unknown) (parallel, D9) — owner: Codex "Terminal reliability check"
 
 - [ ] 0.1 Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file
 - [ ] 0.2 Root-cause fixes planned as their own change for every BROKEN row, verified by Noam approving that change
 
-## 1. Conversation record (D1, D4, D6, D7, D15, D18, D20) — first, everything else waits on it
+## Later — full conversation record (D1, D4, D6, D7, D15, D18, D20) — first, everything else waits on it
 
 - [ ] 1.1 Entry format and kinds implemented per specs/conversation-record; verified by a test per scenario in that spec
 - [ ] 1.2 Single writer with process lock; verified by a test that a second writer and a direct file write are refused
