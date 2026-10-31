@@ -32,7 +32,7 @@ import { checkStalledBots } from './stall-wake.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
-import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
+import { hasVerifiedHelperClosure, recordHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
@@ -795,6 +795,18 @@ if (process.env.TC_NEW_BASE_MOVE === '1') {
   automaticInterval(async () => {
     if (moving || done) return; moving = true;
     try {
+      // Helpers of the coach whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
+      try {
+        const folder = bots.folder(TRIAL_BOT_ID); const live = (await currentPanes({ fresh: true })).panes || [];
+        if ((await currentPanes({ fresh: true })).daemon) {
+          const list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8'));
+          for (const h of list.filter((x) => x && !x.followed && !x.ended && !hasVerifiedHelperClosure(folder, x))) {
+            if (!live.some((p) => p.id === h.paneId && p.alive !== false)) recordHelperClosure(folder, h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
+          }
+        }
+        const botNow = bots.read(TRIAL_BOT_ID);
+        if (botNow?.failedProviderSwitch && !botNow.providerSwitch && !bots.running.has(TRIAL_BOT_ID)) { delete botNow.failedProviderSwitch; bots.write(botNow); }
+      } catch { /* the move simply waits */ }
       const ready = await trialIntegration.control.readiness();
       if (ready.enabled) { done = true; return; }
       if (!ready.canStart) return;
