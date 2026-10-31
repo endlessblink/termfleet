@@ -14,7 +14,7 @@ import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
-import { helperEventId, helperEventIds } from './helper-completions.mjs';
+import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -1495,6 +1495,14 @@ export class Bots {
     this.writeHelperState(bot);
     // Chat projection is supporting evidence; a failed append cannot erase the outbox.
     try { this.append(id, { role: 'event', text, helperEventId: eventId }); } catch { /* durable pending receipt remains */ }
+    // D100: Noam hears that the agent finished, in plain words, whether or not the automatic follow-up turn is allowed (D98 gate).
+    if (identity.kind === 'completion') {
+      try {
+        const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
+        const ownerText = this.messages(id).findLast((row) => row.role === 'operator')?.text || '';
+        this.append(id, { role: 'system', text: plainHelperUpdate({ task: helper?.task, text, ownerText }), helperUpdateFor: eventId });
+      } catch { /* the durable event remains */ }
+    }
     if (!observationOnly) this.reconcileHelperEvents(id);
     return { ok: true, eventId, state: this.read(id)?.helperEvents?.[eventId]?.state || 'observed' };
   }

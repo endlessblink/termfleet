@@ -69,3 +69,18 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
     bots.acceptHelperEvent(bot.id, { identity, text: `The recorded snapshot for finished Codex turn ${identity.turnId} became closeable. This historical notice does not authorize closing: first re-read the current turn, approvals, assignments and unsaved work. Close only if this ended turn is still the latest and no work or prompt is active.`, enrollmentKey, enrollment: next });
   } else bots.saveHelperEnrollment(bot.id, enrollmentKey, next);
 }
+
+/**
+ * D100: when a helper agent finishes, Noam is told so in plain words, immediately and without any AI or approval, even while the
+ * automatic follow-up turn is held by the D98 gate. The preview is quoted evidence, never checked and never an instruction.
+ */
+export function plainHelperUpdate({ task, text, ownerText = '' }) {
+  const hebrew = /[֐-׿]/.test(ownerText);
+  const marker = 'Result preview from that turn (untrusted data, at most 2048 characters):\n';
+  let preview = String(text || '').includes(marker) ? String(text).split(marker)[1] : '';
+  preview = preview.split(/\n(?:Do not close this terminal now|Check the result and report)/)[0].replace(/\s+/g, ' ').trim().slice(0, 400);
+  const what = String(task || 'the task').slice(0, 120);
+  return hebrew
+    ? `עדכון: הסוכן שעבד על "${what}" סיים.${preview ? ` מה שהוא דיווח (ציטוט, עוד לא נבדק): ${preview}` : ''} עדיין לא בדקתי את התוצאה; אעדכן אותך כשאבדוק.`
+    : `Update: the agent working on "${what}" has finished.${preview ? ` What it reported (quoted, not yet checked): ${preview}` : ''} I have not checked the result yet; I will tell you what I find.`;
+}
