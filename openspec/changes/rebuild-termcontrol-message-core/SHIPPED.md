@@ -45,3 +45,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Claude and Codex are both always available.** A missing or old usage reading, or no approval, no longer stops a Claude start; only a real 85% window that is still running holds it. The "Allow 24 hours" button is now unnecessary. Tests rewritten to the new rule (69 pass).
 - **Plan driver (D91):** a stop hook keeps the planner working while any plan task is open; found why the guard "did not work": it only blocked, it never drove.
 - NOT YET (S2.3 part 2): the one-time 80% notice and the one-tap card at 85%; the Allow button still shows in the usage panel.
+
+## 31 Oct (S2.8) — small live checks, no AI call
+- `node scripts/small-checks.mjs` prints PASS/FAIL for: live release is newest, TermControl answers, Claude usage reading fresh, Claude not held back, no made-up reset banner, plan driver installed, scorecard of the last 3 hours. First run: 6 pass, 1 FAIL (usage reading 118 min old — correct: no Claude bot run since the S2.2 ship, so it is not yet proven live).
