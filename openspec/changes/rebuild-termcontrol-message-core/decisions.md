@@ -145,3 +145,6 @@ On restart the phone reconnects and catches up from the record; nothing in fligh
 
 ## D37 — Workstream Quest is rebuilt on the record too (TF-021, 024, 027, 048)
 Quest points and timers come from record events (what Noam already does), not separate timers.
+
+## Approvals
+- 31 Oct: Noam approved the one-record spec (specs/conversation-record/spec.md).
