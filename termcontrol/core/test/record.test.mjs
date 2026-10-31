@@ -27,7 +27,7 @@ async function fixture(t) {
       env: { ...process.env, PATH: `${fake}:${process.env.PATH}`, TC_CLAUDE_BIN: join(fake,'claude'), TC_CODEX_BIN: join(fake,'codex') }, stdio: ['ignore','pipe','pipe'] });
     child.stdout.on('data', part => { logs += part; const ready = part.toString().match(/"pid":(\d+)/); if (ready) pid = Number(ready[1]); });
     child.stderr.on('data', part => { logs += part; });
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 1000; i++) {
       try { if ((await call(directory, sources[0].token, 'GET', '/view')).status === 200) return; } catch {}
       if (child.exitCode !== null) throw new Error(logs);
       await delay(10);
@@ -239,7 +239,7 @@ test('reporter save failure is visible and time budget is bounded', async t => {
 test('WAL database is real, numbered schema and incompatible clients refused', async t => {
   const f = await fixture(t); const db = new DatabaseSync(join(f.directory,'record.sqlite'),{readOnly:true});
   assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,3); db.close();
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,4); db.close();
   const e = f.envelope('owner','message'); e.protocol = 0;
   assert.equal((await f.submit(e)).status,400);
   assert.match(f.logs(),/ready/);
@@ -248,7 +248,7 @@ test('WAL database is real, numbered schema and incompatible clients refused', a
 test('schema upgrade takes a checked consistent backup and preserves existing record', async t => {
   const f = await fixture(t); const e = await f.add('owner','message',{text:'keep me'}); await f.stop();
   const old = new DatabaseSync(join(f.directory,'record.sqlite'));
-  old.exec('ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
+  old.exec('DROP INDEX states_current; DROP INDEX entries_related; DROP INDEX entries_projection; ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
   await f.start(); assert.equal((await f.view()).entries[0].id,e.id);
   const backup = new DatabaseSync(join(f.directory,'record.sqlite.before-3.sqlite'),{readOnly:true});
   assert.equal(backup.prepare('PRAGMA integrity_check').get().integrity_check,'ok');

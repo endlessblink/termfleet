@@ -67,6 +67,45 @@ The helper sets it automatically. Endpoints:
 - `GET /health`: owner gateway only; retained failed inbox filenames and pending
   report count. These are storage/transport faults, not guessed agent states.
 
+### Conversation-wide projection (R41 / R42)
+
+Every `/view` page also carries `projection`, computed by the core from the
+whole conversation, independently of `limit` and `before`:
+
+- `version: 1`, `viewVersion`, and `asOf` identify the projection contract and
+  the same freshness as the enclosing page.
+- `openItems` contains current entry shapes with payload, reason, queue position,
+  `state_revision` and `state_changed`. Closed, dismissed and proven items are
+  excluded; claimed results, failures and stopped holds remain visible.
+- `counts` contains `open`, owner-visible `requests`, `questions`, `active` and
+  `waiting`. Internal wake requests remain internal and do not count as owner
+  requests. Counts include the old open requests/questions retained below.
+- `activity.active` contains new owner messages, requests and hand-offs in
+  waiting/delivered/received/working states. `running` contains only explicitly
+  working items; `waiting` contains only queued items. Active never implies
+  running. `latestReport` is the latest progress or received/working report
+  linked to a still-active item, otherwise null. Consumers check report age;
+  the core never fabricates freshness or running status.
+- `imported` preserves the pure importer's old `requests`, `openRequests`,
+  `questions`, `terminalQuestions`, and `queued` views, with the recorded `botId`.
+  It is present only when imported ledger captures identify exactly one bot.
+  Unscoped/mixed legacy history remains unknown. Generic legacy entries never
+  become executable new work or inflate `openItems` merely because their
+  transport state says waiting. Imported open items stay separate originals.
+
+Current states remain derived once on write. SQLite returns current open items
+and bounded history pages; closed history payloads are not decoded per poll.
+The immutable imported view is cached by the last legacy ordinal and invalidated
+when another legacy entry arrives. Schema 4 adds indexes for these reads and
+uses the existing checked migration backup procedure. The gateway must sanitize
+projection entries as well as paged entries before exposing a public response.
+
+`node --test termcontrol/core/test/projection.test.mjs` covers off-page active
+work, stale claims, dismissal, Stop, queue positions, 3,601 synthetic new-history
+entries, and 3,667 synthetic imported entries with 160 open requests. Its speed
+and heap limits are private synthetic acceptance only; no real-phone latency,
+live trial, or real-history performance claim is made.
+
 An envelope looks like:
 
 ```js

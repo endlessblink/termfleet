@@ -1,4 +1,24 @@
 import { createHash } from 'node:crypto';
+import { importedView } from './import/index.mjs';
+
+const importedViews = new WeakMap();
+
+function importedProjection(db, conversation) {
+  // Legacy entries are immutable. Rebuild only when another one is imported, not on each poll.
+  const revision = db.prepare("SELECT MAX(ordinal) AS revision FROM entries WHERE conversation=? AND kind='legacy-unknown'").get(conversation).revision;
+  if (revision === null) return null;
+  if (!importedViews.has(db)) importedViews.set(db, new Map());
+  const cache = importedViews.get(db), previous = cache.get(conversation);
+  if (previous?.revision === revision) return previous.view;
+  const items = db.prepare("SELECT payload FROM entries WHERE conversation=? AND kind='legacy-unknown' ORDER BY ordinal").all(conversation)
+    .map(row => JSON.parse(row.payload).legacy).filter(item => item?.store && item.original);
+  const identities = [...new Set(items.filter(item => item.store === 'ledger' && item.original.e === 'capture' && /^bot:/.test(item.original.source ?? ''))
+    .map(item => item.original.source.slice(4)))];
+  // An unscoped or mixed import is unknown; do not invent a bot identity.
+  const view = identities.length === 1 ? { botId: identities[0], ...importedView(items, identities[0]) } : null;
+  cache.set(conversation, { revision, view });
+  return view;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROOTS = new Set(['message', 'request', 'question', 'handoff', 'legacy']);
@@ -144,15 +164,29 @@ export function applyEntry(db, e, source, storeAttachment) {
 export function currentView(db, conversation, { before = Number.MAX_SAFE_INTEGER, limit = 100 } = {}) {
   const head = db.prepare('SELECT * FROM conversations WHERE id=?').get(conversation);
   requireValue(head, 'conversation missing');
-  const entries = db.prepare('SELECT e.*,s.state,s.reason,s.revision AS state_revision FROM entries e JOIN states s ON s.entry=e.id WHERE e.conversation=? AND e.ordinal<? ORDER BY e.ordinal DESC LIMIT ?').all(conversation, before, Math.min(Math.max(limit, 1), 500)).reverse();
-  const queue = db.prepare("SELECT e.id FROM entries e JOIN states s ON s.entry=e.id WHERE e.conversation=? AND s.state='waiting' ORDER BY e.ordinal").all(conversation);
+  const entries = db.prepare('SELECT e.*,s.state,s.reason,s.revision AS state_revision,s.changed AS state_changed FROM entries e JOIN states s ON s.entry=e.id WHERE e.conversation=? AND e.ordinal<? ORDER BY e.ordinal DESC LIMIT ?').all(conversation, before, Math.min(Math.max(limit, 1), 500)).reverse();
+  // Current state is shared across every page; closed history payloads stay in SQLite.
+  const open = db.prepare("SELECT e.*,s.state,s.reason,s.revision AS state_revision,s.changed AS state_changed FROM states s JOIN entries e ON e.id=s.entry WHERE e.conversation=? AND e.kind<>'legacy-unknown' AND s.state IN ('waiting','delivered','received','working','waiting-for-answer','finished-claimed','failed','held-after-stop') ORDER BY e.ordinal").all(conversation);
+  const queue = open.filter(e => e.state === 'waiting');
   const positions = new Map(queue.map((e, i) => [e.id, i + 1]));
+  const entryView = e => ({ ...e, payload: JSON.parse(e.payload), position: positions.get(e.id) ?? null });
+  const openItems = open.map(entryView);
+  const active = openItems.filter(e => ['owner-message','request','agent-hand-off'].includes(e.kind) && ['waiting','delivered','received','working'].includes(e.state));
+  // Reports must relate to a still-active item; unrelated or finished work cannot animate it.
+  const last = db.prepare("SELECT report.*,s.state,s.reason,s.revision AS state_revision,s.changed AS state_changed FROM entries report JOIN states s ON s.entry=report.id JOIN entries target ON target.id=report.relates_to JOIN states current ON current.entry=target.id WHERE target.conversation=? AND target.kind IN ('owner-message','request','agent-hand-off') AND current.state IN ('waiting','delivered','received','working') AND (report.kind='progress' OR (report.kind='delivery-event' AND json_extract(report.payload,'$.state') IN ('received','working'))) ORDER BY report.ordinal DESC LIMIT 1").get(conversation);
   const progress = db.prepare("SELECT payload FROM entries WHERE conversation=? AND kind='progress' ORDER BY ordinal DESC LIMIT 1").get(conversation);
   const pendingReports = db.prepare("SELECT i.id,i.sequence,s.sequence AS committed,s.id AS source FROM inbox i JOIN sources s ON s.id=i.source WHERE s.conversation=? AND i.status='pending' ORDER BY i.source,i.sequence").all(conversation)
     .map(e => ({ id: e.id, source: e.source, state: 'waiting', position: e.sequence - e.committed, reason: `Waiting for source event ${e.committed + 1}` }));
   const rejectedReports = db.prepare("SELECT i.id,i.source,i.sequence,i.error AS reason FROM inbox i JOIN sources s ON s.id=i.source WHERE s.conversation=? AND i.status='rejected' ORDER BY i.rowid DESC LIMIT 100").all(conversation);
-  return { conversation, revision: head.revision, viewVersion: `${head.revision}:${head.receipt_revision}`, asOf: new Date().toISOString(), stopped: !!head.stopped,
+  const viewVersion = `${head.revision}:${head.receipt_revision}`, asOf = new Date().toISOString();
+  const imported = importedProjection(db, conversation);
+  const importedOpen = imported ? imported.openRequests.length + imported.questions.length + imported.terminalQuestions.length + imported.queued.length : 0;
+  const projection = { version: 1, viewVersion, asOf, openItems, imported,
+    counts: { open: openItems.length + importedOpen, requests: openItems.filter(e => e.kind === 'request' && e.payload.ownerVisible === true).length + (imported?.openRequests.length ?? 0),
+      questions: openItems.filter(e => e.kind === 'question').length + (imported?.questions.length ?? 0) + (imported?.terminalQuestions.length ?? 0), active: active.length, waiting: active.filter(e => e.state === 'waiting').length },
+    activity: { active, running: active.filter(e => e.state === 'working'), waiting: active.filter(e => e.state === 'waiting'), latestReport: last ? entryView(last) : null } };
+  return { conversation, revision: head.revision, viewVersion, asOf, stopped: !!head.stopped, projection,
     task: progress ? JSON.parse(progress.payload).text ?? 'not reported' : 'not reported', pendingReports, rejectedReports,
-    entries: entries.map(e => ({ ...e, payload: JSON.parse(e.payload), position: positions.get(e.id) ?? null })),
+    entries: entries.map(entryView),
     nextBefore: entries[0]?.ordinal ?? null };
 }
