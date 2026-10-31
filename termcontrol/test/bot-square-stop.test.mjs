@@ -33,7 +33,7 @@ test('send arrow becomes the square Stop while the bot works, and Stop reaches t
     await p.route(/\/api\/bot\?id=/, async (route) => {
       const response = await route.fetch().catch(() => null); if (!response) return route.abort().catch(() => {});
       const data = await response.json();
-      Object.assign(data.bot, { state: mode === 'pending' ? 'pending' : working ? 'working' : 'idle' });
+      Object.assign(data.bot, { state: mode === 'pending' || mode === 'thinking' ? 'pending' : working ? 'working' : 'idle', activity: mode === 'thinking' ? 'Thinking' : null });
       if (mode === 'pending') data.messages = [{ id: 'm1', role: 'bot', text: 'earlier answer', at: 1_700_000_000_000 }, { id: 'm2', role: 'operator', text: 'test', at: 1_700_000_100_000 }];
       await route.fulfill({ response, json: data }).catch(() => {});
     });
@@ -59,6 +59,10 @@ test('send arrow becomes the square Stop while the bot works, and Stop reaches t
     // Pending state (open tasks) with a message of his that has no reply yet: the bot counts as busy, so the square shows.
     mode = 'pending'; working = false;
     await p.waitForFunction(() => document.querySelector('.composer .send.stopping') && document.querySelector('.bot-avatar.head.working'), null, { timeout: 15000 });
+    // Even only thinking (activity set, nothing unanswered): the square shows.
+    mode = 'thinking';
+    await p.route(/\/api\/bot\?id=/, async (route) => { const response = await route.fetch().catch(() => null); if (!response) return route.abort().catch(() => {}); const data = await response.json(); Object.assign(data.bot, { state: 'pending', activity: 'Thinking' }); data.messages = [{ id: 'm1', role: 'operator', text: 'hi', at: 1_700_000_000_000 }, { id: 'm2', role: 'bot', text: 'ok', at: 1_700_000_100_000 }]; await route.fulfill({ response, json: data }).catch(() => {}); });
+    await p.waitForFunction(() => document.querySelector('.composer .send.stopping'), null, { timeout: 15000 });
     assert.deepEqual(errors, []);
   } finally { await browser.close().catch(() => {}); child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
