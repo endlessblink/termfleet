@@ -3797,6 +3797,7 @@ async function botMemoryDialog(id,name){
 }
 
 async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={}){
+  if(botOrder.find(b=>b.id===id)?.trial){location.assign('/app/trial/');return;}   // the new chat base runs this bot (D90)
   releaseWorkDashboard?.();
   loadBotModels();paintOpenBot();clearSideAsks();
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));

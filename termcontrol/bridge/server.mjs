@@ -5,6 +5,7 @@ import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-ad
 // reach it from a phone on the same network.
 import http from 'node:http';
 import { createTrialIntegration } from '../trial-control/integration.mjs';
+import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -764,6 +765,18 @@ const trialIntegration = createTrialIntegration({
   bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
 });
 await trialIntegration.resume().catch(() => console.error('[trial] retained ownership requires verification; ingress remains closed'));
+// D90 (Noam 31 Oct: "Only production!" "I want to use it on my phone asap"): when the machine's configuration says so,
+// the new chat base takes over this bot at startup, through the same checked switch the page button uses.
+// The attempt and its refusal reasons are written down; nothing is retried in a loop.
+if (process.env.TC_TRIAL_AUTOSTART === '1') {
+  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
+  try {
+    const ready = await trialIntegration.control.readiness();
+    if (ready.enabled) note({ already: 'on' });
+    else if (!ready.canStart) note({ refused: ready.reasons });
+    else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
+  } catch (error) { note({ failed: String(error?.message || error).slice(0, 300) }); }
+}
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});
@@ -1062,7 +1075,18 @@ const handle = async (req, res) => {
   // Bots (TF-096). Same sign-in gate as every route below it.
   if (url.pathname === '/api/bots' && req.method === 'GET') {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
-    return json(res, 200, { botBatch: true, bots: bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) })), groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
+    // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
+    const listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) }));
+    try {
+      const trial = trialIntegration.control.read();
+      if (trial.mode === 'on') {
+        const moved = bots.archived().find((b) => b.id === trial.bot || b.id === TRIAL_BOT_ID);
+        const i = listed.findIndex((b) => b.id === (moved?.id || TRIAL_BOT_ID));
+        if (i >= 0) listed[i] = { ...listed[i], trial: true };
+        else if (moved) listed.push({ ...moved, trial: true, state: 'idle', job: '', rules: '', messages: 0 });
+      }
+    } catch { /* the plain list stands */ }
+    return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
   if (url.pathname === '/api/bot/folders' && req.method === 'GET') {
