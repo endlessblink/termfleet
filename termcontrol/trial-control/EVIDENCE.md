@@ -111,3 +111,68 @@ The locked design's D44 reversible dismissal/Undo and old-screen read adapter
 are separate unfinished work. See [planner procedure](README.md) for exact
 commands and refusal/rollback gates. Never mark the live slice done from this
 private evidence.
+
+
+## D82 trial page button — private implementation (31 October)
+
+The assigned button slice is privately implemented and tested. Slice 1 live
+acceptance remains **in_progress**; this helper did not ship, use the live switch,
+call real AI, close operator terminals, or push. Main already contained the
+underlying switch; this slice exposes it with owner authentication and a read-only
+readiness report. Unknown readiness never enables start. Every helper is named
+without being closed. Starting/returning refuse duplicate clicks, and a lost
+response only reads durable state. Reopening an interrupted transfer offers
+explicit return rather than automatic retry. Chat Stop remains available when
+ownership or connectivity is unknown.
+
+The readiness regression first failed because the method did not exist, then
+passed. Fresh verification:
+
+```sh
+TC_CLAUDE_BIN=/usr/bin/false TC_CODEX_BIN=/usr/bin/false node --test --test-concurrency=1 --test-timeout=180000 termcontrol/core/test/*.test.mjs termcontrol/core/import/*.test.mjs termcontrol/runner/test/*.test.mjs termcontrol/trial-chat/test/*.test.mjs termcontrol/trial-control/test/*.test.mjs
+# 98 passed, zero failed/cancelled/skipped; 85.7 seconds
+TC_CLAUDE_BIN=/usr/bin/false TC_CODEX_BIN=/usr/bin/false node --test --test-timeout=120000 termcontrol/trial-chat/test/browser.test.mjs termcontrol/trial-control/test/integration.test.mjs
+# final UI source: 10 passed, zero failed/cancelled/skipped
+npx tsc -p termcontrol/trial-chat/tsconfig.json
+node termcontrol/trial-chat/build.mjs
+npm run build
+npm run verify:typography
+npm run verify:map-terminals
+node --check termcontrol/trial-control/integration.mjs
+node --check termcontrol/trial-control/switch.mjs
+git diff --check
+```
+
+Only fixture-local fake Claude/Codex executables override the false provider
+binaries. Focused switch/integration25/25 and isolated runner18/18 also pass.
+Retained logs: `/tmp/tc-d82-private-tests.log` (first concurrent run),
+`/tmp/tc-d82-private-serial.log` (98/98), `/tmp/tc-d82-focused-tests.log` (25/25),
+`/tmp/tc-d82-runner-recheck.log` (18/18), `/tmp/tc-d82-final-browser.log` (10/10).
+The first concurrent run had97passes, one runner fixture startup timeout and one
+file lifetime cancellation. The unchanged runner waits only three seconds for
+its private core and registers cleanup after startup; its timeout kept the file
+alive until the120second test limit. The isolated runner and sequential complete
+suite pass. The original failure is retained, not erased or called a green run.
+
+Private headless desktop1400x940 and phone390x844 checks show no horizontal
+scrolling and preserve design A header/sidebar/composer geometry. A disposable
+visual reviewer compared both with the locked mockups: the narrow band uses the
+existing dark brown palette, subtle borders, rounded button and restrained
+text; phone wraps its explanation above the button. It consumes some history
+height, with the composer and control visible. Screenshots/geometry are in
+`/tmp/termcontrol-trial-chat-evidence/`; the approved mockups were not modified.
+This is private visual evidence, not live owner-device proof.
+
+Registry reference `termcontrol` / surface `termcontrol-web` passed the workflow
+checker before edits. Purpose, Noam ownership, web channel, service, secret
+references and no-terminal-intervention boundary are unchanged. Read-only user
+service provenance lookup returned `Failed to connect to bus: No medium found`;
+no loaded release claim is made. The external registry already contains unrelated
+uncommitted edits, so this receipt is kept with the slice for its owning planner
+to reconcile instead of committing another agent's registry changes.
+
+The shared checkout began with unrelated untracked `.backups/`, `.worktrees/`,
+`docs/design/` and `live.json`; they are preserved. No tracked unrelated edits
+were included. Next: planner reviews the source commit and ships; Noam alone
+uses the signed-in page's readiness/start/return controls. Production readback,
+physical phone use and equal-window real-chat scorecards remain planner gates.

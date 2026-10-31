@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-31T13:30:10.678Z",
+  "updatedAt": "2026-10-31T14:21:09.299Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17741,17 +17741,17 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-31T13:22:30.556Z",
-          "note": "Conversation-wide projection, authenticated default-off mount, private import/provision, scoped runtime and reversible ownership switch implemented. Live proof remains open; retain verifying."
+          "at": "2026-10-31T14:21:08.981Z",
+          "note": "D82 signed-in page button uses the existing exclusive switch and read-only readiness; helpers are named without closure, unknown ownership retains Stop, and interrupted or uncertain changes never replay automatically. Private source only; planner owns shipping and live acceptance."
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-31T13:30:10.678Z",
-          "note": "Final post-review combined suite95/95 passed, no failures/cancellations/skips,52.9s. Includes exact audit-only exclusion, immutable history baseline, changed/missing image refusal and real old-ownership rollback with external verdict drift. Earlier95-run screenshot Protocol error retained, repeat passed; no live proof claimed."
+          "at": "2026-10-31T14:21:09.298Z",
+          "note": "D82 final sequential core/import/runner/trial-chat/trial-control suite98/98 passes with TC_CLAUDE_BIN and TC_CODEX_BIN=/usr/bin/false; fixtures supply only private fake executables. Focused switch/integration25/25, final browser/integration10/10 and isolated runner18/18 pass. First concurrent run97passed/1failure/1cancel retained: unchanged runner startup exceeded its3second fixture wait and leaked the test lifetime. No live switch, shipping, real AI, terminal closure or push."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Planner reviews clean release, imports real history privately, ships default-off, then obtains explicit trial approval and live phone/scorecard proof.",
+      "nextAction": "Planner reviews D82 private button commit, ships the signed-in control, then Noam uses its readiness check and start/return buttons; live phone and equal-window scorecard proof remain required.",
       "history": [
         {
           "at": "2026-10-31T13:08:57.530Z",
@@ -17816,6 +17816,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Final post-review combined suite95/95 passed, no failures/cancellations/skips,52.9s. Includes exact audit-only exclusion, immutable history baseline, changed/missing image refusal and real old-ownership rollback with external verdict drift. Earlier95-run screenshot Protocol error retained, repeat passed; no live proof claimed."
+        },
+        {
+          "at": "2026-10-31T14:21:08.981Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "D82 signed-in page button uses the existing exclusive switch and read-only readiness; helpers are named without closure, unknown ownership retains Stop, and interrupted or uncertain changes never replay automatically. Private source only; planner owns shipping and live acceptance."
+        },
+        {
+          "at": "2026-10-31T14:21:09.299Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "D82 final sequential core/import/runner/trial-chat/trial-control suite98/98 passes with TC_CLAUDE_BIN and TC_CODEX_BIN=/usr/bin/false; fixtures supply only private fake executables. Focused switch/integration25/25, final browser/integration10/10 and isolated runner18/18 pass. First concurrent run97passed/1failure/1cancel retained: unchanged runner startup exceeded its3second fixture wait and leaked the test lifetime. No live switch, shipping, real AI, terminal closure or push."
         }
       ]
     }

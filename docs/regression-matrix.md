@@ -1071,3 +1071,14 @@ Waiting refresh ran outside automatic admission, so its notifier could mutate se
 Symptom: an older unresolved item disappears outside the recent page, while the isolated trial has no authenticated exclusive transfer. Candidate: shared core projection independent of history paging, consumed by the screen; default-off authenticated switch with idle/helper/history checks, old-store exclusion, owned private runtime and exact restoration. Falsifiers: missing older open item, false global idle, old/new concurrent admission, touched unrelated bot/terminal, borrowed writer, duplicate launch/reply or differing restored configuration. Guards: `node --test --test-concurrency=4 --test-timeout=120000 termcontrol/core/test/*.test.mjs termcontrol/core/import/*.test.mjs termcontrol/runner/test/*.test.mjs termcontrol/trial-chat/test/*.test.mjs termcontrol/trial-control/test/*.test.mjs` (95/95 final fake-provider checks). Strict trial types, private asset/frontend builds, typography/map contracts pass. Whole-suite failures and parent probes retained in termcontrol/trial-control/EVIDENCE.md. Live release, phone use, real history and equal-window scorecards remain unverified; source proof does not resolve this issue.
 
 Post-review boundary guards retain an immutable import digest, exclude only exact transfer audit notes and bind attachment bytes/missing status. Off restores old ownership even after external ledger changes; re-on refuses the stale import. Final95/95 repeat passes; the earlier94/95 screenshot Protocol error remains in evidence.
+
+D82 button addition (private source, 31 October): signed-in readiness names every
+open helper without closing it; the page shows off/starting/on/returning/refusal,
+and uses the existing exclusive switch. Guards include unsigned screen/write,
+cross-site refusal, nine-helper refusal, repeated on/off, lost write response
+without resend, interrupted-phase reload and explicit return, plus the existing
+controller SIGKILL/core restart checks. Focused25/25, final browser10/10 and full
+sequential core/import/runner/chat/control98/98 pass with real provider defaults
+blocked. First concurrent run97pass/1failure/1cancel is retained: unchanged runner
+fixture startup timed out; isolated runner18/18 and sequential run pass. Private
+desktop/phone visual review fits locked design A; no live proof or ship claimed.

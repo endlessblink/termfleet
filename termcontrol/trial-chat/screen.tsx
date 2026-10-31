@@ -1,6 +1,7 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Draft, emptyDraft, loadDraft, saveDraft } from './drafts';
 import { detailKinds, Entry, mergeEntries, readingKinds, receipt, View } from './model';
+import { TrialControl } from './trial-switch';
 
 const time = (value: string) => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 async function request<T>(url: string, body?: unknown): Promise<T> {
@@ -106,6 +107,7 @@ export function Composer({ conversation, disabled, onSend }: { conversation: str
 
 type Anchor = { bottom: boolean; id?: string; offset?: number; top: number; height: number };
 export function ChatScreen({ endpoint }: { endpoint: string }) {
+  const [trialEnabled, setTrialEnabled] = useState<boolean | null>(null);
   const [view, setView] = useState<View | null>(null), [entries, setEntries] = useState<Entry[]>([]), [online, setOnline] = useState(false), [error, setError] = useState('');
   const [title, setTitle] = useState('health-coach'), [menu, setMenu] = useState(false), [nav, setNav] = useState(false), [panel, setPanel] = useState(false), [picture, setPicture] = useState('');
   const [ownerSender, setOwnerSender] = useState('');
@@ -128,8 +130,10 @@ export function ChatScreen({ endpoint }: { endpoint: string }) {
   }, [entries]);
   useEffect(() => {
     let alive = true; let timer: ReturnType<typeof setTimeout>;
+    setOnline(false);
     async function poll() {
       try {
+        if (trialEnabled === false) { if (alive) { setOnline(false); setError(''); } return; }
         const data = await request<{ view: View; title: string; ownerSender: string }>(`${endpoint}/view?limit=60`);
         if (!alive) return;
         capture(); const previous = currentEntries.current;
@@ -140,7 +144,7 @@ export function ChatScreen({ endpoint }: { endpoint: string }) {
       finally { if (alive) timer = setTimeout(poll, 1000); }
     }
     void poll(); return () => { alive = false; clearTimeout(timer); };
-  }, [endpoint, capture]);
+  }, [endpoint, capture, trialEnabled]);
   useEffect(() => { const onImage = () => { if (bottom.current && feed.current) feed.current.scrollTop = feed.current.scrollHeight; }; window.addEventListener('trial-picture-loaded', onImage); return () => window.removeEventListener('trial-picture-loaded', onImage); }, []);
   useEffect(() => { if (picture) dialog.current?.showModal(); }, [picture]);
   async function loadOlder() {
@@ -167,19 +171,20 @@ export function ChatScreen({ endpoint }: { endpoint: string }) {
       <div className="side-foot"><span className="identity">N</span><span>Noam</span><small>Personal</small></div></nav>
     <section className="workspace"><header className="header"><button className="icon back" aria-label="Open chats" onClick={() => setNav(true)}><Icon name="back" /></button>
       <div className="title"><Creature /><h1>{title}</h1></div>
-      {(active || stopping) && <button className="stop" disabled={stopping} onClick={async () => { setStopping(true); try { await request(`${endpoint}/stop`, {}); setView(previous => previous ? { ...previous, stopped: true } : previous); } catch { setError('Stop not confirmed. Keep Stop available and try again.'); } finally { setStopping(false); } }}><Icon name="stop" /><span>{stopping ? 'Stopping…' : 'Stop'}</span></button>}
+      {(trialEnabled !== false && (active || stopping)) && <button className="stop" disabled={stopping} onClick={async () => { setStopping(true); try { await request(`${endpoint}/stop`, {}); setView(previous => previous ? { ...previous, stopped: true } : previous); } catch { setError('Stop not confirmed. Keep Stop available and try again.'); } finally { setStopping(false); } }}><Icon name="stop" /><span>{stopping ? 'Stopping…' : 'Stop'}</span></button>}
       <button className="icon panel-button" aria-label="Toggle requests" aria-expanded={panel} onClick={togglePanel}><Icon name="panel" /></button><button className="icon more" aria-label="Chat menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
       {menu && <div className="menu"><button onClick={togglePanel}>Show / hide requests</button><p>One tick: sent<br />Two ticks: agent received<br /><small>Read is never guessed.</small></p><hr /><p>Provider: not known<br />Weekly usage: not known</p><p><small>Trial record: <bdi>{view?.conversation || 'not yet connected'}</bdi><br />{online ? 'Connected' : 'Connection not known'}</small></p></div>}</header>
+      <TrialControl endpoint={endpoint} onEnabled={setTrialEnabled} />
       <div className="body"><section className="conversation" aria-label="Conversation">
         <main className="feed" ref={feed} tabIndex={0} aria-label="Messages" onScroll={() => { const node = feed.current!; bottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 48; if (bottom.current) setNewBelow(false); if (node.scrollTop < 40 && loaded.current) void loadOlder(); }}>
           {older !== null && <button className="load-older" disabled={paging} onClick={() => { void loadOlder(); }}>{paging ? 'Loading earlier messages…' : 'Earlier messages'}</button>}
-          {!reading.length && <p className="empty-feed">{view ? 'Your conversation starts here.' : 'Loading your conversation…'}</p>}
+          {!reading.length && <p className="empty-feed">{trialEnabled === false ? 'Start the trial above when you are ready.' : view ? 'Your conversation starts here.' : 'Loading your conversation…'}</p>}
           {!!reading.length && <div className="date">{new Date(reading[0].created).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</div>}
           {reading.map(entry => { const attachments = entries.filter(e => e.kind === 'attachment' && e.relates_to === entry.id); return <Message key={entry.id} entry={entry} attachments={attachments} stages={attachments.map(e => receipt(e, entries))} stage={receipt(entry, entries)} endpoint={endpoint} title={title} ownerSender={ownerSender} onPicture={showPicture} />; })}
           {entries.filter(e => e.kind === 'agent-hand-off').map(entry => <details className="handoff" data-entry={entry.id} key={entry.id}><summary>Handed to <bdi>{String(entry.recipient || 'helper')}</bdi> · Details</summary><p dir="auto">{entry.payload.text}</p></details>)}
         </main>
         {newBelow && <button className="new-below" onClick={() => { bottom.current = true; feed.current!.scrollTop = feed.current!.scrollHeight; setNewBelow(false); }}>New below ↓</button>}
-        <WorkingRow view={view} entries={view?.entries || []} online={online} stopping={stopping} partial={partialState} />
+        {trialEnabled !== false && <WorkingRow view={view} entries={view?.entries || []} online={online} stopping={stopping} partial={partialState} />}
         {error && <p className="error-note" role="alert">{error}</p>}
         {view && <Composer key={view.conversation} conversation={view.conversation} disabled={!online || view.stopped} onSend={async (draft, id) => { await request(`${endpoint}/message`, { id, text: draft.text, pictures: draft.pictures }); }} />}
       </section><aside className="requests" hidden={!panel} aria-label="Requests"><div className="requests-heading"><h2>Requests <small>{items.length + oldItems.length}</small></h2><button className="icon" aria-label="Hide requests" onClick={togglePanel}><Icon name="close" /></button></div>

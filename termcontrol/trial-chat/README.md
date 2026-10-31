@@ -17,6 +17,22 @@ identity or live-route readback is asserted.
 
 ## Build and verify
 
+### Signed-in trial button (D82, private source only)
+
+The trial page now shows **Start trial on this chat** and **Back to the old
+chat**. Before starting it lists the old chat's readiness, including every open
+helper's name. The button never closes helpers; the owner makes that separate
+choice. Starting and returning are disabled while pending. A refusal keeps its
+reason visible. Reload reads the saved phase and never repeats a write; an
+interrupted transfer offers return to the old chat. Unknown connection state
+keeps chat Stop available. The signed-in gateway and same-site write guard apply
+to both the screen and switch. No cookie needs to be copied to an agent.
+
+Only the existing switch performs the transfer and undo. It still checks idle
+ownership, closed helpers, unchanged history, new-record identity and exact
+restoration. This change neither ships nor presses the live switch. The planner
+owns shipping and live acceptance.
+
 ```sh
 node termcontrol/trial-chat/build.mjs
 npx tsc -p termcontrol/trial-chat/tsconfig.json

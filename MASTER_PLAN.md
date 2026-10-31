@@ -11637,3 +11637,20 @@ TF-164: complete conversation-wide projection with paged history, authenticated 
 No release, live trial, real provider, push or terminal intervention. Keep Slice1/S1.7 and TF-164 verifying until a reviewed clean release, real import/readback, explicit trial approval, phone acceptance and equal-window real-use scorecards. D44 genuine dismissal/Undo and old-screen read adapter remain open. Other agents' dirty work is preserved.
 
 Post-review boundary guards retain an immutable import digest, exclude only exact transfer audit notes and bind attachment bytes/missing status. Off restores old ownership even after external ledger changes; re-on refuses the stale import. Final95/95 repeat passes; the earlier94/95 screenshot Protocol error remains in evidence.
+
+
+### D82 trial button — 2026-10-31 (PRIVATE SOURCE READY; live IN PROGRESS)
+
+Trial page exposes Start trial on this chat / Back to the old chat through the
+existing authenticated switch. Readiness names all open helpers; it never closes
+them. Off/starting/on/returning/refusal, unsigned and cross-site refusal, repeated
+switching, uncertain response without resend, interrupted reload and exact undo
+are privately covered. Focused25/25, isolated runner18/18, sequential full
+core/import/runner/chat/control98/98 and final browser10/10 pass with real AI
+blocked. First concurrent97pass/1failure/1cancel remains in the evidence. Strict
+trial types, trial assets, frontend build, typography/map checks, JS syntax and
+diff checks pass. Private desktop/phone visual review fits locked design A;
+headless screenshots remain under /tmp/termcontrol-trial-chat-evidence/.
+Commands and retained failure details: termcontrol/trial-control/EVIDENCE.md.
+No release, live switch, operator-terminal action or push. Planner ships and
+performs live readback; TF-164 and Slice1 real-use proof remain in progress.

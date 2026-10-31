@@ -68,6 +68,24 @@ export class TrialSwitch {
     return { bot: TRIAL_BOT_ID, mode: state.mode, enabled: state.mode === 'on', changedAt: state.changedAt, source: 'record-core/1', requiresRecovery: !['off', 'on'].includes(state.mode) };
   }
 
+  async readiness() {
+    const status = await this.command('status');
+    const reasons = [];
+    if (status.mode === 'off') {
+      const old = await this.adapter.inspectOld();
+      if (old.verified !== true || !validSettings(old.settings)) reasons.push('The old chat and its unchanged history could not be confirmed.');
+      if (old.active !== true || old.archived !== false) reasons.push('The old chat is not ready to hand over.');
+      if (old.busy !== false) reasons.push(old.busy === true ? 'The old chat is still working. Wait for it to finish.' : 'The old chat could not be confirmed idle.');
+      if (old.queued !== 0) reasons.push('The old chat still has waiting work, or it could not be checked. Settle it before starting.');
+      if (!Array.isArray(old.helpers)) reasons.push('Open helpers could not be checked.');
+      else if (old.helpers.length) {
+        const names = old.helpers.map(helper => String(helper.name || helper.title || helper.paneId || 'Unnamed helper').slice(0, 120));
+        reasons.push(`${names.length} ${names.length === 1 ? 'helper' : 'helpers'} still open: ${names.join(', ')}. Close them yourself before starting.`);
+      }
+    } else if (!status.enabled) reasons.push('The last change was not completed. Choose Back to the old chat to recover.');
+    return { ...status, canStart: status.mode === 'off' && !reasons.length, reasons };
+  }
+
   async check(name, ...args) {
     if ((await this.adapter[name](...args))?.ok !== true) throw Error(`Trial ${name} verification refused`);
   }

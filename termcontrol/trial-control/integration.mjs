@@ -43,7 +43,12 @@ export function createTrialIntegration({ directory, bots, routines, helperClosed
               command = JSON.parse(body).action;
               if (!['on', 'off'].includes(command)) throw Error('Invalid switch');
             } else if (req.method !== 'GET') { json(res, 405, {}); return; }
-            json(res, 200, await control.command(command)); return;
+            if (command === 'on') {
+              const readiness = await control.readiness();
+              if (!readiness.canStart && !readiness.enabled) { json(res, 409, { ...readiness, error: readiness.reasons.join(' ') }); return; }
+            }
+            if (command !== 'status') await control.command(command);
+            json(res, 200, await control.readiness()); return;
           }
           if (!runtime.runner) {
             if (url.pathname === '/app/trial' || url.pathname.startsWith('/app/trial/')) { await offlineScreen(req, res, url); return; }
@@ -51,7 +56,12 @@ export function createTrialIntegration({ directory, bots, routines, helperClosed
           }
           if (handlerRunner !== runtime.runner) { handlerRunner = runtime.runner; handler = createTrialChatHandler({ runner: runtime.runner, allowMessages: () => control.allowMessages(), assetsDirectory }); }
           await handler(req, res, url);
-        } catch { json(res, 409, { error: 'Trial change refused. Inspect status and switch off to recover.', ...(await control.command('status').catch(() => ({}))) }); }
+        } catch {
+          const readiness = await control.readiness().catch(() => ({}));
+          json(res, 409, { ...readiness, error: readiness.reasons?.join(' ') || (readiness.mode === 'off'
+            ? 'Trial could not start. The old chat is unchanged. Try checking again.'
+            : 'Trial change refused. The saved chat or its running work could not be confirmed. Choose Back to the old chat to recover; if it still refuses, ask for help. Nothing will be repeated automatically.') });
+        }
       };
       // A switch cannot overtake an accepted multipart write. Provider work is
       // asynchronous and Stop observes only this runtime's own direct children.

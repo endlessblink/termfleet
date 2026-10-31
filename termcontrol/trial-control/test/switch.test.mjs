@@ -26,6 +26,23 @@ async function fixture(t) {
   return { directory, settings, old, calls, adapter, control: new TrialSwitch({ directory, adapter }) };
 }
 
+test('readiness names every open helper without starting or closing anything', async t => {
+  const f = await fixture(t);
+  f.old.helpers = Array.from({ length: 9 }, (_, i) => ({ name: `Helper ${i + 1}` }));
+  const ready = await f.control.readiness();
+  assert.equal(ready.canStart, false);
+  assert.match(ready.reasons.join(' '), /9 helpers still open: Helper 1, Helper 2/);
+  assert.match(ready.reasons.join(' '), /Helper 9/);
+  assert.equal(f.control.read().mode, 'off');
+  assert.deepEqual(f.calls, []);
+  f.old.helpers = [];
+  assert.equal((await f.control.readiness()).canStart, true);
+  f.old.queued = undefined;
+  assert.equal((await f.control.readiness()).canStart, false);
+  f.old.queued = 0; f.old.busy = undefined;
+  assert.equal((await f.control.readiness()).canStart, false);
+});
+
 test('defaults off without provisioning or starting anything', async t => {
   const f = await fixture(t);
   assert.equal((await f.control.command('status')).mode, 'off');

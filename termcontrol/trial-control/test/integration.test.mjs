@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { chromium } from '@playwright/test';
+import { buildChat } from '../../trial-chat/build.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'tc-s1-integration-'));
 process.env.TC_CONFIG_DIR = join(root, 'auth');
@@ -38,19 +40,109 @@ event('received');event('result',{decision:{reply:'Private trial reply.'}});})()
   const routines = new Routines({ file: join(directory, 'routines.json') });
   routines.create({ pane: `bot:${id}`, text: 'Saved routine', days: [1, 2], time: '09:15' });
   const saved = { routines: structuredClone(routines.forPane(`bot:${id}`)), watches: structuredClone(bots.watches(id)), bot: structuredClone(bots.read(id)) };
-  const integration = createTrialIntegration({ directory, bots, routines });
+  const assetsDirectory = join(directory, 'assets');
+  await buildChat(assetsDirectory);
+  const integration = createTrialIntegration({ directory, bots, routines, assetsDirectory });
   const server = createServer(async (req, res) => { if (!await integration.handle(req, res, new URL(req.url, 'http://private'))) { res.writeHead(404); res.end(); } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   const request = (route, body, signedIn = true) => fetch(`${base}${route}`, { method: body ? 'POST' : 'GET', headers: { ...(signedIn ? { cookie } : {}), origin: base, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const command = action => trialSwitchCommand([action, base], { env: { TC_TRIAL_COOKIE: cookie } });
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await integration.close(); rmSync(directory, { recursive: true, force: true }); });
-  return { directory, integration, bots, routines, saved, request, command, otherId, sources };
+  return { directory, integration, bots, routines, saved, request, command, otherId, sources, base };
 }
+
+test('signed-in trial button shows helper refusal, starts, returns, repeats and survives reload', async t => {
+  const f = await fixture(t);
+  const helpersFile = join(f.bots.folder(id), 'helpers.json');
+  writeFileSync(helpersFile, JSON.stringify(Array.from({ length: 9 }, (_, i) => ({ name: `Private helper ${i + 1}`, paneId: `private-${i}` }))));
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addCookies([{ name: 'tc_session', value: cookie.slice('tc_session='.length), url: f.base }]);
+  const page = await context.newPage();
+  await page.goto(f.base + '/app/trial/');
+  const control = page.getByRole('region', { name: 'Trial control' });
+  await page.getByText(/9 helpers still open: Private helper 1/).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Start trial on this chat' }).isDisabled(), true);
+  const refused = await f.request('/api/trial-chat/switch', { action: 'on' });
+  assert.equal(refused.status, 409);
+  assert.match((await refused.json()).error, /Private helper 9/);
+  assert.equal(f.integration.control.read().mode, 'off');
+  assert.equal(JSON.parse(readFileSync(helpersFile)).length, 9);
+  // Explicit fixture cleanup only: no operator terminals exist in this test.
+  writeFileSync(helpersFile, '[]');
+  await until(() => page.getByRole('button', { name: 'Start trial on this chat' }).isEnabled());
+  assert.match(await control.textContent(), /old chat is idle/);
+  assert.equal((await f.request('/api/trial-chat/switch', { action: 'on' }, false)).status, 401);
+  const archive = f.integration.control.adapter.archiveOld, stop = f.integration.control.adapter.stopNew;
+  let releaseStart, releaseReturn;
+  f.integration.control.adapter.archiveOld = async () => { await new Promise(resolve => { releaseStart = resolve; }); return archive(); };
+  f.integration.control.adapter.stopNew = async () => { await new Promise(resolve => { releaseReturn = resolve; }); return stop(); };
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Start trial on this chat' }).click();
+    await until(() => !!releaseStart);
+    assert.equal(await control.getAttribute('data-state'), 'starting');
+    assert.equal(await page.getByRole('button', { name: 'Starting…', exact: true }).isDisabled(), true);
+    releaseStart(); releaseStart = null;
+    await until(async () => (await control.getAttribute('data-state')) === 'on');
+    assert.equal(f.integration.control.read().mode, 'on');
+    await page.reload();
+    await page.getByRole('button', { name: 'Back to the old chat' }).waitFor();
+    await page.getByRole('button', { name: 'Back to the old chat' }).click();
+    await until(() => !!releaseReturn);
+    assert.equal(await control.getAttribute('data-state'), 'returning');
+    releaseReturn(); releaseReturn = null;
+    await until(async () => (await control.getAttribute('data-state')) === 'off');
+    assert.deepEqual(f.bots.read(id), f.saved.bot);
+  }
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  f.integration.control.adapter.archiveOld = archive;
+  f.integration.control.adapter.stopNew = stop;
+  let writes = 0;
+  await page.route('**/api/trial-chat/switch', async route => {
+    if (route.request().method() === 'POST' && route.request().postDataJSON().action === 'on') {
+      writes++; await route.fetch(); await route.abort();
+    } else await route.continue();
+  });
+  await page.getByRole('button', { name: 'Start trial on this chat' }).click();
+  await until(async () => (await control.getAttribute('data-state')) === 'refused');
+  await page.getByRole('button', { name: 'Back to the old chat' }).waitFor();
+  assert.equal(f.integration.control.read().mode, 'on');
+  assert.equal(writes, 1); // Uncertain delivery reads status; it never repeats the write.
+  await page.getByRole('button', { name: 'Back to the old chat' }).click();
+  await until(async () => (await control.getAttribute('data-state')) === 'off');
+  await context.clearCookies();
+  await until(async () => (await control.textContent()).includes('Sign in again'));
+  assert.equal(await page.getByRole('button', { name: 'Start trial on this chat' }).isDisabled(), true);
+});
+
+test('page reopening after an interrupted transfer offers return and never starts work automatically', async t => {
+  const f = await fixture(t);
+  // Durable phase left by a crash before archival, as in the controller SIGKILL test.
+  f.integration.control.save({ ...f.integration.control.read(), settings: f.saved }, 'preparing');
+  let starts = 0;
+  const verify = f.integration.control.adapter.verifyNew;
+  f.integration.control.adapter.verifyNew = () => { starts++; return verify(); };
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1400, height: 940 } });
+  await context.addCookies([{ name: 'tc_session', value: cookie.slice('tc_session='.length), url: f.base }]);
+  const page = await context.newPage(); await page.goto(f.base + '/app/trial/');
+  await page.getByText(/last change was not completed/).waitFor();
+  await page.reload(); await page.getByText(/last change was not completed/).waitFor();
+  assert.equal(starts, 0); assert.equal(f.integration.runtime.child, null);
+  await page.getByRole('button', { name: 'Back to the old chat' }).click();
+  await until(async () => (await page.locator('.trial-control').getAttribute('data-state')) === 'off');
+  assert.deepEqual(f.bots.read(id), f.saved.bot);
+  assert.equal(starts, 0);
+});
 
 test('mounted trial is authenticated and default-off without starting private processes', async t => {
   const f = await fixture(t);
   assert.equal((await f.request('/api/trial-chat/switch', undefined, false)).status, 401);
+  assert.equal((await f.request('/app/trial/', undefined, false)).status, 401);
+  assert.equal((await f.request('/api/trial-chat/switch', { action: 'off' }, false)).status, 401);
+  assert.equal((await fetch(f.base + '/api/trial-chat/switch', { method: 'POST', headers: { cookie, origin: 'https://elsewhere.invalid', 'content-type': 'application/json' }, body: JSON.stringify({ action: 'on' }) })).status, 403);
   assert.equal((await f.command('status')).enabled, false);
   assert.equal(f.integration.runtime.child, null);
   assert.equal(existsSync(join(f.directory, 'core.sock')), false);

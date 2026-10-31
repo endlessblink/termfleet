@@ -12,6 +12,9 @@ async function browserPage(t, f, viewport = { width: 1400, height: 940 }) {
   const context = await browser.newContext({ viewport });
   await context.addCookies([{ name: 'tc_session', value: f.cookie.slice('tc_session='.length), url: f.base }]);
   const page = await context.newPage(); const errors = [];
+  // This suite isolates the chat view. The real switch is exercised through
+  // the signed-in integration browser test, not this runner-only fixture.
+  await page.route('**/api/trial-chat/switch', route => route.fulfill({ json: { mode: 'on', enabled: true, canStart: false, reasons: [] } }));
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(f.base + '/app/trial/');
   await page.getByRole('textbox', { name: 'Message', exact: true }).waitFor();
