@@ -101,3 +101,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 22:15 (release unify-f9432550a0) — S2.12 second step: launch latch and Allow grant in the one file
 - The 85% launch memory and Noam's "Allow Claude 24 hours" grant now live in provider-state.json with the limits, usage and alert memory. Several processes (the bridge, agents launching Claude) share it through a short lock, tested with three writers in parallel (45 of 45 changes kept). Old latch and grant files are read once if present and never written again. Private check 107/0.
 - Still outside the one file: the terminal status line's usage writer (an outside HUD script) and the switching fields in bot.json (provider, active, fallback, providerSwitch). Those are the next S2.12 steps; then the old files can be deleted.
+
+## 31 Oct 22:25 — Allow lasts until you stop it
+- Noam: "24 hours is limiting." The usage line now has "Allow until I stop it" (one tap) and "Stop allowing" (one tap); the grant has no 24-hour end (10 years). The line says what is true: "Available · usage below 85%", "Held at 85% · tap Allow to continue", or "Allowed until you stop it".
+- How the reset time is known: Claude reports it itself with every run (the five-hour and weekly windows each carry a reset time), and the hold ends by the clock at that time. If Claude ever refuses without giving a time, the app guesses 30 minutes and looks again; that case is the only one that is not exact. NOT YET: a visible "reset at HH:MM" for a held window.
