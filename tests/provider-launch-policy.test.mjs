@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { evaluateClaudeQuota, createProviderLaunchPolicy } from '../scripts/lib/provider-launch-policy.mjs';
+import { evaluateClaudeQuota, createProviderLaunchPolicy, setClaudeOwnerGrant, readClaudeOwnerGrant } from '../scripts/lib/provider-launch-policy.mjs';
 
 const NOW = Date.parse('2026-10-28T06:00:00Z');
 const record = (used = 20, at = NOW, reset = NOW + 3600000) => ({
@@ -170,4 +170,34 @@ test('a lock whose holder process is gone is taken over; a live holder always ke
   assert.equal(fs.existsSync(lock), false, 'the lock is released after the check');
   fs.mkdirSync(lock, { recursive: true });
   assert.throws(() => policy.assertProviderLaunch('claude'), (error) => error.reason === 'policy-busy', 'a just-made lock without an owner yet is busy');
+});
+
+test('an owner grant lets Claude start when usage is stale, and expired 85 percent latches count as renewed', (t) => {
+  const root = temp(t);
+  fs.mkdirSync(path.join(root, 'provider-policy'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'usage'));
+  // The real 28 Oct state: a 100 percent weekly latch whose reset time has long passed, and a stale reading.
+  fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(100, NOW - 3 * 86400000, NOW - 2 * 86400000)));
+  fs.writeFileSync(path.join(root, 'provider-policy/claude-latch.json'), JSON.stringify({ version: 1, windows: { seven_day: { resetAt: NOW - 86400000, observedAt: NOW - 3 * 86400000 } } }));
+  const policy = createProviderLaunchPolicy({ root, now: () => NOW });
+  assert.throws(() => policy.assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'no grant: still refused');
+  setClaudeOwnerGrant({ hours: 24, root, now: () => NOW });
+  assert.equal(readClaudeOwnerGrant({ root, now: () => NOW }).source, 'owner-gateway');
+  const allowed = policy.assertProviderLaunch('claude', { surface: 'test-launch' });
+  assert.equal(allowed.allowed, true);
+  assert.equal(allowed.via, 'owner-grant');
+  const audit = fs.readFileSync(path.join(root, 'provider-policy/audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(audit.at(-1).outcome, 'allowed');
+});
+
+test('an owner grant never overrides a still-running 85 percent window, and expires or is revoked', (t) => {
+  const root = temp(t);
+  fs.mkdirSync(path.join(root, 'usage'));
+  fs.writeFileSync(path.join(root, 'usage/claude.json'), JSON.stringify(record(90)));
+  const policy = createProviderLaunchPolicy({ root, now: () => NOW });
+  setClaudeOwnerGrant({ hours: 24, root, now: () => NOW });
+  assert.throws(() => policy.assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'fresh 90 percent: the tripwire stops it');
+  assert.equal(readClaudeOwnerGrant({ root, now: () => NOW + 25 * 3600000 }), null, 'expired');
+  setClaudeOwnerGrant({ hours: 0, root });
+  assert.equal(readClaudeOwnerGrant({ root, now: () => NOW }), null, 'revoked');
 });

@@ -51,7 +51,7 @@ import { ChoiceReceipts } from './choice-receipts.mjs';
 import { visibleScreenOf, liveScreenOf } from './screen.mjs';
 import { readSessionStatus, subscribeSessionEventHeads, applyVendorStatus, stalledFor, conversationMtime } from './session-status.mjs';
 import { readUsageLimits } from './usage-limits.mjs';
-import { assertProviderLaunch, providerLaunchStatus } from '../../scripts/lib/provider-launch-policy.mjs';
+import { assertProviderLaunch, providerLaunchStatus, readClaudeOwnerGrant, setClaudeOwnerGrant } from '../../scripts/lib/provider-launch-policy.mjs';
 import { commandsFor, probeCommands } from './commands.mjs';
 import { visits } from './visits.mjs';
 import { listFolders } from './list-folders.mjs';
@@ -1365,6 +1365,19 @@ const handle = async (req, res) => {
         { requestId: randomUUID(), channel: 'authenticated-control' });
       return json(res, result.error ? 400 : 200, result);
     } catch { return json(res, 503, { error: 'Question resolution could not be confirmed.' }); }
+  }
+  // Noam 2026-10-31: "claude should be approved in termfleet". Only a signed-in owner request writes the grant.
+  if (url.pathname === '/api/claude-approval') {
+    if (req.method === 'POST') {
+      let body;
+      try { body = await readJson(req, 4 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+      const hours = Number(body?.hours);
+      if (!Number.isFinite(hours) || hours < 0 || hours > 168) return json(res, 400, { error: 'Hours must be between 0 and 168.' });
+      try { setClaudeOwnerGrant({ hours }); } catch { return json(res, 503, { error: 'The approval could not be saved.' }); }
+    }
+    const grant = readClaudeOwnerGrant();
+    const status = providerLaunchStatus();
+    return json(res, 200, { allowed: Boolean(grant), until: grant?.until || null, usage: status.quota?.reason || null, lastRefusal: status.recent.filter(entry => entry.outcome === 'denied').at(-1) || null });
   }
   if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;

@@ -40,3 +40,15 @@ test('a supported close removes only its planned activity while enrollment and a
  assert.notDeepEqual(after.identity.closures,before.identity.closures,'a new preview must see proof changes');
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'helpers.json'))),[helper]);
 });
+
+test('follow-up records on the same pane do not block closing the owned helper; two owning records still do', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'helper-closure-follow-'));
+  t.after(() => fs.rmSync(dir, {recursive:true,force:true}));
+  const owned = {paneId:'terminal-one', at:100, task:'work'};
+  const follow = {paneId:'terminal-one', at:200, task:'follow-up', followed:true};
+  const receipt = {version:1,paneId:'terminal-one',requestId:'a7fac53b-d752-4ded-b278-e447038e1c75',closedAt:300,daemonAbsent:true};
+  fs.writeFileSync(path.join(dir,'helpers.json'), JSON.stringify([owned, follow, {...follow, at:201}]));
+  assert.equal(recordHelperClosure(dir, owned, receipt), true);
+  fs.writeFileSync(path.join(dir,'helpers.json'), JSON.stringify([owned, {...owned, at:101}]));
+  assert.equal(recordHelperClosure(dir, owned, receipt), false);
+});

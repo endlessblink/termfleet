@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
-import { checkStalledBots, STALL_AFTER_MS, STALL_EVERY_MS } from '../bridge/stall-wake.mjs';
+import { checkStalledBots, STALL_AFTER_MS, STALL_EVERY_MS, STALL_SAME_SET_MS } from '../bridge/stall-wake.mjs';
 
 function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stall-'));
@@ -25,7 +25,21 @@ test('a bot with open requests and nothing running is woken after 15 quiet minut
   assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_AFTER_MS + 1000 }), [bot.id]);
   assert.match(woke[0], /R-1/);
   assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_AFTER_MS + 10 * 60_000 }), [], 'not again within the hour');
-  assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_AFTER_MS + STALL_EVERY_MS + 5000 }), [bot.id], 'again after the hour');
+  assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_AFTER_MS + STALL_EVERY_MS + 5000 }), [], 'an unchanged list is not woken again after an hour');
+  assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_AFTER_MS + STALL_SAME_SET_MS + 5000 }), [bot.id], 'but once a day');
+});
+
+test('a changed list wakes again after an hour; a request waiting on Noam never wakes the bot', () => {
+  const { bots, bot, woke, items } = setup();
+  bots.append(bot.id, { role: 'operator', text: 'fix it' });
+  const t0 = Date.now() + STALL_AFTER_MS + 1000;
+  assert.deepEqual(checkStalledBots({ bots, now: t0 }), [bot.id]);
+  items.push({ id: 'R-2', status: 'new', words: 'second thing', at: 1000, where: null });
+  assert.deepEqual(checkStalledBots({ bots, now: t0 + STALL_EVERY_MS + 5000 }), [bot.id], 'a new open request changes the list');
+  items.length = 0;
+  items.push({ id: 'R-3', status: 'waiting', words: 'needs Noam', at: 1000, where: null });
+  assert.deepEqual(checkStalledBots({ bots, now: t0 + 3 * STALL_SAME_SET_MS }), [], 'waiting on Noam is not stalled');
+  assert.equal(woke.length, 2);
 });
 
 test('quiet when a terminal is working on it, when nothing is open, or when switched off', () => {

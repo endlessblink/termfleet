@@ -7,6 +7,9 @@ import path from 'node:path';
 
 export const STALL_AFTER_MS = 15 * 60_000;
 export const STALL_EVERY_MS = 60 * 60_000;
+// Noam 2026-10-31: the same hourly reminder made every bot re-answer the same thing and burned tokens.
+// A request that is waiting on Noam is not stalled work, and an unchanged list is not woken again for a day.
+export const STALL_SAME_SET_MS = 24 * 60 * 60_000;
 const QUIET_ROLES = new Set(['operator', 'bot', 'error', 'handoff', 'terminal-ask']);
 
 const stateFile = (bots, id) => path.join(bots.folder(id), 'stall-wake.json');
@@ -17,7 +20,7 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
   const woken = [];
   for (const b of bots.list()) {
     if (bots.running?.has(b.id) || (bots.queues?.get(b.id) || []).length) continue;
-    const open = (bots.openWork?.(b.id) || []).filter((w) => now - Number(w.at || 0) >= 0);
+    const open = (bots.openWork?.(b.id) || []).filter((w) => now - Number(w.at || 0) >= 0 && w.status !== 'waiting');
     if (!open.length) continue;
     // Something is moving: a handed-over terminal that is working or asking, or a live helper of this bot.
     const busy = (id) => { const p = panes.find((x) => x.id === id); return Boolean(p && (p.turn === 'working' || p.turn === 'waiting' || p.producing)); };
@@ -26,9 +29,11 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
     if (last && now - Number(last.at || 0) < STALL_AFTER_MS) continue;
     const state = readState(bots, b.id);
     if (now - Number(state.wokeAt || 0) < STALL_EVERY_MS) continue;
+    const signature = open.map((w) => `${w.id}:${w.status}`).sort().join('|');
+    if (state.signature === signature && now - Number(state.wokeAt || 0) < STALL_SAME_SET_MS) continue;
     const list = open.slice(0, 8).map((w) => `${w.id} (${w.status}): "${String(w.words || '').replace(/\s+/g, ' ').slice(0, 100)}"`).join('; ');
     // Remember first: a crash between the two must never make it wake every sweep.
-    try { fs.writeFileSync(stateFile(bots, b.id), JSON.stringify({ wokeAt: now, count: open.length })); } catch { continue; }
+    try { fs.writeFileSync(stateFile(bots, b.id), JSON.stringify({ wokeAt: now, count: open.length, signature })); } catch { continue; }
     bots.wake(b.id, `You have ${open.length} of Noam's requests that are not finished and nothing is running on them: ${list}${open.length > 8 ? `; and ${open.length - 8} more` : ''}. Move each one now (hand it to a terminal, do it, or ask Noam one plain question), or mark it honestly (termfleet-asks). If a request cannot move, tell Noam in one plain sentence why. Do not repeat that you are working on it unless something is actually running.`);
     woken.push(b.id);
   }

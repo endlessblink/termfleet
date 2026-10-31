@@ -20,6 +20,7 @@ import { tailLines } from './tail.mjs';
 const dataHome = path.dirname(PATHS.agentStatus);
 const claudeUsageFile = () => process.env.TC_CLAUDE_USAGE_FILE || path.join(dataHome, 'usage', 'claude.json');
 const codexSessionsDir = () => process.env.TC_CODEX_SESSIONS_DIR || PATHS.codexSessions;
+const STALE_READING_MS = 30 * 60_000;
 const finite = (value) => typeof value === 'number' && Number.isFinite(value) ? value : null;
 const toMs = (value) => {
   const n = finite(value);
@@ -39,6 +40,9 @@ function windowOf(kind, usedPercent, resetsAt, now) {
 export function claudeUsageFrom(record, now = Date.now()) {
   const limits = record?.rate_limits;
   if (!limits || typeof limits !== 'object') return { id: 'claude', label: 'Claude', known: false, windows: [] };
+  // Noam 2026-10-31: a reading from days ago showed a false 100%. The only writer is the terminal status line,
+  // which the desktop app never runs, so an old reading says "not known", never a number.
+  if (!finite(record.observedAt) || now - record.observedAt > STALE_READING_MS) return { id: 'claude', label: 'Claude', known: false, stale: true, observedAt: finite(record.observedAt), windows: [] };
   const windows = [
     windowOf('fiveHour', limits.five_hour?.used_percentage, limits.five_hour?.resets_at, now),
     windowOf('weekly', limits.seven_day?.used_percentage, limits.seven_day?.resets_at, now),

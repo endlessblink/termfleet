@@ -13,7 +13,7 @@ export function recordHelperClosure(dir, helper, receipt) {
   const enrollment = fingerprint(helper);
   let current;
   try { current = JSON.parse(readFileSync(join(dir, 'helpers.json'), 'utf8')); } catch { return false; }
-  if (!Array.isArray(current) || current.filter(h => h?.paneId === helper.paneId).length !== 1
+  if (!Array.isArray(current) || current.filter(h => h?.paneId === helper.paneId && !h.followed).length !== 1
     || !current.some(h => !h.followed && fingerprint(h) === enrollment)) return false;
   const fd = openSync(join(dir, 'helper-closures.jsonl'), 'a', 0o600);
   try { writeFileSync(fd, JSON.stringify({ ...receipt, enrollment }) + '\n'); fsyncSync(fd); }

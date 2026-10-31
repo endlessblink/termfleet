@@ -97,6 +97,39 @@ function appendAudit(file, entry) {
   }
 }
 
+/**
+ * Owner grant (31 Oct): Noam approves Claude starts in the app. The signed-in
+ * bridge alone writes it; a grant never overrides a still-valid >= 85% latch.
+ */
+const GRANT_MAX_HOURS = 24 * 7;
+export function readClaudeOwnerGrant({ root, now = Date.now } = {}) {
+  const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
+  try {
+    const grant = JSON.parse(fs.readFileSync(path.join(dataRoot, 'provider-policy/owner-grant.json'), 'utf8'));
+    if (grant?.version === 1 && grant.source === 'owner-gateway' && finite(grant.until) && grant.until > now()) return grant;
+  } catch { /* no valid grant */ }
+  return null;
+}
+export function setClaudeOwnerGrant({ hours, root, now = Date.now } = {}) {
+  const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
+  const directory = path.join(dataRoot, 'provider-policy');
+  const file = path.join(directory, 'owner-grant.json');
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  if (!(hours > 0)) { fs.rmSync(file, { force: true }); return null; }
+  const at = now();
+  const grant = { version: 1, source: 'owner-gateway', grantedAt: at, until: at + Math.min(hours, GRANT_MAX_HOURS) * 3600_000 };
+  const temporary = `${file}.${process.pid}`;
+  fs.writeFileSync(temporary, JSON.stringify(grant), { mode: 0o600 });
+  fs.renameSync(temporary, file);
+  return grant;
+}
+/** With a grant, only a real, still-running >= 85% window (or a broken policy) blocks. */
+export function grantDecision(decisionReason, latch, now) {
+  if (decisionReason === 'quota-below-limit' || decisionReason === 'usage-stale' || decisionReason === 'usage-unavailable') return true;
+  if (decisionReason === 'quota-latched') return Object.values(latch?.windows || {}).every(window => window.resetAt <= now);
+  return false;
+}
+
 /** Isolated roots are for tests; production callers use assertProviderLaunch below. */
 export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
   const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
@@ -109,6 +142,7 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
       const lock = path.join(directory, 'claude.lock');
       let acquired = false;
       let quotaReason = 'policy-unavailable';
+      let allowedByGrant = null;
       try {
         fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
         // The lock names its holder; one whose holder process is gone (killed mid-check) is taken over.
@@ -128,12 +162,18 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
         const decision = evaluateClaudeQuota(usage, latch, at);
         if (decision.reason !== 'invalid-latch') writeLatch(latchFile, decision.latch);
         quotaReason = decision.reason;
+        if (readClaudeOwnerGrant({ root: dataRoot, now: () => at }) && grantDecision(decision.reason, decision.latch, at)) {
+          try { appendAudit(auditFile, { version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'allowed', reason: 'owner-grant', quotaReason: decision.reason, pid: process.pid, surface: typeof surface === 'string' && /^[a-zA-Z0-9_.:/-]{1,100}$/.test(surface) ? surface : 'unknown' }); }
+          catch { /* unavailable audit cannot authorize */ throw new Error('audit-unavailable'); }
+          allowedByGrant = { allowed: true, provider: 'claude', via: 'owner-grant', usage: decision.reason };
+        }
       } catch { /* every policy/storage failure denies; never discard a corrupt latch */ }
       finally {
         if (acquired) {
           try { fs.rmSync(path.join(lock, 'owner'), { force: true }); fs.rmdirSync(lock); } catch { quotaReason = 'policy-unavailable'; }
         }
       }
+      if (allowedByGrant) return allowedByGrant;
       const reason = quotaReason === 'quota-below-limit' ? 'owner-approval-required' : quotaReason;
       const entry = {
         version: 1, id: randomUUID(), at, provider: 'claude', outcome: 'denied', reason,

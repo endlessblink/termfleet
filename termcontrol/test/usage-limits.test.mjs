@@ -15,7 +15,7 @@ test('Claude status-line limits become "N% left, resets at" for 5 hours and the 
 });
 
 test('a window whose reset time passed shows as renewed, not its old number', () => {
-  const claude = claudeUsageFrom({ rate_limits: { five_hour: { used_percentage: 97, resets_at: inSec(-5) } } }, now);
+  const claude = claudeUsageFrom({ observedAt: now, rate_limits: { five_hour: { used_percentage: 97, resets_at: inSec(-5) } } }, now);
   assert.deepEqual(claude.windows, [{ kind: 'fiveHour', remainingPercent: 100, resetsAt: null, renewed: true }]);
 });
 
@@ -53,4 +53,11 @@ test('reads the newest Claude file and the newest Codex rollout record from disk
     delete process.env.TC_CODEX_SESSIONS_DIR;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('a reading from days ago is "not known", never a false 100%', () => {
+  const claude = claudeUsageFrom({ observedAt: now - 3 * 86_400_000, rate_limits: { five_hour: { used_percentage: 2, resets_at: inSec(-3000) }, seven_day: { used_percentage: 100, resets_at: inSec(-2000) } } }, now);
+  assert.equal(claude.known, false);
+  assert.equal(claude.stale, true);
+  assert.deepEqual(claude.windows, []);
 });
