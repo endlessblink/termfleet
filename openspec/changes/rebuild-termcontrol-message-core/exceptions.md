@@ -8,3 +8,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-4: Allow Claude approval (rule, route and button) with the 85% tripwire (Noam R-20965)
 - E-5: Square Stop button replaces the send arrow while the bot works (Noam R-21008)
 - E-6: A leftover pending owner receipt must never stop a bot from answering (found live: Freelance-desk_dev silent) (Noam R-21023)
+- E-7: A refused Claude start shows a banner with the Allow button, and the refusal says where to approve (Noam R-21035)

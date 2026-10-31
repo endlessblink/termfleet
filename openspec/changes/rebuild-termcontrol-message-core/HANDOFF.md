@@ -25,3 +25,6 @@ You continue as planner and builder (D84: build here with your own agents; no se
 
 ## First command
 `node scripts/termfleet-plan.mjs list` then `termfleet-asks list` and read Noam's newest messages before anything else.
+
+## Update 18:10 — exception freeze (D85)
+Noam called today's work symptom patches. Do not add exceptions. Next work is S1.7 (he presses Start on /app/trial/, real-use compare) and then Slice 2 per the plan; the Claude approval problem is solved properly there (D22/D24/D52: a refusal becomes a Waiting-for-you card with one tap). Until then Claude needs his tap on "Allow 24 hours" in the Claude usage line (top-left of TermControl). Live fixes since the first handoff: stale pending owner receipt release (bots answer again), Stop always visible, Freelance Desk open tasks cleared (he works on the Desk elsewhere: all 22 dropped at 18:05).
