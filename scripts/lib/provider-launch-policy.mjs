@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createProviderState, stateFile } from '../../termcontrol/bridge/provider-state.mjs';
 
 const implementationHash = createHash('sha256').update(fs.readFileSync(fileURLToPath(import.meta.url))).digest('hex');
 
@@ -23,6 +24,11 @@ function validLatch(latch) {
       && finite(window?.resetAt) && window.resetAt > 0
       && finite(window?.observedAt) && window.observedAt > 0);
 }
+
+// D96: the latch and Noam's grant live in the one provider-state file (the bridge's), not in files of their own.
+// An explicit root (tests) keeps its own file inside that root. Old latch/grant files are imported once, never written.
+const stateFor = (dataRoot, explicit) => createProviderState({ file: explicit ? path.join(dataRoot, 'provider-policy', 'provider-state.json') : stateFile() });
+const legacyJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** Raw subscription windows, never rounded display percentages or clock-only renewal. */
 export function evaluateClaudeQuota(record, latch, now = Date.now()) {
@@ -104,24 +110,16 @@ function appendAudit(file, entry) {
 const GRANT_MAX_HOURS = 24 * 7;
 export function readClaudeOwnerGrant({ root, now = Date.now } = {}) {
   const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
-  try {
-    const grant = JSON.parse(fs.readFileSync(path.join(dataRoot, 'provider-policy/owner-grant.json'), 'utf8'));
-    if (grant?.version === 1 && grant.source === 'owner-gateway' && finite(grant.until) && grant.until > now()) return grant;
-  } catch { /* no valid grant */ }
-  return null;
+  const grant = stateFor(dataRoot, Boolean(root)).ownerGrant() || legacyJson(path.join(dataRoot, 'provider-policy/owner-grant.json'));
+  return grant?.version === 1 && grant.source === 'owner-gateway' && finite(grant.until) && grant.until > now() ? grant : null;
 }
 export function setClaudeOwnerGrant({ hours, root, now = Date.now } = {}) {
   const dataRoot = root || path.join(os.homedir(), '.local/share/terminal-workspace');
-  const directory = path.join(dataRoot, 'provider-policy');
-  const file = path.join(directory, 'owner-grant.json');
-  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-  if (!(hours > 0)) { fs.rmSync(file, { force: true }); return null; }
+  const state = stateFor(dataRoot, Boolean(root));
+  fs.rmSync(path.join(dataRoot, 'provider-policy/owner-grant.json'), { force: true });
+  if (!(hours > 0)) { state.setOwnerGrant(null); return null; }
   const at = now();
-  const grant = { version: 1, source: 'owner-gateway', grantedAt: at, until: at + Math.min(hours, GRANT_MAX_HOURS) * 3600_000 };
-  const temporary = `${file}.${process.pid}`;
-  fs.writeFileSync(temporary, JSON.stringify(grant), { mode: 0o600 });
-  fs.renameSync(temporary, file);
-  return grant;
+  return state.setOwnerGrant({ version: 1, source: 'owner-gateway', grantedAt: at, until: at + Math.min(hours, GRANT_MAX_HOURS) * 3600_000 });
 }
 /** With a grant, only a real, still-running >= 85% window (or a broken policy) blocks. */
 export function grantDecision(decisionReason, latch, now) {
@@ -155,12 +153,13 @@ export function createProviderLaunchPolicy({ root, now = Date.now } = {}) {
         } catch { /* no lock */ }
         try { fs.mkdirSync(lock, { mode: 0o700 }); acquired = true; fs.writeFileSync(path.join(lock, 'owner'), String(process.pid), { mode: 0o600 }); }
         catch (error) { if (error.code === 'EEXIST') quotaReason = 'policy-busy'; throw error; }
-        const latchFile = path.join(directory, 'claude-latch.json');
-        const latch = readJson(latchFile);
+        const state = stateFor(dataRoot, Boolean(root));
+        const latch = state.latch() ?? readJson(path.join(directory, 'claude-latch.json'));
         let usage = null;
-        try { usage = readJson(path.join(dataRoot, 'usage/claude.json')); } catch { /* unknown usage denies */ }
+        // newest reading of the one home and the terminal status line's file (still a writer until its hook is retired)
+        try { usage = [readJson(path.join(dataRoot, 'usage/claude.json')), state.usage('claude')].filter(Boolean).sort((a, b) => (b.observedAt || 0) - (a.observedAt || 0))[0] ?? null; } catch { /* unknown usage denies */ }
         const decision = evaluateClaudeQuota(usage, latch, at);
-        if (decision.reason !== 'invalid-latch') writeLatch(latchFile, decision.latch);
+        if (decision.reason !== 'invalid-latch') state.setLatch(decision.latch);
         quotaReason = decision.reason;
         // D86 (Noam 31 Oct): Claude is always available. Only a real, still-running >= 85% window holds it; a stale or
         // missing reading or a missing approval never does.
@@ -206,7 +205,7 @@ export function providerLaunchStatus() {
   const root = path.join(os.homedir(), '.local/share/terminal-workspace');
   let usage = null, latch = null, recent = [];
   try { usage = readJson(path.join(root, 'usage/claude.json')); } catch { /* deny unknown */ }
-  try { latch = readJson(path.join(root, 'provider-policy/claude-latch.json')); } catch { latch = {}; }
+  try { latch = createProviderState({ file: stateFile() }).latch() ?? readJson(path.join(root, 'provider-policy/claude-latch.json')); } catch { latch = {}; }
   let fd;
   try {
     fd = fs.openSync(path.join(root, 'provider-policy/audit.jsonl'), 'r');

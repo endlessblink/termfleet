@@ -14,7 +14,7 @@ import path from 'node:path';
 export const stateFile = () => process.env.TC_PROVIDER_STATE_FILE || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'bots', 'provider-state.json');
 
 export function createProviderState({ file = stateFile(), legacyHealthFile = path.join(path.dirname(file), 'provider-health.json') } = {}) {
-  const empty = () => ({ version: 1, limits: {}, usage: {}, alerts: {} });
+  const empty = () => ({ version: 1, limits: {}, usage: {}, alerts: {}, latch: null, ownerGrant: null });
   const read = () => {
     try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); return { ...empty(), ...s }; } catch { /* first use */ }
     // one-time import of the old health file, so no limit is forgotten by the move
@@ -26,7 +26,20 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
     fs.writeFileSync(tmp, JSON.stringify(state, null, 1), { mode: 0o600 });
     fs.renameSync(tmp, file);
   };
-  const update = (fn) => { const s = read(); const out = fn(s) || s; write(out); return out; };
+  // Several processes (the bridge, agents launching Claude) write here, so a change is read-modify-write under a short lock.
+  const update = (fn) => {
+    const lock = `${file}.lock`; let held = false;
+    for (let i = 0; i < 200 && !held; i++) {
+      try { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.mkdirSync(lock); held = true; }
+      catch (e) {
+        if (e.code !== 'EEXIST') break;
+        try { if (Date.now() - fs.statSync(lock).mtimeMs > 5000) fs.rmSync(lock, { recursive: true, force: true }); } catch { /* gone */ }
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+      }
+    }
+    try { const s = read(); const out = fn(s) || s; write(out); return out; }
+    finally { if (held) try { fs.rmdirSync(lock); } catch { /* released */ } }
+  };
   return {
     file,
     read,
@@ -35,6 +48,11 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
     usage: (provider) => read().usage[provider] || null,
     /** Keep the reading with the newest observedAt; a missing window is filled from the previous reading while it is fresh. */
     setUsage: (provider, record) => update((s) => { const old = s.usage[provider]; if (!old || (record.observedAt || 0) >= (old.observedAt || 0)) s.usage[provider] = record; return s; }).usage[provider],
+    /** The launch policy's 85% memory and Noam's Allow grant (D86); were claude-latch.json and owner-grant.json. */
+    latch: () => read().latch,
+    setLatch: (latch) => update((s) => { s.latch = latch; return s; }).latch,
+    ownerGrant: () => read().ownerGrant,
+    setOwnerGrant: (grant) => update((s) => { s.ownerGrant = grant; return s; }).ownerGrant,
     alerts: () => read().alerts,
     setAlerts: (alerts) => update((s) => { s.alerts = alerts; return s; }).alerts,
   };

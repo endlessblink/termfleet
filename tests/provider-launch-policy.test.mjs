@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createProviderState } from '../termcontrol/bridge/provider-state.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -119,7 +120,7 @@ test('threshold latch survives policy object recreation and missing usage, and e
   fs.unlinkSync(file);
   assert.throws(() => createProviderLaunchPolicy({ root, now: () => NOW + 1000 }).assertProviderLaunch('claude'), { code: 'CLAUDE_LAUNCH_DENIED' }, 'still held while the window runs');
   assert.equal(createProviderLaunchPolicy({ root, now: () => NOW + 3600001 }).assertProviderLaunch('claude').allowed, true, 'free after the reset');
-  const latch = JSON.parse(fs.readFileSync(path.join(root, 'provider-policy/claude-latch.json')));
+  const latch = createProviderState({ file: path.join(root, 'provider-policy/provider-state.json') }).latch();
   assert.equal(latch.windows.five_hour.resetAt, NOW + 3600000);
 });
 
@@ -154,7 +155,7 @@ test('parallel launch attempts all deny and produce durable audit entries', asyn
   const audit = fs.readFileSync(path.join(root, 'provider-policy/audit.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(audit.length, 12);
   assert.equal(audit.every((entry) => entry.outcome === 'denied'), true);
-  const latch = JSON.parse(fs.readFileSync(path.join(root, 'provider-policy/claude-latch.json')));
+  const latch = createProviderState({ file: path.join(root, 'provider-policy/provider-state.json') }).latch();
   assert.equal(latch.windows.five_hour.resetAt, NOW + 3600000);
 });
 

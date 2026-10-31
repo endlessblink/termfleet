@@ -28,3 +28,11 @@ test('Bots reads and writes limits only through the provider state', () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'provider-state.json'), 'utf8')).limits.claude.kind, 'launch-guard');
   assert.equal(fs.existsSync(path.join(dir, 'provider-health.json')), false, 'the old file is not written any more');
 });
+
+test('writers in several processes never lose each other\'s changes', async () => {
+  const dir = tmp(); const file = path.join(dir, 'provider-state.json');
+  const { spawn } = await import('node:child_process');
+  const run = (key) => new Promise((resolve) => spawn(process.execPath, ['--input-type=module', '-e', `import { createProviderState } from ${JSON.stringify(path.resolve('termcontrol/bridge/provider-state.mjs'))}; const s = createProviderState({ file: ${JSON.stringify(file)} }); for (let i = 0; i < 15; i++) s.setLimit(${JSON.stringify(key)} + i, { n: i });`], { stdio: 'ignore' }).on('exit', resolve));
+  await Promise.all([run('a'), run('b'), run('c')]);
+  assert.equal(Object.keys(createProviderState({ file }).limits()).length, 45);
+});
