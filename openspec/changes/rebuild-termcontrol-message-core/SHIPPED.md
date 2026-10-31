@@ -27,3 +27,4 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - **Stop shows for any activity** (thinking, processing, a helper working).
 - **Freelance Desk open tasks 41 → 22.** 19 were lines of an instruction another agent pasted into the chat, split into fake tasks. Dropped with that reason; the 22 left are your real requests.
 - Latest ship that failed its safety check (unify-dc0dd8fd99) was not applied; the next ship went through.
+- 31 Oct 18:20: fresh Claude usage reading arrived from the new Sonnet terminal instance (46% 5h, 15% week); the meter shows real numbers while a terminal Claude session runs. Still NOT YET: a source that works without one (Slice 2).
