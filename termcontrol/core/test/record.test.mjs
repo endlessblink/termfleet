@@ -315,4 +315,7 @@ test('malformed saved reports are retained and surfaced to owner health', async 
   assert.equal((await call(f.directory,f.sources[2].token,'GET','/health')).status,403);
 });
 
-test('import keeps 39 open requests and verifies full manifest', {skip:'S1.6 owns the importer and manifest; this slice only supplies legacy-unknown storage'}, () => {});
+test('import keeps 39 open requests and verifies full manifest', async t => {
+  const { importThirtyNine } = await import('../import/fixture.mjs');
+  await importThirtyNine(t);
+});
