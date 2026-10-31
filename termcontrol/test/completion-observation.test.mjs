@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createCompletionObservation } from '../bridge/completion-observation.mjs';
+
+function fixture(t, { rows = [], chat, enrollment, store = true } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-obs-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const identity = { botId: 'b1', paneId: 'p1', incarnation: 'i', provider: 'codex', sessionId: 's', turnId: 't1', kind: 'completion' };
+  const bot = { id: 'b1', generationId: 'g1', helperEnrollments: { k: enrollment ?? { source: 'src', cursor: 5, activeTurn: null, lastResult: { turnId: 't1', blocked: false } } } };
+  const rowsNow = rows.map((r) => ({ created_at: new Date(Date.now()).toISOString(), ...r }));
+  const bots = { read: () => bot, folder: () => dir, strictTaskChat: () => chat ?? [{ id: 'o1', role: 'operator', text: 'go', at: Date.now() - 5000 }],
+    actionEvidence: store ? { queryActionEvidence: () => rowsNow } : null };
+  const observe = createCompletionObservation({ bots, automatic: { status: () => ({ paused: false }), draining: false } });
+  return { observe, event: { identity, enrollmentKey: 'k', state: 'observed' }, dir };
+}
+const kinds = (o) => Object.fromEntries(Object.entries(o.executionBlockers).map(([k, v]) => [k, v.state]));
+
+test('with covered, empty evidence every blocker kind is clear', (t) => {
+  const f = fixture(t); const o = f.observe('b1', f.event);
+  assert.deepEqual(kinds(o), { questions: 'clear', denials: 'clear', deliveries: 'clear' });
+  assert.equal(o.ownerMessageId, 'o1'); assert.equal(o.paused, false); assert.equal(o.activeTurn, null);
+});
+test('a refused tool since the owner message blocks', (t) => {
+  const f = fixture(t, { rows: [{ kind: 'tool', state: 'failed', action_id: 'x1', result_code: 'tool_permission_declined' }] });
+  assert.equal(kinds(f.observe('b1', f.event)).denials, 'blocked');
+});
+test('a message still waiting to reach an agent blocks; a received one does not', (t) => {
+  const waiting = fixture(t, { rows: [{ kind: 'delivery', state: 'queued', action_id: 'd1' }] });
+  assert.equal(kinds(waiting.observe('b1', waiting.event)).deliveries, 'blocked');
+  const done = fixture(t, { rows: [{ kind: 'delivery', state: 'queued', action_id: 'd1' }, { kind: 'delivery', state: 'received', action_id: 'd1' }] });
+  assert.equal(kinds(done.observe('b1', done.event)).deliveries, 'clear');
+});
+test('an unanswered question blocks', (t) => {
+  const f = fixture(t, { chat: [{ id: 'o1', role: 'operator', text: 'go', at: 1 }, { id: 'q1', role: 'bot', question: { text: 'which?' }, at: 2 }] });
+  assert.equal(kinds(f.observe('b1', f.event)).questions, 'blocked');
+});
+test('no evidence store, or a page that may miss older rows, stays unknown (never guessed clear)', (t) => {
+  const none = fixture(t, { store: false });
+  assert.deepEqual([kinds(none.observe('b1', none.event)).denials, kinds(none.observe('b1', none.event)).deliveries], ['unknown', 'unknown']);
+  const rows = Array.from({ length: 100 }, (_, i) => ({ kind: 'tool', state: 'succeeded', action_id: `a${i}`, result_code: 'tool_returned_success' }));
+  const full = fixture(t, { rows });
+  assert.equal(kinds(full.observe('b1', full.event)).denials, 'unknown');
+});
+test('a helper that is still working, or newer than the reported result, gives no observation', (t) => {
+  const active = fixture(t, { enrollment: { source: 's', cursor: 1, activeTurn: 'live', lastResult: { turnId: 't1', blocked: false } } });
+  assert.equal(active.observe('b1', active.event), null);
+  const newer = fixture(t, { enrollment: { source: 's', cursor: 1, activeTurn: null, lastResult: { turnId: 't2', blocked: false } } });
+  assert.equal(newer.observe('b1', newer.event), null);
+  const notCloseable = fixture(t, { enrollment: { source: 's', cursor: 1, activeTurn: null, lastResult: { turnId: 't1', blocked: true } } });
+  assert.ok(notCloseable.observe('b1', notCloseable.event), 'a terminal that may not be closed can still be reported on');
+});

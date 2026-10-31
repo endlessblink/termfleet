@@ -113,6 +113,7 @@ import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, last
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
 import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
 import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
+import { createCompletionObservation } from './completion-observation.mjs';
 import { createDeliveryReconciler, createDeliveryObserver } from './delivery-reconciliation.mjs';
 import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS } from './terminal-health.mjs';
 
@@ -555,6 +556,8 @@ const fileContinuations = createFileContinuationRunner({ bots, run: runBrain, pr
   },
 });
 // Bind original methods to preserve bot state; only automatic wake is guarded.
+// D102: the follow-up after a finished helper is allowed only on recorded evidence (replaces the always-unknown default of D98).
+bots.completionObservation = createCompletionObservation({ bots, automatic });
 const automaticBots = new Proxy(bots,{get(target,key){const value=Reflect.get(target,key,target);return typeof value!=='function'?value:key==='wake'?automatic.guard(value.bind(target)):value.bind(target);}});
 
 /** Bots join group chats like terminal agents do: as members with a chat to read. */
