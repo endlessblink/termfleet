@@ -23,6 +23,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [x] S2.7 (shipped; it has refused my stops all session) Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now
 - [x] S2.8 (shipped; proof on real use pending) Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bot
 - [ ] S2.9 TokenEconomizer evaluation (D92): one helper folder, equal-window scorecard comparison of tokens and failures; keep only if the saving is real
+- [ ] S2.10 Model picker pill + "Select model" sheet with Effort in every bot chat (D93); verified by a private render check on a copy of his bot list, then on his phone chat
 - [ ] S2.6a Private render check: headless page with a copy of his real bot list shows the moved bot in the list and opens the new screen, before any live switch (Noam R-21117/R-21118)
 - [ ] S2.6 Remaining bots move to the new base one at a time, each checked on real chats
 
