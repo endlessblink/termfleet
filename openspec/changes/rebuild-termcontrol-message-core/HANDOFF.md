@@ -30,6 +30,10 @@ New Claude chat window (D87: no TermFleet helper terminals, no new instances ins
 - The coach move waits only because the finished helper's terminal (Kettlebell request fix) is still open: the coach is meant to close it itself (`termfleet-team close`). The move starts by itself afterwards (log: ~/.config/termcontrol/new-base-switch.log). Do not touch his terminals.
 - The session cron (hourly plan check) dies when the old window closes; the plan driver is PAUSED (resume with `node scripts/termfleet-plan.mjs resume`).
 
+## Next build item (S2.6b) — sized
+- The move code is tied to one fixed bot id: 32 references to TRIAL_BOT_ID / 92e6640f5c55 in 10 files (termcontrol/trial-control/{switch,legacy,history,integration,runtime,provision,prepare-history}.mjs, core/import/{fixture,verify-live}.mjs, bridge/server.mjs) plus scripts/private-move-check.mjs; one switch.json and one TC_TRIAL_DIR per record. Generalize to a list of bots, each with its own record folder and switch state, the list row flag per bot, and the private move check run per bot on a copy of ITS data. Order of moves: Rough-Cut_dev, paper-bot_dev, fine-tuned, then Freelance-desk_dev and Agent-Manager last. Write the design first (one short note in this folder), private check, ship, never twice in a row.
+- This window is nearly full: continue in a NEW Claude chat window (START-HERE.md).
+
 ## Files and commands to know
 - Plan files: openspec/changes/rebuild-termcontrol-message-core/{decisions,tasks,SHIPPED,source-of-truth-map}.md. Plan gate: `node scripts/termfleet-plan.mjs <id>` before editing code (also `list`).
 - Private check helpers: scratchpad run-blocked-ai.mjs, check-module.mjs (page syntax), fakebin/ (fake claude/codex) in /media/endlessblink/data/.dev-tmp/endlessblink/claude-1000/-media-endlessblink-data-my-projects-ai-development-devops-termfleet/5bd7e671-06a0-4c5b-a439-a9811ddb34af/scratchpad/ (earlier session's scratchpad); this session's scratch scripts (chk-bot2.mjs shows a bot's state and last chat rows) are in .../ea43c3c8-ff32-465b-aa33-34bd8da2d961/scratchpad/.
