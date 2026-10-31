@@ -108,3 +108,6 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 22:35 — S2.3c part: reset time on a held window
 - When Claude is held at 85% the usage line now says "Held at 85% · resets Sat 18:06 · or tap Allow" (the time comes from Claude's own report, kept in the one provider-state file). NOT YET: the card that appears by itself with the one tap, and the biggest-using bot named in the 80% note. Plan driver: the bot-switching fields move (S2.12) needs its own design pass first; they are read in several hundred places in bots.mjs.
+
+## 31 Oct 22:45 — the 85% card
+- When Claude is held at 85% a card appears by itself over the phone screen: "Claude is at 85% — new work uses GPT until it resets <time>", with "Continue with Claude" (one tap, stays on until you stop it) and "Keep using GPT" (dismisses it for this hold). Checked on a private bridge and headless phone (tap sends the allow, the card disappears); private check passed. NOT YET: the biggest-using bot named in the 80% note.
