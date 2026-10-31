@@ -95,6 +95,14 @@ def score(bot_dir, start, end, now):
     return s
 
 
+def share_pct(results):
+    """D70: each bot's percent of the window's total tokens (0 when nothing was measured)."""
+    total = sum(r['k_tokens'] for r in results)
+    for r in results:
+        r['share_pct'] = round(100 * r['k_tokens'] / total) if total else 0
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--since', required=True, help='local time, e.g. 2026-10-31T00:00')
@@ -112,15 +120,17 @@ def main():
         r['turns'], r['k_tokens'] = t['turns'], round(t['tokens'] / 1000)
         r['k_per_turn'] = round(t['tokens'] / t['turns'] / 1000) if t['turns'] else 0
     results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results']]
+    share_pct(results)
     if args.json:
         print(json.dumps(results, indent=2))
         return
-    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'k_per_turn']
+    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'share_pct', 'k_per_turn']
     print('bot'.ljust(20) + ''.join(c[:13].rjust(14) for c in cols))
     for r in results:
         print(r['bot'][:19].ljust(20) + ''.join(str(r[c]).rjust(14) for c in cols))
     total = {c: sum(r[c] for r in results) for c in cols}
     total['k_per_turn'] = round(total['k_tokens'] / total['turns']) if total['turns'] else 0
+    total['share_pct'] = 100 if total['k_tokens'] else 0
     print('TOTAL'.ljust(20) + ''.join(str(total[c]).rjust(14) for c in cols))
     bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
