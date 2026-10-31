@@ -74,3 +74,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 ## 31 Oct 21:11 — health-coach_dev is back on the OLD chat (rolled back)
 - Within a minute of the move Noam reported "Healthbot doesn't exist now / I don't see the coach anywhere": the bot was archived by the move and my list entry for it did not show on his phone. I returned it to the old chat (release unify-a56776cd44, bot back in the bots list, history intact). The earlier "live on the new chat" line above is superseded.
 - Lesson (hard rule): a bot move to the new base needs a private render check of the bot LIST and the new screen on his real data copy BEFORE any production switch. Added to S2.6; no more switching on a live bot to find out.
+
+## 31 Oct 21:20 (release unify-3911668b71)
+- **Model picker (D93):** a pill in every bot chat's composer ("Claude · Sonnet") opens a "Select model" sheet with only the relevant models (Claude Fable, Opus, Sonnet; GPT models from Codex's own list), a one-line description each and the current one ticked; choosing one changes the bot's model for the next turn. Haiku is no longer offered (D69). NOT YET: the Effort row, the same pill on the new chat screen, and seeing it on his phone.
+- **Switching a bot back to Claude no longer stops** on a long context: it is cut to fit with a note saying what was left out (tested). health-coach_dev is back on Claude with its history; the message held since 20:52 was run again by itself.
+- Plan: D94, S2.11 (Claude-app chat reference, fitted to our design).
