@@ -188,3 +188,10 @@ Found 31 Oct: a Stop exists only in bot chats and only while the app believes th
 - D59 Watchpost page (R-18685): a separate fix, not part of this rebuild.
 - D60 The 50 screenshot / short-reply requests: an agent recovers each one's screenshot and original conversation and writes what Noam asked in plain words; only those not already covered come to Noam as questions.
 - D61 Estimates (R-20501, marked done but MISSING) confirm D19.
+
+## Fitted-to-existing review (fitted-to-existing-review.md), grilled 31 Oct
+- D62 (F1) Bot-started helpers run through the agents' own direct interfaces, not text typed into a terminal. One provider-adapter contract: start a task, stream events with ids, stop. Claude and Codex via their programmatic modes; other models (DeepSeek, Qwen, local Ollama, …) via OpenCode's structured mode, which supports many providers; anything without a direct mode falls back to terminal typing and shows "receipt unknown" (D2). Typing into terminals remains for terminals Noam drives by hand. Noam still sees every helper live.
+- D63 (F2/F3) Everything in SQLite: wake rules, policies, guards and agent reports (outbox) are tables in the one database, with history. No side files.
+- D64 (F4/F5) A small separate core service owns only the record; the phone/bot service is its client. No mirror into old files: the old app reads through a thin adapter during the trial.
+- D65 (F6) New screens are shared components (React, as the desktop uses), for phone and desktop, not one large page.
+- D66 (F7) Usage is read from each run's own output and recorded with its time, never from a status-line file that can go stale.
