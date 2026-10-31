@@ -235,7 +235,8 @@ export async function closeIdleTerminals({ ids, plan, requestClose, by = 'cleanu
 export async function autoCloseFinished({ plan, requestClose, canClose = async()=>false, log = () => {} }) {
   let closed = 0;
   // Only finished helpers with nothing unsaved; one with unsaved work waits for Noam (Q4).
-  for (const o of plan.offer.filter((x) => x.startedBy && !x.warning && x.completionToken)) {
+  // Uncommitted changes in the folder do not block: closing a terminal never deletes files (Noam 2026-10-31).
+  for (const o of plan.offer.filter((x) => x.startedBy && x.completionToken)) {
     try{if(await canClose(o) !== o.completionToken)continue;}catch{continue;}
     let r;
     try { r = await requestClose(o.id, { by: 'auto-cleanup' }); } catch (error) { r = { ok: false, error: error.message }; }

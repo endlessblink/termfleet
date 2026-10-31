@@ -420,7 +420,7 @@ async function sweepFinishedHelpers() {
   } catch { /* best-effort sidecar pruning */ }
   return autoCloseFinished({ plan, requestClose:automatic.guard(requestClose), canClose:async(item)=>{
     const fresh=await idleCleanupPlan({fresh:true});
-    return fresh.offer.find(p=>p.id===item.id&&!p.warning&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid)?.completionToken || null;
+    return fresh.offer.find(p=>p.id===item.id&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid)?.completionToken || null;
   }, log: (text, item, ok) => {
     if (!ok) return;
     const who = plan.starters.get(item.id) || {};

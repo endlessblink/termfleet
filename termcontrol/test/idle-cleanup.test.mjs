@@ -353,3 +353,12 @@ test('fresh output prevents destructive frozen-agent cleanup; it does not prove 
   assert.equal(hidden.recordAt, NOW - 9 * H);
   assert.deepEqual(plan({ panes: [hidden], now: NOW, ...quiet, startedBy: (x) => x.startedBy || null }).offer, []);
 });
+
+test('a finished helper closes even when its project folder has uncommitted changes (files stay on disk)', async () => {
+  const { autoCloseFinished } = await import('../bridge/idle-cleanup.mjs');
+  const closed = [];
+  const plan = { offer: [{ id: 'busy-repo', name: 'helper', startedBy: 'health-coach_dev', completionToken: 't1', warning: 'Unsaved work: a.js, b.js and 335 more' },
+    { id: 'mine', name: 'my shell', startedBy: null, completionToken: null }] };
+  await autoCloseFinished({ plan, canClose: async (o) => o.completionToken, requestClose: async (id) => { closed.push(id); return { ok: true }; } });
+  assert.deepEqual(closed, ['busy-repo'], 'only the finished helper closes; a terminal Noam opened is never auto-closed');
+});
