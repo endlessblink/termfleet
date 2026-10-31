@@ -1,0 +1,9 @@
+# Approved exceptions to the plan
+
+Only work Noam himself asked for outside the open Slice 1 tasks. Each line names his request.
+
+- E-1: Remove bot works with follow-up helper records (Noam R-20978)
+- E-2: Claude usage meter shows unknown instead of a false 100% (Noam R-20977)
+- E-3: No hourly reminder wakes for requests waiting on Noam (Noam R-20973)
+- E-4: Allow Claude approval (rule, route and button) with the 85% tripwire (Noam R-20965)
+- E-5: Square Stop button replaces the send arrow while the bot works (Noam R-21008)
