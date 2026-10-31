@@ -40,3 +40,8 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct (S2.2) — Claude usage from each run's own output
 - Every bot run's own report (`rate_limit_event` with the 5-hour and weekly use) now fills the Claude meter, so it is true with no terminal Claude open. Test uses the real event shape from this PC. Takes effect on each bot's next Claude run; NOT YET seen on the live meter.
+
+## 31 Oct (S2.3 part 1, D86) — Claude no longer needs your Allow tap
+- **Claude and Codex are both always available.** A missing or old usage reading, or no approval, no longer stops a Claude start; only a real 85% window that is still running holds it. The "Allow 24 hours" button is now unnecessary. Tests rewritten to the new rule (69 pass).
+- **Plan driver (D91):** a stop hook keeps the planner working while any plan task is open; found why the guard "did not work": it only blocked, it never drove.
+- NOT YET (S2.3 part 2): the one-time 80% notice and the one-tap card at 85%; the Allow button still shows in the usage panel.
