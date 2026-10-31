@@ -48,3 +48,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct (S2.8) — small live checks, no AI call
 - `node scripts/small-checks.mjs` prints PASS/FAIL for: live release is newest, TermControl answers, Claude usage reading fresh, Claude not held back, no made-up reset banner, plan driver installed, scorecard of the last 3 hours. First run: 6 pass, 1 FAIL (usage reading 118 min old — correct: no Claude bot run since the S2.2 ship, so it is not yet proven live).
+
+## 31 Oct (release unify-82c1f14425) — S2.4 wake rules
+- **What wakes a bot is now a list** with one row per D5 case (helper finished, asks, quiet, crashed, limit, …). Rows can be switched off, every change is logged, and there is no row for hourly reminders or timers, so they cannot exist. Test per row. Every existing wake in the helper watcher carries its kind. NOT YET: some older wake calls (self-checks) pass no kind and still wake; zero reminder turns still to be shown on the scorecard.
+- Plan: D92 adds a TokenEconomizer evaluation (S2.9).
