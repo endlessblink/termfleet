@@ -76,3 +76,5 @@ Noam's phone -> pc-helper (Claude refused) -> moved to Codex -> answered -> no p
 4. Old bot question cards (e.g. pc-helper's TikTok question from 22 Oct) stay until Noam answers or dismisses - correct per "open things never vanish"; offer a one-tap "dismiss old questions" if he wants.
 5. Remove the self-clearing pause-card guard (bots.mjs drain) once provider switches can no longer strand a bot (now true after the 00:5x fixes) - verify with a test, then delete.
 Release: `node scripts/tf-release.mjs ship --yes` from this worktree after a full suite run with real AI blocked (fake claude/codex first in PATH, TC_CLAUDE_BIN/TC_CODEX_BIN set).
+- 01:2x shipped unify-89f678592d: bot terminal view uses bridge pane facts + shared rule (full suite 0 regressions).
+- Note for step 2 (screen prompts): bot-events keeps a card open via `screenStillAsks` when status is not 'waiting' on purpose (Codex menus stay on screen after status says idle). Demote only for turn==='working' with a recorded working event, and add a test with a real Codex idle-with-menu screen first.
