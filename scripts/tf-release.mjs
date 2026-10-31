@@ -16,6 +16,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { privateCheckDecision } from './lib/private-check-gate.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -137,6 +138,14 @@ const retarget = (links, release) => Object.fromEntries(Object.entries(links).ma
 }));
 
 async function ship(yes) {
+  {
+    // D97: protected changes need a recorded private end-to-end check on this exact commit.
+    const liveSha = path.basename(currentRelease() || '').replace(/^unify-/, '');
+    let changed = [];
+    try { changed = git('diff', '--name-only', liveSha, 'HEAD').split('\n').filter(Boolean); } catch { changed = []; }
+    const decision = privateCheckDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD') });
+    if (!decision.ok) { say(`Refused (D97): this change touches ${decision.files.join(', ')}. Run the private end-to-end check first: node scripts/private-check.mjs`); process.exitCode = 4; return; }
+  }
   const dest = build();
   await smoke(dest);
   say('Private smoke check passed.');
