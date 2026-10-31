@@ -63,3 +63,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 21:30 — new chat base in production for health-coach (D90)
 - No-trial gate on the final message's words (stop hook). The new chat base takes over health-coach_dev at bridge start through the same checked switch (TC_TRIAL_AUTOSTART=1 in termcontrol.env, backup termcontrol.env.before-autostart-20261031); the bot stays in the normal list and opens the new screen. First start refused: 15 old helper records had no closure proof although their terminals are gone; closure receipts recorded from the live daemon list (no terminal touched). Result is written to new-base-switch.log. NOT YET proven on his phone.
+
+## 31 Oct 21:08 — outage I caused (about 5 minutes in total, phone showed Bad gateway at 21:08)
+- Cause: I shipped several times while the health-coach move to the new chat base was running at bridge start. Each restart cut the move off, and its helper processes stayed alive and blocked the next start, so the service gave up. Production is back (public address answers); the old chat is back for health-coach (move undone cleanly).
+- Rule from this: no automatic move at start-up, no release while a move is running. The start-up step is now recover-only. The move to the new base needs its own safe path (S2.6), checked on a private copy first.
