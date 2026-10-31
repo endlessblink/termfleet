@@ -179,3 +179,12 @@ Found 31 Oct: a Stop exists only in bot chats and only while the app believes th
 - D50 Request notes (R-16364): every request keeps its own Obsidian note, written automatically one-way from the record.
 - D51 Shared rules are enforced in code (R-17671, R-18602): every agent reads and writes the one record (D48) through the writer, and shared rules are enforced by the writer and the policy lists, not only by instructions.
 - D52 Approvals as policy rows (R-18149, 18580, 18581, 20031): screen takeover, spending and deleting are rows in the policy list that always require Noam's button approval, recorded in the record.
+- D53 Full slash menu (R-19140, 19141, 19142): "/" anywhere in a message opens a searchable list of every installed skill and command for that bot.
+- D54 Hebrew order everywhere (R-18731): every screen keeps mixed Hebrew, English and numbers in the right order, checked with Noam's real messages.
+- D55 Chosen dashboard design is locked (R-18748, 18751, 18785, 18799, 18897, 18935): the design he picked is an approved version (D18); every rebuilt screen is checked against it before shipping.
+- D56 Verify before any change (R-18791, R-18794): every agent records a short confidence check (cause, confidence, what it will verify) before changing code; low confidence means investigate first; enforced like today's /sure gate.
+- D57 Merge watcher (R-19351, marked ready but MISSING): one watcher merges a branch only when its checks pass and its work is approved, then removes the branch; every merge recorded and undoable; a policy row under D27.
+- D58 Same cloud Claude conversation (R-19434, marked done but MISSING): investigated after the core ships; D21 already rebuilds context from the record for any provider.
+- D59 Watchpost page (R-18685): a separate fix, not part of this rebuild.
+- D60 The 50 screenshot / short-reply requests: an agent recovers each one's screenshot and original conversation and writes what Noam asked in plain words; only those not already covered come to Noam as questions.
+- D61 Estimates (R-20501, marked done but MISSING) confirm D19.
