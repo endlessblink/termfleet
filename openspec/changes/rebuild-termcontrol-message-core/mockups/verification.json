@@ -1,0 +1,126 @@
+{
+  "checkedAt": "2026-10-31T11:42:41.974Z",
+  "scope": "Offline mockups only; no live service or model calls.",
+  "results": [
+    {
+      "option": "a",
+      "viewport": "desktop",
+      "width": 1400,
+      "height": 940,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    },
+    {
+      "option": "a",
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    },
+    {
+      "option": "b",
+      "viewport": "desktop",
+      "width": 1400,
+      "height": 940,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    },
+    {
+      "option": "b",
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    },
+    {
+      "option": "c",
+      "viewport": "desktop",
+      "width": 1400,
+      "height": 940,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    },
+    {
+      "option": "c",
+      "viewport": "phone",
+      "width": 390,
+      "height": 844,
+      "passed": [
+        "offline",
+        "Rubik loaded",
+        "picture loaded",
+        "no horizontal overflow",
+        "details",
+        "stop / stopping / stopped / resume",
+        "picture enlargement",
+        "draft survives reload",
+        "requests stay hidden",
+        "dismiss and undo",
+        "no live message sent",
+        "no script errors"
+      ]
+    }
+  ]
+}

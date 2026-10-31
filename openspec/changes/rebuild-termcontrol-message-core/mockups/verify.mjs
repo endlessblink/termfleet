@@ -1,0 +1,58 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
+const root = path.dirname(fileURLToPath(import.meta.url));
+const browser = await chromium.launch({ headless: true });
+const results = [];
+try {
+  for (const option of ['a', 'b', 'c']) for (const [name, width, height] of [['desktop', 1400, 940], ['phone', 390, 844]]) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', offline: true });
+    const page = await context.newPage(), errors = [], requests = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('request', r => { if (/^https?:/.test(r.url())) requests.push(r.url()); });
+    await page.goto(pathToFileURL(path.join(root, `option-${option}.html`)).href);
+    await page.evaluate(async () => { await document.fonts.ready; document.querySelector('.feed').scrollTop = 10000; });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'No page overflow');
+    assert.equal(await page.evaluate(() => document.querySelector('.feed').scrollWidth <= document.querySelector('.feed').clientWidth), true, 'No message overflow');
+    assert.equal(await page.evaluate(() => document.fonts.check('15px Rubik')), true);
+    assert.equal(await page.locator('.preview img').evaluate(i => i.complete && i.naturalWidth > 0), true);
+    assert.equal(await page.locator('.requests .request').count(), 2);
+    await page.screenshot({ path: path.join(root, `option-${option}-${name}.png`) });
+    await page.locator('.working summary').click();
+    await page.getByText('Handed to chat design helper', { exact: true }).waitFor({state:'visible'});
+    await page.locator('.working summary').click();
+    await page.locator('#stop').click();
+    assert.equal(await page.locator('#stop span').textContent(), 'Stopping…');
+    await page.waitForFunction(() => document.querySelector('#stop span').textContent === 'Resume');
+    assert.match(await page.locator('.work-copy').textContent(), /Stopped/);
+    await page.locator('#stop').click();
+    assert.equal(await page.locator('#stop span').textContent(), 'Stop');
+    await page.locator('.preview').click();
+    assert.equal(await page.locator('.picture').evaluate(d => d.open), true);
+    await page.getByLabel('Close preview', {exact:true}).click();
+    await page.getByLabel('Message fine-tuned', {exact:true}).fill('טיוטה עם English 42');
+    await page.reload();
+    assert.equal(await page.getByLabel('Message fine-tuned', {exact:true}).inputValue(), 'טיוטה עם English 42');
+    if (await page.locator('.requests').isVisible()) await page.getByLabel('Hide requests', {exact:true}).click();
+    await page.reload();
+    assert.equal(await page.locator('.requests').isVisible(), false, 'Requests stay hidden');
+    await page.getByLabel('Chat menu', {exact:true}).click();
+    await page.getByText('Show / hide requests', {exact:true}).click();
+    assert.equal(await page.locator('.requests').isVisible(), true);
+    await page.getByLabel('Dismiss chat designs request', {exact:true}).click();
+    assert.equal(await page.locator('.request:not([hidden])').count(), 1);
+    await page.getByRole('button', {name:'Undo',exact:true}).click();
+    assert.equal(await page.locator('.request:not([hidden])').count(), 2);
+    await page.getByLabel('Hide requests', {exact:true}).click();
+    await page.getByRole('button', {name:'Send message',exact:true}).click();
+    assert.match(await page.locator('.toast span').textContent(), /No message was sent/);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(requests, [], 'No network dependencies');
+    results.push({option, viewport: name, width, height, passed: ['offline', 'Rubik loaded', 'picture loaded', 'no horizontal overflow', 'details', 'stop / stopping / stopped / resume', 'picture enlargement', 'draft survives reload', 'requests stay hidden', 'dismiss and undo', 'no live message sent', 'no script errors']});
+    await context.close();
+  }
+  await writeFile(path.join(root, 'verification.json'), JSON.stringify({checkedAt: new Date().toISOString(), scope: 'Offline mockups only; no live service or model calls.', results}, null, 2) + '\n');
+  console.log(`PASS: ${results.length} offline layouts and interaction checks; six screenshots saved.`);
+} finally { await browser.close(); }
