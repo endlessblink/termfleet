@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createProviderState } from '../bridge/provider-state.mjs';
-import { Bots } from '../bridge/bots.mjs';
+import { Bots, parseBrainLine } from '../bridge/bots.mjs';
+const parseBrainLineForTest = () => parseBrainLine('claude', JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1', model: 'claude-sonnet-5-5' }));
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-pstate-'));
 
@@ -60,4 +61,16 @@ test('a bot written before this change still reads correctly and is moved on its
   fresh.write(fresh.read(bot.id));
   assert.equal('active' in JSON.parse(fs.readFileSync(file, 'utf8')), false);
   assert.equal(fresh.read(bot.id).active, 'codex');
+});
+
+test('the model pill source: a run reports its model; GPT falls back to its configured model; never an empty "Default"', () => {
+  const dir = tmp(); const home = tmp(); fs.mkdirSync(path.join(home, '.codex')); fs.writeFileSync(path.join(home, '.codex', 'config.toml'), 'model = "gpt-6.1-sol"\n');
+  const bots = new Bots({ dir, run: async () => ({ text: 'x' }) }); bots.codexHome = home;
+  const { bot } = bots.create({ name: 'Pill T', provider: 'codex', cwd: os.tmpdir() });
+  assert.equal(bots.summary(bot.id).liveModel.id, 'gpt-6.1-sol');
+  bots.providerState.setLive(bot.id, { provider: 'codex', model: 'gpt-6.1-sol-high', at: 1 });
+  assert.deepEqual(bots.summary(bot.id).liveModel, { id: 'gpt-6.1-sol-high', source: 'run' });
+  const c = bots.create({ name: 'Pill C', provider: 'claude', cwd: os.tmpdir() }).bot;
+  assert.equal(bots.summary(c.id).liveModel, null, 'unknown until its first run: the page says starting, not Default');
+  assert.deepEqual(parseBrainLineForTest(), { session: 's1', model: 'claude-sonnet-5-5' });
 });

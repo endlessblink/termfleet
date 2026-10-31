@@ -14,7 +14,7 @@ import path from 'node:path';
 export const stateFile = () => process.env.TC_PROVIDER_STATE_FILE || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'bots', 'provider-state.json');
 
 export function createProviderState({ file = stateFile(), legacyHealthFile = path.join(path.dirname(file), 'provider-health.json') } = {}) {
-  const empty = () => ({ version: 1, limits: {}, usage: {}, alerts: {}, latch: null, ownerGrant: null, bots: {} });
+  const empty = () => ({ version: 1, limits: {}, usage: {}, alerts: {}, latch: null, ownerGrant: null, bots: {}, live: {} });
   const read = () => {
     try { const s = JSON.parse(fs.readFileSync(file, 'utf8')); return { ...empty(), ...s }; } catch { /* first use */ }
     // one-time import of the old health file, so no limit is forgotten by the move
@@ -56,6 +56,9 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
     /** Per-bot provider fields (provider, active, fallback, model, sessions, switch state); see PROVIDER_FIELDS in bots.mjs. */
     bot: (id) => read().bots?.[id] || null,
     setBot: (id, fields) => update((s) => { s.bots = { ...(s.bots || {}), [id]: fields }; return s; }).bots[id],
+    /** The model each bot actually ran on last (reported by the run itself); display only. */
+    live: (id) => read().live?.[id] || null,
+    setLive: (id, entry) => update((s) => { s.live = { ...(s.live || {}), [id]: entry }; return s; }).live[id],
     alerts: () => read().alerts,
     setAlerts: (alerts) => update((s) => { s.alerts = alerts; return s; }).alerts,
   };

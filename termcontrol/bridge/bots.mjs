@@ -462,7 +462,7 @@ export function parseBrainLine(provider, line) {
     if (o.type === 'turn.failed' || o.type === 'error') return { error: o.error?.message || o.message || 'The run failed.' };
     return null;
   }
-  if (o.type === 'system' && o.subtype === 'init' && o.session_id) return { session: o.session_id };
+  if (o.type === 'system' && o.subtype === 'init' && o.session_id) return { session: o.session_id, ...(o.model ? { model: String(o.model).slice(0, 80) } : {}) };
   if (o.type === 'rate_limit_event') recordClaudeRunUsage(o.rate_limit_info);
   if (o.type === 'rate_limit_event' && o.rate_limit_info?.status === 'rejected') {
     const r = Number(o.rate_limit_info.resetsAt);
@@ -849,6 +849,19 @@ export class Bots {
     return ids.map((id) => this.summary(id)).filter(Boolean).sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.lastAt || 0) - (a.lastAt || 0));
   }
 
+  /** The model that is actually running this bot now (D94): what the last run reported, else what is configured, else the provider's own default. */
+  liveModel(bot) { return this.liveModelOf(bot); }
+  liveModelOf(bot) {
+    const active = bot.active || bot.provider;
+    const seen = this.providerState?.live(bot.id);
+    if (seen && seen.provider === active && seen.model) return { id: seen.model, source: 'run' };
+    if (bot.model && active === bot.provider) return { id: bot.model, source: 'setting' };
+    if (active === 'codex') {
+      try { const m = /^model\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(path.join(this.codexHome || os.homedir(), '.codex', 'config.toml'), 'utf8')); if (m) return { id: m[1], source: 'codex-config' }; } catch { /* unknown */ }
+    }
+    return null;
+  }
+
   summary(id) {
     const bot = this.read(id);
     if (!bot) return null;
@@ -882,7 +895,7 @@ export class Bots {
       // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
       mainResetsAt: (bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind !== 'launch-guard') ? (this.health()[bot.provider]?.limitedUntil || null) : null,
       mainNeedsApproval: Boolean(bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind === 'launch-guard'),
-      id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
+      id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
       state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
       internalCheckFailure,
@@ -3987,6 +4000,7 @@ export class Bots {
                 this.append(id, { role: 'activity', text: ev.said, progress: true });
             }
           }
+          if (ev.model) { try { const b = this.read(id); if (b) this.providerState.setLive(id, { provider: b.active || b.provider, model: ev.model, at: this.now() }); } catch { /* display only */ } }
           if (ev.activity) {
             const current = this.running.get(id);
             if (current && current.activity !== ev.activity) { current.activity = ev.activity; current.activityAt = this.now(); this.append(id, { role: 'activity', text: ev.activity }); }
