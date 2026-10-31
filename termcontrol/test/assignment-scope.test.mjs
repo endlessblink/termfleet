@@ -130,7 +130,7 @@ test('the actual team CLI writes a verified pre-dispatch reservation and refuses
   const loader = path.join(f.root, 'loader.mjs');
   fs.writeFileSync(loader, `export async function load(url,context,next){let source;
     if(url.endsWith('/scripts/termfleet-child.mjs'))source='export * from '+JSON.stringify(url+'?actual')+';export const resolveCaller=()=>({kind:"bot",botId:"aaaaaaaaaaaa",name:"Fixture"});';
-    if(url.endsWith('/scripts/lib/bot-caller.mjs'))source='export const resolveBotCaller=()=>({botId:"aaaaaaaaaaaa",botFolder:process.env.SCOPE_BOT,generationId:"11111111-1111-4111-8111-111111111111"});';
+    if(url.endsWith('/scripts/lib/bot-caller.mjs'))source='export const ownerProviderSnapshotCurrent=()=>true;export const resolveBotCaller=()=>({botId:"aaaaaaaaaaaa",botFolder:process.env.SCOPE_BOT,generationId:"11111111-1111-4111-8111-111111111111"});';
     if(url.endsWith('/termcontrol/bridge/orchestrate.mjs'))source=\`export * from '\${url}?actual';export const fleetPanes=async()=>[{id:'worker',provider:'codex',sessionId:'session',cwd:process.env.SCOPE_CHECKOUT}];export const resolvePane=panes=>({pane:panes[0]});export const delegate=()=>{throw Error('TERMINAL EFFECT ATTEMPTED')};\`;
     if(url.endsWith('/termcontrol/bridge/liveness.mjs'))source=\`export * from '\${url}?actual';export const screenOf=()=>{throw Error('SCREEN EFFECT ATTEMPTED')};\`;
     return source?{format:'module',shortCircuit:true,source}:next(url,context);

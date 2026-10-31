@@ -1,3 +1,4 @@
+import { overlayProviderFields } from '../../termcontrol/bridge/provider-state.mjs';
 import {findOwnerWords} from '../../termcontrol/bridge/owner-words.mjs';
 import {questionContinuationCurrent} from './question-task-binding.mjs';
 import { assignmentClaim, assignmentAcknowledged } from './owner-assignment.mjs';
@@ -213,5 +214,5 @@ function readBotCallerFile(folder, name) {
     return fs.readFileSync(fd, 'utf8');
   } finally { fs.closeSync(fd); }
 }
-export const readBotCallerState = folder => JSON.parse(readBotCallerFile(folder, 'bot.json'));
+export const readBotCallerState = folder => overlayProviderFields(JSON.parse(readBotCallerFile(folder, 'bot.json')), folder);
 export const readBotCallerMessages = folder => readBotCallerFile(folder, 'chat.jsonl').split('\n').filter(Boolean).map(line => JSON.parse(line));

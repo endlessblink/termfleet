@@ -42,6 +42,7 @@
 //
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
+import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
 import { readFileSync, realpathSync, writeSync } from 'node:fs';
@@ -120,7 +121,7 @@ export function recordHelper(helper, env = process.env, callerOptions = {}) {
     const caller=resolveBotCaller(env,callerOptions);
     if(!caller || caller.botFolder!==dir)throw Error('The helper caller changed.');
     if(helper.followAssignment && list.some(row=>row?.followAssignment?.id===helper.followAssignment.id))throw Error('Duplicate follow receipt.');
-    const at=Date.now(),currentBot=caller.workflowScope?.kind==='owner-request-v1' ? JSON.parse(readFileSync(join(dir,'bot.json'),'utf8')) : null;
+    const at=Date.now(),currentBot=caller.workflowScope?.kind==='owner-request-v1' ? readBotJson(dir) : null;
     const taskClaimId=caller.workflowScope?.kind==='owner-request-v1' && currentBot?.ownerTaskReturn?.taskAssignmentVersion===1
       && currentBot.ownerTaskReturn.claimId===caller.workflowScope.claimId && currentBot.ownerTaskReturn.state==='executing'
       ? currentBot.ownerTaskReturn.claimId : null;
@@ -443,7 +444,7 @@ async function main(argv) {
     // A fresh owner follow records its own pre-send checkpoint, never the old helper's incarnation.
     const followCaller=!flags.observe ? resolveBotCaller() : null;
     const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
-      ? prepareOwnerFollowAssignment({caller:followCaller,bot:JSON.parse(readFileSync(join(followCaller.botFolder,'bot.json'),'utf8')),pane,
+      ? prepareOwnerFollowAssignment({caller:followCaller,bot:readBotJson(followCaller.botFolder),pane,
         requestIds:reqs.ids,framed:framedMessage(text,from,{ownerWords,requirements,delivery}),checkpoint:captureOwnerFollowCheckpoint(pane)}) : null;
     const since = Date.now();
     const wasBusy = pane.turn === 'working' || pane.producing === true;
@@ -515,7 +516,7 @@ async function main(argv) {
     if (ownDir) {
       let helpers = [], bot = null;
       try { helpers = JSON.parse(readFileSync(join(ownDir, 'helpers.json'), 'utf8')); } catch { helpers = []; }
-      try { bot = JSON.parse(readFileSync(join(ownDir, 'bot.json'), 'utf8')); } catch { bot = null; }
+      try { bot = readBotJson(ownDir); } catch { bot = null; }
       const limit = botTerminalLimit({ bot });
       const running = liveBotTerminals(helpers, await fleetPanes());
       if (running.length >= limit) fail(`Not started: you already run ${running.length} terminals (${running.join(', ')}) and the limit is ${limit}. Close one you are done with (termfleet-team close <who>) or wait for one to finish, then start again.`, 4);

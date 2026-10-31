@@ -17,7 +17,7 @@ const TESTS = [
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
   'termcontrol/test/usage-limits.test.mjs', 'termcontrol/test/claude-run-usage.test.mjs', 'termcontrol/test/usage-alerts.test.mjs',
   'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/new-base-bot-in-list.test.mjs',
-  'tests/provider-launch-policy.test.mjs',
+  'tests/provider-launch-policy.test.mjs', 'termcontrol/test/bot-caller.test.mjs', 'termcontrol/test/bot-caller-generation.test.mjs', 'termcontrol/test/bot-caller-session-binding.test.mjs', 'termcontrol/test/assignment-scope.test.mjs', 'termcontrol/test/owner-helper-return.test.mjs', 'termcontrol/test/busy-owner-follow.test.mjs',
 ];
 const env = { ...process.env, PATH: `${fakeBin ? fakeBin + ':' : ''}${process.env.PATH}` };
 const r = spawnSync(process.execPath, ['--test', ...TESTS], { cwd: repo, env, encoding: 'utf8', timeout: 540000 });

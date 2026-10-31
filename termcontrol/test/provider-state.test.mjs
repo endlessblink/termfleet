@@ -36,3 +36,28 @@ test('writers in several processes never lose each other\'s changes', async () =
   await Promise.all([run('a'), run('b'), run('c')]);
   assert.equal(Object.keys(createProviderState({ file }).limits()).length, 45);
 });
+
+test('a bot\'s provider fields live only in provider-state.json after its next write; reads still see them', () => {
+  const dir = tmp(); const bots = new Bots({ dir, run: async () => ({ text: 'x' }) });
+  const { bot } = bots.create({ name: 'Coach T', provider: 'codex', cwd: os.tmpdir() });
+  const saved = bots.read(bot.id); saved.active = 'codex'; saved.fallback = 'claude'; saved.model = 'gpt-6.1-sol'; bots.write(saved);
+  const onDisk = JSON.parse(fs.readFileSync(path.join(bots.folder(bot.id), 'bot.json'), 'utf8'));
+  for (const key of ['provider', 'active', 'fallback', 'model', 'sessions']) assert.equal(key in onDisk, false, `${key} is not in bot.json`);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'provider-state.json'), 'utf8')).bots[bot.id].model, 'gpt-6.1-sol');
+  const again = new Bots({ dir, run: async () => ({ text: 'x' }) }).read(bot.id);
+  assert.equal(again.provider, 'codex'); assert.equal(again.fallback, 'claude'); assert.equal(again.model, 'gpt-6.1-sol');
+  assert.equal(bots.archived().length, 0);
+});
+test('a bot written before this change still reads correctly and is moved on its first write', () => {
+  const dir = tmp(); const bots = new Bots({ dir, run: async () => ({ text: 'x' }) });
+  const { bot } = bots.create({ name: 'Old Bot', provider: 'claude', cwd: os.tmpdir() });
+  const file = path.join(bots.folder(bot.id), 'bot.json');
+  const legacy = { ...JSON.parse(fs.readFileSync(file, 'utf8')), provider: 'claude', active: 'codex', fallback: 'codex' };
+  fs.writeFileSync(file, JSON.stringify(legacy));
+  fs.rmSync(path.join(dir, 'provider-state.json'), { force: true });
+  const fresh = new Bots({ dir, run: async () => ({ text: 'x' }) });
+  assert.equal(fresh.read(bot.id).active, 'codex');
+  fresh.write(fresh.read(bot.id));
+  assert.equal('active' in JSON.parse(fs.readFileSync(file, 'utf8')), false);
+  assert.equal(fresh.read(bot.id).active, 'codex');
+});

@@ -52,7 +52,8 @@ import { brainTokenUsage, traceTokenUsage, tokenCommandMetadata } from './token-
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
 import { recordClaudeRunUsage } from './usage-limits.mjs';
 import { createWakeRules } from './wake-rules.mjs';
-import { createProviderState } from './provider-state.mjs';
+import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
+export { PROVIDER_FIELDS };
 
 /**
  * Bots (TF-096, after Grok Bot): managers that run OUTSIDE the terminals. Each bot
@@ -99,6 +100,7 @@ export const LIMITS = { name: 40, job: 80, rules: 4000, message: 20000 };
 /** A bot starts a fresh conversation once its working memory is this full (percent). */
 // S2.5 (D68, D70): Claude windows are 1M tokens, so 80% meant every turn re-read up to 800k tokens (the Desk averaged ~350k).
 // A bot now starts fresh from its record and handover at 20% (~200k), which caps what each turn pays for.
+// The fields of a bot that say which provider runs it and how it got there (S2.12). Their one home is provider-state.json.
 export const FRESH_AT = Number(process.env.TC_BOT_FRESH_AT) || 20;
 const MAX_CHAT_RETURNED = 300;
 
@@ -774,8 +776,17 @@ export class Bots {
     return path.join(this.dir, id);
   }
 
+  /**
+   * D96 / S2.12: which provider a bot uses and how it got there has ONE home, provider-state.json (per bot), not bot.json.
+   * read() and write() are the only doors to bot.json, so the other ~300 places keep reading `bot.provider`, `bot.active` ...
+   * unchanged. Until a bot is first written after this change its old copy in bot.json is what read() returns.
+   */
   read(id) {
-    try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'bot.json'), 'utf8')); } catch { return null; }
+    let bot;
+    try { bot = JSON.parse(fs.readFileSync(path.join(this.folder(id), 'bot.json'), 'utf8')); } catch { return null; }
+    const kept = this.providerState?.bot(id);
+    if (kept) for (const key of PROVIDER_FIELDS) { if (key in kept) bot[key] = kept[key]; else delete bot[key]; }
+    return bot;
   }
 
   write(bot) {
@@ -789,8 +800,12 @@ export class Bots {
     }
     const dir = this.folder(bot.id);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    // The provider fields go to the one home first; bot.json keeps only the rest (a crash in between leaves the home authoritative).
+    const rest = { ...bot }, kept = {};
+    for (const key of PROVIDER_FIELDS) { if (key in rest) { kept[key] = rest[key]; delete rest[key]; } }
+    this.providerState.setBot(bot.id, kept);
     const tmp = path.join(dir, `bot.json.${process.pid}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify(bot, null, 1), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(rest, null, 1), { mode: 0o600 });
     fs.renameSync(tmp, path.join(dir, 'bot.json'));
   }
 
@@ -1028,7 +1043,7 @@ export class Bots {
     let ids = [];
     try { ids = fs.readdirSync(shelf).filter((d) => /^[0-9a-f]{12}$/.test(d)); } catch { return []; }
     return ids.map((id) => {
-      try { const b = JSON.parse(fs.readFileSync(path.join(shelf, id, 'bot.json'), 'utf8')); return { id, name: b.name, provider: b.provider, color: b.color }; } catch { return null; }
+      try { const b = JSON.parse(fs.readFileSync(path.join(shelf, id, 'bot.json'), 'utf8')); return { id, name: b.name, provider: this.providerState.bot(id)?.provider ?? b.provider, color: b.color }; } catch { return null; }
     }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   }
 

@@ -1,3 +1,4 @@
+import { readBotJson } from '../../termcontrol/bridge/provider-state.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -12,7 +13,7 @@ const hash = value => createHash('sha256').update(JSON.stringify(value)).digest(
 /** Current source reads only. Neither this client nor the manager can issue a grant. */
 export function readAssignmentScopeSources(caller, input, { env = process.env, readWorkspaceSource = readWorkspace } = {}) {
   if (!caller?.botFolder || !caller.generationId) throw new Error('A current generation-bound bot caller is required.');
-  const bot = JSON.parse(fs.readFileSync(path.join(caller.botFolder, 'bot.json'), 'utf8'));
+  const bot = readBotJson(caller.botFolder);
   if (bot.id !== caller.botId || bot.generationId !== caller.generationId) throw new Error('The bot generation changed.');
   const messages = fs.readFileSync(path.join(caller.botFolder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
   const config = env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
@@ -28,7 +29,7 @@ export function readAssignmentScopeSources(caller, input, { env = process.env, r
     for (const entry of fs.readdirSync(botRoot, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) throw new Error('Unknown bot root.');
       if (!entry.isDirectory()) continue;
-      const value = JSON.parse(fs.readFileSync(path.join(botRoot, entry.name, 'bot.json'), 'utf8'));
+      const value = readBotJson(path.join(botRoot, entry.name));
       if (value.cwd) roots.push(value.cwd);
     }
     if (bot.cwd) roots.push(bot.cwd);
