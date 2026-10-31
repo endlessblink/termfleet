@@ -97,3 +97,7 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 
 ## 31 Oct 22:05 (release unify-42430a582c) — overriding the 85% hold
 - Noam asked whether he can easily override the 80–85% limit. Now: the 80% line only sends a note (nothing is held). At 85% a real running window holds new Claude work, and his own "Allow Claude 24 hours" tap in the usage line (top-left) lifts that hold for 24 hours; the tap can be revoked. Tests rewritten (17 pass; private check 106/0). NOT YET: a card that appears by itself at 85% with the same tap (D86), the button is the way for now.
+
+## 31 Oct 22:15 (release unify-f9432550a0) — S2.12 second step: launch latch and Allow grant in the one file
+- The 85% launch memory and Noam's "Allow Claude 24 hours" grant now live in provider-state.json with the limits, usage and alert memory. Several processes (the bridge, agents launching Claude) share it through a short lock, tested with three writers in parallel (45 of 45 changes kept). Old latch and grant files are read once if present and never written again. Private check 107/0.
+- Still outside the one file: the terminal status line's usage writer (an outside HUD script) and the switching fields in bot.json (provider, active, fallback, providerSwitch). Those are the next S2.12 steps; then the old files can be deleted.
