@@ -4083,7 +4083,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     title.querySelector('.bot-names bdi').textContent=bot.name;
     // Noam 2026-10-31: "no stop button or any acknowledgment". A message he sent that has no answer yet means the bot is busy with it,
     // even when its state is only 'pending' (open tasks) - show the working animation and the square Stop.
-    const sentMsgs=data.messages||[],lastOwn=sentMsgs.findLastIndex(m=>m.role==='operator'),lastReply=sentMsgs.findLastIndex(m=>m.role==='bot'),awaitingReply=lastOwn>lastReply && !['failed','needs-you'].includes(bot.state);
+    const sentMsgs=data.messages||[],lastOwn=sentMsgs.findLastIndex(m=>m.role==='operator'),lastReply=sentMsgs.findLastIndex(m=>m.role==='bot' || m.role==='note'),awaitingReply=lastOwn>lastReply && !['failed','needs-you'].includes(bot.state);
     // Noam 2026-10-31: "when an agent is doing anything - even thinking or processing - the stop button should appear".
     const helperBusy=(bot.helpers||[]).some(h=>h && !h.followed && !h.closedAt && (h.working===true || h.producing===true || ['working','producing'].includes(h.turn) || ['working','producing'].includes(h.state)));
     const busyNow=bot.state==='working' || awaitingReply || Boolean(bot.activity) || helperBusy;

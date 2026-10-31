@@ -1859,6 +1859,8 @@ export class Bots {
       bot.queued = (bot.queued || []).filter((text) => !Object.values(bot.helperEvents).some((e) => e.queueText === text));
       this.writeHelperState(bot);
     }
+    {const waiting = this.read(id); if (waiting?.queued?.length) { delete waiting.queued; this.writeHelperState(waiting); }}
+    this.append(id, { role: 'note', text: current?.stop ? 'Stopped. Your waiting messages were cleared.' : 'Stopped. Nothing was running; your waiting messages were cleared.' });
     if (!current?.stop) return { ok: true, wasRunning: false };
     current.stop();
     return { ok: true, wasRunning: true };
@@ -3037,12 +3039,29 @@ export class Bots {
     }
   }
 
+  /**
+   * A pending owner-task receipt only makes sense while the turn it waits behind is alive. With no running turn and
+   * no live admission (lost on restart) or an old one, nothing can ever complete it: release it so the bot answers.
+   */
+  releaseStaleIntake(id) {
+    const bot = this.read(id), receipt = bot?.ownerTaskIntake;
+    if (!bot || receipt?.state !== 'pending' || this.running.has(id) || this.busyOwnerSettlementCurrent(bot, receipt)) return receipt;
+    const admission = this.busyOwnerAdmissions?.get(id);
+    if (admission && this.now() - Number(receipt.at || 0) < 10 * 60_000) return receipt;
+    bot.ownerTaskIntake = { ...receipt, state: 'cancelled', releasedAt: this.now(), releasedBecause: 'no turn was waiting on it any more' };
+    this.busyOwnerAdmissions?.delete(id);
+    this.writeHelperState(bot);
+    return this.read(id)?.ownerTaskIntake;
+  }
+
   async drainTurns(id) {
     const coordination = this.coordinationTurns?.get(id);
     if (coordination) return this.drainCoordination(id, coordination);
     while ((this.queues.get(id) || []).length) {
       if (this.closing) { this.saveQueue(id); return; }
-      const intake=this.read(id)?.ownerTaskIntake;
+      // Noam 2026-10-31: "make the bot actually do something". The receipt waits for an in-memory admission that a restart loses.
+      let intake=this.read(id)?.ownerTaskIntake;
+      if(intake?.state==='pending')intake=this.releaseStaleIntake(id)||intake;
       const pendingOwner=intake?.state==='pending';
       if(intake && intake.state!=='admitted' && (pendingOwner || (this.queues.get(id)||[]).some(text=>assignmentDigest(text)===intake.brainSha256))
         && !this.busyOwnerTaskReady(id,this.queues.get(id)||[]))return;
