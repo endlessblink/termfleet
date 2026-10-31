@@ -41,6 +41,17 @@ check('plan driver is installed', () => {
   const s = readFileSync(path.join(home, '.claude/settings.json'), 'utf8');
   return s.includes('termfleet-plan-continue.mjs') ? 'installed' : 'missing';
 });
+check('no-patch gate and fix proof are installed', () => {
+  const s = readFileSync(path.join(home, '.claude/settings.json'), 'utf8');
+  return s.includes('termfleet-no-patch-gate.mjs') ? 'installed' : 'missing';
+});
+check('latest advisory fix review (never blocks)', () => {
+  const dir = process.env.TF_FIX_REVIEW_DIR || path.join(home, '.local/share/termfleet/fix-reviews');
+  let files = []; try { files = readdirSync(dir).map((f) => ({ f, t: statSync(path.join(dir, f)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { /* none yet */ }
+  if (!files.length) return 'no review yet';
+  const r = json(path.join(dir, files[0].f));
+  return `${r.verdict}${r.reason ? ' — ' + r.reason : ''} (${String(r.sha).slice(0, 10)})`;
+});
 check('real chats since the last ship (scorecard)', () => {
   const since = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 16);
   const out = execFileSync('python3', ['scripts/real-use-scorecard.py', '--since', since], { cwd: path.resolve(import.meta.dirname, '..'), encoding: 'utf8' });

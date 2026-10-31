@@ -158,7 +158,12 @@ async function ship(yes) {
   if (!yes) { say(`Would switch ${from} -> ${dest}. Run again with --yes.`); return; }
   const saved = record(`before shipping ${path.basename(dest)}`);
   apply(dest, retarget(releaseLinks(), dest));
-  if (await healthy()) { say(`Live: ${dest}\nUndo: node scripts/tf-release.mjs rollback --yes (restores ${path.basename(from)})`); return; }
+  if (await healthy()) {
+    say(`Live: ${dest}\nUndo: node scripts/tf-release.mjs rollback --yes (restores ${path.basename(from)})`);
+    // D101: an advisory second-model review runs detached after the ship; it never delays or blocks anything. Off: TERMFLEET_FIX_REVIEW=off or ~/.config/termfleet/fix-review.off
+    try { spawn(process.execPath, [path.join(repo, 'scripts/review-fix.mjs'), git('rev-parse', 'HEAD')], { detached: true, stdio: 'ignore', env: { ...process.env, TF_LIVE_BEFORE: path.basename(from || '').replace(/^unify-/, '') } }).unref(); } catch { /* advisory only */ }
+    return;
+  }
   say('The live service did not come back healthy; undoing.');
   const prev = JSON.parse(fs.readFileSync(saved, 'utf8'));
   apply(currentRelease(prev.dropIn), prev.links);
