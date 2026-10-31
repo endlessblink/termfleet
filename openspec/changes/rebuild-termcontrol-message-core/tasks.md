@@ -11,7 +11,7 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [x] S1.4 (built, fake-provider tests pass; real-use proof at S1.7) Stop in that chat (D38, R14, R37): halts the bot and its helper at once, holds queued items; verified on a real running helper
 - [x] S1.5 (screen built to design A, 55/55 tests with real AI blocked; not yet mounted in the live app) That chat's screen at the trial link, built to the mockup Noam picked in S1.0 (D3, D4, D40–D43, D72): ticks from events, folded internal items, no jumping, no flashing, Grok Bot look; verified on Noam's phone and desktop with his real messages
 - [x] S1.6 (private import proven; live switch remains S1.7) Import that one chat's history, checked item by item (R28); 3,517 originals and 3 attachment blobs, 160 open requests, exact old views and restart replay verified; see termcontrol/core/import/EVIDENCE.md
-- [ ] S1.7 Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong
+- [ ] S1.7 (D90: no trial; production switch of health-coach with small-task checks, no waiting on Noam) Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong
 
 ## Slice 2 — all bots on the new base, small turns, true usage (opened 31 Oct by D89)
 
@@ -20,6 +20,8 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [ ] S2.3 Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button
 - [ ] S2.4 Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard
 - [ ] S2.5 Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard
+- [ ] S2.7 Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now
+- [ ] S2.8 Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bot
 - [ ] S2.6 Remaining bots move to the new base one at a time, each checked on real chats
 
 ## Slice 3+ — opened only after Slice 2 passes
