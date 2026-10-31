@@ -1,0 +1,76 @@
+[
+  {
+    "viewport": {
+      "width": 1400,
+      "height": 940
+    },
+    "path": "/tmp/termcontrol-trial-chat-evidence/desktop.png",
+    "boxes": {
+      "sidebar": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 940,
+        "visible": true
+      },
+      "header": {
+        "x": 256,
+        "y": 0,
+        "width": 1144,
+        "height": 76,
+        "visible": true
+      },
+      "composer": {
+        "x": 284,
+        "y": 812,
+        "width": 808,
+        "height": 110,
+        "visible": true
+      },
+      "requests": {
+        "x": 1120,
+        "y": 76,
+        "width": 280,
+        "height": 864,
+        "visible": true
+      }
+    }
+  },
+  {
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "path": "/tmp/termcontrol-trial-chat-evidence/phone.png",
+    "boxes": {
+      "sidebar": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": false
+      },
+      "header": {
+        "x": 0,
+        "y": 0,
+        "width": 390,
+        "height": 64,
+        "visible": true
+      },
+      "composer": {
+        "x": 12,
+        "y": 732,
+        "width": 366,
+        "height": 100,
+        "visible": true
+      },
+      "requests": {
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "visible": false
+      }
+    }
+  }
+]
