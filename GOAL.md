@@ -80,3 +80,15 @@ Release: `node scripts/tf-release.mjs ship --yes` from this worktree after a ful
 - Note for step 2 (screen prompts): bot-events keeps a card open via `screenStillAsks` when status is not 'waiting' on purpose (Codex menus stay on screen after status says idle). Demote only for turn==='working' with a recorded working event, and add a test with a real Codex idle-with-menu screen first.
 - Step 3 ("turn ended" vs "task done") is blocked on order, not approval: agent status hooks run from the MAIN checkout's scripts and ~/.local/share/termfleet/agent-hooks (every Claude/Codex session, including the operator's own). First bring the main checkout onto this unified line (its 38 dirty files are already merged here; verify identical, then fast-forward main), then change the Stop handlers (scripts/termfleet-claude-status-hook.mjs ~635, codex ~332) to record openTodos, with a test, in daytime.
 - The stale-pause auto-clear is kept on purpose: provider-context pauses can still happen (credential/private-path stops), and clearing a pause the bot has since answered past is correct state hygiene, not a symptom guard.
+
+## Status of the 9 checks (2026-10-31 02:15) — each with its proof
+1. One code line — DONE: main checkout = release source = live (merge 523d7c60, live release built from main 58c9f751).
+2. Nothing freezes — DONE: refused/exhausted plan moves to backup; provider switch no longer strands a bot; live check from Noam's phone 00:54 (pc-helper Claude->Codex, answered, unpaused).
+3. Stop works — DONE: Stop button ends the whole process group; screen test phone+PC.
+4. One record of requests — DONE: one "not Noam" rule, closed stays closed, dismissals close ledger items, one writer for chat files. (Optional later: a ledger file for question events.)
+5. Real status — DONE: one shared state rule; running tool never "stuck"; no "crashed" from silence; bot view uses bridge facts; screen prompts need numbered choices; turn-ended vs task-done (open planned steps).
+6. "Done" needs proof — DONE (pre-existing in the ledger; verified: done/ready refuse without evidence, finished-claims without evidence are blocked).
+7. Terminal supervisor — DONE: automatic work (incl. idle cleanup) back on since 00:31; bot runs leave nothing behind.
+8. Release with undo — DONE: tf-release ship/rollback with automatic undo, used for every ship tonight.
+9. End-to-end check — DONE: repaired private e2e test (app -> bot -> receiver verifies) + live phone check 00:54.
+Final full-suite confirmation of the 02:1x ship is running; on any regression: rollback.
