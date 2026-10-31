@@ -1,0 +1,17 @@
+# What is live, and what is not (kept up to date on every ship)
+
+Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; nothing stays hidden. Each line says LIVE (running now) or NOT YET, with the evidence.
+
+## LIVE since 17:08 on 31 Oct (release unify-5797ccb49e; undo: `node scripts/tf-release.mjs rollback --yes`)
+- **Remove bot works again** for bots whose helper has follow-up records (Life-Boat). Cause: the closing code demanded exactly one record per helper terminal. Test added.
+- **Claude token meter no longer shows a false 100%.** A reading older than 30 minutes now shows "unknown". (A true number needs a fresh source: still NOT YET, see below.)
+- **No more hourly reminder wakes for requests waiting on you**, and an unchanged list is not woken again for a day. Applies to every bot. Tests added.
+- **Allow-Claude approval, server side:** a signed-in owner request can approve Claude starts for up to 7 days; a fresh reading at or above 85% still stops it. The in-app button is NOT YET built.
+- **Health-coach trial page and Start button** (shipped earlier, now with the fresh-copy fix). Trial is still OFF until you press Start.
+- Test run: 140 passed, 0 failed (real AI blocked).
+
+## NOT YET
+- The Allow-Claude button in the app (route is live, button is not).
+- A true Claude usage number (needs a source that works in the desktop app; the old one only worked in the terminal status line).
+- The repeated Life-Boat question you answered many times (cause not yet found).
+- Slice 2 and later of the rebuild.
