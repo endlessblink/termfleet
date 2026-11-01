@@ -213,6 +213,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- When Noam asks how long something will take or for an ETA, answer with the minutes from the Timing lines, say it is an estimate from past runs, and say when you will check again; never answer that you have no ETA.',
     '- When a result, report or review is finished, your reply gives the result itself (the key facts and numbers he asked for) or a link to open it; never only that it is ready.',
     '- Any prompt Noam is meant to copy to another tool (outside research, another AI) goes in your reply as one fenced markdown block (three backticks) with nothing else inside, ready to copy, with one line before it saying what it is for.',
+    '- Never add limits Noam did not ask for (read-only, no installs, a smaller first pass, a narrower scope). If a limit seems wise, ask him first with a question card. The instructions you give a terminal agent start with his own words, and when it finishes you check its result against those words, not against your own plan.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
@@ -1551,7 +1552,7 @@ export class Bots {
         const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
         const what = String(helper?.task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
         // Noam 1 Nov (R-21562): "it should check and then write". The bot checks the result and writes its finding itself; no canned line.
-        if (this.automaticOpen?.() === true) this.wake(id, `The agent working on "${what}" has finished. Its report is in the event above. Check what it really did, then give Noam the findings themselves, the key facts and numbers he asked for, in at most 4 short plain lines, and what happens next. Never only say that a result is ready. No codes or commit ids.`, 'helper-finished', { quiet: true });
+        if (this.automaticOpen?.() === true) this.wake(id, `The agent working on "${what}" has finished. Its report is in the event above. Check what it really did against Noam's own words for this work: \"${this.askedWords(id, helper?.at)}\". Then give Noam the findings themselves, the key facts and numbers he asked for, in at most 4 short plain lines; say plainly anything he asked for that is not done yet and what you do about it. Never only say that a result is ready. No codes or commit ids.`, 'helper-finished', { quiet: true });
       } catch { /* the durable event remains */ }
     }
     if (!observationOnly) this.reconcileHelperEvents(id);
@@ -3801,6 +3802,13 @@ export class Bots {
     this.pendingSort.set(id, list.map((r) => r.id));
     const lines = list.map((r) => `${r.id} · ${r.at ? new Date(r.at).toISOString().slice(0, 10) : 'no date'} · ${String(r.text || '').replace(/\s+/g, ' ').slice(0, 200)}`).join('\n');
     return this.send(id, `[Review the old request queue] Noam asked you to go over these old requests. For each, decide if it is still relevant to do now. Start the relevant ones. Reply with one line [keep: R-1, R-2] listing only the ids still relevant, then one plain sentence per kept request saying what you are doing about it. Every id you leave out is cleared from his panel.\n\n${lines}`, { owner: true });
+  }
+
+  /** Noam's own words that started a piece of work: his last message at or before the hand-off (R-21846: check results against his words, not the bot's plan). */
+  askedWords(id, at = Date.now()) {
+    const chat = this.messages(id).filter((m) => m.role === 'operator' && m.text && Number(m.at) <= Number(at) + 5_000);
+    const text = String(chat.at(-1)?.text || '').replace(/\s+/g, ' ').trim();
+    return text.length > 600 ? text.slice(0, 600) + '…' : text;
   }
 
   /** What really happened since Noam's last message, in plain words, for a turn that ended with nothing written (R-21478: "no answer is a fail"). */
