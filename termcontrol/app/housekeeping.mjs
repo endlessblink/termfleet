@@ -3,7 +3,11 @@
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
 
+// Routine housekeeping the bot does by itself (closing a finished terminal) is not news: it is not shown.
+const ROUTINE_NOTE = /^Closed the ".*" terminal; its work was finished\.$/s;
+
 export function foldHousekeeping(messages) {
+  messages = (messages || []).filter((m) => !(m?.role === 'note' && ROUTINE_NOTE.test(String(m.text || ''))));
   const out = [];
   let run = [];
   const flush = () => {
@@ -75,18 +79,14 @@ export function plainNote(text, ui) {
 export const cleanNarration = (text) => String(text ?? '').replace(/\s*\[done:[^\]]*\]/gi, '').replace(/\*\*/g, '').trim();
 const sig = (t) => cleanNarration(t).replace(/[\s\p{P}\p{S}]+/gu, '').slice(0, 24);
 
-/** The bot's live narration is often the same sentence as its final reply: show it once (R-21697). */
+/** Narration (sentences of five words or more) is the bot's draft of its reply while it works. Once the turn has its final reply, the drafts are not shown (R-21697, R-21717). */
 export function dropEchoedNarration(messages) {
   const list = messages || [];
   const drop = new Set();
+  const isNarration = (m) => m?.role === 'activity' && cleanNarration(m.text).split(/\s+/).filter(Boolean).length >= 5;
   list.forEach((m, i) => {
-    if (m?.role !== 'bot' || !m.text) return;
-    const reply = sig(m.text);
-    if (reply.length < 8) return;
-    for (let k = i - 1; k >= 0 && list[k]?.role === 'activity'; k--) {
-      const said = sig(list[k].text);
-      if (said.length >= 8 && (reply.startsWith(said.slice(0, 16)) || said.startsWith(reply.slice(0, 16)))) drop.add(k);
-    }
+    if (m?.role !== 'bot' || !String(m.text || '').trim() || m.duplicate) return;
+    for (let k = i - 1; k >= 0 && list[k]?.role === 'activity'; k--) if (isNarration(list[k])) drop.add(k);
   });
   return list.filter((_, i) => !drop.has(i));
 }
