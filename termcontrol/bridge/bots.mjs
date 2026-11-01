@@ -16,6 +16,7 @@ import { claimsReady, extractConditions, unmetConditions } from './conditions.mj
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
+import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
@@ -206,6 +207,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Never say "done" without proof (what ran and what it showed).',
     '- Speak to Noam as to someone who is not technical: say in everyday words what the work is for, never unexplained words like scope, inventory, session, pane or report. Start a status reply by naming which of his requests it is about, in his own words.',
     '- Never send Noam to open, click or press anything in a terminal, tab or the map. Do it yourself, or ask him with one question card with the choices.',
+    '- You can write only in your own folder. When you need another folder, do not hand the job to a terminal first: end your reply with [access: /absolute/folder] and say in one short line what it is for. Noam gets an Allow button, and when he taps it you can write there yourself.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
@@ -343,7 +345,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     // terminal agents (the helper-request folder, the terminal service's socket, its
     // own bot folder), and never stop to ask: nobody is at a bot's keyboard.
     const runtime = process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid?.() ?? 1000}`;
-    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME(), requirementsLedgerDir(), path.join(os.homedir(), '.cache', 'termfleet'), ...(bot.cwd ? [bot.cwd] : [])];
+    const roots = [path.join(os.homedir(), '.local', 'share', 'terminal-workspace'), path.join(runtime, 'terminal-workspace'), defaultDir(), BOTS_HOME(), requirementsLedgerDir(), path.join(os.homedir(), '.cache', 'termfleet'), ...(bot.cwd ? [bot.cwd] : []), ...(bot.extraRoots || []).map((p) => validAccessPath(p)).filter(Boolean)];
     const config = ['-c', 'sandbox_mode="workspace-write"', '-c', `sandbox_workspace_write.writable_roots=${JSON.stringify(roots)}`, '-c', 'sandbox_workspace_write.network_access=true', '-c', 'approval_policy="never"',
       '-c', 'shell_environment_policy.inherit="all"', '-c', 'shell_environment_policy.ignore_default_excludes=true',
       '-c', `shell_environment_policy.include_only=${JSON.stringify(CODEX_BOT_SHELL_ENV)}`,
@@ -2108,6 +2110,16 @@ export class Bots {
   send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null } = {}) {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    // Noam taps Allow on a folder card: that folder joins what this bot may write (R-21773).
+    if (owner && bot.pendingAccess && isAllow(text)) {
+      const folder = validAccessPath(bot.pendingAccess.path);
+      if (folder && this.now() - Number(bot.pendingAccess.at || 0) < 24 * 3600_000) bot.extraRoots = [...new Set([...(bot.extraRoots || []), folder])];
+      delete bot.pendingAccess;
+      this.write(bot);
+    } else if (owner && bot.pendingAccess && /^\s*(?:not now|no|לא עכשיו|לא)\s*[.!]?\s*$/i.test(String(text || ''))) {
+      delete bot.pendingAccess;
+      this.write(bot);
+    }
     // Only the authenticated host route supplies this fixed agent identity.
     // A distinct role keeps coordination out of every original-owner lookup.
     const coordination = from !== null;
@@ -3449,6 +3461,21 @@ export class Bots {
           asked.text = '';
           held = true;
         } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
+      }
+      // A bot that needs another folder asks with [access: /folder]; the reply turns into an Allow / Not now card (R-21773).
+      if (bot && asked && !result.error && !result.stopped && !asked.question && String(asked.text || '').trim()) {
+        const taken = takeAccessBlock(asked.text);
+        if (taken.path) {
+          asked.text = taken.text;
+          const folder = validAccessPath(taken.path);
+          if (folder && !(bot.extraRoots || []).includes(folder)) {
+            const fresh = this.read(id);
+            if (fresh) { fresh.pendingAccess = { path: folder, at: this.now() }; this.write(fresh); }
+            const hebrew = languageOf(this.messages(id).findLast((message) => message.role === 'operator')?.text || '') === 'he';
+            const card = parseQuestion(`${asked.text}\n\n${accessQuestion(bot.name, folder, hebrew)}`);
+            asked.text = card.text; asked.question = card.question;
+          }
+        }
       }
       if (finishedIds.length && !held) { try { this.requestsClosed?.(id, finishedIds); } catch (error) { console.error('[done]', error.message); } }
       // The same reply twice in a row (no message from him in between) is kept but not shown.
