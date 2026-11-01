@@ -165,6 +165,19 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
   button.onclick=()=>{const open=host.classList.toggle('expanded');button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
   host.querySelector('button').onclick=close;
   host.onkeydown=e=>{if(e.key==='Escape')close();};
+  // Per-request actions (Noam 1 Nov: "clear those too or ask the bot to load and process them"). Clear is his own recorded word and can be undone.
+  let lastCleared=null;
+  host.addEventListener('click',async e=>{
+    const line=e.target.closest?.('.wp-req');if(!line)return;
+    const ask=e.target.closest('[data-wp-ask]'),clear=e.target.closest('[data-wp-clear]'),undo=e.target.closest('[data-wp-undo]');
+    const fresh=host.querySelector('.work-fresh'),say=t=>{if(fresh)fresh.textContent=t;};
+    const post=(url,body)=>fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw Error('failed');return r.json();});
+    try{
+      if(clear){const ids=(line.dataset.ids||'').split(',').filter(Boolean);if(!ids.length)return say('אין מזהה לבקשה הזו, אי אפשר לנקות אותה מכאן.');await post('/api/ask/clear',{ids});lastCleared=ids;rendered.clear();await refresh();say(`נוקו ${ids.length} בקשות. לחצו כאן לביטול.`);const f2=host.querySelector('.work-fresh');if(f2)f2.dataset.undo='1';}
+      else if(ask){const title=line.querySelector('p')?.textContent||'';await post('/api/bot/send',{id:botId,text:`בבקשה טפלו בבקשה הזו: ${title}`});say('הבקשה נשלחה לבוט.');}
+    }catch{say('הפעולה לא נשמרה. נסו שוב.');}
+  });
+  host.addEventListener('click',async e=>{const fresh=host.querySelector('.work-fresh');if(e.target===fresh&&fresh.dataset.undo&&lastCleared){try{await fetch('/api/ask/clear',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids:lastCleared,undo:true})});delete fresh.dataset.undo;lastCleared=null;rendered.clear();await refresh();const f3=host.querySelector('.work-fresh');if(f3)f3.textContent='הניקוי בוטל.';}catch{fresh.textContent='הביטול לא נשמר.';}}});
   let busy=false,stopped=false;
   const rendered=new Map();
   const paint=(key,html)=>{const el=host.querySelector(`[data-work="${key}"]`);if(rendered.get(key)!==html){el.innerHTML=html;rendered.set(key,html);}};

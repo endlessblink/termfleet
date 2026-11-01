@@ -7,6 +7,7 @@ import http from 'node:http';
 import { createTrialIntegration } from '../trial-control/integration.mjs';
 import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
 import { withNewBaseBot } from './trial-list.mjs';
+import { validIds, clearEvents } from './request-clear.mjs';
 import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory, moveApproved } from './trial-bots.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
@@ -1405,6 +1406,20 @@ const handle = async (req, res) => {
         : [...(item.locked ? [{ e: 'unlock', id, by: 'noam' }] : []), { e: 'status', id, status: 'partial', note: 'Noam tapped "Still not fixed"', open: ['Noam says this is still not fixed on his screen'], by: 'noam', ownerMsg: msgId }];
       recordRequirement(events);
       return json(res, 200, { ok: true, status: works ? 'done' : 'partial' });
+    } catch (error) { return json(res, 500, { error: error.message || 'That did not save.' }); }
+  }
+  // Noam clears (or undoes clearing) requests from the right panel: his own tap in the signed-in app, recorded as his word, never silent.
+  if (url.pathname === '/api/ask/clear' && req.method === 'POST') {
+    let body = {};
+    try { body = await readJson(req, 4096); } catch { body = {}; }
+    maintenanceAdmission.assertCurrent(req);
+    const ids = validIds(body.ids);
+    if (!ids) return json(res, 400, { error: 'Which requests?' });
+    try {
+      const undo = body.undo === true, msgId = `tap-${Date.now().toString(36)}-clear`;
+      recordOwnerWords({ id: msgId, at: Date.now(), botId: 'app', bot: 'TermControl', text: `[Noam tapped "${undo ? 'Undo clear' : 'Clear'}" on ${ids.join(', ')}]` });
+      recordRequirement(clearEvents(ids, { ownerMsg: msgId, undo }));
+      return json(res, 200, { ok: true, ids, status: undo ? 'new' : 'dropped' });
     } catch (error) { return json(res, 500, { error: error.message || 'That did not save.' }); }
   }
   if (url.pathname === '/api/asks/dismiss' && req.method === 'POST') {
