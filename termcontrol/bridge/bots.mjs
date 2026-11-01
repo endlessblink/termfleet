@@ -4073,7 +4073,8 @@ export class Bots {
     const turnId = crypto.randomUUID();
     if (current) { current.questionTaskStopId=bot.coordinationReportStopId??null; current.turnId = turnId; current.trackOwnerAssignmentReview=Object.values(bot.ownerAssignments || {}).some(record=>record.claim?.helperReturn?.state==='granted'); }
     const ownerClaim = bot.ownerTaskReturn;
-    if (current && !current.agentTask && ownerClaim?.state === 'accepted' && this.ownerReturnScope(id,ownerClaim)
+    // A cancelled or blocked return capability (a provider change, a stop) is gone: the turn is an ordinary turn, never an owner-return turn (R-21620).
+    if (current && !current.agentTask && ownerClaim?.state === 'accepted' && ownerClaim.helperReturn?.state === 'granted' && this.ownerReturnScope(id,ownerClaim)
       && JSON.stringify(current.requestIds) === JSON.stringify(ownerClaim.requestIds)) {
       current.ownerReturnClaimId=ownerClaim.claimId;ownerClaim.state='executing';ownerClaim.helperReturn.issuingTurnId=turnId;
     }
