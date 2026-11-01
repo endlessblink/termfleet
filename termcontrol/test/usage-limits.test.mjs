@@ -42,7 +42,8 @@ test('reads the newest Claude file and the newest Codex rollout record from disk
   const record = (ts, used) => JSON.stringify({ timestamp: new Date(ts).toISOString(), type: 'event_msg', payload: { type: 'token_count', rate_limits: { primary: { used_percent: used, window_minutes: 10080, resets_at: inSec(900) } } } });
   fs.writeFileSync(path.join(day, 'rollout-a.jsonl'), [record(now - 60_000, 30), record(now - 30_000, 35)].join('\n') + '\n');
   fs.writeFileSync(path.join(day, 'rollout-b.jsonl'), record(now - 90_000, 20) + '\n');
-  process.env.TC_CLAUDE_USAGE_FILE = claudeFile;
+process.env.TC_CLAUDE_USAGE_FILE = claudeFile;
+process.env.TC_PROVIDER_STATE_FILE = path.join(path.dirname(claudeFile), "provider-state.json");
   process.env.TC_CODEX_SESSIONS_DIR = path.join(dir, 'sessions');
   try {
     const [claude, codex] = readUsageLimits(now).providers;
