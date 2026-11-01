@@ -13,6 +13,12 @@ Created when Noam asks for something to be done (not for "well?" or "eta?" messa
 5. **Report** — built from the checks, one line each: met / not met / open, with the evidence (numbers, names, a link). A reply can no longer say "it is in progress" without saying which check it is waiting for.
 6. **Closing** — the order closes when all checks are met. Nothing else closes a request.
 
+## Where he sees it
+
+- **The bot list (left sidebar)**: under each bot, one line from its current order: what is being done now and the time remaining ("installing the faster search, about 4 min left"), instead of the last message text.
+- **The right panel**: the order with its checks and route.
+- **The chat**: the read-back of the checks at the start, the report from the checks at the end.
+
 ## What each of his complaints becomes
 
 | Complaint | Becomes |
@@ -21,6 +27,7 @@ Created when Noam asks for something to be done (not for "well?" or "eta?" messa
 | Wasteful processes | Route rule: no step without a check it serves. |
 | Vague replies ("still in progress") | Reports are rendered from the checks. |
 | No ETA / unclear timeline | Per-step estimate shown on the order. |
+| Sidebar says nothing about progress | Each bot row shows its current step and time remaining. |
 | Requests panel is clutter | The panel lists work orders (goal, route, progress), nothing else. |
 | Finished but no message | Closing a check always produces the report. |
 | Stuck / unclear processes | A step past twice its usual time is handled by the bot automatically. |
