@@ -13,6 +13,8 @@ test('design files and design pictures are recognised; code is not', () => {
   assert.equal(designKind(edit('/r/docs/design/chat-mockups/index.html')), 'file');
   assert.equal(designKind({ tool_name: 'Bash', tool_input: { command: '~/.claude/bin/codex-image "a hero"' } }), 'picture');
   assert.equal(designKind({ tool_name: 'mcp__higgsfield__generate_image', tool_input: {} }), 'picture');
+  assert.equal(designKind({ tool_name: 'Bash', tool_input: { command: 'cd /x && ~/.claude/bin/codex-image "hero"' } }), 'picture');
+  assert.equal(designKind({ tool_name: 'Bash', tool_input: { command: 'echo the gate also covers the picture tool codex-image today' } }), null, 'text that mentions a tool is not a picture');
   assert.equal(designKind(edit('/r/termcontrol/bridge/bots.mjs')), null);
   assert.equal(isDesignFile('/r/notes.md'), false);
 });

@@ -17,7 +17,8 @@ const DESIGN_FILE = [
   /(^|\/)src\/(components|styles)\//,
 ];
 const IMAGE_TOOL = /(^|__)(generate_image|images_generate|images_generate_svg|generate_image_batch|images_restyle|images_reimagine|images_variations)$/i;
-const IMAGE_COMMAND = /(codex-image|magnific|seedream|gpt-image|qwen-image|comfy)/i;
+// Only a command that RUNS an image tool counts: the tool name must start the command or follow ; && | (or a new line), never merely be mentioned in text.
+const IMAGE_COMMAND = /(^|[;&|]\s*|\n\s*)(?:[A-Za-z_]+=\S+\s+)*(?:\S*\/)?(codex-image|seedream|gpt-image|qwen-image)(\s|$)/i;
 
 export const isDesignFile = (file) => !!file && DESIGN_FILE.some((re) => re.test(String(file)));
 
