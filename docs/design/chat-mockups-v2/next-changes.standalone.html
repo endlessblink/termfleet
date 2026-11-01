@@ -46,31 +46,32 @@ h1{font:500 21px/1.3 Rubik;margin:0 0 4px}p.lead{color:var(--text-2);max-width:8
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
 .col h2{font:500 14px/1 Rubik;color:var(--text-3);margin:0 0 10px;letter-spacing:.02em}
 .frame{border:1px solid var(--line);border-radius:18px;background:var(--bg);padding:18px;min-height:560px}
-.sys{text-align:center;font-size:12.5px;color:var(--text-3);margin:14px 0;line-height:1.45}
-.fold{display:flex;gap:10px;align-items:center;justify-content:center;color:var(--text-3);font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);width:max-content;margin:16px auto}
+.sys{text-align:start;font-size:14.5px;color:var(--text-2);margin:12px 0;line-height:1.5}
+.fold{color:var(--text-2);font-size:14.5px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);margin:16px 0}
 .fold details{width:100%}.fold summary{cursor:pointer;list-style:none}
-.fold-list{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px;color:var(--text-3);text-align:center}
+.fold-list{margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--text-2);text-align:start}.fold-list li{padding:2px 0}
 .ask{border:1px solid #4a3522;background:#2b2017;border-radius:var(--r-card);padding:14px 16px;margin-top:16px}
 .ask .btns{display:flex;gap:8px;margin-top:10px}
 .btn{padding:7px 14px;border-radius:var(--r-pill);background:var(--card);font-size:14px}.btn.p{background:var(--accent);color:#1b1208;font-weight:500}
 .bad{outline:1px dashed #6a3a38;outline-offset:6px}
-@media (max-width:1000px){.cols{grid-template-columns:1fr}}
+.prop{order:1}.today{order:0}
+@media (max-width:1000px){.cols{grid-template-columns:1fr}.prop{order:-1}}
 </style></head>
 <body>
 <h1>Next two visible changes — for your yes before I build</h1>
-<p class="lead">Left: how the chat looks today. Right: the proposal. Same conversation, same shapes, same colours.</p>
+<p class="lead">The proposal and how the chat looks today, same conversation, same shapes, same colours (side by side when the window is wide, proposal first when narrow).</p>
 <div class="cols">
- <div class="col"><h2>TODAY</h2><div class="frame">
+ <div class="col today"><h2>TODAY</h2><div class="frame">
   <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
   <div class="small" style="margin:8px 0 4px">Details ›</div>
-  <div class="bad"><p class="sys">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys">Stopped. Nothing was running; your waiting messages were cleared.</p>
-  <p class="sys">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys">Stopped. Nothing was running; your waiting messages were cleared.</p></div>
-  <p class="small" style="margin-top:18px">“Waiting for you” appears only in the list on the left and the top menu, not in the conversation.</p>
+  <div class="bad"><p class="sys" dir="auto">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys" dir="auto">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys" dir="auto">Stopped. Nothing was running; your waiting messages were cleared.</p>
+  <p class="sys" dir="auto">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys" dir="auto">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys" dir="auto">Stopped. Nothing was running; your waiting messages were cleared.</p></div>
+  <p class="sys" dir="auto" style="margin-top:18px">“Waiting for you” appears only in the list on the left and the top menu, not in the conversation.</p>
  </div></div>
- <div class="col"><h2>PROPOSAL</h2><div class="frame">
+ <div class="col prop"><h2>PROPOSAL</h2><div class="frame">
   <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
-  <div class="fold"><details><summary>Housekeeping · 6 notes, 3 repeated ›</summary><ul class="fold-list"><li>Scheduled messages closed (2×)</li><li>Bot archived (2×)</li><li>Stopped, nothing was running (2×)</li></ul></details></div>
-  <div class="ask"><b>Waiting for you</b> · Activate the kettlebell fix for real?<div class="btns"><button class="btn">Not now</button><button class="btn p">Activate</button></div></div>
+  <div class="fold"><details dir="auto"><summary>Housekeeping · 6 notes, 3 repeated ›</summary><ul class="fold-list"><li>Scheduled messages closed (2×)</li><li>Bot archived (2×)</li><li>Stopped, nothing was running (2×)</li></ul></details></div>
+  <div class="ask"><span dir="auto"><b>Waiting for you</b> · Activate the kettlebell fix for real?</span><div class="btns"><button class="btn">Not now</button><button class="btn p">Activate</button></div></div>
  </div></div>
 </div>
 </body></html>
