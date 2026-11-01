@@ -38,6 +38,6 @@ export const proposeInstruction = '[Work Order] This is a real request. Do not s
 /** What rides in every turn of a confirmed order. */
 export function orderBlock(order) {
   const checks = order.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join('\n');
-  return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, stop that route, do not fall back to another way, and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. End with [order-done] only when every check is met.]`;
+  return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, first find a way around it inside what you may already use; only if there is none, stop that route (no slower fallback) and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. End with [order-done] only when every check is met.]`;
 }
 export const takeOrderDone = (text) => { const t = String(text || ''); const m = /\s*\[order-done\]/i.exec(t); return m ? { text: t.replace(m[0], '').trim(), done: true } : { text: t, done: false }; };

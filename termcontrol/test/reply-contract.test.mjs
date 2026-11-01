@@ -82,3 +82,10 @@ test('a blocked step that lets the old way carry on is a problem; stopping to as
   assert.equal(replyProblem('install the faster search and get me the results', silent)?.kind, 'blocked');
   assert.equal(replyProblem('install the faster search and get me the results', 'The install is blocked: it needs a temporary folder. I stopped the old scan.'), null);
 });
+
+test('a block first looks for a way around inside what is allowed, then asks', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  assert.match(src, /first look for a way around it inside what you may already use/);
+  assert.match(replyProblem('install the faster search and get me the results', 'The install was blocked because it needs a temp folder. The current scan can continue.').instruction, /First look for a way around the block/);
+});
