@@ -9,8 +9,10 @@ const words = (t) => String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/ht
 
 /** The cockpit's Goal:/Task: lines are for the cockpit, never for the chat. */
 export function stripCockpitLines(text) {
-  const t = String(text || '');
-  return /\b(?:Goal|Task)\s*:/.test(t) ? t.replace(COCKPIT, '').trimEnd() : t;
+  let t = String(text || '');
+  if (/\b(?:Goal|Task)\s*:/.test(t)) t = t.replace(COCKPIT, '').trimEnd();
+  // The done line is taken from the final reply before it is stored; a narration row never keeps it.
+  return t.replace(/\s*\[done:[^\]]*\]/gi, '').trimEnd();
 }
 
 /** The reply contract as one short instruction added to every turn. */

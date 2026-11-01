@@ -71,6 +71,26 @@ export function plainNote(text, ui) {
   return ui(`Closed ${generic ? 'the terminal agent' : name}: its work was finished.`, `סגרתי את ${generic ? 'סוכן המסוף' : name}, העבודה שלו הסתיימה.`);
 }
 
+/** Narration as plain text: no markdown stars and no [done: ..] line. */
+export const cleanNarration = (text) => String(text ?? '').replace(/\s*\[done:[^\]]*\]/gi, '').replace(/\*\*/g, '').trim();
+const sig = (t) => cleanNarration(t).replace(/[\s\p{P}\p{S}]+/gu, '').slice(0, 24);
+
+/** The bot's live narration is often the same sentence as its final reply: show it once (R-21697). */
+export function dropEchoedNarration(messages) {
+  const list = messages || [];
+  const drop = new Set();
+  list.forEach((m, i) => {
+    if (m?.role !== 'bot' || !m.text) return;
+    const reply = sig(m.text);
+    if (reply.length < 8) return;
+    for (let k = i - 1; k >= 0 && list[k]?.role === 'activity'; k--) {
+      const said = sig(list[k].text);
+      if (said.length >= 8 && (reply.startsWith(said.slice(0, 16)) || said.startsWith(reply.slice(0, 16)))) drop.add(k);
+    }
+  });
+  return list.filter((_, i) => !drop.has(i));
+}
+
 export const housekeepingCss = `
 .housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}
