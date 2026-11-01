@@ -32,7 +32,7 @@ import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
-import { agentLabel } from '../app/housekeeping.mjs';
+import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
@@ -1136,8 +1136,12 @@ const handle = async (req, res) => {
     const processes = bots.helpers(botId).filter((h) => !h.ended && Number(h.at) > 0).map((h) => {
       const pane = inventory.panes.find((p) => p.id === h.paneId);
       if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting'].includes(stateOf(pane))) return null;
-      const task = String(h.task || '').split(/[.\n]/)[0].replace(/\s+/g, ' ').trim().slice(0, 80);
-      return { name: agentLabel(pane.profile?.name || h.name || ''), what: task, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+      // The headline is the agent's short plain name; what it is doing right now is its own latest status line, never its raw task prompt.
+      // The purpose is the agent's own plain goal line. A process with no readable purpose is unclear: it is not listed (R-21834).
+      // Only the agent's own declared goal counts; a forwarded message of Noam's ("Noam asks: ...") or a cut-off sentence is not a purpose.
+      const purpose = String(pane.sessionViewV2?.goal?.label || pane.sessionViewV2?.task?.label || pane.goal || '').replace(/\s+/g, ' ').trim();
+      if (!isPlainPurpose(purpose)) return null;
+      return { name: agentLabel(pane.profile?.name || h.name || ''), what: purpose, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
     return json(res, 200, { processes });
   }

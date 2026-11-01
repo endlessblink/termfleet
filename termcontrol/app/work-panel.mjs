@@ -43,16 +43,19 @@ function doneFold(items, now) {
 
 /** One running process: what, who, how long it has run, and when it should finish (R-21805). */
 export function processesHtml(processes, now = Date.now()) {
-  const list = (processes || []).filter((p) => p && p.name);
-  if (!list.length) return '';
+  const raw = (processes || []).filter((p) => p && p.name && p.what);
+  if (!raw.length) return '';
+  // One card per agent, however many of its terminals are busy: the oldest start, a count, the plain headline.
+  const byName = new Map();
+  for (const p of raw) { const g = byName.get(p.name + '|' + p.what); if (!g) byName.set(p.name + '|' + p.what, { ...p, count: 1 }); else { g.count++; g.startedAt = Math.min(g.startedAt, p.startedAt); } }
   const card = (p) => {
     const ran = Math.max(1, Math.round((now - Number(p.startedAt || now)) / 60_000));
     const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
     const pct = usual ? Math.min(95, Math.round((ran / usual) * 100)) : 0;
-    const eta = usual ? (ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : `צפי: עוד כ־${Math.max(1, usual - ran)} דקות`) : 'אין עדיין נתונים להערכה';
-    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b><p dir="auto">${esc(p.name)}</p>${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+    const eta = !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what)}</b><p dir="auto">סוכן: ${esc(p.name)}${p.count > 1 ? ` · ${p.count} משימות` : ''}</p>${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
   };
-  return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${list.length}</span></p>${list.map(card).join('')}</div>`;
+  return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
 }
 
 /** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */

@@ -91,6 +91,15 @@ export function dropEchoedNarration(messages) {
   return list.filter((_, i) => !drop.has(i));
 }
 
+/** A process headline must read as a purpose: short, finished, not a forwarded message or a question (R-21835). */
+export function isPlainPurpose(text) {
+  const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (t.length < 6 || t.length > 90) return false;
+  if (/^(?:\[|Noam\b|Message from\b|The user\b|You are\b)/i.test(t)) return false;
+  if (/[?]$/.test(t)) return false;
+  return /[.!)\p{L}\p{N}"'”]$/u.test(t) && t.split(' ').length >= 2;
+}
+
 export const housekeepingCss = `
 .housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}

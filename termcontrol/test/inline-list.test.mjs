@@ -21,3 +21,12 @@ test('narration rows get the same repair and keep their line breaks', () => {
   const css = fs.readFileSync(new URL('../app/housekeeping.mjs', import.meta.url), 'utf8');
   assert.match(css, /\.bot-narration\{white-space:pre-line\}/);
 });
+
+import { breakParagraphs } from '../bridge/readable-replies.mjs';
+test('a short report of several lines gets a blank line between its parts; lists and one-liners are left alone', () => {
+  const report = 'Home storage view is checking a faster scan.\nIt reports at least 31 GiB.\nIn progress: usually 19 minutes.';
+  assert.equal(breakParagraphs(report), 'Home storage view is checking a faster scan.\n\nIt reports at least 31 GiB.\n\nIn progress: usually 19 minutes.');
+  assert.equal(breakParagraphs('One line only.'), 'One line only.');
+  assert.equal(breakParagraphs('Intro\n- one\n- two\n- three'), 'Intro\n\n- one\n- two\n- three');
+  assert.equal(breakParagraphs('Already\n\nspaced\nout'), 'Already\n\nspaced\nout');
+});

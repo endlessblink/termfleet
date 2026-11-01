@@ -83,8 +83,18 @@ export function splitInlineList(text) {
   return out.replace(/^(\d{1,2}\. [^\n]*?[.!?”"])\s+((?:I|I\u2019ll|I'll|Then|Now|Next|The|This)\b)/gm, (m, item, rest, offset, whole) => (offset >= whole.lastIndexOf('\n') - 400 && whole.slice(offset).split('\n').length <= 2 ? `${item}\n${rest}` : m));
 }
 
+/** A short report of 3+ lines with no blank line between them: each part gets its own paragraph (R-21830). Lists keep their lines together. */
+export function breakParagraphs(text) {
+  const t = String(text || '');
+  if (/\n\s*\n/.test(t) || /```/.test(t)) return t;
+  const lines = t.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim());
+  if (lines.length < 3) return t;
+  const item = (l) => /^\s*(?:[-*•]|\d+[.)])\s/.test(l);
+  return lines.reduce((out, line, i) => i === 0 ? line : out + (item(line) && item(lines[i - 1]) ? '\n' : '\n\n') + line, '');
+}
+
 export function readableReply(text) {
-  const original = splitInlineList(String(text || ''));
+  const original = breakParagraphs(splitInlineList(String(text || '')));
   const before = replyStructureProblem(original);
   if (!before) return { text: original };
   const repaired = proseLines(original, reflowLine);
