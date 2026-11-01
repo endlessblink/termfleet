@@ -1140,8 +1140,9 @@ const handle = async (req, res) => {
       // The purpose is the agent's own plain goal line. A process with no readable purpose is unclear: it is not listed (R-21834).
       // Only the agent's own declared goal counts; a forwarded message of Noam's ("Noam asks: ...") or a cut-off sentence is not a purpose.
       const purpose = String(pane.sessionViewV2?.goal?.label || pane.sessionViewV2?.task?.label || pane.goal || '').replace(/\s+/g, ' ').trim();
-      if (!isPlainPurpose(purpose)) return null;
-      return { name: agentLabel(pane.profile?.name || h.name || ''), what: purpose, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+      const agent = agentLabel(pane.profile?.name || h.name || '');
+      if (!isPlainPurpose(purpose, agent)) return null;
+      return { name: agent, what: purpose, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
     return json(res, 200, { processes });
   }

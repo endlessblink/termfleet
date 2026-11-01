@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { durationsFromBots, usualMinutes } from './eta.mjs';
 import path from 'node:path';
 import { followActive } from './follows.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
@@ -312,6 +313,16 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId), 'helper-quiet');
         alert({ title: `${b.name}: a terminal went quiet`, body: `"${label}" has no recorded activity for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
       } else if (state === 'working' || state === 'idle') crashed = false;
+      // Running far longer than such work usually takes (twice the usual, at least 30 minutes): the bot reads it once and decides; Noam is not asked (R-21839).
+      let { overlong = false } = before;
+      if (state === 'working' && !asking && !overlong && Number(h.at) > 0) {
+        const usual = usualMinutes(durationsFromBots(path.dirname(bots.folder(b.id))));
+        const ranMin = Math.round((now - Number(h.at)) / 60_000);
+        if (usual && ranMin >= 30 && ranMin >= usual.minutes * 2) {
+          overlong = true;
+          bots.wake(b.id, `Your terminal agent for "${label}" has been working for ${ranMin} minutes; such work usually takes about ${usual.minutes}. Read it now (termfleet-team read ${h.paneId}) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.`, 'helper-quiet');
+        }
+      } else if (state !== 'working') overlong = false;
       // Stopped on an error, a limit or a blocked command: Noam hears it now, once per problem.
       let { stuck = null } = before;
       if (state === 'idle' && pane) {
@@ -326,7 +337,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         stuck = stuckKey;
       } else if (state === 'working') stuck = null;
       if (state === 'closed' && away >= 2) seen.delete(key);
-      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed });
+      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong });
     }
     for (const w of bots.watches(b.id)) {
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on

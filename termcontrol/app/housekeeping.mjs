@@ -92,8 +92,9 @@ export function dropEchoedNarration(messages) {
 }
 
 /** A process headline must read as a purpose: short, finished, not a forwarded message or a question (R-21835). */
-export function isPlainPurpose(text) {
+export function isPlainPurpose(text, agentName = '') {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
+  if (agentName && t.toLowerCase() === String(agentName).replace(/\s+/g, ' ').trim().toLowerCase()) return false;
   if (t.length < 6 || t.length > 90) return false;
   if (/^(?:\[|Noam\b|Message from\b|The user\b|You are\b)/i.test(t)) return false;
   if (/[?]$/.test(t)) return false;

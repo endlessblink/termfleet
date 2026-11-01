@@ -44,7 +44,7 @@ test('four terminals of one agent are one card with a count, and the raw task pr
 test('a process with no readable purpose is unclear and is not listed', () => {
   assert.equal(processesHtml([{ name: 'Home storage view', startedAt: NOW - 9 * 60_000, usualMinutes: 19 }], NOW), '');
   const src = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
-  assert.match(src, /if \(!isPlainPurpose\(purpose\)\) return null/);
+  assert.match(src, /if \(!isPlainPurpose\(purpose, agent\)\) return null/);
 });
 
 test('only a plain, finished purpose can be a process headline', () => {
