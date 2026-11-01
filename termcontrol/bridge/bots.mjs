@@ -54,6 +54,9 @@ import { classifyTool, appendAction, readActions, paneLogFile, botApproval, pane
 import { recordClaudeRunUsage } from './usage-limits.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
+/** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
+const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
+const sameState = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 export { PROVIDER_FIELDS };
 
 /**
@@ -916,7 +919,7 @@ export class Bots {
       proposedProfile: bot.proposedProfile || null,
       helpers: this.helpers(id),
       // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
-      mainResetsAt: (bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind !== 'launch-guard') ? (this.health()[bot.provider]?.limitedUntil || null) : null,
+      mainResetsAt: (bot.active && bot.active !== bot.provider && !['launch-guard', 'switch-failed'].includes(this.health()[bot.provider]?.kind)) ? (this.health()[bot.provider]?.limitedUntil || null) : null,
       mainNeedsApproval: Boolean(bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind === 'launch-guard'),
       id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, effort: bot.effort || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
       state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
@@ -1049,7 +1052,7 @@ export class Bots {
     if (cancelsOwnerReturn) {
       next.ownerTaskReturn={...next.ownerTaskReturn,helperReturn:{...next.ownerTaskReturn.helperReturn,state:'cancelled',cancelledAt:this.now()}};
       this.writeHelperState(next);
-      if(JSON.stringify(this.read(id))!==JSON.stringify(next))return {error:'The settings change could not be confirmed; inspect the saved state before continuing.'};
+      if(!sameState(this.read(id),next))return {error:'The settings change could not be confirmed; inspect the saved state before continuing.'};
     } else this.write(next);
     if (moved) this.append(id, { role: 'system', text: `${next.name} now works in ${moved}. It started a fresh conversation there and kept your open requests and the latest messages.` });
     return { ok: true, bot: this.summary(id) };
@@ -1244,7 +1247,14 @@ export class Bots {
   }
 
   /** Which plans are out of credits, shared by all bots (one login per tool). */
-  health() { return this.providerState.limits(); }
+  health() {
+    const limits = this.providerState.limits();
+    // Records written before the switch-failed state existed said "limited for 3 hours": read them as the ten-minute pause they should have been.
+    for (const [provider, row] of Object.entries(limits)) {
+      if (row?.text === 'switch failed' && row.kind !== 'switch-failed') limits[provider] = { ...row, kind: 'switch-failed', resetKnown: false, limitedUntil: Math.min(row.limitedUntil || 0, (row.at || 0) + 10 * 60_000) };
+    }
+    return limits;
+  }
 
   markLimited(provider, limit) {
     const launchGuard = /launch guard/i.test(limit?.text || '');
@@ -1339,7 +1349,7 @@ export class Bots {
     if (bot.ownerTaskReturn?.helperReturn && ['granted','claimed'].includes(bot.ownerTaskReturn.helperReturn.state)) {
       bot.ownerTaskReturn.helperReturn={...bot.ownerTaskReturn.helperReturn,state:'cancelled',cancelledAt:this.now()};
       this.writeHelperState(bot);
-      if(JSON.stringify(this.read(id))!==JSON.stringify(bot))throw Error('The provider change could not be confirmed.');
+      if(!sameState(this.read(id),bot))throw Error('The provider change could not be confirmed.');
     } else this.write(bot);
     this.append(id, { role: 'system', text: line });
     return bot;
@@ -1753,7 +1763,7 @@ export class Bots {
       for(const file of [path.join(this.folder(id),'chat.jsonl'),path.join(this.folder(id),'bot.json'),this.folder(id)]){
         const fd=fs.openSync(file,'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
       }
-      if(JSON.stringify(this.read(id))!==JSON.stringify(bot) || JSON.stringify(this.strictTaskChat(id))!==JSON.stringify(chat))return null;
+      if(!sameState(this.read(id),bot) || JSON.stringify(this.strictTaskChat(id))!==JSON.stringify(chat))return null;
       return {claim:structuredClone(claim),budget:structuredClone(budget),question:structuredClone(question)};
     }catch{return null;}
   }
@@ -2544,9 +2554,9 @@ export class Bots {
     // stay on the backup, pause the way back for 3 hours, and run the message there (31 Oct, the coach).
     const failed = bot?.failedProviderSwitch;
     if (bot && failed && bot.active && bot.active !== failed.target && !(bot.inflight?.eventIds?.length)) {
-      this.markLimited(failed.target, { text: 'switch failed', resetsAt: this.now() + 3 * 3600_000 });
+      this.providerState.setLimit(failed.target, { limitedUntil: this.now() + 10 * 60_000, resetKnown: false, text: 'switch failed', at: this.now(), kind: 'switch-failed' });
       delete bot.failedProviderSwitch; if (bot.retry && (!text || bot.retry.text === text)) delete bot.retry; this.write(bot);
-      this.append(id, { role: 'system', text: `${providerName(failed.target)} could not confirm the carried-over context just now, so ${bot.name} stays on ${providerName(bot.active)} and will try ${providerName(failed.target)} again later.` });
+      this.append(id, { role: 'system', text: `${providerName(failed.target)} could not confirm the carried-over context just now, so ${bot.name} stays on ${providerName(bot.active)} and will try ${providerName(failed.target)} again in a few minutes.` });
       this.running.delete(id);
       const queue = this.queues.get(id) || [];
       if (text && !/^\[Retry the context transfer only/.test(text)) queue.unshift(text);
