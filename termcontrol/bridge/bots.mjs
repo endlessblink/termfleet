@@ -1450,12 +1450,12 @@ export class Bots {
    * it started finished, an approval expired, code changed in a folder it watches.
    * Shown in its chat as an event and handled like a message.
    */
-  wake(id, text, kind) {
+  wake(id, text, kind, { quiet = false } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
     if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
-    this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
+    if (!quiet) this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
     const queue = this.queues.get(id) || [];
     queue.push(`[Event, not from Noam] ${text}`);
     this.queues.set(id, queue);
@@ -1507,8 +1507,9 @@ export class Bots {
     if (identity.kind === 'completion') {
       try {
         const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
-        const ownerText = this.messages(id).findLast((row) => row.role === 'operator')?.text || '';
-        this.append(id, { role: 'system', text: plainHelperUpdate({ task: helper?.task, text, ownerText }), helperUpdateFor: eventId });
+        const what = String(helper?.task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
+        // Noam 1 Nov (R-21562): "it should check and then write". The bot checks the result and writes its finding itself; no canned line.
+        if (this.automaticOpen?.() === true) this.wake(id, `The agent working on "${what}" has finished. Its report is in the event above. Check what it really did, then tell Noam in 2 or 3 short plain sentences what is now true and what happens next. No codes, commit ids or links in the sentences.`, 'helper-finished', { quiet: true });
       } catch { /* the durable event remains */ }
     }
     if (!observationOnly) this.reconcileHelperEvents(id);
