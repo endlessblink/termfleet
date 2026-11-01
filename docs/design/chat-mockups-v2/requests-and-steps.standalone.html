@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Requests panel and step rows — proposal</title>
+<style>
+:root{--bg:#121214;--panel:#18181b;--card:#222125;--card-2:#1d1c20;--line:#2c2b31;--line-2:#3a3940;--text:#ececf0;--text-2:#b4b3bc;--text-3:#8a8993;--accent:#e3a05a;--ok:#7fb89a;--work:#8aa4d6;--bad:#d9847f;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:400 15px/1.55 Rubik,system-ui,sans-serif;padding:24px;max-width:1400px;margin:0 auto;-webkit-font-smoothing:antialiased}
+h1{font:500 21px/1.3 Rubik;margin:0 0 4px}h2{font:500 15px/1.3 Rubik;margin:34px 0 4px}
+p.lead{color:var(--text-2);max-width:78ch;margin:0 0 16px}
+button,label.btn{font:inherit;color:inherit;background:none;border:1px solid var(--line-2);border-radius:999px;padding:5px 14px;font-size:13px;cursor:pointer;display:inline-block}
+button:hover,label.btn:hover{background:var(--card)}
+.pri{background:#33303b;border-color:#4a4650}
+input.s{position:absolute;opacity:0;pointer-events:none}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.cap{font-size:12.5px;color:var(--text-3);margin:0 0 8px;letter-spacing:.02em}
+.stage{border:1px solid var(--line);border-radius:18px;background:var(--bg);padding:18px;min-height:520px}
+.panel{width:min(360px,100%);margin:0 auto;direction:rtl;text-align:right}
+.panel h3{font:500 17px/1.2 Rubik;margin:0 0 2px}.panel .upd{font-size:12.5px;color:var(--text-3);margin:0 0 12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.lane{margin:0 0 14px}.lane>p{display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-3);margin:0 4px 6px}
+.lane.need>p{color:#f0c490}
+.req{display:flex;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin:0 0 6px}
+.req.wait{background:#2b2017}
+.req .d{width:8px;height:8px;border-radius:50%;margin-top:8px;flex:none;background:var(--text-3)}
+.req.wait .d{background:var(--accent)}.req.ok .d{background:var(--ok)}.req.work .d{background:var(--work)}
+.req p{margin:0;font-size:14px;line-height:1.5}.req .when{font-size:12px;color:var(--text-3)}.req .out{font-size:12.5px;color:var(--text-2);margin-top:2px}
+.fold{background:var(--card-2);border:1px dashed var(--line-2);border-radius:14px;padding:10px 14px;font-size:13.5px;color:var(--text-2);display:flex;justify-content:space-between}
+.note{border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:13.5px;background:#1b2a23;color:#b9dcc9;display:none}
+.note.warn{background:#2b2017;color:#f0c490}
+.note b{font-weight:500}
+.undo{margin-inline-start:10px;text-decoration:underline;cursor:pointer;color:inherit}
+.today .req{opacity:.9}.today .fade{height:60px;background:linear-gradient(transparent,var(--bg));margin-top:-60px;position:relative}
+/* states */
+#st-review:checked~.stage .after-review,#st-clear:checked~.stage .after-clear{display:block}
+#st-review:checked~.stage .old,#st-clear:checked~.stage .old,#st-clear:checked~.stage .recent{display:none}
+#st-review:checked~.stage .bar,#st-clear:checked~.stage .bar{display:none}
+.states{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.states label{cursor:pointer}
+#st-0:checked~.states label[for=st-0],#st-review:checked~.states label[for=st-review],#st-clear:checked~.states label[for=st-clear]{background:var(--card);border-color:var(--text-3)}
+/* thread */
+.thread{max-width:560px;margin:0 auto}
+.step{font-size:12.5px;color:var(--text-3);margin:2px 0}
+.say{background:var(--card);border-radius:18px;padding:12px 16px;margin:10px 0}
+.worked{border:1px dashed var(--line-2);border-radius:14px;padding:8px 14px;font-size:13.5px;color:var(--text-2);margin:8px 0;cursor:pointer;display:flex;justify-content:space-between}
+.hand{border:1px dashed var(--line-2);border-radius:14px;padding:8px 14px;font-size:13.5px;margin:8px 0}
+input.t{position:absolute;opacity:.0;pointer-events:none}
+.steps{display:none;padding:6px 14px;border-inline-start:2px solid var(--line-2);margin:0 0 8px}
+#tg:checked~.steps{display:block}
+.nobad{display:none}
+</style>
+<!--
+THESIS: Two jobs for one screen: the requests panel shows only what is recent, with date and outcome, and gives one-tap tools to sort the rest; the thread stops printing every small step as its own line.
+OWN-WORLD: TermControl as it is, near-black, Rubik, 14-18px cards, amber only for waiting for you.
+STORY: you open the panel and see today's few real things; the old pile is one folded line that a review agent can sort for you.
+FIRST VIEWPORT: panel on the right with two buttons (Clear all, Let an agent sort), recent requests with dates and what the bot did.
+SIGNATURE: the review agent keeps the relevant ones, clears the rest, and says exactly how many of each, with Undo.
+-->
+</head><body>
+<h1>Two proposals: the requests panel, and the step rows in the thread</h1>
+<p class="lead">Click the three buttons under "Proposed" to see each state. Nothing here is built yet.</p>
+
+<h2>1. Requests panel (right side of a bot chat)</h2>
+<p class="lead">Today it lists all 96 old requests with only your first words. Proposed: recent only, each with date and what the bot did; the old pile is folded, with "Clear all" and "Let an agent sort the old ones".</p>
+<div class="grid">
+  <div><p class="cap">TODAY</p>
+    <div class="stage today"><div class="panel">
+      <h3>בקשות · 96</h3><p class="upd">עודכן ב־12:32</p>
+      <div class="lane"><p><span>בעבודה</span><span>96</span></p>
+        <div class="req"><span class="d"></span><div><p>נדרש בירור של הבקשה</p><span class="when">נדרש המשך טיפול</span></div></div>
+        <div class="req"><span class="d"></span><div><p>נדרש בירור של הבקשה</p><span class="when">נדרש המשך טיפול</span></div></div>
+        <div class="req"><span class="d"></span><div><p>נדרש בירור של הבקשה</p><span class="when">נדרש המשך טיפול</span></div></div>
+      </div><div class="fade"></div>
+    </div></div>
+  </div>
+  <div><p class="cap">PROPOSED</p>
+    <input class="s" type="radio" name="st" id="st-0" checked><input class="s" type="radio" name="st" id="st-review"><input class="s" type="radio" name="st" id="st-clear">
+    <div class="states"><label class="btn" for="st-0">Opening view</label><label class="btn" for="st-review">After "Let an agent sort"</label><label class="btn" for="st-clear">After "Clear all"</label></div>
+    <div class="stage"><div class="panel">
+      <h3>בקשות · 96</h3><p class="upd">עודכן ב־12:32</p>
+      <div class="bar"><label class="btn pri" for="st-review">לתת לסוכן למיין את הישנות</label><label class="btn" for="st-clear">ניקוי הכול</label></div>
+      <div class="note after-review"><b>הסוכן עבר על 92 בקשות ישנות.</b> 6 היו רלוונטיות ונטענו לעבודה, 86 נוקו. <span class="undo">ביטול</span></div>
+      <div class="note warn after-clear"><b>כל 96 הבקשות נוקו.</b> אפשר להחזיר. <span class="undo">ביטול</span></div>
+      <div class="lane need"><p><span>נדרש ממך</span><span>1</span></p>
+        <div class="req wait"><span class="d"></span><div><p>להפעיל את טיוטות ה־Gmail של הדסק</p><span class="when">היום 12:20 · ממתין לאישור שלך</span></div></div></div>
+      <div class="lane recent"><p><span>מהיומיים האחרונים</span><span>3</span></p>
+        <div class="req work"><span class="d"></span><div><p>להכין 7 טיוטות מייל למשרות חדשות</p><span class="when">היום 12:05</span><div class="out">הועבר לסוכן "Desk Gmail drafts", עובד כעת</div></div></div>
+        <div class="req ok"><span class="d"></span><div><p>לבדוק למה אין הצעות חדשות מ־LinkedIn</p><span class="when">אתמול 21:40</span><div class="out">נמצא: הסריקה נעצרה. תוקן, רץ שוב</div></div></div>
+        <div class="req ok"><span class="d"></span><div><p>להוסיף עמודת פרסום חוזר לרשימה</p><span class="when">אתמול 18:10</span><div class="out">הושלם</div></div></div>
+      </div>
+      <div class="fold old"><span>ישנות, ללא תוצאה</span><span>92 ›</span></div>
+    </div></div>
+  </div>
+</div>
+
+<h2>2. Step rows in the chat</h2>
+<p class="lead">Today every small step is its own line ("Checking something" ×5). Proposed: the steps fold into one line, "Worked · 9 steps", that opens. What the bot actually says and the handoff stay as they are, and the turn always ends with a real update.</p>
+<div class="grid">
+  <div><p class="cap">TODAY</p><div class="stage"><div class="thread">
+    <div class="step">↳ Checking something</div><div class="step">↳ Reading a terminal agent</div><div class="step">↳ Checking something</div><div class="step">↳ Checking who is working</div><div class="step">↳ Starting a terminal agent</div><div class="step">↳ Checking something</div>
+    <div class="say">The terminal list you supplied is out of date. I'm opening a dedicated Desk terminal.</div>
+    <div class="step">↳ Starting a terminal agent</div>
+    <div class="hand">↪ <b>Handed to a new terminal agent:</b> Desk Gmail drafts</div>
+    <div class="step">↳ Setting a reminder</div><div class="step">↳ Checking something</div><div class="step">↳ Handing work to a terminal agent</div>
+    <div class="say" style="color:var(--bad)">This turn ended without a written reply.</div>
+  </div></div></div>
+  <div><p class="cap">PROPOSED (click the grey line)</p><div class="stage"><div class="thread">
+    <input class="t" type="checkbox" id="tg">
+    <label class="worked" for="tg"><span>עבד · 9 צעדים</span><span>›</span></label>
+    <div class="steps"><div class="step">Checking something ×4</div><div class="step">Reading a terminal agent</div><div class="step">Checking who is working</div><div class="step">Starting a terminal agent ×2</div><div class="step">Setting a reminder</div></div>
+    <div class="say">The terminal list you supplied is out of date. I'm opening a dedicated Desk terminal.</div>
+    <div class="hand">↪ <b>Handed to Desk Gmail drafts:</b> 7 requests in your exact words</div>
+    <div class="say"><b style="font-weight:500">I handed all seven to Desk Gmail drafts.</b> It is working now. I will tell you here as soon as the drafts are ready and give you the link.</div>
+  </div></div></div>
+</div>
+</body></html>
