@@ -121,6 +121,14 @@ export function codexLifecycleWorks(bot, paneId) {
   return Object.entries(bot?.helperEnrollments || {}).some(([key, e]) => key.includes(paneId) && e && !e.unresolved && !e.initializing);
 }
 
+// The agent's own plain sentence that it cannot go on (R-21927): "Blocked on a config file outside my writable roots".
+const BLOCKED_SAYS = /\b(blocked (on|by)|i am blocked|i'm blocked|cannot (continue|proceed|write|edit)|can't (continue|proceed|write|edit)|outside (the |my )?writable|needs? (your|his|noam's) (approval|permission))\b/i;
+export function blockedLine(...lines) {
+  for (const l of lines) { const t = String(l || '').replace(/\s+/g, ' ').trim(); if (t && BLOCKED_SAYS.test(t)) return t.slice(0, 200); }
+  return null;
+}
+const agentSays = (pane) => String(pane?.statedTask || (pane?.sessionAuthority && pane?.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? pane.sessionViewV2.now.label : '') || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+
 export const REMIND_AFTER_MS = 5 * 60_000;
 export const REMIND_EVERY_MS = 15 * 60_000;
 export const MAX_REMINDERS = 3;
@@ -231,6 +239,12 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // Codex tells its bot about a finish through its status hook; where that hook cannot run, its terminal state is the only signal there is.
       const viaScreen = pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId);
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
+      // The system itself tells Noam, without any model turn (R-21941): one plain row when the agent ends its turn.
+      if (before.state === 'working' && state === 'idle' && !h.followed) {
+        const says = agentSays(pane);
+        const block = blockedLine(says);
+        bots.append(b.id, { role: 'event', system: block ? 'blocked' : 'finished', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${block ? 'blocked' : 'finished'}${says ? ` · ${says}` : ''}` });
+      }
       if (viaScreen && before.state === 'working' && state === 'idle') {
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {
@@ -240,7 +254,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           const files = closeCheck(pane, h);
           blocked = files.length > 0;
           finishedAt = now;
-          bots.wake(b.id, `The terminal agent you started for "${label}" has finished. Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work (\"${bots.askedWords?.(b.id, h.at) || ''}\"), and tell Noam in plain words, including anything he asked for that is not done. ` + (blocked
+          bots.wake(b.id, `The terminal agent you started for "${label}" has finished. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work (\"${bots.askedWords?.(b.id, h.at) || ''}\"), and tell Noam in plain words, including anything he asked for that is not done. ` + (blocked
             ? `It cannot be closed yet: it has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit, or leave it; you will be told once, when it can be closed. Do not try to close it before that.`
             : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished');
         }
@@ -334,6 +348,14 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           bots.append(b.id, { role: 'event', text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${step || 'still working'} · running ${ran} min` });
         }
       } else if (state !== 'working') tickAt = 0;
+      // The agent says it is blocked (R-21927): the bot gets the exact text and looks for a way around first; Noam sees one row.
+      let { blockedSaid = null } = before;
+      const saysBlocked = state === 'working' && !asking ? blockedLine(agentSays(pane)) : null;
+      if (saysBlocked && saysBlocked !== blockedSaid) {
+        bots.append(b.id, { role: 'event', system: 'blocked', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · blocked · ${saysBlocked}` });
+        bots.wake(b.id, `Your terminal agent for "${label}" says it is blocked: "${saysBlocked}". Noam already sees this line. First look for a way around inside what you are allowed to do (termfleet-team read ${h.paneId}); only if there is none, ask Noam with one card. Never answer an approval for him.`, 'helper-blocked');
+      }
+      blockedSaid = saysBlocked || (state === 'working' ? null : blockedSaid);
       // Running far longer than such work usually takes (twice the usual, at least 30 minutes): the bot reads it once and decides; Noam is not asked (R-21839).
       let { overlong = false } = before;
       if (state === 'working' && !asking && !overlong && Number(h.at) > 0) {
@@ -358,7 +380,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         stuck = stuckKey;
       } else if (state === 'working') stuck = null;
       if (state === 'closed' && away >= 2) seen.delete(key);
-      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt });
+      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid });
     }
     for (const w of bots.watches(b.id)) {
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on
