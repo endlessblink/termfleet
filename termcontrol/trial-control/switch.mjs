@@ -31,7 +31,7 @@ async function switchLock(directory) {
  * Every adapter operation is scoped to its one bot id (default: the coach) and may not close terminals.
  */
 export class TrialSwitch {
-  constructor({ directory, adapter, botId = TRIAL_BOT_ID }) { this.botId = botId; this.directory = resolve(directory); this.adapter = adapter; this.progress = null; }
+  constructor({ directory, adapter, botId = TRIAL_BOT_ID, mayStart = () => true }) { this.botId = botId; this.mayStart = mayStart; this.directory = resolve(directory); this.adapter = adapter; this.progress = null; }
 
   read() {
     let state;
@@ -96,6 +96,8 @@ export class TrialSwitch {
       return { ...this.status(state), enabled: state.mode === 'on' && await this.allowMessages() };
     }
     if (!['on', 'off'].includes(action)) throw Error('Choose on, off or status');
+    // Noam 1 Nov: nothing moves to the new screen until he approved how it looks. One check, every path (button, command line, automatic move); off is never gated.
+    if (action === 'on' && !(await this.mayStart())) throw Error('The new chat screen is not approved yet, so nothing was changed. Your chat stays as it is.');
     const unlock = await switchLock(this.directory);
     let state, transferring = false;
     try {

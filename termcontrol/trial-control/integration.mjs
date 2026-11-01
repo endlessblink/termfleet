@@ -13,7 +13,7 @@ import { TRIAL_BOT_ID } from './switch.mjs';
 function json(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(value));
 }
-export function createTrialIntegration({ botId = TRIAL_BOT_ID, botName, title, directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory, botId), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
+export function createTrialIntegration({ mayStart, botId = TRIAL_BOT_ID, botName, title, directory, bots, routines, helperClosed, runtime = new TrialRuntime(directory, botId), assetsDirectory, ownerWordsFile = join(dirname(bots.dir), 'owner-words.jsonl') }) {
   let control;
   const history = historyBoundary({ botId, directory, botDirectory: bots.folder(botId), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile });
   const fresh = existsSync(join(directory, 'runtime.json')) && !!JSON.parse(readFileSync(join(directory, 'runtime.json'), 'utf8')).historySnapshot;
@@ -24,7 +24,7 @@ export function createTrialIntegration({ botId = TRIAL_BOT_ID, botName, title, d
     runtime.directory = selected;
     return runtime;
   };
-  control = new TrialSwitch({ botId, directory, adapter: { ...old,
+  control = new TrialSwitch({ botId, ...(mayStart ? { mayStart } : {}), directory, adapter: { ...old,
     ...(fresh ? { prepareTransfer: progress => prepareFreshTrial({ botId, ...(botName ? { botName: botName.replace(/_dev$/, '') } : {}), directory, botDirectory: bots.folder(botId), ledgerFile: join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile, progress }) } : {}),
     verifyNew: () => ['preparing', 'archived'].includes(control.read().mode) ? selectedRuntime().start() : selectedRuntime().verify(),
     stopNew: () => selectedRuntime().stop(), reconcileNew: () => selectedRuntime().close(),

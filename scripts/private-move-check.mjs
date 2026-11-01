@@ -46,6 +46,8 @@ try {
     let list = []; try { list = JSON.parse(fs.readFileSync(path.join(config, 'bots', BOT, 'helpers.json'), 'utf8')); } catch { /* this bot has no helpers */ }
     for (const h of list.filter((x) => !x.followed && !x.ended)) recordHelperClosure(path.join(config, 'bots', BOT), h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
   }
+  // The private bridge's own config gets the approval record the real one waits for (Noam's rule: nothing moves unapproved); the switch is first checked WITHOUT it.
+  const approvalFile = path.join(config, 'new-base-approved.json');
   // a fake provider that speaks the runner protocol (tc-run/1) and never reaches a real plan
   fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env node
 (async()=>{let input='';for await(const part of process.stdin)input+=part;const p=JSON.parse(input);
@@ -74,6 +76,9 @@ event('received');event('result',{decision:{reply:'Fake answer from the private 
   let ready = await call('GET', API + '/switch');
   for (let i = 0; i < 18 && !ready.json.canStart && !ready.json.enabled; i++) { await new Promise((r) => setTimeout(r, 5000)); ready = await call('GET', API + '/switch'); }
   log(`     readiness: ${JSON.stringify({ mode: ready.json.mode, canStart: ready.json.canStart, reasons: (ready.json.reasons || []).map((r) => r.slice(0, 90)) })}`);
+  const refused = await call('POST', API + '/switch', { action: 'on' });
+  step('without Noam\'s approval the switch refuses and nothing changes', refused.status === 409 && /not approved/i.test(refused.json.error || ''), refused);
+  fs.writeFileSync(approvalFile, JSON.stringify({ approvedAt: new Date().toISOString(), screen: 'private-check', bots: '*' }));
   const on = await call('POST', API + '/switch', { action: 'on' });
   step('switch on works on the copy', on.status === 200 && on.json.enabled === true, on);
   const list = (await call('GET', '/api/bots')).json.bots;

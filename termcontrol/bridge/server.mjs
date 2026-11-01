@@ -767,7 +767,9 @@ automaticInterval(async () => {
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
 // Default-off: no private process or provider starts merely by mounting routes.
 const trialDirectory = process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach');
+const approvalFile = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json');
 const trialIntegration = createTrialIntegration({
+  mayStart: () => moveApproved(approvalFile, TRIAL_BOT_ID),
   directory: trialDirectory,
   bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
 });
@@ -779,7 +781,7 @@ for (const extraId of configuredBotIds(process.env.TC_NEW_BASE_BOTS).filter((id)
     const bot = bots.read(extraId) || (() => { try { return JSON.parse(fs.readFileSync(path.join(bots.dir, 'archived', extraId, 'bot.json'), 'utf8')); } catch { return null; } })();
     if (!bot?.name) { console.error('[trial] configured bot', extraId, 'was not found; skipped'); continue; }
     const directory = seedBotRecordDirectory({ root: path.dirname(trialDirectory), botId: extraId, bot });
-    const integration = createTrialIntegration({ botId: extraId, botName: bot.name, title: bot.name.replace(/_dev$/, ''), directory, bots, routines, helperClosed: (helper) => hasVerifiedHelperClosure(bots.folder(extraId), helper) });
+    const integration = createTrialIntegration({ mayStart: () => moveApproved(approvalFile, extraId), botId: extraId, botName: bot.name, title: bot.name.replace(/_dev$/, ''), directory, bots, routines, helperClosed: (helper) => hasVerifiedHelperClosure(bots.folder(extraId), helper) });
     await integration.resume().catch(() => console.error('[trial] retained ownership of', bot.name, 'requires verification; ingress remains closed'));
     trialIntegrations.set(extraId, integration);
   } catch (error) { console.error('[trial] could not set up', extraId, error.message); }
