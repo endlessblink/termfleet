@@ -1,4 +1,5 @@
 import { isInternalCheckError } from './internal-check-state.mjs';
+import { taskCardHtml } from './task-card.mjs';
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value);
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const reference = value => typeof value === 'string' && value.length > 0 && value.length <= 128;
@@ -56,6 +57,7 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
   const questionId = codes.includes('pending-question') ? ids.find(id => questionIds.has(id)) : null;
   const action = questionId ? `<button type="button" data-internal-question-jump="${esc(questionId)}">${esc(ui('Open existing question', 'פתיחת השאלה הקיימת'))}</button>`
     : codes.includes('pending-question') ? `<p>${esc(ui('The existing question is not present in the displayed chat. It has not been answered or removed.', 'השאלה הקיימת אינה מופיעה בשיחה המוצגת. היא לא נענתה ולא הוסרה.'))}</p>` : '';
+  if (helperResult) return taskCardHtml(message, { ui, when });
   if (report) {
     const attribution = report === 'automatic-observation'
       ? ui('TermFleet repair', 'תיאום TermFleet')

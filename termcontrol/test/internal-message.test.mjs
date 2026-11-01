@@ -7,7 +7,7 @@ const from={kind:'agent',id:'termfleet-repair',name:'TermFleet repair'};
 test('durable helper result event retains technical details without exposing its task prompt as a chat notice',()=>{
  const message={id:'health-result',role:'event',helperEventId:'371106ef22597d85427795562a5aaaedd4e0877f32f92bf000f7cc3bb9fdb8d7',text:'The Codex terminal agent for "LONG PRIVATE TASK" ended turn exact-turn. Result preview: <unsafe>'};
  const before=JSON.stringify(message),html=render(message);
- assert.ok(html);assert.match(html,/Helper result received/);
+ assert.ok(html);assert.match(html,/Agent task finished/);
  assert.ok(html.indexOf('LONG PRIVATE TASK')>html.indexOf('</summary>'));
  assert.doesNotMatch(html,/<details[^>]*\sopen|<unsafe>/);assert.equal(JSON.stringify(message),before);
  for(const other of [{...message,helperEventId:'not-an-event'},{...message,role:'operator'},{...message,question:{text:'Approve?'}}])assert.equal(render(other),null);

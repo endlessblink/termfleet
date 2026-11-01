@@ -1478,6 +1478,8 @@ import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAtte
 import { botAttention, botDiagnostics } from '/app/bot-attention.mjs';
 import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs';
+import { taskCardCss } from '/app/task-card.mjs';
+{const st=document.createElement('style');st.textContent=taskCardCss;document.head.append(st);}
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
 const routinesLine = document.getElementById('routines-line');

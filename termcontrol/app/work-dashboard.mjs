@@ -188,7 +188,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(!content)return '';
         return ['context','history'].includes(bucket)?`<details data-work-section="${bucket}"><summary>${labels[bucket]} · ${entries.reduce((sum,[,items])=>sum+items.length,0)}</summary>${content}</details>`:content;
       }).join('');
-      if(newPanel()){host.querySelector('#work-tasks-title').textContent=`בקשות · לפי נושא · ${rows.filter(r=>['owner','open','machine'].includes(r.bucket)).length}`;paint('tasks',requestsHtml(rows,tone));}
+      if(newPanel()){host.querySelector('#work-tasks-title').textContent=`בקשות · ${rows.filter(r=>['owner','open','machine'].includes(r.bucket)).length}`;paint('tasks',requestsHtml(rows,tone));}
       else paint('tasks',sections || '<p class="work-empty">אין עבודה או מידע להצגה כרגע.</p>');
     }else {host.querySelector('#work-tasks-title').textContent='משימות פתוחות';paint('tasks','<p class="work-empty">לא ניתן לטעון את המשימות. ננסה שוב אוטומטית.</p>');}
     if(terminals.status==='fulfilled'){

@@ -14,19 +14,15 @@ export function requestLine(row, tone) {
   }</div></li>`;
 }
 
-/** Requests grouped by topic. Open work and owner steps show directly; finished and context items fold into one line each. */
+/** Three lanes as in the chosen design (D105, 1c): NEEDS YOU, IN PROGRESS, DONE TODAY. Within a lane the most recent order of the data is kept. */
 export function requestsHtml(rows, tone) {
-  const shown = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
-  const folded = rows.filter((r) => r.bucket === 'context' || r.bucket === 'history');
-  const groups = new Map();
-  for (const row of shown) { if (!groups.has(row.category)) groups.set(row.category, []); groups.get(row.category).push(row); }
-  const topics = [...groups].map(([name, items]) => {
-    const ordered = [...items].sort((a, b) => urgency(tone, a) - urgency(tone, b));
-    const more = ordered.slice(SHOW_PER_TOPIC);
-    return `<div class="wp-topic"><p class="wp-topic-name"><span dir="auto">${esc(name)}</span><span>${items.length}</span></p><ul>${ordered.slice(0, SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul>${more.length ? `<details class="wp-more"><summary>עוד ${more.length}</summary><ul>${more.map((r) => requestLine(r, tone)).join('')}</ul></details>` : ''}</div>`;
-  }).join('');
-  const done = folded.length ? `<details class="wp-done"><summary>הושלם ומידע · ${folded.length}</summary><ul>${folded.map((r) => requestLine(r, tone)).join('')}</ul></details>` : '';
-  return topics || done ? topics + done : '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
+  const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
+  const closed = rows.filter((r) => r.bucket === 'context' || r.bucket === 'history');
+  const need = live.filter((r) => tone(r.status) === 'waiting' || r.bucket === 'owner');
+  const going = live.filter((r) => !need.includes(r));
+  const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p><ul>${items.slice(0, SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul>${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>עוד ${items.length - SHOW_PER_TOPIC}</summary><ul>${items.slice(SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul></details>` : ''}</div>` : '';
+  const html = lane('need', 'נדרש ממך', need) + lane('going', 'בעבודה', going) + lane('done', 'הושלם', closed);
+  return html || '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
 }
 
 /** Agents (terminals) working for this bot: name, what it last did, and a way to open it. */
@@ -39,6 +35,10 @@ export function agentsHtml(rows, tone) {
 }
 
 export const panelCss = `
+#work-dashboard .wp-lane{margin:0 0 18px}
+#work-dashboard .wp-lane-title{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);margin:0 4px 6px}
+#work-dashboard .wp-lane.need .wp-lane-title{color:#f0c490}
+#work-dashboard .wp-lane ul{list-style:none;margin:0;padding:0}
 #work-dashboard .wp-topic{margin:0 0 16px}
 #work-dashboard .wp-topic-name{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin:0 4px 6px}
 #work-dashboard .wp-topic ul,#work-dashboard .wp-done ul{list-style:none;margin:0;padding:0}
