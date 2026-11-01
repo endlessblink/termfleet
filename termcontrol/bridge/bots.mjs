@@ -15,6 +15,7 @@ import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
+import { languageHint, languageOf, replyLanguageProblem } from './reply-language.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -1442,7 +1443,7 @@ export class Bots {
     bot.handover = handoverText(bot, this.messages(id), { asks });
     bot.sessions = { ...bot.sessions, claude: { id: crypto.randomUUID(), started: false }, codex: null };
     this.write(bot);
-    this.append(id, { role: 'system', text: `Fresh start: ${bot.name}'s working memory was ${percent}% full, so it began a new conversation. It kept your open requests, the latest messages and its memory card, and can search everything older.` });
+    this.append(id, { role: 'system', text: languageOf(this.messages(id).findLast((m) => m.role === 'operator')?.text || '') === 'he' ? 'התחלתי שיחה חדשה כדי להישאר מהיר. הבקשות הפתוחות וההודעות האחרונות שלך נשמרו.' : 'Started a fresh conversation to stay fast. Your open requests and latest messages were kept.' });
   }
 
   /**
@@ -3410,6 +3411,20 @@ export class Bots {
         const fresh = this.read(id);
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       }
+      // A reply must be in the language Noam wrote: otherwise it is held and rewritten once (R-21602).
+      if (bot && asked && !result.error && !result.stopped && !asked.question && !listed?.checklist && String(asked.text || '').trim() && !eventIds.length) {
+        const problem = replyLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text);
+        const fresh = this.read(id);
+        if (problem && fresh && !fresh.heldLanguage) {
+          fresh.heldLanguage = true;
+          this.write(fresh);
+          const queue = this.queues.get(id) || [];
+          queue.unshift('[Language] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew, in short plain sentences. Do not repeat the work.');
+          this.queues.set(id, queue);
+          asked.text = '';
+          held = true;
+        } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
+      }
       // The same reply twice in a row (no message from him in between) is kept but not shown.
       let duplicate = false;
       if (bot && asked && !asked.question && !listed?.checklist && asked.text && !findMedia(asked.text).media.length) {
@@ -4013,6 +4028,7 @@ export class Bots {
     if (!bot) return { error: 'That bot no longer exists.' };
     const questionContext = questionStateContext(this.messages(id));
     if (questionContext.text) text += `\n\n${questionContext.text}`;
+    { const hint = languageHint(this.messages(id).findLast((m) => m.role === 'operator')?.text || ''); if (hint) text += `\n\n${hint}`; }
     const questionTurn = this.running.get(id);
     if (questionTurn) questionTurn.questionContextRevision = questionContext.revision;
     // Noam 2026-10-26: the header showed 8 open tasks the bot never worked on and could not name.

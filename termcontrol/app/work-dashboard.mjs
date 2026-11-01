@@ -134,7 +134,7 @@ export function projectWork(items,{targetChecks=new Map(),now=Date.now()}={}) {
       status:bucket==='owner'?'מוכן להתנסות':bucket==='open'?'נדרש המשך טיפול':bucket==='machine'?'בדיקה של המערכת':bucket==='context'?'מידע והסבר':'תוצאה שנרשמה',
       reasons:family==='delivery'?reasons:[`${family}:source-authority`],
       ...(bucket==='owner'?{ownerAction:{action:[...new Set(tests.map(t=>t.action))].join(' · '),expected:[...new Set(tests.map(t=>t.expected))].join(' · '),link:tests[0].link}}:{}),
-      details:group.map(it=>({id:it.id,at:it.at,text:String(it.words || ''),status:it.status,source:it.source,msgId:it.msgId,part:it.part,of:it.of,locked:it.locked,confirmedBy:it.confirmedBy,note:it.note,evidence:it.evidence,testing:it.testing}))};
+      details:group.map(it=>({id:it.id,at:it.at,assigned:Array.isArray(it.assigned)&&it.assigned.length>0,text:String(it.words || ''),status:it.status,source:it.source,msgId:it.msgId,part:it.part,of:it.of,locked:it.locked,confirmedBy:it.confirmedBy,note:it.note,evidence:it.evidence,testing:it.testing}))};
   });
 }
 export function activeTerminals(panes) {

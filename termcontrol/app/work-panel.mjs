@@ -17,15 +17,21 @@ export function whenText(at, now = Date.now()) {
   const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
   return diff === 0 ? `היום ${clock}` : diff === 1 ? `אתמול ${clock}` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
 }
-const outcomeOf = (row) => String((row.details || []).map((d) => d.note).find((n) => n && String(n).trim()) || '').trim();
+const GENERIC_TITLE = 'נדרש בירור של הבקשה';
+/** His own words when the panel has no readable title for the request. */
+const titleOf = (row) => row.title === GENERIC_TITLE && row.details?.[0]?.text ? String(row.details[0].text).replace(/\s+/g, ' ').trim().slice(0, 110) : row.title;
+/** True when an agent already has the request: nobody needs to ask the bot to handle it. */
+const withAgent = (row) => (row.details || []).some((d) => d.assigned === true);
+/** Machine notes in English ("handed to terminal", "Noam cleared it") are not shown; the state line says it in plain words. */
+const outcomeOf = (row) => String((row.details || []).map((d) => d.note).find((n) => n && /[\u0590-\u05FF]/.test(String(n))) || '').trim();
 const idsOf = (rows) => rows.flatMap((r) => (r.details || []).map((d) => d.id)).filter(Boolean);
 
 /** One request line: a state dot, the words, and one short state line (what it needs from Noam or what is happening). */
 export function requestLine(row, tone, now = Date.now()) {
   const state = stateOf(tone(row.status));
-  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(row.title)}</p>${row.at ? `<span class="wp-when">${esc(whenText(row.at, now))}</span>` : ''}<span class="wp-state">${esc(row.status)}</span>${outcomeOf(row) ? `<div class="wp-out" dir="auto">${esc(outcomeOf(row))}</div>` : ''}${
+  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(titleOf(row))}</p>${row.at ? `<span class="wp-when">${esc(whenText(row.at, now))}</span>` : ''}<span class="wp-state">${esc(withAgent(row) ? 'אצל סוכן, עובד על זה' : row.status)}</span>${outcomeOf(row) ? `<div class="wp-out" dir="auto">${esc(outcomeOf(row))}</div>` : ''}${
     row.ownerAction ? `<a class="wp-open" href="${esc(row.ownerAction.link)}" target="_blank" rel="noopener noreferrer">פתיחת התוצאה</a>` : ''
-  }<div class="wp-acts"><button type="button" data-wp-ask>בקשו מהבוט לטפל</button><button type="button" data-wp-clear>ניקוי</button></div></div></li>`;
+  }<div class="wp-acts">${withAgent(row) ? '' : '<button type="button" data-wp-ask>בקשו מהבוט לטפל</button>'}<button type="button" data-wp-clear>ניקוי</button></div></div></li>`;
 }
 
 /** Finished requests: one closed line that opens to plain lines (title and date). No buttons, no machine notes. */
