@@ -13,6 +13,14 @@ Created when Noam asks for something to be done (not for "well?" or "eta?" messa
 5. **Report** — built from the checks, one line each: met / not met / open, with the evidence (numbers, names, a link). A reply can no longer say "it is in progress" without saying which check it is waiting for.
 6. **Closing** — the order closes when all checks are met. Nothing else closes a request.
 
+## The hand-off to a terminal agent has three parts
+
+1. **His words**, verbatim, first. Never retold.
+2. **Context from the bot: facts only.** What is already known or done (earlier results, file locations, what was installed), the folder to work in, what the agent is allowed to use. This is where the bot helps the agent.
+3. **The "done when" checks** he confirmed.
+
+The bot may add facts. It may not add limits, a narrower scope, a smaller first pass or an assumption about what he wants. If it thinks a limit is wise, it asks him with one tap first. His words alone are not enough for the agent, and the bot's retelling alone is how limits slip in; the split keeps the help and removes the drift.
+
 ## Where he sees it
 
 - **The bot list (left sidebar)**: under each bot, one line from its current order: what is being done now and the time remaining ("installing the faster search, about 4 min left"), instead of the last message text.
