@@ -6,22 +6,43 @@ const SHOW_PER_TOPIC = 5;
 const urgency = (tone, row) => ({ waiting: 0, working: 1, ready: 2 })[tone(row.status)] ?? 3;
 const stateOf = (tone) => ({ waiting: 'wait', working: 'work', ready: 'ok' })[tone] || 'idle';
 
+const DAY = 864e5;
+const RECENT_MS = 2 * DAY;
+const two = (n) => String(n).padStart(2, '0');
+/** "היום 12:05" / "אתמול 21:40" / "28/10" — the date of a request in plain words. */
+export function whenText(at, now = Date.now()) {
+  const d = new Date(at), n = new Date(now);
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(n) - day(d)) / DAY);
+  const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return diff === 0 ? `היום ${clock}` : diff === 1 ? `אתמול ${clock}` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+}
+const outcomeOf = (row) => String((row.details || []).map((d) => d.note).find((n) => n && String(n).trim()) || '').trim();
+const idsOf = (rows) => rows.flatMap((r) => (r.details || []).map((d) => d.id)).filter(Boolean);
+
 /** One request line: a state dot, the words, and one short state line (what it needs from Noam or what is happening). */
-export function requestLine(row, tone) {
+export function requestLine(row, tone, now = Date.now()) {
   const state = stateOf(tone(row.status));
-  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(row.title)}</p><span class="wp-state">${esc(row.status)}</span>${
+  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(row.title)}</p>${row.at ? `<span class="wp-when">${esc(whenText(row.at, now))}</span>` : ''}<span class="wp-state">${esc(row.status)}</span>${outcomeOf(row) ? `<div class="wp-out" dir="auto">${esc(outcomeOf(row))}</div>` : ''}${
     row.ownerAction ? `<a class="wp-open" href="${esc(row.ownerAction.link)}" target="_blank" rel="noopener noreferrer">פתיחת התוצאה</a>` : ''
   }<div class="wp-acts"><button type="button" data-wp-ask>בקשו מהבוט לטפל</button><button type="button" data-wp-clear>ניקוי</button></div></div></li>`;
 }
 
-/** Three lanes as in the chosen design (D105, 1c): NEEDS YOU, IN PROGRESS, DONE TODAY. Within a lane the most recent order of the data is kept. */
-export function requestsHtml(rows, tone) {
+/** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */
+export function requestsHtml(rows, tone, { now = Date.now() } = {}) {
   const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
   const closed = rows.filter((r) => r.bucket === 'context' || r.bucket === 'history');
   const need = live.filter((r) => tone(r.status) === 'waiting' || r.bucket === 'owner');
   const going = live.filter((r) => !need.includes(r));
-  const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p><ul>${items.slice(0, SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul>${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>עוד ${items.length - SHOW_PER_TOPIC}</summary><ul>${items.slice(SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul></details>` : ''}</div>` : '';
-  const html = lane('need', 'נדרש ממך', need) + lane('going', 'בעבודה', going) + lane('done', 'הושלם', closed);
+  const isOld = (r) => r.at && now - r.at > RECENT_MS;
+  const recent = going.filter((r) => !isOld(r));
+  const old = going.filter(isOld);
+  const ul = (items) => `<ul>${items.map((r) => requestLine(r, tone, now)).join('')}</ul>`;
+  const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p>${ul(items.slice(0, SHOW_PER_TOPIC))}${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>עוד ${items.length - SHOW_PER_TOPIC}</summary>${ul(items.slice(SHOW_PER_TOPIC))}</details>` : ''}</div>` : '';
+  const everything = [...need, ...going];
+  const bar = everything.length ? `<div class="wp-bar">${old.length ? `<button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(old).join(','))}">לתת לסוכן למיין את הישנות</button>` : ''}<button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
+  const oldFold = old.length ? `<details class="wp-old"><summary><span>ישנות, ללא תוצאה</span><span>${old.length} ›</span></summary>${ul(old)}</details>` : '';
+  const html = bar + lane('need', 'נדרש ממך', need) + lane('going', 'מהיומיים האחרונים', recent) + oldFold + lane('done', 'הושלם', closed);
   return html || '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
 }
 
@@ -55,6 +76,15 @@ export const panelCss = `
 #work-dashboard .wp-req p{overflow-wrap:anywhere}
 #work-dashboard .wp-acts button{min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;white-space:normal}
 #work-dashboard .wp-acts button:hover{color:var(--text);background:var(--surface-2)}
+#work-dashboard .wp-bar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+#work-dashboard .wp-bar button{min-height:30px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+#work-dashboard .wp-bar .wp-primary{background:var(--surface-2);color:var(--text)}
+#work-dashboard .wp-when{display:block;font-size:12px;color:var(--dim)}
+#work-dashboard .wp-out{font-size:12.5px;color:var(--muted);margin-top:2px}
+#work-dashboard .wp-old{border:1px dashed var(--line);border-radius:14px;margin:0 0 14px;padding:0 12px}
+#work-dashboard .wp-old>summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;padding:10px 0;font-size:13.5px;color:var(--muted)}
+#work-dashboard .wp-old>summary::-webkit-details-marker{display:none}
+#work-dashboard .wp-old ul{list-style:none;margin:0;padding:0 0 8px}
 #work-dashboard .wp-open{font-size:12.5px}
 #work-dashboard .wp-more ul{list-style:none;margin:0;padding:0}
 #work-dashboard .wp-more summary,#work-dashboard .wp-done summary{font-size:13px;color:var(--dim);padding:8px 4px;cursor:pointer}

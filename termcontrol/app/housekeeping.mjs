@@ -30,6 +30,28 @@ export function housekeepingHtml(m, { ui }) {
   return `<details class="housekeeping" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(title)} ›</summary><ul>${notes.map((x) => `<li dir="auto">${esc(x.text)}${x.n > 1 ? ` <span class="hk-n">(${x.n}×)</span>` : ''}</li>`).join('')}</ul></details>`;
 }
 
+/** Runs of two or more small step rows (under five words, like "Checking something") fold into one row that opens; a sentence it said stays visible (R-21475). */
+const isStep = (m) => m && m.role === 'activity' && typeof m.text === 'string' && m.text.trim() && m.text.replace(/^[↳\s]+/, '').trim().split(/\s+/).length < 5;
+export function foldSteps(messages) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length >= 2) out.push({ id: `steps-${run[0].id || run[0].at}`, role: 'steps', at: run[run.length - 1].at, items: run });
+    else out.push(...run);
+    run = [];
+  };
+  for (const m of messages || []) { if (isStep(m)) run.push(m); else { flush(); out.push(m); } }
+  flush();
+  return out;
+}
+
+export function stepsHtml(m, { ui }) {
+  const seen = new Map();
+  for (const x of m.items) { const key = x.text.replace(/^[↳\s]+/, '').trim(); seen.set(key, (seen.get(key) || 0) + 1); }
+  const lines = [...seen].map(([text, n]) => `<li dir="auto">${esc(text)}${n > 1 ? ` <span class="hk-n">×${n}</span>` : ''}</li>`).join('');
+  return `<details class="housekeeping steps-fold" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(`${ui('Worked', 'עבד')} · ${m.items.length} ${ui('steps', 'צעדים')}`)} ›</summary><ul>${lines}</ul></details>`;
+}
+
 export const housekeepingCss = `
 .housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}

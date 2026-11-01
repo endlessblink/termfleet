@@ -1,6 +1,6 @@
 // Noam's own "clear" of requests from the right panel (1 Nov: "I need to be able to clear those too or ask the bot to load and process them").
 // A clear is his genuine word recorded as a status change by him; undo puts the request back as new. Pure: ids in, ledger events out.
-export const MAX_IDS = 60;
+export const MAX_IDS = 500;
 const ID = /^R-\d+$/;
 
 export function validIds(ids) {

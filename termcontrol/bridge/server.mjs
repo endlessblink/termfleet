@@ -524,6 +524,13 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
+bots.sortApplied = (botId, kept, all) => {
+  const cleared = all.filter((id) => !kept.includes(id));
+  if (!cleared.length) return;
+  const msgId = `tap-${Date.now().toString(36)}-sort`;
+  recordOwnerWords({ id: msgId, at: Date.now(), botId: 'app', bot: 'TermControl', text: `[Noam tapped "Let an agent sort the old ones": cleared ${cleared.join(', ')}; kept ${kept.join(', ') || 'none'}]` });
+  recordRequirement(clearEvents(cleared, { ownerMsg: msgId }));
+};
 const strictReviewRows = file => {
   if (fs.statSync(file).size > 32 * 1024 * 1024) throw Error('Review source exceeds bounded read.');
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
@@ -1420,6 +1427,20 @@ const handle = async (req, res) => {
       recordOwnerWords({ id: msgId, at: Date.now(), botId: 'app', bot: 'TermControl', text: `[Noam tapped "${undo ? 'Undo clear' : 'Clear'}" on ${ids.join(', ')}]` });
       recordRequirement(clearEvents(ids, { ownerMsg: msgId, undo }));
       return json(res, 200, { ok: true, ids, status: undo ? 'new' : 'dropped' });
+    } catch (error) { return json(res, 500, { error: error.message || 'That did not save.' }); }
+  }
+  // Noam taps "let an agent sort the old ones": the bot reviews them and the ones it does not keep are cleared when it answers (R-21477).
+  if (url.pathname === '/api/ask/sort' && req.method === 'POST') {
+    let body = {};
+    try { body = await readJson(req, 16384); } catch { body = {}; }
+    maintenanceAdmission.assertCurrent(req);
+    const ids = validIds(body.ids), botId = String(body.botId || '');
+    if (!ids || !botId || !bots.read(botId)) return json(res, 400, { error: 'Which requests, and for which bot?' });
+    try {
+      const ledger = loadRequirementLedger({ dir: bots.reqDir() });
+      const rows = ids.map((id) => ledger.items.get(id)).filter(Boolean).map((it) => ({ id: it.id, text: it.words, at: it.at }));
+      const sent = bots.sortRequests(botId, rows);
+      return json(res, sent.ok ? 200 : 400, sent.ok ? { ok: true, ids: rows.map((r) => r.id) } : { error: sent.error || 'That did not send.' });
     } catch (error) { return json(res, 500, { error: error.message || 'That did not save.' }); }
   }
   if (url.pathname === '/api/asks/dismiss' && req.method === 'POST') {

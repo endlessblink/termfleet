@@ -130,11 +130,11 @@ export function projectWork(items,{targetChecks=new Map(),now=Date.now()}={}) {
     const topic=plain(first.topic || first.topics?.[0]);
     const fallback={context:'הסבר שנשמר עם הבקשה',machine:'בדיקה שנמסרה למערכת',history:'תוצאה קודמת שנשמרה'}[family] || 'נדרש בירור של הבקשה';
     const text=topicTitles[topic] || hebrew(taskText(first.words),'') || fallback;
-    return {title:text,category:categories[first.project] || hebrew(first.project,'כללי'),bucket,
+    return {at:Math.max(0,...group.map(it=>it.at||0))||undefined,title:text,category:categories[first.project] || hebrew(first.project,'כללי'),bucket,
       status:bucket==='owner'?'מוכן להתנסות':bucket==='open'?'נדרש המשך טיפול':bucket==='machine'?'בדיקה של המערכת':bucket==='context'?'מידע והסבר':'תוצאה שנרשמה',
       reasons:family==='delivery'?reasons:[`${family}:source-authority`],
       ...(bucket==='owner'?{ownerAction:{action:[...new Set(tests.map(t=>t.action))].join(' · '),expected:[...new Set(tests.map(t=>t.expected))].join(' · '),link:tests[0].link}}:{}),
-      details:group.map(it=>({id:it.id,text:String(it.words || ''),status:it.status,source:it.source,msgId:it.msgId,part:it.part,of:it.of,locked:it.locked,confirmedBy:it.confirmedBy,note:it.note,evidence:it.evidence,testing:it.testing}))};
+      details:group.map(it=>({id:it.id,at:it.at,text:String(it.words || ''),status:it.status,source:it.source,msgId:it.msgId,part:it.part,of:it.of,locked:it.locked,confirmedBy:it.confirmedBy,note:it.note,evidence:it.evidence,testing:it.testing}))};
   });
 }
 export function activeTerminals(panes) {
@@ -175,6 +175,16 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
     try{
       if(clear){const ids=(line.dataset.ids||'').split(',').filter(Boolean);if(!ids.length)return say('אין מזהה לבקשה הזו, אי אפשר לנקות אותה מכאן.');await post('/api/ask/clear',{ids});lastCleared=ids;rendered.clear();await refresh();say(`נוקו ${ids.length} בקשות. לחצו כאן לביטול.`);const f2=host.querySelector('.work-fresh');if(f2)f2.dataset.undo='1';}
       else if(ask){const title=line.querySelector('p')?.textContent||'';await post('/api/bot/send',{id:botId,text:`בבקשה טפלו בבקשה הזו: ${title}`});say('הבקשה נשלחה לבוט.');}
+    }catch{say('הפעולה לא נשמרה. נסו שוב.');}
+  });
+  // Clear all / let an agent sort the old ones (Noam 1 Nov, approved mockup). Both are his own tap; clearing can be undone from the status line.
+  host.addEventListener('click',async e=>{
+    const all=e.target.closest?.('[data-wp-clearall]'),sort=e.target.closest?.('[data-wp-sort]');if(!all&&!sort)return;
+    const ids=((all||sort).dataset.ids||'').split(',').filter(Boolean),fresh=host.querySelector('.work-fresh'),say=t=>{if(fresh)fresh.textContent=t;};
+    const post=(url,body)=>fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>{if(!r.ok)throw Error('failed');return r.json();});
+    try{
+      if(all){await post('/api/ask/clear',{ids});lastCleared=ids;rendered.clear();await refresh();say(`נוקו ${ids.length} בקשות. לחצו כאן לביטול.`);const f2=host.querySelector('.work-fresh');if(f2)f2.dataset.undo='1';}
+      else{await post('/api/ask/sort',{botId,ids});say(`הבוט עובר על ${ids.length} בקשות ישנות. מה שלא רלוונטי ינוקה כשיסיים.`);}
     }catch{say('הפעולה לא נשמרה. נסו שוב.');}
   });
   host.addEventListener('click',async e=>{const fresh=host.querySelector('.work-fresh');if(e.target===fresh&&fresh.dataset.undo&&lastCleared){try{await fetch('/api/ask/clear',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({ids:lastCleared,undo:true})});delete fresh.dataset.undo;lastCleared=null;rendered.clear();await refresh();const f3=host.querySelector('.work-fresh');if(f3)f3.textContent='הניקוי בוטל.';}catch{fresh.textContent='הביטול לא נשמר.';}}});

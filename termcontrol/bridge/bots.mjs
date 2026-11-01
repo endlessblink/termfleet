@@ -3335,6 +3335,17 @@ export class Bots {
       const asked = result.error ? null : parseQuestion(result.text || '');
       const listed = asked ? parseChecklist(asked.text) : null;
       if (listed) asked.text = listed.text;
+      // The review Noam asked for from the panel: ids it keeps stay open, everything else it was shown is cleared (R-21477).
+      const sorting = bot && asked && !result.error ? this.pendingSort?.get(id) : null;
+      if (sorting) {
+        const m = /\[keep:([^\]]*)\]/i.exec(asked.text || '');
+        if (m) {
+          this.pendingSort.delete(id);
+          asked.text = String(asked.text).replace(m[0], ' ').replace(/[ \t]{2,}/g, ' ').trim();
+          const kept = [...new Set((m[1].match(/R-\d+/g) || []).filter((x) => sorting.includes(x)))];
+          try { this.sortApplied?.(id, kept, sorting); } catch (error) { console.error('[sort]', error.message); }
+        }
+      }
       // "Nothing new" about messages it already answered: no second reply.
       const nothingNew = Boolean(asked && !asked.question && !listed?.checklist && new RegExp(`^\\W*${NOTHING_NEW}\\W*$`).test(asked.text || ''));
       if (asked) asked.text = String(asked.text || '').replace(new RegExp(`\\s*\\b${NOTHING_NEW}\\b\\s*`, 'g'), ' ').trim();
@@ -3693,6 +3704,16 @@ export class Bots {
   }
 
   /** At the end of a turn, steer messages it never took are queued as the next turn. */
+  /** Hand the old requests to the bot to review: it replies with [keep: R-..] for the ones still worth doing, and starts them. */
+  sortRequests(id, rows) {
+    const list = (Array.isArray(rows) ? rows : []).filter((r) => /^R-\d+$/.test(String(r?.id))).slice(0, 500);
+    if (!list.length) return { ok: false, error: 'Nothing to review.' };
+    this.pendingSort ??= new Map();
+    this.pendingSort.set(id, list.map((r) => r.id));
+    const lines = list.map((r) => `${r.id} · ${r.at ? new Date(r.at).toISOString().slice(0, 10) : 'no date'} · ${String(r.text || '').replace(/\s+/g, ' ').slice(0, 200)}`).join('\n');
+    return this.send(id, `[Review the old request queue] Noam asked you to go over these old requests. For each, decide if it is still relevant to do now. Start the relevant ones. Reply with one line [keep: R-1, R-2] listing only the ids still relevant, then one plain sentence per kept request saying what you are doing about it. Every id you leave out is cleared from his panel.\n\n${lines}`, { owner: true });
+  }
+
   /** What really happened since Noam's last message, in plain words, for a turn that ended with nothing written (R-21478: "no answer is a fail"). */
   turnFacts(id) {
     const chat = this.messages(id);
