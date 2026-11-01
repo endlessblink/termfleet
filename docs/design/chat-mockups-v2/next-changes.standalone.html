@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Next changes — system lines and the waiting card</title>
+<style>/* Shared tokens: TermControl's existing world, unchanged (near-black floor, Rubik 300/400/500, one muted accent for "waiting for you" only,
+   the rounded 18px bot card and round avatars Noam said he likes). Nothing here is a new brand; only the structure differs per mockup. */
+
+:root{
+  --bg:#121214; --panel:#18181b; --card:#222125; --card-2:#1d1c20; --line:#2c2b31; --line-2:#3a3940;
+  --text:#ececf0; --text-2:#b4b3bc; --text-3:#8a8993;
+  --accent:#e3a05a;          /* waiting for you, and nothing else */
+  --ok:#7fb89a; --work:#8aa4d6; --bad:#d9847f;
+  --r-card:18px; --r-pill:999px; --gap:12px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:400 15px/1.55 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:500;font-size:14px;color:#17161a;flex:none}
+.av-h{background:#c58be0}.av-f{background:#e48fb0}.av-p{background:#b79df0}.av-r{background:#e089c9}.av-a{background:#8f9bf0}.av-n{background:#8fa6f0}.av-b{background:#7fc4e8}.av-t{background:#6fd0bc}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.s-work{background:var(--work)}.dot.s-ok{background:var(--ok)}.dot.s-wait{background:var(--accent)}.dot.s-bad{background:var(--bad)}.dot.s-idle{background:var(--text-3)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--r-pill);background:var(--card);color:var(--text-2);font-size:12.5px}
+.pill.wait{background:#3a2a1a;color:#f0c490}
+.muted{color:var(--text-3)}
+.bubble{background:var(--card);border-radius:var(--r-card);padding:14px 16px;max-width:72ch}
+.me{background:#2c2a35;margin-inline-start:auto}
+.small{font-size:12.5px;color:var(--text-3)}
+.composer{display:flex;gap:10px;align-items:center;background:var(--card-2);border:1px solid var(--line);border-radius:22px;padding:10px 12px}
+.composer input{flex:1;background:none;border:0;color:var(--text);font:inherit;min-width:0}
+.composer input::placeholder{color:var(--text-3)}
+.send{width:36px;height:36px;border-radius:50%;background:#3a3940;display:grid;place-items:center;flex:none}
+.send.stop{background:#4a4650}
+@media (prefers-reduced-motion:no-preference){.pulse{animation:pulse 2.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
+</style>
+<!--
+THESIS: Housekeeping stays out of the conversation. The six repeated system lines become one quiet line you can open, and "waiting for you" becomes one amber card at the end of the thread. Refuses: the same line three times, a bare "Details" link, any new look.
+OWN-WORLD: TermControl as it is: near-black, Rubik, round avatars, 18px bot cards, amber only for waiting-for-you. Your bots list is untouched (a crop of your real screen).
+STORY: you read the conversation; one grey line says housekeeping happened; the amber card says what needs you.
+FIRST VIEWPORT: today on the left, the proposal on the right, same chat.
+SIGNATURE: "Housekeeping · 6 notes" that folds the repeats.
+-->
+<style>
+body{padding:24px;max-width:1500px;margin:0 auto}
+h1{font:500 21px/1.3 Rubik;margin:0 0 4px}p.lead{color:var(--text-2);max-width:80ch;margin:0 0 20px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.col h2{font:500 14px/1 Rubik;color:var(--text-3);margin:0 0 10px;letter-spacing:.02em}
+.frame{border:1px solid var(--line);border-radius:18px;background:var(--bg);padding:18px;min-height:560px}
+.sys{text-align:center;font-size:12.5px;color:var(--text-3);margin:14px 0;line-height:1.45}
+.fold{display:flex;gap:10px;align-items:center;justify-content:center;color:var(--text-3);font-size:13px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);width:max-content;margin:16px auto}
+.fold details{width:100%}.fold summary{cursor:pointer;list-style:none}
+.fold-list{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px;color:var(--text-3);text-align:center}
+.ask{border:1px solid #4a3522;background:#2b2017;border-radius:var(--r-card);padding:14px 16px;margin-top:16px}
+.ask .btns{display:flex;gap:8px;margin-top:10px}
+.btn{padding:7px 14px;border-radius:var(--r-pill);background:var(--card);font-size:14px}.btn.p{background:var(--accent);color:#1b1208;font-weight:500}
+.bad{outline:1px dashed #6a3a38;outline-offset:6px}
+@media (max-width:1000px){.cols{grid-template-columns:1fr}}
+</style></head>
+<body>
+<h1>Next two visible changes — for your yes before I build</h1>
+<p class="lead">Left: how the chat looks today. Right: the proposal. Same conversation, same shapes, same colours.</p>
+<div class="cols">
+ <div class="col"><h2>TODAY</h2><div class="frame">
+  <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
+  <div class="small" style="margin:8px 0 4px">Details ›</div>
+  <div class="bad"><p class="sys">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys">Stopped. Nothing was running; your waiting messages were cleared.</p>
+  <p class="sys">Closed: Scheduled message, every day at 10:00; Scheduled message, Thu at 21:00. The chat and memory are kept; a new message starts it again.</p><p class="sys">Bot archived. Its chat and memory are archived and can be brought back.</p><p class="sys">Stopped. Nothing was running; your waiting messages were cleared.</p></div>
+  <p class="small" style="margin-top:18px">“Waiting for you” appears only in the list on the left and the top menu, not in the conversation.</p>
+ </div></div>
+ <div class="col"><h2>PROPOSAL</h2><div class="frame">
+  <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
+  <div class="fold"><details><summary>Housekeeping · 6 notes, 3 repeated ›</summary><ul class="fold-list"><li>Scheduled messages closed (2×)</li><li>Bot archived (2×)</li><li>Stopped, nothing was running (2×)</li></ul></details></div>
+  <div class="ask"><b>Waiting for you</b> · Activate the kettlebell fix for real?<div class="btns"><button class="btn">Not now</button><button class="btn p">Activate</button></div></div>
+ </div></div>
+</div>
+</body></html>
