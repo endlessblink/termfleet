@@ -3468,7 +3468,6 @@ function botsHomeHtml(data){
       :b.state==='failed'?['needs-you',ui('The reply failed','התשובה נכשלה'),esc(b.last?.text || ui('Open the chat to check the error','פתחו את השיחה לבדיקת השגיאה'))]
       :n?['agents',ui(`Waiting on ${n} agent${n>1?'s':''}`,n>1?`ממתין ל-${n} סוכנים`:'ממתין לסוכן'),esc(b.helperNow || '')]
       :b.waitingForReset?['idle',ui('Waiting for a plan to reset','ממתין לאיפוס של תוכנית'),'']
-      :b.openTasks?['pending',ui(`${b.openTasks} open task${b.openTasks>1?'s':''}`,b.openTasks===1?'משימה פתוחה אחת':`${b.openTasks} משימות פתוחות`),said]
       :projected?.diagnosticOnly?['','',said]
       :unread?['done',ui('Done','הסתיים'),said]
       :['idle',ui('Idle','פנוי'),said];
