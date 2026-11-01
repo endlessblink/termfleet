@@ -21,3 +21,16 @@ test('the folded line says how many steps and merges repeats when opened', () =>
 test('a single step row is left alone', () => {
   assert.deepEqual(foldSteps([a('↳ Checking something', 1)]).map((m) => m.role), ['activity']);
 });
+
+test('Goal/Task declarations and waiting lines fold with the steps (R-21561)', () => {
+  const out = foldSteps([a("↳ Goal: Confirm whether Desk can create Gmail drafts now. Task: Checking the draft feature's release and test evidence.", 1), a("↳ Waiting for a terminal agent's answer", 2)]);
+  assert.deepEqual(out.map((m) => m.role), ['steps']);
+});
+
+test('a handoff row shows only who it went to, not the instruction text', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  const line = src.split('\n').find((l) => l.includes("m.role==='handoff')return `<a class=\"bot-handoff\""));
+  assert.ok(line);
+  assert.doesNotMatch(line, /m\.text\.slice\(0,219\)/);
+});

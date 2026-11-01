@@ -31,7 +31,12 @@ export function housekeepingHtml(m, { ui }) {
 }
 
 /** Runs of two or more small step rows (under five words, like "Checking something") fold into one row that opens; a sentence it said stays visible (R-21475). */
-const isStep = (m) => m && m.role === 'activity' && typeof m.text === 'string' && m.text.trim() && m.text.replace(/^[↳\s]+/, '').trim().split(/\s+/).length < 5;
+const PROGRESS = /^(?:goal|task|מטרה|משימה)\s*:|^(?:checking|reading|starting|waiting|handing|setting|looking|opening|בודק|ממתין|מעביר)\b/i;
+const isStep = (m) => {
+  if (!m || m.role !== 'activity' || typeof m.text !== 'string') return false;
+  const t = m.text.replace(/^[↳\s]+/, '').trim();
+  return Boolean(t) && (t.split(/\s+/).length < 5 || PROGRESS.test(t));
+};
 export function foldSteps(messages) {
   const out = [];
   let run = [];

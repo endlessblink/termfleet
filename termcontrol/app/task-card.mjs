@@ -12,6 +12,16 @@ export function parseHelperEvent(text) {
   return { task, preview };
 }
 
+/** Updates saved before the plain wording quote the agent's raw report in the chat; they are shown as the one short sentence instead. */
+export function plainOldUpdate(text) {
+  const t = String(text || '');
+  const he = /^עדכון: הסוכן שעבד על "(.{1,120}?)" סיים\..*ציטוט, עוד לא נבדק/s.exec(t);
+  if (he) return `הסוכן שעבד על "${he[1]}" סיים. עוד לא בדקתי את התוצאה, אעדכן אותך.`;
+  const en = /^Update: the agent working on "(.{1,120}?)" has finished\..*quoted, not yet checked/s.exec(t);
+  if (en) return `The agent working on "${en[1]}" has finished. I have not checked the result yet; I will tell you what I find.`;
+  return t;
+}
+
 export function taskCardHtml(message, { ui, when = '' }) {
   const { task, preview } = parseHelperEvent(message.text);
   // One plain line; the agent's own words (codes, links, long text) are only behind the fold. The task text is its prompt, so it sits there too (D72).

@@ -36,8 +36,8 @@ test('the same hand-off to several terminals in a row shows once, with how many 
     await p.waitForSelector('.bot-handoff');
     const shown = await p.locator('.bot-handoff').allInnerTexts();
     assert.equal(shown.length, 2, JSON.stringify(shown));
-    assert.match(shown[0], /Handed to politic-fighter \(3 terminals\): Noam \(his words attached\): why do we stop every time/);
-    assert.match(shown[1], /Handed to politic-fighter: A different task\./);
+    assert.match(shown[0], /Handed to politic-fighter \(3 terminals\)\s*$/);
+    assert.match(shown[1], /Handed to politic-fighter\s*$/);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); bridge.kill('SIGKILL'); }
 });
