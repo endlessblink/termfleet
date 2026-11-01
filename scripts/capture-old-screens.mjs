@@ -71,6 +71,7 @@ try {
     await page.evaluate(() => { if (!document.querySelector('#email')) return; document.querySelector('#email').value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
     await page.waitForSelector('.bots-home, [data-bot]', { timeout: 8000 }).catch(() => {});
     await page.goto(`${base}/#bot:${BOT}`); await page.waitForTimeout(2500);
+    if (process.env.STYLE) console.log(JSON.stringify(await page.evaluate(() => { const e = document.querySelector('.bot-model-pill'); if (!e) return 'no pill'; const c = getComputedStyle(e); return { bg: c.backgroundColor, radius: c.borderRadius, border: c.border, cls: e.className, parent: e.parentElement.className, margin: c.margin }; })));
     await page.screenshot({ path: path.join(outDir, `old-${name}.png`) });
     for (const variant of ['a', 'b', 'c']) {
       try {
