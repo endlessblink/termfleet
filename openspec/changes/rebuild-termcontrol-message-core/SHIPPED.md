@@ -174,3 +174,4 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - 1 Nov 04:43 hourly check: coach on the new base 2h46m, core up, scorecard since 01:50: 0 silent / 0 slow / 0 stuck / 0 errors.
 - 1 Nov 05:43 hourly check: coach on the new base 3h46m, core up, scorecard since 01:50: 0 silent / 0 slow / 0 stuck / 0 errors.
 - 1 Nov 06:43 hourly check: coach on the new base 4h46m, core up, scorecard (3h and since 01:50): 0 silent / 0 slow / 0 stuck / 0 errors.
+- 1 Nov 07:43 hourly check: coach on the new base 5h46m, core up, scorecard since 01:50: 0 silent / 0 slow / 0 stuck / 0 errors. Claude usage reading is now 42 minutes old (a Claude run happened), no longer hours.
