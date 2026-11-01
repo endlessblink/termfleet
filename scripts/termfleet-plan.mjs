@@ -28,6 +28,18 @@ if (!command || command === 'list') {
   const result = setCause({ task: active?.id, rule: rest[0], change: rest[1], test: t < 0 ? null : rest[t + 1] });
   if (!result.ok) { process.stderr.write(result.error + '\n'); process.exit(1); }
   out(`Root cause recorded for ${active.id}.`);
+} else if (command === 'design-approved') {
+  // Noam's own verified words approving a mockup unlock visible changes to the app screens for 24 hours (design gate).
+  const file = rest[0], w = rest.indexOf('--owner-words'), words = w < 0 ? '' : rest[w + 1];
+  const { existsSync: ex, mkdirSync: mk, writeFileSync: wf } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const { APPROVAL } = await import('./lib/design-gate.mjs');
+  if (!file || !ex(file)) { process.stderr.write('Name the mockup file you showed him.\n'); process.exit(1); }
+  if (!/^[0-9a-f]{6,}$/.test(words)) { process.stderr.write('Give the id of his own words: --owner-words <id> (termfleet-team verify lists them).\n'); process.exit(1); }
+  const v = spawnSync('termfleet-team', ['verify', words], { encoding: 'utf8' });
+  if (!/genuine/i.test(`${v.stdout}${v.stderr}`)) { process.stderr.write('Those words are not verified as Noam\'s own.\n'); process.exit(1); }
+  mk(dirname(APPROVAL), { recursive: true }); wf(APPROVAL, JSON.stringify({ mockup: file, words, at: Date.now() }));
+  out('Mockup approval recorded for 24 hours.');
 } else if (command === 'exception') {
   const at = rest.indexOf('--req');
   const result = addException(rest.slice(0, at < 0 ? rest.length : at).join(' '), at < 0 ? '' : rest[at + 1]);

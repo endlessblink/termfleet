@@ -3,6 +3,7 @@
 // A PostToolUse hook on the Skill tool records the load; a PreToolUse hook checks it. Off: TERMFLEET_DESIGN_GATE=off.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { relativeLinks } from '../build-mockup.mjs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -67,6 +68,22 @@ export function selfContainedProblem(payload) {
   return links.length ? links : null;
 }
 
+// Noam 1 Nov: "always need to see mockups". A visible change to the app's screens needs an approval marker: a mockup file that exists and his own
+// verified words approving it (written by `termfleet-plan design-approved <mockup> --owner-words <id>`), valid 24 hours.
+export const APPROVAL = process.env.TERMFLEET_DESIGN_APPROVAL || path.join(homedir(), '.local/share/termfleet/design-approved.json');
+const APP_SCREEN = /(^|\/)termcontrol\/(app\/[^/]+\.(mjs|html)|trial-chat\/[^/]+\.(tsx|ts|css))$/;
+export function needsMockup(payload) {
+  const tool = payload?.tool_name || payload?.toolName || '';
+  const input = payload?.tool_input || payload?.toolInput || {};
+  return /^(Edit|Write|MultiEdit|mcp__lean-ctx__ctx_patch|apply_patch)$/.test(tool) && APP_SCREEN.test(String(input.file_path || input.path || ''));
+}
+export function approvedMockup({ approval = APPROVAL, now = Date.now() } = {}) {
+  try {
+    const a = JSON.parse(readFileSync(approval, 'utf8'));
+    return Number.isFinite(a.at) && now - a.at < 24 * 3600_000 && a.words && a.mockup && existsSync(a.mockup) ? a : null;
+  } catch { return null; }
+}
+
 export function designDecision(payload, opts = {}) {
   if (process.env.TERMFLEET_DESIGN_GATE === 'off') return { allow: true, why: 'off' };
   const kind = designKind(payload);
@@ -74,6 +91,7 @@ export function designDecision(payload, opts = {}) {
   if (loadedThisSession(payload?.session_id, opts)) {
     const links = selfContainedProblem(payload);
     if (links) return { allow: false, message: `Design gate: this page links ${links.join(', ')} by a relative path, so it shows unstyled or with a broken picture anywhere but your own folder (Noam saw exactly that twice). Write the source outside the repo (or as *.src.html), then run: node scripts/build-mockup.mjs <source> and show only the built standalone file.` };
+    if (needsMockup(payload) && !approvedMockup({ approval: opts.approval, now: opts.now })) return { allow: false, message: `Design gate: this changes what Noam sees on the app's screens, and no approved mockup is recorded. Noam: "always need to see mockups". Build the mockup (self-contained, scripts/build-mockup.mjs), show it to him, and after he approves in his own words record it: node scripts/termfleet-plan.mjs design-approved <mockup file> --owner-words <id>.` };
     return { allow: true, why: 'Impeccable loaded' };
   }
   return { allow: false, message: `Design gate: this is a design ${kind === 'picture' ? 'picture' : 'file'} change, and the Impeccable design skill has not been loaded in this session. Noam: "you must force yourself with a gate to use impeccable design on any design". Load it first with the Skill tool (skill: "impeccable"), follow it, then retry. Also talk with Noam about the design direction before building it.` };
