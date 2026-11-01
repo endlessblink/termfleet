@@ -10,3 +10,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-6: A leftover pending owner receipt must never stop a bot from answering (found live: Freelance-desk_dev silent) (Noam R-21023)
 - E-7: A refused Claude start shows a banner with the Allow button, and the refusal says where to approve (Noam R-21035)
 - E-8: Design gate: any design file or picture needs the Impeccable skill loaded first (Noam R-21263) (Noam R-21263)
+- E-9: Starting a fresh instance fails: bot registry checker not found when run from a release copy (Noam R-21282) (Noam R-21282)

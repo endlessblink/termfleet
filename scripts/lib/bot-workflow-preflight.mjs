@@ -1,11 +1,23 @@
 // Non-security registry consistency at the existing task-launch boundary.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const defaultChecker = resolve(dirname(fileURLToPath(import.meta.url)),
-  "../../../../bots+automation/bots-directory/tools/check_bot_workflow.py");
+// Where the fleet's checker lives must not depend on which copy of this script runs (the repo, or a release copy under ~/.cache that
+// termfleet-child really runs from). Fixed lookup order: next to this script (in the repo), a saved fleet location, the well-known folder.
+const CHECKER = "tools/check_bot_workflow.py";
+const here = dirname(fileURLToPath(import.meta.url));
+export function fleetCheckerCandidates(env = process.env) {
+  const out = [resolve(here, "../../../../bots+automation/bots-directory", CHECKER)];
+  try {
+    const saved = JSON.parse(readFileSync(join(env.XDG_CONFIG_HOME || join(env.HOME || "", ".config"), "termfleet/fleet.json"), "utf8"));
+    if (saved?.botsDirectory) out.push(resolve(saved.botsDirectory, CHECKER));
+  } catch { /* no saved location */ }
+  out.push(resolve("/media/endlessblink/data/my-projects/ai-development/bots+automation/bots-directory", CHECKER));
+  return out;
+}
+const defaultChecker = (env = process.env) => fleetCheckerCandidates(env).find((p) => existsSync(p)) || fleetCheckerCandidates(env)[0];
 
 export function hasBotPathHint(cwd) {
   let current = existsSync(cwd) ? realpathSync(cwd) : resolve(cwd);
@@ -21,7 +33,7 @@ export function hasBotPathHint(cwd) {
 }
 
 export function checkBotTask({ cwd, bot, env = process.env }) {
-  const checker = env.BOT_WORKFLOW_CHECKER || defaultChecker;
+  const checker = env.BOT_WORKFLOW_CHECKER || defaultChecker(env);
   const registry = env.BOT_REGISTRY_PATH || resolve(dirname(checker), "../bot-registry.yaml");
   const hinted = Boolean(bot) || hasBotPathHint(cwd);
   if (!existsSync(checker) || !existsSync(registry)) {

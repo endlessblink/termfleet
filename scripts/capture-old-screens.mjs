@@ -57,6 +57,8 @@ try {
   }
   if (!fs.existsSync(path.join(config, 'bots', BOT))) execFileSync('cp', ['-a', fs.existsSync(live) ? live : archived, path.join(config, 'bots', BOT)]);
   for (const f of ['owner-words.jsonl', 'owner-words.key']) { try { execFileSync('cp', ['-a', path.join(realConfig, f), path.join(config, f)]); } catch { /* optional */ } }
+  // his real request ledger, so the right panel shows his real requests
+  try { execFileSync('cp', ['-a', path.join(os.homedir(), '.local/share/termfleet/requirements/ledger.jsonl'), path.join(req, 'ledger.jsonl')]); } catch { /* optional */ }
   const l = net.createServer(); await new Promise((r) => l.listen(0, '127.0.0.1', r)); const port = l.address().port; await new Promise((r) => l.close(r));
   const base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: repo, stdio: 'ignore', env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: config, TERMFLEET_REQ_DIR: req, TC_BOTS_HOME: home, TC_NO_AGENT_STATUS: '1', TC_TRIAL_DIR: path.join(tmp, 'trial') } });

@@ -160,6 +160,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
   if(newPanel() && typeof document!=='undefined' && !document.getElementById('work-panel-css')){const st=document.createElement('style');st.id='work-panel-css';st.textContent=panelCss;document.head.append(st);}
   host.innerHTML='<div class="work-heading"><h2>תמונת מצב</h2><button type="button" aria-label="סגירת תמונת המצב">×</button></div><p class="work-fresh" role="status">טוען את המצב הנוכחי…</p><section aria-labelledby="work-tasks-title"><h3 id="work-tasks-title">משימות פתוחות</h3><p class="work-category">הבקשות לבוט הזה, לפי נושא</p><div data-work="tasks" tabindex="0" role="region" aria-label="רשימת המשימות הפתוחות"></div></section><section aria-labelledby="work-terminals-title"><h3 id="work-terminals-title">טרמינלים פעילים</h3><div data-work="terminals" tabindex="0" role="region" aria-label="רשימת הטרמינלים הפעילים"></div></section>';
   host.hidden=false;
+  if(newPanel()){const t=host.querySelector('#work-terminals-title');if(t)t.textContent='סוכנים שעובדים עבור הבוט';}
   const close=()=>{host.classList.remove('expanded');button.setAttribute('aria-expanded','false');button.focus();};
   button.onclick=()=>{const open=host.classList.toggle('expanded');button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
   host.querySelector('button').onclick=close;
