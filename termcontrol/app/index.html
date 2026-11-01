@@ -3306,6 +3306,7 @@ function waitingHtml(items){
 // TF-096 bots: managers that run outside the terminals (like Grok Bot's bots) and
 // direct terminal agents. Listed first, above rooms and terminals.
 // "for 4 min" once a step has run for a minute or more.
+const helperLeft=b=>{const ran=b.helperSince?Math.max(1,Math.round((Date.now()-Number(b.helperSince))/60000)):0,usual=Number(b.helperUsualMinutes)||0;if(!ran)return '';return ` · ${ui(`${ran} min`,`${ran} דק׳`)}${usual&&ran<usual?ui(` · ~${usual-ran} min left`,` · עוד כ־${usual-ran} דק׳`):usual&&ran>=usual*1.5?ui(' · taking longer than usual',' · לוקח יותר מהרגיל'):''}`;};
 const stepFor=since=>{const m=since?Math.floor((Date.now()-Number(since))/60000):0;return m>=1?` · ${ui(`${m} min`,`${m} דק׳`)}`:'';};
 // One set of row states for bots and terminals (Noam 2026-10-20), each with its own mark,
 // colour and words: working, agents (waiting on terminal agents), needs-you (the only one
@@ -3466,7 +3467,7 @@ function botsHomeHtml(data){
       :b.state==='needs-you' && !projected?.diagnosticOnly?['needs-you',ui('Needs you','נדרש מענה'),esc(b.blocked?.ask || '')]
       :b.helpersAsking?['needs-you',ui('Needs you','נדרש מענה'),ui('a terminal agent is asking you','סוכן בטרמינל שואל אותך')]
       :b.state==='failed'?['needs-you',ui('The reply failed','התשובה נכשלה'),esc(b.last?.text || ui('Open the chat to check the error','פתחו את השיחה לבדיקת השגיאה'))]
-      :n?['agents',ui(`Waiting on ${n} agent${n>1?'s':''}`,n>1?`ממתין ל-${n} סוכנים`:'ממתין לסוכן'),esc(b.helperNow || '')]
+      :n?['agents',ui(`Waiting on ${n} agent${n>1?'s':''}`,n>1?`ממתין ל-${n} סוכנים`:'ממתין לסוכן'),esc((b.helperNow || '')+helperLeft(b))]
       :b.waitingForReset?['idle',ui('Waiting for a plan to reset','ממתין לאיפוס של תוכנית'),'']
       :projected?.diagnosticOnly?['','',said]
       :unread?['done',ui('Done','הסתיים'),said]

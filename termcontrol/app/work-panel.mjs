@@ -53,7 +53,7 @@ export function processesHtml(processes, now = Date.now()) {
     const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
     const pct = usual ? Math.min(95, Math.round((ran / usual) * 100)) : 0;
     const eta = !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
-    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.now ? `<p class="wp-now" dir="auto">${esc(p.now)}</p>` : ''}${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
   };
   return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
 }

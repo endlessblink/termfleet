@@ -53,3 +53,10 @@ test('only a plain, finished purpose can be a process headline', () => {
   assert.ok(isPlainPurpose('בדיקת הנפח בתיקיות הנסתרות'));
   for (const bad of ['Noam asks: eta for thew results of that test? and should we start with a smaller', '[Message from the bot "pc-helper"]', 'should we start with a smaller folder?', 'Scan', '']) assert.equal(isPlainPurpose(bad), false, bad);
 });
+
+// Stage 1 of the end-to-end plan (R-21925): the card shows the agent's own latest status line, written by the system.
+test('a process card shows the agent\'s own latest status line', () => {
+  const html = processesHtml([{ name: 'Home storage view', what: 'Find what fills the disk', now: 'Scan finished, saving results', startedAt: 1_000, usualMinutes: 20 }], 1_000 + 5 * 60_000);
+  assert.match(html, /Scan finished, saving results/);
+  assert.match(html, /עוד כ־15 דקות/);
+});

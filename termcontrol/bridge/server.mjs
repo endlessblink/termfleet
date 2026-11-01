@@ -1147,7 +1147,8 @@ const handle = async (req, res) => {
       // Headline: the agent's own plain goal, else the Noam request of the Work Order, else just its name. It is always listed, with its bar and time.
       const orderWords = String(bots.read(botId)?.workOrder?.words || '').replace(/\s+/g, ' ').trim();
       const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderWords, agent) ? orderWords : '');
-      return { name: agent, what: headline, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+      const nowLine = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+      return { name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
     return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
   }
@@ -1198,7 +1199,12 @@ const handle = async (req, res) => {
   if (url.pathname === '/api/bots' && req.method === 'GET') {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
     // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
-    let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }) }));
+    if (!globalThis.__usualCache || Date.now() - globalThis.__usualCache.at > 60_000) {
+      const first = bots.list()[0]?.id;
+      globalThis.__usualCache = { at: Date.now(), minutes: first ? (usualMinutes(durationsFromBots(path.dirname(bots.folder(first))))?.minutes || 0) : 0 };
+    }
+    const usualForList = { minutes: globalThis.__usualCache.minutes }; // minutes a finished run usually took, read at most once a minute
+    let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
     try { listed = withNewBaseBots(listed, [...trialIntegrations].map(([botId, integration]) => ({ botId, state: integration.control.read() })), bots.archived(), withNewBaseBot); } catch { /* the plain list stands */ }
     return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
