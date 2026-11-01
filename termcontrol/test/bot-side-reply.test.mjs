@@ -310,7 +310,7 @@ test('an instruction the turn never got to starts the next turn, marked as alrea
   assert.match(b.turns[1].text, /use the blue theme/);
   assert.match(b.turns[1].text, /already answered this in the chat: "The action outcomes and delivery/);
   const order = b.bots.messages(b.id).filter((m) => m.role === 'bot').map((m) => m.text);
-  assert.match(order[0], /saved in the work inbox.*acknowledgement.*pending/, 'the quick answer came first with the actual receipt state');
+  assert.match(order[0], /passed your message to the agent.*not confirmed reading it yet/, 'the quick answer came first with the actual receipt state');
 });
 
 test('if the side answer fails, the message still reaches the bot as before', async () => {
@@ -426,7 +426,7 @@ test('a model forwarding claim cannot bypass inbox delivery or fabricate acknowl
   assert.equal(reply.side.forward, true);
   assert.equal(reply.side.receipts[0].state, 'queued');
   assert.doesNotMatch(reply.text, /the worker read it|I passed it on/);
-  assert.match(reply.text, /acknowledgement.*pending/);
+  assert.match(reply.text, /not confirmed reading it yet/);
   assert.equal(takeSteer(b.bots.folder(b.id)).length, 1);
   b.release();
   await until(() => !b.bots.running.has(b.id));

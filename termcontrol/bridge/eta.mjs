@@ -1,0 +1,37 @@
+// Noam 2026-11-01 (R-21788): "a failure. I want an eta". Estimates come from how long past agent runs really took (start to recorded finish).
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MIN = 60_000;
+/** Durations (ms) of finished agent runs: the helper's start time to its completion event. */
+export function durationsFromBots(botsDir) {
+  const out = [];
+  let ids = [];
+  try { ids = fs.readdirSync(botsDir); } catch { return out; }
+  for (const id of ids) {
+    let bot, helpers;
+    try { bot = JSON.parse(fs.readFileSync(path.join(botsDir, id, 'bot.json'), 'utf8')); helpers = JSON.parse(fs.readFileSync(path.join(botsDir, id, 'helpers.json'), 'utf8')); } catch { continue; }
+    const start = new Map(helpers.filter((h) => h?.paneId && Number(h.at) > 0).map((h) => [h.paneId, Number(h.at)]));
+    for (const e of Object.values(bot.helperEvents || {})) {
+      if (e?.identity?.kind !== 'completion') continue;
+      const from = start.get(e.identity.paneId), to = Number(e.at);
+      const d = to - from;
+      if (from && to && d >= 30_000 && d <= 8 * 3_600_000) out.push(d);
+    }
+  }
+  return out;
+}
+
+const pick = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+const mins = (ms) => Math.max(1, Math.round(ms / MIN));
+
+/** The timing line for one running agent, as facts the bot turns into a plain answer. */
+export function timingLine(runningMs, durations = []) {
+  const running = mins(runningMs);
+  const sorted = [...durations].sort((a, b) => a - b);
+  if (sorted.length < 3) return `running ${running} min; too few finished runs to estimate: say so plainly and name a time you will check again (in 10 minutes)`;
+  const typical = pick(sorted, 0.5), slow = pick(sorted, 0.8), fast = pick(sorted, 0.2);
+  if (runningMs > slow) return `running ${running} min; this is longer than 80% of ${sorted.length} past runs (usually ${mins(typical)} min): say it is taking longer than usual, give no promise, and name a time you will check again (in 10 minutes)`;
+  const left = Math.max(1, mins(typical - runningMs));
+  return `running ${running} min; from ${sorted.length} past runs (usually ${mins(typical)} min, most finish within ${mins(slow)}): about ${left} min left (between ${Math.max(1, mins(fast - runningMs))} and ${Math.max(left, mins(slow - runningMs))}). Give it as an estimate`;
+}

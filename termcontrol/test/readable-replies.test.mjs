@@ -68,7 +68,7 @@ test('shared publication handles main, side and echo without touching code, URLs
 
 test('passed-on receipt starts a separate paragraph in both languages', () => {
   assert.equal(withPassedOn(audit, true, ['עברית']), `${audit}\n\n${tail}`);
-  assert.match(withPassedOn('An answer.', true), /^An answer\.\n\nThe message/);
+  assert.match(withPassedOn('An answer.', true), /^An answer\.\n\nI have passed your message/);
   assert.equal(withPassedOn('An answer.', false), 'An answer.');
 });
 

@@ -16,6 +16,7 @@ import { claimsReady, extractConditions, unmetConditions } from './conditions.mj
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
+import { timingLine, durationsFromBots } from './eta.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -208,6 +209,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Speak to Noam as to someone who is not technical: say in everyday words what the work is for, never unexplained words like scope, inventory, session, pane or report. Start a status reply by naming which of his requests it is about, in his own words.',
     '- Never send Noam to open, click or press anything in a terminal, tab or the map. Do it yourself, or ask him with one question card with the choices.',
     '- You can write only in your own folder. When you need another folder, do not hand the job to a terminal first: end your reply with [access: /absolute/folder] and say in one short line what it is for. Noam gets an Allow button, and when he taps it you can write there yourself.',
+    '- When Noam asks how long something will take or for an ETA, answer with the minutes from the Timing lines, say it is an estimate from past runs, and say when you will check again; never answer that you have no ETA.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
@@ -1183,7 +1185,14 @@ export class Bots {
       lines.push(`- ${name} (${provider}, ${turn}${openSteps}${activity ? `, now: ${activity}` : ''}${task && task !== activity ? `, task: ${task.slice(0, 100)}` : ''})`);
     }
     if (!lines.length) return '';
-    return `[Your terminals right now — use this to answer status questions directly instead of calling termfleet-team list/read:\n${lines.join('\n')}]`;
+    // How long each is running and how long such runs usually take (R-21788): the bot answers "how long" with minutes, as an estimate.
+    let timing = '';
+    try {
+      if (!this.etaCache || this.now() - this.etaCache.at > 60_000) this.etaCache = { at: this.now(), durations: durationsFromBots(path.dirname(this.folder(id))) };
+      const rows = active.filter((h) => Number(h.at) > 0 && (!live || live.has(h.paneId))).map((h) => `- ${h.paneId.length > 30 ? h.paneId.slice(9, 21) : h.paneId}: ${timingLine(this.now() - Number(h.at), this.etaCache.durations)}`);
+      if (rows.length) timing = `\nTiming (minutes are estimates from past runs):\n${rows.join('\n')}`;
+    } catch { timing = ''; }
+    return `[Your terminals right now — use this to answer status questions directly instead of calling termfleet-team list/read:\n${lines.join('\n')}${timing}]`;
   }
 
   /** One tool call the bot's brain made, kept in its action log when it changes something. */
