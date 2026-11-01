@@ -1,7 +1,7 @@
 // Approved mockup (D106, Noam 1 Nov: "ok, push to production"): runs of two or more lifecycle notes (closed schedules, bot archived, stopped...)
 // become ONE quiet line "Housekeeping · N notes" that opens to the list, repeats merged with a count. Pure: messages in, messages/html out.
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const isNote = (m) => m && m.role === 'system' && typeof m.text === 'string' && m.text.trim();
+const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
 
 export function foldHousekeeping(messages) {
   const out = [];

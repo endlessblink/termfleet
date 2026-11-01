@@ -18,3 +18,9 @@ test('repeats merge with a count and the title says how many notes and how many 
 test('note text is escaped', () => {
   assert.doesNotMatch(housekeepingHtml({ id: 'h', items: [sys(1, '<img src=x>'), sys(2, 'b')] }, { ui }), /<img/);
 });
+
+test('the real chat stores these lines with role note (not system): they fold too', () => {
+  const note = (id, text) => ({ id, role: 'note', text, at: id });
+  const out = foldHousekeeping([note(1, 'Closed: x'), note(2, 'Bot archived'), note(3, 'Stopped')]);
+  assert.deepEqual(out.map((m) => m.role), ['housekeeping']);
+});
