@@ -112,6 +112,11 @@ export function stuckOnScreen(screen) {
   return null;
 }
 
+/** True when this Codex helper has a working status hook (a resolved enrollment). Without one, nothing else will ever say it finished (R-21749). */
+export function codexLifecycleWorks(bot, paneId) {
+  return Object.entries(bot?.helperEnrollments || {}).some(([key, e]) => key.includes(paneId) && e && !e.unresolved && !e.initializing);
+}
+
 export const REMIND_AFTER_MS = 5 * 60_000;
 export const REMIND_EVERY_MS = 15 * 60_000;
 export const MAX_REMINDERS = 3;
@@ -212,8 +217,10 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // row, a new message in its own record, or the bot handing it more work; a flicker is none.
       let { finishedAt = 0, blocked = false } = before;
       const workRun = pane?.turn === 'working' ? (before.workRun || 0) + 1 : 0;
-      if (pane?.provider !== 'codex' && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
-      if (pane?.provider !== 'codex' && before.state === 'working' && state === 'idle') {
+      // Codex tells its bot about a finish through its status hook; where that hook cannot run, its terminal state is the only signal there is.
+      const viaScreen = pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId);
+      if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
+      if (viaScreen && before.state === 'working' && state === 'idle') {
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {
           bots.endFollow?.(b.id, h.paneId);
@@ -226,7 +233,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
             ? `It cannot be closed yet: it has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit, or leave it; you will be told once, when it can be closed. Do not try to close it before that.`
             : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished');
         }
-      } else if (pane?.provider !== 'codex' && finishedAt && blocked && state === 'idle' && !closeCheck(pane, h).length) {
+      } else if (viaScreen && finishedAt && blocked && state === 'idle' && !closeCheck(pane, h).length) {
         // The one reminder after that: closing has become possible.
         blocked = false;
         bots.wake(b.id, `The finished terminal agent for "${label}" has no unsaved work any more, so it can be closed now: termfleet-team close ${h.paneId} (unless you are sending it more work).`, 'helper-close');
