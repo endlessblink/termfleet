@@ -18,7 +18,7 @@ test('existing bot chat shows complete live lists, keeps its composer and handle
     for(let i=0;i<80;i++){try{await fetch(base+'/login');break;}catch{await new Promise(r=>setTimeout(r,100));}}
     assert.equal((await fetch(base+'/api/work-terminals')).status,401);
     assert.equal((await fetch(base+'/api/requirements?dashboard=1')).status,401);
-    browser=await chromium.launch();const page=await browser.newPage();
+    browser=await chromium.launch();const page=await browser.newPage();await page.addInitScript(()=>localStorage.setItem('termcontrol-panel','old')); // this test covers the previous panel; the approved panel is covered by work-panel.test.mjs and the screenshot check
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(base);await page.locator('#email').fill('owner@example.test');await page.locator('#password').fill('a-good-password');await page.locator('form').evaluate(f=>f.requestSubmit());await page.waitForSelector('.fleet-content');
     const id=await page.evaluate(async()=>(await(await fetch('/api/bots',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'בדיקת תמונת מצב'})})).json()).bot.id);
