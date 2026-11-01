@@ -31,3 +31,11 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'long', instruction: '[Reply contract] Your last reply was too long. Write the same answer again now in at most 4 short lines: what is true now, what is still open, what happens next. Do not repeat the work.' };
   return null;
 }
+
+/** The bot ends a reply with [done: R-1, R-2] for requests it finished and checked; the line is taken out of the chat and the ids returned. */
+export function takeDoneBlock(text) {
+  const t = String(text || '');
+  const m = /\s*\[done:\s*([^\]]*)\]/i.exec(t);
+  if (!m) return { text: t, ids: [] };
+  return { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), ids: [...new Set(m[1].match(/R-\d+/g) || [])] };
+}

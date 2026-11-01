@@ -16,7 +16,7 @@ import { claimsReady, extractConditions, unmetConditions } from './conditions.mj
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
-import { replyHint, replyProblem, stripCockpitLines } from './reply-contract.mjs';
+import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -204,6 +204,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Keep Noam\'s requests in his exact words. For a new or unclear request, read it back as a short numbered list first.',
     '- Every reply reporting a fix, version, release or ready item must include a plain line starting with the label Try (in Hebrew: לנסות) and the exact action Noam should take <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
     '- Never say "done" without proof (what ran and what it showed).',
+    '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
     '- Keep going: when Noam asked for something, or the next step is safe and can be undone (reading, planning, drafting, building, testing, saving, handing work to a terminal), do it now in this same turn. Never stop to ask for his go ("say go when you want me to", "want me to start?") for that: he does not want the flow to stop. End with "Waiting for Noam: <what>" only for spending money, posting publicly, messaging people, deleting, a step only he can do (signing in, a code, trying it), or a real choice between two truly different outcomes (ask that as a question card). The Go ahead buttons under your messages are for those real approvals only.',
     '- Write to Noam in his language (Hebrew when he writes Hebrew, English when he writes English), in short, plain, everyday sentences: no code, file paths or jargon unless he asks.',
@@ -3423,6 +3424,12 @@ export class Bots {
         const fresh = this.read(id);
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       }
+      // Requests the bot says it finished and checked end the reply with [done: R-..]; the line leaves the chat and the system closes exactly those (R-21650).
+      let finishedIds = [];
+      if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
+        const taken = takeDoneBlock(asked.text);
+        if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
+      }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       if (bot && asked && !result.error && !result.stopped && !asked.question && !listed?.checklist && String(asked.text || '').trim() && !eventIds.length) {
         const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text);
@@ -3437,6 +3444,7 @@ export class Bots {
           held = true;
         } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
       }
+      if (finishedIds.length && !held) { try { this.requestsClosed?.(id, finishedIds); } catch (error) { console.error('[done]', error.message); } }
       // The same reply twice in a row (no message from him in between) is kept but not shown.
       let duplicate = false;
       if (bot && asked && !asked.question && !listed?.checklist && asked.text && !findMedia(asked.text).media.length) {

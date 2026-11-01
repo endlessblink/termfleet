@@ -526,6 +526,13 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
 // A finished agent wakes its bot unless a real maintenance pause is on (not an old uncertain delivery, which is never replayed).
 bots.automaticOpen = () => automatic.maintenancePaused === false;
+// A bot that finished and checked requests says so with [done: R-..] in its reply; only its own open items are closed (R-21650).
+bots.requestsClosed = (botId, ids) => {
+  const items = loadRequirementLedger({ dir: bots.reqDir() }).items;
+  const own = ids.filter((id) => { const it = items.get(id); return it && it.source === `bot:${botId}` && !['done', 'answered', 'context', 'dropped'].includes(it.status); });
+  if (!own.length) return;
+  recordRequirement(own.map((id) => ({ e: 'status', id, status: 'answered', note: 'The bot finished and checked it and said so in its reply', by: 'bot' })), { dir: bots.reqDir() });
+};
 bots.sortApplied = (botId, kept, all) => {
   const cleared = all.filter((id) => !kept.includes(id));
   if (!cleared.length) return;
