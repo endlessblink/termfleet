@@ -31,6 +31,8 @@ import { claudeTranscript } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
+import { durationsFromBots, usualMinutes } from './eta.mjs';
+import { agentLabel } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
@@ -1124,6 +1126,21 @@ const handle = async (req, res) => {
   }
 
   // Share the same snapshot as the existing chat; do not rebuild the fleet per panel.
+  // What is running for one bot, with its start time and the usual duration from past runs (R-21805).
+  if (url.pathname === '/api/bot-processes' && req.method === 'GET') {
+    const botId = String(url.searchParams.get('bot') || '');
+    if (!botId || !bots.read(botId)) return json(res, 404, { processes: [] });
+    const inventory = await currentPanes();
+    const durations = durationsFromBots(path.dirname(bots.folder(botId)));
+    const usual = usualMinutes(durations);
+    const processes = bots.helpers(botId).filter((h) => !h.ended && Number(h.at) > 0).map((h) => {
+      const pane = inventory.panes.find((p) => p.id === h.paneId);
+      if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting'].includes(stateOf(pane))) return null;
+      const task = String(h.task || '').split(/[.\n]/)[0].replace(/\s+/g, ' ').trim().slice(0, 80);
+      return { name: agentLabel(pane.profile?.name || h.name || ''), what: task, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+    }).filter(Boolean);
+    return json(res, 200, { processes });
+  }
   if (url.pathname === '/api/work-terminals' && req.method === 'GET') {
     const inventory = await currentPanes();
     return json(res, 200, { daemon: inventory.daemon, panes: inventory.panes.map(p => ({

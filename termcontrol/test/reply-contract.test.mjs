@@ -67,3 +67,12 @@ test('the finished-agent wake asks for the findings themselves', async () => {
   const fs = await import('node:fs');
   assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /give Noam the findings themselves/);
 });
+
+test('a prompt for outside use must be a copy-ready fenced block', async () => {
+  const prose = 'The review is not done. Research prompt: "How can I quickly scan a large Linux home folder and show the biggest space users?" Use the findings next.';
+  assert.equal(replyProblem('give me a prompt I can research with', prose)?.kind, 'prompt');
+  const fenced = 'This prompt is for outside research:\n\n```\nHow can I quickly scan a large Linux home folder and show the biggest space users without deleting anything?\n```\n\nPaste the answer back here.';
+  assert.equal(replyProblem('give me a prompt I can research with', fenced), null);
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /one fenced markdown block \(three backticks\)/);
+});

@@ -9,13 +9,13 @@ const NOW = Date.parse('2026-11-01T12:30:00');
 const DAY = 864e5;
 const row = (title, at, extra = {}) => ({ title, status: 'בטיפול', category: 'x', bucket: 'open', at, details: [{ id: 'R-' + title.length + at, text: title, ...(extra.note ? { note: extra.note } : {}) }], ...extra });
 
-test('only the last two days are listed; older ones fold into one line with their count', () => {
+test('open requests are not a list on the panel: they are one folded line with their count', () => {
   const rows = [row('חדש', NOW - 3600e3), ...Array.from({ length: 30 }, (_, i) => row('ישן ' + i, NOW - (5 + i) * DAY))];
   const html = requestsHtml(rows, tone, { now: NOW });
   assert.equal((html.match(/data-work-kind/g) || []).length, 31, 'all rows exist once');
-  const open = html.split('<details class="wp-old"')[0];
-  assert.equal((open.match(/class="wp-req /g) || []).length, 1, 'one visible request');
-  assert.match(html, /wp-old[\s\S]*30/);
+  const outside = html.replace(/<details class="wp-old"[\s\S]*?<\/details>/g, '');
+  assert.equal((outside.match(/class="wp-req /g) || []).length, 0, 'no request line outside the fold');
+  assert.match(html, /wp-old[\s\S]*31/);
 });
 
 test('each request shows when it was asked and what happened to it', () => {
@@ -33,7 +33,7 @@ test('Clear all and the agent sort sit on top, each carrying exactly the ids it 
   assert.ok(sort && sort[1].split(',').length === 1, 'sort covers only the old one');
 });
 
-test('nothing old: no sort button; nothing open: no buttons at all', () => {
-  assert.doesNotMatch(requestsHtml([row('חדש', NOW - 3600e3)], tone, { now: NOW }), /data-wp-sort/);
+test('nothing old: the sort button is hidden; nothing open: no buttons at all', () => {
+  assert.match(requestsHtml([row('חדש', NOW - 3600e3)], tone, { now: NOW }), /data-wp-sort[^>]*hidden/);
   assert.doesNotMatch(requestsHtml([], tone, { now: NOW }), /data-wp-clearall/);
 });

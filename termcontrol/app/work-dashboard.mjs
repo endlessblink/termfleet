@@ -196,9 +196,9 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
     if(busy || stopped || !isCurrent())return;
     busy=true;
     try {
-    const results=await Promise.allSettled([read('/api/requirements?dashboard=1&closed=1&source='+encodeURIComponent('bot:'+botId),'items'),read('/api/work-terminals','panes')]);
+    const results=await Promise.allSettled([read('/api/requirements?dashboard=1&closed=1&source='+encodeURIComponent('bot:'+botId),'items'),read('/api/work-terminals','panes'),read('/api/bot-processes?bot='+encodeURIComponent(botId),'processes')]);
     if(stopped || !isCurrent()){busy=false;return;}
-    const [tasks,terminals]=results;
+    const [tasks,terminals,processes]=results;
     if(tasks.status==='fulfilled'){
       const rows=projectWork(tasks.value.items || []);
       host.querySelector('#work-tasks-title').textContent=`עבודה ומידע · ${rows.length}`;
@@ -211,7 +211,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(!content)return '';
         return ['context','history'].includes(bucket)?`<details data-work-section="${bucket}"><summary>${labels[bucket]} · ${entries.reduce((sum,[,items])=>sum+items.length,0)}</summary>${content}</details>`:content;
       }).join('');
-      if(newPanel()){host.querySelector('#work-tasks-title').textContent=`בקשות · ${rows.filter(r=>['owner','open','machine'].includes(r.bucket)).length}`;paint('tasks',requestsHtml(rows,tone));}
+      if(newPanel()){host.querySelector('#work-tasks-title').textContent=`בקשות · ${rows.filter(r=>['owner','open','machine'].includes(r.bucket)).length}`;paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[]}));}
       else paint('tasks',sections || '<p class="work-empty">אין עבודה או מידע להצגה כרגע.</p>');
     }else {host.querySelector('#work-tasks-title').textContent='משימות פתוחות';paint('tasks','<p class="work-empty">לא ניתן לטעון את המשימות. ננסה שוב אוטומטית.</p>');}
     if(terminals.status==='fulfilled'){

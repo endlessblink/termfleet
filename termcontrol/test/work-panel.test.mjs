@@ -5,10 +5,10 @@ import { requestsHtml, agentsHtml } from '../app/work-panel.mjs';
 const tone = (s) => ({ 'נדרש מענה': 'waiting', 'בטיפול': 'working', 'מוכן לבדיקה': 'ready' })[s] || 'new';
 const row = (title, status, category = 'יומן הבריאות', bucket = 'open') => ({ title, status, category, bucket });
 
-test('requests sit in lanes (needs you, in progress), each line with one state line and a state class', () => {
+test('what needs Noam is a lane on top; the other open requests are one folded line, each with a state class', () => {
   const html = requestsHtml([row('להפעיל את התיקון', 'נדרש מענה', 'אימון', 'owner'), row('קטלבל בלבד', 'בטיפול', 'אימון'), row('גרנולה בתפריט', 'בטיפול', 'תפריט')], tone);
-  assert.equal((html.match(/class="wp-lane /g) || []).length, 2);
-  assert.ok(html.indexOf('wp-lane need') < html.indexOf('wp-lane going'), 'needs you comes first');
+  assert.equal((html.match(/class="wp-lane /g) || []).length, 1);
+  assert.ok(html.indexOf('wp-lane need') < html.indexOf('wp-old'), 'needs you comes first, the open requests are folded after it');
   assert.match(html, /wp-req wp-wait/); assert.match(html, /wp-req wp-work/);
   assert.match(html, /נדרש מענה/);
 });
@@ -26,10 +26,9 @@ test('text from data is escaped, never injected', () => {
   assert.doesNotMatch(requestsHtml([row('<img src=x onerror=alert(1)>', 'בטיפול')], tone), /<img/);
 });
 
-test('a long lane shows the first five and folds the rest; needs-you stays visible', () => {
+test('needs-you stays visible on top while the other open requests sit in the fold', () => {
   const rows = Array.from({ length: 9 }, (_, i) => row('בקשה ' + i, i === 8 ? 'נדרש מענה' : 'בטיפול', 'אימון'));
   const html = requestsHtml(rows, tone);
   assert.equal((html.match(/class="wp-req /g) || []).length, 9);
-  assert.match(html, /<details class="wp-more"><summary>עוד 3/);
-  assert.ok(html.indexOf('בקשה 8') < html.indexOf('בקשה 0'), 'the request that needs Noam is in the first lane');
+  assert.ok(html.indexOf('בקשה 8') < html.indexOf('wp-old'), 'the request that needs Noam is above the fold');
 });

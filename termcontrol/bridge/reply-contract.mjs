@@ -3,6 +3,8 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// A prompt Noam is meant to paste elsewhere (outside research, another AI) must be one fenced block he can copy (R-21817).
+const PASTE_PROMPT = /(?:research prompt|prompt (?:for|to) (?:use|paste|research|give)|prompt you can (?:use|paste)|פרומפט)/i;
 // A reply that only announces that a result exists ("the review has returned") without giving it is not a report.
 const ANNOUNCES = /(?:has returned|have returned|is ready|are ready|results? (?:is|are) in|has finished|have finished|is done|are done|completed|חזר[הו]?(?![\u0590-\u05FF])|הסתיימ[הו]|מוכן[הים]?(?![\u0590-\u05FF])|הושלמ[הו])/i;
 // Talk about something still to come ("I will tell you when it is ready") is a promise, not a missing result.
@@ -42,6 +44,8 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'labels', instruction: '[Reply contract] Your last reply mixed English labels (like "Try:" or "Goal:") into Hebrew text. Write the same answer again now in Hebrew only, labels included, in at most 4 short lines. Do not repeat the work.' };
   if (PLUMBING_ID.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
+  if (PASTE_PROMPT.test(String(replyText || '')) && !/```[\s\S]+```/.test(String(replyText || '')))
+    return { kind: 'prompt', instruction: '[Reply contract] You gave Noam a prompt for outside use but not as a copy-ready block. Write the answer again now: one short line saying what the prompt is for, then the whole prompt alone inside one fenced markdown block (three backticks), ready to copy, then one line on what to do with the result.' };
   if (MANUAL_ERRAND.test(String(replyText || '')))
     return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))

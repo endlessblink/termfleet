@@ -41,8 +41,22 @@ function doneFold(items, now) {
   return `<div class="wp-lane done"><details class="wp-old"><summary><span>הושלם</span><span>${items.length} ›</span></summary><ul>${items.map(line).join('')}</ul></details></div>`;
 }
 
+/** One running process: what, who, how long it has run, and when it should finish (R-21805). */
+export function processesHtml(processes, now = Date.now()) {
+  const list = (processes || []).filter((p) => p && p.name);
+  if (!list.length) return '';
+  const card = (p) => {
+    const ran = Math.max(1, Math.round((now - Number(p.startedAt || now)) / 60_000));
+    const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
+    const pct = usual ? Math.min(95, Math.round((ran / usual) * 100)) : 0;
+    const eta = usual ? (ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : `צפי: עוד כ־${Math.max(1, usual - ran)} דקות`) : 'אין עדיין נתונים להערכה';
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b><p dir="auto">${esc(p.name)}</p>${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+  };
+  return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${list.length}</span></p>${list.map(card).join('')}</div>`;
+}
+
 /** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */
-export function requestsHtml(rows, tone, { now = Date.now() } = {}) {
+export function requestsHtml(rows, tone, { now = Date.now(), processes = [] } = {}) {
   const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
   const cleared = (r) => (r.details || []).length > 0 && r.details.every((d) => d.status === 'dropped');
   const closed = rows.filter((r) => (r.bucket === 'context' || r.bucket === 'history') && !cleared(r));
@@ -54,9 +68,10 @@ export function requestsHtml(rows, tone, { now = Date.now() } = {}) {
   const ul = (items) => `<ul>${items.map((r) => requestLine(r, tone, now)).join('')}</ul>`;
   const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p>${ul(items.slice(0, SHOW_PER_TOPIC))}${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>עוד ${items.length - SHOW_PER_TOPIC}</summary>${ul(items.slice(SHOW_PER_TOPIC))}</details>` : ''}</div>` : '';
   const everything = [...need, ...going];
-  const bar = everything.length ? `<div class="wp-bar">${old.length ? `<button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(old).join(','))}">לתת לסוכן למיין את הישנות</button>` : ''}<button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
-  const oldFold = old.length ? `<details class="wp-old"><summary><span>ישנות, ללא תוצאה</span><span>${old.length} ›</span></summary>${ul(old)}</details>` : '';
-  const html = bar + lane('need', 'נדרש ממך', need) + lane('going', 'מהיומיים האחרונים', recent) + oldFold + doneFold(closed, now);
+  const bar = going.length ? `<div class="wp-bar"><button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(going.filter(isOld)).join(','))}"${going.some(isOld) ? '' : ' hidden'}>לתת לסוכן למיין את הישנות</button><button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
+  // Everything that is neither waiting for him nor a process is one folded line, not a list of echoes of his messages.
+  const openFold = going.length ? `<details class="wp-old"><summary><span>בקשות פתוחות ישנות</span><span>${going.length} ›</span></summary>${bar}${ul(going)}</details>` : '';
+  const html = lane('need', 'ממתין לך', need) + processesHtml(processes, now) + openFold + doneFold(closed, now);
   return html || '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
 }
 
@@ -99,6 +114,13 @@ export const panelCss = `
 #work-dashboard .wp-old>summary{display:flex;justify-content:space-between;cursor:pointer;list-style:none;padding:10px 0;font-size:13.5px;color:var(--muted)}
 #work-dashboard .wp-old>summary::-webkit-details-marker{display:none}
 #work-dashboard .wp-old ul{list-style:none;margin:0;padding:0 0 8px}
+#work-dashboard .wp-proc{background:var(--surface);border-radius:16px;padding:12px 14px;margin:0 0 8px}
+#work-dashboard .wp-proc b{display:flex;gap:8px;align-items:center;font-weight:500;font-size:15px}
+#work-dashboard .wp-proc b .wp-dot{margin-top:0}
+#work-dashboard .wp-proc p{margin:4px 0 0;font-size:13.5px;color:var(--muted)}
+#work-dashboard .wp-bar5{height:5px;border-radius:5px;background:var(--line);margin:10px 0 4px;overflow:hidden}
+#work-dashboard .wp-bar5 i{display:block;height:100%;background:var(--working);border-radius:5px}
+#work-dashboard .wp-eta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim)}
 #work-dashboard .wp-open{font-size:12.5px}
 #work-dashboard .wp-more ul{list-style:none;margin:0;padding:0}
 #work-dashboard .wp-more summary,#work-dashboard .wp-done summary{font-size:13px;color:var(--dim);padding:8px 4px;cursor:pointer}
