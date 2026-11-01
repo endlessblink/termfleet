@@ -15,7 +15,8 @@ import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
-import { languageHint, languageOf, replyLanguageProblem } from './reply-language.mjs';
+import { languageOf } from './reply-language.mjs';
+import { replyHint, replyProblem, stripCockpitLines } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -201,7 +202,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- When the work involves a picture Noam sent, pass the picture itself: add `--image <full path>` (once per picture) to `termfleet-team send`, `ask` or `start`. A path written inside your sentence reaches the terminal as plain text, and the agent there does not see the picture.',
     '- Always close a terminal you started once its work is done: right after you checked its result and told Noam, run `termfleet-team close <who>`, unless you are sending it more work now. Never leave a finished terminal open "just in case"; Noam does not want finished terminals piling up. The command refuses while one is working, waiting for Noam, or has unsaved work: then leave it open, say why, and close it once that is resolved. A terminal agent may also close itself when its work is done (`termfleet-team close self`); that is fine.',
     '- Keep Noam\'s requests in his exact words. For a new or unclear request, read it back as a short numbered list first.',
-    '- Every reply reporting a fix, version, release or ready item must include a plain line: Try: <exact action Noam should take> <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
+    '- Every reply reporting a fix, version, release or ready item must include a plain line starting with the label Try (in Hebrew: לנסות) and the exact action Noam should take <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
     '- Never say "done" without proof (what ran and what it showed).',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
     '- Keep going: when Noam asked for something, or the next step is safe and can be undone (reading, planning, drafting, building, testing, saving, handing work to a terminal), do it now in this same turn. Never stop to ask for his go ("say go when you want me to", "want me to start?") for that: he does not want the flow to stop. End with "Waiting for Noam: <what>" only for spending money, posting publicly, messaging people, deleting, a step only he can do (signing in, a code, trying it), or a real choice between two truly different outcomes (ask that as a question card). The Go ahead buttons under your messages are for those real approvals only.',
@@ -845,6 +846,7 @@ export class Bots {
   append(id, message) {
     // All answer paths (main, quick side answer and worker echo) pass here.
     // Repair before persistence/publication; never reflow the owner's words.
+    if (['bot', 'activity'].includes(message.role) && message.text) message = { ...message, text: stripCockpitLines(message.text) };
     if (message.role === 'bot' && message.text) message = { ...message, ...readableReply(message.text) };
     if (message.structure?.remaining) console.error(`[bots] Message structure issue: ${message.structure.remaining}`);
     const entry = { id: newId(), at: this.now(), ...message };
@@ -3421,15 +3423,15 @@ export class Bots {
         const fresh = this.read(id);
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       }
-      // A reply must be in the language Noam wrote: otherwise it is held and rewritten once (R-21602).
+      // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       if (bot && asked && !result.error && !result.stopped && !asked.question && !listed?.checklist && String(asked.text || '').trim() && !eventIds.length) {
-        const problem = replyLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text);
+        const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text);
         const fresh = this.read(id);
         if (problem && fresh && !fresh.heldLanguage) {
           fresh.heldLanguage = true;
           this.write(fresh);
           const queue = this.queues.get(id) || [];
-          queue.unshift('[Language] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew, in short plain sentences. Do not repeat the work.');
+          queue.unshift(problem.instruction);
           this.queues.set(id, queue);
           asked.text = '';
           held = true;
@@ -4038,7 +4040,7 @@ export class Bots {
     if (!bot) return { error: 'That bot no longer exists.' };
     const questionContext = questionStateContext(this.messages(id));
     if (questionContext.text) text += `\n\n${questionContext.text}`;
-    { const hint = languageHint(this.messages(id).findLast((m) => m.role === 'operator')?.text || ''); if (hint) text += `\n\n${hint}`; }
+    { const hint = replyHint(this.messages(id).findLast((m) => m.role === 'operator')?.text || ''); if (hint) text += `\n\n${hint}`; }
     const questionTurn = this.running.get(id);
     if (questionTurn) questionTurn.questionContextRevision = questionContext.revision;
     // Noam 2026-10-26: the header showed 8 open tasks the bot never worked on and could not name.

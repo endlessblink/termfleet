@@ -24,7 +24,7 @@ export function countedNotes(items) {
 }
 
 export function housekeepingHtml(m, { ui }) {
-  const notes = countedNotes(m.items);
+  const notes = countedNotes(m.items.map((x) => ({ ...x, text: plainNote(x.text, ui) })));
   const repeated = notes.filter((x) => x.n > 1).length;
   const title = `${ui('Housekeeping', 'סידור פנימי')} · ${m.items.length} ${ui('notes', 'הערות')}${repeated ? `, ${repeated} ${ui('repeated', 'חוזרות')}` : ''}`;
   return `<details class="housekeeping" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(title)} ›</summary><ul>${notes.map((x) => `<li dir="auto">${esc(x.text)}${x.n > 1 ? ` <span class="hk-n">(${x.n}×)</span>` : ''}</li>`).join('')}</ul></details>`;
@@ -61,6 +61,14 @@ export function stepsHtml(m, { ui }) {
 export function agentLabel(name) {
   const t = String(name ?? '').replace(/\s+/g, ' ').trim();
   return t && t.length <= 32 && t.split(' ').length <= 4 ? t : 'a terminal agent';
+}
+
+/** Notes the team scripts write in English, shown short and in his language. */
+export function plainNote(text, ui) {
+  const m = /^Closed the "(.*)" terminal; its work was finished\.$/s.exec(String(text || ''));
+  if (!m) return String(text ?? '');
+  const name = agentLabel(m[1]), generic = name === 'a terminal agent';
+  return ui(`Closed ${generic ? 'the terminal agent' : name}: its work was finished.`, `סגרתי את ${generic ? 'סוכן המסוף' : name}, העבודה שלו הסתיימה.`);
 }
 
 export const housekeepingCss = `

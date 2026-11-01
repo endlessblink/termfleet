@@ -1,0 +1,33 @@
+// Noam 2026-11-01 (R-21626): "still too long, not structured, mixes english and hebrew for no reason".
+// One reply contract for every bot reply: his language (labels too), short, and no cockpit lines. Pure.
+import { languageOf, replyLanguageProblem } from './reply-language.mjs';
+
+const MAX_WORDS = 90;
+const ENGLISH_LABEL = /(?:^|[\s(])(?:Goal|Task|Try|Next|Done|Note|Status)\s*:/;
+const COCKPIT = /\s*\b(?:Goal|Task)\s*:[\s\S]*$/;
+const words = (t) => String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+
+/** The cockpit's Goal:/Task: lines are for the cockpit, never for the chat. */
+export function stripCockpitLines(text) {
+  const t = String(text || '');
+  return /\b(?:Goal|Task)\s*:/.test(t) ? t.replace(COCKPIT, '').trimEnd() : t;
+}
+
+/** The reply contract as one short instruction added to every turn. */
+export function replyHint(ownerText) {
+  const lang = languageOf(ownerText);
+  if (lang === 'he') return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). At most 4 short lines: what is true now, what is still open, what happens next. No long paragraphs, no pasted reports; details only if he asks. Links and names can stay as they are.]';
+  // English chats get no added text: the gate below still holds the length and structure.
+  return '';
+}
+
+/** { kind, instruction } when the reply breaks the contract, else null. */
+export function replyProblem(ownerText, replyText) {
+  const lang = replyLanguageProblem(ownerText, replyText);
+  if (lang) return { kind: 'language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew only, in at most 4 short lines. Do not repeat the work.' };
+  if (languageOf(ownerText) === 'he' && ENGLISH_LABEL.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
+    return { kind: 'labels', instruction: '[Reply contract] Your last reply mixed English labels (like "Try:" or "Goal:") into Hebrew text. Write the same answer again now in Hebrew only, labels included, in at most 4 short lines. Do not repeat the work.' };
+  if (words(replyText) > MAX_WORDS)
+    return { kind: 'long', instruction: '[Reply contract] Your last reply was too long. Write the same answer again now in at most 4 short lines: what is true now, what is still open, what happens next. Do not repeat the work.' };
+  return null;
+}

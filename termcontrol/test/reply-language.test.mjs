@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { languageOf, languageHint, replyLanguageProblem } from '../bridge/reply-language.mjs';
+import { languageOf, replyLanguageProblem } from '../bridge/reply-language.mjs';
+import { replyHint as languageHint } from '../bridge/reply-contract.mjs';
 import { Bots } from '../bridge/bots.mjs';
 
 test('language is read from his letters, ignoring code, links and ids', () => {
@@ -42,7 +43,7 @@ test('an English reply to a Hebrew message is held and rewritten once, and only 
   bots.send(bot.id, 'אני רוצה שהתיקון יהיה בפרודקשן', { owner: true });
   for (let i = 0; i < 800 && (bots.running.has(bot.id) || !prompts.length); i++) await wait(5);
   assert.equal(prompts.length, 2);
-  assert.match(prompts[0], /Reply language: Hebrew/);
+  assert.match(prompts[0], /Reply contract[\s\S]*Hebrew/);
   assert.match(prompts[1], /Hebrew/);
   const shown = bots.messages(bot.id).filter((m) => m.role === 'bot').map((m) => m.text);
   assert.deepEqual(shown, [replies[1]]);

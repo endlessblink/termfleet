@@ -14,3 +14,12 @@ test('both the writer and the screen use it', () => {
   assert.match(fs.readFileSync(new URL('../../scripts/termfleet-team.mjs', import.meta.url), 'utf8'), /agentLabel\(/);
   assert.match(fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8'), /agentLabel\(m\.to\)/);
 });
+
+import { plainNote } from '../app/housekeeping.mjs';
+test('the "Closed the terminal" note names the agent shortly and speaks his language (R-21626)', () => {
+  const ui = (en, he) => he;
+  const raw = 'Closed the "Noam\'s full request is attached word for word - follow every numbered requirement" terminal; its work was finished.';
+  assert.equal(plainNote(raw, ui), 'סגרתי את סוכן המסוף, העבודה שלו הסתיימה.');
+  assert.equal(plainNote('Closed the "Desk Gmail drafts" terminal; its work was finished.', ui), 'סגרתי את Desk Gmail drafts, העבודה שלו הסתיימה.');
+  assert.equal(plainNote('anything else', ui), 'anything else');
+});
