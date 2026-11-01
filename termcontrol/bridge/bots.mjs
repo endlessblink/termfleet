@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
-import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow } from './work-order.mjs';
+import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -2135,7 +2135,7 @@ export class Bots {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Noam's one tap on the read-back: confirm the order, or drop it so he can say what to change.
-    if (owner && bot.workOrders && bot.workOrder?.state === 'proposed') {
+    if (owner && workOrdersOn(bot) && bot.workOrder?.state === 'proposed') {
       if (isConfirm(text)) { bot.workOrder = { ...bot.workOrder, state: 'confirmed', confirmedAt: this.now() }; this.write(bot); }
       else if (isChange(text)) { delete bot.workOrder; this.write(bot); }
     }
@@ -3472,7 +3472,7 @@ export class Bots {
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       }
       // Work Order: the bot's done-when block becomes a one-tap read-back; [order-done] closes a confirmed order (R-21850..54).
-      if (bot?.workOrders && asked && !result.error && !result.stopped) {
+      if (workOrdersOn(bot) && asked && !result.error && !result.stopped) {
         const fresh = this.read(id);
         const order = fresh?.workOrder;
         const asking = this.running.get(id)?.workOrderAsking;
@@ -4156,7 +4156,7 @@ export class Bots {
     const questionContext = questionStateContext(this.messages(id));
     if (questionContext.text) text += `\n\n${questionContext.text}`;
     // Work Orders (pc-helper first): a confirmed order rides in every turn; a new real request is first read back as "done when" checks.
-    if (bot.workOrders) {
+    if (workOrdersOn(bot)) {
       const order = this.read(id)?.workOrder;
       const lastOwner = this.messages(id).findLast((m) => m.role === 'operator');
       if (order?.state === 'confirmed') text += `\n\n${orderBlock(order)}`;

@@ -55,3 +55,6 @@ export function reportRow(order) {
   const done = order.checks.filter((c) => c.met).map((c) => c.text), open = order.checks.filter((c) => !c.met).map((c) => c.text);
   return `Done when · ${done.length ? `met: ${done.join('; ')}` : 'met: none yet'}${open.length ? ` · open: ${open.join('; ')}` : ''}`;
 }
+
+/** Every bot, old and new, works with Work Orders; only an explicit `workOrders: false` turns one off (Noam R-21975). */
+export const workOrdersOn = (bot) => Boolean(bot) && bot.workOrders !== false;

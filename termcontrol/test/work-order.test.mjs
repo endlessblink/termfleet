@@ -52,9 +52,10 @@ test('with Work Orders on: a real request is proposed, confirmed with one tap, a
   await settle(bots, bot.id, 2, prompts);
   assert.match(prompts[1], /Work Order confirmed by Noam[\s\S]*1\. tool installed/);
   assert.equal(bots.read(bot.id).workOrder?.state, 'confirmed');
-  // a bot without the switch gets none of this
+  // a bot explicitly switched off gets none of this (every other bot has Work Orders by default)
   const plain = make(['ok']);
   const { bot: other } = plain.bots.create({ name: 'Plain', cwd: os.tmpdir() });
+  const o = plain.bots.read(other.id); o.workOrders = false; plain.bots.write(o);
   plain.bots.send(other.id, 'install the faster search and get me the results', { owner: true });
   await settle(plain.bots, other.id, 1, plain.prompts);
   assert.doesNotMatch(plain.prompts[0], /Work Order/);
