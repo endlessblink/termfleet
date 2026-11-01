@@ -524,8 +524,8 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
-// A finished agent wakes its bot only while the global automatic-actions switch is open (not paused, not draining).
-bots.automaticOpen = () => { const s = automatic.status?.() || {}; return s.paused === false && automatic.draining === false; };
+// A finished agent wakes its bot unless a real maintenance pause is on (not an old uncertain delivery, which is never replayed).
+bots.automaticOpen = () => automatic.maintenancePaused === false;
 bots.sortApplied = (botId, kept, all) => {
   const cleared = all.filter((id) => !kept.includes(id));
   if (!cleared.length) return;

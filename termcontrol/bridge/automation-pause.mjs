@@ -59,6 +59,15 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     try { stat(file); return 'maintenance marker'; }
     catch (error) { return error.code === 'ENOENT' ? null : 'maintenance marker unreadable'; }
   };
+  // A pause that is real maintenance (draining, storage trouble, startup or marker). An old uncertain delivery is NOT one: it is never replayed, and it must not stop unrelated follow-ups.
+  const hardReason = () => {
+    if (draining) return 'bridge draining';
+    if (storageBlocked) return 'automatic operation storage unavailable';
+    if (env.TC_PAUSE_AUTOMATIC_ACTIONS === '1') return 'startup maintenance pause';
+    if (!file) return null;
+    try { stat(file); return 'maintenance marker'; }
+    catch (error) { return error.code === 'ENOENT' ? null : 'maintenance marker unreadable'; }
+  };
   const status = () => {
     const why = reason();
     return { protocol: 'registered-automatic-drain-v1', paused: Boolean(why), reason: why, quiescence_verified: false,
@@ -134,7 +143,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     } catch (error) { finish(null, true); throw error; }
   };
   return {
-    get paused() { return Boolean(reason()); }, status, beginDrain,
+    get paused() { return Boolean(reason()); }, get maintenancePaused() { return Boolean(hardReason()); }, status, beginDrain,
     get draining() { return draining; },
     // Host-selected additive evidence reads only. No durable execution intent,
     // replay, or inherited admission for a nested delivery. Drain still awaits it.

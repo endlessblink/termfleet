@@ -42,6 +42,7 @@
 //
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
+import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
@@ -460,7 +461,7 @@ async function main(argv) {
       : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps() });
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
-    const name = pane.profile?.name || pane.project;
+    const name = agentLabel(pane.profile?.name || pane.project);
     if (!receipt.received && !receipt.queued) {
       recordInBot({ role: 'handoff', pane: pane.id, to: name, text: `NOT delivered: ${receipt.message}`.slice(0, 600) });
       fail(`NOT delivered to ${name} (${pane.id}). ${receipt.message}`, 3);

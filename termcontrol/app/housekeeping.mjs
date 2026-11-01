@@ -57,6 +57,12 @@ export function stepsHtml(m, { ui }) {
   return `<details class="housekeeping steps-fold" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(`${ui('Worked', 'עבד')} · ${m.items.length} ${ui('steps', 'צעדים')}`)} ›</summary><ul>${lines}</ul></details>`;
 }
 
+/** A hand-off names its agent by a short name; a long phrase is the start of a prompt, not a name. */
+export function agentLabel(name) {
+  const t = String(name ?? '').replace(/\s+/g, ' ').trim();
+  return t && t.length <= 32 && t.split(' ').length <= 4 ? t : 'a terminal agent';
+}
+
 export const housekeepingCss = `
 .housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}

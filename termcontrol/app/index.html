@@ -1482,7 +1482,7 @@ import { botAttention, botDiagnostics } from '/app/bot-attention.mjs';
 import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs';
 import { taskCardCss, plainOldUpdate } from '/app/task-card.mjs';
-import { foldHousekeeping, foldSteps, housekeepingHtml, stepsHtml, housekeepingCss } from '/app/housekeeping.mjs';
+import { foldHousekeeping, foldSteps, housekeepingHtml, stepsHtml, agentLabel, housekeepingCss } from '/app/housekeeping.mjs';
 {const st=document.createElement('style');st.textContent=taskCardCss+housekeepingCss;document.head.append(st);}
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
@@ -4208,7 +4208,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='activity')return `<div class="${activityClass(m.text)}" dir="auto">${esc(m.text)}</div>`;
       const internalHtml=internalMessageHtml(m,{esc,ui,when,currentFailure:bot.internalCheckFailure?.messageId===m.id?bot.internalCheckFailure:null,questionIds:internalQuestionIds});if(internalHtml!==null)return internalHtml;
       if(m.role==='event')return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(m.text.length>240?m.text.slice(0,239)+'…':m.text)}</div>`;
-      if(m.role==='handoff')return `<a class="bot-handoff" title="${esc(String(m.text||'').slice(0,300))}" href="#${esc(m.pane || '')}" dir="auto">↪ <b>${esc(ui(`Handed to ${m.to || 'a terminal agent'}`,`הועבר אל ${m.to || 'סוכן מסוף'}`))}${handoffCount.get(m.id)?esc(ui(` (${handoffCount.get(m.id)} terminals)`,` (${handoffCount.get(m.id)} מסופים)`)):''}</b></a>`;
+      if(m.role==='handoff')return `<a class="bot-handoff" title="${esc(String(m.text||'').slice(0,300))}" href="#${esc(m.pane || '')}" dir="auto">↪ <b>${esc(ui(`Handed to ${agentLabel(m.to)}`,`הועבר אל ${agentLabel(m.to)==='a terminal agent'?'סוכן מסוף':agentLabel(m.to)}`))}${handoffCount.get(m.id)?esc(ui(` (${handoffCount.get(m.id)} terminals)`,` (${handoffCount.get(m.id)} מסופים)`)):''}</b></a>`;
       if(m.role==='error')return `<div class="bot-error" role="alert" dir="auto">${esc(ui('The bot could not answer: ','הבוט לא הצליח לענות: ')+m.text)}</div>`;
       if(m.role==='terminal-ask')return liveTermAsk(m)?'':termAskHtml(m);
       if(m.role==='reminder' || m.role==='stuck'){const jumpCard=m.role==='reminder'&&m.card&&data.messages.some(c=>c.id===m.card&&liveTermAsk(c))?` <a href="#" class="reminder-jump" onclick="const pin=document.querySelector('.term-ask-pinned');if(pin)pin.open=true;this.closest('#main')?.querySelector('.term-ask-pinned [data-term-ask=&quot;${esc(m.card)}&quot;]')?.scrollIntoView({behavior:'smooth',block:'center'})||this.closest('#main')?.scrollTo({top:this.closest('#main').scrollHeight,behavior:'smooth'});return false">${ui('↓ Answer','↓ לענות')}</a>`:'';return `<div class="bot-note bot-event bot-${m.role}" role="${m.role==='stuck'?'alert':'note'}" dir="auto">${m.role==='stuck'?'⚠️':'⏰'} ${esc(m.text)}${jumpCard}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;}
