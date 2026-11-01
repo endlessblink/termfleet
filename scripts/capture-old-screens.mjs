@@ -64,7 +64,7 @@ try {
   child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: repo, stdio: 'ignore', env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: config, TERMFLEET_REQ_DIR: req, TC_BOTS_HOME: home, TC_NO_AGENT_STATUS: '1', TC_TRIAL_DIR: path.join(tmp, 'trial') } });
   for (let i = 0; i < 120; i++) { try { await fetch(base + '/login'); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   browser = await chromium.launch({ headless: true });
-  for (const [name, viewport] of [['desktop', { width: 1800, height: 940 }], ['phone', { width: 390, height: 800 }]]) {
+  for (const [name, viewport] of [['desktop', { width: Number(process.env.W) || 1800, height: 940 }], ['phone', { width: 390, height: 800 }]]) {
     const page = await browser.newPage({ viewport });
     await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
     await page.goto(base);
@@ -81,6 +81,7 @@ try {
       await page.locator('.wp-req [data-wp-ask]').first().click(); await page.waitForTimeout(1500);
       console.log('ASKTEST', await page.locator('.work-fresh').innerText());
     }
+    if (process.env.OVERFLOW) console.log('OVERFLOW', name, await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: innerWidth })));
     if (process.env.STYLE) console.log(JSON.stringify(await page.evaluate(() => { const e = document.querySelector('.bot-model-pill'); if (!e) return 'no pill'; const c = getComputedStyle(e); return { bg: c.backgroundColor, radius: c.borderRadius, border: c.border, cls: e.className, parent: e.parentElement.className, margin: c.margin }; })));
     await page.screenshot({ path: path.join(outDir, `old-${name}.png`) });
     for (const variant of ['a', 'b', 'c']) {

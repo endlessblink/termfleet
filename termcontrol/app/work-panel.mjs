@@ -50,8 +50,10 @@ export const panelCss = `
 #work-dashboard .wp-ok .wp-dot{background:#7fb89a}
 #work-dashboard .wp-wait{background:#2b2017}
 #work-dashboard .wp-wait .wp-dot{background:var(--waiting)}
-#work-dashboard .wp-acts{display:flex;gap:8px;margin-top:8px}
-#work-dashboard .wp-acts button{min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer}
+#work-dashboard .wp-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#work-dashboard .wp-req>div{min-width:0;flex:1}
+#work-dashboard .wp-req p{overflow-wrap:anywhere}
+#work-dashboard .wp-acts button{min-height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;white-space:normal}
 #work-dashboard .wp-acts button:hover{color:var(--text);background:var(--surface-2)}
 #work-dashboard .wp-open{font-size:12.5px}
 #work-dashboard .wp-more ul{list-style:none;margin:0;padding:0}
