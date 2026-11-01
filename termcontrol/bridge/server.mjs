@@ -1133,7 +1133,10 @@ const handle = async (req, res) => {
     const inventory = await currentPanes();
     const durations = durationsFromBots(path.dirname(bots.folder(botId)));
     const usual = usualMinutes(durations);
-    const processes = bots.helpers(botId).filter((h) => !h.ended && Number(h.at) > 0).map((h) => {
+    // One terminal can receive several instructions: it is timed from the latest one, listed once.
+    const latest = new Map();
+    for (const h of bots.helpers(botId)) if (h?.paneId && Number(h.at) > 0 && (!latest.has(h.paneId) || Number(h.at) >= Number(latest.get(h.paneId).at))) latest.set(h.paneId, h);
+    const processes = [...latest.values()].filter((h) => !h.ended).map((h) => {
       const pane = inventory.panes.find((p) => p.id === h.paneId);
       if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting'].includes(stateOf(pane))) return null;
       // The headline is the agent's short plain name; what it is doing right now is its own latest status line, never its raw task prompt.
