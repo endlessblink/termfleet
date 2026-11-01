@@ -3383,6 +3383,21 @@ export class Bots {
         const fresh = this.read(id);
         if (fresh.heldTestingHandoff) { delete fresh.heldTestingHandoff; this.write(fresh); }
       }
+      // A turn that ends with nothing to read (only actions) is asked once for a closing reply; nothing shows until it answers (R-21475).
+      if (bot && asked && !result.error && !result.stopped && !eventIds.length && !asked.question && !listed?.checklist && !String(asked.text || '').trim() && !findMedia('').media.length) {
+        const fresh = this.read(id);
+        if (fresh && !fresh.heldEmptyReply) {
+          fresh.heldEmptyReply = true;
+          this.write(fresh);
+          const queue = this.queues.get(id) || [];
+          queue.unshift('[Closing reply needed] Your last turn ended without any written reply. Write the closing reply to Noam now: what you did, what is still running or waiting, and what happens next. Do not repeat the work.');
+          this.queues.set(id, queue);
+          held = true;
+        } else if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
+      } else if (bot && asked && String(asked.text || '').trim()) {
+        const fresh = this.read(id);
+        if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
+      }
       // The same reply twice in a row (no message from him in between) is kept but not shown.
       let duplicate = false;
       if (bot && asked && !asked.question && !listed?.checklist && asked.text && !findMedia(asked.text).media.length) {
@@ -3405,7 +3420,7 @@ export class Bots {
       const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || quietDiagnostic || (held && !asked.text));
       const answered = this.running.get(id)?.startedAt;
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
-      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : 'This turn ended without a written reply.'), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(duplicate ? { duplicate: true } : {}) });
+      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(duplicate ? { duplicate: true } : {}) });
        // Guard: check for hollow messages and poor structure
        if (bot && !silent && !result.error && asked.text) {
          const msg = asked.text;
@@ -3678,6 +3693,16 @@ export class Bots {
   }
 
   /** At the end of a turn, steer messages it never took are queued as the next turn. */
+  /** What really happened since Noam's last message, in plain words, for a turn that ended with nothing written (R-21478: "no answer is a fail"). */
+  turnFacts(id) {
+    const chat = this.messages(id);
+    const since = [];
+    for (let k = chat.length - 1; k >= 0 && chat[k].role !== 'operator'; k--) since.unshift(chat[k]);
+    const to = [...new Set(since.filter((e) => e.role === 'handoff' && e.to).map((e) => e.to))];
+    if (to.length) return `I handed this to ${to.join(' and ')}. They are working on it and I will report here when they finish.`;
+    return 'I did not manage to write you an answer this time and nothing new was done. Please send it again.';
+  }
+
   queueLeftSteer(id) {
     let left = [];
     try { left = takeSteer(this.folder(id)); } catch { left = []; }
