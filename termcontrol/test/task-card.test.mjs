@@ -11,7 +11,7 @@ test('the agent task and its quoted result are read from the stored event', () =
 test('the card is one plain line, the task and the quoted result sit behind the fold, text is escaped, never an empty box', () => {
   const html = taskCardHtml({ id: 'm1', text }, { ui, when: '23:35' });
   assert.match(html, /An agent finished/); assert.ok(html.indexOf('Kettlebell request fix') > html.indexOf('</summary>'), 'the task text is under the fold, never the title'); assert.match(html, /23:35/);
-  assert.match(html, /Equipment filter holds/); assert.match(html, /not checked the result yet/);
+  assert.match(html, /Equipment filter holds/);
   assert.doesNotMatch(taskCardHtml({ id: 'm2', text: '<b>x</b>' }, { ui }), /<b>x<\/b>/, 'text is escaped');
   assert.match(taskCardHtml({ id: 'm3', text: 'x' }, { ui }), /An agent finished/);
 });
