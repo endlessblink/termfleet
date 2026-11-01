@@ -168,3 +168,5 @@ Rule from Noam (31 Oct): every fix is shipped; he can see what is being done; no
 - What unblocked it (D102 follow-up): a delivered helper result with no captured assignment authority stayed "unknown" forever, so the old chat always looked like it still owed a follow-up and the move refused. Now it is closed on delivery (and by the regular reconcile pass for ones already delivered); regression test termcontrol/test/delivered-unowned-closes.test.mjs fails before and passes now.
 - Also shipped tonight: S2.12 Claude usage has one writer/home (provider-state.json; the status-line file is only an inbox), per-bot token share column on the scorecard (D70), per-bot private move check (Rough-Cut_dev passes) and per-bot move queue (TC_NEW_BASE_BOTS / TC_NEW_BASE_MOVE_BOTS; NOT enabled: no other bot moves until the coach has proven itself on real chats).
 - Not yet proven: the coach's real chat on the phone (tomorrow-morning ask is scheduled for 09:00).
+
+- 1 Nov 02:42 hourly check: coach on the new base for 46 minutes, record core and writer up, scorecard since the move: 0 silent / 0 slow / 0 stuck / 0 errors; advisory second-model review of the last change: "root".
