@@ -7,7 +7,7 @@ import http from 'node:http';
 import { createTrialIntegration } from '../trial-control/integration.mjs';
 import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
 import { withNewBaseBot } from './trial-list.mjs';
-import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory } from './trial-bots.mjs';
+import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory, moveApproved } from './trial-bots.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -833,6 +833,11 @@ if (moveQueue.length) {
       } catch { /* the move simply waits */ }
       const ready = await integration.control.readiness();
       if (ready.enabled) { position++; attempts = 0; lastWhy = ''; return; }
+      // Noam's rule: a bot moves only after he approved the screen it moves to.
+      if (!moveApproved(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json'), botId)) {
+        if (lastWhy !== 'approval') { lastWhy = 'approval'; note({ waiting: ['Noam has not approved the new screen yet; nothing moves until he does.'], ...tag }); }
+        return;
+      }
       if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why), ...tag }); } return; }
       note({ moving: 'start', ...tag });
       await integration.control.command('on');

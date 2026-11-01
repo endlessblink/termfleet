@@ -92,6 +92,13 @@ event('received');event('result',{decision:{reply:'Fake answer from the private 
   try { await page.waitForFunction(() => /Fake answer from the private check/.test(document.body.innerText), null, { timeout: 30000 }); }
   catch (e) { console.error('screen text:', (await page.evaluate(() => document.body.innerText)).slice(-700)); console.error('bridge output:', out.slice(-800)); throw e; }
   step('a sent message gets the (fake) answer on the new screen', true);
+  // The wide desktop layout (the TermFleet window) must also land on the new screen, never on "That bot no longer exists" (Noam 1 Nov).
+  await page.setViewportSize({ width: 1800, height: 940 });
+  await page.goto(base); await page.waitForSelector(`[data-bot="${BOT}"]`, { timeout: 20000 });
+  await page.locator(`[data-bot="${BOT}"]`).first().click();
+  try { await page.waitForURL(/\/app\/trial\//, { timeout: 10000 }); }
+  catch (e) { console.error('desktop page text:', (await page.evaluate(() => document.body.innerText)).slice(0, 400)); throw new Error('FAILED: at desktop width the moved bot does not open the new screen'); }
+  step('at desktop width the moved bot also opens the new screen', true);
   const off = await call('POST', API + '/switch', { action: 'off' });
   step('switch off returns the old chat', off.status === 200 && off.json.enabled === false, off);
   const back = (await call('GET', '/api/bots')).json.bots.find((b) => b.id === BOT);
