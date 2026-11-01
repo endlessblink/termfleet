@@ -35,9 +35,14 @@ if (!command || command === 'list') {
   const { spawnSync } = await import('node:child_process');
   const { APPROVAL } = await import('./lib/design-gate.mjs');
   if (!file || !ex(file)) { process.stderr.write('Name the mockup file you showed him.\n'); process.exit(1); }
-  if (!/^[0-9a-f]{6,}$/.test(words)) { process.stderr.write('Give the id of his own words: --owner-words <id> (termfleet-team verify lists them).\n'); process.exit(1); }
-  const v = spawnSync('termfleet-team', ['verify', words], { encoding: 'utf8' });
-  if (!/genuine/i.test(`${v.stdout}${v.stderr}`)) { process.stderr.write('Those words are not verified as Noam\'s own.\n'); process.exit(1); }
+  const { ledgerHasRequest } = await import('./lib/design-gate.mjs');
+  if (/^R-\d+$/.test(words)) {
+    if (!ledgerHasRequest(words)) { process.stderr.write(`${words} is not one of Noam's recorded requests.\n`); process.exit(1); }
+  } else {
+    if (!/^[0-9a-f]{6,}$/.test(words)) { process.stderr.write('Give the id of his own words: --owner-words <id> (termfleet-team verify lists them) or his request id R-<n>.\n'); process.exit(1); }
+    const v = spawnSync('termfleet-team', ['verify', words], { encoding: 'utf8' });
+    if (!/genuine/i.test(`${v.stdout}${v.stderr}`)) { process.stderr.write('Those words are not verified as Noam\'s own.\n'); process.exit(1); }
+  }
   mk(dirname(APPROVAL), { recursive: true }); wf(APPROVAL, JSON.stringify({ mockup: file, words, at: Date.now() }));
   out('Mockup approval recorded for 24 hours.');
 } else if (command === 'exception') {

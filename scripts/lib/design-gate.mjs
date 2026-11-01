@@ -96,3 +96,8 @@ export function designDecision(payload, opts = {}) {
   }
   return { allow: false, message: `Design gate: this is a design ${kind === 'picture' ? 'picture' : 'file'} change, and the Impeccable design skill has not been loaded in this session. Noam: "you must force yourself with a gate to use impeccable design on any design". Load it first with the Skill tool (skill: "impeccable"), follow it, then retry. Also talk with Noam about the design direction before building it.` };
 }
+
+/** A request id counts as Noam's own words when it is in the request ledger (the same proof the plan's exception command uses). */
+export function ledgerHasRequest(id, ledger = process.env.TERMFLEET_LEDGER || path.join(homedir(), '.local/share/termfleet/requirements/ledger.jsonl')) {
+  try { return /^R-\d+$/.test(id) && readFileSync(ledger, 'utf8').includes(`"id":"${id}"`); } catch { return false; }
+}

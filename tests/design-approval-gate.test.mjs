@@ -31,3 +31,12 @@ test('an old approval, a missing mockup, or no words never unlock it', () => {
   fs.writeFileSync(approval, JSON.stringify({ mockup: mock, at: Date.now() }));
   assert.equal(approvedMockup({ approval }), null);
 });
+
+import { ledgerHasRequest } from '../scripts/lib/design-gate.mjs';
+test('a request id counts as his words only when it is in the request ledger', () => {
+  const ledger = path.join(dir, 'ledger.jsonl');
+  fs.writeFileSync(ledger, '{"e":"add","id":"R-21460"}\n');
+  assert.equal(ledgerHasRequest('R-21460', ledger), true);
+  assert.equal(ledgerHasRequest('R-99999', ledger), false);
+  assert.equal(ledgerHasRequest('abc', ledger), false);
+});
