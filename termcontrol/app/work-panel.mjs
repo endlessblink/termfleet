@@ -2,6 +2,8 @@
 // REQUESTS grouped by topic with a live state per request, and the AGENTS working for this bot. Pure: rows in, HTML out.
 // The rows come from projectWork() and activeTerminals() in work-dashboard.mjs, so the data and its checks are unchanged.
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SHOW_PER_TOPIC = 5;
+const urgency = (tone, row) => ({ waiting: 0, working: 1, ready: 2 })[tone(row.status)] ?? 3;
 const stateOf = (tone) => ({ waiting: 'wait', working: 'work', ready: 'ok' })[tone] || 'idle';
 
 /** One request line: a state dot, the words, and one short state line (what it needs from Noam or what is happening). */
@@ -18,7 +20,11 @@ export function requestsHtml(rows, tone) {
   const folded = rows.filter((r) => r.bucket === 'context' || r.bucket === 'history');
   const groups = new Map();
   for (const row of shown) { if (!groups.has(row.category)) groups.set(row.category, []); groups.get(row.category).push(row); }
-  const topics = [...groups].map(([name, items]) => `<div class="wp-topic"><p class="wp-topic-name"><span dir="auto">${esc(name)}</span><span>${items.length}</span></p><ul>${items.map((r) => requestLine(r, tone)).join('')}</ul></div>`).join('');
+  const topics = [...groups].map(([name, items]) => {
+    const ordered = [...items].sort((a, b) => urgency(tone, a) - urgency(tone, b));
+    const more = ordered.slice(SHOW_PER_TOPIC);
+    return `<div class="wp-topic"><p class="wp-topic-name"><span dir="auto">${esc(name)}</span><span>${items.length}</span></p><ul>${ordered.slice(0, SHOW_PER_TOPIC).map((r) => requestLine(r, tone)).join('')}</ul>${more.length ? `<details class="wp-more"><summary>עוד ${more.length}</summary><ul>${more.map((r) => requestLine(r, tone)).join('')}</ul></details>` : ''}</div>`;
+  }).join('');
   const done = folded.length ? `<details class="wp-done"><summary>הושלם ומידע · ${folded.length}</summary><ul>${folded.map((r) => requestLine(r, tone)).join('')}</ul></details>` : '';
   return topics || done ? topics + done : '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
 }
@@ -45,7 +51,8 @@ export const panelCss = `
 #work-dashboard .wp-wait{background:#2b2017}
 #work-dashboard .wp-wait .wp-dot{background:var(--waiting)}
 #work-dashboard .wp-open{font-size:12.5px}
-#work-dashboard .wp-done summary{font-size:13px;color:var(--dim);padding:8px 4px;cursor:pointer}
+#work-dashboard .wp-more ul{list-style:none;margin:0;padding:0}
+#work-dashboard .wp-more summary,#work-dashboard .wp-done summary{font-size:13px;color:var(--dim);padding:8px 4px;cursor:pointer}
 #work-dashboard .wp-agent{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 8px;background:var(--surface)}
 #work-dashboard .wp-agent-top{display:flex;gap:8px;align-items:center}
 #work-dashboard .wp-agent-top .wp-dot{margin-top:0}

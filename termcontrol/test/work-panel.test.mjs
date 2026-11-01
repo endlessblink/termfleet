@@ -24,3 +24,12 @@ test('agents are cards with their last update and a way to open the terminal; no
 test('text from data is escaped, never injected', () => {
   assert.doesNotMatch(requestsHtml([row('<img src=x onerror=alert(1)>', 'בטיפול')], tone), /<img/);
 });
+
+test('a long topic shows the most urgent five and folds the rest; needs-you comes first', () => {
+  const rows = Array.from({ length: 9 }, (_, i) => row('בקשה ' + i, i === 8 ? 'נדרש מענה' : 'בטיפול', 'אימון'));
+  const html = requestsHtml(rows, tone);
+  assert.equal((html.match(/class="wp-req /g) || []).length, 9);
+  assert.match(html, /<details class="wp-more"><summary>עוד 4/);
+  assert.ok(html.indexOf('בקשה 8') < html.indexOf('בקשה 0'), 'the request that needs Noam is first');
+  assert.ok(html.indexOf('בקשה 8') < html.indexOf('wp-more'), 'and is visible, not folded');
+});
