@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup 3 — All bots at a glance</title>
+<style>/* Shared tokens: TermControl's existing world, unchanged (near-black floor, Rubik 300/400/500, one muted accent for "waiting for you" only,
+   the rounded 18px bot card and round avatars Noam said he likes). Nothing here is a new brand; only the structure differs per mockup. */
+:root{
+  --bg:#121214; --panel:#18181b; --card:#222125; --card-2:#1d1c20; --line:#2c2b31; --line-2:#3a3940;
+  --text:#ececf0; --text-2:#b4b3bc; --text-3:#8a8993;
+  --accent:#e3a05a;          /* waiting for you, and nothing else */
+  --ok:#7fb89a; --work:#8aa4d6; --bad:#d9847f;
+  --r-card:18px; --r-pill:999px; --gap:12px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:400 15px/1.55 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:500;font-size:14px;color:#17161a;flex:none}
+.av-h{background:#c58be0}.av-f{background:#e48fb0}.av-p{background:#b79df0}.av-r{background:#e089c9}.av-a{background:#8f9bf0}.av-n{background:#8fa6f0}.av-b{background:#7fc4e8}.av-t{background:#6fd0bc}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.s-work{background:var(--work)}.dot.s-ok{background:var(--ok)}.dot.s-wait{background:var(--accent)}.dot.s-bad{background:var(--bad)}.dot.s-idle{background:var(--text-3)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--r-pill);background:var(--card);color:var(--text-2);font-size:12.5px}
+.pill.wait{background:#3a2a1a;color:#f0c490}
+.muted{color:var(--text-3)}
+.bubble{background:var(--card);border-radius:var(--r-card);padding:14px 16px;max-width:72ch}
+.me{background:#2c2a35;margin-inline-start:auto}
+.small{font-size:12.5px;color:var(--text-3)}
+.composer{display:flex;gap:10px;align-items:center;background:var(--card-2);border:1px solid var(--line);border-radius:22px;padding:10px 12px}
+.composer input{flex:1;background:none;border:0;color:var(--text);font:inherit;min-width:0}
+.composer input::placeholder{color:var(--text-3)}
+.send{width:36px;height:36px;border-radius:50%;background:#3a3940;display:grid;place-items:center;flex:none}
+.send.stop{background:#4a4650}
+@media (prefers-reduced-motion:no-preference){.pulse{animation:pulse 2.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
+</style>
+<!--
+THESIS: Before any single chat, one calm board answers "what is every bot doing and what needs me". A chat opens from its card without hiding the others. Refuses: a list that only shows names and last words.
+OWN-WORLD: TermControl as it is (near-black, Rubik, round avatars, 18px cards); amber only for "needs you".
+STORY: open the app, see the three things waiting for you first, then every bot with its current line and how fresh it is.
+FIRST VIEWPORT: "Needs you" row (3 cards), then a grid of all 8 bots with state, current line, age; right side shows a peek of the selected bot's last messages.
+SIGNATURE: freshness. Each card shows how long since its last real update, so a quiet bot is visible as quiet.
+-->
+<style>
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100vh}
+.board{overflow:auto;padding:24px 28px}
+h1{font:500 20px/1.2 Rubik;margin:0 0 4px}.lead{color:var(--text-3);margin:0 0 20px;font-size:14px}
+h2{font:500 13px/1 Rubik;color:var(--text-3);letter-spacing:.02em;margin:22px 0 10px}
+.needs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.need{background:#2b2017;border:1px solid #4a3522;border-radius:var(--r-card);padding:14px 16px;display:grid;gap:8px}
+.need .who{display:flex;gap:10px;align-items:center}.need .q{font-size:15px}
+.need .btns{display:flex;gap:8px}.btn{padding:6px 14px;border-radius:var(--r-pill);background:var(--card);font-size:14px}.btn.p{background:var(--accent);color:#1b1208;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.bot{background:var(--card-2);border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px;display:grid;gap:8px;text-align:start}
+.bot.on{background:var(--card);border-color:var(--line-2)}
+.bot .row{display:flex;gap:10px;align-items:center}
+.bot b{font-weight:500}.bot .line{font-size:14px;color:var(--text-2);min-height:2.9em}
+.bot .fresh{font-size:12.5px;color:var(--text-3);display:flex;gap:8px;align-items:center}
+.bot.stale .fresh{color:#e8b3af}
+.peek{background:var(--panel);border-inline-start:1px solid var(--line);padding:22px 18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.peek h3{font:500 16px/1.2 Rubik;margin:0}.peek .bubble{max-width:none;font-size:14px;padding:10px 14px}
+.peek .open{margin-top:auto}
+@media (max-width:900px){.app{grid-template-columns:1fr}.peek{display:none}.board{padding:16px}}
+</style></head>
+<body><div class="app">
+<section class="board"><h1>Your bots</h1><p class="lead">8 bots · 3 need you · 1 has been quiet too long</p>
+ <h2>NEEDS YOU</h2>
+ <div class="needs">
+  <div class="need"><div class="who"><span class="avatar av-h">H</span><b>health-coach_dev</b><span class="small" style="margin-inline-start:auto">4 min</span></div><div class="q">Activate the kettlebell fix for real?</div><div class="btns"><button class="btn">Not now</button><button class="btn p">Activate</button></div></div>
+  <div class="need"><div class="who"><span class="avatar av-p">P</span><b>pc-helper</b><span class="small" style="margin-inline-start:auto">9 h</span></div><div class="q">Approve cleaning the downloads folder?</div><div class="btns"><button class="btn">Not now</button><button class="btn p">Approve</button></div></div>
+  <div class="need"><div class="who"><span class="avatar av-f">F</span><b>Freelance-desk_dev</b><span class="small" style="margin-inline-start:auto">3 h</span></div><div class="q">3 questions about the lead scoring</div><div class="btns"><button class="btn p">Open</button></div></div>
+ </div>
+ <h2>ALL BOTS</h2>
+ <div class="grid">
+  <button class="bot on"><div class="row"><span class="avatar av-h">H</span><b>health-coach_dev</b><span class="dot s-work pulse" style="margin-inline-start:auto"></span></div><div class="line">Agent is fixing the granola menu</div><div class="fresh">Working · updated 1 min ago</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-f">F</span><b>Freelance-desk_dev</b><span class="dot s-wait" style="margin-inline-start:auto"></span></div><div class="line">Waiting for your answers</div><div class="fresh">3 waiting · 3 h</div></button>
+  <button class="bot stale"><div class="row"><span class="avatar av-t">f</span><b>fine-tuned</b><span class="dot s-bad" style="margin-inline-start:auto"></span></div><div class="line">Said it started the retrain; no news since</div><div class="fresh">No update for 8 h · bot will check at 10:30</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-p">P</span><b>pc-helper</b><span class="dot s-wait" style="margin-inline-start:auto"></span></div><div class="line">Waiting for you: approve the folder</div><div class="fresh">1 waiting · 9 h</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-r">R</span><b>Rough-Cut_dev</b><span class="dot s-idle" style="margin-inline-start:auto"></span></div><div class="line">One open task, nothing running</div><div class="fresh">Idle · 18 h</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-a">A</span><b>Agent-Manager</b><span class="dot s-idle" style="margin-inline-start:auto"></span></div><div class="line">Checked at 00:32, all quiet</div><div class="fresh">Idle · Sat</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-n">N</span><b>no-childerns-story</b><span class="dot s-idle" style="margin-inline-start:auto"></span></div><div class="line">Nothing running</div><div class="fresh">Idle · Wed</div></button>
+  <button class="bot"><div class="row"><span class="avatar av-b">B</span><b>Blich</b><span class="dot s-idle" style="margin-inline-start:auto"></span></div><div class="line">Nothing running</div><div class="fresh">Idle · Wed</div></button>
+ </div>
+</section>
+<aside class="peek"><h3>health-coach_dev</h3><div class="small">Latest in this chat</div>
+ <div class="bubble me" dir="auto">ומה עם הגרנולה? זה עדיין מופיע בתפריט</div>
+ <div class="bubble" dir="auto">מקבל. פתחתי לזה סוכן נפרד, ואני מסמן את זה בהבטחות.</div>
+ <div class="bubble" dir="auto">הסוכן עובד כרגע. אעדכן אותך כשהוא מסיים, ואבדוק את התוצאה לפני שאגיד שזה תוקן.</div>
+ <div class="composer open"><input placeholder="Message health-coach_dev…" aria-label="Message"><span class="send">↑</span></div></aside>
+</div></body></html>
