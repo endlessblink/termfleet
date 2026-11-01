@@ -44,3 +44,33 @@ test('an agent that says it is blocked gets a blocked row and its bot is told th
   assert.match(w[0].text, /outside my writable roots/);
   assert.match(w[0].text, /way around/i);
 });
+// Noam 2026-11-02 01:28: "in the terminal it says dust finished but the agent never updates". The real shape: a FOLLOWED Codex helper whose lifecycle hook never reports the finish.
+test('a followed Codex agent that finishes still gets its row, and its bot is woken when the hook stays silent for 2 minutes', async () => {
+  const { bots, bot, woke, t0, seen } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'pc-helper', at: t0, followed: true, provider: 'codex', name: 'Codex' }]));
+  const fresh = bots.read(bot.id); fresh.helperEnrollments = { '["terminal-h","1","codex","s"]': { cursor: 5, source: 'x' } }; bots.write(fresh);
+  const look = (now, turn, task) => checkBotEvents({ bots, seen, now, panes: [{ id: 'terminal-h', provider: 'codex', turn, statedTask: task }], readAsk: async () => null });
+  await look(t0 + M, 'working', 'Running dust'); await look(t0 + 2 * M, 'idle', 'Dust finished and saved its results in 10 seconds');
+  assert.equal(rows(bots, bot).length, 1);
+  assert.match(rows(bots, bot)[0].text, /finished · Dust finished/);
+  assert.equal(woke.filter((w) => w.why === 'helper-finished').length, 0, 'not yet: the hook may still report it');
+  await look(t0 + 5 * M, 'idle', 'Dust finished and saved its results in 10 seconds');
+  const w = woke.filter((x) => x.why === 'helper-finished');
+  assert.equal(w.length, 1);
+  assert.match(w[0].text, /Dust finished and saved its results/);
+  await look(t0 + 9 * M, 'idle', 'Dust finished and saved its results in 10 seconds');
+  assert.equal(woke.filter((x) => x.why === 'helper-finished').length, 1, 'once');
+});
+test('after a restart (no memory of it working) a followed agent that is idle with no finish record is still reported, once', async () => {
+  const { bots, bot, woke, t0 } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'pc-helper', at: t0, followed: true, provider: 'codex', name: 'Codex' }]));
+  const fresh = bots.read(bot.id); fresh.helperEnrollments = { '["terminal-h","1","codex","s"]': { cursor: 5, source: 'x' } }; bots.write(fresh);
+  for (const [i, now] of [t0 + 10 * M, t0 + 11 * M, t0 + 14 * M, t0 + 20 * M].entries()) await checkBotEvents({ bots, seen: i === 0 ? new Map() : (globalThis.__seen ||= new Map()), now, panes: [{ id: 'terminal-h', provider: 'codex', turn: 'idle', statedTask: 'Dust finished in 10 seconds' }], readAsk: async () => null });
+  assert.equal(rows(bots, bot).length, 1);
+  assert.equal(woke.filter((w) => w.why === 'helper-finished').length, 1);
+});
+test('an old finished agent that is not followed is never re-reported on first sight (no false positive)', async () => {
+  const { bots, bot, woke, t0 } = setup();
+  await checkBotEvents({ bots, seen: new Map(), now: t0 + 30 * M, panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'done long ago' }], readAsk: async () => null });
+  assert.equal(rows(bots, bot).length, 0); assert.equal(woke.length, 0);
+});

@@ -240,7 +240,10 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       const viaScreen = pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId);
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
       // The system itself tells Noam, without any model turn (R-21941): one plain row when the agent ends its turn.
-      if (before.state === 'working' && state === 'idle' && !h.followed) {
+      // A followed agent that is idle with no finish record since it was started is OWED a report, whatever this process saw (restart-proof: the chat record, not memory, decides; R-21941).
+      const rowSince = (bots.messages?.(b.id) || []).some((m) => m.pane === h.paneId && m.system && Number(m.at) > Number(h.at));
+      const owed = state === 'idle' && h.followed && Number(h.at) > 0 && !rowSince && before.state !== 'working';
+      if ((before.state === 'working' || owed) && state === 'idle' && !rowSince) {
         const says = agentSays(pane);
         const block = blockedLine(says);
         bots.append(b.id, { role: 'event', system: block ? 'blocked' : 'finished', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${block ? 'blocked' : 'finished'}${says ? ` · ${says}` : ''}` });
@@ -262,6 +265,19 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         // The one reminder after that: closing has become possible.
         blocked = false;
         bots.wake(b.id, `The finished terminal agent for "${label}" has no unsaved work any more, so it can be closed now: termfleet-team close ${h.paneId} (unless you are sending it more work).`, 'helper-close');
+      }
+      // The Codex hook can stay silent (its enrollment stuck on an old turn): after 2 idle minutes with no event for this pane, the screen state wakes the bot once (Noam 2 Nov: "dust finished but the agent never updates").
+      let { idleSince = 0, silentWoke = false } = before;
+      if (!viaScreen) {
+        if (state === 'idle') {
+          if (before.state === 'working' || (!idleSince && h.followed)) { if (!idleSince || before.state === 'working') { idleSince = now; silentWoke = false; } }
+          const hookSpoke = Object.values(bots.read?.(b.id)?.helperEvents || {}).some((e) => e?.identity?.paneId === h.paneId && Number(e.at) >= idleSince);
+          if (idleSince && !silentWoke && !hookSpoke && now - idleSince >= 2 * 60_000) {
+            silentWoke = true;
+            if (h.followed) bots.endFollow?.(b.id, h.paneId);
+            bots.wake(b.id, `The terminal agent you started for "${label}" has finished its turn. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work ("${bots.askedWords?.(b.id, h.at) || ''}"), and tell Noam in plain words, including anything he asked for that is not done.`, 'helper-finished');
+          }
+        } else { idleSince = 0; silentWoke = false; }
       }
       // One card per prompt until Noam answers it (Noam 2026-10-22: "להשאיר את אותה אחת עד
       // שאני אענה"). The open card lives in the chat itself, so a restart or a re-detected
@@ -380,7 +396,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         stuck = stuckKey;
       } else if (state === 'working') stuck = null;
       if (state === 'closed' && away >= 2) seen.delete(key);
-      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid });
+      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid, idleSince, silentWoke });
     }
     for (const w of bots.watches(b.id)) {
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on
