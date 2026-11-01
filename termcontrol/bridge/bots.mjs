@@ -851,6 +851,8 @@ export class Bots {
     // All answer paths (main, quick side answer and worker echo) pass here.
     // Repair before persistence/publication; never reflow the owner's words.
     if (['bot', 'activity'].includes(message.role) && message.text) message = { ...message, text: stripCockpitLines(message.text) };
+    // Narration sentences get the same structure repair as replies (numbered items on their own lines).
+    if (message.role === 'activity' && message.text && String(message.text).trim().split(/\s+/).length >= 5) message = { ...message, text: readableReply(message.text).text };
     if (message.role === 'bot' && message.text) message = { ...message, ...readableReply(message.text) };
     if (message.structure?.remaining) console.error(`[bots] Message structure issue: ${message.structure.remaining}`);
     const entry = { id: newId(), at: this.now(), ...message };

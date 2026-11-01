@@ -81,7 +81,8 @@ test('real main-turn and side-loop answers reach the same pre-publication guard'
   const socket = path.join(dir, 'daemon.sock'); fs.writeFileSync(socket, '');
   let release;
   const bots = new Bots({ dir: path.join(dir, 'bots'), checks: { home, socket }, bins: { claude: '/bin/true' },
-    run: () => new Promise(resolve => { release = resolve; }),
+    // The reply contract asks a reply over 90 words to be rewritten once; the rewrite (second run) answers at once and is shown as it is.
+    run: () => { if (release) return Promise.resolve({ text: audit }); return new Promise(resolve => { release = resolve; }); },
     side: async () => ({ text: `REPLY: ${audit}\nPASS_ON: no` }) });
   bots.ownerWordsBase = path.join(dir, 'owner-words');
   const { bot } = bots.create({ name: 'Formatting turns', cwd: os.tmpdir() });

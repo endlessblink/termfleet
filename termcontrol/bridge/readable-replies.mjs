@@ -69,8 +69,22 @@ function reflowLine(line) {
   return parts.join(separator);
 }
 
+/** "1. a. 2. b." written in one line: each numbered item starts its own line (only when the numbers run 1, 2, ...). */
+export function splitInlineList(text) {
+  const t = String(text || '');
+  const marks = [...t.matchAll(/(^|[\s.;:])(\d{1,2})\.\s+(?=[^\s\d])/g)].map((m) => ({ n: Number(m[2]), at: m.index + m[1].length }));
+  const run = [];
+  for (const m of marks) { if (m.n === run.length + 1) run.push(m); }
+  if (run.length < 2 || run[0].n !== 1) return t;
+  let out = '', last = 0;
+  run.forEach((m, i) => { out += t.slice(last, m.at).replace(/[ \t]+$/, ''); out += (m.at > 0 ? '\n' : '') ; last = m.at; });
+  out += t.slice(last);
+  // The sentence after the last item is not part of the list.
+  return out.replace(/^(\d{1,2}\. [^\n]*?[.!?”"])\s+((?:I|I\u2019ll|I'll|Then|Now|Next|The|This)\b)/gm, (m, item, rest, offset, whole) => (offset >= whole.lastIndexOf('\n') - 400 && whole.slice(offset).split('\n').length <= 2 ? `${item}\n${rest}` : m));
+}
+
 export function readableReply(text) {
-  const original = String(text || '');
+  const original = splitInlineList(String(text || ''));
   const before = replyStructureProblem(original);
   if (!before) return { text: original };
   const repaired = proseLines(original, reflowLine);
