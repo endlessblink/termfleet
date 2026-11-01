@@ -254,7 +254,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           const files = closeCheck(pane, h);
           blocked = files.length > 0;
           finishedAt = now;
-          bots.wake(b.id, `The terminal agent you started for "${label}" has finished. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work (\"${bots.askedWords?.(b.id, h.at) || ''}\"), and tell Noam in plain words, including anything he asked for that is not done. ` + (blocked
+          bots.wake(b.id, `The terminal agent you started for "${label}" has finished. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}${bots.read?.(b.id)?.workOrder?.state === 'confirmed' ? `Noam's confirmed done-when checks: ${bots.read(b.id).workOrder.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join(' ')} Report by check and mark each truly met with [met: n]. ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work (\"${bots.askedWords?.(b.id, h.at) || ''}\"), and tell Noam in plain words, including anything he asked for that is not done. ` + (blocked
             ? `It cannot be closed yet: it has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit, or leave it; you will be told once, when it can be closed. Do not try to close it before that.`
             : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished');
         }

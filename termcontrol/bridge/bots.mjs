@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
-import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction } from './work-order.mjs';
+import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -3486,8 +3486,14 @@ export class Bots {
             asked.text = card.text; asked.question = card.question;
           }
         } else if (order?.state === 'confirmed') {
+          const marked = takeMet(asked.text);
+          let next = marked.met.length ? applyMet(order, marked.met) : order;
+          asked.text = marked.text;
           const closed = takeOrderDone(asked.text);
-          if (closed.done) { asked.text = closed.text; fresh.workOrder = { ...order, state: 'done', doneAt: this.now() }; this.write(fresh); }
+          asked.text = closed.text;
+          // Only the checks close an order: [order-done] with an open check is ignored (design item 6).
+          if (closed.done && canClose(next)) next = { ...next, state: 'done', doneAt: this.now() };
+          if (next !== order) { fresh.workOrder = next; this.write(fresh); try { this.append(id, { role: 'event', system: 'order', text: reportRow(next) }); } catch { /* the order itself is saved */ } }
         }
       }
       // Requests the bot says it finished and checked end the reply with [done: R-..]; the line leaves the chat and the system closes exactly those (R-21650).

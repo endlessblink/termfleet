@@ -38,6 +38,20 @@ export const proposeInstruction = '[Work Order] This is a real request. Do not s
 /** What rides in every turn of a confirmed order. */
 export function orderBlock(order) {
   const checks = order.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join('\n');
-  return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, first find a way around it inside what you may already use; only if there is none, stop that route (no slower fallback) and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. End with [order-done] only when every check is met.]`;
+  return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, first find a way around it inside what you may already use; only if there is none, stop that route (no slower fallback) and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. When a check is truly met, end your reply with [met: 1] (its number; several as [met: 1,2]); the system keeps the count. End with [order-done] only when every check is met.]`;
 }
 export const takeOrderDone = (text) => { const t = String(text || ''); const m = /\s*\[order-done\]/i.exec(t); return m ? { text: t.replace(m[0], '').trim(), done: true } : { text: t, done: false }; };
+
+/** [met: 1,2] taken out of a reply: { text, met: [numbers] }. */
+export function takeMet(reply) {
+  const t = String(reply || ''); const met = [];
+  const text = t.replace(/\s*\[met:\s*([\d,\s]+)\]/gi, (_, n) => { for (const x of n.split(',')) { const v = Number(x); if (v >= 1) met.push(v); } return ''; }).trim();
+  return { text, met };
+}
+export const applyMet = (order, met) => ({ ...order, checks: order.checks.map((c, i) => (met.includes(i + 1) ? { ...c, met: true } : c)) });
+export const canClose = (order) => Boolean(order?.checks?.length) && order.checks.every((c) => c.met);
+/** The one line the system writes itself from the checks. */
+export function reportRow(order) {
+  const done = order.checks.filter((c) => c.met).map((c) => c.text), open = order.checks.filter((c) => !c.met).map((c) => c.text);
+  return `Done when · ${done.length ? `met: ${done.join('; ')}` : 'met: none yet'}${open.length ? ` · open: ${open.join('; ')}` : ''}`;
+}
