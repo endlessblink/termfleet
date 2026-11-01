@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup 2 — Thread and promises</title>
+<link rel="stylesheet" href="shared.css">
+<!--
+THESIS: Every "I'm working on it" becomes a line in a Promises column that cannot go quiet: it shows state, age, last update and what happens next. Refuses: promises that live only as a sentence in the scroll.
+OWN-WORLD: TermControl as it is (near-black, Rubik, round avatars, 18px cards); amber means "waiting for you" and red is only for a promise with no update past its limit.
+STORY: you glance right and know what every bot owes you; you glance left to read the conversation.
+FIRST VIEWPORT: chat list narrowed to a slim rail of avatars, the thread, and a Promises column with four live items, one of them overdue.
+SIGNATURE: the overdue line. When an agent is silent past 30 minutes the line turns red and says what the bot will do next (check the terminal, tell you).
+-->
+<style>
+.app{display:grid;grid-template-columns:76px minmax(0,1fr) 360px;height:100vh}
+.slim{background:var(--panel);border-inline-end:1px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 0}
+.slim .avatar{position:relative}.slim .avatar i{position:absolute;inset-inline-end:-3px;top:-3px;font-style:normal;font-size:11px;background:#3a2a1a;color:#f0c490;border-radius:99px;padding:0 6px}
+.slim .on{outline:2px solid var(--line-2);outline-offset:3px}
+main{display:flex;flex-direction:column;min-width:0;border-inline-end:1px solid var(--line)}
+header{padding:14px 24px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+header h1{font:500 17px/1.2 Rubik;margin:0}
+.thread{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:14px;max-width:760px;width:100%;margin-inline:auto}
+.dock{padding:0 24px 18px;max-width:808px;width:100%;margin-inline:auto}
+aside{background:var(--panel);padding:18px 16px;overflow:auto}
+aside h2{font:500 15px/1 Rubik;margin:0 0 4px}
+aside .lead{font-size:13px;color:var(--text-3);margin:0 0 14px}
+.promise{border:1px solid var(--line);border-radius:16px;background:var(--card-2);padding:12px 14px;margin-bottom:10px}
+.promise .top{display:flex;gap:8px;align-items:center}
+.promise b{font-weight:500}
+.promise .meta{font-size:12.5px;color:var(--text-3);margin-top:4px;display:flex;gap:10px;flex-wrap:wrap}
+.promise .next{font-size:13px;color:var(--text-2);margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+.promise.late{border-color:#5a2f2d;background:#241817}
+.promise.late .next{color:#e8b3af}
+.promise.wait{border-color:#4a3522;background:#2b2017}
+.tabs{display:none}
+@media (max-width:900px){.app{grid-template-columns:1fr}.slim,aside{display:none}.tabs{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}.thread{padding:16px}.dock{padding:0 16px 14px}
+ body.p aside{display:block}body.p main{display:none}}
+</style></head>
+<body><div class="app">
+<nav class="slim" aria-label="All chats">
+ <span class="avatar av-h on">H</span>
+ <span class="avatar av-f">F<i>3</i></span><span class="avatar av-t">f</span><span class="avatar av-p">P<i>1</i></span><span class="avatar av-r">R</span><span class="avatar av-a">A</span><span class="avatar av-n">N</span><span class="avatar av-b">B</span>
+</nav>
+<main>
+ <header><div><h1>health-coach_dev</h1><div class="small">GPT · Sol 6.1 · High</div></div></header>
+ <div class="tabs"><span class="pill">Thread</span><span class="pill wait">Promises 4</span></div>
+ <div class="thread" role="log">
+  <div class="bubble me" dir="auto">מבקש רק קטלבלס ומקבל דברים לא קשורים<div class="small" style="margin-top:6px">📎 screenshot.png</div></div>
+  <div class="bubble" dir="auto">העברתי את הבקשה והצילום לסוכן <b>Kettlebell request fix</b>. הוספתי אותה לרשימת ההבטחות שלי; אעדכן אותך כשיהיה מה לבדוק.</div>
+  <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
+  <div class="bubble me" dir="auto">ומה עם הגרנולה? זה עדיין מופיע בתפריט</div>
+  <div class="bubble" dir="auto">מקבל. פתחתי לזה סוכן נפרד, ואני מסמן את זה בהבטחות.</div>
+ </div>
+ <div class="dock"><div class="composer"><input placeholder="Message health-coach_dev…" aria-label="Message"><span class="pill">GPT · Sol 6.1 · High</span><span class="send" aria-label="Send">↑</span></div></div>
+</main>
+<aside aria-label="Promises"><h2>Promises</h2><p class="lead">What this bot said it would do, and where each one stands.</p>
+ <div class="promise wait"><div class="top"><span class="dot s-wait"></span><b>Activate the kettlebell fix</b></div><div class="meta"><span>Needs your yes</span><span>asked 4 min ago</span></div><div class="next">Next: nothing happens until you answer.</div></div>
+ <div class="promise late"><div class="top"><span class="dot s-bad"></span><b>Granola still in the menu</b></div><div class="meta"><span>Agent: granola-fix</span><span>no update for 42 min</span></div><div class="next">Next: I check the agent’s terminal at 10:20 and tell you either way.</div></div>
+ <div class="promise"><div class="top"><span class="dot s-work pulse"></span><b>Check the Hebrew text direction</b></div><div class="meta"><span>Working · 12 min</span><span>last activity 1 min ago</span></div><div class="next">Next: report when it ends.</div></div>
+ <div class="promise"><div class="top"><span class="dot s-ok"></span><b>Kettlebell request fix</b></div><div class="meta"><span>Finished and checked</span><span>23:35</span></div><div class="next">Done: 20-minute workout is kettlebell only.</div></div>
+</aside></div></body></html>

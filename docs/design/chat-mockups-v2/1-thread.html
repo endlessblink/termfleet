@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mockup 1 — Thread first</title>
+<link rel="stylesheet" href="shared.css">
+<!--
+THESIS: The chat is the whole product. Everything a bot does shows up IN the thread as one honest row that changes in place, so a promise can never be left hanging. Refuses: a trial screen, a one-chat list, a panel of settings.
+OWN-WORLD: TermControl as it is: near-black floor, Rubik, round avatars, 18px rounded cards. One amber accent used only for "waiting for you".
+STORY: you read the thread top to bottom and know what was asked, what is happening, what finished, and what needs you; nothing is hidden behind Details unless it is noise.
+FIRST VIEWPORT: your full chat list on the left (with state dots), the coach's thread, a live "work row", and one amber "Waiting for you" strip above the message box.
+SIGNATURE: the work row. It is created when the bot says "I handed this to an agent" and turns from Working to Finished in the same place, with the agent's quoted result.
+-->
+<style>
+.app{display:grid;grid-template-columns:300px 1fr;height:100vh}
+.rail{background:var(--panel);border-inline-end:1px solid var(--line);padding:14px 10px;overflow:auto}
+.rail h2{font:500 13px/1 Rubik;color:var(--text-3);margin:6px 10px 12px;letter-spacing:.02em}
+.chat{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;width:100%;text-align:start}
+.chat:hover{background:var(--card-2)}
+.chat.on{background:var(--card)}
+.chat b{font-weight:500;display:block}
+.chat .s{font-size:13px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;display:block}
+.chat .n{margin-inline-start:auto;font-size:12px;background:#3a2a1a;color:#f0c490;border-radius:var(--r-pill);padding:1px 8px}
+main{display:flex;flex-direction:column;min-width:0}
+header{display:flex;align-items:center;gap:12px;padding:14px 24px;border-bottom:1px solid var(--line)}
+header h1{font:500 17px/1.2 Rubik;margin:0}
+header .sub{font-size:13px;color:var(--text-3)}
+.thread{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:14px;max-width:880px;width:100%;margin-inline:auto}
+.time{align-self:center;font-size:12px;color:var(--text-3)}
+.work{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;max-width:72ch;background:var(--card-2)}
+.work .t{font-size:14px}.work .q{font-size:13px;color:var(--text-2);grid-column:2/4;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
+.work.done{border-color:#2f4a3d}
+.wait{margin:0 24px 10px;padding:12px 14px;border-radius:16px;background:#2b2017;border:1px solid #4a3522;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.wait .btns{margin-inline-start:auto;display:flex;gap:8px}
+.btn{padding:7px 14px;border-radius:var(--r-pill);background:var(--card);font-size:14px}
+.btn.p{background:var(--accent);color:#1b1208;font-weight:500}
+.dock{padding:0 24px 18px;max-width:928px;width:100%;margin-inline:auto}
+.modelline{display:flex;gap:8px;margin:0 4px 8px}
+@media (max-width:720px){.app{grid-template-columns:1fr}.rail{display:none}header{padding:12px 16px}.thread{padding:16px}.wait{margin:0 16px 10px}.dock{padding:0 16px 14px}}
+</style></head>
+<body><div class="app">
+<nav class="rail" aria-label="All chats"><h2>BOTS · 8</h2>
+ <button class="chat on"><span class="avatar av-h">H</span><span><b>health-coach_dev</b><span class="s">Working on the kettlebell fix</span></span><span class="dot s-work pulse" style="margin-inline-start:auto"></span></button>
+ <button class="chat"><span class="avatar av-f">F</span><span><b>Freelance-desk_dev</b><span class="s">Waiting: approve the budget line</span></span><span class="n">3</span></button>
+ <button class="chat"><span class="avatar av-t">f</span><span><b>fine-tuned</b><span class="s">Back on Claude; one open task</span></span></button>
+ <button class="chat"><span class="avatar av-p">P</span><span><b>pc-helper</b><span class="s">Waiting for Noam: approve the folder</span></span><span class="n">1</span></button>
+ <button class="chat"><span class="avatar av-r">R</span><span><b>Rough-Cut_dev</b><span class="s">One open task</span></span></button>
+ <button class="chat"><span class="avatar av-a">A</span><span><b>Agent-Manager</b><span class="s">Idle · checked at 00:32</span></span></button>
+ <button class="chat"><span class="avatar av-n">N</span><span><b>no-childerns-story</b><span class="s">Idle</span></span></button>
+ <button class="chat"><span class="avatar av-b">B</span><span><b>Blich</b><span class="s">Idle</span></span></button>
+</nav>
+<main>
+ <header><span class="avatar av-h">H</span><div><h1>health-coach_dev</h1><div class="sub">GPT · Sol 6.1 · High · 1 agent working</div></div><span style="margin-inline-start:auto" class="pill">Stop all work</span></header>
+ <div class="thread" role="log">
+  <div class="time">Yesterday 22:20</div>
+  <div class="bubble me" dir="auto">מבקש רק קטלבלס ומקבל דברים לא קשורים<div class="small" style="margin-top:6px">📎 screenshot.png</div></div>
+  <div class="bubble" dir="auto">בצילום ביקשת קטלבלס בלבד, ובכל זאת קיבלת סקוואט עם מוט. העברתי את הבקשה והצילום לסוכן <b>Kettlebell request fix</b>. אעדכן אותך כשהוא חוזר, ואבדוק את התוצאה לפני שאגיד שזה תוקן.</div>
+  <div class="work" aria-live="polite"><span class="dot s-work pulse"></span><span class="t"><b>Kettlebell request fix</b> · working</span><span class="small">2h 10m · last activity 4 min ago</span></div>
+  <div class="time">23:35</div>
+  <div class="work done"><span class="dot s-ok"></span><span class="t"><b>Kettlebell request fix</b> · finished</span><span class="small">23:35</span><div class="q" dir="auto">From the agent (quoted, not yet checked): “Equipment filter now holds for the whole workout; 3 files changed; tests pass.”</div></div>
+  <div class="bubble" dir="auto">בדקתי את התוצאה: האימון של 20 דקות עכשיו רק עם קטלבל, בלי מוט. נשאר לאשר שאפשר להפעיל את התיקון באמת.</div>
+ </div>
+ <div class="wait"><span class="dot s-wait"></span><span><b>Waiting for you</b> · Activate the kettlebell fix for real?</span><span class="btns"><button class="btn">Not now</button><button class="btn p">Activate</button></span></div>
+ <div class="dock"><div class="composer"><input placeholder="Message health-coach_dev…" aria-label="Message"><span class="pill">GPT · Sol 6.1 · High</span><span class="send stop" aria-label="Stop">■</span></div></div>
+</main></div></body></html>

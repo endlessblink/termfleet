@@ -1,0 +1,32 @@
+/* Shared tokens: TermControl's existing world, unchanged (near-black floor, Rubik 300/400/500, one muted accent for "waiting for you" only,
+   the rounded 18px bot card and round avatars Noam said he likes). Nothing here is a new brand; only the structure differs per mockup. */
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&display=swap');
+:root{
+  --bg:#121214; --panel:#18181b; --card:#222125; --card-2:#1d1c20; --line:#2c2b31; --line-2:#3a3940;
+  --text:#ececf0; --text-2:#b4b3bc; --text-3:#8a8993;
+  --accent:#e3a05a;          /* waiting for you, and nothing else */
+  --ok:#7fb89a; --work:#8aa4d6; --bad:#d9847f;
+  --r-card:18px; --r-pill:999px; --gap:12px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:400 15px/1.55 Rubik,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.avatar{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:500;font-size:14px;color:#17161a;flex:none}
+.av-h{background:#c58be0}.av-f{background:#e48fb0}.av-p{background:#b79df0}.av-r{background:#e089c9}.av-a{background:#8f9bf0}.av-n{background:#8fa6f0}.av-b{background:#7fc4e8}.av-t{background:#6fd0bc}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.dot.s-work{background:var(--work)}.dot.s-ok{background:var(--ok)}.dot.s-wait{background:var(--accent)}.dot.s-bad{background:var(--bad)}.dot.s-idle{background:var(--text-3)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--r-pill);background:var(--card);color:var(--text-2);font-size:12.5px}
+.pill.wait{background:#3a2a1a;color:#f0c490}
+.muted{color:var(--text-3)}
+.bubble{background:var(--card);border-radius:var(--r-card);padding:14px 16px;max-width:72ch}
+.me{background:#2c2a35;margin-inline-start:auto}
+.small{font-size:12.5px;color:var(--text-3)}
+.composer{display:flex;gap:10px;align-items:center;background:var(--card-2);border:1px solid var(--line);border-radius:22px;padding:10px 12px}
+.composer input{flex:1;background:none;border:0;color:var(--text);font:inherit;min-width:0}
+.composer input::placeholder{color:var(--text-3)}
+.send{width:36px;height:36px;border-radius:50%;background:#3a3940;display:grid;place-items:center;flex:none}
+.send.stop{background:#4a4650}
+@media (prefers-reduced-motion:no-preference){.pulse{animation:pulse 2.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.45}}}
