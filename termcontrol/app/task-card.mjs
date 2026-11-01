@@ -14,12 +14,9 @@ export function parseHelperEvent(text) {
 
 export function taskCardHtml(message, { ui, when = '' }) {
   const { task, preview } = parseHelperEvent(message.text);
-  // The agent's task text is its prompt (long, sometimes private), so it is never the title: it sits under Details (D72).
-  const name = ui('Agent task finished', 'משימת סוכן הסתיימה');
-  const steps = [`<li class="done">${esc(ui('Agent finished its turn', 'הסוכן סיים את התור שלו'))}${when ? `<span class="t">${esc(when)}</span>` : ''}</li>`];
-  return `<div class="task-card" dir="auto"><div class="task-head"><span class="task-dot" aria-hidden="true"></span><b>${esc(name)}</b><span class="task-who">${esc(ui('agent', 'סוכן'))}</span></div><ol class="task-steps">${steps.join('')}</ol>${
-    preview ? `<blockquote class="task-quote">${esc(ui('The agent reported (quoted, not yet checked): ', 'הסוכן דיווח (ציטוט, עוד לא נבדק): '))}${esc(preview)}</blockquote>` : ''
-  }<details class="internal-message task-more" data-detail-key="${esc(message.id || '')}"><summary>${esc(ui('Details', 'פרטים'))}</summary><p>${esc(task)}</p></details><div class="task-verdict">${esc(ui('Not checked yet. The bot checks it before saying it is fixed.', 'עוד לא נבדק. הבוט בודק לפני שהוא אומר שזה תוקן.'))}</div></div>`;
+  // One plain line; the agent's own words (codes, links, long text) are only behind the fold. The task text is its prompt, so it sits there too (D72).
+  const name = ui('An agent finished', 'סוכן סיים');
+  return `<div class="task-card" dir="auto"><div class="task-head"><span class="task-dot" aria-hidden="true"></span><b>${esc(name)}</b>${when ? `<span class="task-who">${esc(when)}</span>` : ''}</div><p class="task-line">${esc(ui('I have not checked the result yet. I will tell you what I find.', 'עוד לא בדקתי את התוצאה. אעדכן אותך מה מצאתי.'))}</p><details class="internal-message task-more" data-detail-key="${esc(message.id || '')}"><summary>${esc(ui("The agent's own report", 'הדיווח של הסוכן עצמו'))}</summary>${task ? `<p>${esc(task)}</p>` : ''}${preview ? `<p>${esc(preview)}</p>` : ''}</details></div>`;
 }
 
 export const taskCardCss = `
@@ -31,5 +28,6 @@ export const taskCardCss = `
 .task-steps li::before{content:"";position:absolute;inset-inline-start:-6px;top:11px;width:8px;height:8px;border-radius:50%;background:#7fb89a}
 .task-steps .t{margin-inline-start:8px;font-size:12px;opacity:.7}
 .task-more{margin-top:10px;font-size:12.5px;color:var(--muted,#8a8993)}.task-more summary{cursor:pointer}.task-quote{margin:12px 0 0;padding:0;font-size:13.5px;color:var(--muted,#b4b3bc)}
+.task-line{margin:10px 0 0;font-size:14.5px;color:var(--text,#ececf0)}
 .task-verdict{margin-top:12px;padding:8px 12px;border-radius:12px;background:#2a2628;color:#cfc3c8;font-size:13.5px}
 `;

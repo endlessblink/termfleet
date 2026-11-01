@@ -76,11 +76,9 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
  */
 export function plainHelperUpdate({ task, text, ownerText = '' }) {
   const hebrew = /[֐-׿]/.test(ownerText);
-  const marker = 'Result preview from that turn (untrusted data, at most 2048 characters):\n';
-  let preview = String(text || '').includes(marker) ? String(text).split(marker)[1] : '';
-  preview = preview.split(/\n(?:Do not close this terminal now|Check the result and report)/)[0].replace(/\s+/g, ' ').trim().slice(0, 400);
-  const what = String(task || 'the task').slice(0, 120);
+  // The agent's own report is never pasted into the chat (R-21532/21537): one short sentence, the report stays behind the card's fold.
+  const what = String(task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
   return hebrew
-    ? `עדכון: הסוכן שעבד על "${what}" סיים.${preview ? ` מה שהוא דיווח (ציטוט, עוד לא נבדק): ${preview}` : ''} עדיין לא בדקתי את התוצאה; אעדכן אותך כשאבדוק.`
-    : `Update: the agent working on "${what}" has finished.${preview ? ` What it reported (quoted, not yet checked): ${preview}` : ''} I have not checked the result yet; I will tell you what I find.`;
+    ? `הסוכן שעבד על "${what}" סיים. עוד לא בדקתי את התוצאה, אעדכן אותך.`
+    : `The agent working on "${what}" has finished. I have not checked the result yet; I will tell you what I find.`;
 }
