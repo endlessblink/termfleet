@@ -1,0 +1,43 @@
+// Noam 2026-11-02 (R-21850..R-21854, approved "pc-helper first"): a real request becomes a Work Order: his words, 1-3 "done when" checks he confirms, then the
+// confirmed order rides in every turn until it is met. Pure helpers; docs/design/work-orders-design.md.
+const QUESTION_ONLY = /^(?:well|eta|ok|okay|yes|no|thanks|thank you|why|what|who|how|when|where|and|so|clicked|done)\b[^.]*\??$/i;
+
+/** A real request: asks for something to be done. Not a status question, an ack, or a one-word nudge. */
+export function isRealRequest(text) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  if (t.split(' ').length < 4) return false;
+  if (/\?\s*$/.test(t) && !/\b(?:please|can you|could you|install|make|build|fix|add|create|change|remove|write|run|send|check|find)\b/i.test(t)) return false;
+  if (QUESTION_ONLY.test(t) && t.split(' ').length < 7) return false;
+  return true;
+}
+
+/** [done-when] ... [/done-when] taken out of a reply: { text, checks }. */
+export function takeDoneWhen(reply) {
+  const t = String(reply || '');
+  const m = /\s*\[done-when\]\s*\n([\s\S]*?)\n\s*\[\/done-when\]\s*/i.exec(t);
+  if (!m) return { text: t, checks: [] };
+  const checks = m[1].split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3);
+  return { text: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).trim(), checks };
+}
+
+/** The read-back as a question card the chat already turns into buttons. */
+export function readbackQuestion(checks, hebrew) {
+  // Not list markers: the chat would turn them into buttons. Only the two answers are options.
+  const list = checks.map((c, i) => `(${i + 1}) ${c}`).join('\n');
+  return hebrew
+    ? `[question]\nהבנתי שהעבודה גמורה כשיש:\n${list}\n- כן, זה בדיוק זה\n- לשנות\n[/question]`
+    : `[question]\nI understood this as done when:\n${list}\n- Yes, that is it\n- Change it\n[/question]`;
+}
+
+export const isConfirm = (text) => /^\s*(?:yes,?\s*that is it|yes|כן,?\s*זה בדיוק זה|כן)\s*[.!]?\s*$/i.test(String(text || ''));
+export const isChange = (text) => /^\s*(?:change it|לשנות)\s*[.!]?\s*$/i.test(String(text || ''));
+
+/** What the bot is told at the start of a real request, before it does anything. */
+export const proposeInstruction = '[Work Order] This is a real request. Do not start work yet. Reply with only a [done-when] block of 1 to 3 plain checks that, when all are true, mean Noam got what he asked for (his words decide, never your own plan or limits):\n[done-when]\n- check one\n- check two\n[/done-when]';
+
+/** What rides in every turn of a confirmed order. */
+export function orderBlock(order) {
+  const checks = order.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join('\n');
+  return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. End with [order-done] only when every check is met.]`;
+}
+export const takeOrderDone = (text) => { const t = String(text || ''); const m = /\s*\[order-done\]/i.exec(t); return m ? { text: t.replace(m[0], '').trim(), done: true } : { text: t, done: false }; };

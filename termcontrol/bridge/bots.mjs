@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
+import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -2132,6 +2133,11 @@ export class Bots {
   send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null } = {}) {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    // Noam's one tap on the read-back: confirm the order, or drop it so he can say what to change.
+    if (owner && bot.workOrders && bot.workOrder?.state === 'proposed') {
+      if (isConfirm(text)) { bot.workOrder = { ...bot.workOrder, state: 'confirmed', confirmedAt: this.now() }; this.write(bot); }
+      else if (isChange(text)) { delete bot.workOrder; this.write(bot); }
+    }
     // Noam taps Allow on a folder card: that folder joins what this bot may write (R-21773).
     if (owner && bot.pendingAccess && isAllow(text)) {
       const folder = validAccessPath(bot.pendingAccess.path);
@@ -3464,6 +3470,25 @@ export class Bots {
         const fresh = this.read(id);
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       }
+      // Work Order: the bot's done-when block becomes a one-tap read-back; [order-done] closes a confirmed order (R-21850..54).
+      if (bot?.workOrders && asked && !result.error && !result.stopped) {
+        const fresh = this.read(id);
+        const order = fresh?.workOrder;
+        const asking = this.running.get(id)?.workOrderAsking;
+        if (asking) {
+          const got = takeDoneWhen(asked.text);
+          if (got.checks.length && fresh) {
+            fresh.workOrder = { ...asking, state: 'proposed', checks: got.checks.map((text) => ({ text, met: false })) };
+            this.write(fresh);
+            const hebrew = languageOf(asking.words) === 'he';
+            const card = parseQuestion(`${got.text}\n\n${readbackQuestion(got.checks, hebrew)}`);
+            asked.text = card.text; asked.question = card.question;
+          }
+        } else if (order?.state === 'confirmed') {
+          const closed = takeOrderDone(asked.text);
+          if (closed.done) { asked.text = closed.text; fresh.workOrder = { ...order, state: 'done', doneAt: this.now() }; this.write(fresh); }
+        }
+      }
       // Requests the bot says it finished and checked end the reply with [done: R-..]; the line leaves the chat and the system closes exactly those (R-21650).
       let finishedIds = [];
       if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
@@ -4110,6 +4135,17 @@ export class Bots {
     if (!bot) return { error: 'That bot no longer exists.' };
     const questionContext = questionStateContext(this.messages(id));
     if (questionContext.text) text += `\n\n${questionContext.text}`;
+    // Work Orders (pc-helper first): a confirmed order rides in every turn; a new real request is first read back as "done when" checks.
+    if (bot.workOrders) {
+      const order = this.read(id)?.workOrder;
+      const lastOwner = this.messages(id).findLast((m) => m.role === 'operator');
+      if (order?.state === 'confirmed') text += `\n\n${orderBlock(order)}`;
+      else if ((!order || order.state === 'done') && lastOwner && isRealRequest(lastOwner.text) && !this.running.get(id)?.coordination && !this.running.get(id)?.agentTask) {
+        const slot = this.running.get(id);
+        if (slot) slot.workOrderAsking = { id: crypto.randomUUID().slice(0, 8), words: String(lastOwner.text).replace(/\s+/g, ' ').trim().slice(0, 600), at: this.now() };
+        text += `\n\n${proposeInstruction}`;
+      }
+    }
     { const hint = replyHint(this.messages(id).findLast((m) => m.role === 'operator')?.text || ''); if (hint) text += `\n\n${hint}`; }
     const questionTurn = this.running.get(id);
     if (questionTurn) questionTurn.questionContextRevision = questionContext.revision;
