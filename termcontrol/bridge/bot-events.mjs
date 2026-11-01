@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { agentLabel } from '../app/housekeeping.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { dueQuestionNags } from './question-nag.mjs';
 import path from 'node:path';
@@ -322,6 +323,17 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId), 'helper-quiet');
         alert({ title: `${b.name}: a terminal went quiet`, body: `"${label}" has no recorded activity for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
       } else if (state === 'working' || state === 'idle') crashed = false;
+      // The system, not the model, reports progress: the agent's own latest step every 5 minutes while it runs (R-21942).
+      let { tickAt = 0 } = before;
+      if (state === 'working' && !asking && Number(h.at) > 0) {
+        const lastTick = tickAt || Number(h.at);
+        if (now - lastTick >= 5 * 60_000) {
+          tickAt = now;
+          const step = String(pane?.statedTask || (pane?.sessionAuthority && pane?.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? pane.sessionViewV2.now.label : '') || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+          const ran = Math.max(1, Math.round((now - Number(h.at)) / 60_000));
+          bots.append(b.id, { role: 'event', text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${step || 'still working'} · running ${ran} min` });
+        }
+      } else if (state !== 'working') tickAt = 0;
       // Running far longer than such work usually takes (twice the usual, at least 30 minutes): the bot reads it once and decides; Noam is not asked (R-21839).
       let { overlong = false } = before;
       if (state === 'working' && !asking && !overlong && Number(h.at) > 0) {
@@ -346,7 +358,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         stuck = stuckKey;
       } else if (state === 'working') stuck = null;
       if (state === 'closed' && away >= 2) seen.delete(key);
-      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong });
+      else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt });
     }
     for (const w of bots.watches(b.id)) {
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on

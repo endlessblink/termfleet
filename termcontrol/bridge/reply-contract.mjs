@@ -3,6 +3,8 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// The system reports progress itself; a promised check time is a promise with no timer behind it (R-21942).
+const CHECK_TIME_PROMISE = /(?:scheduled check|next check (?:is )?(?:at|in)|check (?:back |again )?(?:at \d|in \d+)|i(?:'|’)ll (?:report|check|update) (?:you )?(?:at \d|in \d+ ?min)|בדיקה (?:מתוזמנת|הבאה)|אבדוק שוב ב)/i;
 // A claim that work is in progress must match a real running process (R-21911/12): the panel and the words agree, or it is a failure.
 const PROGRESS_CLAIM = /(?:remains? in progress|still in progress|is in progress|still running|keeps? running|i(?:'|’)ll report when|i will report when|scheduled check|waiting on the (?:helper|agent)|ממשיך לרוץ|עדיין רץ|אדווח כש)/i;
 // A blocked step that is mentioned while the old way carries on is a silent failure: it must stop and ask (R-21882..86).
@@ -53,6 +55,8 @@ export function replyProblem(ownerText, replyText, facts = {}) {
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
   if (PASTE_PROMPT.test(String(replyText || '')) && !/```[\s\S]+```/.test(String(replyText || '')))
     return { kind: 'prompt', instruction: '[Reply contract] You gave Noam a prompt for outside use but not as a copy-ready block. Write the answer again now: one short line saying what the prompt is for, then the whole prompt alone inside one fenced markdown block (three backticks), ready to copy, then one line on what to do with the result.' };
+  if (CHECK_TIME_PROMISE.test(String(replyText || '')))
+    return { kind: 'promise', instruction: '[Reply contract] Your last reply promises a check or a report at a specific time. Do not promise times: the system itself posts the agent\'s own latest step every 5 minutes, and you are woken when it finishes or is blocked. Write the answer again now without any promised time: what is true now, what is open, what happens next.' };
   if (facts.running === 0 && PROGRESS_CLAIM.test(String(replyText || '')))
     return { kind: 'phantom', instruction: '[Reply contract] Your last reply says work is in progress, but nothing is running for you right now. Do not claim progress that is not there. Write the answer again now: say plainly what is true (nothing is running yet), then either start the work now and say what you started and how long it usually takes, or ask Noam the one thing you need.' };
   if (BLOCKED.test(String(replyText || '')) && CARRIES_ON.test(String(replyText || '')))

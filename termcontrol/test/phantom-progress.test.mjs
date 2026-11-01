@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { replyProblem } from '../bridge/reply-contract.mjs';
-const claim = 'The speed check remains in progress. I will report when the helper returns evidence; the scheduled check is in about two minutes.';
+const claim = 'The speed check remains in progress. I will report when the helper returns evidence.';
 test('a progress claim with nothing running is a problem; with a running process it is not', () => {
   assert.equal(replyProblem('install the faster search and get me the results', claim, { running: 0 })?.kind, 'phantom');
   assert.equal(replyProblem('install the faster search and get me the results', claim, { running: 1 }), null);
