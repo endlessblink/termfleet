@@ -29,6 +29,8 @@ const words = (t) => String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/ht
 export function stripCockpitLines(text) {
   let t = String(text || '');
   if (/\b(?:Goal|Task)\s*:/.test(t)) t = t.replace(COCKPIT, '').trimEnd();
+  // The internal done-when block never reaches the chat (R-21938).
+  t = t.replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ');
   // The done line is taken from the final reply before it is stored; a narration row never keeps it.
   return t.replace(/\s*\[done:[^\]]*\]/gi, '').trimEnd();
 }

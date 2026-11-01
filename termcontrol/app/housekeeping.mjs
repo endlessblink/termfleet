@@ -106,6 +106,7 @@ export const housekeepingCss = `
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}
 .housekeeping:hover summary{color:var(--text)}
 .bot-activity.bot-narration{white-space:pre-line}
+.rs-redicon{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e5534b;flex:none;margin-inline-start:2px}
 main .housekeeping>summary{min-height:0;min-width:0;padding:6px 0}
 .housekeeping ul{list-style:none;margin:10px 0 0;padding:0;text-align:start}.housekeeping li{padding:3px 0}.hk-n{opacity:.7}
 `;
