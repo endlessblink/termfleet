@@ -1,0 +1,22 @@
+# End-to-end plan: stop patching, one system (written 2 Nov 2026, ~01:00)
+
+Noam's order (R-21925/26): "you keep patching! I want you to stop and do a systemic fix e2e on all the issues I mentioned!"
+Read first: docs/design/work-orders-design.md, docs/design/complaint-cases.md, scripts/real-reply-quality.mjs (the measuring tool), SHIPPED.md.
+
+## What is live (all behind real tests, shipped as unify-46c6d394c3 and later)
+Reply contract (language, 4 short lines, no ids/errands/plumbing talk/empty reports/phantom progress/blocked-and-carry-on), closing reply, finished-agent wake (+Codex fallback, +not frozen by old uncertain delivery), ETA lines and hand-off row, folder Allow card, trust-question card, processes panel (needs-you lane first incl. pending question cards, running processes with bar/time), no requests part, question nag (3 min, then every 10, max 3), Work Order slice 1 (ON for pc-helper only: done-when read-back, confirm tap, order rides in turns).
+
+## What the last real run showed (pc-helper, 2 Nov 00:47-00:52) = the e2e gap
+The agent (Home storage view) DID work: it reported in its own terminal "accessible scan finished in 16m26s, saved results ... .cache 145 GiB ...", and that it is blocked on a config file outside its writable roots. Noam saw NOTHING of this for 5 minutes: no chat message, no panel card (the process lane was empty), the sidebar said "7 open tasks". So three things are not systemic yet:
+1. **Progress is model-fed.** The panel, sidebar and chat only change when the bot's model writes. The agent's own status lines ("Goal:/Task:/[agent time]" blocks in its terminal, `pane.sessionViewV2.now/goal/task`) must be shown by the system, without a model turn: process card shows the agent's latest status line; sidebar row shows "<step> · <time left>" from the same data.
+2. **A finished/blocked agent is not guaranteed to reach Noam.** The wake depends on the bot model producing a reply. Add a system-written plain row ("Home storage view finished: <its last status line>" / "is blocked: <what it needs>") the moment the agent's turn ends or reports a block, then the bot's richer report follows. Count it in real-reply-quality (finished or blocked without a row within 2 minutes = failure).
+3. **The Work Order covers only pc-helper and only the front half.** Missing: route (no step that does not serve a done-when check), per-check report ("met / not met / open") built by the system from the agent's status lines, closing on all checks met, and the order shown in sidebar + panel.
+
+## Do, in this order (each stage measured with scripts/real-reply-quality.mjs on Noam's real chats before the next)
+1. System-fed process card + sidebar line (data: pane.sessionViewV2, helpers.json `at`, eta.mjs). Mockup already approved (docs/design/chat-mockups-v2/work-order.standalone.html, processes-panel.standalone.html). Sidebar: change the row text in termcontrol/app/index.html (~line 3469, branch "Waiting on N agent") to use `b.helperNow` = the agent's status line + `~N min left` from /api/bot-processes.
+2. System-written "finished / blocked" row (termcontrol/bridge/bot-events.mjs: in the working→idle branch and in stuckOnScreen/blocked branch, `bots.append(role:'note'...)` once per event) + measure.
+3. Work Order slice 2: route rule, per-check report, closing, visible order in panel and sidebar. Then turn `workOrders` on for the other bots one at a time (flag is in bot.json; pc-helper is `fecef58f219d`).
+4. Fix what real data shows after each stage. Never call anything fixed until the quality report on real chats is clean for a full day ("shipped, not yet proven" until then).
+
+## House rules that cost time (see HANDOFF.md of 1 Nov and memory)
+Design gate (approved mockup recorded: `node scripts/termfleet-plan.mjs design-approved <mockup> --owner-words R-<id>`), no-patch gate (`termfleet-plan.mjs cause ... --test <file>` then `termfleet-sure`), `node scripts/verify-fix.mjs <test>` needs a clean tree (use `git checkout -- docs/issue-registry.json`, never `git stash pop` blindly: old stashes exist), private check before ship (`TF_FAKE_AI_BIN=<scratchpad>/fakebin node scripts/private-check.mjs`, ~8 min, run in background), ship `node scripts/tf-release.mjs ship --yes`. Pre-existing failing tests (not ours): project-picker*, bot-progress-question-server, bot-message-reply menu test, a few helper CLI tests. Never push to GitHub. No real AI calls in tests.
