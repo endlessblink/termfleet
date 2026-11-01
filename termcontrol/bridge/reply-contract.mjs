@@ -3,6 +3,8 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// Sending Noam to open or click things in terminals is the bot's job or a question card, never a reply (R-21728).
+const MANUAL_ERRAND = /(?:\b(?:open|go to|click|tap|press|switch to)\b[^.\n]{0,40}\b(?:terminal|sessions?|pane|tab|map)\b|(?:תפתח|תפתחי|פתח|תלחץ|לחץ|היכנס|היכנסי)[^.\n]{0,30}(?:מסוף|טרמינל|Sessions|לשונית))/i;
 // Talk about saving, tracking or the ledger failing is plumbing the bot handles itself, never news for Noam.
 const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
@@ -35,6 +37,8 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'labels', instruction: '[Reply contract] Your last reply mixed English labels (like "Try:" or "Goal:") into Hebrew text. Write the same answer again now in Hebrew only, labels included, in at most 4 short lines. Do not repeat the work.' };
   if (PLUMBING_ID.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
+  if (MANUAL_ERRAND.test(String(replyText || '')))
+    return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))
     return { kind: 'plumbing', instruction: '[Reply contract] Your last reply told Noam about a saving or tracking problem. That is not his to handle. Write the answer again now without it, in at most 4 short lines: what is true now, what is open, what happens next. If a request is finished and checked, end with one [done: R-..] line instead of running a command.' };
   if (words(replyText) > MAX_WORDS)

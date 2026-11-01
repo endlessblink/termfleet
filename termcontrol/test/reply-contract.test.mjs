@@ -43,3 +43,16 @@ test('talk about the tracking system failing is a problem; the prompt names one 
   const fs = await import('node:fs');
   assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Do not run `termfleet-asks answered`/);
 });
+
+test('sending Noam on a terminal errand is a problem; plain status is not', () => {
+  assert.equal(replyProblem('what is going on with the cleanup today', 'Waiting for you to open Sessions → pc-helper, as described above.')?.kind, 'errand');
+  assert.equal(replyProblem(he, 'פתח את הטרמינל pc-helper ולחץ Enter.')?.kind, 'errand');
+  assert.equal(replyProblem('what is going on with the cleanup today', 'The helper is listing what is on your disk. Nothing is deleted. I will tell you when the list is ready.'), null);
+});
+
+test('the standing rules ask for plain words, naming his request first, and no errands', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  assert.match(src, /not technical[\s\S]*naming which of his requests/);
+  assert.match(src, /Never send Noam to open, click or press anything/);
+});

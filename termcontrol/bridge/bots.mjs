@@ -204,6 +204,8 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Keep Noam\'s requests in his exact words. For a new or unclear request, read it back as a short numbered list first.',
     '- Every reply reporting a fix, version, release or ready item must include a plain line starting with the label Try (in Hebrew: לנסות) and the exact action Noam should take <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
     '- Never say "done" without proof (what ran and what it showed).',
+    '- Speak to Noam as to someone who is not technical: say in everyday words what the work is for, never unexplained words like scope, inventory, session, pane or report. Start a status reply by naming which of his requests it is about, in his own words.',
+    '- Never send Noam to open, click or press anything in a terminal, tab or the map. Do it yourself, or ask him with one question card with the choices.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
