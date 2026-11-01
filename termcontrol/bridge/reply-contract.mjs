@@ -3,6 +3,9 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// A blocked step that is mentioned while the old way carries on is a silent failure: it must stop and ask (R-21882..86).
+const BLOCKED = /(?:was blocked|is blocked|got blocked|blocked because|was denied|permission (?:denied|is needed)|could not (?:install|download|write|create)|couldn't (?:install|download|write|create)|not installed|נחסם|לא הותקן|אין הרשאה)/i;
+const CARRIES_ON = /(?:meanwhile|in the meantime|can continue|continues?|still running|keeps? running|current scan|old way|בינתיים|ממשיך|ממשיכה|עדיין רץ)/i;
 // A prompt Noam is meant to paste elsewhere (outside research, another AI) must be one fenced block he can copy (R-21817).
 const PASTE_PROMPT = /(?:research prompt|prompt (?:for|to) (?:use|paste|research|give)|prompt you can (?:use|paste)|פרומפט)/i;
 // A reply that only announces that a result exists ("the review has returned") without giving it is not a report.
@@ -46,6 +49,8 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
   if (PASTE_PROMPT.test(String(replyText || '')) && !/```[\s\S]+```/.test(String(replyText || '')))
     return { kind: 'prompt', instruction: '[Reply contract] You gave Noam a prompt for outside use but not as a copy-ready block. Write the answer again now: one short line saying what the prompt is for, then the whole prompt alone inside one fenced markdown block (three backticks), ready to copy, then one line on what to do with the result.' };
+  if (BLOCKED.test(String(replyText || '')) && CARRIES_ON.test(String(replyText || '')))
+    return { kind: 'blocked', instruction: '[Reply contract] Your last reply says a step was blocked but lets the old way carry on. Do not continue the old way. Write the answer again now: say in one line exactly what is blocked and what you need, and ask Noam with one question card (Allow / Not now; for a folder end with [access: /absolute/folder]). Stop the slower fallback until he answers.' };
   if (MANUAL_ERRAND.test(String(replyText || '')))
     return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))

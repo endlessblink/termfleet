@@ -76,3 +76,9 @@ test('a prompt for outside use must be a copy-ready fenced block', async () => {
   const fs = await import('node:fs');
   assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /one fenced markdown block \(three backticks\)/);
 });
+
+test('a blocked step that lets the old way carry on is a problem; stopping to ask is not', () => {
+  const silent = 'The faster tool is not installed: its download was blocked because it needs a temporary folder. The current scan can continue meanwhile.';
+  assert.equal(replyProblem('install the faster search and get me the results', silent)?.kind, 'blocked');
+  assert.equal(replyProblem('install the faster search and get me the results', 'The install is blocked: it needs a temporary folder. I stopped the old scan.'), null);
+});
