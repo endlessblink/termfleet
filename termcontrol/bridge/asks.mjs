@@ -190,7 +190,7 @@ export function screenPermissionAsk(pane, screen) {
  * when the terminal's own "Esc to cancel" footer is below it.
  */
 // The footer a numbered menu ends with: Claude's "Esc to cancel", or Codex's "enter confirm · esc skip".
-export const MENU_FOOTER = /Esc to cancel|\besc skip\b|\bEsc to skip\b/i;
+export const MENU_FOOTER = /Esc to cancel|\besc skip\b|\bEsc to skip\b|\besc quit\b/i;
 // A startup menu's heading ("Hooks need review") sits above a line or two of explanation, not a question.
 const STARTUP_HEADING = /\b(?:needs?\s+(?:review|approval|attention)|update available|do you trust|trust this (?:folder|directory|workspace))\b/i;
 
