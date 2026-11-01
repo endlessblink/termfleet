@@ -3,6 +3,10 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// Talk about saving, tracking or the ledger failing is plumbing the bot handles itself, never news for Noam.
+const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
+// Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
+const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
 const ENGLISH_LABEL = /(?:^|[\s(])(?:Goal|Task|Try|Next|Done|Note|Status)\s*:/;
 const COCKPIT = /\s*\b(?:Goal|Task)\s*:[\s\S]*$/;
 const words = (t) => String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
@@ -18,7 +22,7 @@ export function stripCockpitLines(text) {
 /** The reply contract as one short instruction added to every turn. */
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
-  if (lang === 'he') return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). At most 4 short lines: what is true now, what is still open, what happens next. No long paragraphs, no pasted reports; details only if he asks. Links and names can stay as they are.]';
+  if (lang === 'he') return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). At most 4 short lines: what is true now, what is still open, what happens next. No long paragraphs, no pasted reports, no ids, hashes or terminal ids (say which agent in plain words); details only if he asks. Links and names can stay as they are.]';
   // English chats get no added text: the gate below still holds the length and structure.
   return '';
 }
@@ -29,6 +33,10 @@ export function replyProblem(ownerText, replyText) {
   if (lang) return { kind: 'language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew only, in at most 4 short lines. Do not repeat the work.' };
   if (languageOf(ownerText) === 'he' && ENGLISH_LABEL.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
     return { kind: 'labels', instruction: '[Reply contract] Your last reply mixed English labels (like "Try:" or "Goal:") into Hebrew text. Write the same answer again now in Hebrew only, labels included, in at most 4 short lines. Do not repeat the work.' };
+  if (PLUMBING_ID.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
+    return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
+  if (PLUMBING_TALK.test(String(replyText || '')))
+    return { kind: 'plumbing', instruction: '[Reply contract] Your last reply told Noam about a saving or tracking problem. That is not his to handle. Write the answer again now without it, in at most 4 short lines: what is true now, what is open, what happens next. If a request is finished and checked, end with one [done: R-..] line instead of running a command.' };
   if (words(replyText) > MAX_WORDS)
     return { kind: 'long', instruction: '[Reply contract] Your last reply was too long. Write the same answer again now in at most 4 short lines: what is true now, what is still open, what happens next. Do not repeat the work.' };
   return null;

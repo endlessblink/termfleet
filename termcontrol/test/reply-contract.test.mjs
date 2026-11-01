@@ -22,3 +22,24 @@ test('cockpit Goal/Task lines never reach the chat', () => {
   assert.equal(stripCockpitLines('אני בודק עכשיו את הפרסום. Goal: לתקן את הקישורים. Task: מאמת.'), 'אני בודק עכשיו את הפרסום.');
   assert.equal(stripCockpitLines('Plain text'), 'Plain text');
 });
+
+test('internal ids and hashes in a reply are a problem; plain words and links are not', () => {
+  assert.equal(replyProblem(he, 'בטרמינל pc-helper שמזוהה ב־bc35aa91-a3e מופיעה השאלה.')?.kind, 'ids');
+  assert.equal(replyProblem(he, 'התיקון בקומיט 5859a2e9 עבר בדיקה.')?.kind, 'ids');
+  assert.equal(replyProblem(he, 'התיקון עלה. פתחו https://example.com/a/5859a2e9ff12 כדי לראות.'), null);
+  assert.equal(replyProblem(he, 'הסוכן של האתר סיים והכול נבדק.'), null);
+});
+
+test('the fresh-start note is logged, not printed into the chat', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /append\(id, \{ role: 'system', text: languageOf\([^)]*\)[^\n]*התחלתי שיחה חדשה/);
+  assert.match(src, /fresh-start\.log/);
+});
+
+test('talk about the tracking system failing is a problem; the prompt names one way to close requests', async () => {
+  assert.equal(replyProblem(he, 'התשובה ניתנה, אבל מערכת המעקב שוב סירבה לשמור אותה בגלל תקלה בכתיבה.')?.kind, 'plumbing');
+  assert.equal(replyProblem('hello how is it going today', 'The request could not be saved to the tracking system.')?.kind, 'plumbing');
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Do not run `termfleet-asks answered`/);
+});

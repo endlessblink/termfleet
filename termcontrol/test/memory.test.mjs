@@ -88,7 +88,7 @@ test('when its memory is full the bot starts fresh, keeps one chat, and carries 
   bots.send(bot.id, 'how is it going?');
   await settle(bots, bot.id);
   const chat = bots.view(bot.id).messages;
-  assert.ok(chat.some((m) => m.role === 'system' && /Fresh start: Quill's working memory was 85% full/.test(m.text)));
+  assert.ok(!chat.some((m) => m.role === 'system' && /fresh (start|conversation)/i.test(m.text)), 'the fresh start is not printed into the chat');
   assert.equal(chat.at(-1).text, 'ok: how is it going?', 'the same chat continues');
   assert.notEqual(briefs[0].session, oldSession, 'a new brain conversation');
   assert.match(briefs[0].extras.handover, /Noam: Make the bot list calmer/);

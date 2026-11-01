@@ -204,6 +204,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Keep Noam\'s requests in his exact words. For a new or unclear request, read it back as a short numbered list first.',
     '- Every reply reporting a fix, version, release or ready item must include a plain line starting with the label Try (in Hebrew: לנסות) and the exact action Noam should take <working https://link>. Open that exact link with your browser in this turn first; the Stop hook and chat publication block missing or unchecked handoffs.',
     '- Never say "done" without proof (what ran and what it showed).',
+    '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
     '- Keep going: when Noam asked for something, or the next step is safe and can be undone (reading, planning, drafting, building, testing, saving, handing work to a terminal), do it now in this same turn. Never stop to ask for his go ("say go when you want me to", "want me to start?") for that: he does not want the flow to stop. End with "Waiting for Noam: <what>" only for spending money, posting publicly, messaging people, deleting, a step only he can do (signing in, a code, trying it), or a real choice between two truly different outcomes (ask that as a question card). The Go ahead buttons under your messages are for those real approvals only.',
@@ -1456,7 +1457,8 @@ export class Bots {
     bot.handover = handoverText(bot, this.messages(id), { asks });
     bot.sessions = { ...bot.sessions, claude: { id: crypto.randomUUID(), started: false }, codex: null };
     this.write(bot);
-    this.append(id, { role: 'system', text: languageOf(this.messages(id).findLast((m) => m.role === 'operator')?.text || '') === 'he' ? 'התחלתי שיחה חדשה כדי להישאר מהיר. הבקשות הפתוחות וההודעות האחרונות שלך נשמרו.' : 'Started a fresh conversation to stay fast. Your open requests and latest messages were kept.' });
+    // Internal housekeeping: logged, never printed into the chat (R-21704 "again systemic fix").
+    try { fs.appendFileSync(path.join(this.folder(id), 'fresh-start.log'), `${new Date(this.now()).toISOString()} working memory was ${percent}% full; new conversation started\n`); } catch { /* log only */ }
   }
 
   /**
