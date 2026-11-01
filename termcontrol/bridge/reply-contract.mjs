@@ -3,6 +3,11 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// A reply that only announces that a result exists ("the review has returned") without giving it is not a report.
+const ANNOUNCES = /(?:has returned|have returned|is ready|are ready|results? (?:is|are) in|has finished|have finished|is done|are done|completed|חזר[הו]?(?![\u0590-\u05FF])|הסתיימ[הו]|מוכן[הים]?(?![\u0590-\u05FF])|הושלמ[הו])/i;
+// Talk about something still to come ("I will tell you when it is ready") is a promise, not a missing result.
+const PENDING = /\b(?:will|when|once|until|still running|not yet|about \d+ min)\b|עוד לא|כשיהיה|אעדכן/i;
+const HAS_CONTENT = /(?:\d|https?:\/\/|^\s*(?:[-*•]|\d+[.)])\s)/m;
 // Sending Noam to open or click things in terminals is the bot's job or a question card, never a reply (R-21728).
 const MANUAL_ERRAND = /(?:\b(?:open|go to|click|tap|press|switch to)\b[^.\n]{0,40}\b(?:terminal|sessions?|pane|tab|map)\b|(?:תפתח|תפתחי|פתח|תלחץ|לחץ|היכנס|היכנסי)[^.\n]{0,30}(?:מסוף|טרמינל|Sessions|לשונית))/i;
 // Talk about saving, tracking or the ledger failing is plumbing the bot handles itself, never news for Noam.
@@ -41,6 +46,8 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))
     return { kind: 'plumbing', instruction: '[Reply contract] Your last reply told Noam about a saving or tracking problem. That is not his to handle. Write the answer again now without it, in at most 4 short lines: what is true now, what is open, what happens next. If a request is finished and checked, end with one [done: R-..] line instead of running a command.' };
+  if (words(replyText) < 60 && ANNOUNCES.test(String(replyText || '')) && !PENDING.test(String(replyText || '')) && !HAS_CONTENT.test(String(replyText || '')))
+    return { kind: 'empty', instruction: '[Reply contract] Your last reply says a result is ready but does not give it. Write the actual findings now: the key facts and numbers Noam asked for, in at most 4 short lines, or a link to open the result. Do not repeat the work.' };
   if (words(replyText) > MAX_WORDS)
     return { kind: 'long', instruction: '[Reply contract] Your last reply was too long. Write the same answer again now in at most 4 short lines: what is true now, what is still open, what happens next. Do not repeat the work.' };
   return null;

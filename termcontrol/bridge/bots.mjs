@@ -16,7 +16,7 @@ import { claimsReady, extractConditions, unmetConditions } from './conditions.mj
 import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
-import { timingLine, durationsFromBots } from './eta.mjs';
+import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -209,7 +209,9 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Speak to Noam as to someone who is not technical: say in everyday words what the work is for, never unexplained words like scope, inventory, session, pane or report. Start a status reply by naming which of his requests it is about, in his own words.',
     '- Never send Noam to open, click or press anything in a terminal, tab or the map. Do it yourself, or ask him with one question card with the choices.',
     '- You can write only in your own folder. When you need another folder, do not hand the job to a terminal first: end your reply with [access: /absolute/folder] and say in one short line what it is for. Noam gets an Allow button, and when he taps it you can write there yourself.',
+    '- When you hand work to a terminal agent, tell Noam in the same reply how long it usually takes (from the Timing lines) and when you will report back. Every process has a timeline and he gets it.',
     '- When Noam asks how long something will take or for an ETA, answer with the minutes from the Timing lines, say it is an estimate from past runs, and say when you will check again; never answer that you have no ETA.',
+    '- When a result, report or review is finished, your reply gives the result itself (the key facts and numbers he asked for) or a link to open it; never only that it is ready.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
@@ -855,6 +857,14 @@ export class Bots {
     // All answer paths (main, quick side answer and worker echo) pass here.
     // Repair before persistence/publication; never reflow the owner's words.
     if (['bot', 'activity'].includes(message.role) && message.text) message = { ...message, text: stripCockpitLines(message.text) };
+    // A hand-off row says how long such work usually takes, from past runs (R-21805).
+    if (message.role === 'handoff' && !message.usual && !/^NOT /.test(String(message.text || ''))) {
+      try {
+        if (!this.etaCache || this.now() - this.etaCache.at > 60_000) this.etaCache = { at: this.now(), durations: durationsFromBots(path.dirname(this.folder(id))) };
+        const usual = usualMinutes(this.etaCache.durations);
+        if (usual) message = { ...message, usual };
+      } catch { /* the row is shown without it */ }
+    }
     // Narration sentences get the same structure repair as replies (numbered items on their own lines).
     if (message.role === 'activity' && message.text && String(message.text).trim().split(/\s+/).length >= 5) message = { ...message, text: readableReply(message.text).text };
     if (message.role === 'bot' && message.text) message = { ...message, ...readableReply(message.text) };
@@ -1540,7 +1550,7 @@ export class Bots {
         const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
         const what = String(helper?.task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
         // Noam 1 Nov (R-21562): "it should check and then write". The bot checks the result and writes its finding itself; no canned line.
-        if (this.automaticOpen?.() === true) this.wake(id, `The agent working on "${what}" has finished. Its report is in the event above. Check what it really did, then tell Noam in 2 or 3 short plain sentences what is now true and what happens next. No codes, commit ids or links in the sentences.`, 'helper-finished', { quiet: true });
+        if (this.automaticOpen?.() === true) this.wake(id, `The agent working on "${what}" has finished. Its report is in the event above. Check what it really did, then give Noam the findings themselves, the key facts and numbers he asked for, in at most 4 short plain lines, and what happens next. Never only say that a result is ready. No codes or commit ids.`, 'helper-finished', { quiet: true });
       } catch { /* the durable event remains */ }
     }
     if (!observationOnly) this.reconcileHelperEvents(id);

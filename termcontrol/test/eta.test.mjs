@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { timingLine, durationsFromBots } from '../bridge/eta.mjs';
+import { timingLine, durationsFromBots, usualMinutes } from '../bridge/eta.mjs';
 import { Bots } from '../bridge/bots.mjs';
 const M = 60_000;
 
@@ -32,4 +32,14 @@ test('a bot\'s terminal digest carries the timing line and the standing rules de
   const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
   assert.match(src, /timingLine\(/);
   assert.match(src, /never answer that you have no ETA/i);
+});
+
+test('a hand-off row carries the usual duration from past runs, and the screen shows it', () => {
+  assert.deepEqual(usualMinutes([10, 20, 30].map((m) => m * M)), { minutes: 20, runs: 3 });
+  assert.equal(usualMinutes([10 * M]), null);
+  const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+  assert.match(html, /bot-handoff-usual[\s\S]{0,160}usually about \$\{m\.usual\.minutes\} min/);
+  const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  assert.match(bots, /message\.role === 'handoff' && !message\.usual/);
+  assert.match(bots, /tell Noam in the same reply how long it usually takes/);
 });

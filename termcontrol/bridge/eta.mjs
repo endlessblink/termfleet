@@ -35,3 +35,10 @@ export function timingLine(runningMs, durations = []) {
   const left = Math.max(1, mins(typical - runningMs));
   return `running ${running} min; from ${sorted.length} past runs (usually ${mins(typical)} min, most finish within ${mins(slow)}): about ${left} min left (between ${Math.max(1, mins(fast - runningMs))} and ${Math.max(left, mins(slow - runningMs))}). Give it as an estimate`;
 }
+
+/** "usually N minutes" for a hand-off row, or null when too few runs are known. */
+export function usualMinutes(durations = []) {
+  const sorted = [...durations].sort((a, b) => a - b);
+  if (sorted.length < 3) return null;
+  return { minutes: Math.max(1, Math.round(pick(sorted, 0.5) / MIN)), runs: sorted.length };
+}

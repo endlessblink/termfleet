@@ -56,3 +56,14 @@ test('the standing rules ask for plain words, naming his request first, and no e
   assert.match(src, /not technical[\s\S]*naming which of his requests/);
   assert.match(src, /Never send Noam to open, click or press anything/);
 });
+
+test('announcing a finished result without giving it is a problem; giving it is not', () => {
+  assert.equal(replyProblem('eta now?', 'No further wait for the first results - the review has returned. Some folder sizes are still partial; nothing was deleted.')?.kind, 'empty');
+  assert.equal(replyProblem('eta now?', 'The review has returned. Biggest folders: Videos 410 GB, Games 220 GB, Projects 95 GB. Nothing was deleted.'), null);
+  assert.equal(replyProblem('eta now?', 'הסקירה חזרה, אבל לא אמרתי מה בה.')?.kind, 'empty');
+  assert.equal(replyProblem('eta now?', 'It is still running; about 8 minutes left.'), null);
+});
+test('the finished-agent wake asks for the findings themselves', async () => {
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /give Noam the findings themselves/);
+});
