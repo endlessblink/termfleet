@@ -28,10 +28,18 @@ export function requestLine(row, tone, now = Date.now()) {
   }<div class="wp-acts"><button type="button" data-wp-ask>בקשו מהבוט לטפל</button><button type="button" data-wp-clear>ניקוי</button></div></div></li>`;
 }
 
+/** Finished requests: one closed line that opens to plain lines (title and date). No buttons, no machine notes. */
+function doneFold(items, now) {
+  if (!items.length) return '';
+  const line = (r) => `<li class="wp-req wp-ok"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(r.title)}</p>${r.at ? `<span class="wp-when">${esc(whenText(r.at, now))}</span>` : ''}</div></li>`;
+  return `<div class="wp-lane done"><details class="wp-old"><summary><span>הושלם</span><span>${items.length} ›</span></summary><ul>${items.map(line).join('')}</ul></details></div>`;
+}
+
 /** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */
 export function requestsHtml(rows, tone, { now = Date.now() } = {}) {
   const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
-  const closed = rows.filter((r) => r.bucket === 'context' || r.bucket === 'history');
+  const cleared = (r) => (r.details || []).length > 0 && r.details.every((d) => d.status === 'dropped');
+  const closed = rows.filter((r) => (r.bucket === 'context' || r.bucket === 'history') && !cleared(r));
   const need = live.filter((r) => tone(r.status) === 'waiting' || r.bucket === 'owner');
   const going = live.filter((r) => !need.includes(r));
   const isOld = (r) => r.at && now - r.at > RECENT_MS;
@@ -42,7 +50,7 @@ export function requestsHtml(rows, tone, { now = Date.now() } = {}) {
   const everything = [...need, ...going];
   const bar = everything.length ? `<div class="wp-bar">${old.length ? `<button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(old).join(','))}">לתת לסוכן למיין את הישנות</button>` : ''}<button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
   const oldFold = old.length ? `<details class="wp-old"><summary><span>ישנות, ללא תוצאה</span><span>${old.length} ›</span></summary>${ul(old)}</details>` : '';
-  const html = bar + lane('need', 'נדרש ממך', need) + lane('going', 'מהיומיים האחרונים', recent) + oldFold + lane('done', 'הושלם', closed);
+  const html = bar + lane('need', 'נדרש ממך', need) + lane('going', 'מהיומיים האחרונים', recent) + oldFold + doneFold(closed, now);
   return html || '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
 }
 
