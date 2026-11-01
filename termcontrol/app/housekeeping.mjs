@@ -1,0 +1,38 @@
+// Approved mockup (D106, Noam 1 Nov: "ok, push to production"): runs of two or more lifecycle notes (closed schedules, bot archived, stopped...)
+// become ONE quiet line "Housekeeping · N notes" that opens to the list, repeats merged with a count. Pure: messages in, messages/html out.
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isNote = (m) => m && m.role === 'system' && typeof m.text === 'string' && m.text.trim();
+
+export function foldHousekeeping(messages) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length >= 2) out.push({ id: `housekeeping-${run[0].id || run[0].at}`, role: 'housekeeping', at: run[run.length - 1].at, items: run });
+    else out.push(...run);
+    run = [];
+  };
+  for (const m of messages || []) { if (isNote(m)) run.push(m); else { flush(); out.push(m); } }
+  flush();
+  return out;
+}
+
+/** Same text merged with a count, in first-seen order. */
+export function countedNotes(items) {
+  const seen = new Map();
+  for (const m of items) { const key = m.text.trim(); seen.set(key, (seen.get(key) || 0) + 1); }
+  return [...seen].map(([text, n]) => ({ text, n }));
+}
+
+export function housekeepingHtml(m, { ui }) {
+  const notes = countedNotes(m.items);
+  const repeated = notes.filter((x) => x.n > 1).length;
+  const title = `${ui('Housekeeping', 'סידור פנימי')} · ${m.items.length} ${ui('notes', 'הערות')}${repeated ? `, ${repeated} ${ui('repeated', 'חוזרות')}` : ''}`;
+  return `<details class="housekeeping" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(title)} ›</summary><ul>${notes.map((x) => `<li dir="auto">${esc(x.text)}${x.n > 1 ? ` <span class="hk-n">(${x.n}×)</span>` : ''}</li>`).join('')}</ul></details>`;
+}
+
+export const housekeepingCss = `
+.housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
+.housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}
+.housekeeping:hover summary{color:var(--text)}
+.housekeeping ul{list-style:none;margin:10px 0 0;padding:0;text-align:start}.housekeeping li{padding:3px 0}.hk-n{opacity:.7}
+`;
