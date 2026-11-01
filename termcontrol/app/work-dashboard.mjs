@@ -212,7 +212,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(!content)return '';
         return ['context','history'].includes(bucket)?`<details data-work-section="${bucket}"><summary>${labels[bucket]} · ${entries.reduce((sum,[,items])=>sum+items.length,0)}</summary>${content}</details>`:content;
       }).join('');
-      if(newPanel()){host.querySelector('#work-tasks-title').textContent='מה קורה עכשיו';paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[]}));}
+      if(newPanel()){host.querySelector('#work-tasks-title').textContent='מה קורה עכשיו';paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[],needsYou:processes.status==='fulfilled'?(processes.value.needsYou||[]):[]}));}
       else paint('tasks',sections || '<p class="work-empty">אין עבודה או מידע להצגה כרגע.</p>');
     }else {host.querySelector('#work-tasks-title').textContent='משימות פתוחות';paint('tasks','<p class="work-empty">לא ניתן לטעון את המשימות. ננסה שוב אוטומטית.</p>');}
     if(terminals.status==='fulfilled'){

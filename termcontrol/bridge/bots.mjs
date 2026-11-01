@@ -3498,7 +3498,9 @@ export class Bots {
       }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       if (bot && asked && !result.error && !result.stopped && !asked.question && !listed?.checklist && String(asked.text || '').trim() && !eventIds.length) {
-        const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text);
+        const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
+        const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
+        const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running });
         const fresh = this.read(id);
         if (problem && fresh && !fresh.heldLanguage) {
           fresh.heldLanguage = true;
@@ -3829,6 +3831,17 @@ export class Bots {
     this.pendingSort.set(id, list.map((r) => r.id));
     const lines = list.map((r) => `${r.id} · ${r.at ? new Date(r.at).toISOString().slice(0, 10) : 'no date'} · ${String(r.text || '').replace(/\s+/g, ' ').slice(0, 200)}`).join('\n');
     return this.send(id, `[Review the old request queue] Noam asked you to go over these old requests. For each, decide if it is still relevant to do now. Start the relevant ones. Reply with one line [keep: R-1, R-2] listing only the ids still relevant, then one plain sentence per kept request saying what you are doing about it. Every id you leave out is cleared from his panel.\n\n${lines}`, { owner: true });
+  }
+
+  /** Questions this bot is blocked on, waiting for Noam (the chat cards without an answer). */
+  pendingQuestionsFor(id) {
+    try {
+      const chat = this.messages(id);
+      return projectInteractiveQuestions(chat).filter((q) => q.status === 'pending').map((q) => {
+        const row = chat.find((m) => m.id === q.id) || {};
+        return { id: q.id, text: String(row.question?.text || q.text || q.title || '').replace(/\s+/g, ' ').trim().slice(0, 160), at: Number(row.at) || this.now() };
+      });
+    } catch { return []; }
   }
 
   /** Noam's own words that started a piece of work: his last message at or before the hand-off (R-21846: check results against his words, not the bot's plan). */

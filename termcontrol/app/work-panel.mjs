@@ -59,7 +59,7 @@ export function processesHtml(processes, now = Date.now()) {
 }
 
 /** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */
-export function requestsHtml(rows, tone, { now = Date.now(), processes = [] } = {}) {
+export function requestsHtml(rows, tone, { now = Date.now(), processes = [], needsYou = [] } = {}) {
   const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
   const cleared = (r) => (r.details || []).length > 0 && r.details.every((d) => d.status === 'dropped');
   const closed = rows.filter((r) => (r.bucket === 'context' || r.bucket === 'history') && !cleared(r));
@@ -75,7 +75,10 @@ export function requestsHtml(rows, tone, { now = Date.now(), processes = [] } = 
   // Everything that is neither waiting for him nor a process is one folded line, not a list of echoes of his messages.
   const openFold = going.length ? `<details class="wp-old"><summary><span>בקשות פתוחות ישנות</span><span>${going.length} ›</span></summary>${bar}${ul(going)}</details>` : '';
   // Noam 2 Nov: "I dont want the בקשות part - it is completly useless". Only what needs him and what is running.
-  const html = lane('need', 'ממתין לך', need) + processesHtml(processes, now);
+  // Questions the bot is blocked on come first: the work is paused until he answers them.
+  const asks = needsYou.filter((q) => q && q.text).map((q) => `<li class="wp-req wp-wait"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(q.text)}</p><span class="wp-when">${q.at ? esc(whenText(q.at, now)) : ''} · העבודה נעצרה עד שתענה, בצ'אט</span></div></li>`).join('');
+  const waiting = asks ? `<div class="wp-lane need"><p class="wp-lane-title"><span>ממתין לך</span><span>${needsYou.length + need.length}</span></p><ul>${asks}${need.map((r) => requestLine(r, tone, now)).join('')}</ul></div>` : lane('need', 'ממתין לך', need);
+  const html = waiting + processesHtml(processes, now);
   return html || '<p class="work-empty">אין כרגע שום דבר שממתין לך או רץ.</p>';
 }
 

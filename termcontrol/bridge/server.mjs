@@ -1149,7 +1149,7 @@ const handle = async (req, res) => {
       const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderWords, agent) ? orderWords : '');
       return { name: agent, what: headline, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
-    return json(res, 200, { processes });
+    return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
   }
   if (url.pathname === '/api/work-terminals' && req.method === 'GET') {
     const inventory = await currentPanes();

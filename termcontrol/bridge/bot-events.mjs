@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
+import { dueQuestionNags } from './question-nag.mjs';
 import path from 'node:path';
 import { followActive } from './follows.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
@@ -201,6 +202,13 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     const live = new Map();
     for (const h of b.helpers || []) if (h?.paneId && followActive(h)) live.set(h.paneId, h);
     for (const key of [...seen.keys()]) if (key.startsWith(`${b.id}|`) && !live.has(key.slice(b.id.length + 1))) seen.delete(key);
+    // A question the bot is blocked on is pushed again: after 3 minutes, then every 10 (R-21907..10).
+    try {
+      const nagSeen = (seen.nags ||= new Map()).get(b.id) || new Map();
+      seen.nags.set(b.id, nagSeen);
+      for (const q of dueQuestionNags(bots.pendingQuestionsFor?.(b.id) || [], nagSeen, now))
+        alert({ title: `${b.name}: still waiting for you (${q.minutes} min)`, body: `"${q.text}"`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
+    } catch { /* a missing nag never blocks the sweep */ }
     for (const h of live.values()) {
       if (!available) {
         const open = openTerminalAsk(bots, b.id, h.paneId);

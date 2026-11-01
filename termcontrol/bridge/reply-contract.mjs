@@ -3,6 +3,8 @@
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
+// A claim that work is in progress must match a real running process (R-21911/12): the panel and the words agree, or it is a failure.
+const PROGRESS_CLAIM = /(?:remains? in progress|still in progress|is in progress|still running|keeps? running|i(?:'|’)ll report when|i will report when|scheduled check|waiting on the (?:helper|agent)|ממשיך לרוץ|עדיין רץ|אדווח כש)/i;
 // A blocked step that is mentioned while the old way carries on is a silent failure: it must stop and ask (R-21882..86).
 const BLOCKED = /(?:was blocked|is blocked|got blocked|blocked because|was denied|permission (?:denied|is needed)|could not (?:install|download|write|create)|couldn't (?:install|download|write|create)|not installed|נחסם|לא הותקן|אין הרשאה)/i;
 const CARRIES_ON = /(?:meanwhile|in the meantime|can continue|continues?|still running|keeps? running|current scan|old way|בינתיים|ממשיך|ממשיכה|עדיין רץ)/i;
@@ -40,7 +42,7 @@ export function replyHint(ownerText) {
 }
 
 /** { kind, instruction } when the reply breaks the contract, else null. */
-export function replyProblem(ownerText, replyText) {
+export function replyProblem(ownerText, replyText, facts = {}) {
   const lang = replyLanguageProblem(ownerText, replyText);
   if (lang) return { kind: 'language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew only, in at most 4 short lines. Do not repeat the work.' };
   if (languageOf(ownerText) === 'he' && ENGLISH_LABEL.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
@@ -49,6 +51,8 @@ export function replyProblem(ownerText, replyText) {
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
   if (PASTE_PROMPT.test(String(replyText || '')) && !/```[\s\S]+```/.test(String(replyText || '')))
     return { kind: 'prompt', instruction: '[Reply contract] You gave Noam a prompt for outside use but not as a copy-ready block. Write the answer again now: one short line saying what the prompt is for, then the whole prompt alone inside one fenced markdown block (three backticks), ready to copy, then one line on what to do with the result.' };
+  if (facts.running === 0 && PROGRESS_CLAIM.test(String(replyText || '')))
+    return { kind: 'phantom', instruction: '[Reply contract] Your last reply says work is in progress, but nothing is running for you right now. Do not claim progress that is not there. Write the answer again now: say plainly what is true (nothing is running yet), then either start the work now and say what you started and how long it usually takes, or ask Noam the one thing you need.' };
   if (BLOCKED.test(String(replyText || '')) && CARRIES_ON.test(String(replyText || '')))
     return { kind: 'blocked', instruction: '[Reply contract] Your last reply says a step was blocked but lets the old way carry on. Do not continue the old way. First look for a way around the block inside what you may already use (a temporary folder in the project, a local install) and take it. Only if there is none, write the answer again now: say in one line exactly what is blocked and what you need, and ask Noam with one question card (Allow / Not now; for a folder end with [access: /absolute/folder]). Stop the slower fallback until he answers.' };
   if (MANUAL_ERRAND.test(String(replyText || '')))
