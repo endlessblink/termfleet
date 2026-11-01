@@ -31,3 +31,21 @@ test('only the Impeccable skill unlocks it', () => {
   assert.equal(recordSkill({ tool_name: 'Skill', tool_input: { skill: 'polish' } }, { marker: m2 }), false);
   assert.equal(designDecision(edit('/r/x.css'), { marker: m2 }).allow, false);
 });
+
+import { selfContainedProblem } from '../scripts/lib/design-gate.mjs';
+import { inlineLocal, relativeLinks } from '../scripts/build-mockup.mjs';
+test('a design page with relative style or picture links is refused; self-contained or external ones pass', () => {
+  const w = (content, file = '/r/docs/design/x/page.html') => ({ tool_name: 'Write', tool_input: { file_path: file, content } });
+  assert.deepEqual(selfContainedProblem(w('<link rel="stylesheet" href="shared.css"><img src="a.png">')), ['shared.css', 'a.png']);
+  assert.equal(selfContainedProblem(w('<style>a{}</style><img src="data:image/png;base64,AA">')), null);
+  assert.equal(selfContainedProblem(w('<link rel="stylesheet" href="https://fonts.googleapis.com/x">')), null);
+  assert.equal(selfContainedProblem(w('<link rel="stylesheet" href="shared.css">', '/r/docs/design/x/page.src.html')), null);
+});
+test('the build inlines local style and pictures so nothing relative is left', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-'));
+  fs.writeFileSync(path.join(dir, 's.css'), 'body{background:url(p.png)}');
+  fs.writeFileSync(path.join(dir, 'p.png'), 'x');
+  const out = inlineLocal('<link rel="stylesheet" href="s.css"><img src="p.png">', dir);
+  assert.deepEqual(relativeLinks(out), []);
+  assert.match(out, /<style>body\{background:url\(data:image\/png;base64,/);
+});

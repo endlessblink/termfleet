@@ -2,6 +2,7 @@
 // A design file change or a generated design picture is refused unless the Impeccable skill was loaded in this same session.
 // A PostToolUse hook on the Skill tool records the load; a PreToolUse hook checks it. Off: TERMFLEET_DESIGN_GATE=off.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { relativeLinks } from '../build-mockup.mjs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
@@ -56,10 +57,24 @@ export function designKind(payload) {
   return null;
 }
 
+/** A design page written into the repo must open the same from any path: no relative style or picture links (build it with scripts/build-mockup.mjs). */
+export function selfContainedProblem(payload) {
+  const tool = payload?.tool_name || payload?.toolName || '';
+  const input = payload?.tool_input || payload?.toolInput || {};
+  const file = String(input.file_path || input.path || '');
+  if (tool !== 'Write' || !/\.html?$/i.test(file) || !/(^|\/)docs\/design\//.test(file) || /\.src\.html$/i.test(file)) return null;
+  const links = relativeLinks(String(input.content || ''));
+  return links.length ? links : null;
+}
+
 export function designDecision(payload, opts = {}) {
   if (process.env.TERMFLEET_DESIGN_GATE === 'off') return { allow: true, why: 'off' };
   const kind = designKind(payload);
   if (!kind) return { allow: true, why: 'not design' };
-  if (loadedThisSession(payload?.session_id, opts)) return { allow: true, why: 'Impeccable loaded' };
+  if (loadedThisSession(payload?.session_id, opts)) {
+    const links = selfContainedProblem(payload);
+    if (links) return { allow: false, message: `Design gate: this page links ${links.join(', ')} by a relative path, so it shows unstyled or with a broken picture anywhere but your own folder (Noam saw exactly that twice). Write the source outside the repo (or as *.src.html), then run: node scripts/build-mockup.mjs <source> and show only the built standalone file.` };
+    return { allow: true, why: 'Impeccable loaded' };
+  }
   return { allow: false, message: `Design gate: this is a design ${kind === 'picture' ? 'picture' : 'file'} change, and the Impeccable design skill has not been loaded in this session. Noam: "you must force yourself with a gate to use impeccable design on any design". Load it first with the Skill tool (skill: "impeccable"), follow it, then retry. Also talk with Noam about the design direction before building it.` };
 }
