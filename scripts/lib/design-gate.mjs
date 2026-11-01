@@ -1,0 +1,64 @@
+// Design gate (Noam 1 Nov 2026: "you must force yourself with a gate to use impeccable design on any design", "with a gate"; files AND pictures).
+// A design file change or a generated design picture is refused unless the Impeccable skill was loaded in this same session.
+// A PostToolUse hook on the Skill tool records the load; a PreToolUse hook checks it. Off: TERMFLEET_DESIGN_GATE=off.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import path from 'node:path';
+
+export const MARKER = process.env.TERMFLEET_DESIGN_MARKER || path.join(homedir(), '.local/share/termfleet/design-skill.json');
+export const MAX_AGE_MS = 4 * 60 * 60_000;
+const REPO = process.env.TERMFLEET_PLAN_REPO || '/media/endlessblink/data/my-projects/ai-development/devops/termfleet';
+
+const DESIGN_FILE = [
+  /\.(css|scss|sass|less|html?|svg|pen|fig)$/i,
+  /(^|\/)termcontrol\/app\//,
+  /(^|\/)termcontrol\/trial-chat\/[^/]+\.(tsx|ts|css)$/,
+  /(^|\/)docs\/design\//,
+  /(^|\/)src\/(components|styles)\//,
+];
+const IMAGE_TOOL = /(^|__)(generate_image|images_generate|images_generate_svg|generate_image_batch|images_restyle|images_reimagine|images_variations)$/i;
+const IMAGE_COMMAND = /(codex-image|magnific|seedream|gpt-image|qwen-image|comfy)/i;
+
+export const isDesignFile = (file) => !!file && DESIGN_FILE.some((re) => re.test(String(file)));
+
+export function recordSkill(payload, { marker = MARKER, now = Date.now() } = {}) {
+  const tool = payload?.tool_name || payload?.toolName || '';
+  const skill = String(payload?.tool_input?.skill || payload?.toolInput?.skill || '');
+  if (tool !== 'Skill' || !/(^|:)impeccable$/i.test(skill)) return false;
+  mkdirSync(path.dirname(marker), { recursive: true });
+  writeFileSync(marker, JSON.stringify({ at: now, session: payload?.session_id || null, skill }));
+  return true;
+}
+
+export function loadedThisSession(session, { marker = MARKER, now = Date.now() } = {}) {
+  try {
+    const m = JSON.parse(readFileSync(marker, 'utf8'));
+    return Number.isFinite(m.at) && now - m.at < MAX_AGE_MS && (!session || !m.session || m.session === session);
+  } catch { return false; }
+}
+
+/** What this call is: 'file' (a design file), 'picture' (a generated design picture) or null (not design). */
+export function designKind(payload) {
+  const tool = payload?.tool_name || payload?.toolName || '';
+  const input = payload?.tool_input || payload?.toolInput || {};
+  if (IMAGE_TOOL.test(tool)) return 'picture';
+  if (tool === 'Bash' && IMAGE_COMMAND.test(String(input.command || ''))) return 'picture';
+  if (/^(Edit|Write|MultiEdit|NotebookEdit|mcp__lean-ctx__ctx_patch|apply_patch)$/.test(tool)) {
+    const file = input.file_path || input.notebook_path || input.path || '';
+    if (isDesignFile(file)) {
+      // Only this repo's design files and the design folder; generated artifacts in temp folders are not the product.
+      const f = path.resolve(String(file));
+      if (/\/(node_modules|dist|\.cache)\//.test(f) || f.startsWith('/tmp/')) return null;
+      return 'file';
+    }
+  }
+  return null;
+}
+
+export function designDecision(payload, opts = {}) {
+  if (process.env.TERMFLEET_DESIGN_GATE === 'off') return { allow: true, why: 'off' };
+  const kind = designKind(payload);
+  if (!kind) return { allow: true, why: 'not design' };
+  if (loadedThisSession(payload?.session_id, opts)) return { allow: true, why: 'Impeccable loaded' };
+  return { allow: false, message: `Design gate: this is a design ${kind === 'picture' ? 'picture' : 'file'} change, and the Impeccable design skill has not been loaded in this session. Noam: "you must force yourself with a gate to use impeccable design on any design". Load it first with the Skill tool (skill: "impeccable"), follow it, then retry. Also talk with Noam about the design direction before building it.` };
+}
