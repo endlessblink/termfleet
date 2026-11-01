@@ -1144,8 +1144,10 @@ const handle = async (req, res) => {
       // Only the agent's own declared goal counts; a forwarded message of Noam's ("Noam asks: ...") or a cut-off sentence is not a purpose.
       const purpose = String(pane.sessionViewV2?.goal?.label || pane.sessionViewV2?.task?.label || pane.goal || '').replace(/\s+/g, ' ').trim();
       const agent = agentLabel(pane.profile?.name || h.name || '');
-      if (!isPlainPurpose(purpose, agent)) return null;
-      return { name: agent, what: purpose, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+      // Headline: the agent's own plain goal, else the Noam request of the Work Order, else just its name. It is always listed, with its bar and time.
+      const orderWords = String(bots.read(botId)?.workOrder?.words || '').replace(/\s+/g, ' ').trim();
+      const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderWords, agent) ? orderWords : '');
+      return { name: agent, what: headline, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
     return json(res, 200, { processes });
   }

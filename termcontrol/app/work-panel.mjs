@@ -43,17 +43,17 @@ function doneFold(items, now) {
 
 /** One running process: what, who, how long it has run, and when it should finish (R-21805). */
 export function processesHtml(processes, now = Date.now()) {
-  const raw = (processes || []).filter((p) => p && p.name && p.what);
+  const raw = (processes || []).filter((p) => p && p.name);
   if (!raw.length) return '';
   // One card per agent, however many of its terminals are busy: the oldest start, a count, the plain headline.
   const byName = new Map();
-  for (const p of raw) { const g = byName.get(p.name + '|' + p.what); if (!g) byName.set(p.name + '|' + p.what, { ...p, count: 1 }); else { g.count++; g.startedAt = Math.min(g.startedAt, p.startedAt); } }
+  for (const p of raw) { const g = byName.get(p.name + '|' + (p.what || '')); if (!g) byName.set(p.name + '|' + (p.what || ''), { ...p, count: 1 }); else { g.count++; g.startedAt = Math.min(g.startedAt, p.startedAt); } }
   const card = (p) => {
     const ran = Math.max(1, Math.round((now - Number(p.startedAt || now)) / 60_000));
     const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
     const pct = usual ? Math.min(95, Math.round((ran / usual) * 100)) : 0;
     const eta = !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
-    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what)}</b><p dir="auto">סוכן: ${esc(p.name)}${p.count > 1 ? ` · ${p.count} משימות` : ''}</p>${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
   };
   return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
 }
@@ -74,8 +74,9 @@ export function requestsHtml(rows, tone, { now = Date.now(), processes = [] } = 
   const bar = going.length ? `<div class="wp-bar"><button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(going.filter(isOld)).join(','))}"${going.some(isOld) ? '' : ' hidden'}>לתת לסוכן למיין את הישנות</button><button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
   // Everything that is neither waiting for him nor a process is one folded line, not a list of echoes of his messages.
   const openFold = going.length ? `<details class="wp-old"><summary><span>בקשות פתוחות ישנות</span><span>${going.length} ›</span></summary>${bar}${ul(going)}</details>` : '';
-  const html = lane('need', 'ממתין לך', need) + processesHtml(processes, now) + openFold + doneFold(closed, now);
-  return html || '<p class="work-empty">אין בקשות פתוחות כרגע.</p>';
+  // Noam 2 Nov: "I dont want the בקשות part - it is completly useless". Only what needs him and what is running.
+  const html = lane('need', 'ממתין לך', need) + processesHtml(processes, now);
+  return html || '<p class="work-empty">אין כרגע שום דבר שממתין לך או רץ.</p>';
 }
 
 /** Agents (terminals) working for this bot: name, what it last did, and a way to open it. */

@@ -21,12 +21,7 @@ test('past the usual time it says it should finish soon, then that it is slower 
   assert.match(processesHtml([{ ...proc, startedAt: NOW - 40 * 60_000 }], NOW), /לוקח יותר מהרגיל/);
   assert.match(processesHtml([{ ...proc, usualMinutes: 0 }], NOW), /אין עדיין נתונים להערכה/);
 });
-test('the panel order is: needs you, running processes, one folded line of the rest, finished', () => {
-  const need = { title: 'להפעיל', status: 'נדרש מענה', category: 'x', bucket: 'owner', at: NOW, details: [{ id: 'R-1' }] };
-  const echo = { title: 'well?', status: 'בטיפול', category: 'x', bucket: 'open', at: NOW, details: [{ id: 'R-2' }] };
-  const html = requestsHtml([need, echo], tone, { now: NOW, processes: [proc] });
-  const at = (m) => html.indexOf(m);
-  assert.ok(at('wp-lane need') < at('wp-lane running') && at('wp-lane running') < at('wp-old'));
+test('no processes means no lane at all', () => {
   assert.equal(processesHtml([], NOW), '');
 });
 test('the server lists a bot\'s running processes and the panel fetches them', () => {
@@ -41,10 +36,16 @@ test('four terminals of one agent are one card with a count, and the raw task pr
   assert.match(html, /רץ 18 דקות/);
 });
 
-test('a process with no readable purpose is unclear and is not listed', () => {
-  assert.equal(processesHtml([{ name: 'Home storage view', startedAt: NOW - 9 * 60_000, usualMinutes: 19 }], NOW), '');
+test('a running agent with no clean goal is still listed, with its bar and time, headed by its name', () => {
+  const html = processesHtml([{ name: 'Home storage view', what: '', startedAt: NOW - 9 * 60_000, usualMinutes: 19 }], NOW);
+  assert.match(html, /<\/span>Home storage view<\/b>/);
+  assert.match(html, /wp-bar5/);
+  assert.match(html, /רץ 9 דקות/);
   const src = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
-  assert.match(src, /if \(!isPlainPurpose\(purpose, agent\)\) return null/);
+  assert.match(src, /else just its name\. It is always listed/);
+  assert.match(src, /workOrder\?\.words/);
+  const dash = fs.readFileSync(new URL('../app/work-dashboard.mjs', import.meta.url), 'utf8');
+  assert.match(dash, /the old agent card is gone/);
 });
 
 test('only a plain, finished purpose can be a process headline', () => {

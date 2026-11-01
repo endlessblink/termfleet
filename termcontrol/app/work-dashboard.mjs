@@ -160,7 +160,8 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
   if(newPanel() && typeof document!=='undefined' && !document.getElementById('work-panel-css')){const st=document.createElement('style');st.id='work-panel-css';st.textContent=panelCss;document.head.append(st);}
   host.innerHTML='<div class="work-heading"><h2>תמונת מצב</h2><button type="button" aria-label="סגירת תמונת המצב">×</button></div><p class="work-fresh" role="status">טוען את המצב הנוכחי…</p><section aria-labelledby="work-tasks-title"><h3 id="work-tasks-title">משימות פתוחות</h3><p class="work-category">הבקשות לבוט הזה, לפי נושא</p><div data-work="tasks" tabindex="0" role="region" aria-label="רשימת המשימות הפתוחות"></div></section><section aria-labelledby="work-terminals-title"><h3 id="work-terminals-title">טרמינלים פעילים</h3><div data-work="terminals" tabindex="0" role="region" aria-label="רשימת הטרמינלים הפעילים"></div></section>';
   host.hidden=false;
-  if(newPanel()){const t=host.querySelector('#work-terminals-title');if(t)t.textContent='סוכנים שעובדים עבור הבוט';}
+  // The running processes are a lane of the request panel (with bar and time); the old agent card is gone.
+  if(newPanel()){const sec=host.querySelector('section[aria-labelledby="work-terminals-title"]');if(sec)sec.hidden=true;}
   const close=()=>{host.classList.remove('expanded');button.setAttribute('aria-expanded','false');button.focus();};
   button.onclick=()=>{const open=host.classList.toggle('expanded');button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
   host.querySelector('button').onclick=close;
@@ -211,7 +212,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(!content)return '';
         return ['context','history'].includes(bucket)?`<details data-work-section="${bucket}"><summary>${labels[bucket]} · ${entries.reduce((sum,[,items])=>sum+items.length,0)}</summary>${content}</details>`:content;
       }).join('');
-      if(newPanel()){host.querySelector('#work-tasks-title').textContent=`בקשות · ${rows.filter(r=>['owner','open','machine'].includes(r.bucket)).length}`;paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[]}));}
+      if(newPanel()){host.querySelector('#work-tasks-title').textContent='מה קורה עכשיו';paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[]}));}
       else paint('tasks',sections || '<p class="work-empty">אין עבודה או מידע להצגה כרגע.</p>');
     }else {host.querySelector('#work-tasks-title').textContent='משימות פתוחות';paint('tasks','<p class="work-empty">לא ניתן לטעון את המשימות. ננסה שוב אוטומטית.</p>');}
     if(terminals.status==='fulfilled'){
@@ -219,7 +220,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
       if(data.daemon===false)paint('terminals','<p class="work-empty">אין כרגע חיבור לטרמינלים. המצב אינו ידוע.</p>');
       else{
         const rows=activeTerminals(data.panes || []);
-        if(newPanel())paint('terminals',agentsHtml(rows,tone));else paint('terminals',rows.length?`<ul>${rows.map(r=>`<li class="work-terminal ${tone(r.status)}"><span class="work-dot" aria-hidden="true"></span><div class="work-body"><a href="#${encodeURIComponent(r.id)}" dir="auto" title="${esc(r.title)}">${esc(r.name || r.title)}</a><p class="work-update" dir="auto" title="${esc(r.update)}">${esc(r.update)}</p><details><summary>פרטים</summary><p dir="auto">${esc(r.title)}</p><p dir="auto">${esc(r.update)}</p>${r.details?`<p dir="auto">${esc(r.details.title)}</p><p dir="auto">${esc(r.details.update)}</p>`:''}</details></div>${badge(r.status)}</li>`).join('')}</ul>`:'<p class="work-empty">אין טרמינלים שעובדים כרגע.</p>');
+        if(newPanel())paint('terminals','');else paint('terminals',rows.length?`<ul>${rows.map(r=>`<li class="work-terminal ${tone(r.status)}"><span class="work-dot" aria-hidden="true"></span><div class="work-body"><a href="#${encodeURIComponent(r.id)}" dir="auto" title="${esc(r.title)}">${esc(r.name || r.title)}</a><p class="work-update" dir="auto" title="${esc(r.update)}">${esc(r.update)}</p><details><summary>פרטים</summary><p dir="auto">${esc(r.title)}</p><p dir="auto">${esc(r.update)}</p>${r.details?`<p dir="auto">${esc(r.details.title)}</p><p dir="auto">${esc(r.details.update)}</p>`:''}</details></div>${badge(r.status)}</li>`).join('')}</ul>`:'<p class="work-empty">אין טרמינלים שעובדים כרגע.</p>');
       }
     }else paint('terminals','<p class="work-empty">לא ניתן לטעון את הטרמינלים. ננסה שוב אוטומטית.</p>');
     host.querySelector('.work-fresh').textContent=results.every(r=>r.status==='fulfilled') && terminals.value.daemon?`עודכן ב־${new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`:'חלק מהמידע אינו זמין כרגע';
