@@ -61,5 +61,6 @@ export const housekeepingCss = `
 .housekeeping{margin:14px 0;padding:10px 16px;border:1px solid var(--line);border-radius:14px;color:var(--muted,#b4b3bc);font-size:14px;line-height:1.5}
 .housekeeping summary{cursor:pointer;list-style:none}.housekeeping summary::-webkit-details-marker{display:none}
 .housekeeping:hover summary{color:var(--text)}
+main .housekeeping>summary{min-height:0;min-width:0;padding:6px 0}
 .housekeeping ul{list-style:none;margin:10px 0 0;padding:0;text-align:start}.housekeeping li{padding:3px 0}.hk-n{opacity:.7}
 `;
