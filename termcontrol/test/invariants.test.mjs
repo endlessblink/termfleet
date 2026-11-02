@@ -48,3 +48,15 @@ test('a bot reply that promises a check time raises a notice once', () => {
   look(now); look(now + M);
   assert.equal(alerts.filter((a) => /promis/i.test(a.title + a.body)).length, 1);
 });
+// Step 3 (S2.23), re-scoped by data: of 2,407 stored real replies none carries a leftover control tag, so the real risk is a tag that slips through unparsed. If one ever does, Noam is told once (a loud error, never a silent one).
+test('a bot reply that still contains a control tag raises a notice once', () => {
+  const { bots, bot, alerts, state, notify } = setup();
+  bots.append(bot.id, { role: 'bot', text: 'All met. [order-done] and also [met: 2]' });
+  const now = Date.now() + 1000;
+  const look = (n) => invariantSweep({ bots, panes: [], automatic: { paused: false, status: () => ({}) }, now: n, state, notify });
+  look(now); look(now + M);
+  assert.equal(alerts.filter((a) => /control tag|unparsed/i.test(a.title + a.body)).length, 1);
+  const clean = setup(); clean.bots.append(clean.bot.id, { role: 'bot', text: 'Dust finished; [see the report](http://x) and a [normal] note.' });
+  invariantSweep({ bots: clean.bots, panes: [], automatic: { paused: false, status: () => ({}) }, now: Date.now() + 1000, state: clean.state, notify: clean.notify });
+  assert.equal(clean.alerts.length, 0, 'ordinary brackets and links are not control tags');
+});

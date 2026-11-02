@@ -43,6 +43,8 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
     } else clear(okey);
     // 4. A reply that promises a check time (a promise with no timer behind it).
     const last = [...msgs].reverse().find((m) => m.role === 'bot');
+    // 5. A control tag the parsers missed would show raw in his chat; nothing used to say so (2,407 real replies checked 2 Nov: none had leaked).
+    if (last && now - Number(last.at) < 10 * M && /\[(?:done-when|\/done-when|order-done|met:\s*\d|done:\s*R-|question|\/question|access)\b/i.test(String(last.text || ''))) raise(`tag:${b.id}:${last.id || last.at}`, { title: `${b.name}: a control tag leaked into a reply`, body: 'An unparsed control tag is showing in the chat.', url });
     if (last && now - Number(last.at) < 10 * M && replyProblem('', String(last.text || ''))?.kind === 'promise') raise(`promise:${b.id}:${last.id || last.at}`, { title: `${b.name}: a reply promised a check time`, body: String(last.text || '').slice(0, 160), url });
   }
 }
