@@ -2134,6 +2134,8 @@ export class Bots {
   send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null } = {}) {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    // Only his own typed messages can make a work order; routines and agents never do (Noam 2 Nov).
+    if (owner && !from) { bot.ownerLast = { text: String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2000), at: this.now() }; this.write(bot); }
     // Noam's one tap on the read-back: confirm the order, or drop it so he can say what to change.
     if (owner && workOrdersOn(bot) && bot.workOrder?.state === 'proposed') {
       if (isConfirm(text)) { bot.workOrder = { ...bot.workOrder, state: 'confirmed', confirmedAt: this.now() }; this.write(bot); }
@@ -3479,11 +3481,11 @@ export class Bots {
         if (asking) {
           const got = takeDoneWhen(asked.text);
           if (got.checks.length && fresh) {
-            fresh.workOrder = { ...asking, state: 'proposed', checks: got.checks.map((text) => ({ text, met: false })) };
+            // The order never blocks the work: the system confirms it, shows the checks as one plain row, and the work goes on (Noam 2 Nov).
+            fresh.workOrder = { ...asking, state: 'confirmed', auto: true, confirmedAt: this.now(), checks: got.checks.map((text) => ({ text, met: false })) };
             this.write(fresh);
-            const hebrew = languageOf(asking.words) === 'he';
-            const card = parseQuestion(`${got.text}\n\n${readbackQuestion(got.checks, hebrew)}`);
-            asked.text = card.text; asked.question = card.question;
+            asked.text = got.text;
+            try { this.append(id, { role: 'event', system: 'order', text: `Done when · ${got.checks.join(' · ')}` }); } catch { /* the order itself is saved */ }
           }
         } else if (order?.state === 'confirmed') {
           const marked = takeMet(asked.text);
@@ -4158,7 +4160,8 @@ export class Bots {
     // Work Orders (pc-helper first): a confirmed order rides in every turn; a new real request is first read back as "done when" checks.
     if (workOrdersOn(bot)) {
       const order = this.read(id)?.workOrder;
-      const lastOwner = this.messages(id).findLast((m) => m.role === 'operator');
+      const latestRow = this.messages(id).findLast((m) => m.role === 'operator');
+      const lastOwner = latestRow && this.read(id)?.ownerLast?.text === String(latestRow.text || '').replace(/\s+/g, ' ').trim().slice(0, 2000) ? latestRow : null;
       if (order?.state === 'confirmed') text += `\n\n${orderBlock(order)}`;
       else if ((!order || order.state === 'done') && lastOwner && isRealRequest(lastOwner.text) && !this.running.get(id)?.coordination && !this.running.get(id)?.agentTask) {
         const slot = this.running.get(id);

@@ -37,26 +37,33 @@ function make(replies) {
 }
 const settle = async (bots, id, n, prompts) => { for (let i = 0; i < 600 && (bots.running.has(id) || prompts.length < n); i++) await wait(5); };
 
-test('with Work Orders on: a real request is proposed, confirmed with one tap, and the order rides in the next turn; off bots are untouched', async () => {
-  const { bots, prompts } = make(['[done-when]\n- tool installed\n- results listed\n[/done-when]', 'Installing now.']);
-  const { bot } = bots.create({ name: 'Orderly', cwd: os.tmpdir() });
-  const b = bots.read(bot.id); b.workOrders = true; bots.write(b);
-  bots.send(bot.id, 'install the faster search and get me the results', { owner: true });
-  await settle(bots, bot.id, 1, prompts);
-  assert.match(prompts[0], /\[Work Order\] This is a real request/);
-  await wait(50);
-  assert.equal(bots.read(bot.id).workOrder?.state, 'proposed');
-  const card = bots.messages(bot.id).filter((m) => m.role === 'bot').at(-1);
-  assert.ok(card.question && card.question.options.length === 2);
-  bots.send(bot.id, 'Yes, that is it', { owner: true });
-  await settle(bots, bot.id, 2, prompts);
-  assert.match(prompts[1], /Work Order confirmed by Noam[\s\S]*1\. tool installed/);
-  assert.equal(bots.read(bot.id).workOrder?.state, 'confirmed');
-  // a bot explicitly switched off gets none of this (every other bot has Work Orders by default)
+test('a bot explicitly switched off gets no work order at all', async () => {
   const plain = make(['ok']);
   const { bot: other } = plain.bots.create({ name: 'Plain', cwd: os.tmpdir() });
   const o = plain.bots.read(other.id); o.workOrders = false; plain.bots.write(o);
   plain.bots.send(other.id, 'install the faster search and get me the results', { owner: true });
   await settle(plain.bots, other.id, 1, plain.prompts);
   assert.doesNotMatch(plain.prompts[0], /Work Order/);
+});
+
+// Noam 2026-11-02 (Freelance-desk_dev screenshot): "it doesnt do the work it was requested to". The order must never block the work, and only HIS typed requests make an order, never routines.
+test('his typed request: the checks are recorded and confirmed by the system and the work goes on in the same reply, no card to tap', async () => {
+  const { bots, prompts } = make(['Starting now.\n[done-when]\n- tool installed\n- results listed\n[/done-when]', 'ok']);
+  const { bot } = bots.create({ name: 'Doer', cwd: os.tmpdir() });
+  bots.send(bot.id, 'install the faster search and get me the results', { owner: true });
+  await settle(bots, bot.id, 1, prompts); await wait(60);
+  assert.match(prompts[0], /do the work now|carry out the work/i);
+  assert.doesNotMatch(prompts[0], /Do not start work yet/);
+  const o = bots.read(bot.id).workOrder;
+  assert.equal(o?.state, 'confirmed'); assert.equal(o.checks.length, 2);
+  const last = bots.messages(bot.id).filter((m) => m.role === 'bot').at(-1);
+  assert.ok(!last.question, 'no card that waits for a tap'); assert.match(last.text, /Starting now/);
+});
+test('only his own typed messages are remembered as his words; a routine or agent message never is', () => {
+  const { bots } = make(['ok']);
+  const { bot } = bots.create({ name: 'Routined', cwd: os.tmpdir() });
+  bots.send(bot.id, 'Daily sort: start the helper, run the intake, then close it and report one line', { owner: false, from: { kind: 'agent', id: 'routine', name: 'routine' } });
+  assert.equal(bots.read(bot.id).ownerLast, undefined);
+  bots.send(bot.id, 'install the faster search and get me the results', { owner: true });
+  assert.match(bots.read(bot.id).ownerLast.text, /install the faster search/);
 });

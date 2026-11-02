@@ -33,7 +33,7 @@ export const isConfirm = (text) => /^\s*(?:yes,?\s*that is it|yes|כן,?\s*זה 
 export const isChange = (text) => /^\s*(?:change it|לשנות)\s*[.!]?\s*$/i.test(String(text || ''));
 
 /** What the bot is told at the start of a real request, before it does anything. */
-export const proposeInstruction = '[Work Order] This is a real request. Do not start work yet. Reply with only a [done-when] block of 1 to 3 plain checks that, when all are true, mean Noam got what he asked for (his words decide, never your own plan or limits):\n[done-when]\n- check one\n- check two\n[/done-when]';
+export const proposeInstruction = '[Work Order] This is a real request from Noam. Start your reply with a [done-when] block of 1 to 3 plain checks that, when all are true, mean Noam got what he asked for (his words decide, never your own plan or limits), then do the work now in the same reply; never wait for a confirmation:\n[done-when]\n- check one\n- check two\n[/done-when]';
 
 /** What rides in every turn of a confirmed order. */
 export function orderBlock(order) {
