@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-10-31T14:50:28.751Z",
+  "updatedAt": "2026-11-02T23:01:33.077Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17840,6 +17840,74 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "D83 final sequential core/import/runner/trial-chat/trial-control112/112 PASS with fake providers first in PATH and provider overrides blocked, including opt-in private live-file copy of25 observed results, exact rollback and repeated Start/Back. Headless browser6/6, isolated runner18/18, strict trial types/build/typography/map/syntax/diff pass. Concurrent test wording and existing runner Stop failures retained. Unrelated unbound return grant remains a real live blocker; no release/live trial/terminal effects."
+        }
+      ]
+    },
+    {
+      "id": "TF-165",
+      "title": "In-Control consent request has no visible owner approval route",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Consent calls are rejected before any button appears; exec mode cannot hold host approval.",
+      "rootCause": "",
+      "guard": "site-consent-host and site-consent-http fake host refusal regressions; authenticated owner button delivery",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-02T23:01:32.074Z",
+          "note": "20/20 site-consent host/http/launch/wiring checks, zero skips, including installed offline schema smoke and isolated headless real button; 31/31 existing mobile checks. No real request yet."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Build narrow site-consent host and authenticated owner connection; prove fake refusal before real request.",
+      "history": [
+        {
+          "at": "2026-11-02T22:53:17.128Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-02T22:55:25.318Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Genuine additional scope verified; narrow explicit site-only candidate, no live trial yet."
+        },
+        {
+          "at": "2026-11-02T22:58:00.189Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Installed Codex source proves exec cannot deliver approval. Exact one-shot launch guard was RED before implementation; fake host and HTTP tests reproduce no-popup until route mounted."
+        },
+        {
+          "at": "2026-11-02T22:58:00.660Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "18 isolated checks green plus separately run installed offline schema smoke; includes no tool before exact owner Allow and deny/stale/replay/wrong-owner refusal."
+        },
+        {
+          "at": "2026-11-02T22:58:01.073Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Connecting owner-only dialog, narrow host runner, signed scope and persistent one-attempt marker; broader bridge remains dormant."
+        },
+        {
+          "at": "2026-11-02T23:01:32.074Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "20/20 site-consent host/http/launch/wiring checks, zero skips, including installed offline schema smoke and isolated headless real button; 31/31 existing mobile checks. No real request yet."
+        },
+        {
+          "at": "2026-11-02T23:01:33.077Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Narrow implementation and isolated regressions complete; production frozen release, real owner-visible delivery and real click outstanding."
         }
       ]
     }

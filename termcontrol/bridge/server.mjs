@@ -30,6 +30,11 @@ import { rolloutForStart, promptToken, completionLifecycle } from './adapters/co
 import { claudeTranscript } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
+import { ownerUser } from './accounts.mjs';
+import { SiteConsentHost, discoverSiteConsentServers } from './site-consent-host.mjs';
+import { createSiteConsentHttp } from './site-consent-http.mjs';
+import { createSiteConsentLaunch, localConsentPreparation, CONSENT_BOT } from './site-consent-launch.mjs';
+import { findOwnerWords } from './owner-words.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
@@ -527,6 +532,33 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
+
+// Dormant until the explicitly authorized, durable one-shot preparation call.
+// This uses a fresh private host; it never changes the normal bot launcher.
+const siteConsentRuntime = { pid: process.pid, loadedAt: new Date().toISOString(),
+  sourceSha256: createHash('sha256').update(['server.mjs','site-consent-host.mjs','site-consent-http.mjs','site-consent-launch.mjs','../app/site-consent.js']
+    .map(name=>fs.readFileSync(path.join(here,name))).join('\n')).digest('hex') };
+let siteConsentHost = null, siteConsentHttp = null;
+const siteConsentProxy = {
+  cards: req => siteConsentHost?.cards(req) || {status:200,body:{ok:true,cards:[]}},
+  answer: (req,body) => siteConsentHost?.answer(req,body) || {status:409,body:{ok:false,code:'no-pending-request'}},
+  status: () => ({...(siteConsentHost?.status() || {phase:'idle',started:false,pending:false,nativeAccessGranted:false}),runtime:siteConsentRuntime}),
+};
+const prepareSiteConsent = createSiteConsentLaunch({
+  marker:path.join(automaticConfig,'site-consent','b8db5750e8c9-attempt.json'),
+  lookup:ref=>findOwnerWords(ref), busy:()=>stopping || draining || !bots.read(CONSENT_BOT) || bots.running.has(CONSENT_BOT),
+  start:async()=>{
+    const owner=ownerUser();
+    if(!owner?.id)throw Error('Owner account required.');
+    const codexPath=process.env.TC_CODEX_BIN || 'codex';
+    const serverNames=await discoverSiteConsentServers({codexPath});
+    const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'termfleet-site-consent-'));
+    siteConsentHost=new SiteConsentHost({ownerId:owner.id,botId:CONSENT_BOT,origin:'https://control.in-theflow.com',
+      authenticate:currentUser,cwd,codexPath,serverNames,
+      onCard:()=>bots.append(CONSENT_BOT,{role:'bot',text:'The site-request host approval button is waiting at https://control.in-theflow.com/browser-consent . It grants no native browser or page access.'})});
+    await siteConsentHost.start();
+  },
+});
 // A finished agent wakes its bot unless a real maintenance pause is on (not an old uncertain delivery, which is never replayed).
 bots.automaticOpen = () => automatic.maintenancePaused === false;
 // A bot that finished and checked requests says so with [done: R-..] in its reply; only its own open items are closed (R-21650).
@@ -1006,6 +1038,16 @@ const handle = async (req, res) => {
   const remoteAddr = String(req.socket.remoteAddress || '');
   const isLocalConnection = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
 
+  // Agent preparation is not an owner answer. Signed scope permits exactly one
+  // request; no callback can be answered through this loopback-only endpoint.
+  if(url.pathname==='/api/browser-consent/prepare') {
+    if(!localConsentPreparation(req,url))return json(res,403,{ok:false,code:'local-explicit-preparation-required'});
+    let body;try {body=await readJson(req,512);}catch{return json(res,400,{ok:false,code:'invalid-preparation'});}
+    maintenanceAdmission.assertCurrent(req);
+    const result=await prepareSiteConsent(body);
+    return json(res,result.status,result.body);
+  }
+
   // This is an attributed agent command, not a browser owner action. Never use
   // a cookie, body-selected bot/folder, or localhost alone as write authority.
   if (url.pathname === '/api/bot/assignment/review' && req.method === 'POST') {
@@ -1078,6 +1120,13 @@ const handle = async (req, res) => {
   if (!currentUser(req)) {
     if (url.pathname.startsWith('/api/')) return json(res, 401, { error: 'unauthorised' });
     return requireAuth(res);
+  }
+
+  if(url.pathname==='/browser-consent' || url.pathname==='/browser-consent.js' || url.pathname.startsWith('/api/browser-consent/')) {
+    const owner=ownerUser();
+    if(!owner?.id)return json(res,503,{ok:false,code:'owner-unavailable'});
+    siteConsentHttp ||= createSiteConsentHttp({host:siteConsentProxy,authenticate:currentUser,ownerId:owner.id,origin:'https://control.in-theflow.com'});
+    if(await siteConsentHttp(req,res,url))return;
   }
 
   {
@@ -2222,6 +2271,7 @@ process.on('SIGUSR2',()=>{pauseAutomaticWork().then(result=>console.log('[mainte
 async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}) {
   if (stopping || draining) return;
   draining = true;   // still accepting his messages: bots.closing stops new runs, so they queue (Noam 2 Nov: no refused messages during a restart)
+  siteConsentHost?.close(); // revoke exact pending consent on any process replacement
   automatic.beginDrain();
   await trialIntegration.close().catch(() => console.error('[trial] cleanup unconfirmed; retained ownership requires reconciliation'));
   console.log(`[bridge] stopping (${reason}); ${inFlight} request(s) in flight, ${streams.size} stream(s) open`);

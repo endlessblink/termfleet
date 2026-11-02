@@ -1098,3 +1098,27 @@ Live copied data also contains an unrelated unbound granted handoff: production
 continues refusing it; success tests settle it only in the private fixture.
 Source/private-copy coverage only. No live Start, shipment, terminal action or
 real-chat improvement is claimed; planner retains live acceptance ownership.
+
+### TF-165 — Host approval cannot reach a visible browser consent button
+
+Symptom: an approval-required Codex MCP call is rejected while the owner sees
+no popup. Source and invoked release set approval_policy never; exec JSON has
+no ongoing host-answer transport. A separate bot question card does not grant
+host or kernel approval, and kernel session status does not open a dialog.
+Evidence: `docs/audits/2026-11-02-browser-approval/README.md`. Coverage: diagnosis
+only, no behavioral guard or live proof. Future guard must prove exact-request
+Allow/Deny, stale/cross-bot/replay/timeout refusal with a fake tool, then genuine
+owner-visible button, owner click and one read-only result. Policy changes need
+explicit expanded authority; no bypass, automatic approval or trial was used.
+
+3 November approved connection: genuine owner record b8db5750e8c9 authorizes the
+missing host-button connection. Separate site-consent host/HTTP/launch modules
+admit only browser_request_site_access for reddit.com with the fixed reviewed
+reason. Other MCP servers/tools and sandbox escalation are disabled. Owner-only
+same-origin Allow/Deny answers the exact live host RPC, never chat or a native
+grant. Durable fsynced one-shot marker consumes preparation before I/O; shutdown
+revokes pending consent. Twenty focused checks pass, including installed offline
+Codex schema/policy validation, actual private bridge routes and isolated
+headless popup with zero answers before an explicit fake click. Mobile31/31 and
+frontend build pass. Production popup and human click are still unverified.
+See `docs/audits/2026-11-02-browser-approval/IMPLEMENTATION.md` for current gates.
