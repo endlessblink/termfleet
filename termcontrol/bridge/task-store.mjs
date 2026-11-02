@@ -2,16 +2,23 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { loadLedger } from './requirements.mjs';
 
 /**
  * One database as the source of truth for tasks (Noam 2026-11-02, R-22995, S2.32). Step 1: a lossless, repeatable import of the existing ledger
  * (every event kept once, keyed by its content hash) and the items it folds into, using the SAME folding code as today, so the numbers match exactly.
  */
+const require = createRequire(import.meta.url);
+/** SQLite is loaded on first use, and its one-line "experimental" notice is swallowed: this code runs inside commands bots read, which must stay quiet. */
+function sqlite() {
+  const emit = process.emitWarning;
+  process.emitWarning = (warning, ...rest) => (/SQLite/i.test(String(warning?.message || warning)) ? undefined : emit.call(process, warning, ...rest));
+  try { return require('node:sqlite'); } finally { process.emitWarning = emit; }
+}
 export function openStore(file) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
+  const db = new (sqlite().DatabaseSync)(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
   db.exec(`CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, at INTEGER, e TEXT, item_id TEXT, json TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, status TEXT, topics TEXT, json TEXT NOT NULL);`);

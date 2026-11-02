@@ -27,3 +27,13 @@ test('a broken database never stops a ledger write', () => {
     assert.ok(a.id); assert.equal(loadLedger({ dir }).items.size, 1);
   } finally { delete process.env.TF_SHADOW_FOR_DIR; delete process.env.TF_SHADOW_DB; }
 });
+
+// The shadow must never add noise to the commands bots run: importing the ledger code and writing to it prints nothing on stderr.
+import { spawnSync } from 'node:child_process';
+test('writing the ledger from a fresh process prints nothing on stderr, even with the shadow on', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-sh3-'));
+  const code = `import { captureMessage } from ${JSON.stringify(new URL('../bridge/requirements.mjs', import.meta.url).href)}; captureMessage({ text: 'quiet check', project: 'p', source: 's', askN: 1 }, { dir: ${JSON.stringify(dir)} });`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TF_SHADOW_FOR_DIR: dir, TF_SHADOW_DB: path.join(dir, 's.db') }, encoding: 'utf8' });
+  assert.equal(r.status, 0); assert.equal(r.stderr, '');
+  assert.ok(fs.existsSync(path.join(dir, 's.db')), 'and the database copy was still written');
+});
