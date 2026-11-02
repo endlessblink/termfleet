@@ -81,52 +81,52 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | T5-3 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Supervisor closes finished bot helpers, caps helpers, refuses under memory pressure; verified on real use for a day | Planned | P2 | - |
 | T6-1 | 6. Trial and switch | Run old and new side by side on real chats; verified by daily scorecards for both | Planned | P2 | - |
 | T6-2 | 6. Trial and switch | Switch the default link only with Noam's approval after the scorecard improves; verified by reading back the live version | Planned | P2 | - |
-| TFWP-01 | Carried from the old plan | Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open. | Review | P2 | - |
-| TFWP-02 | Carried from the old plan | Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded. | Review | P2 | - |
-| TFWP-03 | Carried from the old plan | Run registry and heartbeats are coded, but live heartbeat evidence is still open. | Review | P2 | - |
-| TFWP-04 | Carried from the old plan | Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done. | Review | P2 | - |
-| TFWP-05 | Carried from the old plan | Launch-to-completion flow for the installed app has no progress note at all. | Review | P2 | - |
-| TFWP-06 | Carried from the old plan | Combined real-app proof is still the last open step of this chain. | Review | P2 | - |
-| TFMAP-01 | Carried from the old plan | Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back. | Review | P2 | - |
-| TFMAP-02 | Carried from the old plan | No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved. | Review | P2 | - |
-| TFMAP-03 | Carried from the old plan | Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written. | Review | P2 | - |
-| TF-065 | Carried from the old plan | TF-065 — Helpers group under their own folder's project | Review | P2 | - |
-| TF-066 | Carried from the old plan | TF-066 — Helper cards land directly under the card that started them | Review | P2 | - |
-| TF-067 | Carried from the old plan | TF-067 — Tidy existing helpers under their starters | Review | P2 | - |
-| TF-068 | Carried from the old plan | TF-068 — Dropoff replaces the original card instead of adding a new one | Review | P2 | - |
-| TF-069 | Carried from the old plan | 2026-10-02 — TF-069: Keeping terminals in their own projects | Review | P2 | - |
-| OLD-188 | Carried from the old plan | 2026-10-01 — Sidebar stability and the dropoff flow (issue register TF-069) — IN REVIEW | Review | P2 | - |
-| OLD-16 | Carried from the old plan | An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear. | Review | P2 | - |
-| TC-170 | Carried from the old plan | 2026-10-05 — TC-170–179 lifecycle source continuation | Review | P2 | - |
-| OLD-18 | Carried from the old plan | Says the installed dock, phone acceptance and soak are pending; no later record found. | Review | P2 | - |
-| TC-206 | Carried from the old plan | 2026-10-05 (night) — TC-206: Voice dictation, Hebrew + English | Review | P2 | - |
-| TF-113 | Carried from the old plan | 2026-10-26 — Automatic terminal recovery (TF-113, IN_PROGRESS) | Review | P2 | - |
-| OLD-21 | Carried from the old plan | Terminal map count investigation — 2026-10-26 (TF-110, reproducing) | Review | P2 | - |
-| TF-114 | Carried from the old plan | 2026-10-26 — Bot open-request panel (TF-114, IN_PROGRESS) | Review | P2 | - |
-| TF-119 | Carried from the old plan | TF-119 / TF-120 — Removing the unwanted testing panel and checking chat links — VERIFYING | Review | P2 | - |
-| TF-121 | Carried from the old plan | TF-121 — Removing Requests from bot chat — VERIFYING | Review | P2 | - |
-| TF-126 | Carried from the old plan | TF-126 — Answers from actual action evidence — VERIFYING | Review | P2 | - |
-| TF-129 | Carried from the old plan | TF-129 — Correct caller and worker visibility — VERIFYING | Review | P2 | - |
-| TF-130 | Carried from the old plan | TF-130 — Readable main and quick answers — VERIFYING | Review | P2 | - |
-| TF-127 | Carried from the old plan | TF-127 — Closed quota questions keep waiting — VERIFYING (2026-10-28) | Review | P2 | - |
-| TF-123 | Carried from the old plan | TF-123 — Slash skills menu — VERIFYING (2026-10-27) | Review | P2 | - |
-| TF-131 | Carried from the old plan | TF-131 — unreadable answers remain uncertain | Review | P2 | - |
-| TF-132 | Carried from the old plan | TF-132 — stale permission cards cannot authorize terminal input | Review | P2 | - |
-| TF-125 | Carried from the old plan | TF-125 — provider switches retain public context | Review | P2 | - |
-| TF-133 | Carried from the old plan | Late delivery acknowledgements are committed and activated; only owner confirmation in real use remains. | Review | P2 | - |
-| TF-134 | Carried from the old plan | One-off image delivery was done and verified; the parser fix is committed, only the owner's acceptance is open. | Review | P2 | - |
-| TF-136 | Carried from the old plan | TF-136 — Confirming the exact request with the owner's own words — VERIFYING | Review | P2 | - |
-| TF-135 | Carried from the old plan | TF-135 — Accessing the workspace remotely — VERIFYING (2026-10-28) | Review | P2 | - |
-| TF-137 | Carried from the old plan | TF-137 / F18 — Retaining a failed send without typing it twice — VERIFYING | Review | P2 | - |
-| TF-138 | Carried from the old plan | TF-138 / F17 — Reading the correct terminal status — VERIFYING | Review | P2 | - |
-| TF-139 | Carried from the old plan | TF-139 / F16 — Keeping held messages recoverable — VERIFYING | Review | P2 | - |
-| TF-140 | Carried from the old plan | TF-140 / F15 — Leaving active and waiting agents alone — VERIFYING | Review | P2 | - |
-| TF-152 | Carried from the old plan | 2026-10-28 — TF-152: Selecting and closing/removing bot groups | Review | P2 | - |
-| TF-153 | Carried from the old plan | 2026-10-28 — TF-153: Explaining bot attention | Review | P2 | - |
-| TF-154 | Carried from the old plan | 2026-10-29 — TF-154/155: Closing a chat group view and dismissing technical status | Review | P2 | - |
-| TASK-98 | Carried from the old plan | Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now. | Review | P2 | - |
-| OLD-45 | Carried from the old plan | Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live. | Review | P2 | - |
-| TF-097 | Carried from the old plan | 2026-10-16 — TF-097: Bridge restarts are invisible on the phone; memory capped | Review | P2 | - |
-| TF-096 | Carried from the old plan | 2026-10-16 — TF-096: Every agent works like a Grok Bot teammate | Review | P2 | - |
-| TF-091 | Carried from the old plan | 2026-10-15 — TF-091: Cards say the goal, step and live action at a glance | Review | P2 | - |
-| OLD-222 | Carried from the old plan | 2026-10-31 — S1.6 health-coach history import (PRIVATE SCOPE COMPLETE) | Done | P2 | - |
+| TFWP-01 | Carried from the old plan | Connect TermFleet to the shared agent task queue and confirm it live | Review | P2 | - |
+| TFWP-02 | Carried from the old plan | Keep task progress separate from what is running right now | Review | P2 | - |
+| TFWP-03 | Carried from the old plan | Record each running agent and prove it is still alive | Review | P2 | - |
+| TFWP-04 | Carried from the old plan | Finish the task board and its keyboard and screen-reader use | Review | P2 | - |
+| TFWP-05 | Carried from the old plan | Link launching an agent to its task, project and terminal | Review | P2 | - |
+| TFWP-06 | Carried from the old plan | Prove the whole task board works together in the real app | Review | P2 | - |
+| TFMAP-01 | Carried from the old plan | Keep the sidebar order steady and move map spots only on drag | Review | P2 | - |
+| TFMAP-02 | Carried from the old plan | Dictate by voice onto the desktop map | Review | P2 | - |
+| TFMAP-03 | Carried from the old plan | Jump straight to a chosen terminal with a keyboard shortcut | Review | P2 | - |
+| TF-065 | Carried from the old plan | Group helper terminals under their own folder's project | Review | P2 | - |
+| TF-066 | Carried from the old plan | Place helper cards directly under the card that started them | Review | P2 | - |
+| TF-067 | Carried from the old plan | Tidy existing helper cards under the cards that started them | Review | P2 | - |
+| TF-068 | Carried from the old plan | Decide whether handing off should replace the original card | Review | P2 | - |
+| TF-069 | Carried from the old plan | Fix helpers that start without a known starter terminal | Review | P2 | - |
+| OLD-188 | Carried from the old plan | Confirm the sidebar and handoff fixes work in daily use | Review | P2 | - |
+| OLD-16 | Carried from the old plan | UNCLEAR: October hardening backlog from an early review | Review | P2 | - |
+| TC-170 | Carried from the old plan | UNCLEAR: Make terminal status come from one reliable source | Review | P2 | - |
+| OLD-18 | Carried from the old plan | UNCLEAR: Native app runtime check on dock, phone and soak test | Review | P2 | - |
+| TC-206 | Carried from the old plan | Dictate by voice in Hebrew and English | Review | P2 | - |
+| TF-113 | Carried from the old plan | Recover terminals automatically after a crash or restart | Review | P2 | - |
+| OLD-21 | Carried from the old plan | UNCLEAR: Find why the terminal map count differs between devices | Review | P2 | - |
+| TF-114 | Carried from the old plan | Show the bot open-requests panel correctly | Review | P2 | - |
+| TF-119 | Carried from the old plan | Remove the unwanted test panel and check chat links work | Review | P2 | - |
+| TF-121 | Carried from the old plan | Remove the Requests section from bot chat | Review | P2 | - |
+| TF-126 | Carried from the old plan | Make bot answers match what actually happened | Review | P2 | - |
+| TF-129 | Carried from the old plan | Show the right caller and worker in bot chats | Review | P2 | - |
+| TF-130 | Carried from the old plan | Make main and quick bot answers easy to read | Review | P2 | - |
+| TF-127 | Carried from the old plan | Keep questions about closed quota waiting instead of dropping them | Review | P2 | - |
+| TF-123 | Carried from the old plan | Add a slash menu for picking skills in chat | Review | P2 | - |
+| TF-131 | Carried from the old plan | Mark unreadable bot answers as uncertain | Review | P2 | - |
+| TF-132 | Carried from the old plan | Stop old permission cards from approving terminal input | Review | P2 | - |
+| TF-125 | Carried from the old plan | Keep public context when switching between AI providers | Review | P2 | - |
+| TF-133 | Carried from the old plan | Confirm late delivery notices from workers | Review | P2 | - |
+| TF-134 | Carried from the old plan | Deliver an existing image to the right bot chat | Review | P2 | - |
+| TF-136 | Carried from the old plan | Confirm the exact request using the owner's own words | Review | P2 | - |
+| TF-135 | Carried from the old plan | Reach the workspace remotely from outside | Review | P2 | - |
+| TF-137 | Carried from the old plan | Keep a failed send so it need not be typed twice | Review | P2 | - |
+| TF-138 | Carried from the old plan | Make sure each terminal shows its own correct status | Review | P2 | - |
+| TF-139 | Carried from the old plan | Keep held messages so they can be recovered later | Review | P2 | - |
+| TF-140 | Carried from the old plan | Leave active and waiting agents alone during recovery | Review | P2 | - |
+| TF-152 | Carried from the old plan | Select and close or remove bot groups | Review | P2 | - |
+| TF-153 | Carried from the old plan | Explain why a bot needs attention | Review | P2 | - |
+| TF-154 | Carried from the old plan | Close a chat group view and hide technical status updates | Review | P2 | - |
+| TASK-98 | Carried from the old plan | UNCLEAR: Repair the path from request to result | Review | P2 | - |
+| OLD-45 | Carried from the old plan | UNCLEAR: Show only answerable cards as Needs you | Review | P2 | - |
+| TF-097 | Carried from the old plan | Keep the phone chat steady when the bridge restarts | Review | P2 | - |
+| TF-096 | Carried from the old plan | UNCLEAR: Make every agent work like a teammate | Review | P2 | - |
+| TF-091 | Carried from the old plan | UNCLEAR: Cards show goal, step and live action at a glance | Review | P2 | - |
+| OLD-222 | Carried from the old plan | Import the health coach's chat history | Done | P2 | - |
