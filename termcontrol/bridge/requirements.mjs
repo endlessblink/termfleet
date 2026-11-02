@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { seenProofProblem } from '../../scripts/lib/seen-proof.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -728,6 +729,10 @@ export function markItem({ status, id, note = '', evidence = '', open = [], by =
   if (status === 'ready' && it.source?.startsWith('bot:')) {
     const instructions = structured?{link:artifact,tryText}:testingInstructions(note) || testingInstructions(evidence);
     if (!instructions?.link || instructions.tryText.length < 8 || instructions.tryText.split(/\s+/).length < 2) return { error: `${id} needs its own testing instructions: Try: <specific action> <working https://link> in --evidence or the note.` };
+  }
+  if ((status === 'done' || status === 'ready') && (it.topics || []).includes('termcontrol-rebuild')) {
+    const seen = seenProofProblem(evidence);
+    if (seen) return { error: `${id} ${seen}.` };
   }
   if (status === 'done' || status === 'ready') {
     const problem = evidenceProblem(evidence);
