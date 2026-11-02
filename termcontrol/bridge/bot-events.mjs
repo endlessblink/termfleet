@@ -220,6 +220,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         alert({ title: `${b.name}: still waiting for you (${q.minutes} min)`, body: `"${q.text}"`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
     } catch { /* a missing nag never blocks the sweep */ }
     for (const h of live.values()) {
+      // What the sweep sees for a followed agent, kept so a missing report can be traced to its cause (Noam 2 Nov: "dust finished but the agent never updates").
+    if (h.followed) { const line = JSON.stringify({ bot: b.id, available, pane: h.paneId.slice(-8), state: stateOf(panes.find((p) => p.id === h.paneId)), turn: panes.find((p) => p.id === h.paneId)?.turn ?? null, producing: panes.find((p) => p.id === h.paneId)?.producing ?? null, live: panes.find((p) => p.id === h.paneId)?.live ?? null, alive: panes.find((p) => p.id === h.paneId)?.alive ?? null, stalled: panes.find((p) => p.id === h.paneId)?.stalledForMs ?? null }); if (seen.trace?.get(`${b.id}|${h.paneId}`) !== line) { (seen.trace ||= new Map()).set(`${b.id}|${h.paneId}`, line); try { fs.appendFileSync(path.join(path.dirname(bots.folder(b.id)), '..', 'followed-trace.jsonl'), `${now} ${line}\n`); } catch { /* a trace never blocks the sweep */ } } }
       if (!available) {
         const open = openTerminalAsk(bots, b.id, h.paneId);
         if (open) settleTerminalAsk(bots, b.id, open.id, { promptState: 'unknown' }, false);
@@ -230,8 +232,6 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       const before = seen.get(key) || {};
       const state = stateOf(pane);
       const label = h.task || h.paneId;
-      // What the sweep sees for a followed agent, kept so a missing report can be traced to its cause (Noam 2 Nov: "dust finished but the agent never updates").
-      if (h.followed) { const line = JSON.stringify({ bot: b.id, pane: h.paneId.slice(-8), state, turn: pane?.turn ?? null, producing: pane?.producing ?? null, live: pane?.live ?? null, alive: pane?.alive ?? null, stalled: pane?.stalledForMs ?? null }); if (seen.trace?.get(key) !== line) { (seen.trace ||= new Map()).set(key, line); try { fs.appendFileSync(path.join(path.dirname(bots.folder(b.id)), '..', 'followed-trace.jsonl'), `${now} ${line}\n`); } catch { /* a trace never blocks the sweep */ } } }
       // "Finished, close it" goes out once per job (politic bot 2026-10-23: two finished terminals
       // that could not be closed woke it ~15 times each, every time every terminal briefly read
       // as busy at once). A new job is the agent's own status saying "working" on two looks in a
