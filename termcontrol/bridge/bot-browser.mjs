@@ -86,10 +86,12 @@ export function stepsToSkill(steps, { when = new Date() } = {}) {
 }
 
 export class BotBrowser {
-  constructor({ port = BROWSER_PORT, profile = path.join(BOTS_HOME(), '.browser'), binary = null, launch = spawn, headless = false, request = requestFile(), waitMs = 20000, windowsDir = undefined } = {}) {
+  constructor({ port = BROWSER_PORT, profile = path.join(BOTS_HOME(), '.browser'), binary = null, launch = spawn, headless = false, request = requestFile(), waitMs = 20000, windowsDir = undefined, scope = undefined } = {}) {
     this.port = port; this.profile = profile; this.launch = launch; this.headless = headless; this.request = request; this.waitMs = waitMs; this.windowsDir = windowsDir;
     this.binary = binary || findBinary('google-chrome') || findBinary('chromium') || findBinary('brave-browser');
     this.teaching = null;
+    // The browser lives in its OWN systemd scope, outside the bridge's service: it survives bridge restarts (its sessions are kept) and can never block one (S2.30).
+    this.scope = scope !== undefined ? scope : (launch === spawn && Boolean(findBinary('systemd-run')));
   }
 
   async targets() {
@@ -140,7 +142,9 @@ export class BotBrowser {
     try { fs.mkdirSync(this.profile, { recursive: true }); } catch { return { error: 'The bots\' browser did not start.' }; }
     const args = [`--user-data-dir=${this.profile}`, `--remote-debugging-port=${this.port}`, '--remote-debugging-address=127.0.0.1', '--no-first-run', '--no-default-browser-check', '--window-size=1280,860', ...(this.headless ? ['--headless=new'] : []), 'about:blank'];
     let child;
-    try { child = this.launch(this.binary, args, { detached: true, stdio: 'ignore' }); child.on?.('error', () => {}); child.unref?.(); } catch { return { error: 'The bots\' browser did not start.' }; }
+    try { child = this.scope
+      ? this.launch('systemd-run', ['--user', '--scope', '--collect', '--quiet', `--unit=termfleet-bot-browser-${Date.now()}`, '-p', 'MemoryMax=3G', this.binary, ...args], { detached: true, stdio: 'ignore' })
+      : this.launch(this.binary, args, { detached: true, stdio: 'ignore' }); child.on?.('error', () => {}); child.unref?.(); } catch { return { error: 'The bots\' browser did not start.' }; }
     for (let i = 0; i < 40; i++) {
       if ((await this.status()).running) return { ok: true };
       await new Promise((r) => setTimeout(r, 250));
