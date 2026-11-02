@@ -12,7 +12,7 @@ const NEGATION = /\b(not|no|never|nothing|n't|yet|still|unproven|unverified|unti
 export const RULES = [
   { name: 'live / shipped', claim: /\b(is|are|now|went|goes)\s+live\b|\bshipped\b|\bin production\b|\bis deployed\b/i, proof: /Live: \S*releases\/unify|Shipped\.|\bTermControl service:?\s*active\b|^active$/m, need: 'the ship output ("Live: ...") and a service check after it' },
   { name: 'tests pass', claim: /\b(\d+|all|every)\b[^.]{0,40}\b(tests?|checks?|cases?)\b[^.]{0,30}\bpass(es|ed)?\b|\btests? pass(es|ed)?\b|\bpass(es|ed)? (all|every)\b/i, proof: /# pass \d+|\bpass \d+\b|✔|\bok \d+ -/m, need: 'the test output ("# pass N")' },
-  { name: 'fixed / done / works', claim: /\b(is|are|now|been)\s+(fixed|done|working|resolved|proven|solved)\b|\bworks now\b|\bfixed it\b/i, proof: /SEEN on the real chat|Marked R-\d+ (ready|done)|real chat proof|seen-\d{4}/, need: 'a proof read from his real chat (scripts/seen-proof.mjs)' },
+  { name: 'fixed / done / works', claim: /\b(is|are|now|been)\s+(fixed|done|working|resolved|proven|solved)\b(?!\s+(on|to|with|through|towards|in|for)\b)|\bworks now\b|\bfixed it\b/i, proof: /SEEN on the real chat|Marked R-\d+ (ready|done)|real chat proof|seen-\d{4}/, need: 'a proof read from his real chat (scripts/seen-proof.mjs)' },
   { name: 'matches / identical', claim: /\b(matches|matched|identical|same as|equals|in step with)\b/i, proof: /SAME true|identical|matches the database|plan file matches|\b0 added\b|adds? 0\b|=== /i, need: 'the comparison output' },
 ];
 

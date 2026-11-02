@@ -31,3 +31,7 @@ test('the gate can be switched off only by name, and an empty message passes', (
 test('a dated or earlier statement is sourced, not a fresh claim, so it is not blocked', () => {
   assert.equal(decideClaims({ text: 'The bridge went live at 19:35 earlier tonight.', toolText: '' }).ok, true);
 });
+test('"are working on it" is activity, not a claimed result, and must not be blocked (false positive seen 3 Nov)', () => {
+  assert.equal(decideClaims({ text: 'Two helpers are working on the lasting fix.', toolText: '' }).ok, true);
+  assert.equal(decideClaims({ text: 'The board is working now.', toolText: '' }).ok, false);
+});
