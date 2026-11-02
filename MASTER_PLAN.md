@@ -2,14 +2,6 @@
 
 Importer and read-only backup under `termcontrol/core/import/`; evidence in `termcontrol/core/import/EVIDENCE.md`. `node --test termcontrol/core/import/import.test.mjs termcontrol/core/test/record.test.mjs`: 29/29 pass, no skips. `node termcontrol/core/import/verify-live.mjs` copies live originals into a private workspace, then verifies 3,517 original items and 3 attachment records through the isolated core writer, 160 open requests, no pending questions/queued rows, exact original objects and full old views, and zero additions after writer restart/replay. Unclear historical kinds, 644 absent senders, 37 image-only counts and 5 unavailable media references remain flagged, never guessed. No live write, terminal interaction, AI call or GitHub push. S1.5 must use the exported record-only legacy view; S1.7 live switching/real-use proof remains separate.
 
-## 2026-10-27 — TF-122: Dashboard inside existing bot chat (VERIFYING)
-
-Open Tasks and Active Terminals are integrated in the existing chat shell using its tokens, with Hebrew statuses, exact source disclosures, per-bot/project grouping, complete lists beyond300, and one shared live terminal snapshot. Canonical stale updates are withheld; legacy declarations retained. Invalid/unavailable sources display unknown and recover on polling. Existing chat, composer, menu and original request-removal protections remain.
-
-Evidence: failing project/freshness regressions captured first;6 focused unit tests, dashboard browser checks at1600x1000/1024x1000/390x844/320x667, related chat/menu/absence checks,31 canonical mobile checks, syntax/diff checks and `npm run build` pass. Independent source reviewer passes; independent screenshot reviewer passes incumbent style and corrected tablet boundary. Mechanical design detector warnings are in pre-existing code, outside new panel rules.
-
-Bridge-only restart loaded PID490760 at2026-10-27 17:21:57 IST; terminal daemon untouched. Authenticated headless production check through normal loopback iframe:133 open records ->66 displayed topic groups,4 active terminals matching endpoint, no overflow, composer restored, served module matches disk. Production screenshots `/tmp/dashboard-v3-live/phone.png` and `/tmp/dashboard-v3-live/desktop-panel.png` independently reviewed. Link: https://control.in-theflow.com/#bot:315a7bfa1cef . English-only agent descriptions remain explicitly untranslated with exact details and terminal names; no fabricated progress. Physical phone/owner trial remains open; ready to try, not owner-approved.
-
 ## 2026-10-26 — TermControl complaints #5 and #2 (IN_PROGRESS; restart authorization required)
 
 Only answerable pending cards cause Needs you. Unfinished bot owner requests display an open-task count instead of Idle, without pretending that a brain is running. TF-111/TF-112 remain verifying.
@@ -10206,18 +10198,6 @@ preserving per-pane identity even when several terminals share one project.
 **Acceptance:** assignments persist, conflicts are explained, shortcuts focus the
 exact pane from map or split mode, and editable terminal input is never stolen.
 
-### TF-MAP-04 — Review terminals waiting for the operator (TODO)
-
-Add an optional collapsible panel at the top of the cockpit that lists terminals
-waiting for input, review, or approval, with exact-pane focus and an explicit
-release or continue action backed by existing runtime status.
-
-**Depends on:** TF-MAP-03 and the existing per-pane status authority.
-
-**Acceptance:** hidden and empty states stay quiet, waiting reasons remain
-distinct, actions never target a different conversation, and installed live
-read-back matches daemon and sidecar state.
-
 ## 2026-09-16 — OpenCode panes: make scrolling work and stop lying about task sources
 
 Reported: "opencode keeps crashing in termfleet" and "cant scroll up and down".
@@ -11082,10 +11062,6 @@ Final request-coverage correction: PASS_ONno no longer bulk marks ledger items a
 
 Coverage gaps: arbitrary terminal shell actions, worker-hook consumption, live-model semantic answers and unrecorded scheduling reasons are not proven. Worker counts do not explain scheduling. Existing routing/resource policy remains authoritative; no scheduler added. Owner-testability projection, caller linkage and readable reply work are tracked separately below; no universal SQL or scheduler guarantee is claimed.
 
-### TF-128 — Concrete checks in the existing work panel — VERIFYING
-
-The existing approved panel groups fragments by original message/topic or explicit deliverable identity, retains original words and locked history in Details, and separates open delivery, machine verification, owner experience/choice, context and history. Owner checks require a delivered artifact, meaningful action, observable expected outcome and a fresh successful target receipt; uncertain or historical ready entries remain open investigation. No sentence classifier silently completes or removes work. Final projection/legacy/browser16/16 pass, including a red/green guard for initially visible context. Actual authenticated served panel at06:35:29UTC preserves740records/639groups (292open99context248history), with context/history initially collapsed and exact counts restored on expansion. No actual historical entry has the richer owner acceptance contract, so zero unsupported tests are shown. Modulefe411eeeaf8aa5736c6f9afae4bbda5116781fa2347dfd8c4071096511b77b81 matches disk;1600/390/320 have no overflow/errors and usable composer. Disposable visual review passes at all three widths; physical owner acceptance remains unverified. Historical delivery work still needs agents to produce actual artifacts rather than ask the owner to verify internal claims.
-
 ### TF-129 — Correct caller and worker visibility — VERIFYING
 
 The bot runner issues short-lived caller receipts bound to server-resolved bot identity and folder; commands reject conflicting pane/session and forged environment identity while retaining native terminal identity. Shared lean-ctx MCP is disabled for bot Codex runs so its inherited foreign conversation cannot become caller authority. Actual worker metadata confirmed the Hebrew worker alive/working in session01a18112-b24a-75d3-8321-fdb4fedefb8e with the latest R-19376 assignment, but absent from every helper list. After activation an owner-authenticated correction revalidated the request, delivery and live session and added only followed:true observation to botcff7c7441fe8. It did not change worker input, session, assignments or spawn/close ownership. Integrated71/71 and current provider/context/caller guards68/68 pass. Actual sidebar06:33:17UTC and disposable visual review show Freelance-desk_dev Waiting on1agent; screenshot954fe31bd9966d2fdefd6714114103f3d36fb9cd3c732cfbd2fd823dfd6c169b. Installed release verifier passes, original daemon unchanged. Same-user filesystem access is not a security boundary. Legacy quota-worker ownership metadata confirms only Agent-Manager has a historical non-followed record266ms after start; later observer does not replace it. Five latest request assignments correctly moved to the context workerD-297f2720. New completion notices label counts as timestamped historical snapshots and require a fresh assignment check; old queued history is preserved. Three focused guards and final55suite pass. Actual closure was not performed by this terminal, which has no bot-owner authority; no force-close or authority fabrication was used.
@@ -11676,3 +11652,19 @@ An unrelated unbound granted handoff also blocks the unchanged live source; only
 the private fixture settled it. Planner must settle that real grant through its
 owner and separately authorize release/trial/phone/scorecard proof. TF-164 stays
 verifying. Only preexisting unrelated untracked files remain outside this slice.
+
+### TF-165 — Browser approval routing diagnosis (2026-11-02)
+
+Status: manual_action_required; investigation only, requested repair incomplete.
+Codex bot policy never rejects approval-required MCP calls before the native
+dialog can be created; noninteractive exec has no host response channel. The
+screen hook's refusal, bot question card and kernel consent are separate gates.
+The kernel status command does not request a native popup. See
+`docs/audits/2026-11-02-browser-approval/README.md` for loaded-release fingerprints,
+current service identity, offline installed protocol evidence and a falsifiable
+request-bound consent bridge candidate. No browser call, source behavior change,
+policy change, trial, activation or real-chat improvement claim. Registry checker,
+`npm run issues -- check` (158 records) and `git diff --check` pass. Native button,
+owner click and one read-only result remain unverified. The owning bot must obtain
+explicit authority to replace never for this single manual host consent route; present
+the linked report with its English question card. Preserve the current gate.
