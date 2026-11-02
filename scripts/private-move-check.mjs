@@ -38,6 +38,9 @@ try {
     const botFile = path.join(config, 'bots', BOT, 'bot.json');
     const b = JSON.parse(fs.readFileSync(botFile, 'utf8'));
     delete b.failedProviderSwitch; delete b.blocked; delete b.retry; delete b.inflight;
+    // Also in the copy only: the real bot's open conversation (an unanswered message, a pending helper result, an open work order) must never decide whether the MOVE can be checked.
+    delete b.helperEvents; delete b.helperEnrollments; delete b.queued; delete b.workOrder; delete b.ownerLast; delete b.pendingQuestions;
+    fs.appendFileSync(path.join(config, 'bots', BOT, 'chat.jsonl'), JSON.stringify({ id: 'private-check-settle', at: Date.now(), role: 'bot', text: 'Settled for the private check.' }) + '\n');
     fs.writeFileSync(botFile, JSON.stringify(b, null, 1));
     const sp = path.join(config, 'bots', 'provider-state.json'); const st = JSON.parse(fs.readFileSync(sp, 'utf8'));
     if (st.bots?.[BOT]) { delete st.bots[BOT].providerSwitch; fs.writeFileSync(sp, JSON.stringify(st, null, 1)); }
