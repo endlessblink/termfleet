@@ -1,6 +1,6 @@
 # Narrow site-consent connection — 3 November 2026
 
-Status: in_progress. Canonical owner approval b8db5750e8c9 was verified Genuine;
+Status: manual_action_required. Canonical owner approval b8db5750e8c9 was verified Genuine;
 its scope is the additional connection proposed in RULE-ONLY-REVIEW.md and
 recorded as the pending question against the original repair requests.
 
@@ -43,6 +43,42 @@ and holds at zero fake tool calls until exact authenticated Allow; Allow gives
 one call, Deny zero, wrong owner401, stale/replay409. A separate negative fixture
 proves the old approve mode executes without asking. No real account, browser,
 native tool or additional live consent request is involved in these checks.
+
+Final running read-back: normal immutable ship installed ed37ad5943,
+PID4015351 since01:21:44IST. Consent digest
+9b0906fc6f36c6fd1769da133b6092d1509da76b7ceea471cfd6b50176078bbb
+matches the frozen source and authenticated API. Both default/per-tool modes
+are prompt. Unauthenticated API401; existing local embedded-app session200.
+No card, no new request and no owner answer. The consumed marker still hashes
+44139d2a440c7f81891dff1aec765266fa01e5f2edb9acab8c841b3ac975e0f5.
+LIVE-CORRECTED-RELEASE.json records this separately from the earlier failed test.
+
+D101 installed-host regression fails on actual earlier live595a3186b4 and
+passes on ed37ad5943. Independent review found no source bypass but requested
+stronger forbidden-tool discovery proof: the fake MCP now advertises read,
+status, propose and commit too; actual provider catalog excludes all four.
+Those7 installed-host checks pass again, zero skips,1.966s. This is a test-only
+strengthening after shipping; no production source differs from the loaded
+release. No simulated check is evidence of a popup on Noam's screen.
+
+Equal two-minute real-use scorecards around the final01:21:44IST activation
+both report zero silent/slow/not-delivered/stuck/error harms. Before had zero
+owner messages/answers; after had zero owner messages and one answer. This tiny
+sample cannot establish improvement, owner-visible popup delivery or native
+approval. The issue remains verifying, not resolved.
+
+Owned implementation is saved in bc40e63838,595a3186b4,ed37ad5943; final evidence
+and the additional forbidden-catalog regression are saved separately without
+changing the deployed production modules. Unrelated dirty files were preserved.
+No successor, screen takeover or native/Desk modification occurred. The
+mid-task termfleet-say save attempt returned no unique live terminal and saved
+nothing; status is recorded here and in the actual request ledger instead.
+The configured project-note helper path is absent; that update was not made.
+The matching shared registry runtime observation was updated and checker passed
+at registry SHA6fcf76c23a91ffdb704348b23b3359172151b1e560bc72d6a7491fc95d74dd32.
+That separate checkout already has1,186 changed lines; do not commit others'
+work. REGISTRY-OWNED-UPDATE.yaml saves only this observation as recoverable
+evidence, while the actual shared registry retains its authoritative entry.
 
 ## Behavior and exact limits
 

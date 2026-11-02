@@ -1,0 +1,31 @@
+{
+  "capturedAt": "2026-11-02T23:23:46.021Z",
+  "release": "ed37ad5943",
+  "unauthenticatedStatus": 401,
+  "authenticatedStatus": 200,
+  "authenticationSurface": "existing local embedded-app session; not proof Noam saw or clicked",
+  "ok": true,
+  "cards": [],
+  "status": {
+    "phase": "idle",
+    "started": false,
+    "pending": false,
+    "nativeAccessGranted": false,
+    "runtime": {
+      "pid": 4015351,
+      "loadedAt": "2026-11-02T23:21:44.475Z",
+      "sourceSha256": "9b0906fc6f36c6fd1769da133b6092d1509da76b7ceea471cfd6b50176078bbb"
+    }
+  },
+  "verifiedLoadedConsentModes": {
+    "default": "prompt",
+    "siteTool": "prompt"
+  },
+  "sourceDigestMatchesFrozenRelease": true,
+  "originalReceiptSha256": "5f31561deeec37a0eefef479e16df7d9ba6c83f2f95d0f695fb4648797bbd8e7",
+  "consumedTurnReceiptSha256": "44139d2a440c7f81891dff1aec765266fa01e5f2edb9acab8c841b3ac975e0f5",
+  "additionalLiveRequests": 0,
+  "ownerAnswers": 0,
+  "popupVisibleToNoam": false,
+  "popupVisibilityVerified": false
+}

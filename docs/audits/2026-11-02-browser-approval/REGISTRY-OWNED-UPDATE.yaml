@@ -1,0 +1,16 @@
+# Evidence copy of the owned runtime update, not a registry replacement.
+# Shared registry has unrelated prior dirty changes; only this observation was edited.
+  - key: termcontrol-web
+    bot: termcontrol-web
+    observed_at: "2026-11-02T23:23:46Z"
+    confidence: probable
+    host: local workstation
+    checkout: /media/endlessblink/data/my-projects/ai-development/devops/termfleet
+    service: termcontrol.service
+    health_url: null
+    dashboard_url: https://control.in-theflow.com
+    dashboard_owner: Noam
+    waha_session: null
+    observed_status: "3 November consent repair manual_action_required. Actual service PID4015351 active since01:21:44IST from immutable unify-ed37ad5943; consent source digest matches authenticated local embedded-app read-back. Both runner-local approval modes prompt. One earlier live request produced no owner card and consumed its allowance; no retry, owner answer, native grant or page read.33 isolated checks pass including installed-host fake provider/MCP. Actual owner-visible popup remains unverified; separate native popup route is outside current folder authority. No terminal-daemon or browser restart."
+    evidence:
+    - "Reference termcontrol validated against registered checkout; Genuine owner record b8db5750e8c9 used only for narrow TermFleet host-button connection. Normal immutable ship and D101 old-live RED/new GREEN completed. ed37ad5943 consent digest9b0906fc6f36c6fd1769da133b6092d1509da76b7ceea471cfd6b50176078bbb; local authenticated API200/unauth401, no pending card. Initial approve-vs-prompt error preserved honestly; real-host fixture proves prompt zero calls before exact owner Allow, one after, Deny0, wrongowner/stale/replay refused. Later forbidden-tool catalog check7/7 excludes read/status/propose/commit. Original setup and consumed-turn receipt hashes retained, no retry. Evidence termfleet/docs/audits/2026-11-02-browser-approval/LIVE-CORRECTED-RELEASE.json and NATIVE-FOLLOWUP-PROPOSAL.md. Purpose, Noam owner, web identity/channel, service, secret references and boundary unchanged. No Desk/native source edits, page reads or browser driving; native scope and new bounded test authority remain separate."

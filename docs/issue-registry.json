@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-02T23:21:00.370Z",
+  "updatedAt": "2026-11-02T23:23:46.904Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17851,7 +17851,7 @@
       "surface": "desktop-runtime",
       "matrixRefs": [],
       "symptom": "Consent calls are rejected before any button appears; exec mode cannot hold host approval.",
-      "rootCause": "",
+      "rootCause": "Exec lacks a pending host approval route; initial new runner incorrectly used approve (autoallow) instead of prompt. Native site-request path separately only records a request and has no popup entrypoint.",
       "guard": "site-consent-host and site-consent-http fake host refusal regressions; authenticated owner button delivery",
       "evidence": [
         {
@@ -17863,10 +17863,15 @@
           "kind": "focused-test",
           "at": "2026-11-02T23:21:00.369Z",
           "note": null
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-02T23:23:46.904Z",
+          "note": null
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Build narrow site-consent host and authenticated owner connection; prove fake refusal before real request.",
+      "nextAction": "Corrected host connection loaded and isolated installed-host proofs pass. Preserve consumed live allowance; await separate native-folder scope and fresh single-test authority. Actual owner-visible popup remains unproven.",
       "history": [
         {
           "at": "2026-11-02T22:53:17.128Z",
@@ -17930,6 +17935,12 @@
           "at": "2026-11-02T23:21:00.370Z",
           "type": "evidence",
           "kind": "focused-test",
+          "note": null
+        },
+        {
+          "at": "2026-11-02T23:23:46.904Z",
+          "type": "evidence",
+          "kind": "installed-release",
           "note": null
         }
       ]

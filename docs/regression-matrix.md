@@ -1101,6 +1101,22 @@ real-chat improvement is claimed; planner retains live acceptance ownership.
 
 ### TF-165 — Host approval cannot reach a visible browser consent button
 
+Final3November checkpoint: manual_action_required, issue verifying. Approved
+TermFleet host connection is installed as ed37ad5943, actual PID4015351 and
+authenticated source digest read-back match. Both consent modes are prompt.
+The first submitted live test exposed approve (autoallow) versus prompt;
+its one-request allowance remains consumed, with no replay or further request.
+Earlier fake fixtures were insufficient approval evidence. Corrected33/33
+checks include actual installed-host fake provider/MCP Allow/Deny and exact
+owner/stale/replay refusals; additional7/7 check advertises forbidden read,
+status, propose and commit tools and proves they are excluded from the model.
+Actual owner-visible popup remains unproven, no click or native grant occurred,
+and no page tool/read was admitted. Native request path separately has no popup
+entrypoint; concrete outside-folder proposal, unchanged old rule, exact rollback
+and live receipts are in the audit's IMPLEMENTATION.md and
+NATIVE-FOLLOWUP-PROPOSAL.md. Historical checkpoints below are superseded by this
+result, not claims of current visible delivery.
+
 Symptom: an approval-required Codex MCP call is rejected while the owner sees
 no popup. Source and invoked release set approval_policy never; exec JSON has
 no ongoing host-answer transport. A separate bot question card does not grant

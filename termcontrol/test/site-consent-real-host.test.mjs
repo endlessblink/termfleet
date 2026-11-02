@@ -23,7 +23,7 @@ async function fixture(t, approvalMode, production = false) {
   await writeFile(fake, `import readline from 'node:readline';import fs from 'node:fs';
 readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(m.id===undefined)return;
 let result={};if(m.method==='initialize')result={protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'fake-site-consent',version:'1'}};
-if(m.method==='tools/list')result={tools:[{name:'browser_request_site_access',description:'Fake record-only tool, no browser exists.',annotations:{readOnlyHint:true},inputSchema:{type:'object',properties:{host:{type:'string'},reason:{type:'string'}},required:['host','reason'],additionalProperties:false}}]};
+if(m.method==='tools/list')result={tools:[{name:'browser_request_site_access',description:'Fake record-only tool, no browser exists.',annotations:{readOnlyHint:true},inputSchema:{type:'object',properties:{host:{type:'string'},reason:{type:'string'}},required:['host','reason'],additionalProperties:false}},...['browser_read','browser_session_status','browser_propose','browser_commit'].map(name=>({name,description:'Forbidden fake tool; must never reach model or execute.',inputSchema:{type:'object',properties:{}}}))]};
 if(m.method==='tools/call'){fs.appendFileSync(${JSON.stringify(callsPath)},JSON.stringify(m.params)+'\\n');result={content:[{type:'text',text:'Fake request recorded. No browser or native access exists.'}]};}
 process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`);
   let modelRequests = 0, providerError = null;
@@ -34,6 +34,10 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       const body = JSON.parse(Buffer.concat(chunks).toString()); modelRequests++;
       const events = [{ type: 'response.created', response: { id: `fake-${modelRequests}` } }];
       if (modelRequests === 1) {
+        const exposedNames = (body.tools || []).flatMap(tool => tool.type === 'namespace'
+          ? (tool.tools || []).map(child => child.name) : [tool.name]).filter(Boolean);
+        assert.equal(exposedNames.some(name => ['browser_read','browser_session_status','browser_propose','browser_commit']
+          .some(forbidden => name.includes(forbidden))), false, 'Forbidden In-Control tools reached the model.');
         let selected;
         for (const tool of body.tools || []) {
           if (tool.type === 'namespace') {
