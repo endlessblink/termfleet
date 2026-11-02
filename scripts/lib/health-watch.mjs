@@ -8,3 +8,10 @@ export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [] })
   if (stuck.length) problems.push({ key: 'stuck-operation', title: 'TermControl: an unsettled automatic operation is holding everything', body: `${stuck.length} unsettled operation(s) (first ${String(stuck[0].id).slice(0, 8)}) keep automatic actions paused.` });
   return problems;
 }
+
+/** A problem is announced only when two runs in a row see it, once; clears reset it. state = { pending: keys seen last run, announced: keys already announced }. */
+export function settle(state, problems) {
+  const keys = problems.map((p) => p.key);
+  const notify = problems.filter((p) => state.pending.includes(p.key) && !state.announced.includes(p.key));
+  return { notify, state: { pending: keys, announced: state.announced.filter((k) => keys.includes(k)).concat(notify.map((n) => n.key)) } };
+}

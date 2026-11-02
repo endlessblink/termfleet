@@ -13,3 +13,13 @@ test('a dead bridge, a silent bridge heartbeat and a stuck unsettled operation e
   assert.match(stuck[0].body, /abc|unsettled/i);
 });
 test('a fresh pending operation is normal and raises nothing', () => assert.deepEqual(judge({ now: NOW, ...ok, pendingOps: [{ id: 'x', at: NOW - 20_000 }] }), []));
+// Noam 2026-11-02 "never false positives": the first run of the watcher raised "bridge silent" before the bridge had written its first heartbeat.
+import { settle } from '../../scripts/lib/health-watch.mjs';
+test('a problem is announced only when two runs in a row see it, and once', () => {
+  const p = [{ key: 'bridge-silent', title: 't', body: 'b' }];
+  let r = settle({ pending: [], announced: [] }, p);
+  assert.deepEqual(r.notify, []); assert.deepEqual(r.state.pending, ['bridge-silent']);
+  r = settle(r.state, p); assert.deepEqual(r.notify.map((n) => n.key), ['bridge-silent']);
+  r = settle(r.state, p); assert.deepEqual(r.notify, [], 'once');
+  r = settle(r.state, []); assert.deepEqual(r.state, { pending: [], announced: [] });
+});
