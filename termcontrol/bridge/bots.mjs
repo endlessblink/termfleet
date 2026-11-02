@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
-import { recordPrompt } from './prompt-record.mjs';
+import { recordPrompt, readPrompts } from './prompt-record.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
@@ -4033,6 +4033,12 @@ export class Bots {
         if(receipt.state==='pending'){
           if(this.busyOwnerSettlementCurrent(bot,receipt) && this.busyOwnerTaskReady(id,bot.queued||[])){
             this.queues.set(id,[...bot.queued]);this.drain(id);resumed++;
+          } else if (!bot.inflight && (bot.queued || []).length && this.now() - Number(receipt.at || 0) > 5 * 60_000
+            && !readPrompts(this.folder(id)).some((p) => Number(p.at) >= Number(receipt.at || 0))) {
+            // Noam 2 Nov ("doesnt do anything"): the turn for this message never started (nothing was ever sent to the model after it), so there is nothing to replay; release it and run the message.
+            bot.ownerTaskIntake = { ...receipt, state: 'cancelled', releasedAt: this.now(), releasedBecause: 'the turn never started before the restart' };
+            this.writeHelperState(bot);
+            this.queues.set(id, [...bot.queued]); this.drain(id); resumed++;
           }
           continue;
         }

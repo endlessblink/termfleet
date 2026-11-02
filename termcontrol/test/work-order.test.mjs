@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction } from '../bridge/work-order.mjs';
 import { Bots } from '../bridge/bots.mjs';
+import { recordPrompt } from '../bridge/prompt-record.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('real requests are told apart from nudges and status questions', () => {
@@ -82,4 +83,25 @@ test('a queued message with nothing running is picked up by the system once an o
   await settle(bots, bot.id, 1, prompts);
   assert.equal(prompts.length, 1, 'the queued message ran');
   assert.match(prompts[0], /why did you stop/);
+});
+
+// Noam 2026-11-02 16:00 (bot "bots", message never answered): after a restart a pending intake whose turn NEVER started (nothing recorded as sent to the model) kept its queued message forever.
+test('after a restart a pending intake whose turn never started is released and its queued message runs; one whose turn did start is left alone', async () => {
+  const { bots, prompts } = make(['Working on it.']);
+  const { bot } = bots.create({ name: 'Restarted', cwd: os.tmpdir() });
+  const b = bots.read(bot.id);
+  b.ownerTaskIntake = { state: 'pending', receiptId: 'r1', at: Date.now() - 6 * 60_000, generationId: b.generationId };
+  b.queued = ['please check the dashboard'];
+  bots.write(b);
+  bots.resumeInterrupted();
+  await settle(bots, bot.id, 1, prompts);
+  assert.equal(prompts.length, 1, 'the message ran after the restart');
+  assert.equal(bots.read(bot.id).ownerTaskIntake.state, 'cancelled');
+  // a turn that did start must never be replayed
+  const { bots: b2, prompts: p2 } = make(['x']);
+  const { bot: bot2 } = b2.create({ name: 'Started', cwd: os.tmpdir() });
+  const c = b2.read(bot2.id); c.ownerTaskIntake = { state: 'pending', receiptId: 'r2', at: Date.now() - 6 * 60_000, generationId: c.generationId }; c.queued = ['already sent']; b2.write(c);
+  recordPrompt(b2.folder(bot2.id), { turnId: 't1', text: 'sent to the model', at: Date.now() - 5 * 60_000 });
+  b2.resumeInterrupted(); await wait(100);
+  assert.equal(p2.length, 0, 'no replay of a turn that started');
 });
