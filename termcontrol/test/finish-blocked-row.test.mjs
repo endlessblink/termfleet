@@ -81,3 +81,10 @@ test('what the sweep sees for a followed agent is traced, so a missing report ca
   const trace = fs.readFileSync(path.join(path.dirname(bots.folder(bot.id)), '..', 'followed-trace.jsonl'), 'utf8');
   assert.match(trace, /"state":"working"[\s\S]*"producing":true/);
 });
+test('the sweep is traced even when the daemon looks unreachable, and says so', async () => {
+  const { bots, bot, t0 } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'x', at: t0, followed: true }]));
+  await checkBotEvents({ bots, seen: new Map(), now: t0 + 9 * M, available: false, panes: [], readAsk: async () => null });
+  const trace = fs.readFileSync(path.join(path.dirname(bots.folder(bot.id)), '..', 'followed-trace.jsonl'), 'utf8');
+  assert.match(trace, /"available":false/);
+});
