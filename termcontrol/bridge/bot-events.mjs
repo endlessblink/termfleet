@@ -400,6 +400,29 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (state === 'closed' && away >= 2) seen.delete(key);
       else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid, idleSince, silentWoke });
     }
+    // Order watchdog (Noam 2 Nov, "systemic"): a confirmed order with a check still open never sits idle. When nothing works on it and no question waits for Noam, the bot is woken again with the open checks and the last blocker; after 3 tries Noam is told.
+    try {
+      const order = bots.read?.(b.id)?.workOrder;
+      if (available && order?.state === 'confirmed' && order.checks?.some((c) => !c.met)) {
+        const busy = bots.running?.has?.(b.id) || (bots.pendingQuestionsFor?.(b.id) || []).length > 0
+          || [...live.values()].some((h) => ['working', 'waiting', 'stuck'].includes(stateOf(panes.find((p) => p.id === h.paneId))));
+        const msgs = bots.messages?.(b.id) || [];
+        const lastAt = Number(msgs.at(-1)?.at) || 0;
+        const watch = order.watch || { count: 0, at: 0, told: false };
+        if (!busy && lastAt && now - lastAt >= 3 * 60_000 && now - (watch.at || 0) >= 10 * 60_000) {
+          const open = order.checks.filter((c) => !c.met).map((c) => c.text).join('; ');
+          const lastBot = [...msgs].reverse().find((m) => m.role === 'bot');
+          const blocker = [...live.values()].map((h) => agentSays(panes.find((p) => p.id === h.paneId))).find(Boolean) || String(lastBot?.text || '').replace(/\s+/g, ' ').slice(0, 220);
+          if (watch.count < 3) {
+            bots.wake(b.id, `Noam's work order is still open and nothing is working on it. Checks not met: ${open}. Last known state: "${blocker}". Do not repeat this status. Find the concrete action that resolves it and do it now: send the agent the next step (termfleet-team send), start the right agent, or, only if the single missing thing is Noam's decision or access, ask him once with one question card that names exactly that. No promised check times.`, 'order-open');
+            const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, watch: { count: watch.count + 1, at: now, told: false } }; bots.write(fresh);
+          } else if (!watch.told) {
+            alert({ title: `${b.name}: order still open`, body: `Not met: ${open}`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
+            const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, watch: { ...watch, told: true, at: now } }; bots.write(fresh);
+          }
+        }
+      }
+    } catch { /* the watchdog never blocks the sweep */ }
     for (const w of bots.watches(b.id)) {
       if (w.paused) continue; // paused when Noam closed the bot; kept so it can be turned back on
       const current = head(w.path);

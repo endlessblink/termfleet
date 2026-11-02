@@ -48,7 +48,7 @@ export function takeMet(reply) {
   const text = t.replace(/\s*\[met:\s*([\d,\s]+)\]/gi, (_, n) => { for (const x of n.split(',')) { const v = Number(x); if (v >= 1) met.push(v); } return ''; }).trim();
   return { text, met };
 }
-export const applyMet = (order, met) => ({ ...order, checks: order.checks.map((c, i) => (met.includes(i + 1) ? { ...c, met: true } : c)) });
+export const applyMet = (order, met) => ({ ...order, watch: undefined, checks: order.checks.map((c, i) => (met.includes(i + 1) ? { ...c, met: true } : c)) });
 export const canClose = (order) => Boolean(order?.checks?.length) && order.checks.every((c) => c.met);
 /** The one line the system writes itself from the checks. */
 export function reportRow(order) {

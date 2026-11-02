@@ -30,3 +30,8 @@ test('a reply may not promise a check at a specific time', () => {
   assert.equal(replyProblem('install the faster search', 'In progress. I will report when it returns; the next scheduled check is at 01:03.')?.kind, 'promise');
   assert.equal(replyProblem('install the faster search', 'The tool is installed and timing the scan now.'), null);
 });
+test('the real wordings of a promised check time are caught', () => {
+  for (const t of ['The overall job has taken longer than usual; I’ve scheduled another check for 09:50, without starting another full scan.', 'Home storage view is checking; with another check scheduled for **08:17**.', 'I have set the next follow-up check at 10:05.'])
+    assert.equal(replyProblem('fast scan', t)?.kind, 'promise', t);
+  assert.equal(replyProblem('fast scan', 'Dust finished in 10 seconds and one folder needs access.'), null);
+});

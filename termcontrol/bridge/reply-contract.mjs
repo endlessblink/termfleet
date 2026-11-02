@@ -4,7 +4,7 @@ import { languageOf, replyLanguageProblem } from './reply-language.mjs';
 
 const MAX_WORDS = 90;
 // The system reports progress itself; a promised check time is a promise with no timer behind it (R-21942).
-const CHECK_TIME_PROMISE = /(?:scheduled check|next check (?:is )?(?:at|in)|check (?:back |again )?(?:at \d|in \d+)|i(?:'|’)ll (?:report|check|update) (?:you )?(?:at \d|in \d+ ?min)|בדיקה (?:מתוזמנת|הבאה)|אבדוק שוב ב)/i;
+const CHECK_TIME_PROMISE = /(?:(?:schedul\w*|set)\s+(?:another |a |the next |one more )?(?:next )?(?:follow-?up |status )?(?:check|reminder|follow-?up)[^.\n]{0,24}(?:\d{1,2}:\d{2}|\bin \d+)|another (?:check|reminder|follow-?up)[^.\n]{0,24}schedul\w*[^.\n]{0,16}(?:\d{1,2}:\d{2}|\bin \d+)|(?:next )?(?:follow-?up )?check (?:scheduled )?(?:for|at) \**\d{1,2}:\d{2}|scheduled check|next check (?:is )?(?:at|in)|check (?:back |again )?(?:at \d|in \d+)|i(?:'|’)ll (?:report|check|update) (?:you )?(?:at \d|in \d+ ?min)|בדיקה (?:מתוזמנת|הבאה)|אבדוק שוב ב)/i;
 // A claim that work is in progress must match a real running process (R-21911/12): the panel and the words agree, or it is a failure.
 const PROGRESS_CLAIM = /(?:remains? in progress|still in progress|is in progress|still running|keeps? running|i(?:'|’)ll report when|i will report when|scheduled check|waiting on the (?:helper|agent)|ממשיך לרוץ|עדיין רץ|אדווח כש)/i;
 // A blocked step that is mentioned while the old way carries on is a silent failure: it must stop and ask (R-21882..86).

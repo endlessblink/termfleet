@@ -99,3 +99,20 @@ test('when an agent finishes and a confirmed check is still open, the bot is tol
   assert.match(w, /do not stop|continue the work/i);
   assert.match(w, /termfleet-team send/);
 });
+// Noam 2026-11-02 (systemic, asked many times): an open Work Order never sits idle. If nothing works on it and no question waits for Noam, the system wakes the bot again, then tells Noam.
+test('order watchdog: an open order with nobody working on it wakes the bot, throttled, and after 3 tries tells Noam', async () => {
+  const { bots, bot, woke, t0 } = setup();
+  const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'fast full scan', checks: [{ text: 'full scan with hidden folders done', met: false }] }; bots.write(b);
+  const alerts = []; const seen = new Map();
+  const look = (now) => checkBotEvents({ bots, seen, now, notify: (n) => alerts.push(n), panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'Access denied on the protected database' }], readAsk: async () => null });
+  await look(t0 + 20 * M); assert.equal(woke.filter((w) => w.why === 'order-open').length, 0, 'not before the order has sat idle 3 minutes');
+  bots.append(bot.id, { role: 'bot', text: 'Blocked by access denial.' });
+  const quiet = (Date.now() + 4 * M);
+  await look(quiet); await look(quiet + 2 * M);
+  let w = woke.filter((x) => x.why === 'order-open');
+  assert.equal(w.length, 1);
+  assert.match(w[0].text, /full scan with hidden folders done/); assert.match(w[0].text, /access denial|Access denied/i); assert.match(w[0].text, /concrete action/i);
+  await look(quiet + 12 * M); await look(quiet + 24 * M); await look(quiet + 36 * M);
+  w = woke.filter((x) => x.why === 'order-open'); assert.equal(w.length, 3, 'three tries, no more');
+  assert.equal(alerts.filter((a) => /order/i.test(a.title || '')).length, 1, 'then Noam is told once');
+});
