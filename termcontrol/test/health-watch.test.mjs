@@ -23,3 +23,10 @@ test('a problem is announced only when two runs in a row see it, and once', () =
   r = settle(r.state, p); assert.deepEqual(r.notify, [], 'once');
   r = settle(r.state, []); assert.deepEqual(r.state, { pending: [], announced: [] });
 });
+// S2.30: browser build-up is an alarm, measured on the real system (normal today: 1 browser service, 18 processes).
+test('more than one bot-browser service, or a browser group that has grown past 150 processes, raises one notice', () => {
+  const ok = { now: NOW, bridgeActive: true, bridgeHeartbeatAt: NOW - 1000, pendingOps: [] };
+  assert.deepEqual(judge({ ...ok, browserUnits: 1, browserProcs: 18 }), []);
+  assert.deepEqual(judge({ ...ok, browserUnits: 3, browserProcs: 60 }).map((p) => p.key), ['browser-buildup']);
+  assert.deepEqual(judge({ ...ok, browserUnits: 1, browserProcs: 400 }).map((p) => p.key), ['browser-buildup']);
+});

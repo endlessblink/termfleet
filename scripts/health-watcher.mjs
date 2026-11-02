@@ -17,7 +17,13 @@ try { bridgeActive = execFileSync('systemctl', ['--user', 'is-active', 'termcont
 const ops = path.join(cfg, 'automatic-operations');
 let pendingOps = [];
 try { pendingOps = fs.readdirSync(ops).filter((n) => n.endsWith('.pending.json')).map((n) => { const f = path.join(ops, n); let at = fs.statSync(f).mtimeMs; try { at = JSON.parse(fs.readFileSync(f, 'utf8')).at || at; } catch { /* use mtime */ } return { id: n.replace('.pending.json', ''), at }; }); } catch { /* none */ }
-const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: read('bridge-heartbeat.json', {}).at, pendingOps });
+let browserUnits = 0, browserProcs = 0;
+try {
+  const units = execFileSync('systemctl', ['--user', 'list-units', '--no-legend', '--plain', 'termfleet-bot-browser-*'], { encoding: 'utf8' }).split('\n').filter((l) => /\.scope/.test(l)).map((l) => l.trim().split(/\s+/)[0]);
+  browserUnits = units.length;
+  for (const u of units) { const cg = execFileSync('systemctl', ['--user', 'show', u, '-p', 'ControlGroup', '--value'], { encoding: 'utf8' }).trim(); try { browserProcs += fs.readFileSync(`/sys/fs/cgroup${cg}/cgroup.procs`, 'utf8').split('\n').filter(Boolean).length; } catch { /* unit just ended */ } }
+} catch { /* no browser services: nothing to count */ }
+const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: read('bridge-heartbeat.json', {}).at, pendingOps, browserUnits, browserProcs });
 const prev = read('watcher-state.json', {});
 const { notify, state } = settle({ pending: prev.pending || [], announced: prev.announced || [] }, problems);
 const push = new Push();
