@@ -2134,8 +2134,6 @@ export class Bots {
   send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null } = {}) {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
-    // Only his own typed messages can make a work order; routines and agents never do (Noam 2 Nov).
-    if (owner && !from) { bot.ownerLast = { text: String(text || '').replace(/\s+/g, ' ').trim().slice(0, 2000), at: this.now() }; this.write(bot); }
     // Noam's one tap on the read-back: confirm the order, or drop it so he can say what to change.
     if (owner && workOrdersOn(bot) && bot.workOrder?.state === 'proposed') {
       if (isConfirm(text)) { bot.workOrder = { ...bot.workOrder, state: 'confirmed', confirmedAt: this.now() }; this.write(bot); }
@@ -2256,7 +2254,7 @@ export class Bots {
       && (!fs.existsSync(steerDir(this.folder(id))) || !fs.readdirSync(steerDir(this.folder(id))).length)
       && !pendingChatQuestions(this.strictTaskChat(id)).length;
     const questionTransfer = owner && asked && !coordination && scopeIntent === null && !pictures.length && !attached.length ? this.prepareQuestionTransfer(id,asked) : null;
-    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(asked ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
+    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from ? 'owner' : (String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(asked ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
     const restrictedTurn = this.running.get(id)?.restrictedFileContinuation === true ? this.running.get(id) : null;
     if (restrictedTurn) {
       if (owner) restrictedTurn.newOwnerMessageId = msg.id;
@@ -4161,7 +4159,7 @@ export class Bots {
     if (workOrdersOn(bot)) {
       const order = this.read(id)?.workOrder;
       const latestRow = this.messages(id).findLast((m) => m.role === 'operator');
-      const lastOwner = latestRow && this.read(id)?.ownerLast?.text === String(latestRow.text || '').replace(/\s+/g, ' ').trim().slice(0, 2000) ? latestRow : null;
+      const lastOwner = latestRow?.origin === 'owner' ? latestRow : null;   // only his own typed message can make an order
       if (order?.state === 'confirmed') text += `\n\n${orderBlock(order)}`;
       else if ((!order || order.state === 'done') && lastOwner && isRealRequest(lastOwner.text) && !this.running.get(id)?.coordination && !this.running.get(id)?.agentTask) {
         const slot = this.running.get(id);

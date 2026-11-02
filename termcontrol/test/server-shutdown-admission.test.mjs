@@ -92,3 +92,13 @@ test('normal request failure still uses existing error handling', async t => {
   assert.equal((await f.request('/error')).status, 500);
   assert.equal(f.state().inFlight, 0);
 });
+
+// Noam 2026-11-02 10:20 ("Server is shutting down. This request was not accepted"): a restart used to refuse his messages for the whole wait for running bot replies (up to 5 minutes; 2 min 12 s seen).
+test('a restart keeps accepting his messages while running replies finish, and refuses only once it is really stopping', () => {
+  const body = source.slice(source.indexOf('async function shutdownGracefully'), source.indexOf("process.on('SIGTERM'"));
+  const closeDown = body.indexOf('await bots.closeDown');
+  const flag = body.indexOf('stopping = true');
+  assert.ok(closeDown > 0 && flag > closeDown, 'admission is refused only after the running replies have finished');
+  assert.match(body.slice(flag), /saveQueue/, 'messages accepted during the wait are saved to the queue after admission closes');
+  assert.match(body, /draining/);
+});

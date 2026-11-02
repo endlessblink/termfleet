@@ -59,11 +59,12 @@ test('his typed request: the checks are recorded and confirmed by the system and
   const last = bots.messages(bot.id).filter((m) => m.role === 'bot').at(-1);
   assert.ok(!last.question, 'no card that waits for a tap'); assert.match(last.text, /Starting now/);
 });
-test('only his own typed messages are remembered as his words; a routine or agent message never is', () => {
+test('every message row records who sent it; only his own typed messages are origin owner', () => {
   const { bots } = make(['ok']);
   const { bot } = bots.create({ name: 'Routined', cwd: os.tmpdir() });
-  bots.send(bot.id, 'Daily sort: start the helper, run the intake, then close it and report one line', { owner: false, from: { kind: 'agent', id: 'routine', name: 'routine' } });
-  assert.equal(bots.read(bot.id).ownerLast, undefined);
+  bots.send(bot.id, 'Daily sort: start the helper, run the intake, then close it and report one line');   // exactly how the routine scheduler sends
   bots.send(bot.id, 'install the faster search and get me the results', { owner: true });
-  assert.match(bots.read(bot.id).ownerLast.text, /install the faster search/);
+  const rows = bots.messages(bot.id).filter((m) => m.role === 'operator');
+  assert.equal(rows.find((m) => /Daily sort/.test(m.text)).origin, 'system');
+  assert.equal(rows.find((m) => /faster search/.test(m.text)).origin, 'owner');
 });
