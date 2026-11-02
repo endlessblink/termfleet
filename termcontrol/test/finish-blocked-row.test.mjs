@@ -88,3 +88,14 @@ test('the sweep is traced even when the daemon looks unreachable, and says so', 
   const trace = fs.readFileSync(path.join(path.dirname(bots.folder(bot.id)), '..', 'followed-trace.jsonl'), 'utf8');
   assert.match(trace, /"available":false/);
 });
+// Noam 2026-11-02: "why did you just stop here and didn't try to run it properly?" A finished agent with an open check is never the end of the work.
+test('when an agent finishes and a confirmed check is still open, the bot is told to continue the work, not to report and stop', async () => {
+  const { bots, bot, woke, t0, seen } = setup();
+  const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'fast full scan', checks: [{ text: 'full scan with hidden folders done', met: false }, { text: 'biggest folders listed', met: true }] }; bots.write(b);
+  const look = (now, turn) => checkBotEvents({ bots, seen, now, panes: [{ id: 'terminal-h', provider: 'claude', turn, statedTask: 'Dust ran on cached data' }], readAsk: async () => null });
+  await look(t0 + M, 'working'); await look(t0 + 2 * M, 'idle');
+  const w = woke.find((x) => x.why === 'helper-finished').text;
+  assert.match(w, /not met yet[\s\S]*full scan with hidden folders done/i);
+  assert.match(w, /do not stop|continue the work/i);
+  assert.match(w, /termfleet-team send/);
+});
