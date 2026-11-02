@@ -74,3 +74,10 @@ test('an old finished agent that is not followed is never re-reported on first s
   await checkBotEvents({ bots, seen: new Map(), now: t0 + 30 * M, panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'done long ago' }], readAsk: async () => null });
   assert.equal(rows(bots, bot).length, 0); assert.equal(woke.length, 0);
 });
+test('what the sweep sees for a followed agent is traced, so a missing report can be explained', async () => {
+  const { bots, bot, t0 } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'x', at: t0, followed: true }]));
+  await checkBotEvents({ bots, seen: new Map(), now: t0 + M, panes: [{ id: 'terminal-h', provider: 'codex', turn: 'working', producing: true }], readAsk: async () => null });
+  const trace = fs.readFileSync(path.join(path.dirname(bots.folder(bot.id)), '..', 'followed-trace.jsonl'), 'utf8');
+  assert.match(trace, /"state":"working"[\s\S]*"producing":true/);
+});
