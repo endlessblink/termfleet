@@ -416,6 +416,16 @@ async function main(argv) {
     // A plain shell terminal has no agent to receive and queue a message; typing text into it
     // as commands is a safety bug. Refuse the send entirely.
     if (pane.provider === 'shell') fail(`Cannot send to ${pane.profile?.name || pane.project || pane.id} (${pane.id}): it is a plain shell with no agent. Text typed into it would run as commands. Hand it over first, or start an agent in it.`);
+    // The assignment contract (S2.31): for bots in the rollout table, a busy agent never gets an unrelated instruction typed into its running work.
+    if (caller.kind === 'bot' && caller.botFolder) {
+      try {
+        const { contractGate } = await import('./lib/contract-send.mjs');
+        const chat = readFileSync(join(caller.botFolder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+        const gate = contractGate({ caller, pane, chat, text, reqIds: reqs.ids, flags });
+        if (gate.action === 'refuse') { recordInBot({ role: 'handoff', pane: pane.id, to: agentLabel(pane.profile?.name || pane.project), text: gate.message.slice(0, 600) }); fail(gate.message, 3); }
+        if (gate.action === 'queue') out(gate.message);
+      } catch (error) { if (/NOT sent/.test(String(error?.message))) throw error; /* a contract fault never blocks a send */ }
+    }
     try {
       const scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery, checkout: pane.cwd, pane });
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
