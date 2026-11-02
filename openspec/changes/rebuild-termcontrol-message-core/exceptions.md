@@ -11,3 +11,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-7: A refused Claude start shows a banner with the Allow button, and the refusal says where to approve (Noam R-21035)
 - E-8: Design gate: any design file or picture needs the Impeccable skill loaded first (Noam R-21263) (Noam R-21263)
 - E-9: Starting a fresh instance fails: bot registry checker not found when run from a release copy (Noam R-21282) (Noam R-21282)
+- E-10: Structural review and plan page (read-only document), as Noam asked (Noam R-22047)
