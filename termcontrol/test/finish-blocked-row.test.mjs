@@ -116,3 +116,9 @@ test('order watchdog: an open order with nobody working on it wakes the bot, thr
   w = woke.filter((x) => x.why === 'order-open'); assert.equal(w.length, 3, 'three tries, no more');
   assert.equal(alerts.filter((a) => /order/i.test(a.title || '')).length, 1, 'then Noam is told once');
 });
+test('every sweep kicks each bot, so queued work cannot sit waiting for a new event', async () => {
+  const { bots, bot, t0, seen } = setup();
+  const kicked = []; bots.kick = (id) => { kicked.push(id); return false; };
+  await checkBotEvents({ bots, seen, now: t0, panes: [], readAsk: async () => null });
+  assert.deepEqual(kicked, [bot.id]);
+});

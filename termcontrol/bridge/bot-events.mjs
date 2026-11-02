@@ -208,6 +208,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
   for (const b of bots.list()) {
     bots.reconcileHelperEvents?.(b.id);
+    try { bots.kick?.(b.id); } catch { /* a kick never blocks the sweep */ }   // queued work must never wait for a new event (Noam 2 Nov)
     // One entry per terminal: a bot that followed the same agent twice is woken once.
     const live = new Map();
     for (const h of b.helpers || []) if (h?.paneId && followActive(h)) live.set(h.paneId, h);

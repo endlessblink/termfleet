@@ -2599,6 +2599,16 @@ export class Bots {
     }
   }
 
+  /**
+   * Noam 2 Nov ("doesnt do anything"): queued work must never wait for a NEW event to be looked at again. A holds' release conditions
+   * (the intake hold expires after 10 minutes) are only evaluated inside a drain, so the sweep kicks every bot that has queued work and nothing running.
+   */
+  kick(id) {
+    if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) return false;
+    this.drain(id);
+    return true;
+  }
+
   holdProviderWork(id, text, error) {
     const bot = this.read(id);
     // A failed switch to ANY provider (either direction, any bot) never holds Noam's message (1 Nov: "fundamentally fixed, not patched"):

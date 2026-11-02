@@ -68,3 +68,18 @@ test('every message row records who sent it; only his own typed messages are ori
   assert.equal(rows.find((m) => /Daily sort/.test(m.text)).origin, 'system');
   assert.equal(rows.find((m) => /faster search/.test(m.text)).origin, 'owner');
 });
+
+// Noam 2026-11-02 15:58 ("doesnt do anything", bot "bots"): his message was acknowledged, then sat in the queue for 10+ minutes because an intake hold only re-checks itself when a NEW message arrives. A queue with nothing running is kicked by the system.
+test('a queued message with nothing running is picked up by the system once an old intake hold has expired, without a new message', async () => {
+  const { bots, prompts } = make(['Working on it.']);
+  const { bot } = bots.create({ name: 'Stuck', cwd: os.tmpdir() });
+  const b = bots.read(bot.id);
+  b.ownerTaskIntake = { state: 'pending', receiptId: 'r1', at: Date.now() - 11 * 60_000, generationId: b.generationId };
+  bots.write(b);
+  bots.queues.set(bot.id, ['why did you stop?']);
+  assert.equal(prompts.length, 0);
+  bots.kick(bot.id);
+  await settle(bots, bot.id, 1, prompts);
+  assert.equal(prompts.length, 1, 'the queued message ran');
+  assert.match(prompts[0], /why did you stop/);
+});
