@@ -43,7 +43,9 @@ test('a running agent with no clean goal is still listed, with its bar and time,
   assert.match(html, /רץ 9 דקות/);
   const src = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
   assert.match(src, /else just its name\. It is always listed/);
-  assert.match(src, /workOrder\?\.words/);
+  // Noam 2 Nov (screenshot): his own shouted message must never be a card title; the order's plain check is.
+  assert.match(src, /workOrder\?\.checks/);
+  assert.doesNotMatch(src, /isPlainPurpose\(orderWords/);
   const dash = fs.readFileSync(new URL('../app/work-dashboard.mjs', import.meta.url), 'utf8');
   assert.match(dash, /the old agent card is gone/);
 });

@@ -1144,9 +1144,9 @@ const handle = async (req, res) => {
       // Only the agent's own declared goal counts; a forwarded message of Noam's ("Noam asks: ...") or a cut-off sentence is not a purpose.
       const purpose = String(pane.sessionViewV2?.goal?.label || pane.sessionViewV2?.task?.label || pane.goal || '').replace(/\s+/g, ' ').trim();
       const agent = agentLabel(pane.profile?.name || h.name || '');
-      // Headline: the agent's own plain goal, else the Noam request of the Work Order, else just its name. It is always listed, with its bar and time.
-      const orderWords = String(bots.read(botId)?.workOrder?.words || '').replace(/\s+/g, ' ').trim();
-      const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderWords, agent) ? orderWords : '');
+      // Headline: the agent's own plain goal, else the order's first open plain check (never Noam's own words), else just its name. It is always listed, with its bar and time.
+      const orderCheck = String(bots.read(botId)?.workOrder?.checks?.find((c) => !c.met)?.text || '').replace(/\s+/g, ' ').trim();
+      const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderCheck, agent) ? orderCheck : '');
       const nowLine = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
       return { name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
     }).filter(Boolean);
