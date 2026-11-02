@@ -4,6 +4,7 @@ import path from 'node:path';
 import { invariantSweep } from '../../termcontrol/bridge/invariants.mjs';
 import { Push } from '../../termcontrol/bridge/push.mjs';
 import { judge, settle } from './health-watch.mjs';
+import { contractGate } from './contract-send.mjs';
 
 const M = 60_000;
 /** A fake bot world with exactly one fault, so each alarm is shown to fire (and stay quiet when nothing is wrong). Never touches live data. */
@@ -31,6 +32,8 @@ const scenarios = [
   ['bridge silent (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T - 5 * M }) }), (r) => r.judged.some((p) => p.key === 'bridge-silent')],
   ['stuck operation (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T, pendingOps: [{ id: 'x', at: T - 9 * M }] }) }), (r) => r.judged.some((p) => p.key === 'stuck-operation')],
   ['watcher announces after two sightings', () => { const p = [{ key: 'k', title: 't', body: 'b' }]; const a = settle({ pending: [], announced: [] }, p); return { second: settle(a.state, p) }; }, (r) => r.second.notify.length === 1],
+  ['new behaviour stays off without a rollout table', () => ({ gate: contractGate({ caller: { kind: 'bot', botId: 'drill' }, pane: { id: 'p', turn: 'working' }, chat: [{ role: 'handoff', pane: 'p', text: 'x', at: T - 1000 }], text: 'status?', reqIds: [], flags: {}, now: T, table: {} }) }), (r) => r.gate.action === 'send'],
+  ['contract refuses a status ping to a busy agent for a listed bot', () => ({ gate: contractGate({ caller: { kind: 'bot', botId: 'drill' }, pane: { id: 'p', turn: 'working', statedTask: 'doing X' }, chat: [{ role: 'handoff', pane: 'p', text: 'x', at: T - 1000 }], text: 'status?', reqIds: [], flags: {}, now: T, table: { assignmentContract: { canary: ['drill'], promoted: false } } }) }), (r) => r.gate.action === 'refuse'],
   ['quiet when healthy', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm3', text: 'All good.' }] }), { times: [0, 3 * M] }), (r) => r.raised.length === 0],
 ];
 

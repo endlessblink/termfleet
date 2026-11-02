@@ -30,3 +30,9 @@ test('a bot that is not in the rollout table is never touched, and a human or ag
 test('no earlier hand-off to this agent means there is nothing running to disturb', () => {
   assert.equal(contractGate({ ...base, chat: [handoff('old', NOW - 5 * 3600_000)], text: 'anything at all', reqIds: [], flags: {} }).action, 'send');
 });
+
+// Safety review (Noam 2 Nov "make sure it is safe and reliable"): a missing or unreadable rollout table must switch a NEW behaviour OFF, never ON for every bot.
+test('with no rollout table at all, the new contract touches no bot', () => {
+  const chat = [handoff('x', NOW - 120_000)];
+  for (const table of [{}, null, { somethingElse: { canary: [], promoted: true } }]) assert.equal(contractGate({ ...base, table, chat, text: 'status?', reqIds: [], flags: {} }).action, 'send');
+});

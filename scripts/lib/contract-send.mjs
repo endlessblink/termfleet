@@ -7,7 +7,7 @@ const OPEN_WINDOW_MS = 60 * 60_000;
  * Returns { action: 'send' } or { action: 'refuse'|'queue', message, label }.
  */
 export function contractGate({ caller, pane, chat = [], text, reqIds = [], flags = {}, now = Date.now(), table }) {
-  if (caller?.kind !== 'bot' || !featureOn('assignmentContract', { id: caller.botId }, table)) return { action: 'send' };
+  if (caller?.kind !== 'bot' || !featureOn('assignmentContract', { id: caller.botId }, table === undefined ? undefined : (table || {}), { defaultOn: false })) return { action: 'send' };
   const busy = pane?.turn === 'working' || pane?.producing === true;
   const last = [...chat].reverse().find((m) => m.role === 'handoff' && m.pane === pane?.id && now - Number(m.at) < OPEN_WINDOW_MS && !/^NOT (delivered|sent)/.test(String(m.text)));
   const open = last ? { id: String(last.at), task: String(last.text).slice(0, 60), operation: 'running' } : null;

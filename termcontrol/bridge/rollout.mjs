@@ -8,8 +8,9 @@ import path from 'node:path';
 export function readRollout(file = path.join(os.homedir(), '.config', 'termcontrol', 'rollout.json')) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
 }
-export function featureOn(feature, bot, table = readRollout()) {
+export function featureOn(feature, bot, table = readRollout(), { defaultOn = true } = {}) {
   const row = table?.[feature];
-  if (!row || row.promoted) return true;
+  if (!row) return defaultOn;   // OLD behaviours default on; NEW ones pass defaultOn:false so a missing or unreadable table switches them OFF
+  if (row.promoted) return true;
   return Array.isArray(row.canary) && row.canary.includes(bot?.id);
 }
