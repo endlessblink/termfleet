@@ -9,7 +9,7 @@ const cli = new URL('../../scripts/plan-door.mjs', import.meta.url).pathname;
 const setup = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-pd-'));
   const file = path.join(dir, 'tasks.md'); fs.writeFileSync(file, '# Tasks\n\n## Slice 2\n- [ ] S2.1 one\n- [ ] S2.2 two\n');
-  const env = { ...process.env, PLAN_DOOR_DB: path.join(dir, 'tasks.db'), PLAN_DOOR_FILE: file };
+  const env = { ...process.env, PLAN_DOOR_DB: path.join(dir, 'tasks.db'), PLAN_DOOR_FILE: file, PLAN_DOOR_MASTER: path.join(dir, 'MASTER_PLAN.md'), PLAN_DOOR_CARRIED: path.join(dir, 'none.json') };
   const run = (...args) => spawnSync(process.execPath, [cli, ...args], { env, encoding: 'utf8' });
   return { file, run };
 };
@@ -23,6 +23,7 @@ test('import, status, add and edit all go through the door and rewrite the file'
   assert.equal(run('edit', 'S2.2', 'two, with progress notes').status, 0);
   assert.match(fs.readFileSync(file, 'utf8'), /- \[ \] S2\.2 two, with progress notes\n- \[ \] S2\.3 three\n$/);
   assert.equal(run('check').status, 0);
+  assert.match(fs.readFileSync(path.join(path.dirname(file), 'MASTER_PLAN.md'), 'utf8'), /\| S2\.1 \| Slice 2 \| one \| Done \|/);
 });
 test('a hand edit of the generated file makes check fail and names the line, and nothing is overwritten without --force', () => {
   const { file, run } = setup(); run('import');

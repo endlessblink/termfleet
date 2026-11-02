@@ -1,15 +1,15 @@
 {
- "total": 315,
- "withTaskId": 187,
+ "total": 313,
+ "withTaskId": 186,
  "dated": 150,
  "statuses": {
   "PRIVATE SCOPE COMPLETE": 1,
-  "VERIFYING": 27,
   "IN_PROGRESS": 4,
   "BUILT": 3,
+  "VERIFYING": 25,
   "IN PROGRESS": 12,
-  "(none)": 258,
-  "TODO": 6,
+  "(none)": 259,
+  "TODO": 5,
   "DONE": 2,
   "REVIEW": 1,
   "PROPOSED / TODO": 1
@@ -27,82 +27,82 @@
   {
    "line": 5,
    "level": 2,
-   "id": "TF-122",
-   "date": "2026-10-27",
-   "status": "VERIFYING",
-   "title": "2026-10-27 — TF-122: Dashboard inside existing bot chat (VERIFYING)",
+   "id": null,
+   "date": "2026-10-26",
+   "status": "IN_PROGRESS",
+   "title": "2026-10-26 — TermControl complaints #5 and #2 (IN_PROGRESS; restart authorization required)",
    "end": 12
   },
   {
    "line": 13,
    "level": 2,
-   "id": null,
-   "date": "2026-10-26",
-   "status": "IN_PROGRESS",
-   "title": "2026-10-26 — TermControl complaints #5 and #2 (IN_PROGRESS; restart authorization required)",
-   "end": 20
-  },
-  {
-   "line": 21,
-   "level": 2,
    "id": "TF-102",
    "date": "2026-10-23",
    "status": "BUILT",
    "title": "2026-10-23 — TF-102: Owner requirements ledger: nothing Noam says can be missed, every part delivered end to end (BUILT, live)",
-   "end": 30
+   "end": 22
   },
   {
-   "line": 31,
+   "line": 23,
    "level": 2,
    "id": "TF-101",
    "date": "2026-10-22",
    "status": "BUILT",
    "title": "2026-10-22 — TF-101: Agents yield CPU and disk to Noam's own apps; Urgent per terminal; pressure guard (BUILT, live)",
-   "end": 43
+   "end": 35
   },
   {
-   "line": 44,
+   "line": 36,
    "level": 2,
    "id": "TF-098",
    "date": "2026-10-21",
    "status": "BUILT",
    "title": "2026-10-21 — TF-098: Every bot keeps an Activity log of what it and its terminals did (BUILT, record only)",
-   "end": 53
+   "end": 45
   },
   {
-   "line": 54,
+   "line": 46,
    "level": 2,
    "id": "TF-097",
    "date": "2026-10-16",
    "status": "VERIFYING",
    "title": "2026-10-16 — TF-097: Bridge restarts are invisible on the phone; memory capped (VERIFYING)",
-   "end": 63
+   "end": 55
   },
   {
-   "line": 64,
+   "line": 56,
    "level": 2,
    "id": "TF-096",
    "date": "2026-10-16",
    "status": "IN PROGRESS",
    "title": "2026-10-16 — TF-096: Every agent works like a Grok Bot teammate (IN PROGRESS)",
-   "end": 258
+   "end": 250
   },
   {
-   "line": 259,
+   "line": 251,
    "level": 2,
    "id": "TF-091",
    "date": "2026-10-15",
    "status": "IN PROGRESS",
    "title": "2026-10-15 — TF-091: Cards say the goal, step and live action at a glance (IN PROGRESS)",
-   "end": 280
+   "end": 272
   },
   {
-   "line": 281,
+   "line": 273,
    "level": 2,
    "id": null,
    "date": "2026-10-06",
    "status": "",
    "title": "2026-10-06 — Managed Codex executable source milestone",
+   "end": 278
+  },
+  {
+   "line": 279,
+   "level": 2,
+   "id": null,
+   "date": "2026-10-06",
+   "status": "",
+   "title": "2026-10-06 — Managed Codex profile reconciled into native integration plan",
    "end": 286
   },
   {
@@ -111,7 +111,7 @@
    "id": null,
    "date": "2026-10-06",
    "status": "",
-   "title": "2026-10-06 — Managed Codex profile reconciled into native integration plan",
+   "title": "2026-10-06 — Mode B source gaps and adversarial native guards",
    "end": 294
   },
   {
@@ -120,556 +120,556 @@
    "id": null,
    "date": "2026-10-06",
    "status": "",
-   "title": "2026-10-06 — Mode B source gaps and adversarial native guards",
+   "title": "2026-10-06 — Mode B exact ordinary dispatch source integration",
    "end": 302
   },
   {
    "line": 303,
    "level": 2,
-   "id": null,
+   "id": "TF-078",
    "date": "2026-10-06",
    "status": "",
-   "title": "2026-10-06 — Mode B exact ordinary dispatch source integration",
+   "title": "2026-10-06 — TF-078: Show answer choices and read recovery",
    "end": 310
   },
   {
    "line": 311,
    "level": 2,
-   "id": "TF-078",
-   "date": "2026-10-06",
-   "status": "",
-   "title": "2026-10-06 — TF-078: Show answer choices and read recovery",
-   "end": 318
-  },
-  {
-   "line": 319,
-   "level": 2,
    "id": "TF-079",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — TF-079: Building the approved roomy STACK fleet",
-   "end": 332
+   "end": 324
   },
   {
-   "line": 333,
+   "line": 325,
    "level": 2,
    "id": "TF-078",
    "date": "2026-10-04",
    "status": "",
    "title": "2026-10-04 — TF-078: Making Freelance Desk usable on the phone",
-   "end": 349
+   "end": 341
   },
   {
-   "line": 350,
+   "line": 342,
    "level": 2,
    "id": "TC-199",
    "date": "2026-10-04",
    "status": "",
    "title": "2026-10-04 — TC-199 / TF-077: Preventing unnecessary desktop restarts",
-   "end": 357
+   "end": 349
   },
   {
-   "line": 358,
+   "line": 350,
    "level": 2,
    "id": "TF-073",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 — TF-073: Showing the right agent name",
-   "end": 361
+   "end": 353
   },
   {
-   "line": 362,
+   "line": 354,
    "level": 2,
    "id": "TF-069",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 — TF-069: Keeping terminals in their own projects",
-   "end": 365
+   "end": 357
   },
   {
-   "line": 366,
+   "line": 358,
    "level": 2,
    "id": "TF-072",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 — TF-072: Showing the selected project's tasks clearly",
-   "end": 371
+   "end": 363
   },
   {
-   "line": 372,
+   "line": 364,
    "level": 2,
    "id": "TF-018",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 — TF-018: Checking terminals missing after relaunch",
+   "end": 367
+  },
+  {
+   "line": 368,
+   "level": 2,
+   "id": "TF-015",
+   "date": "2026-09-28",
+   "status": "",
+   "title": "2026-09-28 — TF-015 sampler deployment correction",
+   "end": 371
+  },
+  {
+   "line": 372,
+   "level": 2,
+   "id": "TF-062",
+   "date": "2026-09-28",
+   "status": "",
+   "title": "2026-09-28 — TF-062: Making Codex output easier to scroll through",
    "end": 375
   },
   {
    "line": 376,
    "level": 2,
    "id": "TF-015",
-   "date": "2026-09-28",
-   "status": "",
-   "title": "2026-09-28 — TF-015 sampler deployment correction",
-   "end": 379
-  },
-  {
-   "line": 380,
-   "level": 2,
-   "id": "TF-062",
-   "date": "2026-09-28",
-   "status": "",
-   "title": "2026-09-28 — TF-062: Making Codex output easier to scroll through",
-   "end": 383
-  },
-  {
-   "line": 384,
-   "level": 2,
-   "id": "TF-015",
    "date": "2026-09-26",
    "status": "",
    "title": "2026-09-26 — TF-015: Reducing repeated work while measuring responsiveness",
-   "end": 399
+   "end": 391
   },
   {
-   "line": 400,
+   "line": 392,
    "level": 2,
    "id": null,
    "date": "2026-09-23",
    "status": "",
    "title": "2026-09-23 — TF-REL-02: Publish TermFleet as a public \"early preview, Linux only\"",
-   "end": 451
+   "end": 443
   },
   {
-   "line": 452,
+   "line": 444,
    "level": 2,
    "id": null,
    "date": "2026-09-16",
    "status": "",
    "title": "2026-09-16 — Make the Task / Goal / Now cockpit rows hold real context on every pane",
-   "end": 465
+   "end": 457
   },
   {
-   "line": 466,
+   "line": 458,
    "level": 2,
    "id": null,
    "date": "2026-09-13",
    "status": "",
    "title": "2026-09-13 — Block false goal completion from incomplete cockpit evidence",
-   "end": 477
+   "end": 469
   },
   {
-   "line": 478,
+   "line": 470,
    "level": 2,
    "id": null,
    "date": "2026-09-13",
    "status": "",
    "title": "2026-09-13 — Make Task, Goal, and Now read as one coherent context",
-   "end": 489
+   "end": 481
   },
   {
-   "line": 490,
+   "line": 482,
    "level": 2,
    "id": null,
    "date": "2026-09-06",
    "status": "",
    "title": "2026-09-06 — Correcting pressure alerts and refreshing the release",
+   "end": 493
+  },
+  {
+   "line": 494,
+   "level": 2,
+   "id": null,
+   "date": "2026-09-05",
+   "status": "",
+   "title": "2026-09-05 — Make quests and map terminals respond immediately",
    "end": 501
   },
   {
    "line": 502,
    "level": 2,
    "id": null,
-   "date": "2026-09-05",
-   "status": "",
-   "title": "2026-09-05 — Make quests and map terminals respond immediately",
-   "end": 509
-  },
-  {
-   "line": 510,
-   "level": 2,
-   "id": null,
    "date": "2026-08-30",
    "status": "",
    "title": "Reliability work in progress — 2026-08-30",
-   "end": 2341
+   "end": 2333
   },
   {
-   "line": 2342,
+   "line": 2334,
    "level": 2,
    "id": null,
    "date": null,
    "status": "",
    "title": "Summary",
-   "end": 2456
+   "end": 2448
   },
   {
-   "line": 2457,
+   "line": 2449,
    "level": 3,
    "id": null,
    "date": "2026-08-09",
    "status": "",
    "title": "Startup loader reliability correction (2026-08-09)",
-   "end": 2479
+   "end": 2471
   },
   {
-   "line": 2480,
+   "line": 2472,
    "level": 2,
    "id": null,
    "date": null,
    "status": "",
    "title": "Active Work",
-   "end": 2481
+   "end": 2473
   },
   {
-   "line": 2482,
+   "line": 2474,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Phase TC - Terminal Cockpit Redesign",
-   "end": 2493
+   "end": 2485
   },
   {
-   "line": 2494,
+   "line": 2486,
    "level": 3,
    "id": "TC-070",
    "date": null,
    "status": "",
    "title": "~~TC-070~~: ✅ Restore live sessions after competing desktop windows",
-   "end": 2541
+   "end": 2533
   },
   {
-   "line": 2542,
+   "line": 2534,
    "level": 3,
    "id": "TC-071",
    "date": null,
    "status": "",
    "title": "~~TC-071~~: ✅ Restore meaningful pane identity from long agent transcripts",
-   "end": 2565
+   "end": 2557
   },
   {
-   "line": 2566,
+   "line": 2558,
    "level": 3,
    "id": "TC-069",
    "date": null,
    "status": "",
    "title": "~~TC-069~~: ✅ Stop invalid agent resume loops",
-   "end": 2580
+   "end": 2572
   },
   {
-   "line": 2581,
+   "line": 2573,
    "level": 3,
    "id": "TC-068",
    "date": null,
    "status": "",
    "title": "~~TC-068~~: ✅ Make expensive chats unmistakable",
-   "end": 2642
+   "end": 2634
   },
   {
-   "line": 2643,
+   "line": 2635,
    "level": 3,
    "id": "TC-067",
    "date": null,
    "status": "",
    "title": "~~TC-067~~: ✅ Reconnect stopped agents in their original panes",
-   "end": 2676
+   "end": 2668
   },
   {
-   "line": 2677,
+   "line": 2669,
    "level": 3,
    "id": "TC-066",
    "date": null,
    "status": "",
    "title": "~~TC-066~~: ✅ Signature terminal-to-vessel startup animation",
-   "end": 2705
+   "end": 2697
   },
   {
-   "line": 2706,
+   "line": 2698,
    "level": 3,
    "id": "TC-065",
    "date": null,
    "status": "",
    "title": "~~TC-065~~: ✅ Premium first-paint loading screen and ship-in-terminal identity",
-   "end": 2773
+   "end": 2765
   },
   {
-   "line": 2774,
+   "line": 2766,
    "level": 3,
    "id": "TC-064",
    "date": null,
    "status": "",
    "title": "~~TC-064~~: ✅ Ready to share — green checks, a real download, real screenshots",
-   "end": 2823
+   "end": 2815
   },
   {
-   "line": 2824,
+   "line": 2816,
    "level": 3,
    "id": "TC-061",
    "date": null,
    "status": "",
    "title": "TC-061: Full OpenCode support (TUI resize, status, resume, headless)",
-   "end": 2869
+   "end": 2861
   },
   {
-   "line": 2870,
+   "line": 2862,
    "level": 3,
    "id": "TC-062",
    "date": null,
    "status": "",
    "title": "TC-062: Drawing board panel on the operations map",
-   "end": 2967
+   "end": 2959
   },
   {
-   "line": 2968,
+   "line": 2960,
    "level": 3,
    "id": "TC-063",
    "date": null,
    "status": "",
    "title": "~~TC-063~~: ✅ Map toolbar redesign — labelled, collapsible, contextual",
-   "end": 3021
+   "end": 3013
   },
   {
-   "line": 3022,
+   "line": 3014,
    "level": 3,
    "id": "TC-024",
    "date": null,
    "status": "",
    "title": "TC-024: Session/map cards show project/workspace name",
-   "end": 3066
+   "end": 3058
   },
   {
-   "line": 3067,
+   "line": 3059,
    "level": 3,
    "id": "TC-025",
    "date": null,
    "status": "",
    "title": "TC-025: Redesign map filters and workspace summary",
-   "end": 3101
+   "end": 3093
   },
   {
-   "line": 3102,
+   "line": 3094,
    "level": 3,
    "id": "TC-026",
    "date": null,
    "status": "",
    "title": "TC-026: Redesign local-services panel",
-   "end": 3134
+   "end": 3126
   },
   {
-   "line": 3135,
+   "line": 3127,
    "level": 3,
    "id": "TC-028",
    "date": null,
    "status": "",
    "title": "TC-028: Clarify left operations rail jobs",
-   "end": 3167
+   "end": 3159
   },
   {
-   "line": 3168,
+   "line": 3160,
    "level": 3,
    "id": "TC-027",
    "date": null,
    "status": "",
    "title": "TC-027: LLM task extraction lane",
-   "end": 3223
+   "end": 3215
   },
   {
-   "line": 3224,
+   "line": 3216,
    "level": 3,
    "id": "TC-029",
    "date": null,
    "status": "",
    "title": "TC-029: Map terminal organization controls",
-   "end": 3259
+   "end": 3251
   },
   {
-   "line": 3260,
+   "line": 3252,
    "level": 3,
    "id": "TC-030",
    "date": null,
    "status": "",
    "title": "TC-030: Orchestrator terminal lifecycle",
-   "end": 3293
+   "end": 3285
   },
   {
-   "line": 3294,
+   "line": 3286,
    "level": 3,
    "id": "TC-031",
    "date": null,
    "status": "",
    "title": "TC-031: Ctrl+Z restore and safe localhost preview close",
-   "end": 3328
+   "end": 3320
   },
   {
-   "line": 3329,
+   "line": 3321,
    "level": 3,
    "id": "TC-032",
    "date": null,
    "status": "",
    "title": "TC-032: Operator-useful terminal summary",
-   "end": 3559
+   "end": 3551
   },
   {
-   "line": 3560,
+   "line": 3552,
    "level": 3,
    "id": "TC-001",
    "date": null,
    "status": "",
    "title": "TC-001: Freeze Terminal Cockpit target and visual rules",
-   "end": 3580
+   "end": 3572
   },
   {
-   "line": 3581,
+   "line": 3573,
    "level": 3,
    "id": "TC-002",
    "date": null,
    "status": "",
    "title": "TC-002: Rebuild the app shell around one command cockpit",
-   "end": 3609
+   "end": 3601
   },
   {
-   "line": 3610,
+   "line": 3602,
    "level": 3,
    "id": "TC-003",
    "date": null,
    "status": "",
    "title": "TC-003: Redesign navigation as icon-first dockable panels",
-   "end": 3639
+   "end": 3631
   },
   {
-   "line": 3640,
+   "line": 3632,
    "level": 3,
    "id": "TC-004",
    "date": null,
    "status": "",
    "title": "TC-004: Make terminal work the primary tactical surface",
-   "end": 3673
+   "end": 3665
   },
   {
-   "line": 3674,
+   "line": 3666,
    "level": 3,
    "id": "TC-005",
    "date": null,
    "status": "",
    "title": "TC-005: Recast the canvas as a strategic operations map",
-   "end": 3704
+   "end": 3696
   },
   {
-   "line": 3705,
+   "line": 3697,
    "level": 3,
    "id": "TC-006",
    "date": null,
    "status": "",
    "title": "TC-006: Add command-first navigation and workspace actions",
-   "end": 3740
+   "end": 3732
   },
   {
-   "line": 3741,
+   "line": 3733,
    "level": 3,
    "id": "TC-007",
    "date": null,
    "status": "",
    "title": "TC-007: Harden persistence, launch, and hot-reload workflows",
-   "end": 3791
+   "end": 3783
   },
   {
-   "line": 3792,
+   "line": 3784,
    "level": 3,
    "id": "TC-008",
    "date": null,
    "status": "",
    "title": "TC-008: Run visual QA loops against the reference standard",
-   "end": 3825
+   "end": 3817
   },
   {
-   "line": 3826,
+   "line": 3818,
    "level": 3,
    "id": "TC-009",
    "date": null,
    "status": "",
    "title": "TC-009: Decouple PTY lifecycle from the Tauri UI",
-   "end": 3941
+   "end": 3933
   },
   {
-   "line": 3942,
+   "line": 3934,
    "level": 3,
    "id": "TC-010",
    "date": null,
    "status": "",
    "title": "TC-010: Normalize Rubik typography across non-terminal UI",
-   "end": 3976
+   "end": 3968
   },
   {
-   "line": 3977,
+   "line": 3969,
    "level": 3,
    "id": "TC-011",
    "date": null,
    "status": "",
    "title": "TC-011: Audit and repair the daily project/session flow",
-   "end": 4065
+   "end": 4057
   },
   {
-   "line": 4066,
+   "line": 4058,
    "level": 3,
    "id": "TC-012",
    "date": null,
    "status": "",
    "title": "TC-012: Raise terminal rendering quality for Zellij/TUI workloads",
-   "end": 4101
+   "end": 4093
   },
   {
-   "line": 4102,
+   "line": 4094,
    "level": 3,
    "id": "TC-013",
    "date": null,
    "status": "",
    "title": "TC-013: Prevent daemon transport failures from flooding terminals",
-   "end": 4141
+   "end": 4133
   },
   {
-   "line": 4142,
+   "line": 4134,
    "level": 3,
    "id": "TC-014",
    "date": "2026-05-30",
    "status": "",
    "title": "TC-014: Make terminal typing latency production-grade (SUPERSEDED by TC-017 (2026-05-30))",
-   "end": 4601
+   "end": 4593
   },
   {
-   "line": 4602,
+   "line": 4594,
    "level": 3,
    "id": "TC-017",
    "date": null,
    "status": "",
    "title": "TC-017: Headless-VT (Rust) + custom canvas renderer",
-   "end": 5314
+   "end": 5306
   },
   {
-   "line": 5315,
+   "line": 5307,
    "level": 3,
    "id": "TC-018",
    "date": null,
    "status": "",
    "title": "TC-018: BiDi/RTL + text shaping (Hebrew nikud) in the headless grid",
-   "end": 5354
+   "end": 5346
   },
   {
-   "line": 5355,
+   "line": 5347,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "MC-001: Preserve canvas workspace mode",
-   "end": 5364
+   "end": 5356
   },
   {
-   "line": 5365,
+   "line": 5357,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "MC-002: Persist workspace mode and canvas state",
+   "end": 5365
+  },
+  {
+   "line": 5366,
+   "level": 3,
+   "id": null,
+   "date": null,
+   "status": "",
+   "title": "MC-005: Validate Tauri shell parity",
    "end": 5373
   },
   {
@@ -678,115 +678,115 @@
    "id": null,
    "date": null,
    "status": "",
-   "title": "MC-005: Validate Tauri shell parity",
-   "end": 5381
-  },
-  {
-   "line": 5382,
-   "level": 3,
-   "id": null,
-   "date": null,
-   "status": "",
    "title": "MC-006: Improve canvas navigation and terminal organization",
-   "end": 5392
+   "end": 5384
   },
   {
-   "line": 5393,
+   "line": 5385,
    "level": 2,
    "id": null,
    "date": null,
    "status": "",
    "title": "Roadmap",
-   "end": 5394
+   "end": 5386
   },
   {
-   "line": 5395,
+   "line": 5387,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "MC-003: Wire files and terminals into canvas nodes",
-   "end": 5403
+   "end": 5395
   },
   {
-   "line": 5404,
+   "line": 5396,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "MC-004: Add canvas regression fixtures",
-   "end": 5414
+   "end": 5406
   },
   {
-   "line": 5415,
+   "line": 5407,
    "level": 2,
    "id": null,
    "date": null,
    "status": "",
    "title": "Backlog (post-consolidation)",
-   "end": 5416
+   "end": 5408
   },
   {
-   "line": 5417,
+   "line": 5409,
    "level": 3,
    "id": "TC-015",
    "date": null,
    "status": "",
    "title": "TC-015: Per-node task badges on canvas terminals",
-   "end": 5451
+   "end": 5443
   },
   {
-   "line": 5452,
+   "line": 5444,
    "level": 3,
    "id": "TC-020",
    "date": null,
    "status": "",
    "title": "TC-020: Split-pane and canvas localhost preview surface",
-   "end": 5525
+   "end": 5517
   },
   {
-   "line": 5526,
+   "line": 5518,
    "level": 3,
    "id": "TC-021",
    "date": null,
    "status": "",
    "title": "TC-021: Open-source developer preview lane",
-   "end": 5758
+   "end": 5750
   },
   {
-   "line": 5759,
+   "line": 5751,
    "level": 3,
    "id": "TC-022",
    "date": null,
    "status": "",
    "title": "TC-022: External agent bridge: let Hermes attach to and control TermFleet terminals",
-   "end": 5764
+   "end": 5756
   },
   {
-   "line": 5765,
+   "line": 5757,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Problem",
-   "end": 5774
+   "end": 5766
   },
   {
-   "line": 5775,
+   "line": 5767,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Goal",
-   "end": 5781
+   "end": 5773
   },
   {
-   "line": 5782,
+   "line": 5774,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Scope",
+   "end": 5799
+  },
+  {
+   "line": 5800,
+   "level": 4,
+   "id": null,
+   "date": null,
+   "status": "",
+   "title": "Key files / refs",
    "end": 5807
   },
   {
@@ -795,61 +795,61 @@
    "id": null,
    "date": null,
    "status": "",
-   "title": "Key files / refs",
-   "end": 5815
-  },
-  {
-   "line": 5816,
-   "level": 4,
-   "id": null,
-   "date": null,
-   "status": "",
    "title": "Verification",
-   "end": 6226
+   "end": 6218
   },
   {
-   "line": 6227,
+   "line": 6219,
    "level": 3,
    "id": "TC-034",
    "date": null,
    "status": "",
    "title": "TC-034: Shared agent-memory layer (research)",
-   "end": 6270
+   "end": 6262
   },
   {
-   "line": 6271,
+   "line": 6263,
    "level": 3,
    "id": "TC-016",
    "date": null,
    "status": "",
    "title": "TC-016: Multi-agent orchestration from the cockpit",
-   "end": 6292
+   "end": 6284
   },
   {
-   "line": 6293,
+   "line": 6285,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "TC-016h: Live terminal activity + agent status list",
-   "end": 6361
+   "end": 6353
   },
   {
-   "line": 6362,
+   "line": 6354,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "TC-016i: LLM-summarized agent work status",
-   "end": 8124
+   "end": 8116
   },
   {
-   "line": 8125,
+   "line": 8117,
    "level": 3,
    "id": "TC-023",
    "date": null,
    "status": "",
    "title": "TC-023: Cross-platform terminal substrate",
+   "end": 8122
+  },
+  {
+   "line": 8123,
+   "level": 4,
+   "id": null,
+   "date": null,
+   "status": "",
+   "title": "Problem",
    "end": 8130
   },
   {
@@ -858,1997 +858,1979 @@
    "id": null,
    "date": null,
    "status": "",
-   "title": "Problem",
-   "end": 8138
-  },
-  {
-   "line": 8139,
-   "level": 4,
-   "id": null,
-   "date": null,
-   "status": "",
    "title": "Goal",
-   "end": 8144
+   "end": 8136
   },
   {
-   "line": 8145,
+   "line": 8137,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Cleanup plan",
-   "end": 8155
+   "end": 8147
   },
   {
-   "line": 8156,
+   "line": 8148,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Verification",
-   "end": 8212
+   "end": 8204
   },
   {
-   "line": 8213,
+   "line": 8205,
    "level": 3,
    "id": "TC-033",
    "date": null,
    "status": "",
    "title": "TC-033: Reliability hardening (recurring unreliable features)",
-   "end": 8318
+   "end": 8310
   },
   {
-   "line": 8319,
+   "line": 8311,
    "level": 3,
    "id": "TC-034",
    "date": null,
    "status": "",
    "title": "TC-034: Group terminals into projects by path",
-   "end": 8324
+   "end": 8316
   },
   {
-   "line": 8325,
+   "line": 8317,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Problem",
-   "end": 8335
+   "end": 8327
   },
   {
-   "line": 8336,
+   "line": 8328,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Fix (path-authoritative grouping)",
-   "end": 8356
+   "end": 8348
   },
   {
-   "line": 8357,
+   "line": 8349,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Verification",
-   "end": 8369
+   "end": 8361
   },
   {
-   "line": 8370,
+   "line": 8362,
    "level": 4,
    "id": "TC-033",
    "date": null,
    "status": "",
    "title": "TC-033 remaining lanes (not yet done — cover later)",
-   "end": 8443
+   "end": 8435
   },
   {
-   "line": 8444,
+   "line": 8436,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Empty list + dead description — fix outcomes",
-   "end": 8465
+   "end": 8457
   },
   {
-   "line": 8466,
+   "line": 8458,
    "level": 3,
    "id": "TC-035",
    "date": "2026-07-17",
    "status": "",
    "title": "2026-07-17 operational hardening follow-up (TC-035, TC-048)",
-   "end": 8485
+   "end": 8477
   },
   {
-   "line": 8486,
+   "line": 8478,
    "level": 3,
    "id": "TC-035",
    "date": null,
    "status": "",
    "title": "TC-035: Per-terminal standalone status (key status by pane, not cwd)",
-   "end": 8499
+   "end": 8491
   },
   {
-   "line": 8500,
+   "line": 8492,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Problem",
-   "end": 8509
+   "end": 8501
   },
   {
-   "line": 8510,
+   "line": 8502,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Approach (inject a stable per-pane id into the PTY, key status by it)",
-   "end": 8531
+   "end": 8523
   },
   {
-   "line": 8532,
+   "line": 8524,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Status — contract shipped (4ca1816), Rust activation pending",
-   "end": 8618
+   "end": 8610
   },
   {
-   "line": 8619,
+   "line": 8611,
    "level": 3,
    "id": "TC-036",
    "date": null,
    "status": "",
    "title": "TC-036: Bringing interrupted Codex and Claude terminals back after restart",
-   "end": 8624
+   "end": 8616
   },
   {
-   "line": 8625,
+   "line": 8617,
    "level": 4,
    "id": "TC-041",
    "date": "2026-07-13",
    "status": "",
    "title": "Reconciliation with TC-041 + TC-054 (2026-07-13)",
-   "end": 8666
+   "end": 8658
   },
   {
-   "line": 8667,
+   "line": 8659,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Problem",
-   "end": 8680
+   "end": 8672
   },
   {
-   "line": 8681,
+   "line": 8673,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Target behavior",
-   "end": 8695
+   "end": 8687
   },
   {
-   "line": 8696,
+   "line": 8688,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Implementation slices",
-   "end": 8736
+   "end": 8728
   },
   {
-   "line": 8737,
+   "line": 8729,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Acceptance",
-   "end": 8751
+   "end": 8743
   },
   {
-   "line": 8752,
+   "line": 8744,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Verification",
-   "end": 8770
+   "end": 8762
   },
   {
-   "line": 8771,
+   "line": 8763,
    "level": 3,
    "id": "TC-041",
    "date": null,
    "status": "",
    "title": "TC-041: Restart-survivable agent restore",
-   "end": 8776
+   "end": 8768
   },
   {
-   "line": 8777,
+   "line": 8769,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Problem",
-   "end": 8797
+   "end": 8789
   },
   {
-   "line": 8798,
+   "line": 8790,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Target behavior",
-   "end": 8814
+   "end": 8806
   },
   {
-   "line": 8815,
+   "line": 8807,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Durable manifest",
-   "end": 8833
+   "end": 8825
   },
   {
-   "line": 8834,
+   "line": 8826,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Implementation slices",
-   "end": 8861
+   "end": 8853
   },
   {
-   "line": 8862,
+   "line": 8854,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Acceptance",
-   "end": 8876
+   "end": 8868
   },
   {
-   "line": 8877,
+   "line": 8869,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "Verification",
-   "end": 8952
+   "end": 8944
   },
   {
-   "line": 8953,
+   "line": 8945,
    "level": 3,
    "id": "TC-057",
    "date": null,
    "status": "",
    "title": "TC-057: Replayable agent run journals + per-call cost accounting",
-   "end": 8979
+   "end": 8971
   },
   {
-   "line": 8980,
+   "line": 8972,
    "level": 3,
    "id": "TC-058",
    "date": null,
    "status": "",
    "title": "TC-058: Stuck-agent steering + halt-with-root-cause (agent-fleet)",
-   "end": 9003
+   "end": 8995
   },
   {
-   "line": 9004,
+   "line": 8996,
    "level": 3,
    "id": "TC-059",
    "date": null,
    "status": "",
    "title": "TC-059: Group and simplify the project rail",
-   "end": 9038
+   "end": 9030
   },
   {
-   "line": 9039,
+   "line": 9031,
    "level": 3,
    "id": "TC-063",
    "date": null,
    "status": "",
    "title": "TC-063: Cockpit label quality — a written definition plus a live audit",
-   "end": 9089
+   "end": 9081
   },
   {
-   "line": 9090,
+   "line": 9082,
    "level": 3,
    "id": "TC-064",
    "date": null,
    "status": "",
    "title": "TC-064: Restart-safe installed desktop releases",
-   "end": 9119
+   "end": 9111
   },
   {
-   "line": 9120,
+   "line": 9112,
    "level": 3,
    "id": "TC-069",
    "date": null,
    "status": "",
    "title": "~~TC-069~~: ✅ Stop invalid agent resume loops",
-   "end": 9143
+   "end": 9135
   },
   {
-   "line": 9144,
+   "line": 9136,
    "level": 3,
    "id": "TC-076",
    "date": null,
    "status": "",
    "title": "TC-076: Prevent duplicate provider writers after daemon loss",
-   "end": 9168
+   "end": 9160
   },
   {
-   "line": 9169,
+   "line": 9161,
    "level": 3,
    "id": "TC-070",
    "date": null,
    "status": "",
    "title": "TC-070: Bound Canvas2D glyph memory",
-   "end": 9196
+   "end": 9188
   },
   {
-   "line": 9197,
+   "line": 9189,
    "level": 2,
    "id": "TC-071",
    "date": null,
    "status": "",
    "title": "TC-071 — Desktop launch pressure guard",
-   "end": 9210
+   "end": 9202
   },
   {
-   "line": 9211,
+   "line": 9203,
    "level": 2,
    "id": "TC-072",
    "date": null,
    "status": "",
    "title": "TC-072 — Pressure watchdog prompt",
-   "end": 9227
+   "end": 9219
   },
   {
-   "line": 9228,
+   "line": 9220,
    "level": 2,
    "id": "TC-074",
    "date": null,
    "status": "",
    "title": "TC-074 — Make promoted releases actually replace stale windows",
-   "end": 9247
+   "end": 9239
   },
   {
-   "line": 9248,
+   "line": 9240,
    "level": 2,
    "id": "TC-073",
    "date": null,
    "status": "",
    "title": "TC-073 — Keep background status refresh cheap",
-   "end": 9268
+   "end": 9260
   },
   {
-   "line": 9269,
+   "line": 9261,
    "level": 2,
    "id": "TC-075",
    "date": null,
    "status": "",
    "title": "TC-075 — Open-source Linux preview release readiness lane",
-   "end": 9346
+   "end": 9338
   },
   {
-   "line": 9347,
+   "line": 9339,
    "level": 2,
    "id": null,
    "date": "2026-08-09",
    "status": "",
    "title": "2026-08-09 — Direct terminal connection from agent cards",
-   "end": 9360
+   "end": 9352
   },
   {
-   "line": 9361,
+   "line": 9353,
    "level": 2,
    "id": null,
    "date": "2026-08-09",
    "status": "",
    "title": "2026-08-09 — Restored card activity no longer exposes internal work",
-   "end": 9374
+   "end": 9366
   },
   {
-   "line": 9375,
+   "line": 9367,
    "level": 2,
    "id": null,
    "date": "2026-08-09",
    "status": "",
    "title": "2026-08-09 — Stretched prompt echoes no longer become Task titles",
-   "end": 9388
+   "end": 9380
   },
   {
-   "line": 9389,
+   "line": 9381,
    "level": 2,
    "id": null,
    "date": "2026-08-09",
    "status": "",
    "title": "2026-08-09 — Prompt echoes are rejected before durable task capture",
-   "end": 9402
+   "end": 9394
   },
   {
-   "line": 9403,
+   "line": 9395,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — Task row always shows the durable concept, never only the step",
-   "end": 9416
+   "end": 9408
   },
   {
-   "line": 9417,
+   "line": 9409,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — Cross-system check summaries no longer become Task titles",
-   "end": 9428
+   "end": 9420
   },
   {
-   "line": 9429,
+   "line": 9421,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — New terminals require a durable goal before progress appears",
-   "end": 9444
+   "end": 9436
   },
   {
-   "line": 9445,
+   "line": 9437,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — Procedure labels are rejected on every visible cockpit surface",
-   "end": 9461
+   "end": 9453
   },
   {
-   "line": 9462,
+   "line": 9454,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — Exact reported card failure is closed on the installed surface",
-   "end": 9476
+   "end": 9468
   },
   {
-   "line": 9477,
+   "line": 9469,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "2026-08-10 — Every terminal header keeps the broad work context visible",
-   "end": 9492
+   "end": 9484
   },
   {
-   "line": 9493,
+   "line": 9485,
    "level": 2,
    "id": "TC-077",
    "date": null,
    "status": "",
    "title": "TC-077 — Make doctor green on historical records and current Codex sessions",
-   "end": 9512
+   "end": 9504
   },
   {
-   "line": 9513,
+   "line": 9505,
    "level": 2,
    "id": null,
    "date": "2026-08-10",
    "status": "",
    "title": "Task context correction (2026-08-10)",
-   "end": 9530
+   "end": 9522
   },
   {
-   "line": 9531,
+   "line": 9523,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Copy an exact agent conversation reconnect command",
-   "end": 9543
+   "end": 9535
   },
   {
-   "line": 9544,
+   "line": 9536,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Make chat reconnect discoverable",
-   "end": 9555
+   "end": 9547
   },
   {
-   "line": 9556,
+   "line": 9548,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Keep goal-management commands out of Task",
-   "end": 9572
+   "end": 9564
   },
   {
-   "line": 9573,
+   "line": 9565,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Remove the last missing-goal leak from dock sidebars",
-   "end": 9589
+   "end": 9581
   },
   {
-   "line": 9590,
+   "line": 9582,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Make agent chat reconnect visible in the terminal menu",
-   "end": 9605
+   "end": 9597
   },
   {
-   "line": 9606,
+   "line": 9598,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Transfer terminal panel colors to the session list",
-   "end": 9619
+   "end": 9611
   },
   {
-   "line": 9620,
+   "line": 9612,
    "level": 2,
    "id": null,
    "date": "2026-08-11",
    "status": "",
    "title": "2026-08-11 — Make map session rows easier to scan",
-   "end": 9638
+   "end": 9630
   },
   {
-   "line": 9639,
+   "line": 9631,
    "level": 2,
    "id": null,
    "date": "2026-08-12",
    "status": "",
    "title": "2026-08-12 — Separate sidebar session surfaces",
-   "end": 9650
+   "end": 9642
   },
   {
-   "line": 9651,
+   "line": 9643,
    "level": 2,
    "id": null,
    "date": "2026-08-13",
    "status": "",
    "title": "2026-08-13 — Make dock restart restore wait for the terminal keeper",
-   "end": 9666
+   "end": 9658
   },
   {
-   "line": 9667,
+   "line": 9659,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Stop memory alerts from restarting the cockpit",
-   "end": 9685
+   "end": 9677
   },
   {
-   "line": 9686,
+   "line": 9678,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Prevent the desktop crash loop",
-   "end": 9704
+   "end": 9696
   },
   {
-   "line": 9705,
+   "line": 9697,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Remove false renderer and verifier pressure alerts",
-   "end": 9717
+   "end": 9709
   },
   {
-   "line": 9718,
+   "line": 9710,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Restore recovered agents automatically",
-   "end": 9733
+   "end": 9725
   },
   {
-   "line": 9734,
+   "line": 9726,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Stop moderate-I/O desktop false recovery",
-   "end": 9748
+   "end": 9740
   },
   {
-   "line": 9749,
+   "line": 9741,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Restore executable agent status hooks",
-   "end": 9762
+   "end": 9754
   },
   {
-   "line": 9763,
+   "line": 9755,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Make workspace restart state authoritative",
-   "end": 9781
+   "end": 9773
   },
   {
-   "line": 9782,
+   "line": 9774,
    "level": 2,
    "id": null,
    "date": "2026-08-17",
    "status": "",
    "title": "2026-08-17 — Make directive validation stop fail closed",
-   "end": 9801
+   "end": 9793
   },
   {
-   "line": 9802,
+   "line": 9794,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Recover the opening request after run rollover",
-   "end": 9816
+   "end": 9808
   },
   {
-   "line": 9817,
+   "line": 9809,
    "level": 2,
    "id": null,
    "date": "2026-08-14",
    "status": "",
    "title": "2026-08-14 — Isolate verifier desktops from production recovery",
-   "end": 9837
+   "end": 9829
   },
   {
-   "line": 9838,
+   "line": 9830,
    "level": 2,
    "id": null,
    "date": "2026-08-15",
    "status": "",
    "title": "2026-08-15 — Make restored Workstream Quest terminals count visibly",
-   "end": 9890
+   "end": 9882
   },
   {
-   "line": 9891,
+   "line": 9883,
    "level": 2,
    "id": null,
    "date": "2026-08-28",
    "status": "",
    "title": "2026-08-28 — Combine Watchpost planning with reliable runtime supervision",
-   "end": 9897
+   "end": 9889
   },
   {
-   "line": 9898,
+   "line": 9890,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-01 — Connect TermFleet to the canonical agent-ops queue (IN PROGRESS)",
-   "end": 9917
+   "end": 9909
   },
   {
-   "line": 9918,
+   "line": 9910,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-02 — Separate task truth from live execution truth (IN PROGRESS)",
-   "end": 9935
+   "end": 9927
   },
   {
-   "line": 9936,
+   "line": 9928,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-03 — Add durable run registration and heartbeats (IN PROGRESS)",
-   "end": 9952
+   "end": 9944
   },
   {
-   "line": 9953,
+   "line": 9945,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-04 — Finish the Watchpost-style board and lifecycle view (IN PROGRESS)",
-   "end": 9972
+   "end": 9964
   },
   {
-   "line": 9973,
+   "line": 9965,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-05 — Link launch, external agents, projects, and terminal panes (IN PROGRESS)",
-   "end": 9985
+   "end": 9977
   },
   {
-   "line": 9986,
+   "line": 9978,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-WP-06 — Prove the combined system on the real acceptance surface (IN PROGRESS)",
-   "end": 10046
+   "end": 10038
   },
   {
-   "line": 10047,
+   "line": 10039,
    "level": 2,
    "id": null,
    "date": "2026-08-31",
    "status": "",
    "title": "2026-08-31 — Fresh acceptance read-back for the Watchpost board",
-   "end": 10068
+   "end": 10060
   },
   {
-   "line": 10069,
+   "line": 10061,
    "level": 2,
    "id": null,
    "date": "2026-08-20",
    "status": "",
    "title": "2026-08-20 — Keep manually killed agent conversations stopped",
-   "end": 10080
+   "end": 10072
   },
   {
-   "line": 10081,
+   "line": 10073,
    "level": 2,
    "id": null,
    "date": "2026-09-08",
    "status": "",
    "title": "2026-09-08 — Keep phone and desktop terminal control faithful to the live daemon",
-   "end": 10128
+   "end": 10120
   },
   {
-   "line": 10129,
+   "line": 10121,
    "level": 2,
    "id": null,
    "date": "2026-09-16",
    "status": "",
    "title": "2026-09-16 — Read OpenCode conversations in the phone cockpit",
-   "end": 10153
+   "end": 10145
   },
   {
-   "line": 10154,
+   "line": 10146,
    "level": 2,
    "id": null,
    "date": "2026-08-15",
    "status": "",
    "title": "2026-08-15 — Make explicit terminal close ownership survive installed restart",
-   "end": 10170
+   "end": 10162
   },
   {
-   "line": 10171,
+   "line": 10163,
    "level": 2,
    "id": null,
    "date": "2026-09-08",
    "status": "",
    "title": "2026-09-08 — Map terminal control lane",
-   "end": 10172
+   "end": 10164
   },
   {
-   "line": 10173,
+   "line": 10165,
    "level": 3,
    "id": null,
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-MAP-01 — Keep sidebar order stable and move map slots on explicit drag (IN PROGRESS)",
-   "end": 10187
+   "end": 10179
   },
   {
-   "line": 10188,
+   "line": 10180,
    "level": 3,
    "id": null,
    "date": null,
    "status": "TODO",
    "title": "TF-MAP-02 — Dictate into the selected map terminal (TODO)",
-   "end": 10198
+   "end": 10190
   },
   {
-   "line": 10199,
+   "line": 10191,
    "level": 3,
    "id": null,
    "date": null,
    "status": "TODO",
    "title": "TF-MAP-03 — Jump directly to chosen terminals (TODO)",
-   "end": 10208
+   "end": 10200
   },
   {
-   "line": 10209,
-   "level": 3,
-   "id": null,
-   "date": null,
-   "status": "TODO",
-   "title": "TF-MAP-04 — Review terminals waiting for the operator (TODO)",
-   "end": 10220
-  },
-  {
-   "line": 10221,
+   "line": 10201,
    "level": 2,
    "id": null,
    "date": "2026-09-16",
    "status": "",
    "title": "2026-09-16 — OpenCode panes: make scrolling work and stop lying about task sources",
-   "end": 10339
+   "end": 10319
   },
   {
-   "line": 10340,
+   "line": 10320,
    "level": 2,
    "id": "TF-062",
    "date": "2026-09-28",
    "status": "",
    "title": "2026-09-28 — Making Codex output readable while scrolling (TF-062)",
-   "end": 10366
+   "end": 10346
   },
   {
-   "line": 10367,
+   "line": 10347,
    "level": 2,
    "id": null,
    "date": "2026-10-01",
    "status": "",
    "title": "2026-10-01 — Helper terminals: reach, grouping, and placement",
-   "end": 10368
+   "end": 10348
   },
   {
-   "line": 10369,
+   "line": 10349,
    "level": 3,
    "id": "TF-063",
    "date": null,
    "status": "DONE",
    "title": "TF-063 — Let agent sessions reach every project folder (DONE)",
-   "end": 10378
+   "end": 10358
   },
   {
-   "line": 10379,
+   "line": 10359,
    "level": 3,
    "id": "TF-064",
    "date": null,
    "status": "DONE",
    "title": "TF-064 — Doctor warns when sessions are fenced off from sibling projects (DONE)",
-   "end": 10383
+   "end": 10363
   },
   {
-   "line": 10384,
+   "line": 10364,
    "level": 3,
    "id": "TF-065",
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-065 — Helpers group under their own folder's project (IN PROGRESS)",
-   "end": 10395
+   "end": 10375
   },
   {
-   "line": 10396,
+   "line": 10376,
    "level": 3,
    "id": "TF-066",
    "date": null,
    "status": "IN PROGRESS",
    "title": "TF-066 — Helper cards land directly under the card that started them (IN PROGRESS)",
-   "end": 10405
+   "end": 10385
   },
   {
-   "line": 10406,
+   "line": 10386,
    "level": 3,
    "id": "TF-067",
    "date": null,
    "status": "TODO",
    "title": "TF-067 — Tidy existing helpers under their starters (TODO, needs operator yes)",
-   "end": 10410
+   "end": 10390
   },
   {
-   "line": 10411,
+   "line": 10391,
    "level": 3,
    "id": "TF-068",
    "date": null,
    "status": "TODO",
    "title": "TF-068 — Dropoff replaces the original card instead of adding a new one (TODO, decision pending)",
-   "end": 10418
+   "end": 10398
   },
   {
-   "line": 10419,
+   "line": 10399,
    "level": 3,
    "id": "TF-069",
    "date": null,
    "status": "TODO",
    "title": "TF-069 — Helpers started from outside a card have no starter (TODO)",
-   "end": 10424
+   "end": 10404
   },
   {
-   "line": 10425,
+   "line": 10405,
    "level": 2,
    "id": "TF-069",
    "date": "2026-10-01",
    "status": "REVIEW",
    "title": "2026-10-01 — Sidebar stability and the dropoff flow (issue register TF-069) — IN REVIEW",
-   "end": 10541
+   "end": 10521
   },
   {
-   "line": 10542,
+   "line": 10522,
    "level": 2,
    "id": null,
    "date": "2026-10-02",
    "status": "PROPOSED / TODO",
    "title": "2026-10-02 — Review findings and hardening backlog (PROPOSED / TODO)",
-   "end": 10563
+   "end": 10543
   },
   {
-   "line": 10564,
+   "line": 10544,
    "level": 3,
    "id": "TC-078",
    "date": null,
    "status": "",
    "title": "TC-078: Retention for releases, pane screenshots and saved sessions (P0, S–M)",
-   "end": 10568
+   "end": 10548
   },
   {
-   "line": 10569,
+   "line": 10549,
    "level": 3,
    "id": "TC-079",
    "date": null,
    "status": "",
    "title": "TC-079: Get CI green and push (P0, M)",
-   "end": 10572
+   "end": 10552
   },
   {
-   "line": 10573,
+   "line": 10553,
    "level": 3,
    "id": "TC-080",
    "date": null,
    "status": "",
    "title": "TC-080: Confine filesystem commands, tighten CSP and opener (P0, S–M)",
-   "end": 10576
+   "end": 10556
   },
   {
-   "line": 10577,
+   "line": 10557,
    "level": 3,
    "id": "TC-081",
    "date": null,
    "status": "",
    "title": "TC-081: Mutex poisoning and panic hooks (P1, M)",
-   "end": 10580
+   "end": 10560
   },
   {
-   "line": 10581,
+   "line": 10561,
    "level": 3,
    "id": "TC-082",
    "date": null,
    "status": "",
    "title": "TC-082: Measured responsiveness plan (P1, L)",
-   "end": 10584
+   "end": 10564
   },
   {
-   "line": 10585,
+   "line": 10565,
    "level": 3,
    "id": "TC-083",
    "date": null,
    "status": "",
    "title": "TC-083: Daemon/UI build skew (P1, M)",
-   "end": 10588
+   "end": 10568
   },
   {
-   "line": 10589,
+   "line": 10569,
    "level": 3,
    "id": "TC-084",
    "date": null,
    "status": "",
    "title": "TC-084: Plan and issue governance (P1, S–M)",
-   "end": 10592
+   "end": 10572
   },
   {
-   "line": 10593,
+   "line": 10573,
    "level": 3,
    "id": "TC-085",
    "date": null,
    "status": "",
    "title": "TC-085: Test tiers and safe Playwright reuse (P2, M)",
-   "end": 10596
+   "end": 10576
   },
   {
-   "line": 10597,
+   "line": 10577,
    "level": 3,
    "id": "TC-086",
    "date": null,
    "status": "",
    "title": "TC-086: TermControl bridge hardening (P1, M)",
-   "end": 10600
+   "end": 10580
   },
   {
-   "line": 10601,
+   "line": 10581,
    "level": 3,
    "id": "TC-087",
    "date": null,
    "status": "",
    "title": "TC-087: Durable workspace save (P2, S)",
-   "end": 10604
+   "end": 10584
   },
   {
-   "line": 10605,
+   "line": 10585,
    "level": 3,
    "id": "TC-088",
    "date": null,
    "status": "",
    "title": "TC-088: `sh -lc` probes and cwd-relative path (P2, S)",
-   "end": 10608
+   "end": 10588
   },
   {
-   "line": 10609,
+   "line": 10589,
    "level": 3,
    "id": "TC-089",
    "date": null,
    "status": "",
    "title": "TC-089: Split the very large files (P2, L)",
-   "end": 10612
+   "end": 10592
   },
   {
-   "line": 10613,
+   "line": 10593,
    "level": 3,
    "id": "TC-090",
    "date": null,
    "status": "",
    "title": "TC-090: Typed IPC errors, no silent catches (P2, S–M)",
-   "end": 10616
+   "end": 10596
   },
   {
-   "line": 10617,
+   "line": 10597,
    "level": 3,
    "id": "TC-091",
    "date": null,
    "status": "",
    "title": "TC-091: Low-priority cleanup (P2, S)",
-   "end": 10620
+   "end": 10600
   },
   {
-   "line": 10621,
+   "line": 10601,
    "level": 3,
    "id": "TC-092",
    "date": null,
    "status": "",
    "title": "TC-092: Retire the old `terminal-workspace-tauri` fork (P2, S–M)",
-   "end": 10624
+   "end": 10604
   },
   {
-   "line": 10625,
+   "line": 10605,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Suggested order",
-   "end": 10627
+   "end": 10607
   },
   {
-   "line": 10628,
+   "line": 10608,
    "level": 2,
    "id": null,
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 — Deep dive: size control, long-uptime soak, public release, Brainiac",
-   "end": 10633
+   "end": 10613
   },
   {
-   "line": 10634,
+   "line": 10614,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Top 10 highest-leverage",
-   "end": 10699
+   "end": 10679
   },
   {
-   "line": 10700,
+   "line": 10680,
    "level": 3,
    "id": "TC-078",
    "date": null,
    "status": "",
    "title": "Size-control design (summary; TC-078 children)",
-   "end": 10706
+   "end": 10686
   },
   {
-   "line": 10707,
+   "line": 10687,
    "level": 3,
    "id": "TC-093",
    "date": null,
    "status": "",
    "title": "TC-093..TC-108: Evidence / Do / Done when (size control)",
-   "end": 10724
+   "end": 10704
   },
   {
-   "line": 10725,
+   "line": 10705,
    "level": 3,
    "id": "TC-109",
    "date": null,
    "status": "",
    "title": "TC-109..TC-120: long-uptime soak (evidence in report §3)",
-   "end": 10734
+   "end": 10714
   },
   {
-   "line": 10735,
+   "line": 10715,
    "level": 3,
    "id": "TC-121",
    "date": null,
    "status": "",
    "title": "TC-121..TC-152: security, agents, release, UX, tests (evidence in report §4-§9)",
-   "end": 10737
+   "end": 10717
   },
   {
-   "line": 10738,
+   "line": 10718,
    "level": 3,
    "id": "TC-151",
    "date": null,
    "status": "",
    "title": "TC-151: Epic — Integrations: Brainiac (P1, L)",
-   "end": 10750
+   "end": 10730
   },
   {
-   "line": 10751,
+   "line": 10731,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Suggested order (this section)",
-   "end": 10753
+   "end": 10733
   },
   {
-   "line": 10754,
+   "line": 10734,
    "level": 2,
    "id": "TC-153",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 (evening) — Plugin system epic (TC-153 … TC-169)",
-   "end": 10779
+   "end": 10759
   },
   {
-   "line": 10780,
+   "line": 10760,
    "level": 2,
    "id": "TC-170",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 (night) — Status reliability + Goal/Now redesign (TC-170 … TC-188) — HIGH PRIORITY",
-   "end": 10807
+   "end": 10787
   },
   {
-   "line": 10808,
+   "line": 10788,
    "level": 2,
    "id": null,
    "date": "2026-10-02",
    "status": "",
    "title": "Evidence locations (2026-10-02)",
-   "end": 10810
+   "end": 10790
   },
   {
-   "line": 10811,
+   "line": 10791,
    "level": 2,
    "id": "TC-189",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 (late) — Coverage audit of the four review reports (TC-189 … TC-198)",
-   "end": 10829
+   "end": 10809
   },
   {
-   "line": 10830,
+   "line": 10810,
    "level": 2,
    "id": "TC-199",
    "date": "2026-10-02",
    "status": "",
    "title": "2026-10-02 (night) — cockpit-heartbeat-stale recycles (TC-199, TC-200)",
-   "end": 10838
+   "end": 10818
   },
   {
-   "line": 10839,
+   "line": 10819,
    "level": 2,
    "id": "TC-201",
    "date": "2026-10-04",
    "status": "",
    "title": "2026-10-04 — TC-201: Git reconciliation and one clean final checkout",
-   "end": 10859
+   "end": 10839
   },
   {
-   "line": 10860,
+   "line": 10840,
    "level": 2,
    "id": "TC-202",
    "date": "2026-10-04",
    "status": "",
    "title": "2026-10-04 — TC-202: desktop navigation and status-authority candidate",
-   "end": 10870
+   "end": 10850
   },
   {
-   "line": 10871,
+   "line": 10851,
    "level": 3,
    "id": "TC-202",
    "date": "2026-10-04",
    "status": "",
    "title": "TC-202 integration follow-up — 2026-10-04",
-   "end": 10874
+   "end": 10854
   },
   {
-   "line": 10875,
+   "line": 10855,
    "level": 3,
    "id": "TC-170",
    "date": "2026-10-04",
    "status": "",
    "title": "TC-170–179 / TC-202 source checkpoint — 2026-10-04",
-   "end": 10883
+   "end": 10863
   },
   {
-   "line": 10884,
+   "line": 10864,
    "level": 3,
    "id": "TC-170",
    "date": "2026-10-05",
    "status": "VERIFYING",
    "title": "2026-10-05 — TC-170–179 lifecycle source continuation (VERIFYING)",
-   "end": 10887
+   "end": 10867
   },
   {
-   "line": 10888,
+   "line": 10868,
    "level": 3,
    "id": null,
    "date": "2026-10-05",
    "status": "VERIFYING",
    "title": "2026-10-05 — Native runtime and latest TermControl reconciliation (VERIFYING)",
-   "end": 10892
+   "end": 10872
   },
   {
-   "line": 10893,
+   "line": 10873,
    "level": 2,
    "id": null,
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — Registry reference check before bot helper tasks",
-   "end": 10899
+   "end": 10879
   },
   {
-   "line": 10900,
+   "line": 10880,
    "level": 3,
    "id": "TC-196",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — Automatic dropoff context-quality audit (TC-196 / TF-076, NOT QUALITY-PROVEN)",
-   "end": 10905
+   "end": 10885
   },
   {
-   "line": 10906,
+   "line": 10886,
    "level": 2,
    "id": "TC-203",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — TermControl inside TermFleet + calm redesign (TC-203, TC-204)",
-   "end": 10910
+   "end": 10890
   },
   {
-   "line": 10911,
+   "line": 10891,
    "level": 2,
    "id": "TC-205",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — Reading each terminal at a glance (TC-205)",
-   "end": 10926
+   "end": 10906
   },
   {
-   "line": 10927,
+   "line": 10907,
    "level": 3,
    "id": "TC-203",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 (night) — TC-203 built, TC-086/122/123 partly done",
-   "end": 10934
+   "end": 10914
   },
   {
-   "line": 10935,
+   "line": 10915,
    "level": 3,
    "id": "TC-206",
    "date": "2026-10-05",
    "status": "VERIFYING",
    "title": "2026-10-05 (night) — TC-206: Voice dictation, Hebrew + English (VERIFYING)",
-   "end": 10939
+   "end": 10919
   },
   {
-   "line": 10940,
+   "line": 10920,
    "level": 3,
    "id": null,
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — TermControl missing session, transcription and project creation",
-   "end": 10970
+   "end": 10950
   },
   {
-   "line": 10971,
+   "line": 10951,
    "level": 3,
    "id": null,
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 —05c refined swipe deployed; review milestone isolated",
-   "end": 10977
+   "end": 10957
   },
   {
-   "line": 10978,
+   "line": 10958,
    "level": 3,
    "id": "TC-207",
    "date": "2026-10-05",
    "status": "",
    "title": "2026-10-05 — TC-207 isolated Needs you / Results review checkpoint",
-   "end": 10986
+   "end": 10966
   },
   {
-   "line": 10987,
+   "line": 10967,
    "level": 3,
    "id": null,
    "date": "2026-10-25",
    "status": "",
    "title": "2026-10-25 — Agent activity history",
-   "end": 10991
+   "end": 10971
   },
   {
-   "line": 10992,
+   "line": 10972,
    "level": 3,
    "id": null,
    "date": "2026-10-25",
    "status": "",
    "title": "Langfuse token monitoring — 2026-10-25",
-   "end": 10997
+   "end": 10977
   },
   {
-   "line": 10998,
+   "line": 10978,
    "level": 3,
    "id": null,
    "date": "2026-10-25",
    "status": "",
    "title": "Controlbot provider picker and working avatar — 2026-10-25",
-   "end": 11003
+   "end": 10983
   },
   {
-   "line": 11004,
+   "line": 10984,
    "level": 3,
    "id": "TF-110",
    "date": "2026-10-26",
    "status": "",
    "title": "Terminal map count investigation — 2026-10-26 (TF-110, reproducing)",
-   "end": 11006
+   "end": 10986
   },
   {
-   "line": 11007,
+   "line": 10987,
    "level": 2,
    "id": "TF-113",
    "date": "2026-10-26",
    "status": "IN_PROGRESS",
    "title": "2026-10-26 — Automatic terminal recovery (TF-113, IN_PROGRESS)",
-   "end": 11019
+   "end": 10999
   },
   {
-   "line": 11020,
+   "line": 11000,
    "level": 2,
    "id": null,
    "date": "2026-10-26",
    "status": "IN_PROGRESS",
    "title": "2026-10-26 — Complaint #18: stale canvas inventory (IN_PROGRESS; activation requires authorization)",
-   "end": 11026
+   "end": 11006
   },
   {
-   "line": 11027,
+   "line": 11007,
    "level": 2,
    "id": "TF-114",
    "date": "2026-10-26",
    "status": "IN_PROGRESS",
    "title": "2026-10-26 — Bot open-request panel (TF-114, IN_PROGRESS)",
-   "end": 11032
+   "end": 11012
   },
   {
-   "line": 11033,
+   "line": 11013,
    "level": 3,
    "id": "TF-116",
    "date": "2026-10-26",
    "status": "",
    "title": "TF-116 — keeping assigned helpers moving (in_progress, activated 2026-10-26)",
-   "end": 11038
+   "end": 11018
   },
   {
-   "line": 11039,
+   "line": 11019,
    "level": 3,
    "id": "TF-117",
    "date": "2026-10-26",
    "status": "",
    "title": "TF-117 — keeping project agents in sync (in_progress, 2026-10-26)",
-   "end": 11050
+   "end": 11030
   },
   {
-   "line": 11051,
+   "line": 11031,
    "level": 3,
    "id": "TF-118",
    "date": "2026-10-26",
    "status": "",
    "title": "TF-118 — Making reported fixes easy to test (2026-10-26, in_progress)",
-   "end": 11058
+   "end": 11038
   },
   {
-   "line": 11059,
+   "line": 11039,
    "level": 3,
    "id": "TF-119",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-119 / TF-120 — Removing the unwanted testing panel and checking chat links — VERIFYING",
-   "end": 11065
+   "end": 11045
   },
   {
-   "line": 11066,
+   "line": 11046,
    "level": 3,
    "id": "TF-121",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-121 — Removing Requests from bot chat — VERIFYING",
-   "end": 11072
+   "end": 11052
   },
   {
-   "line": 11073,
+   "line": 11053,
    "level": 3,
    "id": "TF-126",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-126 — Answers from actual action evidence — VERIFYING",
-   "end": 11084
+   "end": 11064
   },
   {
-   "line": 11085,
-   "level": 3,
-   "id": "TF-128",
-   "date": null,
-   "status": "VERIFYING",
-   "title": "TF-128 — Concrete checks in the existing work panel — VERIFYING",
-   "end": 11088
-  },
-  {
-   "line": 11089,
+   "line": 11065,
    "level": 3,
    "id": "TF-129",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-129 — Correct caller and worker visibility — VERIFYING",
-   "end": 11092
+   "end": 11068
   },
   {
-   "line": 11093,
+   "line": 11069,
    "level": 3,
    "id": "TF-130",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-130 — Readable main and quick answers — VERIFYING",
-   "end": 11096
+   "end": 11072
   },
   {
-   "line": 11097,
+   "line": 11073,
    "level": 3,
    "id": "TF-124",
    "date": "2026-10-28",
    "status": "",
    "title": "TF-124 — Claude quota protection — IN PROGRESS (2026-10-28)",
-   "end": 11102
+   "end": 11078
   },
   {
-   "line": 11103,
+   "line": 11079,
    "level": 3,
    "id": "TF-127",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "TF-127 — Closed quota questions keep waiting — VERIFYING (2026-10-28)",
-   "end": 11108
+   "end": 11084
   },
   {
-   "line": 11109,
+   "line": 11085,
    "level": 3,
    "id": "TF-123",
    "date": "2026-10-27",
    "status": "VERIFYING",
    "title": "TF-123 — Slash skills menu — VERIFYING (2026-10-27)",
-   "end": 11121
+   "end": 11097
   },
   {
-   "line": 11122,
+   "line": 11098,
    "level": 3,
    "id": "TF-131",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "TF-131 — unreadable answers remain uncertain (VERIFYING, 2026-10-28)",
-   "end": 11129
+   "end": 11105
   },
   {
-   "line": 11130,
+   "line": 11106,
    "level": 3,
    "id": "TF-132",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "TF-132 — stale permission cards cannot authorize terminal input (VERIFYING, 2026-10-28)",
-   "end": 11133
+   "end": 11109
   },
   {
-   "line": 11134,
+   "line": 11110,
    "level": 3,
    "id": "TF-125",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "TF-125 — provider switches retain public context (VERIFYING, 2026-10-28)",
-   "end": 11145
+   "end": 11121
   },
   {
-   "line": 11146,
+   "line": 11122,
    "level": 3,
    "id": "TF-133",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-133 — Late worker delivery acknowledgements — VERIFYING",
-   "end": 11156
+   "end": 11132
   },
   {
-   "line": 11157,
+   "line": 11133,
    "level": 3,
    "id": "TF-134",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-134 — Existing image delivered to the correct bot chat — VERIFYING",
-   "end": 11164
+   "end": 11140
   },
   {
-   "line": 11165,
+   "line": 11141,
    "level": 3,
    "id": "TF-136",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-136 — Confirming the exact request with the owner's own words — VERIFYING",
-   "end": 11172
+   "end": 11148
   },
   {
-   "line": 11173,
+   "line": 11149,
    "level": 3,
    "id": "TF-135",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "TF-135 — Accessing the workspace remotely — VERIFYING (2026-10-28)",
-   "end": 11180
+   "end": 11156
   },
   {
-   "line": 11181,
+   "line": 11157,
    "level": 3,
    "id": "TF-137",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-137 / F18 — Retaining a failed send without typing it twice — VERIFYING",
-   "end": 11190
+   "end": 11166
   },
   {
-   "line": 11191,
+   "line": 11167,
    "level": 4,
    "id": null,
    "date": null,
    "status": "",
    "title": "F18 continuation — excluding different drafts across processes (deployed, bounded)",
-   "end": 11204
+   "end": 11180
   },
   {
-   "line": 11205,
+   "line": 11181,
    "level": 3,
    "id": "TF-138",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-138 / F17 — Reading the correct terminal status — VERIFYING",
-   "end": 11213
+   "end": 11189
   },
   {
-   "line": 11214,
+   "line": 11190,
    "level": 3,
    "id": "TF-139",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-139 / F16 — Keeping held messages recoverable — VERIFYING",
-   "end": 11231
+   "end": 11207
   },
   {
-   "line": 11232,
+   "line": 11208,
    "level": 3,
    "id": "TF-140",
    "date": null,
    "status": "VERIFYING",
    "title": "TF-140 / F15 — Leaving active and waiting agents alone — VERIFYING",
-   "end": 11246
+   "end": 11222
   },
   {
-   "line": 11247,
+   "line": 11223,
    "level": 3,
    "id": "TF-141",
    "date": null,
    "status": "",
    "title": "TF-141 — Finding buried unanswered questions",
-   "end": 11256
+   "end": 11232
   },
   {
-   "line": 11257,
+   "line": 11233,
    "level": 3,
    "id": "TF-142",
    "date": null,
    "status": "",
    "title": "TF-142 — Checking private preview links through their real route",
-   "end": 11266
+   "end": 11242
   },
   {
-   "line": 11267,
+   "line": 11243,
    "level": 3,
    "id": "TF-143",
    "date": null,
    "status": "",
    "title": "TF-143 — Pausing automatic terminal actions during maintenance",
-   "end": 11291
+   "end": 11267
   },
   {
-   "line": 11292,
+   "line": 11268,
    "level": 3,
    "id": "TF-144",
    "date": null,
    "status": "",
    "title": "TF-144 — Large image links falsely time out during ready recording",
-   "end": 11295
+   "end": 11271
   },
   {
-   "line": 11296,
+   "line": 11272,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Codex helper completion admission — source integrated",
-   "end": 11299
+   "end": 11275
   },
   {
-   "line": 11300,
+   "line": 11276,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Token reduction integration and ledger diagnostics — in_progress",
-   "end": 11303
+   "end": 11279
   },
   {
-   "line": 11304,
+   "line": 11280,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "End-to-end delay and token audit — review delivered; repairs in_progress",
-   "end": 11307
+   "end": 11283
   },
   {
-   "line": 11308,
+   "line": 11284,
    "level": 3,
    "id": null,
    "date": null,
    "status": "",
    "title": "Token interval correction and question reconciliation — in_progress",
-   "end": 11319
+   "end": 11295
   },
   {
-   "line": 11320,
+   "line": 11296,
    "level": 3,
    "id": "TF-129",
    "date": "2026-10-28",
    "status": "",
    "title": "TF-129 caller-shell propagation follow-up — in_progress, 2026-10-28",
-   "end": 11325
+   "end": 11301
   },
   {
-   "line": 11326,
+   "line": 11302,
    "level": 3,
    "id": null,
    "date": "2026-10-28",
    "status": "",
    "title": "End-to-end review coverage and next smallest candidates — in_progress, 2026-10-28",
-   "end": 11365
+   "end": 11341
   },
   {
-   "line": 11366,
+   "line": 11342,
    "level": 3,
    "id": "BUG-90",
    "date": null,
    "status": "",
    "title": "BUG-90 / TF-151 delayed-response follow-up — in_progress",
-   "end": 11381
+   "end": 11357
   },
   {
-   "line": 11382,
+   "line": 11358,
    "level": 3,
    "id": "TF-141",
    "date": "2026-10-28",
    "status": "",
    "title": "TF-141 historical-question dismissal — in_progress (2026-10-28)",
-   "end": 11391
+   "end": 11367
   },
   {
-   "line": 11392,
+   "line": 11368,
    "level": 2,
    "id": "TF-152",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "2026-10-28 — TF-152: Selecting and closing/removing bot groups (VERIFYING)",
-   "end": 11400
+   "end": 11376
   },
   {
-   "line": 11401,
+   "line": 11377,
    "level": 2,
    "id": "TF-153",
    "date": "2026-10-28",
    "status": "VERIFYING",
    "title": "2026-10-28 — TF-153: Explaining bot attention (VERIFYING)",
-   "end": 11409
+   "end": 11385
   },
   {
-   "line": 11410,
+   "line": 11386,
    "level": 2,
    "id": "TF-154",
    "date": "2026-10-29",
    "status": "VERIFYING",
    "title": "2026-10-29 — TF-154/155: Closing a chat group view and dismissing technical status (VERIFYING)",
-   "end": 11418
+   "end": 11394
   },
   {
-   "line": 11419,
+   "line": 11395,
    "level": 3,
    "id": "TF-012",
    "date": "2026-10-29",
    "status": "",
    "title": "2026-10-29 — TF-012 desktop release refresh (verifying)",
-   "end": 11422
+   "end": 11398
   },
   {
-   "line": 11423,
+   "line": 11399,
    "level": 3,
    "id": "TF-155",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-155 recurrence and TF-156 progress questions — 2026-10-29 (verifying)",
-   "end": 11438
+   "end": 11414
   },
   {
-   "line": 11439,
+   "line": 11415,
    "level": 3,
    "id": "TF-150",
    "date": "2026-10-29",
    "status": "",
    "title": "2026-10-29 — TF-150 exact progress receipt (agent-ops BUG-96)",
-   "end": 11445
+   "end": 11421
   },
   {
-   "line": 11446,
+   "line": 11422,
    "level": 3,
    "id": "TF-156",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-156 global question notification boundary — 2026-10-29",
-   "end": 11451
+   "end": 11427
   },
   {
-   "line": 11452,
+   "line": 11428,
    "level": 3,
    "id": "TF-157",
    "date": "2026-10-29",
    "status": "",
    "title": "2026-10-29 — TF-157 separate declared Goal and Task (agent-ops BUG-97)",
-   "end": 11458
+   "end": 11434
   },
   {
-   "line": 11459,
+   "line": 11435,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 — verified finished-helper closure candidate — 2026-10-29",
-   "end": 11483
+   "end": 11459
   },
   {
-   "line": 11484,
+   "line": 11460,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 disabled admission client foundation — 2026-10-29",
-   "end": 11490
+   "end": 11466
   },
   {
-   "line": 11491,
+   "line": 11467,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 future creator receipt identity — 2026-10-29",
-   "end": 11497
+   "end": 11473
   },
   {
-   "line": 11498,
+   "line": 11474,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 captured owner reservation foundation — 2026-10-29",
-   "end": 11508
+   "end": 11484
   },
   {
-   "line": 11509,
+   "line": 11485,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 private host root source parser — 2026-10-29",
-   "end": 11515
+   "end": 11491
   },
   {
-   "line": 11516,
+   "line": 11492,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 bounded daemon configuration entry — 2026-10-29",
-   "end": 11522
+   "end": 11498
   },
   {
-   "line": 11523,
+   "line": 11499,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 private owner-source startup hookup — 2026-10-29",
-   "end": 11531
+   "end": 11507
   },
   {
-   "line": 11532,
+   "line": 11508,
    "level": 3,
    "id": "TF-012",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-012 / R-20561 desktop release provenance — 2026-10-29",
-   "end": 11546
+   "end": 11522
   },
   {
-   "line": 11547,
+   "line": 11523,
    "level": 3,
    "id": "TF-118",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-118 — Distinguishing delivery from status discussion (2026-10-29, in_progress)",
-   "end": 11555
+   "end": 11531
   },
   {
-   "line": 11556,
+   "line": 11532,
    "level": 3,
    "id": null,
    "date": "2026-10-29",
    "status": "",
    "title": "Release and reporting acceptance readback (2026-10-29, in_progress)",
-   "end": 11564
+   "end": 11540
   },
   {
-   "line": 11565,
+   "line": 11541,
    "level": 3,
    "id": "TF-147",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-147 shared-response context — canonical source integration (2026-10-29, verifying)",
-   "end": 11569
+   "end": 11545
   },
   {
-   "line": 11570,
+   "line": 11546,
    "level": 3,
    "id": "TF-012",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-012 external promotion observation — 2026-10-29 (verifying)",
-   "end": 11575
+   "end": 11551
   },
   {
-   "line": 11576,
+   "line": 11552,
    "level": 3,
    "id": "TF-159",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-159 independent lifecycle audit and coordination repair — 2026-10-29",
-   "end": 11580
+   "end": 11556
   },
   {
-   "line": 11581,
+   "line": 11557,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 bounded continuation source integration — 2026-10-29 (verifying)",
-   "end": 11585
+   "end": 11561
   },
   {
-   "line": 11586,
+   "line": 11562,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 blocker authority map and quiet diagnostic — 2026-10-29 (verifying)",
-   "end": 11590
+   "end": 11566
   },
   {
-   "line": 11591,
+   "line": 11567,
    "level": 3,
    "id": "TF-158",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-158 explicit-only continuation diagnostic integration — 2026-10-29 (verifying)",
-   "end": 11595
+   "end": 11571
   },
   {
-   "line": 11596,
+   "line": 11572,
    "level": 3,
    "id": "TF-160",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-160 reminder status reconciliation — 2026-10-29 (verifying)",
-   "end": 11605
+   "end": 11581
   },
   {
-   "line": 11606,
+   "line": 11582,
    "level": 3,
    "id": "TF-160",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-160 finishing and compaction reminder follow-up — 2026-10-29 (verifying)",
-   "end": 11610
+   "end": 11586
   },
   {
-   "line": 11611,
+   "line": 11587,
    "level": 3,
    "id": "TF-143",
    "date": "2026-10-29",
    "status": "",
    "title": "TF-143 startup quarantine — source-only checkpoint (2026-10-29)",
-   "end": 11624
+   "end": 11600
   },
   {
-   "line": 11625,
+   "line": 11601,
    "level": 3,
    "id": null,
    "date": "2026-10-30",
    "status": "IN PROGRESS",
    "title": "Request-to-result repair — 2026-10-30 (IN PROGRESS)",
-   "end": 11632
+   "end": 11608
   },
   {
-   "line": 11633,
+   "line": 11609,
    "level": 3,
    "id": null,
    "date": "2026-10-31",
    "status": "",
    "title": "Slice 1 trial integration — 2026-10-31 (IN PROGRESS; private source ready)",
-   "end": 11641
+   "end": 11617
   },
   {
-   "line": 11642,
+   "line": 11618,
    "level": 3,
    "id": null,
    "date": "2026-10-31",
    "status": "",
    "title": "D82 trial button — 2026-10-31 (PRIVATE SOURCE READY; live IN PROGRESS)",
-   "end": 11658
+   "end": 11634
   },
   {
-   "line": 11659,
+   "line": 11635,
    "level": 3,
    "id": null,
    "date": "2026-10-31",
    "status": "",
    "title": "D83 fresh Start — 2026-10-31 (PRIVATE IMPLEMENTATION COMPLETE; live IN PROGRESS)",
-   "end": 11679
+   "end": 11655
+  },
+  {
+   "line": 11656,
+   "level": 3,
+   "id": "TF-165",
+   "date": "2026-11-02",
+   "status": "",
+   "title": "TF-165 — Browser approval routing diagnosis (2026-11-02)",
+   "end": 11671
   }
  ]
 }
