@@ -35,3 +35,8 @@ test('"are working on it" is activity, not a claimed result, and must not be blo
   assert.equal(decideClaims({ text: 'Two helpers are working on the lasting fix.', toolText: '' }).ok, true);
   assert.equal(decideClaims({ text: 'The board is working now.', toolText: '' }).ok, false);
 });
+test('a fix described as covered by a test needs the test output of this turn, not a proof from his real chat', () => {
+  assert.equal(decideClaims({ text: 'I fixed it with a test.', toolText: '# pass 8\n# fail 0' }).ok, true);
+  assert.equal(decideClaims({ text: 'I fixed it with a test.', toolText: 'nothing ran' }).ok, false);
+  assert.equal(decideClaims({ text: 'The stuck message is fixed.', toolText: '# pass 8' }).ok, false, 'a plain fixed claim still needs the real chat');
+});

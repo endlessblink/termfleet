@@ -24,7 +24,7 @@ export function decideClaims({ text, toolText = '' }) {
   const missing = [];
   for (const s of sentences(text)) {
     if (NEGATION.test(s)) continue;
-    for (const rule of RULES) if (rule.claim.test(s) && !rule.proof.test(toolText)) missing.push({ rule: rule.name, sentence: s.slice(0, 160), need: rule.need });
+    for (const rule of RULES) if (rule.claim.test(s) && !((rule.name === 'fixed / done / works' && /\b(with|by|in|via)\s+(a |the |its )?tests?\b|\btested\b/i.test(s)) ? /# pass \d+/.test(toolText) : rule.proof.test(toolText))) missing.push({ rule: rule.name, sentence: s.slice(0, 160), need: rule.need });
   }
   if (!missing.length) return { ok: true };
   const list = missing.map((m) => `- "${m.sentence}" (${m.rule}) needs ${m.need} from THIS turn`).join('\n');
