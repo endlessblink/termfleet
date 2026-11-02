@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-02T23:01:33.077Z",
+  "updatedAt": "2026-11-02T23:15:38.598Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17856,8 +17856,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-02T23:01:32.074Z",
-          "note": "20/20 site-consent host/http/launch/wiring checks, zero skips, including installed offline schema smoke and isolated headless real button; 31/31 existing mobile checks. No real request yet."
+          "at": "2026-11-02T23:15:38.598Z",
+          "note": null
         }
       ],
       "owner": "termfleet",
@@ -17908,6 +17908,12 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Narrow implementation and isolated regressions complete; production frozen release, real owner-visible delivery and real click outstanding."
+        },
+        {
+          "at": "2026-11-02T23:15:38.598Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
         }
       ]
     }

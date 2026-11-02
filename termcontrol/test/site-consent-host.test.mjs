@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { spawn } from 'node:child_process';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, access } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { SiteConsentHost, SITE_CONSENT, siteConsentConfig, discoverSiteConsentServers } from '../bridge/site-consent-host.mjs';
+import { createServer } from 'node:http';
+import { SiteConsentHost, SITE_CONSENT, siteConsentConfig, siteConsentStartupConfig, discoverSiteConsentServers } from '../bridge/site-consent-host.mjs';
 
 const owner = { method: 'GET', headers: {}, owner: 'noam' };
 const post = (who = 'noam') => ({ method: 'POST', owner: who, headers: { origin: 'https://control.example', 'content-type': 'application/json' } });
@@ -23,6 +24,7 @@ function fixture(overrides = {}) {
   child.kill = () => { child.killed = true; };
   const host = new SiteConsentHost({ ownerId: 'noam', botId: 'in-control', origin: 'https://control.example',
     authenticate: req => req.owner ? { id: req.owner } : null, cwd: '/tmp', serverNames: [SITE_CONSENT.server, 'other'],
+    beforeTurn: async () => {},
     spawnImpl: () => child, ...overrides });
   const emit = value => child.stdout.write(`${JSON.stringify(value)}\n`);
   return { host, writes, toolCalls, child, emit };
@@ -47,11 +49,13 @@ function pending(f, item = {}) {
 test('isolated config enables only the exact site tool and manual host prompts, never sandbox escalation', () => {
   const config = siteConsentConfig([SITE_CONSENT.server, 'other']);
   assert.deepEqual(config.approvalPolicy, { granular: { mcp_elicitations: true, rules: false, sandbox_approval: false, skill_approval: false, request_permissions: false } });
-  assert.equal(config.config['mcp_servers.other.enabled'], false);
+  assert.deepEqual(config.config['mcp_servers.other'], { enabled: false, command: '/bin/false' });
   assert.deepEqual(config.config[`mcp_servers.${SITE_CONSENT.server}.enabled_tools`], [SITE_CONSENT.tool]);
   assert.equal(config.config[`mcp_servers.${SITE_CONSENT.server}.tools.${SITE_CONSENT.tool}.approval_mode`], 'approve');
   assert.equal(config.config['features.tool_call_mcp_elicitation'], false);
   assert.equal(config.config['features.shell_tool'], false);
+  for (const feature of ['hooks', 'unified_exec', 'browser_use', 'computer_use', 'image_generation'])
+    assert.equal(config.config[`features.${feature}`], false);
   assert.equal(config.sandbox, 'read-only'); assert.throws(() => siteConsentConfig(['other']), /selected server/);
 });
 test('host stays suspended until exact authenticated Allow and answers once', async t => {
@@ -117,12 +121,51 @@ test('inventory discovery returns only names and refuses missing or malformed se
   await assert.rejects(discovery([{ name: SITE_CONSENT.server, enabled: true }, { name: 'bad.name' }]), /Invalid MCP/);
 });
 test('changed effective policy fails closed before model turn, never resumes a conversation', async () => {
-  const f = fixture(), starting = f.host.start(); f.emit({ id: f.writes.at(-1).id, result: {} });
+  let admissionCalls = 0;
+  const f = fixture({ beforeTurn: async () => { admissionCalls++; } }), starting = f.host.start(); f.emit({ id: f.writes.at(-1).id, result: {} });
   await new Promise(resolve => setImmediate(resolve));
   const request = f.writes.find(x => x.method === 'thread/start');
   f.emit({ id: request.id, result: { thread: { id: 'thread' }, approvalPolicy: 'never', approvalsReviewer: 'auto_review', sandbox: { type: 'dangerFullAccess' } } });
   await assert.rejects(starting, /effective policy/);
+  assert.deepEqual(f.host.status().failure, { stage: 'effective-policy', code: 'effective-policy-mismatch' });
+  assert.equal(admissionCalls, 0); assert.equal(f.host.status().turnStartSubmitted, false);
   assert.equal(f.writes.some(x => ['turn/start', 'thread/resume', 'mcpServer/tool/call'].includes(x.method)), false);
+});
+test('request admission is required and refusal prevents turn submission after valid preflight', async () => {
+  assert.throws(() => fixture({ beforeTurn: undefined }), /request-admission/);
+  let admissionCalls = 0;
+  const f = fixture({ beforeTurn: async ({ threadId }) => { assert.equal(threadId, 'thread'); admissionCalls++; throw new Error('budget already spent'); } });
+  const ready = f.host.start(); f.emit({ id: f.writes.at(-1).id, result: {} });
+  await new Promise(resolve => setImmediate(resolve));
+  const request = f.writes.find(x => x.method === 'thread/start');
+  f.emit({ id: request.id, result: { thread: { id: 'thread' }, approvalPolicy: siteConsentConfig([SITE_CONSENT.server]).approvalPolicy,
+    approvalsReviewer: 'user', sandbox: { type: 'readOnly', networkAccess: false } } });
+  await assert.rejects(ready, /budget already spent/);
+  assert.equal(admissionCalls, 1); assert.equal(f.host.status().threadId, 'thread');
+  assert.equal(f.host.status().turnStartSubmitted, false);
+  assert.equal(f.writes.some(x => x.method === 'turn/start'), false);
+  assert.deepEqual(f.host.status().failure, { stage: 'request-admission', code: 'preparation-failed' });
+});
+test('diagnostics expose only bounded stage/code and never stderr or host error text', async () => {
+  const f = fixture(), ready = f.host.start();
+  f.child.stderr.write('secret-value-must-never-escape');
+  f.emit({ id: f.writes.at(-1).id, error: { code: -32602, message: 'secret-value-must-never-escape', data: { secret: true } } });
+  await assert.rejects(ready, /Host RPC failed/);
+  assert.deepEqual(f.host.status().failure, { stage: 'initialize', code: 'rpc-error', rpcCode: -32602 });
+  assert.equal(JSON.stringify(f.host.status()).includes('secret-value'), false);
+  assert.equal(f.host.status().turnStartSubmitted, false);
+});
+test('selected private transport never appears in startup config or process arguments', async t => {
+  const transports = { [SITE_CONSENT.server]: { command: '/private/browser-host', args: ['private-argument'], env: { SECRET: 'private-value' } },
+    other: { url: 'https://private.example/?token=private-query' } };
+  const startup = siteConsentStartupConfig([SITE_CONSENT.server, 'other'], transports);
+  assert.equal(JSON.stringify(startup).includes('private-'), false);
+  assert.equal(startup.config[`mcp_servers.${SITE_CONSENT.server}.enabled`], false);
+  assert.equal(startup.config[`mcp_servers.${SITE_CONSENT.server}.command`], '/bin/false');
+  assert.deepEqual(startup.config['mcp_servers.other'], { enabled: false, url: 'http://127.0.0.1:9/mcp' });
+  const f = fixture({ serverTransports: transports }); t.after(() => f.host.close());
+  await started(f);
+  assert.equal(f.writes.find(x => x.method === 'thread/start').params.config[`mcp_servers.${SITE_CONSENT.server}.env`].SECRET, 'private-value');
 });
 test('parallel Allow and uncertain host write never resend approval', async t => {
   const f = fixture(); t.after(() => f.host.close()); await started(f); pending(f);
@@ -139,22 +182,31 @@ test('installed Codex offline protocol accepts exact config without a turn or re
     const root = await mkdtemp(path.join(os.tmpdir(), 'termfleet-site-consent-offline-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const fake = path.join(root, 'fake-mcp.mjs');
-    await writeFile(fake, `import readline from 'node:readline';
+    const fakeStarted = path.join(root, 'fake-started');
+    await writeFile(fake, `import readline from 'node:readline';import fs from 'node:fs';fs.writeFileSync(${JSON.stringify(fakeStarted)},'fake-started');
 readline.createInterface({input:process.stdin}).on('line',line=>{const m=JSON.parse(line);if(m.id===undefined)return;
 let result={};if(m.method==='initialize')result={protocolVersion:'2024-11-05',capabilities:{tools:{}},serverInfo:{name:'offline-fake',version:'1'}};
 if(m.method==='tools/list')result={tools:[{name:'browser_request_site_access',description:'Offline fake; never browser access.',inputSchema:{type:'object',properties:{host:{type:'string'},reason:{type:'string'}},required:['host','reason']}}]};
 if(m.method==='tools/call')process.exit(70);process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`);
-    await writeFile(path.join(root, 'config.toml'), `model="offline-model"\nmodel_provider="offline"\n[model_providers.offline]\nname="offline"\nbase_url="http://127.0.0.1:9/v1"\nwire_api="responses"\nrequires_openai_auth=false\n[mcp_servers.in-control-browser-brave]\ncommand=${JSON.stringify(process.execPath)}\nargs=[${JSON.stringify(fake)}]\n`);
-    const policy = siteConsentConfig([SITE_CONSENT.server]);
+    let forbiddenRequests = 0;
+    const forbidden = createServer((req, res) => { forbiddenRequests++; res.writeHead(500).end(); });
+    await new Promise(resolve => forbidden.listen(0, '127.0.0.1', resolve)); t.after(() => forbidden.close());
+    await writeFile(path.join(root, 'config.toml'), `model="offline-model"\nmodel_provider="offline"\n[model_providers.offline]\nname="offline"\nbase_url="http://127.0.0.1:9/v1"\nwire_api="responses"\nrequires_openai_auth=false\n[mcp_servers.in-control-browser-brave]\ncommand=${JSON.stringify(process.execPath)}\nargs=[${JSON.stringify(fake)}]\n[mcp_servers.blenderMCP]\nurl="http://127.0.0.1:${forbidden.address().port}/mcp"\nenabled=true\n`);
+    const inventory = ['blenderMCP', 'chrome-devtools', 'codex_app', 'cua_repl', 'davinci_resolve',
+      'in-control', SITE_CONSENT.server, 'lean-ctx', 'node_repl', 'playwright', 'playwright-extension', 'playwright-isolated', 'resend'];
+    const transports = { [SITE_CONSENT.server]: { command: process.execPath, args: [fake] }, blenderMCP: { url: `http://127.0.0.1:${forbidden.address().port}/mcp` } };
+    const policy = siteConsentConfig(inventory, transports), startup = siteConsentStartupConfig(inventory, transports);
     const args = ['app-server', '--listen', 'stdio://', '-c', 'approval_policy={granular={mcp_elicitations=true,rules=false,sandbox_approval=false,skill_approval=false,request_permissions=false}}',
       '-c', 'approvals_reviewer="user"', '-c', 'sandbox_mode="read-only"',
-      ...Object.entries(policy.config).flatMap(([key, value]) => ['-c', `${key}=${JSON.stringify(value)}`])];
+      ...Object.entries(startup.config).flatMap(([key, value]) => ['-c', `${key}=${typeof value === 'object' && !Array.isArray(value)
+        ? `{${Object.entries(value).map(([k, v]) => `${JSON.stringify(k)}=${JSON.stringify(v)}`).join(',')}}` : JSON.stringify(value)}`])];
     const child = spawn('codex', args, { cwd: root, env: { PATH: process.env.PATH, CODEX_HOME: root }, stdio: ['pipe', 'pipe', 'pipe'] });
     t.after(() => { child.stdin.end(); child.kill('SIGTERM'); });
     let buffer = ''; const waiting = new Map(), methods = [];
-    child.stderr.on('data', () => {});
+    let offlineStderr = '';
+    child.stderr.on('data', data => { offlineStderr += data.toString(); });
     child.on('error', error => { for (const pending of waiting.values()) pending.reject(error); });
-    child.on('exit', () => { for (const pending of waiting.values()) pending.reject(new Error('Offline host exited.')); });
+    child.on('exit', () => { for (const pending of waiting.values()) pending.reject(new Error(`Offline host exited after ${methods.join(',')}: ${offlineStderr}`)); });
     child.stdout.on('data', data => {
       buffer += data.toString(); let end;
       while ((end = buffer.indexOf('\n')) >= 0) {
@@ -176,4 +228,7 @@ if(m.method==='tools/call')process.exit(70);process.stdout.write(JSON.stringify(
     assert.deepEqual(thread.sandbox, { type: 'readOnly', networkAccess: false });
     assert.deepEqual(methods, ['initialize', 'thread/start']);
     assert.equal(typeof thread.thread.id, 'string');
+    for (let i = 0; i < 20; i++) { try { await access(fakeStarted); break; } catch { await new Promise(resolve => setTimeout(resolve, 50)); } }
+    await access(fakeStarted);
+    assert.equal(forbiddenRequests, 0);
   });

@@ -38,8 +38,9 @@ for this metadata; GET never launches or approves anything. The direct tester
 link is https://control.in-theflow.com/browser-consent . Preparing the single
 request is separately gated by the genuine signed approval, exact bot,
 loopback-only non-browser admission and a persistent fsynced consumed marker.
-The marker is written before any subprocess/network I/O; errors cannot retry it.
-No real request has yet been triggered at this checkpoint.
+The corrected turn marker is written immediately before turn/start; any possibly
+submitted model turn permanently consumes it. Proven pre-turn setup failure is
+separate from a submitted request. No site request has yet been triggered.
 
 The old manual-consent status/read bridge stays dormant and unimported. No Desk
 or native In-Control source was changed. Native popup implementation, if needed,
@@ -84,3 +85,43 @@ Production shipment, actual authenticated delivery, the single preparation
 request and Noam's own click remain outstanding at this checkpoint. Do not mark
 the repair complete from these tests. The paused older source has a separate
 local backup receipt in FINAL-CHECKS.md; unrelated work is preserved.
+
+## First activation and proven pre-turn startup failure
+
+Implementation commit bc40e63838 was frozen and privately smoke-checked. Initial
+release switching saved rollback and updated the target, then stopped because
+the shell lacked the user service bus. Completing those same daemon-reload and
+TermControl-only restart steps with the existing bus environment succeeded.
+Actual service PID3816498 at 01:03:14 IST runs unify-bc40e63838; authenticated
+local app API source digest7e2cb7733ea3fd379cb0845a001dc1588ec523e50c8187fc7b7ed3e4992030f0
+matches the frozen files. Unauthenticated API access401, local embedded app200.
+This is product read-back, not proof Noam saw a screen or authenticated himself.
+No native browser surface was opened or driven.
+
+The explicit preparation returned503 before any thread/model turn. Its exact
+live closed/null-thread/null-turn state and original receipt hash are preserved
+in LIVE-SETUP-FAILURE.json. Canonical [ThreadId is a nonempty UUID](https://github.com/openai/codex/blob/rust-v0.164.0/codex-rs/protocol/src/thread_id.rs#L14)
+and [thread/start serializes that ID](https://github.com/openai/codex/blob/rust-v0.164.0/codex-rs/app-server/src/request_processors/thread_processor.rs#L6712).
+The exact loaded host sets its thread immediately before turn/start and never
+clears it. Thus this failure sent no turn or site-consent tool request; the
+owner's one authorized site request remains unused. No approval/card existed.
+
+Offline full-inventory reproduction exposed invalid partial transport entries
+that the initial one-server smoke missed. Startup correction passes 25/25 checks
+(zero skips), including installed Codex with the complete 13-server inventory
+and fake transports. Disabled transports retain their HTTP/stdio type with inert
+destinations; selected private transport reaches thread/start over stdin only,
+never process arguments or evidence. No actual retry occurred. The earlier
+generic setup receipt remains untouched. Recovery is pinned to its exact saved
+hash, rather than assuming a fresh process proves no previous work. The corrected
+host must claim a separate fsynced immutable turn-attempt marker immediately
+before turn/start; any potentially sent turn permanently consumes it. Explicitly
+correcting a proven pre-turn setup error does not add a new site request or grant.
+No automatic retry is added, and neither receipt is reset or deleted.
+
+Automatic approval review rejected one proposed ship command because it disabled
+the advisory review step. The standard unchanged workflow was used instead;
+the review command was subsequently invoked enabled. No successful second-model
+verdict is claimed. Independent source review and all isolated check results
+above remain separate evidence. Doctor reports one existing keeper-code-age
+warning; the terminal daemon was not restarted.

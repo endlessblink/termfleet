@@ -545,16 +545,24 @@ const siteConsentProxy = {
   status: () => ({...(siteConsentHost?.status() || {phase:'idle',started:false,pending:false,nativeAccessGranted:false}),runtime:siteConsentRuntime}),
 };
 const prepareSiteConsent = createSiteConsentLaunch({
-  marker:path.join(automaticConfig,'site-consent','b8db5750e8c9-attempt.json'),
-  lookup:ref=>findOwnerWords(ref), busy:()=>stopping || draining || !bots.read(CONSENT_BOT) || bots.running.has(CONSENT_BOT),
-  start:async()=>{
+  // The old *setup* receipt is retained unchanged. LIVE-SETUP-FAILURE.json
+  // proves its exact old host sent no turn. This is the one actual turn budget.
+  marker:path.join(automaticConfig,'site-consent','b8db5750e8c9-turn-attempt.json'),
+  lookup:ref=>findOwnerWords(ref), busy:()=>{
+    if(stopping || draining || !bots.read(CONSENT_BOT) || bots.running.has(CONSENT_BOT))return true;
+    // Recovery is pinned to the original proven pre-turn setup receipt, never
+    // inferred from a new process having empty state. Do not reset either file.
+    try {return createHash('sha256').update(fs.readFileSync(path.join(automaticConfig,'site-consent','b8db5750e8c9-attempt.json'))).digest('hex')
+      !=='5f31561deeec37a0eefef479e16df7d9ba6c83f2f95d0f695fb4648797bbd8e7';}catch{return true;}
+  },
+  start:async beforeTurn=>{
     const owner=ownerUser();
     if(!owner?.id)throw Error('Owner account required.');
     const codexPath=process.env.TC_CODEX_BIN || 'codex';
-    const serverNames=await discoverSiteConsentServers({codexPath});
+    const {serverNames,serverTransports}=await discoverSiteConsentServers({codexPath,includeTransports:true});
     const cwd=fs.mkdtempSync(path.join(os.tmpdir(),'termfleet-site-consent-'));
     siteConsentHost=new SiteConsentHost({ownerId:owner.id,botId:CONSENT_BOT,origin:'https://control.in-theflow.com',
-      authenticate:currentUser,cwd,codexPath,serverNames,
+      authenticate:currentUser,cwd,codexPath,serverNames,serverTransports,beforeTurn,
       onCard:()=>bots.append(CONSENT_BOT,{role:'bot',text:'The site-request host approval button is waiting at https://control.in-theflow.com/browser-consent . It grants no native browser or page access.'})});
     await siteConsentHost.start();
   },

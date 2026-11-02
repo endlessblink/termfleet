@@ -16,6 +16,7 @@ export function localConsentPreparation(req, url) {
 }
 
 export function createSiteConsentLaunch({marker,lookup,busy,start}) {
+  let preparing=false;
   return async body => {
     const result=(status,code)=>({status,body:{ok:status===202,code}});
     if(!body || typeof body!=='object' || Array.isArray(body)
@@ -25,22 +26,36 @@ export function createSiteConsentLaunch({marker,lookup,busy,start}) {
     try {approval=lookup(CONSENT_APPROVAL);} catch {return result(403,'approval-unavailable');}
     if(approval?.id!==CONSENT_APPROVAL || approval.botId!==CONSENT_BOT
       || approval.text!=='Allow popup connection')return result(403,'approval-required');
-    if(busy())return result(409,'owner-bot-busy');
-    try {
+    if(preparing || busy())return result(409,'owner-bot-busy');
+    preparing=true;
+    let committed=false,called=false;
+    const commitAttempt=()=>{
+      if(called)throw Object.assign(Error('One turn only'),{consentCode:'attempt-already-consumed'});
+      called=true;
+      try {
       fs.mkdirSync(path.dirname(marker),{recursive:true,mode:0o700});
-      // Durable consume BEFORE subprocess or network I/O. Never reset on failure.
+      // Durable consume immediately BEFORE turn/start. Setup has no model/tool
+      // turn. A possibly sent turn is never retried, including uncertain writes.
       const fd=fs.openSync(marker,'wx',0o600);
       try {
         fs.writeFileSync(fd,JSON.stringify({approvalId:CONSENT_APPROVAL,botId:CONSENT_BOT,
-          at:new Date().toISOString(),state:'attempt-consumed'})+'\n');
+          at:new Date().toISOString(),state:'turn-attempt-consumed'})+'\n');
         fs.fsyncSync(fd);
       } finally {fs.closeSync(fd);}
       const directory=fs.openSync(path.dirname(marker),'r');
       try {fs.fsyncSync(directory);} finally {fs.closeSync(directory);}
       const parent=fs.openSync(path.dirname(path.dirname(marker)),'r');
       try {fs.fsyncSync(parent);} finally {fs.closeSync(parent);}
-    } catch(error) {return result(error.code==='EEXIST'?409:503,error.code==='EEXIST'?'attempt-already-consumed':'marker-unavailable');}
-    try {await start();return result(202,'consent-preparation-started');}
-    catch {return result(503,'preparation-failed-no-retry');}
+      committed=true;
+      } catch(error) {throw Object.assign(Error('Turn budget unavailable'),{consentCode:error.code==='EEXIST'?'attempt-already-consumed':'marker-unavailable'});}
+    };
+    try {
+      if(fs.existsSync(marker))return result(409,'attempt-already-consumed');
+      await start(commitAttempt);
+      return committed?result(202,'consent-preparation-started'):result(503,'turn-budget-not-claimed');
+    } catch(error) {
+      return result(error.consentCode==='attempt-already-consumed'?409:503,
+        error.consentCode || (committed?'preparation-failed-no-retry':'preflight-failed-no-request'));
+    } finally {preparing=false;}
   };
 }

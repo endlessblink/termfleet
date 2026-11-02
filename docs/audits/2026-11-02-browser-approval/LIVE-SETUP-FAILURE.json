@@ -1,0 +1,33 @@
+{
+  "at": "2026-11-02T23:09:24.195Z",
+  "observation": "Authenticated local app read-back, not human screen confirmation",
+  "httpStatus": 200,
+  "state": {
+    "ok": true,
+    "cards": [],
+    "status": {
+      "phase": "closed",
+      "started": true,
+      "closed": true,
+      "threadId": null,
+      "turnId": null,
+      "pending": false,
+      "hostAllowed": false,
+      "nativeAccessGranted": false,
+      "pageReads": 0,
+      "runtime": {
+        "pid": 3816498,
+        "loadedAt": "2026-11-02T23:03:14.273Z",
+        "sourceSha256": "7e2cb7733ea3fd379cb0845a001dc1588ec523e50c8187fc7b7ed3e4992030f0"
+      }
+    }
+  },
+  "originalSetupReceipt": {
+    "approvalId": "b8db5750e8c9",
+    "botId": "cb1a5cf9f0ab",
+    "at": "2026-11-02T23:03:56.410Z",
+    "state": "attempt-consumed"
+  },
+  "originalSetupReceiptSha256": "5f31561deeec37a0eefef479e16df7d9ba6c83f2f95d0f695fb4648797bbd8e7",
+  "proof": "Exact loaded source assigns #thread before turn/start and never clears it; canonical Codex ThreadId is nonempty UUID. Therefore this setup issued no model turn or site-consent tool request."
+}

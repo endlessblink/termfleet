@@ -11,7 +11,7 @@ function fixture(t, changes = {}) {
   let calls = 0;
   const marker = path.join(dir, 'used.json');
   const options = { marker, lookup: () => ({id:CONSENT_APPROVAL,botId:CONSENT_BOT,text:'Allow popup connection'}),
-    busy:()=>false, start:async()=>{calls++;}, ...changes };
+    busy:()=>false, start:async commitAttempt=>{commitAttempt();calls++;}, ...changes };
   return { marker, options, calls:()=>calls, launch:createSiteConsentLaunch(options) };
 }
 test('preparation is loopback-only, not a browser or forwarded owner-answer route',()=>{
@@ -45,8 +45,18 @@ test('wrong bot, altered approval, busy owner and invalid payload never start', 
   assert.equal((await f.launch({approvalId:CONSENT_APPROVAL,tool:'browser_read'})).status,400);
 });
 test('uncertain start consumes authorization and concurrent launches never repeat', async t=>{
-  const f=fixture(t,{start:async()=>{throw Error('uncertain');}});
+  const f=fixture(t,{start:async commitAttempt=>{commitAttempt();throw Error('uncertain');}});
   const results=await Promise.all([f.launch({approvalId:CONSENT_APPROVAL}),f.launch({approvalId:CONSENT_APPROVAL})]);
   assert.deepEqual(results.map(r=>r.status).sort(),[409,503]);
   assert.equal((await f.launch({approvalId:CONSENT_APPROVAL})).status,409);
+});
+test('proven pre-turn setup failure leaves actual turn budget untouched, with no automatic retry',async t=>{
+  let starts=0;
+  const f=fixture(t,{start:async()=>{starts++;throw Error('setup failed before turn');}});
+  const first=await f.launch({approvalId:CONSENT_APPROVAL});
+  assert.equal(first.body.code,'preflight-failed-no-request');
+  assert.equal(starts,1);assert.equal(fs.existsSync(f.marker),false);
+  const second=createSiteConsentLaunch({...f.options,start:async commitAttempt=>{commitAttempt();starts++;}});
+  assert.equal((await second({approvalId:CONSENT_APPROVAL})).status,202);
+  assert.equal(starts,2);assert.equal((await second({approvalId:CONSENT_APPROVAL})).status,409);
 });
