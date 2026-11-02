@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
+import { recordPrompt } from './prompt-record.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
@@ -4227,6 +4228,7 @@ export class Bots {
         runner.requirementsContext = { url: `http://127.0.0.1:${process.env.TC_PORT || 7810}`,
           turnId, generationId: bot.generationId, advisory: path.join(this.folder(id), '.requirements-write-advisory.json') };
       }
+      recordPrompt(this.folder(id), { turnId, text });
       result = await this.run(runner, text, {
         bins: this.bins,
         extras,
