@@ -3494,7 +3494,9 @@ export class Bots {
           asked.text = closed.text;
           // Only the checks close an order: [order-done] with an open check is ignored (design item 6).
           if (closed.done && canClose(next)) next = { ...next, state: 'done', doneAt: this.now() };
-          if (next !== order) { fresh.workOrder = next; this.write(fresh); try { this.append(id, { role: 'event', system: 'order', text: reportRow(next) }); } catch { /* the order itself is saved */ } }
+          if (next !== order) { fresh.workOrder = next; this.write(fresh); }
+          // The system shows where the checks stand after every reply, once per change; the bot's memory is not involved (S2.23).
+          if (next.state === 'confirmed' || next !== order) { const row = reportRow(next); const lastRow = this.messages(id).findLast((m) => m.system === 'order'); if (lastRow?.text !== row) { try { this.append(id, { role: 'event', system: 'order', text: row }); } catch { /* the order itself is saved */ } } }
         }
       }
       // Requests the bot says it finished and checked end the reply with [done: R-..]; the line leaves the chat and the system closes exactly those (R-21650).

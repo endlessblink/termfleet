@@ -22,3 +22,23 @@ test('an order cannot close while a check is open, even if the bot says [order-d
 test('the confirmed order tells the bot to mark checks with [met: n]', () => {
   assert.match(orderBlock(order()), /\[met: 1\]/);
 });
+// Step 3 (S2.23): the status of the checks no longer depends on the bot remembering to mark them; the system shows it after every reply of a confirmed order.
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { Bots } from '../bridge/bots.mjs';
+test('after every reply of a confirmed order the system shows the checks, once per change, even when the bot marked nothing', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-s3-'));
+  for (const d of ['.claude', '.codex']) fs.mkdirSync(path.join(home, d));
+  fs.writeFileSync(path.join(home, '.claude', '.credentials.json'), '{}'); fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}'); fs.writeFileSync(path.join(home, 'daemon.sock'), '');
+  let n = 0;
+  const bots = new Bots({ checks: { home, socket: path.join(home, 'daemon.sock') }, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tc-s3b-')), notify: () => {}, run: async () => ({ text: `Still working ${++n}.` }) });
+  const { bot } = bots.create({ name: 'Stat', cwd: os.tmpdir() });
+  const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'scan', checks: [{ text: 'scan done', met: false }] }; bots.write(b);
+  for (const word of ['how is it going now please', 'and again how is it going please']) {
+    bots.send(bot.id, word, { owner: true });
+    for (let i = 0; i < 600 && bots.running.has(bot.id); i++) await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  const rows = bots.messages(bot.id).filter((m) => m.system === 'order');
+  assert.equal(rows.length, 1, 'shown once, not repeated while nothing changed');
+  assert.match(rows[0].text, /open: scan done/);
+});
