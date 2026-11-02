@@ -20,8 +20,8 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | S2-3 | Slice 2 | Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button | Done | P2 | - |
 | S2-12 | Slice 2 | CLAUDE END TO END = PROVIDER STATE IN ONE PLACE (D95, D96): one table in the record, one writer, one view for the meter, launch decision, alerts and b | Planned | P1 | - |
 | S2-13 | Slice 2 | Release gate (D97): tf-release ship refuses a change to provider-switching, launch policy or bot-move files unless a private end-to-end check passed o | Done | P2 | - |
-| OLD-14 | Slice 2 | Usage and limits shown in plain words (D86, D70, Noam R-21143/R-21144): a held window shows its real reset time ("resets at HH:MM", from Claude's own | Done | P2 | - |
-| OLD-15 | Slice 2 | Find why Claude's confirmation of the carried-over context never matches (log its raw answer), fix it, then let bots return to Claude by themselves; v | Planned | P1 | - |
+| S2C-3 | Slice 2 | Usage and limits shown in plain words (D86, D70, Noam R-21143/R-21144): a held window shows its real reset time ("resets at HH:MM", from Claude's own | Done | P2 | - |
+| S2B-3 | Slice 2 | Find why Claude's confirmation of the carried-over context never matches (log its raw answer), fix it, then let bots return to Claude by themselves; v | Planned | P1 | - |
 | S2-4 | Slice 2 | Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard | Done | P2 | - |
 | S2-5 | Slice 2 | Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard | Planned | P1 | - |
 | S2-7 | Slice 2 | Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now | Done | P2 | - |
@@ -29,8 +29,8 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | S2-9 | Slice 2 | TokenEconomizer evaluation (D92; Noam approved ONE folder on 1 Nov 00:20; install is local-scope, and its hooks need his "trust" tap at the first sess | Planned | P1 | - |
 | S2-10 | Slice 2 | Model picker pill + "Select model" sheet with Effort in every bot chat (D93); verified by a private render check on a copy of his bot list, then on hi | Done | P2 | - |
 | S2-11 | Slice 2 | Fit the bot chat (pill always shows the LIVE model, never "Default") to the Claude app's chat reference (D94): composer with +, model pill, mic, Stop; | Planned | P1 | - |
-| OLD-23 | Slice 2 | Private end-to-end check of the coach move on a COPY of his real data (script scripts/private-move-check.mjs, not yet written; list/open render part d | Planned | P1 | - |
-| OLD-24 | Slice 2 | Make the move work for ANY bot, not only the coach (today the move code, its record folder and the list row are tied to the one fixed bot id 92e6640f5 | Planned | P1 | - |
+| S2A-6 | Slice 2 | Private end-to-end check of the coach move on a COPY of his real data (script scripts/private-move-check.mjs, not yet written; list/open render part d | Planned | P1 | - |
+| S2B-6 | Slice 2 | Make the move work for ANY bot, not only the coach (today the move code, its record folder and the list row are tied to the one fixed bot id 92e6640f5 | Planned | P1 | - |
 | S2-14 | Slice 2 | Every "working on it" promise closes toward Noam: finished-agent update shipped 1 Nov; still-running status after 30 minutes and ended-without-report | Planned | P1 | - |
 | S2-15 | Slice 2 | Recorded completion evidence: per-turn ledger of denials/approvals, production completionObservation, finished helper wakes the bot; verified by a pri | Done | P2 | - |
 | S2-16 | Slice 2 | Mockups of the bot chat on the new base in the OLD shapes, side by side with the old chat, phone and desktop, no trial wording; Noam approves them, th | Planned | P1 | - |

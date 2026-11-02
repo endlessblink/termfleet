@@ -17,6 +17,8 @@ export function titleOf(raw) {
 
 /** The board only reads ids shaped like LETTERS-NUMBER (S2-18, TFWP-01); "S2.18" becomes "S2-18" and anything odd becomes OLD-n. */
 export function boardId(id, n) {
+  const sfx = /^([A-Za-z]\d*)\.(\d+)([a-z])$/.exec(String(id || ''));   // S2.6a becomes S2A-6 (the board only reads LETTERS-NUMBER)
+  if (sfx) return `${sfx[1]}${sfx[3]}`.toUpperCase() + `-${sfx[2]}`;
   const t = String(id || '').replace(/\./g, '-').replace(/[^A-Za-z0-9-]/g, '').replace(/-{2,}/g, '-').replace(/^-|-$/g, '').toUpperCase();
   const m = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(t);
   if (m) return t;
