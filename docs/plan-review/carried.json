@@ -1,296 +1,394 @@
 [
- {
-  "id": "TF-WP-01",
-  "title": "Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open.",
-  "class": "LIVE",
-  "reason": "Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open."
- },
- {
-  "id": "TF-WP-02",
-  "title": "Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded.",
-  "class": "LIVE",
-  "reason": "Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded."
- },
- {
-  "id": "TF-WP-03",
-  "title": "Run registry and heartbeats are coded, but live heartbeat evidence is still open.",
-  "class": "LIVE",
-  "reason": "Run registry and heartbeats are coded, but live heartbeat evidence is still open."
- },
- {
-  "id": "TF-WP-04",
-  "title": "Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done.",
-  "class": "LIVE",
-  "reason": "Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done."
- },
- {
-  "id": "TF-WP-05",
-  "title": "Launch-to-completion flow for the installed app has no progress note at all.",
-  "class": "LIVE",
-  "reason": "Launch-to-completion flow for the installed app has no progress note at all."
- },
- {
-  "id": "TF-WP-06",
-  "title": "Combined real-app proof is still the last open step of this chain.",
-  "class": "LIVE",
-  "reason": "Combined real-app proof is still the last open step of this chain."
- },
- {
-  "id": "TF-MAP-01",
-  "title": "Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back.",
-  "class": "LIVE",
-  "reason": "Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back."
- },
- {
-  "id": "TF-MAP-02",
-  "title": "No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved.",
-  "class": "UNSURE",
-  "reason": "No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved."
- },
- {
-  "id": "TF-MAP-03",
-  "title": "Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written.",
-  "class": "LIVE",
-  "reason": "Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written."
- },
- {
-  "id": "TF-065",
-  "title": "TF-065 — Helpers group under their own folder's project",
-  "class": "LIVE",
-  "reason": "Code is committed; only the check that the helper shows in the right project row after relaunch remains."
- },
- {
-  "id": "TF-066",
-  "title": "TF-066 — Helper cards land directly under the card that started them",
-  "class": "LIVE",
-  "reason": "Code is committed; live read-back after relaunch remains, plus helpers with no starter (TF-069)."
- },
- {
-  "id": "TF-067",
-  "title": "TF-067 — Tidy existing helpers under their starters",
-  "class": "LIVE",
-  "reason": "Tidying old helpers under their starters is not done and waits for Noam's yes."
- },
- {
-  "id": "TF-068",
-  "title": "TF-068 — Dropoff replaces the original card instead of adding a new one",
-  "class": "LIVE",
-  "reason": "Dropoff replacing the original card is an undecided design question, not built."
- },
- {
-  "id": "TF-069",
-  "title": "2026-10-02 — TF-069: Keeping terminals in their own projects",
-  "class": "LIVE",
-  "reason": "Helpers started without a pane id still have no starter; launch paths not yet fixed."
- },
- {
-  "id": "TF-069",
-  "title": "2026-10-01 — Sidebar stability and the dropoff flow (issue register TF-069) — IN REVIEW",
-  "class": "LIVE",
-  "reason": "Fixes are installed and Noam was asked to confirm in daily use; no confirmation is recorded."
- },
- {
-  "id": "(TC-078..TC-085+)",
-  "title": "An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear.",
-  "class": "UNSURE",
-  "reason": "An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear."
- },
- {
-  "id": "TC-170",
-  "title": "2026-10-05 — TC-170–179 lifecycle source continuation",
-  "class": "UNSURE",
-  "reason": "Lifecycle work says \"all flags remain off\" and four gates open; unclear if it still matters after the message-core rebuild."
- },
- {
-  "id": "(native runtime)",
-  "title": "Says the installed dock, phone acceptance and soak are pending; no later record found.",
-  "class": "UNSURE",
-  "reason": "Says the installed dock, phone acceptance and soak are pending; no later record found."
- },
- {
-  "id": "TC-206",
-  "title": "2026-10-05 (night) — TC-206: Voice dictation, Hebrew + English",
-  "class": "LIVE",
-  "reason": "Voice dictation works with tests, but Hebrew model cache is incomplete and the mic inside the TermFleet tab is unverified."
- },
- {
-  "id": "TF-113",
-  "title": "2026-10-26 — Automatic terminal recovery (TF-113, IN_PROGRESS)",
-  "class": "LIVE",
-  "reason": "Automatic recovery is live on a disposable test; the universal SQL enforcement is stated as still open."
- },
- {
-  "id": "TF-110 (complaint #18)",
-  "title": "Terminal map count investigation — 2026-10-26 (TF-110, reproducing)",
-  "class": "UNSURE",
-  "reason": "Waits for restart approval and a desktop-versus-phone count comparison; no later note says it was done."
- },
- {
-  "id": "TF-114",
-  "title": "2026-10-26 — Bot open-request panel (TF-114, IN_PROGRESS)",
-  "class": "LIVE",
-  "reason": "Request panel change is live on the bridge; only an authenticated production screenshot is missing."
- },
- {
-  "id": "TF-119",
-  "title": "TF-119 / TF-120 — Removing the unwanted testing panel and checking chat links — VERIFYING",
-  "class": "LIVE",
-  "reason": "Panel removal is live; real PC clicks and phone behaviour on actual devices are still unchecked."
- },
- {
-  "id": "TF-121",
-  "title": "TF-121 — Removing Requests from bot chat — VERIFYING",
-  "class": "LIVE",
-  "reason": "Requests panel removal is live and read back; only the owner's physical-phone check is open."
- },
- {
-  "id": "TF-126",
-  "title": "TF-126 — Answers from actual action evidence — VERIFYING",
-  "class": "LIVE",
-  "reason": "Tests exist and passed per entry; coordinated activation and loaded-source read-back were still open."
- },
- {
-  "id": "TF-129",
-  "title": "TF-129 — Correct caller and worker visibility — VERIFYING",
-  "class": "LIVE",
-  "reason": "Caller-identity guards are reported passing; no test files are named so nothing was checked here."
- },
- {
-  "id": "TF-130",
-  "title": "TF-130 — Readable main and quick answers — VERIFYING",
-  "class": "LIVE",
-  "reason": "Readable-answer formatting is live; a real new model reply and a physical phone are untested."
- },
- {
-  "id": "TF-127",
-  "title": "TF-127 — Closed quota questions keep waiting — VERIFYING (2026-10-28)",
-  "class": "LIVE",
-  "reason": "Closed-prompt handling is live; physical-device acceptance is open."
- },
- {
-  "id": "TF-123",
-  "title": "TF-123 — Slash skills menu — VERIFYING (2026-10-27)",
-  "class": "LIVE",
-  "reason": "Slash skills menu is built and live; nothing shows an open defect beyond owner acceptance."
- },
- {
-  "id": "TF-131",
-  "title": "TF-131 — unreadable answers remain uncertain",
-  "class": "LIVE",
-  "reason": "Fix is live on the bridge; F09 and F18 audit items were noted as still open."
- },
- {
-  "id": "TF-132",
-  "title": "TF-132 — stale permission cards cannot authorize terminal input",
-  "class": "LIVE",
-  "reason": "Stale-approval guard is built; entry says server activation and an atomic observation-to-write binding are unfinished."
- },
- {
-  "id": "TF-125",
-  "title": "TF-125 — provider switches retain public context",
-  "class": "LIVE",
-  "reason": "Provider-switch context transfer is built and tested; final live acceptance not recorded."
- },
- {
-  "id": "TF-133",
-  "title": "Late delivery acknowledgements are committed and activated; only owner confirmation in real use remains.",
-  "class": "LIVE",
-  "reason": "Late delivery acknowledgements are committed and activated; only owner confirmation in real use remains."
- },
- {
-  "id": "TF-134",
-  "title": "One-off image delivery was done and verified; the parser fix is committed, only the owner's acceptance is open.",
-  "class": "LIVE",
-  "reason": "One-off image delivery was done and verified; the parser fix is committed, only the owner's acceptance is open."
- },
- {
-  "id": "TF-136",
-  "title": "TF-136 — Confirming the exact request with the owner's own words — VERIFYING",
-  "class": "LIVE",
-  "reason": "Owner-confirmation guard tests exist; the bridge activation and read-back were still pending."
- },
- {
-  "id": "TF-135",
-  "title": "TF-135 — Accessing the workspace remotely — VERIFYING (2026-10-28)",
-  "class": "LIVE",
-  "reason": "Remote workspace link works headless; Noam still has to try it over Tailscale from school."
- },
- {
-  "id": "TF-137",
-  "title": "TF-137 / F18 — Retaining a failed send without typing it twice — VERIFYING",
-  "class": "LIVE",
-  "reason": "Failed-send retention is committed and tested; loaded-bridge proof not confirmed here."
- },
- {
-  "id": "TF-138",
-  "title": "TF-138 / F17 — Reading the correct terminal status — VERIFYING",
-  "class": "LIVE",
-  "reason": "Sidecar reader fix is committed; installed CLI target needs its own verification per the entry."
- },
- {
-  "id": "TF-139",
-  "title": "TF-139 / F16 — Keeping held messages recoverable — VERIFYING",
-  "class": "LIVE",
-  "reason": "Held-message recovery was built and reviewed; no file names given to confirm what is committed."
- },
- {
-  "id": "TF-140",
-  "title": "TF-140 / F15 — Leaving active and waiting agents alone — VERIFYING",
-  "class": "LIVE",
-  "reason": "Safe-recovery rules were reported passing 78 tests; no file names given, nothing checked here."
- },
- {
-  "id": "TF-152",
-  "title": "2026-10-28 — TF-152: Selecting and closing/removing bot groups",
-  "class": "LIVE",
-  "reason": "Group select/close is built and tested; the live server still lacked the new route and a restart approval was needed."
- },
- {
-  "id": "TF-153",
-  "title": "2026-10-28 — TF-153: Explaining bot attention",
-  "class": "LIVE",
-  "reason": "Attention-reason display is live and shown in screenshots; no open defect beyond owner acceptance."
- },
- {
-  "id": "TF-154",
-  "title": "2026-10-29 — TF-154/155: Closing a chat group view and dismissing technical status",
-  "class": "LIVE",
-  "reason": "Close-group view and hide-update banner are built and tested per the entry; owner acceptance open."
- },
- {
-  "id": "(TASK-98)",
-  "title": "Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now.",
-  "class": "UNSURE",
-  "reason": "Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now."
- },
- {
-  "id": "(complaints #5, #2)",
-  "title": "Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live.",
-  "class": "UNSURE",
-  "reason": "Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live."
- },
- {
-  "id": "TF-097",
-  "title": "2026-10-16 — TF-097: Bridge restarts are invisible on the phone; memory capped",
-  "class": "LIVE",
-  "reason": "Phone-reconnect fix is built and tested; the entry's proof list is cut off and live phone behaviour was not recorded."
- },
- {
-  "id": "TF-096",
-  "title": "2026-10-16 — TF-096: Every agent works like a Grok Bot teammate",
-  "class": "UNSURE",
-  "reason": "Large teammates feature with many commits; entry has 13+ design points and I could not tell which are still unbuilt."
- },
- {
-  "id": "TF-091",
-  "title": "2026-10-15 — TF-091: Cards say the goal, step and live action at a glance",
-  "class": "UNSURE",
-  "reason": "Goal/Task/Now cards are built and in code; the entry says \"uncommitted\" so a human must confirm it was accepted."
- },
- {
-  "id": "S1.6",
-  "title": "2026-10-31 — S1.6 health-coach history import (PRIVATE SCOPE COMPLETE)",
-  "class": "DONE",
-  "reason": "Importer, tests and live-copy verification are built and proven for the private scope."
- }
+  {
+    "id": "TF-WP-01",
+    "title": "Connect TermFleet to the shared agent task queue and confirm it live",
+    "class": "LIVE",
+    "reason": "Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open.",
+    "what": "Hooks the app up to the shared cross-agent task list; still needs a real read-back from the live queue.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-WP-02",
+    "title": "Keep task progress separate from what is running right now",
+    "class": "LIVE",
+    "reason": "Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded.",
+    "what": "Makes the board tell apart a task's status from whether an agent is actually working on it; needs a live multi-agent check.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-WP-03",
+    "title": "Record each running agent and prove it is still alive",
+    "class": "LIVE",
+    "reason": "Run registry and heartbeats are coded, but live heartbeat evidence is still open.",
+    "what": "Gives every running agent a durable record with regular alive signals so the board can trust it; live proof is missing.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-WP-04",
+    "title": "Finish the task board and its keyboard and screen-reader use",
+    "class": "LIVE",
+    "reason": "Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done.",
+    "what": "The board is built; it still needs checks for keyboard use, screen readers, narrow windows and outside edits.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-WP-05",
+    "title": "Link launching an agent to its task, project and terminal",
+    "class": "LIVE",
+    "reason": "Launch-to-completion flow for the installed app has no progress note at all.",
+    "what": "Connects starting an agent in the installed app to its task, project and terminal pane through to completion.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-WP-06",
+    "title": "Prove the whole task board works together in the real app",
+    "class": "LIVE",
+    "reason": "Combined real-app proof is still the last open step of this chain.",
+    "what": "Final end-to-end check that all the board pieces work together in the installed app.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-MAP-01",
+    "title": "Keep the sidebar order steady and move map spots only on drag",
+    "class": "LIVE",
+    "reason": "Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back.",
+    "what": "Stops the sidebar order from shuffling; the running app must be relaunched and checked by eye.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-MAP-02",
+    "title": "Dictate by voice onto the desktop map",
+    "class": "UNSURE",
+    "reason": "No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved.",
+    "what": "Asked for voice dictation on the desktop map; dictation now exists in phone chat, so a human must say if it is still wanted.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-MAP-03",
+    "title": "Jump straight to a chosen terminal with a keyboard shortcut",
+    "class": "LIVE",
+    "reason": "Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written.",
+    "what": "Lets the user press keys to go directly to a specific terminal; nothing has been built yet.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-065",
+    "title": "Group helper terminals under their own folder's project",
+    "class": "LIVE",
+    "reason": "Code is committed; only the check that the helper shows in the right project row after relaunch remains.",
+    "what": "Helper terminals should appear under the project of their folder; only a check after relaunch remains.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-066",
+    "title": "Place helper cards directly under the card that started them",
+    "class": "LIVE",
+    "reason": "Code is committed; live read-back after relaunch remains, plus helpers with no starter (TF-069).",
+    "what": "Helpers should sit right below the terminal that launched them; a live check after relaunch remains.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-067",
+    "title": "Tidy existing helper cards under the cards that started them",
+    "class": "LIVE",
+    "reason": "Tidying old helpers under their starters is not done and waits for Noam's yes.",
+    "what": "Move already-existing helper cards under their starters; waiting for the owner's yes before doing it.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-068",
+    "title": "Decide whether handing off should replace the original card",
+    "class": "LIVE",
+    "reason": "Dropoff replacing the original card is an undecided design question, not built.",
+    "what": "Open design question: should a handoff replace the old terminal card or add a new one.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-069",
+    "title": "Fix helpers that start without a known starter terminal",
+    "class": "LIVE",
+    "reason": "Helpers started without a pane id still have no starter; launch paths not yet fixed.",
+    "what": "Some helpers launch without saying who started them, so they land in the wrong place; launch paths need fixing.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-069",
+    "title": "Confirm the sidebar and handoff fixes work in daily use",
+    "class": "LIVE",
+    "reason": "Fixes are installed and Noam was asked to confirm in daily use; no confirmation is recorded.",
+    "what": "Fixes are installed; the owner was asked to confirm they hold up in daily use, with no answer recorded.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "(TC-078..TC-085+)",
+    "title": "UNCLEAR: October hardening backlog from an early review",
+    "class": "UNSURE",
+    "reason": "An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear.",
+    "what": "Old list of hardening items whose numbers were reused later; a human must check which items are still real.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TC-170",
+    "title": "UNCLEAR: Make terminal status come from one reliable source",
+    "class": "UNSURE",
+    "reason": "Lifecycle work says \"all flags remain off\" and four gates open; unclear if it still matters after the message-core rebuild.",
+    "what": "Big status-reliability rework with several gates still open; a human must check if it still matters after the message rebuild.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "(native runtime)",
+    "title": "UNCLEAR: Native app runtime check on dock, phone and soak test",
+    "class": "UNSURE",
+    "reason": "Says the installed dock, phone acceptance and soak are pending; no later record found.",
+    "what": "Says dock install, phone acceptance and a long soak test are pending; a human must check if they were ever done.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TC-206",
+    "title": "Dictate by voice in Hebrew and English",
+    "class": "LIVE",
+    "reason": "Voice dictation works with tests, but Hebrew model cache is incomplete and the mic inside the TermFleet tab is unverified.",
+    "what": "Voice dictation works in tests; the Hebrew model files are incomplete and the microphone inside the app tab is untested.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-113",
+    "title": "Recover terminals automatically after a crash or restart",
+    "class": "LIVE",
+    "reason": "Automatic recovery is live on a disposable test; the universal SQL enforcement is stated as still open.",
+    "what": "Automatic recovery works in a trial; the rule that enforces it everywhere is still open.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-110 (complaint #18)",
+    "title": "UNCLEAR: Find why the terminal map count differs between devices",
+    "class": "UNSURE",
+    "reason": "Waits for restart approval and a desktop-versus-phone count comparison; no later note says it was done.",
+    "what": "Investigation into the number of terminals shown; a human must check if the desktop and phone counts were ever compared.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-114",
+    "title": "Show the bot open-requests panel correctly",
+    "class": "LIVE",
+    "reason": "Request panel change is live on the bridge; only an authenticated production screenshot is missing.",
+    "what": "The change is live; only a screenshot from the real signed-in site is missing.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-119",
+    "title": "Remove the unwanted test panel and check chat links work",
+    "class": "LIVE",
+    "reason": "Panel removal is live; real PC clicks and phone behaviour on actual devices are still unchecked.",
+    "what": "Panel removal is live; clicks on a real computer and real phones still need checking.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-121",
+    "title": "Remove the Requests section from bot chat",
+    "class": "LIVE",
+    "reason": "Requests panel removal is live and read back; only the owner's physical-phone check is open.",
+    "what": "Removal is live and confirmed; only the owner's check on a real phone is left.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-126",
+    "title": "Make bot answers match what actually happened",
+    "class": "LIVE",
+    "reason": "Tests exist and passed per entry; coordinated activation and loaded-source read-back were still open.",
+    "what": "Answers are now based on real action evidence; switching it on together and checking the loaded code are still open.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-129",
+    "title": "Show the right caller and worker in bot chats",
+    "class": "LIVE",
+    "reason": "Caller-identity guards are reported passing; no test files are named so nothing was checked here.",
+    "what": "Checks that the bot knows who is asking and who is working; no test files were named so it is unconfirmed.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-130",
+    "title": "Make main and quick bot answers easy to read",
+    "class": "LIVE",
+    "reason": "Readable-answer formatting is live; a real new model reply and a physical phone are untested.",
+    "what": "Answer formatting is live; a fresh real reply and a real phone have not been tried.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-127",
+    "title": "Keep questions about closed quota waiting instead of dropping them",
+    "class": "LIVE",
+    "reason": "Closed-prompt handling is live; physical-device acceptance is open.",
+    "what": "Closed prompts are handled and live; the owner still needs to try it on a real device.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-123",
+    "title": "Add a slash menu for picking skills in chat",
+    "class": "LIVE",
+    "reason": "Slash skills menu is built and live; nothing shows an open defect beyond owner acceptance.",
+    "what": "The skills menu is built and live; only the owner's acceptance is left.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-131",
+    "title": "Mark unreadable bot answers as uncertain",
+    "class": "LIVE",
+    "reason": "Fix is live on the bridge; F09 and F18 audit items were noted as still open.",
+    "what": "The fix is live; two audit items were noted as still open.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-132",
+    "title": "Stop old permission cards from approving terminal input",
+    "class": "LIVE",
+    "reason": "Stale-approval guard is built; entry says server activation and an atomic observation-to-write binding are unfinished.",
+    "what": "Blocks stale approval cards from sending input; server activation and a safer approval-to-write link are unfinished.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-125",
+    "title": "Keep public context when switching between AI providers",
+    "class": "LIVE",
+    "reason": "Provider-switch context transfer is built and tested; final live acceptance not recorded.",
+    "what": "Context carries over when the provider is switched; final live acceptance is not recorded.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-133",
+    "title": "Confirm late delivery notices from workers",
+    "class": "LIVE",
+    "reason": "Late delivery acknowledgements are committed and activated; only owner confirmation in real use remains.",
+    "what": "Late delivery acknowledgements are committed and active; only the owner's confirmation in real use remains.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-134",
+    "title": "Deliver an existing image to the right bot chat",
+    "class": "LIVE",
+    "reason": "One-off image delivery was done and verified; the parser fix is committed, only the owner's acceptance is open.",
+    "what": "The one-off image delivery worked and the fix is committed; only the owner's acceptance is open.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-136",
+    "title": "Confirm the exact request using the owner's own words",
+    "class": "LIVE",
+    "reason": "Owner-confirmation guard tests exist; the bridge activation and read-back were still pending.",
+    "what": "Guards make sure a request matches the owner's words; switching it on and checking it live are still pending.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-135",
+    "title": "Reach the workspace remotely from outside",
+    "class": "LIVE",
+    "reason": "Remote workspace link works headless; Noam still has to try it over Tailscale from school.",
+    "what": "The remote link works in tests; the owner still has to try it over Tailscale from school.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-137",
+    "title": "Keep a failed send so it need not be typed twice",
+    "class": "LIVE",
+    "reason": "Failed-send retention is committed and tested; loaded-bridge proof not confirmed here.",
+    "what": "A failed message is kept for retry; proof on the running bridge is not confirmed.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-138",
+    "title": "Make sure each terminal shows its own correct status",
+    "class": "LIVE",
+    "reason": "Sidecar reader fix is committed; installed CLI target needs its own verification per the entry.",
+    "what": "Fixes which status file is read; the installed command-line tool needs its own check.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-139",
+    "title": "Keep held messages so they can be recovered later",
+    "class": "LIVE",
+    "reason": "Held-message recovery was built and reviewed; no file names given to confirm what is committed.",
+    "what": "Held messages can be recovered; it was reviewed but no files were named to confirm what is committed.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-140",
+    "title": "Leave active and waiting agents alone during recovery",
+    "class": "LIVE",
+    "reason": "Safe-recovery rules were reported passing 78 tests; no file names given, nothing checked here.",
+    "what": "Safe-recovery rules stop it touching busy or waiting agents; reported passing but not checked here.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-152",
+    "title": "Select and close or remove bot groups",
+    "class": "LIVE",
+    "reason": "Group select/close is built and tested; the live server still lacked the new route and a restart approval was needed.",
+    "what": "Group select and close is built and tested; the live server still lacked the new route and needed a restart approval.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-153",
+    "title": "Explain why a bot needs attention",
+    "class": "LIVE",
+    "reason": "Attention-reason display is live and shown in screenshots; no open defect beyond owner acceptance.",
+    "what": "The reason for attention is shown and live; only the owner's acceptance is left.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-154",
+    "title": "Close a chat group view and hide technical status updates",
+    "class": "LIVE",
+    "reason": "Close-group view and hide-update banner are built and tested per the entry; owner acceptance open.",
+    "what": "Closing a group view and hiding update banners are built and tested; the owner has not accepted them yet.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "(TASK-98)",
+    "title": "UNCLEAR: Repair the path from request to result",
+    "class": "UNSURE",
+    "reason": "Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now.",
+    "what": "Overlaps another assignment-contract task; a human must decide which task owns it.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "(complaints #5, #2)",
+    "title": "UNCLEAR: Show only answerable cards as Needs you",
+    "class": "UNSURE",
+    "reason": "Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live.",
+    "what": "Waited on a bridge restart; later notes suggest it was restarted, so a human must check if it is live.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-097",
+    "title": "Keep the phone chat steady when the bridge restarts",
+    "class": "LIVE",
+    "reason": "Phone-reconnect fix is built and tested; the entry's proof list is cut off and live phone behaviour was not recorded.",
+    "what": "Restarts should be invisible on the phone and memory capped; live phone behaviour was not recorded.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-096",
+    "title": "UNCLEAR: Make every agent work like a teammate",
+    "class": "UNSURE",
+    "reason": "Large teammates feature with many commits; entry has 13+ design points and I could not tell which are still unbuilt.",
+    "what": "Large teammate feature with many parts; a human must check which parts are still unbuilt.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "TF-091",
+    "title": "UNCLEAR: Cards show goal, step and live action at a glance",
+    "class": "UNSURE",
+    "reason": "Goal/Task/Now cards are built and in code; the entry says \"uncommitted\" so a human must confirm it was accepted.",
+    "what": "Cards are built but the entry says uncommitted; a human must confirm it was accepted.",
+    "titleSource": "rewritten 2026-11-03"
+  },
+  {
+    "id": "S1.6",
+    "title": "Import the health coach's chat history",
+    "class": "DONE",
+    "reason": "Importer, tests and live-copy verification are built and proven for the private scope.",
+    "what": "Importer is built and proven for the private scope; nothing further is needed beyond closing it out.",
+    "titleSource": "rewritten 2026-11-03"
+  }
 ]
