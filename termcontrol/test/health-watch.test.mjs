@@ -30,3 +30,10 @@ test('more than one bot-browser service, or a browser group that has grown past 
   assert.deepEqual(judge({ ...ok, browserUnits: 3, browserProcs: 60 }).map((p) => p.key), ['browser-buildup']);
   assert.deepEqual(judge({ ...ok, browserUnits: 1, browserProcs: 400 }).map((p) => p.key), ['browser-buildup']);
 });
+// S2.32: a hand edit of the generated plan file is an alarm from the outside watcher.
+test('a plan file edited by hand raises one notice naming the line', () => {
+  const ok = { now: NOW, bridgeActive: true, bridgeHeartbeatAt: NOW - 1000, pendingOps: [] };
+  assert.deepEqual(judge({ ...ok, planDrift: { drift: false } }), []);
+  const p = judge({ ...ok, planDrift: { drift: true, firstDifference: 'line 7: database says "a", file says "b"' } });
+  assert.deepEqual(p.map((x) => x.key), ['plan-drift']); assert.match(p[0].body, /line 7/);
+});

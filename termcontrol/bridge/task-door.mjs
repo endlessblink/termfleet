@@ -62,3 +62,12 @@ export function viewDrift(db, fileText) {
   }
   return { drift: false };
 }
+
+/** Replaces the text after the id of one task (progress notes, wording); the checkbox and the id stay. */
+export function editTask(db, id, rest) {
+  ensureSchema(db);
+  const row = db.prepare("SELECT pos, raw FROM plan_lines WHERE kind = 'task' AND task_id = ?").get(id);
+  if (!row) throw new Error(`unknown task ${id}`);
+  const head = /^(- \[( |x)\] \S+)/.exec(row.raw)[1];
+  db.prepare('UPDATE plan_lines SET raw = ? WHERE pos = ?').run(`${head} ${rest}`, row.pos);
+}

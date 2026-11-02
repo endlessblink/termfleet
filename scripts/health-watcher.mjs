@@ -23,7 +23,13 @@ try {
   browserUnits = units.length;
   for (const u of units) { const cg = execFileSync('systemctl', ['--user', 'show', u, '-p', 'ControlGroup', '--value'], { encoding: 'utf8' }).trim(); try { browserProcs += fs.readFileSync(`/sys/fs/cgroup${cg}/cgroup.procs`, 'utf8').split('\n').filter(Boolean).length; } catch { /* unit just ended */ } }
 } catch { /* no browser services: nothing to count */ }
-const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: read('bridge-heartbeat.json', {}).at, pendingOps, browserUnits, browserProcs });
+let planDrift = null;
+try {
+  const { openStore } = await import('../termcontrol/bridge/task-store.mjs'); const { viewDrift } = await import('../termcontrol/bridge/task-door.mjs');
+  const dbFile = path.join(os.homedir(), '.local/share/termfleet/plan-tasks.db');
+  if (fs.existsSync(dbFile)) planDrift = viewDrift(openStore(dbFile), fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'openspec/changes/rebuild-termcontrol-message-core/tasks.md'), 'utf8'));
+} catch { /* no plan database yet: nothing to compare */ }
+const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: read('bridge-heartbeat.json', {}).at, pendingOps, browserUnits, browserProcs, planDrift });
 const prev = read('watcher-state.json', {});
 const { notify, state } = settle({ pending: prev.pending || [], announced: prev.announced || [] }, problems);
 const push = new Push();
