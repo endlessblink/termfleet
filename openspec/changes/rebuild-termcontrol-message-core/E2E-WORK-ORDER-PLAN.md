@@ -21,5 +21,10 @@ Any block on a helper terminal (an approval or trust dialog, a permission prompt
 3. Work Order slice 2: route rule, per-check report, closing, visible order in panel and sidebar. Then turn `workOrders` on for the other bots one at a time (flag is in bot.json; pc-helper is `fecef58f219d`).
 4. Fix what real data shows after each stage. Never call anything fixed until the quality report on real chats is clean for a full day ("shipped, not yet proven" until then).
 
+## Added 2 Nov (Noam R-21979, R-21984, R-21986, R-21994): the "seen it" gate and the paused-automation warning (NOT BUILT yet)
+- **Seen-it gate:** `termfleet-asks done|ready` is refused unless (a) the real event is in the chat record (row + bot reply after it), (b) a passing live-screen check exists (needs a logged-in headless session: the proof tool `scripts/live-chat-proof.mjs` cannot log in yet), (c) `real-reply-quality` is clean. A screenshot alone never counts.
+- **Paused-automation warning:** one stuck unconfirmed delivery (found 2 Nov: routine message of 1 Nov 09:00) kept ALL automatic actions paused for 17 hours, silently. A pause must raise a red notice to Noam within a minute and name its cause.
+- **Why the dust update failed (cause, fixed):** the pause above; plus finish rows skipped followed agents, plus no restart-proof owed report (all fixed, live).
+
 ## House rules that cost time (see HANDOFF.md of 1 Nov and memory)
 Design gate (approved mockup recorded: `node scripts/termfleet-plan.mjs design-approved <mockup> --owner-words R-<id>`), no-patch gate (`termfleet-plan.mjs cause ... --test <file>` then `termfleet-sure`), `node scripts/verify-fix.mjs <test>` needs a clean tree (use `git checkout -- docs/issue-registry.json`, never `git stash pop` blindly: old stashes exist), private check before ship (`TF_FAKE_AI_BIN=<scratchpad>/fakebin node scripts/private-check.mjs`, ~8 min, run in background), ship `node scripts/tf-release.mjs ship --yes`. Pre-existing failing tests (not ours): project-picker*, bot-progress-question-server, bot-message-reply menu test, a few helper CLI tests. Never push to GitHub. No real AI calls in tests.
