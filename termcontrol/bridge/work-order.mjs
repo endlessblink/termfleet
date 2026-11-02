@@ -1,3 +1,4 @@
+import { featureOn } from './rollout.mjs';
 // Noam 2026-11-02 (R-21850..R-21854, approved "pc-helper first"): a real request becomes a Work Order: his words, 1-3 "done when" checks he confirms, then the
 // confirmed order rides in every turn until it is met. Pure helpers; docs/design/work-orders-design.md.
 const QUESTION_ONLY = /^(?:well|eta|ok|okay|yes|no|thanks|thank you|why|what|who|how|when|where|and|so|clicked|done)\b[^.]*\??$/i;
@@ -57,4 +58,4 @@ export function reportRow(order) {
 }
 
 /** Every bot, old and new, works with Work Orders; only an explicit `workOrders: false` turns one off (Noam R-21975). */
-export const workOrdersOn = (bot) => Boolean(bot) && bot.workOrders !== false;
+export const workOrdersOn = (bot) => Boolean(bot) && bot.workOrders !== false && featureOn('workOrders', bot);
