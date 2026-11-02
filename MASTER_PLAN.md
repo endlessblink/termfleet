@@ -7,101 +7,101 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 
 | ID | Lane | Task | Status | Priority | Deps |
 |----|------|------|--------|----------|------|
-| S1.0 | Slice 1 | Design cleanup of the chat screen (design-cleanup.md): three mockups inside the real interface with links (D73); Noam picks one; his pick is locked (D | Done | P2 | - |
-| S1.1 | Slice 1 | SQLite record with the conversation-record schema (unique ids, kinds, states, transactions); verified by a test per scenario in specs/conversation-rec | Done | P2 | - |
-| S1.2 | Slice 1 | Small local core service as the only writer, plus the outside inbox for reports (R1, R24); verified by a restart test: a report sent during an outage | Done | P2 | - |
-| S1.3 | Slice 1 | One bot's chat on the record: Noam's message → bot turn → one helper as a direct run (D62) with structured ids → result with proof back in the chat; v | Done | P2 | - |
-| S1.4 | Slice 1 | Stop in that chat (D38, R14, R37): halts the bot and its helper at once, holds queued items; verified on a real running helper | Done | P2 | - |
-| S1.5 | Slice 1 | That chat's screen at the trial link, built to the mockup Noam picked in S1.0 (D3, D4, D40–D43, D72): ticks from events, folded internal items, no jum | Done | P2 | - |
-| S1.6 | Slice 1 | Import that one chat's history, checked item by item (R28); 3,517 originals and 3 attachment blobs, 160 open requests, exact old views and restart rep | Done | P2 | - |
-| S1.7 | Slice 1 | Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong | Planned | P1 | - |
-| S2.1 | Slice 2 | Live progress on every helper card (D88, D43, R16): the task shows in plain words (no file path); "Working" only with a fresh event; no first event in | Done | P2 | - |
-| S2.2 | Slice 2 | True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open | Done | P2 | - |
-| S2.3 | Slice 2 | Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button | Done | P2 | - |
-| S2.12 | Slice 2 | CLAUDE END TO END = PROVIDER STATE IN ONE PLACE (D95, D96): one table in the record, one writer, one view for the meter, launch decision, alerts and b | Planned | P1 | - |
-| S2.13 | Slice 2 | Release gate (D97): tf-release ship refuses a change to provider-switching, launch policy or bot-move files unless a private end-to-end check passed o | Done | P2 | - |
-| S2.3c | Slice 2 | Usage and limits shown in plain words (D86, D70, Noam R-21143/R-21144): a held window shows its real reset time ("resets at HH:MM", from Claude's own | Done | P2 | - |
-| S2.3b | Slice 2 | Find why Claude's confirmation of the carried-over context never matches (log its raw answer), fix it, then let bots return to Claude by themselves; v | Planned | P1 | - |
-| S2.4 | Slice 2 | Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard | Done | P2 | - |
-| S2.5 | Slice 2 | Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard | Planned | P1 | - |
-| S2.7 | Slice 2 | Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now | Done | P2 | - |
-| S2.8 | Slice 2 | Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bo | Done | P2 | - |
-| S2.9 | Slice 2 | TokenEconomizer evaluation (D92; Noam approved ONE folder on 1 Nov 00:20; install is local-scope, and its hooks need his "trust" tap at the first sess | Planned | P1 | - |
-| S2.10 | Slice 2 | Model picker pill + "Select model" sheet with Effort in every bot chat (D93); verified by a private render check on a copy of his bot list, then on hi | Done | P2 | - |
-| S2.11 | Slice 2 | Fit the bot chat (pill always shows the LIVE model, never "Default") to the Claude app's chat reference (D94): composer with +, model pill, mic, Stop; | Planned | P1 | - |
-| S2.6a | Slice 2 | Private end-to-end check of the coach move on a COPY of his real data (script scripts/private-move-check.mjs, not yet written; list/open render part d | Planned | P1 | - |
-| S2.6b | Slice 2 | Make the move work for ANY bot, not only the coach (today the move code, its record folder and the list row are tied to the one fixed bot id 92e6640f5 | Planned | P1 | - |
-| S2.14 | Slice 2 | Every "working on it" promise closes toward Noam: finished-agent update shipped 1 Nov; still-running status after 30 minutes and ended-without-report | Planned | P1 | - |
-| S2.15 | Slice 2 | Recorded completion evidence: per-turn ledger of denials/approvals, production completionObservation, finished helper wakes the bot; verified by a pri | Done | P2 | - |
-| S2.16 | Slice 2 | Mockups of the bot chat on the new base in the OLD shapes, side by side with the old chat, phone and desktop, no trial wording; Noam approves them, th | Planned | P1 | - |
-| S2.17 | Slice 2 | Build the chosen chat design in the OLD screen, behind a switch that is OFF until he has seen the built result: (a) work rows in the thread that chang | Planned | P1 | - |
-| S2.6 | Slice 2 | Remaining bots move to the new base one at a time, each checked on real chats | Planned | P1 | - |
-| S2.18 | Slice 2 | Alerts: a check every minute that sends a red notice when automatic actions are paused over 2 minutes (named cause), an agent finished with no row wit | Planned | P1 | - |
-| S2.19 | Slice 2 | Rollout rule and ship command: any new behaviour is ON for ONE bot for 24 hours and compared on the real-reply-quality scorecard before the rest; the | Planned | P1 | - |
-| S2.20 | Slice 2 | The seen-it gate: termfleet-asks done/ready is refused unless the real event is in the chat record (row plus the bot's answer after it), a passing scr | Planned | P1 | - |
-| S2.21 | Slice 2 | Every message row carries its origin (Noam, routine, agent, system); only Noam's own messages create an order or count as his words; old rows labelled | Planned | P1 | - |
-| S2.22 | Slice 2 | One prompt builder with named ordered sections replacing about 46 ad-hoc appends. | Planned | P1 | - |
-| S2.23 | Slice 2 | One structured reply block (checks, met, done, blocker) parsed and validated in one place; old tags accepted one week with a counter. | Planned | P1 | - |
-| S2.24 | Slice 2 | Split the bot's state (settings, conversation, order, helper events) into separate stores with one writer and atomic saves; Work Order as its own modu | Planned | P1 | - |
-| S2.25 | Slice 2 | Durable event log for agent events (finished, blocked, denied); who is owed a report computed from the log; runs beside the old poll for a week. | Planned | P1 | - |
-| S2.26 | Slice 2 | Real-chat replay tests (dust, routine, lets-fix-this) fail on old code and pass on new; flaky browser tests separated. | Planned | P1 | - |
-| S2.27 | Slice 2 | Show each bot's order in the sidebar and the right panel (approved mockup work-order.standalone.html); the system enforces the route rule (no step wit | Planned | P1 | - |
-| S2.28 | Slice 2 | Process cleaner that stops old scans but ASKS HIM FIRST; then dust or another fast scan tool; re-run his unfinished Freelance-desk_dev request "lets f | Planned | P1 | - |
-| S2.29 | Slice 2 | SUNSET RULE: before adding any new mechanism, retire an equivalent one; every new guard is itself a new seam, so each step lists what it removes (e.g. | Planned | P1 | - |
-| S2.30 | Slice 2 | Browser build-up: bots open Chrome windows that are never closed; 318 leftover processes in the bridge's service made two releases fail to restart the | Planned | P1 | - |
-| S2.31 | Slice 2 | ASSIGNMENT CONTRACT. | Planned | P1 | - |
-| S2.32 | Slice 2 | ONE SOURCE OF TRUTH FOR TASKS. | Planned | P1 | - |
-| S2.33 | Slice 2 | SAFETY REVIEW IS PART OF EVERY STEP. | Planned | P1 | - |
-| S2.34 | Slice 2 | THE PROJECT MASTER_PLAN.md IS GENERATED FROM THE TASK DATABASE, AFTER A FULL REVIEW. | Planned | P1 | - |
-| S2.35 | Slice 2 | AN INTERRUPTED DELIVERY MUST NEVER PAUSE ALL AUTOMATION. | Planned | P1 | - |
-| S2.36 | Slice 2 | CLAIM CHECK GATE. | Planned | P1 | - |
-| 0.1 | Later | Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file | Planned | P2 | - |
-| 0.2 | Later | Root-cause fixes planned as their own change for every BROKEN row, verified by Noam approving that change | Planned | P2 | - |
-| 1.1 | Later | Entry format and kinds implemented per specs/conversation-record; verified by a test per scenario in that spec | Planned | P2 | - |
-| 1.2 | Later | Single writer with process lock; verified by a test that a second writer and a direct file write are refused | Planned | P2 | - |
-| 1.3 | Later | Outbox with idempotent drain; verified by a restart test (report during outage arrives exactly once) | Planned | P2 | - |
-| 1.4 | Later | Derived states (waiting with position and reason, received, finished-claimed/proven, locked approvals); verified by scenario tests | Planned | P2 | - |
-| 1.5 | Later | Importer for old chats, requests, owner words, questions, helper records, with backup; verified on a copy of the live data: open requests and unanswer | Planned | P2 | - |
-| 1.6 | Later | Mirror to old stores for the trial; verified that the old app shows new entries unchanged | Planned | P2 | - |
-| 2.1 | 2. Agent events (D2, D25) | Id marker on delivered messages, no instruction blocks; verified by a delivery test with text + picture | Planned | P2 | - |
-| 2.2 | 2. Agent events (D2, D25) | Claude and Codex hooks append received / working / waiting / progress / stop to the outbox and exit; verified by hook tests that the hook never blocks | Planned | P2 | - |
-| 2.3 | 2. Agent events (D2, D25) | OpenCode plugin reports the same; plain shells show unknown; verified by tests | Planned | P2 | - |
-| 2.4 | 2. Agent events (D2, D25) | Reporting-broken detection; verified by removing a hook in a private test setup | Planned | P2 | - |
-| 3.1 | 3. Bot wake rules (D5, D8, D12, D31) | Wake-rule list loader with validation and change log; verified by tests adding/removing a rule without affecting others | Planned | P2 | - |
-| 3.2 | 3. Bot wake rules (D5, D8, D12, D31) | Default list with the 15 D5 cases; verified by one test per row, including "finished twice wakes once" | Planned | P2 | - |
-| 3.3 | 3. Bot wake rules (D5, D8, D12, D31) | Remove hourly reminders and timer wakes; verified by the scorecard showing zero reminder turns on real chats | Planned | P2 | - |
-| 3.4 | 3. Bot wake rules (D5, D8, D12, D31) | Bot context built from record items, short hand-offs; verified by token cost per real-chat day on the scorecard | Planned | P2 | - |
-| 4.1 | 4. Record views (D3, D32, D34, D19) | One chat screen for bots and terminals at the trial link, Grok Bot look kept; verified on real chats on phone and desktop widths | Planned | P2 | - |
-| 4.2 | 4. Record views (D3, D32, D34, D19) | Kind-based folding, ticks from events, attachment previews; verified by scenario tests and Noam's real picture messages | Planned | P2 | - |
-| 4.3 | 4. Record views (D3, D32, D34, D19) | Request list, question cards, sidebar, health and Quest as views; verified that phone and desktop show the same counts | Planned | P2 | - |
-| 4.5 | 4. Record views (D3, D32, D34, D19) | Stop on every bot and terminal chat whenever the record shows something running (D38); verified on a real working terminal chat and a bot with a runni | Planned | P2 | - |
-| 4.4 | 4. Record views (D3, D32, D34, D19) | Desktop map cards read Goal/Task from the record; verified on live panes ("not reported" instead of guesses) | Planned | P2 | - |
-| 5.1 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Usage readings with read time; reset-passed counts as renewed; stale never blocks; verified with the 28 Oct stale reading that blocked Claude | Planned | P2 | - |
-| 5.2 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Launch policy list (D86: both providers always available, 80% notice, 85% hold with one tap) and prompt policy list; verified by tests and a real help | Planned | P2 | - |
-| 5.3 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Supervisor closes finished bot helpers, caps helpers, refuses under memory pressure; verified on real use for a day | Planned | P2 | - |
-| 6.1 | 6. Trial and switch | Run old and new side by side on real chats; verified by daily scorecards for both | Planned | P2 | - |
-| 6.2 | 6. Trial and switch | Switch the default link only with Noam's approval after the scorecard improves; verified by reading back the live version | Planned | P2 | - |
-| TF-WP-01 | Carried from the old plan | Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open. | Review | P2 | - |
-| TF-WP-02 | Carried from the old plan | Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded. | Review | P2 | - |
-| TF-WP-03 | Carried from the old plan | Run registry and heartbeats are coded, but live heartbeat evidence is still open. | Review | P2 | - |
-| TF-WP-04 | Carried from the old plan | Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done. | Review | P2 | - |
-| TF-WP-05 | Carried from the old plan | Launch-to-completion flow for the installed app has no progress note at all. | Review | P2 | - |
-| TF-WP-06 | Carried from the old plan | Combined real-app proof is still the last open step of this chain. | Review | P2 | - |
-| TF-MAP-01 | Carried from the old plan | Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back. | Review | P2 | - |
-| TF-MAP-02 | Carried from the old plan | No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved. | Review | P2 | - |
-| TF-MAP-03 | Carried from the old plan | Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written. | Review | P2 | - |
+| S1-0 | Slice 1 | Design cleanup of the chat screen (design-cleanup.md): three mockups inside the real interface with links (D73); Noam picks one; his pick is locked (D | Done | P2 | - |
+| S1-1 | Slice 1 | SQLite record with the conversation-record schema (unique ids, kinds, states, transactions); verified by a test per scenario in specs/conversation-rec | Done | P2 | - |
+| S1-2 | Slice 1 | Small local core service as the only writer, plus the outside inbox for reports (R1, R24); verified by a restart test: a report sent during an outage | Done | P2 | - |
+| S1-3 | Slice 1 | One bot's chat on the record: Noam's message → bot turn → one helper as a direct run (D62) with structured ids → result with proof back in the chat; v | Done | P2 | - |
+| S1-4 | Slice 1 | Stop in that chat (D38, R14, R37): halts the bot and its helper at once, holds queued items; verified on a real running helper | Done | P2 | - |
+| S1-5 | Slice 1 | That chat's screen at the trial link, built to the mockup Noam picked in S1.0 (D3, D4, D40–D43, D72): ticks from events, folded internal items, no jum | Done | P2 | - |
+| S1-6 | Slice 1 | Import that one chat's history, checked item by item (R28); 3,517 originals and 3 attachment blobs, 160 open requests, exact old views and restart rep | Done | P2 | - |
+| S1-7 | Slice 1 | Real-use check: Noam uses the trial chat for a day; scorecard for that chat vs the old one; Noam approves or lists what is wrong | Planned | P1 | - |
+| S2-1 | Slice 2 | Live progress on every helper card (D88, D43, R16): the task shows in plain words (no file path); "Working" only with a fresh event; no first event in | Done | P2 | - |
+| S2-2 | Slice 2 | True Claude usage from each run's own output, not the terminal status line (D11, D66); verified by a fresh reading with no terminal session open | Done | P2 | - |
+| S2-3 | Slice 2 | Launch permission from a policy list: both providers always available, 80% notice, 85% hold with one tap (D86, D24); replaces the 24-hour Allow button | Done | P2 | - |
+| S2-12 | Slice 2 | CLAUDE END TO END = PROVIDER STATE IN ONE PLACE (D95, D96): one table in the record, one writer, one view for the meter, launch decision, alerts and b | Planned | P1 | - |
+| S2-13 | Slice 2 | Release gate (D97): tf-release ship refuses a change to provider-switching, launch policy or bot-move files unless a private end-to-end check passed o | Done | P2 | - |
+| OLD-14 | Slice 2 | Usage and limits shown in plain words (D86, D70, Noam R-21143/R-21144): a held window shows its real reset time ("resets at HH:MM", from Claude's own | Done | P2 | - |
+| OLD-15 | Slice 2 | Find why Claude's confirmation of the carried-over context never matches (log its raw answer), fix it, then let bots return to Claude by themselves; v | Planned | P1 | - |
+| S2-4 | Slice 2 | Bots woken only by rules; zero reminder turns (D5, D8); verified on the scorecard | Done | P2 | - |
+| S2-5 | Slice 2 | Small turns built from the record (D68) and per-bot weekly share with one 80% alert (D70); verified by tokens per day on the scorecard | Planned | P1 | - |
+| S2-7 | Slice 2 | Plan driver (D91): a Stop hook keeps the planner working while any task is open; verified by a test and by it refusing a stop now | Done | P2 | - |
+| S2-8 | Slice 2 | Small-task checks (D90): one command sends a tiny known task to a bot/helper and reports pass/fail and time, plus the scorecard; verified on a real bo | Done | P2 | - |
+| S2-9 | Slice 2 | TokenEconomizer evaluation (D92; Noam approved ONE folder on 1 Nov 00:20; install is local-scope, and its hooks need his "trust" tap at the first sess | Planned | P1 | - |
+| S2-10 | Slice 2 | Model picker pill + "Select model" sheet with Effort in every bot chat (D93); verified by a private render check on a copy of his bot list, then on hi | Done | P2 | - |
+| S2-11 | Slice 2 | Fit the bot chat (pill always shows the LIVE model, never "Default") to the Claude app's chat reference (D94): composer with +, model pill, mic, Stop; | Planned | P1 | - |
+| OLD-23 | Slice 2 | Private end-to-end check of the coach move on a COPY of his real data (script scripts/private-move-check.mjs, not yet written; list/open render part d | Planned | P1 | - |
+| OLD-24 | Slice 2 | Make the move work for ANY bot, not only the coach (today the move code, its record folder and the list row are tied to the one fixed bot id 92e6640f5 | Planned | P1 | - |
+| S2-14 | Slice 2 | Every "working on it" promise closes toward Noam: finished-agent update shipped 1 Nov; still-running status after 30 minutes and ended-without-report | Planned | P1 | - |
+| S2-15 | Slice 2 | Recorded completion evidence: per-turn ledger of denials/approvals, production completionObservation, finished helper wakes the bot; verified by a pri | Done | P2 | - |
+| S2-16 | Slice 2 | Mockups of the bot chat on the new base in the OLD shapes, side by side with the old chat, phone and desktop, no trial wording; Noam approves them, th | Planned | P1 | - |
+| S2-17 | Slice 2 | Build the chosen chat design in the OLD screen, behind a switch that is OFF until he has seen the built result: (a) work rows in the thread that chang | Planned | P1 | - |
+| S2-6 | Slice 2 | Remaining bots move to the new base one at a time, each checked on real chats | Planned | P1 | - |
+| S2-18 | Slice 2 | Alerts: a check every minute that sends a red notice when automatic actions are paused over 2 minutes (named cause), an agent finished with no row wit | Planned | P1 | - |
+| S2-19 | Slice 2 | Rollout rule and ship command: any new behaviour is ON for ONE bot for 24 hours and compared on the real-reply-quality scorecard before the rest; the | Planned | P1 | - |
+| S2-20 | Slice 2 | The seen-it gate: termfleet-asks done/ready is refused unless the real event is in the chat record (row plus the bot's answer after it), a passing scr | Planned | P1 | - |
+| S2-21 | Slice 2 | Every message row carries its origin (Noam, routine, agent, system); only Noam's own messages create an order or count as his words; old rows labelled | Planned | P1 | - |
+| S2-22 | Slice 2 | One prompt builder with named ordered sections replacing about 46 ad-hoc appends. | Planned | P1 | - |
+| S2-23 | Slice 2 | One structured reply block (checks, met, done, blocker) parsed and validated in one place; old tags accepted one week with a counter. | Planned | P1 | - |
+| S2-24 | Slice 2 | Split the bot's state (settings, conversation, order, helper events) into separate stores with one writer and atomic saves; Work Order as its own modu | Planned | P1 | - |
+| S2-25 | Slice 2 | Durable event log for agent events (finished, blocked, denied); who is owed a report computed from the log; runs beside the old poll for a week. | Planned | P1 | - |
+| S2-26 | Slice 2 | Real-chat replay tests (dust, routine, lets-fix-this) fail on old code and pass on new; flaky browser tests separated. | Planned | P1 | - |
+| S2-27 | Slice 2 | Show each bot's order in the sidebar and the right panel (approved mockup work-order.standalone.html); the system enforces the route rule (no step wit | Planned | P1 | - |
+| S2-28 | Slice 2 | Process cleaner that stops old scans but ASKS HIM FIRST; then dust or another fast scan tool; re-run his unfinished Freelance-desk_dev request "lets f | Planned | P1 | - |
+| S2-29 | Slice 2 | SUNSET RULE: before adding any new mechanism, retire an equivalent one; every new guard is itself a new seam, so each step lists what it removes (e.g. | Planned | P1 | - |
+| S2-30 | Slice 2 | Browser build-up: bots open Chrome windows that are never closed; 318 leftover processes in the bridge's service made two releases fail to restart the | Planned | P1 | - |
+| S2-31 | Slice 2 | ASSIGNMENT CONTRACT. | Planned | P1 | - |
+| S2-32 | Slice 2 | ONE SOURCE OF TRUTH FOR TASKS. | Planned | P1 | - |
+| S2-33 | Slice 2 | SAFETY REVIEW IS PART OF EVERY STEP. | Planned | P1 | - |
+| S2-34 | Slice 2 | THE PROJECT MASTER_PLAN.md IS GENERATED FROM THE TASK DATABASE, AFTER A FULL REVIEW. | Planned | P1 | - |
+| S2-35 | Slice 2 | AN INTERRUPTED DELIVERY MUST NEVER PAUSE ALL AUTOMATION. | Planned | P1 | - |
+| S2-36 | Slice 2 | CLAIM CHECK GATE. | Planned | P1 | - |
+| T0-1 | Later | Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file | Planned | P2 | - |
+| T0-2 | Later | Root-cause fixes planned as their own change for every BROKEN row, verified by Noam approving that change | Planned | P2 | - |
+| T1-1 | Later | Entry format and kinds implemented per specs/conversation-record; verified by a test per scenario in that spec | Planned | P2 | - |
+| T1-2 | Later | Single writer with process lock; verified by a test that a second writer and a direct file write are refused | Planned | P2 | - |
+| T1-3 | Later | Outbox with idempotent drain; verified by a restart test (report during outage arrives exactly once) | Planned | P2 | - |
+| T1-4 | Later | Derived states (waiting with position and reason, received, finished-claimed/proven, locked approvals); verified by scenario tests | Planned | P2 | - |
+| T1-5 | Later | Importer for old chats, requests, owner words, questions, helper records, with backup; verified on a copy of the live data: open requests and unanswer | Planned | P2 | - |
+| T1-6 | Later | Mirror to old stores for the trial; verified that the old app shows new entries unchanged | Planned | P2 | - |
+| T2-1 | 2. Agent events (D2, D25) | Id marker on delivered messages, no instruction blocks; verified by a delivery test with text + picture | Planned | P2 | - |
+| T2-2 | 2. Agent events (D2, D25) | Claude and Codex hooks append received / working / waiting / progress / stop to the outbox and exit; verified by hook tests that the hook never blocks | Planned | P2 | - |
+| T2-3 | 2. Agent events (D2, D25) | OpenCode plugin reports the same; plain shells show unknown; verified by tests | Planned | P2 | - |
+| T2-4 | 2. Agent events (D2, D25) | Reporting-broken detection; verified by removing a hook in a private test setup | Planned | P2 | - |
+| T3-1 | 3. Bot wake rules (D5, D8, D12, D31) | Wake-rule list loader with validation and change log; verified by tests adding/removing a rule without affecting others | Planned | P2 | - |
+| T3-2 | 3. Bot wake rules (D5, D8, D12, D31) | Default list with the 15 D5 cases; verified by one test per row, including "finished twice wakes once" | Planned | P2 | - |
+| T3-3 | 3. Bot wake rules (D5, D8, D12, D31) | Remove hourly reminders and timer wakes; verified by the scorecard showing zero reminder turns on real chats | Planned | P2 | - |
+| T3-4 | 3. Bot wake rules (D5, D8, D12, D31) | Bot context built from record items, short hand-offs; verified by token cost per real-chat day on the scorecard | Planned | P2 | - |
+| T4-1 | 4. Record views (D3, D32, D34, D19) | One chat screen for bots and terminals at the trial link, Grok Bot look kept; verified on real chats on phone and desktop widths | Planned | P2 | - |
+| T4-2 | 4. Record views (D3, D32, D34, D19) | Kind-based folding, ticks from events, attachment previews; verified by scenario tests and Noam's real picture messages | Planned | P2 | - |
+| T4-3 | 4. Record views (D3, D32, D34, D19) | Request list, question cards, sidebar, health and Quest as views; verified that phone and desktop show the same counts | Planned | P2 | - |
+| T4-5 | 4. Record views (D3, D32, D34, D19) | Stop on every bot and terminal chat whenever the record shows something running (D38); verified on a real working terminal chat and a bot with a runni | Planned | P2 | - |
+| T4-4 | 4. Record views (D3, D32, D34, D19) | Desktop map cards read Goal/Task from the record; verified on live panes ("not reported" instead of guesses) | Planned | P2 | - |
+| T5-1 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Usage readings with read time; reset-passed counts as renewed; stale never blocks; verified with the 28 Oct stale reading that blocked Claude | Planned | P2 | - |
+| T5-2 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Launch policy list (D86: both providers always available, 80% notice, 85% hold with one tap) and prompt policy list; verified by tests and a real help | Planned | P2 | - |
+| T5-3 | 5. Terminal supervisor and policy lists (D11, D22, D23, D24) | Supervisor closes finished bot helpers, caps helpers, refuses under memory pressure; verified on real use for a day | Planned | P2 | - |
+| T6-1 | 6. Trial and switch | Run old and new side by side on real chats; verified by daily scorecards for both | Planned | P2 | - |
+| T6-2 | 6. Trial and switch | Switch the default link only with Noam's approval after the scorecard improves; verified by reading back the live version | Planned | P2 | - |
+| TFWP-01 | Carried from the old plan | Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open. | Review | P2 | - |
+| TFWP-02 | Carried from the old plan | Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded. | Review | P2 | - |
+| TFWP-03 | Carried from the old plan | Run registry and heartbeats are coded, but live heartbeat evidence is still open. | Review | P2 | - |
+| TFWP-04 | Carried from the old plan | Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done. | Review | P2 | - |
+| TFWP-05 | Carried from the old plan | Launch-to-completion flow for the installed app has no progress note at all. | Review | P2 | - |
+| TFWP-06 | Carried from the old plan | Combined real-app proof is still the last open step of this chain. | Review | P2 | - |
+| TFMAP-01 | Carried from the old plan | Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back. | Review | P2 | - |
+| TFMAP-02 | Carried from the old plan | No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved. | Review | P2 | - |
+| TFMAP-03 | Carried from the old plan | Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written. | Review | P2 | - |
 | TF-065 | Carried from the old plan | TF-065 — Helpers group under their own folder's project | Review | P2 | - |
 | TF-066 | Carried from the old plan | TF-066 — Helper cards land directly under the card that started them | Review | P2 | - |
 | TF-067 | Carried from the old plan | TF-067 — Tidy existing helpers under their starters | Review | P2 | - |
 | TF-068 | Carried from the old plan | TF-068 — Dropoff replaces the original card instead of adding a new one | Review | P2 | - |
 | TF-069 | Carried from the old plan | 2026-10-02 — TF-069: Keeping terminals in their own projects | Review | P2 | - |
-| TF-069 | Carried from the old plan | 2026-10-01 — Sidebar stability and the dropoff flow (issue register TF-069) — IN REVIEW | Review | P2 | - |
-| (TC-078..TC-085+) | Carried from the old plan | An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear. | Review | P2 | - |
+| OLD-188 | Carried from the old plan | 2026-10-01 — Sidebar stability and the dropoff flow (issue register TF-069) — IN REVIEW | Review | P2 | - |
+| OLD-16 | Carried from the old plan | An October review backlog of hardening items; its ids were later reused by the mobile lane, so which items are still real is unclear. | Review | P2 | - |
 | TC-170 | Carried from the old plan | 2026-10-05 — TC-170–179 lifecycle source continuation | Review | P2 | - |
-| (native runtime) | Carried from the old plan | Says the installed dock, phone acceptance and soak are pending; no later record found. | Review | P2 | - |
+| OLD-18 | Carried from the old plan | Says the installed dock, phone acceptance and soak are pending; no later record found. | Review | P2 | - |
 | TC-206 | Carried from the old plan | 2026-10-05 (night) — TC-206: Voice dictation, Hebrew + English | Review | P2 | - |
 | TF-113 | Carried from the old plan | 2026-10-26 — Automatic terminal recovery (TF-113, IN_PROGRESS) | Review | P2 | - |
-| TF-110 (complaint #18) | Carried from the old plan | Terminal map count investigation — 2026-10-26 (TF-110, reproducing) | Review | P2 | - |
+| OLD-21 | Carried from the old plan | Terminal map count investigation — 2026-10-26 (TF-110, reproducing) | Review | P2 | - |
 | TF-114 | Carried from the old plan | 2026-10-26 — Bot open-request panel (TF-114, IN_PROGRESS) | Review | P2 | - |
 | TF-119 | Carried from the old plan | TF-119 / TF-120 — Removing the unwanted testing panel and checking chat links — VERIFYING | Review | P2 | - |
 | TF-121 | Carried from the old plan | TF-121 — Removing Requests from bot chat — VERIFYING | Review | P2 | - |
@@ -124,9 +124,9 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | TF-152 | Carried from the old plan | 2026-10-28 — TF-152: Selecting and closing/removing bot groups | Review | P2 | - |
 | TF-153 | Carried from the old plan | 2026-10-28 — TF-153: Explaining bot attention | Review | P2 | - |
 | TF-154 | Carried from the old plan | 2026-10-29 — TF-154/155: Closing a chat group view and dismissing technical status | Review | P2 | - |
-| (TASK-98) | Carried from the old plan | Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now. | Review | P2 | - |
-| (complaints #5, #2) | Carried from the old plan | Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live. | Review | P2 | - |
+| TASK-98 | Carried from the old plan | Request-to-result repair overlaps the assignment-contract work (S2.31); unclear which owns what now. | Review | P2 | - |
+| OLD-45 | Carried from the old plan | Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live. | Review | P2 | - |
 | TF-097 | Carried from the old plan | 2026-10-16 — TF-097: Bridge restarts are invisible on the phone; memory capped | Review | P2 | - |
 | TF-096 | Carried from the old plan | 2026-10-16 — TF-096: Every agent works like a Grok Bot teammate | Review | P2 | - |
 | TF-091 | Carried from the old plan | 2026-10-15 — TF-091: Cards say the goal, step and live action at a glance | Review | P2 | - |
-| S1.6 | Carried from the old plan | 2026-10-31 — S1.6 health-coach history import (PRIVATE SCOPE COMPLETE) | Done | P2 | - |
+| OLD-222 | Carried from the old plan | 2026-10-31 — S1.6 health-coach history import (PRIVATE SCOPE COMPLETE) | Done | P2 | - |

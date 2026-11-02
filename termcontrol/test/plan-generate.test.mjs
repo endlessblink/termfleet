@@ -14,13 +14,19 @@ test('the master plan is a clean table: real titles (never P1/P2), real statuses
   const md = renderMasterPlan(d, { carried: [{ id: 'TF-WP-01', title: 'Adapter to the shared queue', class: 'LIVE', reason: 'live read-back open' }], now: '2026-11-02' });
   const rows = parseTable(md);
   assert.equal(rows.length, 4);
-  assert.equal(rows.find((r) => r.id === 'S2.1').task, 'Show the real finish row in his chat.');
-  assert.equal(rows.find((r) => r.id === 'S2.1').status, 'Planned'); assert.equal(rows.find((r) => r.id === 'S2.2').status, 'Done');
+  assert.equal(rows.find((r) => r.id === 'S2-1').task, 'Show the real finish row in his chat.');
+  assert.equal(rows.find((r) => r.id === 'S2-1').status, 'Planned'); assert.equal(rows.find((r) => r.id === 'S2-2').status, 'Done');
   assert.ok(rows.every((r) => !/^P\d$/.test(r.task) && r.task.length > 5));
-  assert.equal(rows.find((r) => r.id === 'TF-WP-01').lane, 'Carried from the old plan');
+  assert.equal(rows.find((r) => r.id === 'TFWP-01').lane, 'Carried from the old plan');
   assert.match(md, /generated/i); assert.doesNotMatch(md, /TC-019/);
 });
 test('generating twice gives the same text', () => {
   const d = db(); importTasksMd(d, TASKS);
   assert.equal(renderMasterPlan(d, { carried: [], now: '2026-11-02' }), renderMasterPlan(d, { carried: [], now: '2026-11-02' }));
+});
+test('every id on the board is shaped LETTERS-NUMBER so the board can read it, and ids are unique', () => {
+  const d = db(); importTasksMd(d, TASKS);
+  const rows = parseTable(renderMasterPlan(d, { carried: [{ id: 'TF-WP-01', title: 'a', class: 'LIVE', reason: 'r' }, { id: '(TC-078..TC-085+)', title: 'b', class: 'UNSURE', reason: 'r' }, { id: 'carried', title: 'c', class: 'LIVE', reason: 'r' }], now: 'x' }));
+  assert.ok(rows.every((r) => /^[A-Z][A-Z0-9]*-\d+$/.test(r.id)), rows.map((r) => r.id).join(','));
+  assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
 });

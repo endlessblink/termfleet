@@ -15,6 +15,16 @@ export function titleOf(raw) {
   return first.replace(/\|/g, '/').slice(0, 150).trim();
 }
 
+/** The board only reads ids shaped like LETTERS-NUMBER (S2-18, TFWP-01); "S2.18" becomes "S2-18" and anything odd becomes OLD-n. */
+export function boardId(id, n) {
+  const t = String(id || '').replace(/\./g, '-').replace(/[^A-Za-z0-9-]/g, '').replace(/-{2,}/g, '-').replace(/^-|-$/g, '').toUpperCase();
+  const m = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(t);
+  if (m) return t;
+  const loose = /^([A-Z][A-Z0-9]*(?:-[A-Z0-9]*[A-Z][A-Z0-9]*)*)-(\d+)$/.exec(t);
+  if (loose) return `${loose[1].replace(/-/g, '')}-${loose[2]}`;
+  if (/^\d/.test(t)) return `T${t}`.replace(/^T(\d+)-(\d+)$/, 'T$1-$2');
+  return `OLD-${n}`;
+}
 const lane = (s) => String(s || 'Plan').replace(/\s*[—-].*$/, '').replace(/\|/g, '/').trim() || 'Plan';
 
 export function renderMasterPlan(db, { carried = [], now = new Date().toISOString().slice(0, 10) } = {}) {
@@ -23,9 +33,11 @@ export function renderMasterPlan(db, { carried = [], now = new Date().toISOStrin
   for (const t of tasks) {
     const open = !t.done;
     const hot = /^S[12]\./.test(t.id);
-    rows.push([t.id, lane(t.section), titleOf(t.raw) || t.id, t.done ? 'Done' : 'Planned', open && hot ? 'P1' : 'P2', '-']);
+    rows.push([boardId(t.id, rows.length + 1), lane(t.section), titleOf(t.raw) || t.id, t.done ? 'Done' : 'Planned', open && hot ? 'P1' : 'P2', '-']);
   }
-  for (const c of carried) rows.push([c.id, 'Carried from the old plan', String(c.title || c.reason).replace(/\|/g, '/').slice(0, 150), c.class === 'DONE' ? 'Done' : 'Review', 'P2', '-']);
+  carried.forEach((c, i) => rows.push([boardId(c.id, i + 1), 'Carried from the old plan', String(c.title || c.reason).replace(/\|/g, '/').slice(0, 150), c.class === 'DONE' ? 'Done' : 'Review', 'P2', '-']));
+  const seen = new Set();
+  rows.forEach((r, i) => { while (seen.has(r[0])) r[0] = `OLD-${100 + i}`; seen.add(r[0]); });   // ids must be unique for the board
   const open = rows.filter((r) => r[3] !== 'Done').length;
   return [
     '# TermFleet — master plan',
