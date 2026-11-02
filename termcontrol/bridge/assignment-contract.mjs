@@ -35,3 +35,23 @@ export function evidenceFor({ task, operation, evidence = [] }) {
   if (canSayStarted({ task, operation, evidence })) return { started: true, gap: null };
   return { started: false, gap: `no acknowledgement from the agent for ${task} (${operation})` };
 }
+
+/** The same delivery id seen again is the same message, never a new assignment. */
+export const isDuplicate = ({ seen = [], delivery }) => seen.includes(delivery);
+
+/** One accountable owner per task; a different agent needs an explicit transfer. A restart reads the recorded owners and keeps them. */
+export function claimOwner({ owners = {}, task, agent, transfer = false }) {
+  const current = owners[task];
+  if (!current || current === agent) return { ok: true, owner: agent };
+  if (transfer) return { ok: true, owner: agent, transferredFrom: current };
+  return { ok: false, owner: current, reason: `already owned by ${current}; transfer explicitly` };
+}
+
+/** A reply belongs to the assignment id it names; an unknown id is never guessed onto the newest assignment. */
+export const attachReply = ({ open = [], reply }) => open.find((a) => a.id === reply?.assignmentId) || null;
+
+/** An empty list of conflicts does not show the workflow works. */
+export function workflowProof({ conflicts, exercisedWithSynthetic }) {
+  if (exercisedWithSynthetic) return { proven: true };
+  return { proven: false, why: conflicts ? 'conflicts exist but the workflow was not exercised' : 'no conflicts exist, so the workflow was never exercised; use isolated synthetic conflicts' };
+}

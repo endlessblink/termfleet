@@ -44,3 +44,26 @@ test('"started" needs current evidence about THIS task and THIS operation; termi
 test('evidenceFor reports exactly what exists, so a report can name the gap instead of guessing', () => {
   assert.deepEqual(evidenceFor({ task: 'PLAN-0301', operation: 'status', evidence: [] }), { started: false, gap: 'no acknowledgement from the agent for PLAN-0301 (status)' });
 });
+
+// The remaining incident cases (S2.31): duplicate delivery, restart, late reply, one owner, zero conflicts.
+import { isDuplicate, claimOwner, attachReply, workflowProof } from '../bridge/assignment-contract.mjs';
+test('duplicate delivery of the same message creates no second assignment', () => {
+  assert.equal(isDuplicate({ seen: ['d1', 'd2'], delivery: 'd2' }), true);
+  assert.equal(isDuplicate({ seen: ['d1'], delivery: 'd3' }), false);
+});
+test('one owner per task: a second claimant is refused unless it is an explicit transfer; a restart keeps the recorded owner', () => {
+  const owners = { 'PLAN-0301': 'agent-1' };
+  assert.deepEqual(claimOwner({ owners, task: 'PLAN-0301', agent: 'agent-2' }), { ok: false, owner: 'agent-1', reason: 'already owned by agent-1; transfer explicitly' });
+  assert.deepEqual(claimOwner({ owners, task: 'PLAN-0301', agent: 'agent-1' }), { ok: true, owner: 'agent-1' });
+  assert.deepEqual(claimOwner({ owners, task: 'PLAN-0301', agent: 'agent-2', transfer: true }), { ok: true, owner: 'agent-2', transferredFrom: 'agent-1' });
+  assert.deepEqual(claimOwner({ owners, task: 'PLAN-0302', agent: 'agent-2' }), { ok: true, owner: 'agent-2' });
+});
+test('a late reply attaches to the assignment it answers, never to the newest one', () => {
+  const open = [{ id: 'A1', task: 'PLAN-0301' }, { id: 'A2', task: 'DESK-RELEASE' }];
+  assert.equal(attachReply({ open, reply: { assignmentId: 'A1' } }).id, 'A1');
+  assert.equal(attachReply({ open, reply: { assignmentId: 'A9' } }), null, 'an unknown reply is not guessed onto another assignment');
+});
+test('zero current conflicts proves nothing about whether the question workflow exists', () => {
+  assert.deepEqual(workflowProof({ conflicts: 0, exercisedWithSynthetic: false }), { proven: false, why: 'no conflicts exist, so the workflow was never exercised; use isolated synthetic conflicts' });
+  assert.equal(workflowProof({ conflicts: 0, exercisedWithSynthetic: true }).proven, true);
+});
