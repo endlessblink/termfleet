@@ -1,0 +1,45 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { invariantSweep } from '../../termcontrol/bridge/invariants.mjs';
+import { Push } from '../../termcontrol/bridge/push.mjs';
+import { judge, settle } from './health-watch.mjs';
+
+const M = 60_000;
+/** A fake bot world with exactly one fault, so each alarm is shown to fire (and stay quiet when nothing is wrong). Never touches live data. */
+function world({ messages = [], helpers = [], order = null } = {}) {
+  const bot = { id: 'drill-bot', name: 'Drill', workOrder: order };
+  return { list: () => [bot], read: () => bot, messages: () => messages, helpers: () => helpers, running: new Map(), pendingQuestionsFor: () => [] };
+}
+const run = (bots, { paused = false, panes = [], times = [0], heartbeatDir = null }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-drill-'));
+  const push = new Push({ dir });
+  const state = { heartbeatDir };
+  const raised = [];
+  for (const t of times) invariantSweep({ bots, panes, automatic: { paused, status: () => ({ reason: 'drill' }) }, now: 5_000_000_000_000 + t, state, notify: (n) => { raised.push(n); push.notify(n).catch(() => {}); } });
+  return { raised, queue: push.read().queue || [] };
+};
+const T = 5_000_000_000_000;
+const scenarios = [
+  ['automation paused', () => run(world(), { paused: true, times: [0, 1 * M, 3 * M] }), (r) => r.raised.some((n) => /paused/i.test(n.title))],
+  ['finish never reported', () => run(world({ helpers: [{ paneId: 'p', at: T - 30 * M, followed: true }] }), { panes: [{ id: 'p', provider: 'codex', turn: 'idle', alive: true }], times: [0, 4 * M] }), (r) => r.raised.some((n) => /finished/i.test(n.title))],
+  ['order idle', () => run(world({ messages: [{ at: T - 20 * M, role: 'bot', text: 'ok' }], order: { state: 'confirmed', checks: [{ text: 'scan', met: false }] } }), { times: [0] }), (r) => r.raised.some((n) => /order/i.test(n.title))],
+  ['promised time', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm1', text: 'I have scheduled another check for 09:50.' }] }), { times: [0] }), (r) => r.raised.some((n) => /promised/i.test(n.title))],
+  ['leaked tag', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm2', text: 'Done. [order-done]' }] }), { times: [0] }), (r) => r.raised.some((n) => /control tag/i.test(n.title))],
+  ['alarm reaches the push queue', () => run(world(), { paused: true, times: [0, 3 * M] }), (r) => r.queue.some((q) => /paused/i.test(q.title))],
+  ['bridge down (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: false, bridgeHeartbeatAt: T }) }), (r) => r.judged.some((p) => p.key === 'bridge-down')],
+  ['bridge silent (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T - 5 * M }) }), (r) => r.judged.some((p) => p.key === 'bridge-silent')],
+  ['stuck operation (outside watcher)', () => ({ judged: judge({ now: T, bridgeActive: true, bridgeHeartbeatAt: T, pendingOps: [{ id: 'x', at: T - 9 * M }] }) }), (r) => r.judged.some((p) => p.key === 'stuck-operation')],
+  ['watcher announces after two sightings', () => { const p = [{ key: 'k', title: 't', body: 'b' }]; const a = settle({ pending: [], announced: [] }, p); return { second: settle(a.state, p) }; }, (r) => r.second.notify.length === 1],
+  ['quiet when healthy', () => run(world({ messages: [{ at: T - 1000, role: 'bot', id: 'm3', text: 'All good.' }] }), { times: [0, 3 * M] }), (r) => r.raised.length === 0],
+];
+
+/** Runs every scenario. `sabotage: 'deaf-paused'` makes the paused detector deaf, to prove the drill itself notices a detector that never fires. */
+export function drill({ sabotage = null } = {}) {
+  const results = scenarios.map(([name, make, expect]) => {
+    let ok = false, error = null;
+    try { let r = make(); if (sabotage === 'deaf-paused' && name === 'automation paused') r = { raised: [], queue: [] }; ok = Boolean(expect(r)); } catch (e) { error = String(e.message || e); }
+    return { name, ok, error };
+  });
+  return { results, failed: results.filter((r) => !r.ok) };
+}
