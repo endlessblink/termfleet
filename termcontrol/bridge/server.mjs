@@ -90,6 +90,7 @@ import { report as agentHealthReport } from '../../scripts/termfleet-agent-healt
 import { checkBotEvents, helperState, retireTerminalPrompt, screenStillAsks, beginPromptObservation, isCurrentPromptObservation } from './bot-events.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { startWatchdog } from './watchdog.mjs';
+import { invariantSweep } from './invariants.mjs';
 import { recoverBotHelpers } from './helper-recovery.mjs';
 import { Push } from './push.mjs';
 import { usageAlerts } from './usage-alerts.mjs';
@@ -683,6 +684,13 @@ async function botEvents() {
   if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }));
 }
 automaticInterval(() => botEvents(), 30_000, 'bot-events');
+// S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused.
+const invariantState = {};
+const invariantTimer = setInterval(async () => {
+  try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), state: invariantState, notify: (note) => bots.notify?.(note) }); }
+  catch (error) { console.error('[invariants]', error.message); }
+}, 60_000);
+invariantTimer.unref?.();
 // Messages held for a Codex agent that was mid-turn go in together once that turn ends (held-messages.mjs).
 automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(async ({ panes, daemon }) => {
   if(automatic.paused)return;

@@ -1,0 +1,48 @@
+import { stateOf } from './orchestrate.mjs';
+import { followActive } from './follows.mjs';
+import { replyProblem } from './reply-contract.mjs';
+
+const M = 60_000;
+/**
+ * The system tells Noam when it breaks (structural plan step 0a, S2.18). Runs on a plain timer OUTSIDE the automatic-actions barrier,
+ * so a pause can never silence it; read-only, one notice per violation, reset when the violation clears.
+ */
+export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), state, notify }) {
+  const fired = (state.fired ||= new Set());
+  const raise = (key, note) => { if (fired.has(key)) return; fired.add(key); try { notify({ force: true, ...note }); } catch { /* an alert never blocks the sweep */ } };
+  const clear = (key) => fired.delete(key);
+
+  // 1. Automatic actions paused: every finished row, wake, progress tick and reminder stops with it (found 2 Nov: 17 hours, silent).
+  if (automatic?.paused) {
+    state.pausedSince ??= now;
+    if (now - state.pausedSince >= 2 * M) raise('paused', { title: 'TermControl: automatic actions are paused', body: `Nothing updates you while this lasts. Cause: ${automatic.status?.().reason || 'unknown'}.`, url: '/' });
+  } else { state.pausedSince = null; clear('paused'); }
+
+  const idle = (state.idleSince ||= {});
+  for (const summary of bots.list?.() || []) {
+    const b = bots.read?.(summary.id) || summary;
+    const msgs = bots.messages?.(b.id) || [];
+    const url = `/#bot:${b.id}`;
+    // 2. An agent the bot follows is idle with no finish row since it started: Noam was told nothing.
+    for (const h of bots.helpers?.(b.id) || []) {
+      if (!h?.paneId || !followActive(h) || !h.followed) continue;
+      const key = `finished:${b.id}:${h.paneId}`;
+      const pane = panes.find((p) => p.id === h.paneId);
+      const rowSince = msgs.some((m) => m.pane === h.paneId && m.system && Number(m.at) > Number(h.at));
+      if (pane && stateOf(pane) === 'idle' && !rowSince) {
+        idle[key] ??= now;
+        if (now - idle[key] >= 3 * M) raise(key, { title: `${b.name}: an agent finished and you were not told`, body: 'Its finish has not reached your chat.', url });
+      } else { delete idle[key]; clear(key); }
+    }
+    // 3. A confirmed order with an open check that nothing has touched for 15 minutes.
+    const order = b.workOrder;
+    const okey = `order:${b.id}`;
+    const lastAt = Number(msgs.at(-1)?.at) || 0;
+    if (order?.state === 'confirmed' && order.checks?.some((c) => !c.met) && lastAt && !bots.running?.has?.(b.id) && !(bots.pendingQuestionsFor?.(b.id) || []).length) {
+      if (now - lastAt >= 15 * M) raise(okey, { title: `${b.name}: your order has sat idle`, body: `Not met: ${order.checks.filter((c) => !c.met).map((c) => c.text).join('; ')}`.slice(0, 200), url });
+    } else clear(okey);
+    // 4. A reply that promises a check time (a promise with no timer behind it).
+    const last = [...msgs].reverse().find((m) => m.role === 'bot');
+    if (last && now - Number(last.at) < 10 * M && replyProblem('', String(last.text || ''))?.kind === 'promise') raise(`promise:${b.id}:${last.id || last.at}`, { title: `${b.name}: a reply promised a check time`, body: String(last.text || '').slice(0, 160), url });
+  }
+}

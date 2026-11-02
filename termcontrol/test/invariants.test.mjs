@@ -1,0 +1,50 @@
+// Noam 2026-11-02 (structural plan step 0a, S2.18): the system tells HIM when it breaks. Runs outside the automatic-actions barrier, so a pause cannot silence it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { invariantSweep } from '../bridge/invariants.mjs';
+import { Bots } from '../bridge/bots.mjs';
+const M = 60_000;
+function setup() {
+  const bots = new Bots({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tf-inv-')), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
+  const { bot } = bots.create({ name: 'Watched', cwd: os.tmpdir() });
+  const alerts = []; const state = {};
+  return { bots, bot, alerts, state, notify: (n) => alerts.push(n) };
+}
+test('automatic actions paused for over 2 minutes: one red notice naming the cause, once, and again only after it clears', () => {
+  const { bots, alerts, state, notify } = setup();
+  const automatic = { paused: true, status: () => ({ paused: true, reason: 'unsettled automatic operations' }) };
+  const run = (now, paused = true) => invariantSweep({ bots, panes: [], automatic: { ...automatic, paused, status: () => ({ paused, reason: 'unsettled automatic operations' }) }, now, state, notify });
+  run(1_000_000); run(1_000_000 + 1 * M); assert.equal(alerts.length, 0, 'not yet 2 minutes');
+  run(1_000_000 + 3 * M); run(1_000_000 + 9 * M); assert.equal(alerts.length, 1);
+  assert.match(alerts[0].title + alerts[0].body, /paused/i); assert.match(alerts[0].body, /unsettled automatic operations/);
+  run(1_000_000 + 10 * M, false); run(1_000_000 + 20 * M); run(1_000_000 + 24 * M); assert.equal(alerts.length, 2, 'a second pause is a second notice');
+});
+test('an agent that is idle for 3 minutes with no finish row and a bot that was told nothing raises a notice', () => {
+  const { bots, bot, alerts, state, notify } = setup();
+  const t0 = 2_000_000_000_000;
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'scan', at: t0 - 30 * M, followed: true }]));
+  const panes = [{ id: 'terminal-h', provider: 'codex', turn: 'idle', alive: true }];
+  const look = (now) => invariantSweep({ bots, panes, automatic: { paused: false, status: () => ({}) }, now, state, notify });
+  look(t0); look(t0 + 2 * M); assert.equal(alerts.length, 0);
+  look(t0 + 4 * M); look(t0 + 8 * M); assert.equal(alerts.filter((a) => /finished/i.test(a.title + a.body)).length, 1);
+});
+test('an open order that nobody works on for 15 minutes raises a notice', () => {
+  const { bots, bot, alerts, state, notify } = setup();
+  const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'x', checks: [{ text: 'scan done', met: false }] }; bots.write(b);
+  bots.append(bot.id, { role: 'bot', text: 'Working on it.' });
+  const base = Date.now();
+  const look = (now) => invariantSweep({ bots, panes: [], automatic: { paused: false, status: () => ({}) }, now, state, notify });
+  look(base + 5 * M); assert.equal(alerts.length, 0);
+  look(base + 16 * M); look(base + 20 * M); assert.equal(alerts.filter((a) => /order/i.test(a.title + a.body)).length, 1);
+});
+test('a bot reply that promises a check time raises a notice once', () => {
+  const { bots, bot, alerts, state, notify } = setup();
+  bots.append(bot.id, { role: 'bot', text: 'Done for now; I have scheduled another check for 09:50.' });
+  const now = Date.now() + 1000;
+  const look = (n) => invariantSweep({ bots, panes: [], automatic: { paused: false, status: () => ({}) }, now: n, state, notify });
+  look(now); look(now + M);
+  assert.equal(alerts.filter((a) => /promis/i.test(a.title + a.body)).length, 1);
+});
