@@ -10,7 +10,7 @@ const M = 60_000;
 function setup() {
   const bots = new Bots({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tf-inv-')), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
   const { bot } = bots.create({ name: 'Watched', cwd: os.tmpdir() });
-  const alerts = []; const state = {};
+  const alerts = []; const state = { heartbeatDir: null };
   return { bots, bot, alerts, state, notify: (n) => alerts.push(n) };
 }
 test('automatic actions paused for over 2 minutes: one red notice naming the cause, once, and again only after it clears', () => {

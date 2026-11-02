@@ -1,0 +1,15 @@
+// Noam 2026-11-02 (step 0 follow-up): the watcher lives OUTSIDE the bridge, so a bridge failure cannot silence it, and the two watch each other.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { judge } from '../../scripts/lib/health-watch.mjs';
+const M = 60_000; const NOW = 10_000_000;
+const ok = { bridgeActive: true, bridgeHeartbeatAt: NOW - 30_000, pendingOps: [] };
+test('a healthy system raises nothing', () => assert.deepEqual(judge({ now: NOW, ...ok }), []));
+test('a dead bridge, a silent bridge heartbeat and a stuck unsettled operation each raise their own notice', () => {
+  assert.deepEqual(judge({ now: NOW, ...ok, bridgeActive: false }).map((p) => p.key), ['bridge-down']);
+  assert.deepEqual(judge({ now: NOW, ...ok, bridgeHeartbeatAt: NOW - 4 * M }).map((p) => p.key), ['bridge-silent']);
+  const stuck = judge({ now: NOW, ...ok, pendingOps: [{ id: 'abc', at: NOW - 5 * M }] });
+  assert.deepEqual(stuck.map((p) => p.key), ['stuck-operation']);
+  assert.match(stuck[0].body, /abc|unsettled/i);
+});
+test('a fresh pending operation is normal and raises nothing', () => assert.deepEqual(judge({ now: NOW, ...ok, pendingOps: [{ id: 'x', at: NOW - 20_000 }] }), []));

@@ -1,6 +1,9 @@
 import { stateOf } from './orchestrate.mjs';
 import { followActive } from './follows.mjs';
 import { replyProblem } from './reply-contract.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const M = 60_000;
 /**
@@ -18,6 +21,15 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
     if (now - state.pausedSince >= 2 * M) raise('paused', { title: 'TermControl: automatic actions are paused', body: `Nothing updates you while this lasts. Cause: ${automatic.status?.().reason || 'unknown'}.`, url: '/' });
   } else { state.pausedSince = null; clear('paused'); }
 
+  // The bridge and the outside watcher watch each other (scripts/health-watcher.mjs): this side writes its heartbeat and notices a silent watcher.
+  if (state.heartbeatDir !== null) {
+    const hdir = state.heartbeatDir || path.join(os.homedir(), '.config', 'termcontrol', 'health');
+    try {
+      fs.mkdirSync(hdir, { recursive: true }); fs.writeFileSync(path.join(hdir, 'bridge-heartbeat.json'), JSON.stringify({ at: now }));
+      const w = JSON.parse(fs.readFileSync(path.join(hdir, 'watcher-heartbeat.json'), 'utf8'));
+      if (now - Number(w.at) > 5 * M) raise('watcher-silent', { title: 'TermControl: the outside health watcher stopped', body: 'Nothing is checking the bridge from outside any more.', url: '/' }); else clear('watcher-silent');
+    } catch { /* no watcher heartbeat yet: the timer is not installed */ }
+  }
   const idle = (state.idleSince ||= {});
   for (const summary of bots.list?.() || []) {
     const b = bots.read?.(summary.id) || summary;

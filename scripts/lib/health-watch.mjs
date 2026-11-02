@@ -1,0 +1,10 @@
+const M = 60_000;
+/** Pure: what is wrong right now? Facts in, a list of {key,title,body} out. The caller notifies once per key and resets when the key clears. */
+export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [] }) {
+  const problems = [];
+  if (!bridgeActive) problems.push({ key: 'bridge-down', title: 'TermControl: the chat bridge is down', body: 'Your bots cannot answer and nothing updates you.' });
+  else if (!Number.isFinite(bridgeHeartbeatAt) || now - bridgeHeartbeatAt > 3 * M) problems.push({ key: 'bridge-silent', title: 'TermControl: the bridge is running but its self-check went silent', body: 'Its health check has not reported for over 3 minutes.' });
+  const stuck = pendingOps.filter((o) => now - Number(o.at) > 2 * M);
+  if (stuck.length) problems.push({ key: 'stuck-operation', title: 'TermControl: an unsettled automatic operation is holding everything', body: `${stuck.length} unsettled operation(s) (first ${String(stuck[0].id).slice(0, 8)}) keep automatic actions paused.` });
+  return problems;
+}
