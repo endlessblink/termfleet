@@ -55,3 +55,13 @@ export function summarize(db) {
   for (const r of db.prepare('SELECT status, COUNT(*) AS n FROM items GROUP BY status').all()) byStatus[r.status] = Number(r.n);
   return { total: Number(db.prepare('SELECT COUNT(*) AS n FROM items').get().n), byStatus, events: Number(db.prepare('SELECT COUNT(*) AS n FROM events').get().n) };
 }
+
+/** Writes already-serialised ledger lines (one JSON event per line) into the database, once each; best effort by the caller. */
+export function shadowAppend(db, text) {
+  const insert = db.prepare('INSERT OR IGNORE INTO events (hash, at, e, item_id, json) VALUES (?, ?, ?, ?, ?)');
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    let row; try { row = JSON.parse(line); } catch { row = {}; }
+    insert.run(crypto.createHash('sha256').update(line).digest('hex'), Number(row.at) || null, row.e || null, row.id || null, line);
+  }
+}

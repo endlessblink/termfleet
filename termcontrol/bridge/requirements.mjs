@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { seenProofProblem } from '../../scripts/lib/seen-proof.mjs';
+import { openStore, shadowAppend } from './task-store.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -235,8 +236,19 @@ function withLock(dir, fn) {
   try { return fn(); } finally { try { fs.rmdirSync(lock); } catch { /* gone */ } }
 }
 
+// Shadow period (S2.32): every ledger write is also written to the task database so the two can be compared before the database becomes the source.
+const shadowDbs = new Map();
+function shadowWrite(dir, text) {
+  const real = path.join(os.homedir(), '.local', 'share', 'termfleet', 'requirements');
+  const target = process.env.TF_SHADOW_FOR_DIR === dir ? process.env.TF_SHADOW_DB : (path.resolve(dir) === real ? path.join(os.homedir(), '.local', 'share', 'termfleet', 'plan-tasks.db') : null);
+  if (!target) return;
+  let db = shadowDbs.get(target);
+  if (!db) { db = openStore(target); shadowDbs.set(target, db); }
+  shadowAppend(db, text);
+}
 function append(dir, events, durable = false) {
   const text = events.map((e) => JSON.stringify(e)).join('\n') + '\n';
+  try { shadowWrite(dir, text); } catch { /* the shadow database never stops a ledger write */ }
   if (!durable) { fs.appendFileSync(ledgerFile(dir), text, { mode: 0o600 }); return; }
   const fd = fs.openSync(ledgerFile(dir), fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
   try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }

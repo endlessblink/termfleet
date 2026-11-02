@@ -37,3 +37,9 @@ test('a plan file edited by hand raises one notice naming the line', () => {
   const p = judge({ ...ok, planDrift: { drift: true, firstDifference: 'line 7: database says "a", file says "b"' } });
   assert.deepEqual(p.map((x) => x.key), ['plan-drift']); assert.match(p[0].body, /line 7/);
 });
+// S2.32 shadow: the ledger and its database copy must agree.
+test('the ledger and the task database copy disagreeing by more than 100 events raises one notice', () => {
+  const ok = { now: NOW, bridgeActive: true, bridgeHeartbeatAt: NOW - 1000, pendingOps: [] };
+  assert.deepEqual(judge({ ...ok, ledgerShadow: { ledger: 55700, db: 55690 } }), []);
+  assert.deepEqual(judge({ ...ok, ledgerShadow: { ledger: 55700, db: 50000 } }).map((p) => p.key), ['ledger-shadow-drift']);
+});
