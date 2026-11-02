@@ -4,6 +4,46 @@ Status: in_progress. Canonical owner approval b8db5750e8c9 was verified Genuine;
 its scope is the additional connection proposed in RULE-ONLY-REVIEW.md and
 recorded as the pending question against the original repair requests.
 
+## Current acceptance result — popup NOT delivered
+
+The corrected startup release595a3186b4 was installed through the unchanged
+release workflow; its real PID3952105 and source digest
+bb3eab05ec4739ab1ebb4ecd5ef20f68904589be43695bc265658bc83dcaff3c
+matched authenticated product read-back. D101 proved the full-inventory startup
+regression fails on bc40e63838 and passes on595a3186b4.
+
+One actual turn was submitted, permanently consuming the actual-turn marker.
+The host produced an MCP item but no owner card; the adapter classified item
+completion as `host-request-cancelled`. That label was misleading: it proves no
+host Allow was sent, not that the tool was cancelled. The record-only native
+site request may have run without a host click. No page tool was available,
+no page read was requested, and the native request cannot grant access. Exact
+sanitized read-back and marker hash are in LIVE-REQUEST-RESULT.json. Do not
+reset either receipt or send another actual request under this approval.
+
+Independent exact-release source review found the policy error: AppToolApproval
+`Approve` returns false from requires_mcp_tool_approval_for_mode, while `Prompt`
+returns true. Both runner-local default/per-tool settings must be `prompt`.
+Earlier fake-host tests forced an approval event regardless of that enum and
+therefore missed this integration error. Those earlier test passes do NOT
+prove a real host gate. The correction includes an actual installed-host fake
+provider/MCP regression and truthful bounded completion diagnostics. Neither
+the ordinary bot rule nor any global/user/native configuration is changed.
+
+After the corrected source is verified and loaded, a new explicitly authorized
+single consent test is required. There is currently no button for Noam to click.
+Host approval still cannot stand in for native/kernel consent. No external
+In-Control source, Desk source, real browser or screen was changed.
+
+The corrected six-file focused suite passed33/33, zero skips,5.104s, with
+TERMFLEET_CODEX_SCHEMA_SMOKE=1. This includes7 installed-host checks against a
+local fake Responses provider and fake MCP server under isolated CODEX_HOME.
+Production SiteConsentHost configuration now produces the real item-bound RPC
+and holds at zero fake tool calls until exact authenticated Allow; Allow gives
+one call, Deny zero, wrong owner401, stale/replay409. A separate negative fixture
+proves the old approve mode executes without asking. No real account, browser,
+native tool or additional live consent request is involved in these checks.
+
 ## Behavior and exact limits
 
 The usual bot launcher is unchanged. Its explicit old rules remain:

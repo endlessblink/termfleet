@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-02T23:15:38.598Z",
+  "updatedAt": "2026-11-02T23:21:00.370Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17855,8 +17855,13 @@
       "guard": "site-consent-host and site-consent-http fake host refusal regressions; authenticated owner button delivery",
       "evidence": [
         {
+          "kind": "source",
+          "at": "2026-11-02T23:19:06.365Z",
+          "note": null
+        },
+        {
           "kind": "focused-test",
-          "at": "2026-11-02T23:15:38.598Z",
+          "at": "2026-11-02T23:21:00.369Z",
           "note": null
         }
       ],
@@ -17911,6 +17916,18 @@
         },
         {
           "at": "2026-11-02T23:15:38.598Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
+        },
+        {
+          "at": "2026-11-02T23:19:06.365Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": null
+        },
+        {
+          "at": "2026-11-02T23:21:00.370Z",
           "type": "evidence",
           "kind": "focused-test",
           "note": null

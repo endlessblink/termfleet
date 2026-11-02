@@ -64,8 +64,8 @@ export function siteConsentConfig(serverNames, serverTransports = {}) {
   }
   const prefix = `mcp_servers.${SITE_CONSENT.server}`;
   config[`${prefix}.enabled_tools`] = [SITE_CONSENT.tool];
-  config[`${prefix}.default_tools_approval_mode`] = 'approve';
-  config[`${prefix}.tools.${SITE_CONSENT.tool}.approval_mode`] = 'approve';
+  config[`${prefix}.default_tools_approval_mode`] = 'prompt';
+  config[`${prefix}.tools.${SITE_CONSENT.tool}.approval_mode`] = 'prompt';
   return { approvalPolicy: { granular: { ...granular } }, approvalsReviewer: 'user', sandbox: 'read-only', config };
 }
 
@@ -89,7 +89,7 @@ export class SiteConsentHost {
   #thread; #turn; #item; #entry; #started = false; #closed = false;
   #phase = 'idle'; #seen = new Set(); #accepted = false; #timeout;
   #stage = 'idle'; #failure = null;
-  #turnStartSubmitted = false;
+  #turnStartSubmitted = false; #toolCompletionStatus = null;
   constructor(options) {
     const { ownerId, botId, origin, authenticate, beforeTurn, cwd, ttlMs = 15 * 60_000 } = options || {};
     if (![ownerId, botId, origin, cwd].every(x => typeof x === 'string' && x.length > 0)
@@ -101,7 +101,8 @@ export class SiteConsentHost {
   status() { return { phase: this.#phase, started: this.#started, closed: this.#closed,
     threadId: this.#thread || null, turnId: this.#turn || null, pending: Boolean(this.#entry),
     hostAllowed: this.#accepted, nativeAccessGranted: false, pageReads: 0,
-    preparationStage: this.#stage, failure: this.#failure, turnStartSubmitted: this.#turnStartSubmitted }; }
+    preparationStage: this.#stage, failure: this.#failure, turnStartSubmitted: this.#turnStartSubmitted,
+    toolCompletionStatus: this.#toolCompletionStatus }; }
   #fail(code, rpcCode = null) {
     if (!this.#failure) this.#failure = { stage: this.#stage, code,
       ...(Number.isSafeInteger(rpcCode) ? { rpcCode } : {}) };
@@ -211,7 +212,9 @@ export class SiteConsentHost {
       this.#item = item; return;
     }
     if (message.method === 'item/completed' && this.#context(p) && p.item?.id === this.#item?.id) {
-      this.#state(this.#accepted ? 'host-request-completed' : 'host-request-cancelled'); this.close(); return;
+      this.#toolCompletionStatus = ['completed', 'failed'].includes(p.item.status) ? p.item.status : 'unknown';
+      if (!this.#accepted) this.#fail('tool-completed-without-owner-answer');
+      this.#state(this.#accepted ? 'host-request-completed' : 'host-request-without-owner-answer'); this.close(); return;
     }
     if (message.method !== 'item/tool/requestUserInput') {
       // No other server-origin request can be answered by this bridge.
@@ -275,6 +278,6 @@ export class SiteConsentHost {
     for (const rpc of this.#pendingRpc.values()) { clearTimeout(rpc.timer); rpc.reject(new Error('Host connection closed.')); }
     this.#pendingRpc.clear();
     try { this.#child?.stdin.end(); this.#child?.kill('SIGTERM'); } catch { /* already disconnected */ }
-    if (!['host-request-completed', 'host-request-cancelled', 'host-denied'].includes(this.#phase)) this.#state('closed');
+    if (!['host-request-completed', 'host-request-without-owner-answer', 'host-denied'].includes(this.#phase)) this.#state('closed');
   }
 }

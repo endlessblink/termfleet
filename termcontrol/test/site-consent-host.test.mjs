@@ -51,7 +51,8 @@ test('isolated config enables only the exact site tool and manual host prompts, 
   assert.deepEqual(config.approvalPolicy, { granular: { mcp_elicitations: true, rules: false, sandbox_approval: false, skill_approval: false, request_permissions: false } });
   assert.deepEqual(config.config['mcp_servers.other'], { enabled: false, command: '/bin/false' });
   assert.deepEqual(config.config[`mcp_servers.${SITE_CONSENT.server}.enabled_tools`], [SITE_CONSENT.tool]);
-  assert.equal(config.config[`mcp_servers.${SITE_CONSENT.server}.tools.${SITE_CONSENT.tool}.approval_mode`], 'approve');
+  assert.equal(config.config[`mcp_servers.${SITE_CONSENT.server}.default_tools_approval_mode`], 'prompt');
+  assert.equal(config.config[`mcp_servers.${SITE_CONSENT.server}.tools.${SITE_CONSENT.tool}.approval_mode`], 'prompt');
   assert.equal(config.config['features.tool_call_mcp_elicitation'], false);
   assert.equal(config.config['features.shell_tool'], false);
   for (const feature of ['hooks', 'unified_exec', 'browser_use', 'computer_use', 'image_generation'])
@@ -110,6 +111,15 @@ test('expiry, duplicate, disconnect, turn and item completion invalidate old but
     assert.equal(f.writes.some(x => x.result?.answers?.mcp_tool_call_approval_call?.answers?.includes('Allow')), false);
     assert.equal(f.toolCalls.length, 0);
   }
+});
+test('completion without an owner answer is reported as a gate failure, never owner cancellation', async t => {
+  const f = fixture(); t.after(() => f.host.close()); await started(f); pending(f);
+  f.emit({ method: 'item/completed', params: { threadId: 'thread', turnId: 'turn', item: { id: 'call', status: 'completed' } } });
+  assert.equal(f.host.status().phase, 'host-request-without-owner-answer');
+  assert.equal(f.host.status().toolCompletionStatus, 'completed');
+  assert.equal(f.host.status().failure.code, 'tool-completed-without-owner-answer');
+  assert.equal(f.host.status().hostAllowed, false);
+  assert.equal(f.host.cards(owner).body.cards.length, 0);
 });
 test('inventory discovery returns only names and refuses missing or malformed selected server', async () => {
   const discovery = servers => discoverSiteConsentServers({ execFileImpl: (bin, args, options, callback) => {
