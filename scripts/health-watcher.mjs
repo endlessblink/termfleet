@@ -23,6 +23,8 @@ try {
   browserUnits = units.length;
   for (const u of units) { const cg = execFileSync('systemctl', ['--user', 'show', u, '-p', 'ControlGroup', '--value'], { encoding: 'utf8' }).trim(); try { browserProcs += fs.readFileSync(`/sys/fs/cgroup${cg}/cgroup.procs`, 'utf8').split('\n').filter(Boolean).length; } catch { /* unit just ended */ } }
 } catch { /* no browser services: nothing to count */ }
+// S2.30: a day of measured counts decides the cap on open browsers per bot; recorded only while a browser exists, so the file stays small.
+if (browserUnits > 0) { try { fs.appendFileSync(path.join(cfg, 'health', 'browser-counts.jsonl'), JSON.stringify({ at: now, units: browserUnits, procs: browserProcs }) + '\n'); } catch { /* counting never fails the watcher */ } }
 let planDrift = null, ledgerShadow = null;
 try {
   const { openStore } = await import('../termcontrol/bridge/task-store.mjs'); const { viewDrift } = await import('../termcontrol/bridge/task-door.mjs');
