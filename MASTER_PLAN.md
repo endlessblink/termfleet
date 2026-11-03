@@ -55,7 +55,7 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | S2-34 | Slice 2 | THE PROJECT MASTER_PLAN.md IS GENERATED FROM THE TASK DATABASE, AFTER A FULL REVIEW. | Planned | P1 | - |
 | S2-35 | Slice 2 | AN INTERRUPTED DELIVERY MUST NEVER PAUSE ALL AUTOMATION. | Planned | P1 | - |
 | S2-36 | Slice 2 | CLAIM CHECK GATE. | Planned | P1 | - |
-| S2-37 | Slice 2 | PROVE THE BUILT ITEMS (Noam 3 Nov: why are so many in Review and not Done?). | Planned | P1 | - |
+| S2-37 | Slice 2 | PROVE THE BUILT ITEMS WITHOUT NOAM (Noam 3 Nov: 'I cant test the 54, its just wasteful'). | Planned | P1 | - |
 | T0-1 | Later | Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file | Planned | P2 | - |
 | T0-2 | Later | Root-cause fixes planned as their own change for every BROKEN row, verified by Noam approving that change | Planned | P2 | - |
 | T1-1 | Later | Entry format and kinds implemented per specs/conversation-record; verified by a test per scenario in that spec | Planned | P2 | - |
