@@ -203,6 +203,19 @@ export function beginPromptObservation(bots) {
 export function isCurrentPromptObservation(bots, round) {
   return promptRounds.get(bots) === round;
 }
+
+// A stale output-activity flag must not turn an explicit manual gate into hours
+// of claimed work. Unknown turns, pending tools and unknown work retain alerts.
+function waitingForAssignedWork(bots, botId, pane) {
+  if (!['idle', 'waiting'].includes(pane?.turn) || pane.pendingTools === true) return false;
+  try {
+    const work = bots.openWork?.(botId);
+    if (!Array.isArray(work)) return false;
+    const assigned = work.filter(item => item.where === pane.id);
+    return assigned.length > 0 && assigned.every(item => item.status === 'waiting');
+  } catch { return false; }
+}
+
 export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
   const round = beginPromptObservation(bots);
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
@@ -360,7 +373,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       } else if (state === 'working' || state === 'idle') crashed = false;
       // The system, not the model, reports progress: the agent's own latest step every 5 minutes while it runs (R-21942).
       let { tickAt = 0 } = before;
-      if (state === 'working' && !asking && Number(h.at) > 0) {
+      const waitingOnAssignedWork = state === 'working' && waitingForAssignedWork(bots, b.id, pane);
+      if (state === 'working' && !asking && !waitingOnAssignedWork && Number(h.at) > 0) {
         const lastTick = tickAt || Number(h.at);
         if (now - lastTick >= 5 * 60_000) {
           tickAt = now;
@@ -368,7 +382,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           const ran = Math.max(1, Math.round((now - Number(h.at)) / 60_000));
           bots.append(b.id, { role: 'event', text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${step || 'still working'} · running ${ran} min` });
         }
-      } else if (state !== 'working') tickAt = 0;
+      } else if (state !== 'working' || waitingOnAssignedWork) tickAt = 0;
       // The agent says it is blocked (R-21927): the bot gets the exact text and looks for a way around first; Noam sees one row.
       let { blockedSaid = null } = before;
       const saysBlocked = state === 'working' && !asking ? blockedLine(agentSays(pane)) : null;
@@ -379,14 +393,14 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       blockedSaid = saysBlocked || (state === 'working' ? null : blockedSaid);
       // Running far longer than such work usually takes (twice the usual, at least 30 minutes): the bot reads it once and decides; Noam is not asked (R-21839).
       let { overlong = false } = before;
-      if (state === 'working' && !asking && !overlong && Number(h.at) > 0) {
+      if (state === 'working' && !asking && !waitingOnAssignedWork && !overlong && Number(h.at) > 0) {
         const usual = usualMinutes(durationsFromBots(path.dirname(bots.folder(b.id))));
         const ranMin = Math.round((now - Number(h.at)) / 60_000);
         if (usual && ranMin >= 30 && ranMin >= usual.minutes * 2) {
           overlong = true;
           bots.wake(b.id, `Your terminal agent for "${label}" has been working for ${ranMin} minutes; such work usually takes about ${usual.minutes}. Read it now (termfleet-team read ${h.paneId}) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.`, 'helper-quiet');
         }
-      } else if (state !== 'working') overlong = false;
+      } else if (state !== 'working' || waitingOnAssignedWork) overlong = false;
       // Stopped on an error, a limit or a blocked command: Noam hears it now, once per problem.
       let { stuck = null } = before;
       if (state === 'idle' && pane) {

@@ -1,0 +1,141 @@
+TAP version 13
+# Subtest: recorded1734-minute idle/waiting inputs never emit elapsed work, including fresh sweep memory
+not ok 1 - recorded1734-minute idle/waiting inputs never emit elapsed work, including fresh sweep memory
+  ---
+  duration_ms: 9.910044
+  type: 'test'
+  location: '/media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:33:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   rows: [
+    +     {
+    +       at: 1793749885502,
+    +       id: '2da3fb95f5fa',
+    +       role: 'event',
+    +       text: 'a terminal agent · Waiting for owner · running 1734 min'
+    +     },
+    +     {
+    +       at: 1793749885503,
+    +       id: 'bb01612ada8b',
+    +       role: 'event',
+    +       text: 'a terminal agent · Waiting for owner · running 1744 min'
+    +     },
+    +     {
+    +       at: 1793749885504,
+    +       id: 'cd1ed7ac87b3',
+    +       role: 'event',
+    +       text: 'a terminal agent · Waiting for owner · running 1754 min'
+    +     }
+    +   ],
+    +   wakes: [
+    +     'Your terminal agent for "original request" has been working for 1734 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.',
+    +     'Your terminal agent for "original request" has been working for 1744 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.',
+    +     'Your terminal agent for "original request" has been working for 1754 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.'
+    +   ]
+    -   rows: [],
+    -   wakes: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    wakes:
+    rows:
+  actual:
+    wakes:
+      0: 'Your terminal agent for "original request" has been working for 1734 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.'
+      1: 'Your terminal agent for "original request" has been working for 1744 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.'
+      2: 'Your terminal agent for "original request" has been working for 1754 minutes; such work usually takes about 8. Read it now (termfleet-team read terminal-h) and decide yourself: if it is making progress, leave it and tell Noam one plain line with a new time you will check again; if it is stuck or repeating itself, send it a short correction or replace it with a fresh agent. Do not ask Noam to do anything.'
+    rows:
+      0:
+        id: '2da3fb95f5fa'
+        at: 1793749885502
+        role: 'event'
+        text: 'a terminal agent · Waiting for owner · running 1734 min'
+      1:
+        id: 'bb01612ada8b'
+        at: 1793749885503
+        role: 'event'
+        text: 'a terminal agent · Waiting for owner · running 1744 min'
+      2:
+        id: 'cd1ed7ac87b3'
+        at: 1793749885504
+        role: 'event'
+        text: 'a terminal agent · Waiting for owner · running 1754 min'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:36:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: genuinely active turn despite waiting assignments retains elapsed-work alerts
+ok 2 - genuinely active turn despite waiting assignments retains elapsed-work alerts
+  ---
+  duration_ms: 2.115195
+  type: 'test'
+  ...
+# Subtest: pending tool despite idle label retains elapsed-work alerts
+ok 3 - pending tool despite idle label retains elapsed-work alerts
+  ---
+  duration_ms: 1.703167
+  type: 'test'
+  ...
+# Subtest: unknown turn retains elapsed-work alerts
+ok 4 - unknown turn retains elapsed-work alerts
+  ---
+  duration_ms: 1.838808
+  type: 'test'
+  ...
+# Subtest: mixed waiting and actionable work retains elapsed-work alerts
+ok 5 - mixed waiting and actionable work retains elapsed-work alerts
+  ---
+  duration_ms: 1.818729
+  type: 'test'
+  ...
+# Subtest: empty assignment inventory retains elapsed-work alerts
+ok 6 - empty assignment inventory retains elapsed-work alerts
+  ---
+  duration_ms: 2.022848
+  type: 'test'
+  ...
+# Subtest: unavailable assignment inventory retains elapsed-work alerts
+ok 7 - unavailable assignment inventory retains elapsed-work alerts
+  ---
+  duration_ms: 1.411719
+  type: 'test'
+  ...
+# Subtest: actual work resuming after an idle waiting gate still alerts
+not ok 8 - actual work resuming after an idle waiting gate still alerts
+  ---
+  duration_ms: 1.52963
+  type: 'test'
+  location: '/media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///media/endlessblink/data/.dev-tmp/endlessblink/waiting-work-alerts/termcontrol/test/waiting-work-alerts.test.mjs:56:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 6
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 120.346437

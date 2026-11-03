@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-03T22:31:09.618Z",
+  "updatedAt": "2026-11-03T23:52:21.418Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18027,6 +18027,74 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Four failure-first headless tests fail on actual previous d115a19e21 and pass on e4f247ea0b. Close usable after refusal/uncertainty/success or no answer; Chat interaction restored, no reopen or retry; six existing HTTP/UI checks pass."
+        }
+      ]
+    },
+    {
+      "id": "TF-167",
+      "title": "Idle waiting requests produce elapsed working alerts",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Old helper assignment plus producing flag counts idle waiting as1734 minutes of active work",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/waiting-work-alerts.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-03T23:52:21.418Z",
+          "note": "8 exact-input candidate tests plus17 existing progress/bot-event cases pass. 2RED before fix; preserves active, unknown, pending-tool and mixed-work alerts."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reproduce all-waiting idle alert then guard elapsed messages while preserving active work",
+      "history": [
+        {
+          "at": "2026-11-03T23:50:27.451Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T23:50:27.494Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T23:50:27.533Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T23:52:21.297Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Actual1734-minute inputs reproduce2RED cases; active/unknown safeguards pass baseline"
+        },
+        {
+          "at": "2026-11-03T23:52:21.340Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T23:52:21.378Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "25 focused and adjacent tests pass; installed proof pending"
+        },
+        {
+          "at": "2026-11-03T23:52:21.418Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "8 exact-input candidate tests plus17 existing progress/bot-event cases pass. 2RED before fix; preserves active, unknown, pending-tool and mixed-work alerts."
         }
       ]
     }
