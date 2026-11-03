@@ -251,11 +251,13 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         const block = blockedLine(says);
         bots.append(b.id, { role: 'event', system: block ? 'blocked' : 'finished', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${block ? 'blocked' : 'finished'}${says ? ` · ${says}` : ''}` });
       }
-      if (viaScreen && before.state === 'working' && state === 'idle') {
+      // S2.25: the row is saved before the wake. A kill between the two left a followed agent with its row and no wake, for good. The follow only ends AFTER the wake, so a followed idle agent with a finish row is still owed its wake (chat record decides, no new store).
+      const wakeOwed = viaScreen && state === 'idle' && h.followed && before.state !== 'working' && (bots.messages?.(b.id) || []).some((m) => m.pane === h.paneId && ['finished', 'blocked'].includes(m.system) && Number(m.at) > Number(h.at));
+      if (viaScreen && state === 'idle' && (before.state === 'working' || wakeOwed)) {
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {
-          bots.endFollow?.(b.id, h.paneId);
           bots.wake(b.id, `The terminal agent you followed ("${label}") has finished its turn, and the follow has now ended. Read its result (termfleet-team read ${h.paneId}) and, only if it is the job you told Noam you would report on, tell him in plain words. Follow it again only if Noam asked you to keep watching it.`, 'helper-finished');
+          bots.endFollow?.(b.id, h.paneId);
         } else if (!finishedAt) {
           const files = closeCheck(pane, h);
           blocked = files.length > 0;

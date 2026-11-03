@@ -122,3 +122,27 @@ test('every sweep kicks each bot, so queued work cannot sit waiting for a new ev
   await checkBotEvents({ bots, seen, now: t0, panes: [], readAsk: async () => null });
   assert.deepEqual(kicked, [bot.id]);
 });
+// S2.25 (Noam chose: the chat record decides, no separate log): kill the bridge in the middle of a finish, after the row is saved but before the bot is woken.
+test('S2.25: killed between the finish row and the wake, the restarted bridge still wakes the bot, once', async () => {
+  const { bots, bot, woke, t0 } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'pc-helper', at: t0, followed: true, provider: 'codex', name: 'Codex' }]));
+  const fresh = bots.read(bot.id); fresh.helperEnrollments = { '["terminal-h","1","codex","s"]': { cursor: 5, source: 'x' } }; bots.write(fresh);
+  // The first process saved the finish row, then died before waking the bot.
+  bots.append(bot.id, { role: 'event', system: 'finish', pane: 'terminal-h', text: 'Codex finished: saved its results', at: t0 + 5 * M });
+  const restarted = new Bots({ dir: path.dirname(bots.folder(bot.id)), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
+  const woke2 = []; restarted.wake = (id, text, why) => { woke2.push({ text, why }); return { ok: true }; };
+  const seen = new Map();
+  for (const now of [t0 + 10 * M, t0 + 11 * M, t0 + 20 * M]) await checkBotEvents({ bots: restarted, seen, now, panes: [{ id: 'terminal-h', provider: 'codex', turn: 'idle', statedTask: 'saved its results' }], readAsk: async () => null });
+  assert.equal(woke2.filter((w) => w.why === 'helper-finished').length, 1, 'the bot is woken once after the restart');
+  assert.equal(restarted.messages(bot.id).filter((m) => m.role === 'event' && m.system === 'finish' && m.pane === 'terminal-h').length, 1, 'no second finish row');
+});
+test('S2.25: same kill for a Claude-screen agent (no hook): the restarted bridge still wakes the bot, once', async () => {
+  const { bots, bot, t0 } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'pc-helper', at: t0, followed: true, provider: 'claude', name: 'Claude' }]));
+  bots.append(bot.id, { role: 'event', system: 'finished', pane: 'terminal-h', text: 'Claude · finished · saved its results', at: t0 + 5 * M });
+  const restarted = new Bots({ dir: path.dirname(bots.folder(bot.id)), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
+  const woke2 = []; restarted.wake = (id, text, why) => { woke2.push({ text, why }); return { ok: true }; };
+  const seen = new Map();
+  for (const now of [t0 + 10 * M, t0 + 11 * M, t0 + 20 * M]) await checkBotEvents({ bots: restarted, seen, now, panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'saved its results' }], readAsk: async () => null });
+  assert.equal(woke2.filter((w) => w.why === 'helper-finished').length, 1);
+});
