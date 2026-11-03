@@ -37,7 +37,7 @@ export function renderMasterPlan(db, { carried = [], now = new Date().toISOStrin
     const hot = /^S[12]\./.test(t.id);
     rows.push([boardId(t.id, rows.length + 1), lane(t.section), titleOf(t.raw) || t.id, t.done ? 'Done' : 'Planned', open && hot ? 'P1' : 'P2', '-']);
   }
-  carried.forEach((c, i) => rows.push([boardId(c.id, i + 1), 'Carried from the old plan', String(c.title || c.reason).replace(/\|/g, '/').slice(0, 150), c.class === 'DONE' ? 'Done' : (c.state || 'Review'), 'P2', '-']));
+  carried.filter((c) => !c.archived).forEach((c, i) => rows.push([boardId(c.id, i + 1), 'Carried from the old plan', String(c.title || c.reason).replace(/\|/g, '/').slice(0, 150), c.class === 'DONE' ? 'Done' : (c.state || 'Review'), 'P2', '-']));
   const seen = new Set();
   rows.forEach((r, i) => { while (seen.has(r[0])) r[0] = `OLD-${100 + i}`; seen.add(r[0]); });   // ids must be unique for the board
   const open = rows.filter((r) => r[3] !== 'Done').length;
