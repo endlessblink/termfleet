@@ -88,31 +88,31 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | TFWP-05 | Carried from the old plan | Link launching an agent to its task, project and terminal | Review | P2 | - |
 | TFWP-06 | Carried from the old plan | Prove the whole task board works together in the real app | Review | P2 | - |
 | TFMAP-01 | Carried from the old plan | Keep the sidebar order steady and move map spots only on drag | Review | P2 | - |
-| TFMAP-02 | Carried from the old plan | Dictate by voice onto the desktop map | Review | P2 | - |
-| TFMAP-03 | Carried from the old plan | Jump straight to a chosen terminal with a keyboard shortcut | Review | P2 | - |
+| TFMAP-02 | Carried from the old plan | Dictate by voice onto the desktop map | Planned | P2 | - |
+| TFMAP-03 | Carried from the old plan | Jump straight to a chosen terminal with a keyboard shortcut | Planned | P2 | - |
 | TF-065 | Carried from the old plan | Group helper terminals under their own folder's project | Review | P2 | - |
 | TF-066 | Carried from the old plan | Place helper cards directly under the card that started them | Review | P2 | - |
-| TF-067 | Carried from the old plan | Tidy existing helper cards under the cards that started them | Review | P2 | - |
-| TF-068 | Carried from the old plan | Decide whether handing off should replace the original card | Review | P2 | - |
+| TF-067 | Carried from the old plan | Tidy existing helper cards under the cards that started them | Planned | P2 | - |
+| TF-068 | Carried from the old plan | Decide whether handing off should replace the original card | Planned | P2 | - |
 | TF-069 | Carried from the old plan | Fix helpers that start without a known starter terminal | Review | P2 | - |
 | OLD-188 | Carried from the old plan | Confirm the sidebar and handoff fixes work in daily use | Review | P2 | - |
-| TC-206 | Carried from the old plan | Dictate by voice in Hebrew and English | Review | P2 | - |
+| TC-206 | Carried from the old plan | Dictate by voice in Hebrew and English | Planned | P2 | - |
 | TF-113 | Carried from the old plan | Recover terminals automatically after a crash or restart | Review | P2 | - |
 | TF-114 | Carried from the old plan | Show the bot open-requests panel correctly | Review | P2 | - |
-| TF-119 | Carried from the old plan | Remove the unwanted test panel and check chat links work | Review | P2 | - |
-| TF-121 | Carried from the old plan | Remove the Requests section from bot chat | Review | P2 | - |
+| TF-119 | Carried from the old plan | Remove the unwanted test panel and check chat links work | Planned | P2 | - |
+| TF-121 | Carried from the old plan | Remove the Requests section from bot chat | Planned | P2 | - |
 | TF-126 | Carried from the old plan | Make bot answers match what actually happened | Review | P2 | - |
 | TF-129 | Carried from the old plan | Show the right caller and worker in bot chats | Review | P2 | - |
 | TF-130 | Carried from the old plan | Make main and quick bot answers easy to read | Review | P2 | - |
 | TF-127 | Carried from the old plan | Keep questions about closed quota waiting instead of dropping them | Review | P2 | - |
-| TF-123 | Carried from the old plan | Add a slash menu for picking skills in chat | Review | P2 | - |
+| TF-123 | Carried from the old plan | Add a slash menu for picking skills in chat | Planned | P2 | - |
 | TF-131 | Carried from the old plan | Mark unreadable bot answers as uncertain | Review | P2 | - |
 | TF-132 | Carried from the old plan | Stop old permission cards from approving terminal input | Review | P2 | - |
 | TF-125 | Carried from the old plan | Keep public context when switching between AI providers | Review | P2 | - |
 | TF-133 | Carried from the old plan | Confirm late delivery notices from workers | Review | P2 | - |
 | TF-134 | Carried from the old plan | Deliver an existing image to the right bot chat | Review | P2 | - |
 | TF-136 | Carried from the old plan | Confirm the exact request using the owner's own words | Review | P2 | - |
-| TF-135 | Carried from the old plan | Reach the workspace remotely from outside | Review | P2 | - |
+| TF-135 | Carried from the old plan | Reach the workspace remotely from outside | Planned | P2 | - |
 | TF-137 | Carried from the old plan | Keep a failed send so it need not be typed twice | Review | P2 | - |
 | TF-138 | Carried from the old plan | Make sure each terminal shows its own correct status | Review | P2 | - |
 | TF-139 | Carried from the old plan | Keep held messages so they can be recovered later | Review | P2 | - |
@@ -120,9 +120,9 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | TF-152 | Carried from the old plan | Select and close or remove bot groups | Review | P2 | - |
 | TF-153 | Carried from the old plan | Explain why a bot needs attention | Review | P2 | - |
 | TF-154 | Carried from the old plan | Close a chat group view and hide technical status updates | Review | P2 | - |
-| OLD-40 | Carried from the old plan | Check in real chats that "Needs you" shows only answerable cards | Review | P2 | - |
+| OLD-40 | Carried from the old plan | Check in real chats that "Needs you" shows only answerable cards | Planned | P2 | - |
 | TF-097 | Carried from the old plan | Keep the phone chat steady when the bridge restarts | Review | P2 | - |
-| TF-096 | Carried from the old plan | List and finish what is still missing from agents-as-teammates | Review | P2 | - |
+| TF-096 | Carried from the old plan | List and finish what is still missing from agents-as-teammates | Planned | P2 | - |
 | TF-091 | Carried from the old plan | Keep improving the goal, step and live action on terminal cards | Review | P2 | - |
 | TF-078 | Carried from the old plan | Phone acceptance: answer choices, Freelance Desk and the roomy list | Review | P2 | - |
 | TF-062 | Carried from the old plan | Fix scrolling in Codex and OpenCode terminals | Review | P2 | - |
@@ -134,28 +134,28 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | TF-141 | Carried from the old plan | Make sure unanswered questions are found and delivered | Review | P2 | - |
 | TF-147 | Carried from the old plan | Finish the late and wrong reply follow-ups | Review | P2 | - |
 | OLD-53 | Carried from the old plan | Cut bot delays and token waste | Review | P2 | - |
-| TF-012 | Carried from the old plan | Prove release provenance and acceptance read-back | Review | P2 | - |
+| TF-012 | Carried from the old plan | Prove release provenance and acceptance read-back | In progress | P2 | - |
 | OLD-55 | Carried from the old plan | Finish the managed Codex runner and Mode B dispatch | Review | P2 | - |
 | OLD-56 | Carried from the old plan | Chat trial: activate it for real | Review | P2 | - |
 | OLD-57 | Carried from the old plan | Confirm fixes that wait for your look in the real app | Review | P2 | - |
-| TF-073 | Carried from the old plan | Fix the agent name display | Review | P2 | - |
+| TF-073 | Carried from the old plan | Fix the agent name display | In progress | P2 | - |
 | TF-143 | Carried from the old plan | Switch on the pause for automatic terminal actions | Review | P2 | - |
 | TF-165 | Carried from the old plan | Finish the browser approval button | Review | P2 | - |
 | TF-116 | Carried from the old plan | Prove recovery of unfinished helper assignments | Review | P2 | - |
 | TF-117 | Carried from the old plan | Keep watching the Codex project-sync hook | Review | P2 | - |
 | OLD-63 | Carried from the old plan | Close the remaining ways around the draft-collision guard | Review | P2 | - |
-| TC-058 | Carried from the old plan | Steer agents that get stuck | Review | P2 | - |
-| TC-057 | Carried from the old plan | Keep replayable run journals with per-call cost | Review | P2 | - |
+| TC-058 | Carried from the old plan | Steer agents that get stuck | Planned | P2 | - |
+| TC-057 | Carried from the old plan | Keep replayable run journals with per-call cost | Planned | P2 | - |
 | TC-196 | Carried from the old plan | Prove automatic handover quality | Review | P2 | - |
-| TC-200 | Carried from the old plan | Prune the agent-status folder | Review | P2 | - |
+| TC-200 | Carried from the old plan | Prune the agent-status folder | Planned | P2 | - |
 | TC-202 | Carried from the old plan | Finish terminal navigation and status candidate | Review | P2 | - |
 | TC-205 | Carried from the old plan | Finish each-terminal-at-a-glance | Review | P2 | - |
-| TC-109 | Carried from the old plan | Fix long-uptime problems | Review | P2 | - |
-| TC-093 | Carried from the old plan | Control disk size (store registry, release pruning, safe delete) | Review | P2 | - |
+| TC-109 | Carried from the old plan | Fix long-uptime problems | Planned | P2 | - |
+| TC-093 | Carried from the old plan | Control disk size (store registry, release pruning, safe delete) | Planned | P2 | - |
 | TC-033 | Carried from the old plan | Finish the remaining parts of the reliability umbrella | Review | P2 | - |
-| TC-034 | Carried from the old plan | Audit current agent memory, then decide what a new layer adds | Review | P2 | - |
-| TC-153 | Carried from the old plan | Plugin system (proposed) | Review | P2 | - |
-| TC-084 | Carried from the old plan | Plan housekeeping: registry lint and project notes refresh | Review | P2 | - |
-| OLD-76 | Carried from the old plan | Make the terminal layer portable beyond Linux | Review | P2 | - |
-| OLD-77 | Carried from the old plan | Sift the open items out of the August reliability log | Review | P2 | - |
-| OLD-78 | Carried from the old plan | Re-check the directive validation stop guard | Review | P2 | - |
+| TC-034 | Carried from the old plan | Audit current agent memory, then decide what a new layer adds | Planned | P2 | - |
+| TC-153 | Carried from the old plan | Plugin system (proposed) | Planned | P2 | - |
+| TC-084 | Carried from the old plan | Plan housekeeping: registry lint and project notes refresh | Planned | P2 | - |
+| OLD-76 | Carried from the old plan | Make the terminal layer portable beyond Linux | Planned | P2 | - |
+| OLD-77 | Carried from the old plan | Sift the open items out of the August reliability log | Planned | P2 | - |
+| OLD-78 | Carried from the old plan | Re-check the directive validation stop guard | Planned | P2 | - |

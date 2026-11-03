@@ -5,7 +5,8 @@
     "class": "LIVE",
     "reason": "Adapter to the shared agent-ops queue is coded, but the live read-back against the real queue is still open.",
     "what": "Hooks the app up to the shared cross-agent task list; still needs a real read-back from the live queue.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-WP-02",
@@ -13,7 +14,8 @@
     "class": "LIVE",
     "reason": "Task-state versus run-state classifiers are coded, but no multi-process live read-back is recorded.",
     "what": "Makes the board tell apart a task's status from whether an agent is actually working on it; needs a live multi-agent check.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-WP-03",
@@ -21,7 +23,8 @@
     "class": "LIVE",
     "reason": "Run registry and heartbeats are coded, but live heartbeat evidence is still open.",
     "what": "Gives every running agent a durable record with regular alive signals so the board can trust it; live proof is missing.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-WP-04",
@@ -29,7 +32,8 @@
     "class": "LIVE",
     "reason": "Board is built; keyboard, screen-reader, narrow-window and external-edit checks are not recorded as done.",
     "what": "The board is built; it still needs checks for keyboard use, screen readers, narrow windows and outside edits.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-WP-05",
@@ -37,7 +41,8 @@
     "class": "LIVE",
     "reason": "Launch-to-completion flow for the installed app has no progress note at all.",
     "what": "Connects starting an agent in the installed app to its task, project and terminal pane through to completion.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-WP-06",
@@ -45,7 +50,8 @@
     "class": "LIVE",
     "reason": "Combined real-app proof is still the last open step of this chain.",
     "what": "Final end-to-end check that all the board pieces work together in the installed app.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-MAP-01",
@@ -53,7 +59,8 @@
     "class": "LIVE",
     "reason": "Sidebar-order work passed tests but the running dock app still needs relaunch and visual read-back.",
     "what": "Stops the sidebar order from shuffling; the running app must be relaunched and checked by eye.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-MAP-02",
@@ -61,7 +68,8 @@
     "class": "LIVE",
     "reason": "No desktop map dictation was found, but dictation now exists in the phone/web chat, so the need may have moved.",
     "what": "Asked for voice dictation on the desktop map; dictation now exists in phone chat, so a human must say if it is still wanted.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-MAP-03",
@@ -69,7 +77,8 @@
     "class": "LIVE",
     "reason": "Keyboard shortcuts to jump to chosen terminals: nothing built, still wanted as written.",
     "what": "Lets the user press keys to go directly to a specific terminal; nothing has been built yet.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-065",
@@ -77,7 +86,8 @@
     "class": "LIVE",
     "reason": "Code is committed; only the check that the helper shows in the right project row after relaunch remains.",
     "what": "Helper terminals should appear under the project of their folder; only a check after relaunch remains.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-066",
@@ -85,7 +95,8 @@
     "class": "LIVE",
     "reason": "Code is committed; live read-back after relaunch remains, plus helpers with no starter (TF-069).",
     "what": "Helpers should sit right below the terminal that launched them; a live check after relaunch remains.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-067",
@@ -93,7 +104,8 @@
     "class": "LIVE",
     "reason": "Tidying old helpers under their starters is not done and waits for Noam's yes.",
     "what": "Move already-existing helper cards under their starters; waiting for the owner's yes before doing it.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-068",
@@ -101,7 +113,8 @@
     "class": "LIVE",
     "reason": "Dropoff replacing the original card is an undecided design question, not built.",
     "what": "Open design question: should a handoff replace the old terminal card or add a new one.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-069",
@@ -109,7 +122,8 @@
     "class": "LIVE",
     "reason": "Helpers started without a pane id still have no starter; launch paths not yet fixed.",
     "what": "Some helpers launch without saying who started them, so they land in the wrong place; launch paths need fixing.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-069",
@@ -117,7 +131,8 @@
     "class": "LIVE",
     "reason": "Fixes are installed and Noam was asked to confirm in daily use; no confirmation is recorded.",
     "what": "Fixes are installed; the owner was asked to confirm they hold up in daily use, with no answer recorded.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-206",
@@ -125,7 +140,8 @@
     "class": "LIVE",
     "reason": "Voice dictation works with tests, but Hebrew model cache is incomplete and the mic inside the TermFleet tab is unverified.",
     "what": "Voice dictation works in tests; the Hebrew model files are incomplete and the microphone inside the app tab is untested.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-113",
@@ -133,7 +149,8 @@
     "class": "LIVE",
     "reason": "Automatic recovery is live on a disposable test; the universal SQL enforcement is stated as still open.",
     "what": "Automatic recovery works in a trial; the rule that enforces it everywhere is still open.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-114",
@@ -141,7 +158,8 @@
     "class": "LIVE",
     "reason": "Request panel change is live on the bridge; only an authenticated production screenshot is missing.",
     "what": "The change is live; only a screenshot from the real signed-in site is missing.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-119",
@@ -149,7 +167,8 @@
     "class": "LIVE",
     "reason": "Panel removal is live; real PC clicks and phone behaviour on actual devices are still unchecked.",
     "what": "Panel removal is live; clicks on a real computer and real phones still need checking.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-121",
@@ -157,7 +176,8 @@
     "class": "LIVE",
     "reason": "Requests panel removal is live and read back; only the owner's physical-phone check is open.",
     "what": "Removal is live and confirmed; only the owner's check on a real phone is left.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-126",
@@ -165,7 +185,8 @@
     "class": "LIVE",
     "reason": "Tests exist and passed per entry; coordinated activation and loaded-source read-back were still open.",
     "what": "Answers are now based on real action evidence; switching it on together and checking the loaded code are still open.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-129",
@@ -173,7 +194,8 @@
     "class": "LIVE",
     "reason": "Caller-identity guards are reported passing; no test files are named so nothing was checked here.",
     "what": "Checks that the bot knows who is asking and who is working; no test files were named so it is unconfirmed. Also: the caller-shell fix for bot commands waits for approval to switch on.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-130",
@@ -181,7 +203,8 @@
     "class": "LIVE",
     "reason": "Readable-answer formatting is live; a real new model reply and a physical phone are untested.",
     "what": "Answer formatting is live; a fresh real reply and a real phone have not been tried.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-127",
@@ -189,7 +212,8 @@
     "class": "LIVE",
     "reason": "Closed-prompt handling is live; physical-device acceptance is open.",
     "what": "Closed prompts are handled and live; the owner still needs to try it on a real device.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-123",
@@ -197,7 +221,8 @@
     "class": "LIVE",
     "reason": "Slash skills menu is built and live; nothing shows an open defect beyond owner acceptance.",
     "what": "The skills menu is built and live; only the owner's acceptance is left.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-131",
@@ -205,7 +230,8 @@
     "class": "LIVE",
     "reason": "Fix is live on the bridge; F09 and F18 audit items were noted as still open.",
     "what": "The fix is live; two audit items were noted as still open.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-132",
@@ -213,7 +239,8 @@
     "class": "LIVE",
     "reason": "Stale-approval guard is built; entry says server activation and an atomic observation-to-write binding are unfinished.",
     "what": "Blocks stale approval cards from sending input; server activation and a safer approval-to-write link are unfinished.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-125",
@@ -221,7 +248,8 @@
     "class": "LIVE",
     "reason": "Provider-switch context transfer is built and tested; final live acceptance not recorded.",
     "what": "Context carries over when the provider is switched; final live acceptance is not recorded.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-133",
@@ -229,7 +257,8 @@
     "class": "LIVE",
     "reason": "Late delivery acknowledgements are committed and activated; only owner confirmation in real use remains.",
     "what": "Late delivery acknowledgements are committed and active; only the owner's confirmation in real use remains.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-134",
@@ -237,7 +266,8 @@
     "class": "LIVE",
     "reason": "One-off image delivery was done and verified; the parser fix is committed, only the owner's acceptance is open.",
     "what": "The one-off image delivery worked and the fix is committed; only the owner's acceptance is open. Also: the image link timeout fix (TF-144) is checked in source only, not in the running bridge.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-136",
@@ -245,7 +275,8 @@
     "class": "LIVE",
     "reason": "Owner-confirmation guard tests exist; the bridge activation and read-back were still pending.",
     "what": "Guards make sure a request matches the owner's words; switching it on and checking it live are still pending.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-135",
@@ -253,7 +284,8 @@
     "class": "LIVE",
     "reason": "Remote workspace link works headless; Noam still has to try it over Tailscale from school.",
     "what": "The remote link works in tests; the owner still has to try it over Tailscale from school.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-137",
@@ -261,7 +293,8 @@
     "class": "LIVE",
     "reason": "Failed-send retention is committed and tested; loaded-bridge proof not confirmed here.",
     "what": "A failed message is kept for retry; proof on the running bridge is not confirmed.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-138",
@@ -269,7 +302,8 @@
     "class": "LIVE",
     "reason": "Sidecar reader fix is committed; installed CLI target needs its own verification per the entry.",
     "what": "Fixes which status file is read; the installed command-line tool needs its own check. Also covers TC-035: each pane keeps its own status, keyed per pane.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-139",
@@ -277,7 +311,8 @@
     "class": "LIVE",
     "reason": "Held-message recovery was built and reviewed; no file names given to confirm what is committed.",
     "what": "Held messages can be recovered; it was reviewed but no files were named to confirm what is committed.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-140",
@@ -285,7 +320,8 @@
     "class": "LIVE",
     "reason": "Safe-recovery rules were reported passing 78 tests; no file names given, nothing checked here.",
     "what": "Safe-recovery rules stop it touching busy or waiting agents; reported passing but not checked here.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-152",
@@ -293,7 +329,8 @@
     "class": "LIVE",
     "reason": "Group select/close is built and tested; the live server still lacked the new route and a restart approval was needed.",
     "what": "Group select and close is built and tested; the live server still lacked the new route and needed a restart approval.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-153",
@@ -301,7 +338,8 @@
     "class": "LIVE",
     "reason": "Attention-reason display is live and shown in screenshots; no open defect beyond owner acceptance.",
     "what": "The reason for attention is shown and live; only the owner's acceptance is left.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-154",
@@ -309,7 +347,8 @@
     "class": "LIVE",
     "reason": "Close-group view and hide-update banner are built and tested per the entry; owner acceptance open.",
     "what": "Closing a group view and hiding update banners are built and tested; the owner has not accepted them yet.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "(complaints #5, #2)",
@@ -317,7 +356,8 @@
     "class": "LIVE",
     "reason": "Waited on a bridge restart approval; later entries show the bridge was restarted, so it may already be live.",
     "what": "Waited on a bridge restart; later notes suggest it was restarted, so a human must check if it is live.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-097",
@@ -325,7 +365,8 @@
     "class": "LIVE",
     "reason": "Phone-reconnect fix is built and tested; the entry's proof list is cut off and live phone behaviour was not recorded.",
     "what": "Restarts should be invisible on the phone and memory capped; live phone behaviour was not recorded.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-096",
@@ -333,7 +374,8 @@
     "class": "LIVE",
     "reason": "Large teammates feature with many commits; entry has 13+ design points and I could not tell which are still unbuilt.",
     "what": "Large teammate feature with many parts; a human must check which parts are still unbuilt.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-091",
@@ -341,7 +383,8 @@
     "class": "LIVE",
     "reason": "Goal/Task/Now cards are built and in code; the entry says \"uncommitted\" so a human must confirm it was accepted.",
     "what": "Cards are built but the entry says uncommitted; a human must confirm it was accepted.",
-    "titleSource": "rewritten 2026-11-03"
+    "titleSource": "rewritten 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-078",
@@ -349,7 +392,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Built and installed; waiting for you to confirm on the phone (answer choices TF-078, Freelance Desk phone, roomy fleet TF-079, terminal list reconciliation, chat swipe).",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-062",
@@ -357,7 +401,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Fixes shipped but not confirmed in a real installed Codex session; OpenCode scrolling and repaint still listed as verifying.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-015",
@@ -365,7 +410,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Partial fixes shipped; app still reported as sluggish. Sampler fix is staged but the running service uses the old script; responsiveness plan (TC-082 style measurements) unfinished.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-018",
@@ -373,7 +419,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "After a relaunch only 25 of 32 terminals were alive; also revived-killed-agent fix awaits a real dock restart, and hand-started agents are still not tagged for auto-resume (TC-036).",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-158",
@@ -381,7 +428,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Foundation, receipts, blocker map and closing are built but disabled or only verifying; blockers remain before switching on.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-160",
@@ -389,7 +437,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Reminder and shutdown-admission fixes are in source; follow-up still verifying.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-118",
@@ -397,7 +446,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Detector fix verified in source but not shipped to all paths; try-line rule active, still verifying.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-141",
@@ -405,7 +455,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Unanswered-question finder, link-check fix (TF-142) and pending-question notification (TF-156) are in source; the running bridge still uses old code; nine old questions dismissed pending your OK.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-147",
@@ -413,7 +464,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Shared-response context (TF-147), exact progress receipt (TF-150), status banner (TF-155), delayed reply (BUG-90) and Codex completion delivery are built; each waits on a loaded-bridge proof or activation.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-TOKENS",
@@ -421,7 +473,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Delay and token audit delivered; repairs, interval correction, token-reduction integration and token capture are in progress; savings not yet measured.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-012",
@@ -429,7 +482,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Fixed in source and a read endpoint added; you still need to reopen the window to prove it; release and reporting read-back still in progress.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "In progress"
   },
   {
     "id": "TF-CODEX-RUNNER",
@@ -437,7 +491,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Managed Codex profile and runner are prototypes with mocked checks; Mode B ordinary dispatch is offline-integrated only; no activation approved.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-TRIAL",
@@ -445,7 +500,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Slice 1 is private source only: trial button and fresh start are built privately; live activation, real access grant and a day of real use are open.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-CONFIRM",
@@ -453,7 +509,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Goal-completion gate, Quest timer, header rows per pane, close-ownership fix and the missing-session incident each end on \"needs a check in the rebuilt dock app\".",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-073",
@@ -461,7 +518,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Still in progress.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "In progress"
   },
   {
     "id": "TF-143",
@@ -469,7 +527,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Built and verifying; not activated.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-165",
@@ -477,7 +536,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Route is partly built; native button and the owner click are unverified.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-116",
@@ -485,7 +545,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Active, but wider proof is missing.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-117",
@@ -493,7 +554,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Works; still being watched in real use.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TF-F18",
@@ -501,7 +563,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Guard is live across processes but bounded; several bypass routes remain open.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-058",
@@ -509,7 +572,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Todo with no code behind it.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-057",
@@ -517,7 +581,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Todo; not started.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-196",
@@ -525,7 +590,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Not proven; the registry issue is still reproducing.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-200",
@@ -533,7 +599,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "TC-199 is done; pruning the status folder is not.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-202",
@@ -541,7 +608,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Built as a candidate; native acceptance and clean checkout are open.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-205",
@@ -549,7 +617,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Verifying; real Running-provider and smaller-window coverage partial.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-109",
@@ -557,7 +626,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Bounded queue and soak harness show no sign of being built.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-093",
@@ -565,7 +635,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Not built: no store registry or release pruning; includes cleanup of old releases, screenshots and saved sessions, release profile trimming, and the Brainiac proposal (TC-151).",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-033",
@@ -573,7 +644,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Parts T4, T8 and T9 (input reliability, persistence) are not clearly closed; the umbrella closes once these are tracked.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Review"
   },
   {
     "id": "TC-034",
@@ -581,7 +653,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Check what memory we have now, how well it works and what a new memory layer would add (your words, 3 Nov).",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-153",
@@ -589,7 +662,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "17 todo items, only proposed; kept by you.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TC-084",
@@ -597,7 +671,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "The plan is generated from the database now; the registry check and the project notes refresh remain.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-CROSS",
@@ -605,7 +680,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Started with small steps; kept by you as a goal.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-REL-LOG",
@@ -613,7 +689,8 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "About 20 open items sit in a 127,000-character log; split into small entries, then archive the log.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   },
   {
     "id": "TF-STOPGUARD",
@@ -621,6 +698,7 @@
     "class": "LIVE",
     "reason": "Still open after review (2026-11-03).",
     "what": "Its test file is missing, so it is unclear the fix finished; verify and report.",
-    "titleSource": "written 2026-11-03"
+    "titleSource": "written 2026-11-03",
+    "state": "Planned"
   }
 ]
