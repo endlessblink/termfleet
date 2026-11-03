@@ -60,6 +60,19 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
     if (!row.control || !row.at) throw new Error('row has no control: ' + lines[0]);
     if (/innerText|text/.test(Object.keys(row).join())) throw new Error('row carries text');
   });
+  await scenario('phone: a question with answer choices shows its choices and a tap sends the answer (TF-078)', async () => {
+    const chat = path.join(config, 'bots', BOT, 'chat.jsonl');
+    fs.appendFileSync(chat, JSON.stringify({ id: 'scenario-q1', at: Date.now(), role: 'bot', text: 'Scenario question: may I continue?', question: { text: 'Scenario: allow the test?', options: ['Allow', 'Not now'] } }) + '\n');
+    await page.reload();
+    if (await page.locator(`[data-bot="${BOT}"]`).count()) await page.locator(`[data-bot="${BOT}"]`).first().click();
+    const allow = page.getByRole('button', { name: 'Allow', exact: true }).last();
+    await allow.waitFor({ timeout: 15000 });
+    if (!(await page.getByRole('button', { name: 'Not now', exact: true }).last().isVisible())) throw new Error('second choice not visible');
+    await allow.click();
+    await page.waitForTimeout(2500);
+    const rows = fs.readFileSync(chat, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    if (!rows.some((r) => r.role === 'operator' && /^Allow\b/.test(String(r.text || '')))) throw new Error('tapping Allow did not record the answer');
+  });
   await scenario('phone: no page errors', async () => { if (errors.length) throw new Error(errors.join(' | ')); });
 } catch (e) { console.log('FAILED setup: ' + String(e.message || e).slice(0, 400)); results.push([false, 'setup']); }
 finally { await browser?.close(); child?.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true }); }
