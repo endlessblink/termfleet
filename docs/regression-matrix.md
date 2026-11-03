@@ -1101,6 +1101,18 @@ real-chat improvement is claimed; planner retains live acceptance ownership.
 
 ### TF-165 — Host approval cannot reach a visible browser consent button
 
+Native follow-up3November: Genuine791faae330a6 resolves native folder authority.
+Dedicated request-only local dialog and both acquired/lazy routes implemented;
+92 selected fake-backend regressions plus2 private Xvfb UI checks pass. Independent
+review found and verified correction of revoke-during-recording/queued-worker
+cancellation. Hash-guarded rollback tested on temporary copies. Fresh isolated
+import/code digests saved; no production native restart or additional live request.
+Host connection remains separately shipped. Actual owner-visible host/native
+button delivery and owner click remain unverified; original one-request allowance
+is consumed, so fresh explicit live-test authority is the remaining gate.
+Native evidence: in-control-kernel/docs/native-site-consent-20261103/RESULT.md.
+Issue remains verifying; private synthetic UI is not owner-visible popup proof.
+
 Final3November checkpoint: manual_action_required, issue verifying. Approved
 TermFleet host connection is installed as ed37ad5943, actual PID4015351 and
 authenticated source digest read-back match. Both consent modes are prompt.

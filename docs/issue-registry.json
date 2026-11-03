@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-02T23:23:46.904Z",
+  "updatedAt": "2026-11-03T20:34:52.837Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17860,18 +17860,18 @@
           "note": null
         },
         {
-          "kind": "focused-test",
-          "at": "2026-11-02T23:21:00.369Z",
-          "note": null
-        },
-        {
           "kind": "installed-release",
           "at": "2026-11-02T23:23:46.904Z",
           "note": null
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-03T20:34:52.837Z",
+          "note": "Native folder authority Genuine791faae330a6 verified. Request-only adapter and acquired/lazy routes: 92 fake regressions +2 private Xvfb UI checks pass; revoke recording/queued-worker race corrected and independently reviewed; compile and whitespace checks pass; guarded rollback tested on temporary copy. Native RESULT.md records exact scope and isolated import digests. No real popup proof, native restart, page read or further live request. Consumed allowance unchanged; fresh explicit one-request authority required."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Corrected host connection loaded and isolated installed-host proofs pass. Preserve consumed live allowance; await separate native-folder scope and fresh single-test authority. Actual owner-visible popup remains unproven.",
+      "nextAction": "Native adapter implemented and isolated92+2 checks pass; preserve consumed allowance. Need fresh explicit single live-test authority, fresh native source provenance and actual owner-visible host/native popup delivery; stop for real click, no pages.",
       "history": [
         {
           "at": "2026-11-02T22:53:17.128Z",
@@ -17942,6 +17942,12 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": null
+        },
+        {
+          "at": "2026-11-03T20:34:52.837Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Native folder authority Genuine791faae330a6 verified. Request-only adapter and acquired/lazy routes: 92 fake regressions +2 private Xvfb UI checks pass; revoke recording/queued-worker race corrected and independently reviewed; compile and whitespace checks pass; guarded rollback tested on temporary copy. Native RESULT.md records exact scope and isolated import digests. No real popup proof, native restart, page read or further live request. Consumed allowance unchanged; fresh explicit one-request authority required."
         }
       ]
     }

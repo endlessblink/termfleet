@@ -1,5 +1,18 @@
 # Separate native site-consent gap — review only
 
+## Superseding native implementation checkpoint (3 November)
+
+Owner record 791faae330a6 was verified Genuine and authorizes the native folder
+implementation below. It is now implemented with request-only local confirmation,
+no browser/page grant, 92 passing selected regressions and two private-display
+checks. Exact changes, original bytes, guarded rollback and isolated loaded-code
+provenance are saved in
+`/media/endlessblink/data/my-projects/ai-development/devops/in-control-kernel/docs/native-site-consent-20261103/RESULT.md`.
+Production native processes were not restarted; actual owner-visible delivery
+and click are unproven. The consumed one-request allowance remains intact and
+requires fresh explicit live-test authority. The historical proposal below does
+not describe current folder permission or implementation status.
+
 No code in this folder proposal has been activated or changed outside TermFleet.
 The host button connection cannot grant native access and must never report it
 as granted. Noam's next host click would only allow the record-only MCP request.
