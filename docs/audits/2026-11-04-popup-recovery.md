@@ -1,4 +1,4 @@
-# Popup recovery — in_progress
+# Popup recovery — manual_action_required
 
 Registry reference termcontrol checked against registered canonical checkout.
 Scope: view dismissal only, no answer replay, browser access, page read, receipt
@@ -44,3 +44,31 @@ Owner workaround: Escape on the old popup dismisses presentation only. Refresh
 https://control.in-theflow.com/ after installation; a remaining popup has Close.
 Do not retry the uncertain answer. Acceptance stays open pending owner recovery
 confirmation; original consent/native acceptance remains unverified.
+
+## Installed read-back
+
+Normal ship-safe completed on e4f247ea0b: old-live RED/new GREEN,230 private
+checks, both copied-data bot phone/desktop moves, frozen build and private smoke.
+Actual service PID298798 loads unify-e4f247ea0b since22:29:22.990Z. Authenticated
+GET pending200 at22:30:17.870Z returns idle/no cards/no grant in9ms. GET client200
+matches saved bytes exactly, SHA256
+98ee8329fa348440f2417f1a9cd5287e8aa474a691d2069c42823b0f4dc5f53e.
+Loaded source digest c57326f55cec6e0061b8bb14aad722af206a09eea70f04039b583eda85cbc500.
+Details: adjacent popup-recovery-installed.json and popup-recovery-ship.log.
+tsc/vite build passes; existing large-chunk warning retained.
+
+Canonical source integrated as62bf5e89 on top of newer peer commits, preserving
+unrelated dirty exceptions.md. No previous native bridge reactivated. Rollback
+confirmed by ship log: standard rollback restores unify-d115a19e21. No receipt
+reset permitted. One fresh consent request remains consumed; recovery issued0.
+
+Equal15-minute aggregate scorecards saved adjacent:00:05–00:20 and00:15–00:30.
+They overlap and the latter contains less than one minute after ship, so they
+cannot prove a causal real-chat improvement. No physical-screen success claimed.
+
+Manual action: owner refreshes the existing chat and confirms responsiveness;
+use Close/Escape on an old modal. This is recovery confirmation, not another
+consent trial. Original native-popup/read-only acceptance stays open. Request
+ledger recovery items ready for owner check; Obsidian mirror reported EROFS and
+was not retried or bypassed. Historical answer HTTP cause remains unobservable
+from the supplied screenshot; no answer replay was used to infer it.

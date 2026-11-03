@@ -1,0 +1,24 @@
+{
+  "at": "2026-11-03T22:30:17.870Z",
+  "pendingHttp": 200,
+  "pendingMs": 9,
+  "cards": 0,
+  "status": {
+    "phase": "idle",
+    "started": false,
+    "pending": false,
+    "nativeAccessGranted": false,
+    "runtime": {
+      "pid": 298798,
+      "loadedAt": "2026-11-03T22:29:22.990Z",
+      "sourceSha256": "c57326f55cec6e0061b8bb14aad722af206a09eea70f04039b583eda85cbc500"
+    }
+  },
+  "assetHttp": 200,
+  "servedSha256": "98ee8329fa348440f2417f1a9cd5287e8aa474a691d2069c42823b0f4dc5f53e",
+  "savedSha256": "98ee8329fa348440f2417f1a9cd5287e8aa474a691d2069c42823b0f4dc5f53e",
+  "exactSavedAsset": true,
+  "newConsentRequests": 0,
+  "ownerAnswers": 0,
+  "pageReads": 0
+}

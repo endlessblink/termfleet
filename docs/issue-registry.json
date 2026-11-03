@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-03T22:20:27.623Z",
+  "updatedAt": "2026-11-03T22:31:09.618Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17961,7 +17961,18 @@
       "symptom": "Refused or uncertain answer leaves both buttons disabled and no visible dismissal",
       "rootCause": "",
       "guard": "node --test termcontrol/test/site-consent-recovery.test.mjs",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "installed-release",
+          "at": "2026-11-03T22:31:09.587Z",
+          "note": "Installed e4f247ea0b PID298798; authenticated pending200 idle/no cards/no grant; served UI SHA98ee8329 matches saved exact bytes. ship-safe 230 plus both copied-bot checks and smoke passed; build passed. Owner-visible recovery unverified; no additional consent request."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-03T22:31:09.618Z",
+          "note": "Four failure-first headless tests fail on actual previous d115a19e21 and pass on e4f247ea0b. Close usable after refusal/uncertainty/success or no answer; Chat interaction restored, no reopen or retry; six existing HTTP/UI checks pass."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Verify and ship presentation-only dismissal without retrying owner answer",
       "history": [
@@ -18004,6 +18015,18 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Ten focused browser/HTTP checks pass; actual installation pending"
+        },
+        {
+          "at": "2026-11-03T22:31:09.587Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Installed e4f247ea0b PID298798; authenticated pending200 idle/no cards/no grant; served UI SHA98ee8329 matches saved exact bytes. ship-safe 230 plus both copied-bot checks and smoke passed; build passed. Owner-visible recovery unverified; no additional consent request."
+        },
+        {
+          "at": "2026-11-03T22:31:09.618Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Four failure-first headless tests fail on actual previous d115a19e21 and pass on e4f247ea0b. Close usable after refusal/uncertainty/success or no answer; Chat interaction restored, no reopen or retry; six existing HTTP/UI checks pass."
         }
       ]
     }

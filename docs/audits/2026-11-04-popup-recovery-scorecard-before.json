@@ -1,0 +1,5 @@
+bot                          owner        silent          slow stuck_results not_delivered        errors same_minute_o       answers      activity         turns      k_tokens     share_pct    k_per_turn
+in-control                       0             0             0             0             0             0             0             1             0             0             0             0             0
+TOTAL                            0             0             0             0             0             0             0             1             0             0             0             0             0
+
+Things Noam would have hit: 0 (silent 0, slow 0, results never reached him 0, failed hand-offs 0, errors 0)
