@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { replyProblem } from '../termcontrol/bridge/reply-contract.mjs';
+import { scoreChat } from './lib/score-chat.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const since = arg('--since') ? new Date(arg('--since')).getTime() : Date.now() - 24 * 3600_000;
@@ -19,27 +19,7 @@ for (const id of fs.readdirSync(root)) {
   let bot; try { bot = JSON.parse(fs.readFileSync(path.join(dir, 'bot.json'), 'utf8')); } catch { continue; }
   if (only && !String(bot.name).toLowerCase().includes(only.toLowerCase())) continue;
   let chat; try { chat = fs.readFileSync(path.join(dir, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { continue; }
-  const stats = { bot: bot.name, replies: 0, long: 0, language: 0, labels: 0, ids: 0, errand: 0, plumbing: 0, empty: 0, silentAfterFinish: 0, noEta: 0, inventedLimit: 0, pileup: 0 };
-  let owner = '';
-  chat.forEach((m, i) => {
-    if (m.role === 'operator') owner = m.text || '';
-    if (Number(m.at) < since || Number(m.at) > until) return;
-    // Cases 13, 17 (docs/design/complaint-cases.md): he asked for an ETA and the next reply has no minutes; a hand-off carries a limit he never set.
-    if (m.role === 'operator' && /\b(?:eta|how long|how much longer|when will)\b|כמה זמן|מתי יסתיים|מתי זה/i.test(m.text || '')) {
-      const next = chat.slice(i + 1).find((x) => x.role === 'bot' && x.text);
-      if (next && !/\d+\s*(?:min|minute|דק)/i.test(next.text) && !/דקות|minutes?/i.test(next.text)) stats.noEta++;
-    }
-    if (m.role === 'handoff' && /\b(?:read[- ]only|no install|do not install|without installing|first pass|smaller folder only)\b/i.test(m.text || '') && !/\b(?:read[- ]only|no install|first pass|smaller)\b/i.test(owner)) stats.inventedLimit++;
-    if (m.role === 'bot' && m.text && !m.duplicate) {
-      stats.replies++;
-      const p = replyProblem(owner, m.text);
-      if (p) stats[p.kind] = (stats[p.kind] || 0) + 1;
-    }
-    if (m.role === 'event' && /^[a-f0-9]{64}$/.test(m.helperEventId || '')) {
-      const answered = chat.slice(i + 1).find((x) => x.role === 'bot' && x.text && Number(x.at) - Number(m.at) <= 10 * 60_000);
-      if (!answered && Date.now() - Number(m.at) > 10 * 60_000) stats.silentAfterFinish++;
-    }
-  });
+  const stats = scoreChat(chat, { since, until, name: bot.name });
   try {
     const helpers = JSON.parse(fs.readFileSync(path.join(dir, 'helpers.json'), 'utf8')).filter((h) => Number(h.at) >= since && Number(h.at) <= until);
     const byPane = new Map();
