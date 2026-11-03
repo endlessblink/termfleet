@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
-import { recordPrompt, readPrompts } from './prompt-record.mjs';
+import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
@@ -3489,6 +3489,7 @@ export class Bots {
         const asking = this.running.get(id)?.workOrderAsking;
         if (asking) {
           const got = takeDoneWhen(asked.text);
+          if (!got.checks.length) recordMissingBlock(this.folder(id), { turnId: this.running.get(id)?.turnId });
           if (got.checks.length && fresh) {
             // The order never blocks the work: the system confirms it, shows the checks as one plain row, and the work goes on (Noam 2 Nov).
             fresh.workOrder = { ...asking, state: 'confirmed', auto: true, confirmedAt: this.now(), checks: got.checks.map((text) => ({ text, met: false })) };

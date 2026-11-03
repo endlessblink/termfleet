@@ -16,3 +16,11 @@ export function recordPrompt(dir, { turnId, text, at = Date.now() }) {
 export function readPrompts(dir) {
   try { return fs.readFileSync(file(dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
 }
+
+/** S2.23: a reply to a new real request that should have carried the done-when block and did not. Counted, never blocks or shows anything. */
+export function recordMissingBlock(dir, { turnId, block = 'done-when', at = Date.now() }) {
+  try { fs.appendFileSync(path.join(dir, 'missing-block.jsonl'), JSON.stringify({ at, turnId: turnId || null, block }) + '\n', { mode: 0o600 }); } catch { /* counting never blocks a turn */ }
+}
+export function readMissingBlocks(dir) {
+  try { return fs.readFileSync(path.join(dir, 'missing-block.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; }
+}
