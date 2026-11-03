@@ -19,3 +19,21 @@ Already archived earlier with his yes: TF-122, TF-128, TF-MAP-04.
 | TC-033 reliability umbrella (8205) | SPLIT OFF the 3 open parts (T4, T8, T9), close umbrella |
 | TC-207 phone Needs-you/Results screens (10958) | ARCHIVE |
 | Cross-platform substrate goal (8131 / 8123) | KEEP |
+| TC-014 native typing latency (4134) | ARCHIVE |
+| TC-062 drawing board (2862) | ACCEPTED, close |
+| TC-073 status refresh (9240) | CLOSE |
+| TC-092 old fork (10601) | ARCHIVE entry |
+| TC-203/204 Agents tab + calm list (10886) | ARCHIVE |
+| Mode B native guards (287) | ARCHIVE |
+| Directive validation stop guard (9774) | RE-CHECK, then report |
+| Empty headings / index tables (2334, 2472, 5385, 5407, 10163, 10347, 10605) | ARCHIVE all |
+| Old Terminal Cockpit phase description (2474), model-written summary (6354), finished fix notes (8436) | ARCHIVE (agent's call, same kind as the empty ones; reversible) |
+| TF-REL-02 release posts (392) | ARCHIVE |
+| Header redesign Sept 13 (470) | ARCHIVE |
+| August reliability log (502) | SIFT the ~20 open items into small entries, then archive log |
+| Hermes verification log (5808) | ARCHIVE |
+| Opening-request recovery (9794) | ARCHIVE |
+| TC-084 plan housekeeping (10569) | KEEP the two bits (registry check, notes refresh) |
+| TC-121..152 pointer list (10715) | ARCHIVE |
+| TC-153 plugin epic (10734) | KEEP |
+| TC-189 coverage audit (10791) | ARCHIVE (not chosen) |
