@@ -4,7 +4,11 @@
     "TF-130": ["long"],
     "TF-133": ["silentAfterFinish"],
     "TF-147": ["silentAfterFinish", "noEta"],
-    "TF-160": ["pileup"]
+    "TF-160": ["pileup"],
+    "TF-126": ["empty"],
+    "TF-118": ["empty"],
+    "TF-114": ["plumbing"],
+    "TF-116": ["silentAfterFinish"]
   },
   "minReplies": 20
 }
