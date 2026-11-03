@@ -1708,6 +1708,13 @@ const handle = async (req, res) => {
       try{return json(res,200,listFolders.apply(currentUser(req).id,body));}catch(error){return json(res,400,{error:error.message || 'That did not work.'});}
     }
   }
+  // Phone usage trace (S2.37): which screen and control he used, so built items can close from normal use. Controls only, never message text.
+  if (url.pathname === '/api/usage' && req.method === 'POST') {
+    let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>512)return json(res,413,{error:'Request too large.'});}
+    let body;try{body=JSON.parse(raw);}catch{return json(res,400,{error:'Invalid usage.'});}
+    const clean=(v)=>String(v||'').replace(/[^A-Za-z0-9_#:./ -]/g,'').slice(0,60);
+    try{fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(),'.config','termcontrol'),'phone-usage.jsonl'),JSON.stringify({at:Date.now(),user:String(currentUser(req).id||'').slice(0,8),screen:clean(body?.screen),control:clean(body?.control),width:Number(body?.width)||0})+'\n');return json(res,200,{ok:true});}catch{return json(res,503,{error:'Usage could not be saved.'});}
+  }
   if (url.pathname === '/api/visit' && req.method === 'POST') {
     let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>1024)return json(res,413,{error:'Request too large.'});}
     maintenanceAdmission.assertCurrent(req);
