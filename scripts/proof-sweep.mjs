@@ -24,3 +24,12 @@ for (const [id, cols] of Object.entries(cfg.signals)) {
 const plan = fs.readFileSync(new URL('../MASTER_PLAN.md', import.meta.url), 'utf8');
 const noSignal = [...plan.matchAll(/^\| (\S+) \| Carried[^|]*\|[^|]*\| Review \|/gm)].map((m) => m[1]).filter((id) => !(id in cfg.signals));
 console.log(`\nIn Review with no real-use signal yet: ${noSignal.length}\n${noSignal.join(' ')}`);
+
+// Phone use (S2.37): controls tapped on the phone, from the bridge's local phone-usage.jsonl.
+try {
+  const file = (process.env.TC_CONFIG_DIR || `${process.env.HOME}/.config/termcontrol`) + '/phone-usage.jsonl';
+  const cut = Date.now() - days * 86400_000;
+  const counts = {};
+  for (const l of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) { const e = JSON.parse(l); if (e.at >= cut) counts[e.control] = (counts[e.control] || 0) + 1; }
+  console.log(`\nPhone taps, last ${days}d: ` + (Object.keys(counts).length ? Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15).map(([k, v]) => `${k} ${v}`).join(', ') : 'none yet'));
+} catch { console.log('\nPhone taps: none recorded yet'); }
