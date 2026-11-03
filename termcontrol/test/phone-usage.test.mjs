@@ -18,3 +18,11 @@ test('phone page sends control names, not text', () => {
   const around = page.slice(at - 500, at + 300);
   assert.doesNotMatch(around, /innerText|textContent|\.value/);
 });
+
+test('the beacon sits in a script the browser actually runs (not inside a script with a src)', () => {
+  const at = page.indexOf('Usage trace (S2.37)');
+  const open = page.lastIndexOf('<script', at);
+  assert.ok(open > 0 && at > open);
+  const tag = page.slice(open, page.indexOf('>', open) + 1);
+  assert.doesNotMatch(tag, /\ssrc=/, 'a script with src ignores its inline body: ' + tag);
+});

@@ -6189,6 +6189,8 @@ else if(!location.hash.startsWith('#room:') && !location.hash.startsWith('#bot:'
 if(cleanupOnOpen)openCleanup();
 </script>
 <script type="module" src="/browser-consent.js">
+</script>
+<script>
 // Usage trace (S2.37): controls only (id / data-act / class), never text. Fire and forget.
 document.addEventListener('click',(e)=>{try{const el=e.target.closest&&e.target.closest('button,[role=button],a,summary');if(!el)return;const control=el.id||el.dataset.act||el.dataset.action||(el.className&&String(el.className).split(' ')[0])||el.tagName;navigator.sendBeacon?fetch('/api/usage',{method:'POST',credentials:'same-origin',keepalive:true,body:JSON.stringify({screen:location.hash||'#',control,width:innerWidth})}).catch(()=>{}):0;}catch{}},true);
 </script>
