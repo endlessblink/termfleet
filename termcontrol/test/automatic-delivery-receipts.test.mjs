@@ -9,8 +9,8 @@ test('delivery receipts distinguish settled, before-effect failure and uncertain
  await b.delivery({...ref,source_id:'routine-3'},async()=>{writes++;return{ok:true,delivered:true};});
  assert.equal(writes,1);const states=b.status().deliveries.map(x=>x.state);assert.deepEqual(states,['settled','failed-before-effect','uncertain']);
  const drain=await b.drain({timeoutMs:0});assert.equal(drain.settled,false);assert.equal(drain.retained.length,1);
- const restored=createAutomaticActionBarrier({operationsDir:dir,env:{}});assert.equal(restored.paused,true);assert.equal(restored.status().deliveries.find(d=>d.state==='uncertain').reference.source_id,'routine-3');
- assert.equal((await restored.delivery(ref,()=>++writes)).notSent,true);assert.equal(writes,1);
+ const restored=createAutomaticActionBarrier({operationsDir:dir,env:{}});assert.equal(restored.paused,false,'an uncertain delivery no longer pauses everything (S2.35)');assert.equal(restored.status().deliveries.find(d=>d.state==='uncertain').reference.source_id,'routine-3');
+ assert.equal((await restored.delivery({...ref,source_id:'routine-3'},()=>++writes)).notSent,true,'the same item is never replayed');assert.equal(writes,1);
 });
 test('root completion before child settlement cannot certify drain',async t=>{
  const b=createAutomaticActionBarrier({operationsDir:temp(t),env:{}});let resolve,child;
@@ -23,7 +23,7 @@ test('reconstruction preserves an interrupted individual receipt without replay'
  const script=`import {createAutomaticActionBarrier} from ${JSON.stringify(moduleURL)};const b=createAutomaticActionBarrier({operationsDir:process.argv[1],env:{}});b.delivery(${JSON.stringify(ref)},()=>new Promise(()=>{}));process.exit(0);`;
  const child=spawnSync(process.execPath,['--input-type=module','-e',script,dir],{encoding:'utf8'});assert.equal(child.status,0,child.stderr);
  const b=createAutomaticActionBarrier({operationsDir:dir,env:{}});assert.equal(b.status().deliveries[0].state,'uncertain');assert.equal(b.status().deliveries[0].reference.session_id,ref.session_id);
- assert.equal(b.guard(()=>assert.fail('must not replay'))().notSent,true);
+ assert.equal(b.paused,false);assert.equal(b.delivery(ref,()=>assert.fail('must not replay')).notSent,true);assert.equal(b.guard(()=>'unrelated work still runs')(),'unrelated work still runs');
 });
 import {Routines} from '../bridge/routines.mjs';import {Rooms} from '../bridge/rooms.mjs';import {holdMessage,deliverHeld} from '../bridge/held-messages.mjs';
 const pane={id:'synthetic',provider:'codex',sessionId:'fixture-session',alive:true,turn:'idle'};

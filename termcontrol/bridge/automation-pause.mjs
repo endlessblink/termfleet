@@ -10,7 +10,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // Labels of polls that only read state or write their own notes; an interrupted one is safe to forget.
 export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move']);
 export function createAutomaticActionBarrier({ file, env = process.env, stat = fs.lstatSync,
-  operationsDir, now = Date.now } = {}) {
+  operationsDir, now = Date.now, settleDelivery = null } = {}) {
   let draining = false, storageBlocked = false;
   const active = new Map(), retained = new Map(), timers = new Set(), deliveries = new Map();
   const context = new AsyncLocalStorage();
@@ -44,7 +44,22 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
           // 1 Nov: a restart in the middle of a read-only poll (terminal-health, 18:08 on 31 Oct) left a marker that froze EVERY automatic
           // action until someone cleaned it by hand. Polls that only look, never send, settle themselves; deliveries and anything else are still retained.
           if (row.kind !== 'delivery' && SELF_SETTLING.has(String(row.label))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
-          if (row.kind === 'delivery') deliveries.set(row.id, {...row, state:'uncertain'});
+          if (row.kind === 'delivery') {
+            // S2.35: ask the receiver's own record whether the delivery landed (token string = yes, false = no). Never replay it.
+            let found = null;
+            try { found = settleDelivery ? settleDelivery(row) : null; } catch { found = null; }
+            if (typeof found === 'string' && found || found === false) {
+              const done = found === false ? {...row, state:'failed-before-effect', receipt:null, outcome:'absent-at-receiver'} : {...row, state:'settled', receipt:found, outcome:'found-at-receiver'};
+              const tmp = path.join(operationsDir, row.id + '.receipt.json.settling');
+              try {
+                fs.writeFileSync(tmp, JSON.stringify(done)); fs.renameSync(tmp, path.join(operationsDir, row.id + '.receipt.json')); fs.unlinkSync(pending);
+                deliveries.set(row.id, done); trimCompleted(); continue;
+              } catch { /* could not record the outcome: stay retained, locally */ }
+            }
+            deliveries.set(row.id, {...row, state:'uncertain'});
+            retained.set(row.id, { id: row.id, label: String(row.label || 'automatic operation'), reference: row.reference ?? null, reason: 'interrupted operation', delivery: true });
+            continue;
+          }
           retained.set(row.id, { id: row.id, label: String(row.label || 'automatic operation'), reference: row.reference ?? null, reason: 'interrupted operation' });
         } catch { storageBlocked = true; }
       }
@@ -53,7 +68,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
   const reason = () => {
     if (draining) return 'bridge draining';
     if (storageBlocked) return 'automatic operation storage unavailable';
-    if (retained.size) return 'unsettled automatic operations';
+    if ([...retained.values()].some(r => !r.delivery)) return 'unsettled automatic operations';
     if (env.TC_PAUSE_AUTOMATIC_ACTIONS === '1') return 'startup maintenance pause';
     if (!file) return null;
     try { stat(file); return 'maintenance marker'; }
@@ -86,7 +101,10 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     // An already admitted callback may finish its own delivery during drain.
     // A detached callback cannot acquire this exception after its parent returns.
     const admitted = kind === 'delivery' && active.has(context.getStore());
-    if (reason() && !(admitted && !storageBlocked && !retained.size)) return refused();
+    if (reason() && !(admitted && !storageBlocked && ![...retained.values()].some(r => !r.delivery))) return refused();
+    // S2.35: an unsettled delivery blocks only a new delivery of the SAME item, never unrelated automation.
+    if (kind === 'delivery' && reference && [...retained.values()].some(r => r.delivery && r.reference?.source_id === reference.source_id && r.reference?.pane_id === reference.pane_id))
+      return { error: 'An earlier delivery of this item is still unsettled; it is not replayed.', notSent: true, ok: false };
     const row = { version: 1, id: randomUUID(), label, reference, at: now(), ...(kind ? {kind,state:'pending'} : {}) };
     const pending = operationsDir && path.join(operationsDir, row.id + '.pending.json');
     if (pending) {
