@@ -1,5 +1,6 @@
 // Additive owner consent view. Fetching or rendering never starts or approves work.
 const attempted = new Set();
+const dismissed = new Set();
 let dialog = null, activeKey = null, polling = false;
 const pageStatus = document.querySelector('[data-site-consent-status]');
 const status = text => { if (pageStatus) pageStatus.textContent = text; };
@@ -11,7 +12,7 @@ function removeDialog() {
 
 function present(card) {
   const key = `${card.requestId}:${card.binding}`;
-  if (activeKey === key || attempted.has(key)) return;
+  if (activeKey === key || attempted.has(key) || dismissed.has(key)) return;
   removeDialog(); activeKey = key;
   dialog = document.createElement('dialog');
   dialog.setAttribute('aria-label', 'Approve one site request');
@@ -30,16 +31,25 @@ function present(card) {
       state.textContent = 'Sending this answer once…';
       try {
         const response = await fetch('/api/browser-consent/answer', { method: 'POST', credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' }, body: JSON.stringify({ requestId: card.requestId, binding: card.binding, choice }) });
-        state.textContent = response.ok ? 'Your answer was sent to the host. No native browser access was granted.' : 'The answer was refused or delivery is uncertain. It will not be retried.';
+          headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(10000), body: JSON.stringify({ requestId: card.requestId, binding: card.binding, choice }) });
+        state.textContent = response.ok ? 'Your answer was sent to the host. No native browser access was granted.' : response.status === 409
+          ? 'This request is no longer current. Close this popup. No answer will be retried.'
+          : 'The answer was refused or delivery is uncertain. Close this popup. It will not be retried.';
       } catch { state.textContent = 'Delivery is uncertain. The answer will not be retried.'; }
-      status(state.textContent);
+      if (!dismissed.has(key)) status(state.textContent);
     });
     buttons.append(button);
   }
-  dialog.append(title, note, state, buttons);
+  const close = document.createElement('button'); close.type = 'button'; close.textContent = 'Close';
+  close.style.cssText = 'font:inherit;padding:10px 18px;min-height:44px;margin-top:16px';
+  const dismiss = () => {
+    dismissed.add(key); removeDialog();
+    status('Popup closed. Closing sends no answer and grants no browser access.');
+  };
+  close.addEventListener('click', dismiss);
+  dialog.append(title, note, state, buttons, close);
   // Escape dismisses presentation only. It never sends an approval or a denial.
-  dialog.addEventListener('close', () => { activeKey = null; });
+  dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   document.body.append(dialog); dialog.showModal();
 }
 
@@ -54,7 +64,7 @@ async function poll() {
       && typeof card.requestId === 'string' && typeof card.binding === 'string' && Number(card.expiresAt) > Date.now()) : [];
     if (!cards.length) { removeDialog(); status('No pending site-request approval. Native browser access remains separate.'); return; }
     const card = cards[0];
-    if (!attempted.has(`${card.requestId}:${card.binding}`)) status('A site request is waiting for your own click.');
+    if (!attempted.has(`${card.requestId}:${card.binding}`) && !dismissed.has(`${card.requestId}:${card.binding}`)) status('A site request is waiting for your own click.');
     present(card);
   } catch { status('Could not refresh pending site-request approvals.'); }
   finally { polling = false; }

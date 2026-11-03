@@ -160,3 +160,7 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | OLD-76 | Carried from the old plan | Make the terminal layer portable beyond Linux | Planned | P2 | - |
 | OLD-77 | Carried from the old plan | Sift the open items out of the August reliability log | Planned | P2 | - |
 | OLD-78 | Carried from the old plan | Re-check the directive validation stop guard | Planned | P2 | - |
+
+## TF-166 — Recovering a stuck consent popup (in_progress)
+
+Always-enabled Close preserves the one-shot approval gate and restores chat interaction. Four RED private cases before fix; ten focused browser/HTTP checks pass after. No live consent retrial; old process absent and current host idle. Evidence: docs/audits/2026-11-04-popup-recovery.md.

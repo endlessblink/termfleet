@@ -1150,3 +1150,7 @@ Codex schema/policy validation, actual private bridge routes and isolated
 headless popup with zero answers before an explicit fake click. Mobile31/31 and
 frontend build pass. Production popup and human click are still unverified.
 See `docs/audits/2026-11-02-browser-approval/IMPLEMENTATION.md` for current gates.
+
+### TF-166 — Consent popup dismissal after one-shot answer failure
+
+Guard: `node --test termcontrol/test/site-consent-recovery.test.mjs`. Headless browser covers refusal, uncertainty, successful answer and unanswered dismissal, continued normal Chat interaction, zero dismissal answers, no repeat or reopening. See docs/audits/2026-11-04-popup-recovery.md. Installed proof remains separate; no new live consent allowance.

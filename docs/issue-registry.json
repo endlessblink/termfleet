@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-03T20:34:52.837Z",
+  "updatedAt": "2026-11-03T22:20:27.623Z",
   "issues": [
     {
       "id": "TF-001",
@@ -17948,6 +17948,62 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Native folder authority Genuine791faae330a6 verified. Request-only adapter and acquired/lazy routes: 92 fake regressions +2 private Xvfb UI checks pass; revoke recording/queued-worker race corrected and independently reviewed; compile and whitespace checks pass; guarded rollback tested on temporary copy. Native RESULT.md records exact scope and isolated import digests. No real popup proof, native restart, page read or further live request. Consumed allowance unchanged; fresh explicit one-request authority required."
+        }
+      ]
+    },
+    {
+      "id": "TF-166",
+      "title": "Consent answer leaves disabled popup without a Close button",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Refused or uncertain answer leaves both buttons disabled and no visible dismissal",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/site-consent-recovery.test.mjs",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Verify and ship presentation-only dismissal without retrying owner answer",
+      "history": [
+        {
+          "at": "2026-11-03T22:20:09.290Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T22:20:27.140Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T22:20:27.186Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T22:20:27.235Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Four headless regressions RED on original code: missing Close"
+        },
+        {
+          "at": "2026-11-03T22:20:27.278Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-11-03T22:20:27.623Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Ten focused browser/HTTP checks pass; actual installation pending"
         }
       ]
     }
