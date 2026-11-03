@@ -55,7 +55,7 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | S2-34 | Slice 2 | THE PROJECT MASTER_PLAN.md IS GENERATED FROM THE TASK DATABASE, AFTER A FULL REVIEW. | Planned | P1 | - |
 | S2-35 | Slice 2 | AN INTERRUPTED DELIVERY MUST NEVER PAUSE ALL AUTOMATION. | Planned | P1 | - |
 | S2-36 | Slice 2 | CLAIM CHECK GATE. | Planned | P1 | - |
-| S2-37 | Slice 2 | PROVE THE BUILT ITEMS WITHOUT NOAM (Noam 3 Nov: 'I cant test the 54, its just wasteful'). | Planned | P1 | - |
+| S2-37 | Slice 2 | PROVE THE BUILT ITEMS WITHOUT NOAM (Noam 3 Nov: 'I cant test the 54, its just wasteful'; 'we need to find another way to test them'). | Planned | P1 | - |
 | T0-1 | Later | Verdict for each of the 44 D9 issues written to terminal-check.md (fixed with proof / broken with reproduction / unknown), checked by reading the file | Planned | P2 | - |
 | T0-2 | Later | Root-cause fixes planned as their own change for every BROKEN row, verified by Noam approving that change | Planned | P2 | - |
 | T1-1 | Later | Entry format and kinds implemented per specs/conversation-record; verified by a test per scenario in that spec | Planned | P2 | - |
@@ -160,7 +160,3 @@ The old dated journal (313 entries, everything that was here before 2 Nov 2026) 
 | OLD-76 | Carried from the old plan | Make the terminal layer portable beyond Linux | Planned | P2 | - |
 | OLD-77 | Carried from the old plan | Sift the open items out of the August reliability log | Planned | P2 | - |
 | OLD-78 | Carried from the old plan | Re-check the directive validation stop guard | Planned | P2 | - |
-
-## TF-166 — Recovering a stuck consent popup (in_progress)
-
-Always-enabled Close preserves the one-shot approval gate and restores chat interaction. Four RED private cases before fix; ten focused browser/HTTP checks pass after. No live consent retrial; old process absent and current host idle. Evidence: docs/audits/2026-11-04-popup-recovery.md.
