@@ -1,0 +1,10 @@
+{
+  "note": "Which scorecard column (scripts/real-reply-quality.mjs) shows that a built item works in real use. Items not listed have no signal yet.",
+  "signals": {
+    "TF-130": ["long"],
+    "TF-133": ["silentAfterFinish"],
+    "TF-147": ["silentAfterFinish", "noEta"],
+    "TF-160": ["pileup"]
+  },
+  "minReplies": 20
+}
