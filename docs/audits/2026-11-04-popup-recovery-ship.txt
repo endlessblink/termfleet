@@ -1,0 +1,16 @@
+Preparing worktree (detached HEAD d115a19e)
+Fix proof recorded on e4f247ea0b: termcontrol/test/site-consent-recovery.test.mjs fails on d115a19e21 and passes now.
+# pass 230 # fail 0
+ok   the coach is back as a normal bot (no new-screen flag)
+ok   no page errors
+Private move check passed on e4f247ea0b.
+ok   the coach is back as a normal bot (no new-screen flag)
+ok   no page errors
+Private move check passed on e4f247ea0b.
+Private check passed on e4f247ea0b; ship may proceed.
+Built /home/endlessblink/.cache/termfleet/releases/unify-e4f247ea0b
+Private smoke check passed.
+Live: /home/endlessblink/.cache/termfleet/releases/unify-e4f247ea0b
+Undo: node scripts/tf-release.mjs rollback --yes (restores unify-d115a19e21)
+
+Shipped. It is not "done" until the real event is on his chat (scripts/seen-proof.mjs).
