@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { captureItems } from '../scripts/termfleet-asks.mjs';
+import { loadLedger, record, captureMessage } from '../termcontrol/bridge/requirements.mjs';
+import { recordOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
+import { readRepairScope } from '../scripts/lib/reliability-gate.mjs';
+import { filterRepairCompletions, registerCauseRepair, updateRepairEvidence, repairRequestCompletion, recordCanonicalTranscriptIntake } from '../scripts/lib/reliability-intake.mjs';
+
+test('canonical owner capture and existing cause command automatically register exact repair ownership', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-intake-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env, CODEX_THREAD_ID: 'session-one', CLAUDE_SESSION_ID: '', TERMFLEET_PANE_ID: '', TERMFLEET_BOT_ID: '', TERMFLEET_REQ_DIR: path.join(root, 'requirements'), TERMFLEET_RELIABILITY_DIR: path.join(root, 'reliability'), TERMFLEET_PLAN_ACTIVE: path.join(root, 'active.json'), TERMFLEET_CAUSE_FILE: path.join(root, 'cause.json'), TERMFLEET_PLAN_DIR: path.join(root, 'plan') };
+  fs.mkdirSync(env.TERMFLEET_PLAN_DIR);
+  fs.writeFileSync(env.TERMFLEET_PLAN_ACTIVE, JSON.stringify({ id: 'E-1', at: Date.now() }));
+  fs.writeFileSync(path.join(env.TERMFLEET_PLAN_DIR, 'exceptions.md'), '- E-1: Repair a broken rule (Noam R-1)\n');
+  captureItems({ session_id: 'session-one', cwd: root }, 'Repair the broken behavior.', 1, env);
+  const command = fileURLToPath(new URL('../scripts/termfleet-plan.mjs', import.meta.url));
+  const output = execFileSync(process.execPath, [command, 'cause', 'The original rule accepted absence as positive evidence.', 'The new rule requires a matching independent observation.'], { cwd: root, env, encoding: 'utf8' });
+  assert.match(output, /Repair completion scope registered for R-1/);
+  const scope = readRepairScope({ sessionId: 'session-one', repo: root }, { directory: env.TERMFLEET_RELIABILITY_DIR });
+  assert.equal(scope.context.requestId, 'R-1');
+  assert.equal(scope.context.producer.kind, 'termfleet-plan-cause');
+  assert.equal(updateRepairEvidence({ ...scope.context, revision: 'a'.repeat(40) }, { env }).updated, true);
+  const updated = repairRequestCompletion('R-1', { repo: root, env, evaluate: context => ({ allow: context.revision === 'a'.repeat(40) }) });
+  assert.equal(updated.allow, true, 'evidence updates reach the actual request closure reader');
+  assert.equal(updateRepairEvidence({ ...scope.context, sessionId: 'other-session' }, { env }).updated, false);
+  const closure = filterRepairCompletions(['R-1', 'R-2'], { repo: root, env });
+  assert.deepEqual(closure.allowed, ['R-2']);
+  assert.equal(closure.unverified[0].id, 'R-1');
+  assert.equal(registerCauseRepair({ task: 'E-1', cause: {}, requestId: 'R-1', repo: root }, { env: { ...env, CODEX_THREAD_ID: 'other-session' } }).registered, false);
+});
+
+test('absent or ambiguous canonical intake never guesses a request or uses another conversation', () => {
+  const result = registerCauseRepair({ task: 'E-1', cause: {}, repo: '/repo' }, { env: { CODEX_THREAD_ID: 'missing', TERMFLEET_RELIABILITY_DIR: '/tmp/no-existing-repair-intake-test' } });
+  assert.equal(result.registered, false);
+});
+
+test('desktop cause command recovers only verified canonical session metadata with explicit request', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'repair-desktop-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const id='01a1a55b-2d73-7b40-8946-a6a1b45cc9f4';
+  const home=path.join(root,'home');
+  const sessions=path.join(home,'.codex/sessions'); fs.mkdirSync(sessions,{recursive:true});
+  const source=path.join(sessions,`rollout-2026-11-04T08-59-38-${id}.jsonl`);
+  fs.writeFileSync(source,JSON.stringify({type:'session_meta',payload:{id,cwd:root}})+'\nPRIVATE TRANSCRIPT MUST NOT BE PARSED\n');
+  const env={...process.env,HOME:home,CODEX_HOME:path.join(home,'.codex'),CODEX_THREAD_ID:'',CODEX_SESSION_ID:'',CLAUDE_SESSION_ID:'',OPENCODE_SESSION_ID:'',TERMFLEET_PANE_ID:'',TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_RELIABILITY_DIR:path.join(root,'reliability'),TERMFLEET_PLAN_ACTIVE:path.join(root,'active.json'),TERMFLEET_CAUSE_FILE:path.join(root,'cause.json'),TERMFLEET_PLAN_DIR:path.join(root,'plan')};
+  fs.mkdirSync(env.TERMFLEET_PLAN_DIR); fs.writeFileSync(env.TERMFLEET_PLAN_ACTIVE,JSON.stringify({id:'E-1',at:Date.now()})); fs.writeFileSync(path.join(env.TERMFLEET_PLAN_DIR,'exceptions.md'),'- E-1: Repair delivered behavior (Noam R-1)\n');
+  const [item]=captureMessage({text:'Repair the missing reply.',msgId:'actual-owner-message',source,project:'fixture'},{dir:env.TERMFLEET_REQ_DIR});
+  const command=fileURLToPath(new URL('../scripts/termfleet-plan.mjs',import.meta.url));
+  const args=[command,'cause','The previous completion rule accepted absent delivered evidence.','The replacement requires the actual delivered behavior observation.'];
+  assert.match(execFileSync(process.execPath,args,{cwd:root,env,encoding:'utf8'}),/scope unverified/);
+  assert.match(execFileSync(process.execPath,[...args,'--req',item.id],{cwd:root,env,encoding:'utf8'}),/scope registered for R-1/);
+  assert.equal(readRepairScope({sessionId:id,repo:root},{directory:env.TERMFLEET_RELIABILITY_DIR}).context.ownerRequest.msgId,'actual-owner-message');
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env:{...env,CODEX_THREAD_ID:'different-session'}}),false);
+  fs.writeFileSync(source,JSON.stringify({type:'session_meta',payload:{id,cwd:home}})+'\n');
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false,'a filename alone cannot prove repository identity');
+  fs.writeFileSync(source,JSON.stringify({type:'message',payload:{id,cwd:root}})+'\n');
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false);
+});
+
+test('central canonical writer gates done and ready, preserves progress, and rejects agent-written owner claims', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-writer-'));
+  const prior = process.env.TERMFLEET_RELIABILITY_DIR;
+  process.env.TERMFLEET_RELIABILITY_DIR = path.join(root,'reliability');
+  t.after(() => { if (prior === undefined) delete process.env.TERMFLEET_RELIABILITY_DIR; else process.env.TERMFLEET_RELIABILITY_DIR=prior; fs.rmSync(root,{recursive:true,force:true}); });
+  const env = {...process.env,CODEX_THREAD_ID:'writer-session',TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_BOT_ID:''};
+  captureItems({session_id:'writer-session',cwd:root},'Repair missing replies.',1,env);
+  const result = registerCauseRepair({task:'repair-task',repo:root,cause:{rule:'The prior authority accepted unsupported completion claims.',change:'The canonical writer must independently evaluate repair evidence.',at:Date.now()}},{env});
+  assert.equal(result.registered,true);
+  for (const status of ['done','ready']) assert.throws(()=>record([{e:'status',id:'R-1',status}],{dir:env.TERMFLEET_REQ_DIR}),/repair completion remains unverified/);
+  assert.throws(()=>record([{e:'status',id:'R-1',status:'done',ownerMsg:'agent says Noam approved'}],{dir:env.TERMFLEET_REQ_DIR}),/own recorded confirmation/);
+  record([{e:'status',id:'R-1',status:'partial',note:'The delivered result remains unverified.'}],{dir:env.TERMFLEET_REQ_DIR});
+  assert.equal(loadLedger({dir:env.TERMFLEET_REQ_DIR}).items.get('R-1').status,'partial');
+  const otherDir=path.join(root,'other-ledger');
+  captureItems({session_id:'unrelated-session',cwd:root},'Prepare ordinary work.',1,{...env,TERMFLEET_REQ_DIR:otherDir});
+  record([{e:'status',id:'R-1',status:'done'}],{dir:otherDir});
+  assert.equal(loadLedger({dir:otherDir}).items.get('R-1').status,'done');
+});
+
+test('only canonical signed request confirmation retires a repair; changed evidence reopens it', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'repair-owner-'));
+  const previous=process.env.TERMFLEET_RELIABILITY_DIR;
+  process.env.TERMFLEET_RELIABILITY_DIR=path.join(root,'reliability');
+  t.after(()=>{ if(previous===undefined) delete process.env.TERMFLEET_RELIABILITY_DIR; else process.env.TERMFLEET_RELIABILITY_DIR=previous; fs.rmSync(root,{recursive:true,force:true}); });
+  const env={...process.env,CODEX_THREAD_ID:'owner-session',TERMFLEET_BOT_ID:'',TERMFLEET_REQ_DIR:path.join(root,'requirements')};
+  captureItems({session_id:'owner-session',cwd:root},'Repair delivered replies.',1,env);
+  // The request was delivered before repair scope adoption; this exercises the
+  // genuine existing confirmation path without inventing successful E2E proof.
+  record([{e:'status',id:'R-1',status:'ready'}],{dir:env.TERMFLEET_REQ_DIR});
+  registerCauseRepair({task:'repair',repo:root,cause:{rule:'The earlier completion boundary lacked delivered proof.',change:'Canonical signed confirmation binds the exact delivered request.',at:Date.now()}},{env});
+  const item=loadLedger({dir:env.TERMFLEET_REQ_DIR}).items.get('R-1');
+  const ownerBase=path.join(root,'owner');
+  recordOwnerWords({id:'real-confirmation',at:Math.max(item.statusAt,item.statusRecordedAt)+1,botId:'app',bot:'fixture',text:'[Noam tapped "Works for me" on R-1]'},{base:ownerBase});
+  record([{e:'status',id:'R-1',status:'done',ownerMsg:'real-confirmation'}],{dir:env.TERMFLEET_REQ_DIR,ownerBase});
+  assert.equal(repairRequestCompletion('R-1',{repo:root,env}).state,'owner-confirmed');
+  const scope=readRepairScope({sessionId:'owner-session',repo:root},{directory:env.TERMFLEET_RELIABILITY_DIR});
+  assert.equal(updateRepairEvidence({...scope.context,revision:'b'.repeat(40)},{env}).updated,true);
+  assert.equal(repairRequestCompletion('R-1',{repo:root,env}).allow,false);
+});

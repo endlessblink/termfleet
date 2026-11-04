@@ -1,4 +1,5 @@
 import { featureOn } from './rollout.mjs';
+import { mapReplyProse, matchReplyProse } from './reply-contract.mjs';
 // Noam 2026-11-02 (R-21850..R-21854, approved "pc-helper first"): a real request becomes a Work Order: his words, 1-3 "done when" checks he confirms, then the
 // confirmed order rides in every turn until it is met. Pure helpers; docs/design/work-orders-design.md.
 const QUESTION_ONLY = /^(?:well|eta|ok|okay|yes|no|thanks|thank you|why|what|who|how|when|where|and|so|clicked|done)\b[^.]*\??$/i;
@@ -15,7 +16,7 @@ export function isRealRequest(text) {
 /** [done-when] ... [/done-when] taken out of a reply: { text, checks }. */
 export function takeDoneWhen(reply) {
   const t = String(reply || '');
-  const m = /\s*\[done-when\]\s*\n([\s\S]*?)\n\s*\[\/done-when\]\s*/i.exec(t);
+  const m = matchReplyProse(t, /\s*\[done-when\]\s*\n([\s\S]*?)\n\s*\[\/done-when\]\s*/i);
   if (!m) return { text: t, checks: [] };
   const checks = m[1].split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3);
   return { text: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).trim(), checks };
@@ -41,12 +42,12 @@ export function orderBlock(order) {
   const checks = order.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join('\n');
   return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, first find a way around it inside what you may already use; only if there is none, stop that route (no slower fallback) and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. When a check is truly met, end your reply with [met: 1] (its number; several as [met: 1,2]); the system keeps the count. A finished agent with a check still open is not the end: send it the next step. End with [order-done] only when every check is met.]`;
 }
-export const takeOrderDone = (text) => { const t = String(text || ''); const m = /\s*\[order-done\]/i.exec(t); return m ? { text: t.replace(m[0], '').trim(), done: true } : { text: t, done: false }; };
+export const takeOrderDone = (text) => { const t = String(text || ''); const m = matchReplyProse(t, /\s*\[order-done\]/i); return m ? { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), done: true } : { text: t, done: false }; };
 
 /** [met: 1,2] taken out of a reply: { text, met: [numbers] }. */
 export function takeMet(reply) {
   const t = String(reply || ''); const met = [];
-  const text = t.replace(/\s*\[met:\s*([\d,\s]+)\]/gi, (_, n) => { for (const x of n.split(',')) { const v = Number(x); if (v >= 1) met.push(v); } return ''; }).trim();
+  const text = mapReplyProse(t, prose => prose.replace(/\s*\[met:\s*([\d,\s]+)\]/gi, (_, n) => { for (const x of n.split(',')) { const v = Number(x); if (v >= 1) met.push(v); } return ''; })).trim();
   return { text, met };
 }
 export const applyMet = (order, met) => ({ ...order, watch: undefined, checks: order.checks.map((c, i) => (met.includes(i + 1) ? { ...c, met: true } : c)) });

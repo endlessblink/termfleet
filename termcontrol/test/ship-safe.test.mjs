@@ -3,6 +3,41 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runSteps } from '../../scripts/lib/ship-safe.mjs';
 import { featureOn } from '../bridge/rollout.mjs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+
+test('clean-tree ship guard refuses dirty issue evidence without discarding it', async t => {
+  const { inspectShipTree } = await import('../../scripts/lib/ship-safe.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'ship-clean-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args) => { const result = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' }); assert.equal(result.status, 0, result.stderr); };
+  git('init'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+  mkdirSync(join(root, 'docs')); const file = join(root, 'docs', 'issue-registry.json');
+  mkdirSync(join(root, 'scripts', 'lib'), { recursive: true });
+  for (const relative of ['ship-safe.mjs', 'lib/ship-safe.mjs']) {
+    writeFileSync(join(root, 'scripts', relative), readFileSync(new URL(`../../scripts/${relative}`, import.meta.url)));
+  }
+  writeFileSync(file, 'original evidence'); git('add', '.'); git('commit', '-m', 'baseline');
+  assert.equal(inspectShipTree(root).ok, true);
+  writeFileSync(file, 'new proof must survive');
+  const result = inspectShipTree(root);
+  assert.equal(result.ok, false);
+  const command = spawnSync(process.execPath, [join(root, 'scripts', 'ship-safe.mjs'), 'a-regression.test.mjs'], { encoding: 'utf8' });
+  assert.equal(command.status, 1);
+  assert.match(command.stderr, /STOPPED at "clean tree"/);
+  assert.equal(readFileSync(file, 'utf8'), 'new proof must survive');
+});
+test('clean-tree ship guard also refuses untracked code and unreadable repositories', async t => {
+  const { inspectShipTree } = await import('../../scripts/lib/ship-safe.mjs');
+  const root = mkdtempSync(join(tmpdir(), 'ship-untracked-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  spawnSync('git', ['init', root]);
+  writeFileSync(join(root, 'new-code.mjs'), 'unfinished');
+  assert.equal(inspectShipTree(root).ok, false);
+  assert.equal(inspectShipTree(join(root, 'missing')).ok, false);
+});
 
 test('the ship stops at the first failed step and never reaches the ship step', () => {
   const ran = [];

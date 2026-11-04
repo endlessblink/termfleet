@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import net from 'node:net';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { chromium } from 'playwright';
+import { validateReplyScope, runtimeSourceDigest, validateBrowserIdentity, inspectDeployedRelease, collectDeployedReply, withPrivateHeadlessBroker, DEPLOYED_REPLY_PRODUCER } from '../scripts/lib/deployed-reply-evidence.mjs';
+import { defaultDeployedReplyProducers, verifyDeployedReply, DEPLOYED_REPLY_TIMEOUT_MS } from '../scripts/lib/deployed-reply-producer.mjs';
+
+const hash = 'a'.repeat(64);
+const spec = { botId: 'abc123', generationId: 'generation-1', ownerMessageId: 'owner-1', ownerTextSha256: hash,
+  requestWordsSha256: hash, replyId: 'reply-1', replyTextSha256: hash };
+
+test('delivery requires exact canonical request, owner message, reply and generation', () => {
+  const text = '```text\nEntire original prompt\n```';
+  const binding = { ...spec, ownerTextSha256: runtimeSourceDigest([text]), requestWordsSha256: runtimeSourceDigest([text]), replyTextSha256: runtimeSourceDigest([text]) };
+  const view = { bot: { id: 'abc123', generationId: 'generation-1' }, messages: [{ id: 'owner-1', role: 'operator', text }, { id: 'reply-1', role: 'bot', text }] };
+  const items = [{ id: 'R-1', source: 'bot:abc123', msgId: 'owner-1', words: text }];
+  assert.equal(validateReplyScope({ requestId: 'R-1', spec: binding, view, items }).reply.text, text);
+  for (const patch of [{ source: 'bot:other' }, { msgId: 'different' }, { words: 'truncated' }]) {
+    assert.throws(() => validateReplyScope({ requestId: 'R-1', spec: binding, view, items: [{ ...items[0], ...patch }] }));
+  }
+  assert.throws(() => validateReplyScope({ requestId: 'R-1', spec: binding, view: { ...view, bot: { ...view.bot, generationId: 'new-generation' } }, items }));
+  assert.throws(() => validateReplyScope({ requestId: 'R-1', spec: binding, view: { ...view, messages: [view.messages[0], { id: 'next-owner', role: 'operator', text: 'Another task' }, view.messages[1]] }, items }));
+  assert.throws(() => validateReplyScope({ requestId: 'R-1', spec: binding, view: { ...view, messages: [...view.messages, view.messages[1]] }, items }));
+});
+
+test('a broker assertion cannot make a regular browser or persistent context private headless', () => {
+  assert.throws(() => validateBrowserIdentity({ version: { product: 'Chrome/1', userAgent: 'Chrome/1' }, args: ['--headless'], privateContexts: ['private'], contextId: 'private' }));
+  assert.throws(() => validateBrowserIdentity({ version: { product: 'HeadlessChrome/1' }, args: [], privateContexts: ['private'], contextId: 'private' }));
+  assert.throws(() => validateBrowserIdentity({ version: { product: 'HeadlessChrome/1' }, args: ['--headless'], privateContexts: ['private'], contextId: 'default' }));
+  assert.equal(validateBrowserIdentity({ version: { product: 'HeadlessChrome/1' }, args: ['--headless=new'], privateContexts: ['private'], contextId: 'private' }), true);
+});
+
+test('the default producer does not accept invented JSON or a passed flag without a fresh authenticated collector', () => {
+  assert.equal(defaultDeployedReplyProducers['termcontrol-deployed-reply-integrity-v1']({ receipt: { passed: true }, context: {} }), false);
+});
+
+test('a timed-out fresh verifier refuses before the provider hook deadline', () => {
+  let timeout;
+  const receipt = { producer: DEPLOYED_REPLY_PRODUCER, passed: true };
+  const context = { repo: process.cwd(), behavior: { contract: DEPLOYED_REPLY_PRODUCER } };
+  assert.equal(verifyDeployedReply({ receipt, context }, { run: (_bin, _args, options) => { timeout = options.timeout; return { error: { code: 'ETIMEDOUT' }, status: null, signal: 'SIGTERM' }; } }), false);
+  assert.equal(timeout, DEPLOYED_REPLY_TIMEOUT_MS);
+  assert.ok(timeout <= 10000, 'returns a denial before the 15-second hook deadline');
+  assert.equal(verifyDeployedReply({ receipt, context }), false, 'fabricated receipt still needs an authenticated broker');
+  assert.equal(verifyDeployedReply({ receipt, context, deadline: Date.now() - 1 }, { run: () => { throw Error('must not spawn'); } }), false);
+});
+
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deployed-reply-'));
+  const repo = path.join(root, 'repo'), release = path.join(root, 'release');
+  fs.mkdirSync(repo); fs.mkdirSync(release);
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = args => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+  git(['init', '-q']); git(['config', 'user.name', 'Fixture']); git(['config', 'user.email', 'fixture@example.test']);
+  const serverSource = "const runtime = {source_sha256: createHash('sha256').update(['server.mjs', '../app/reply-content.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\\n')).digest('hex')};";
+  const page = `<!doctype html><body><main id="chat"></main><script type="module">
+    import {replyParts} from '/app/reply-content.mjs';
+    const view=await(await fetch('/api/bot?id=abc123&read=1')).json();
+    for(const row of view.messages){const el=document.createElement('article');el.dataset.mid=row.id;
+      el.className='msg';const bubble=document.createElement('div');bubble.className='bubble';bubble.dataset.copyText=row.text;
+      for(const part of replyParts(row.text)){const child=document.createElement(part.code?'pre':'span');child.textContent=part.code?part.content:part.text;bubble.append(child);}
+      el.append(bubble);const menu=document.createElement('details');menu.className='message-menu';menu.innerHTML='<summary>More</summary><button class="copy-message">Copy</button>';
+      menu.querySelector('button').onclick=()=>navigator.clipboard.writeText(bubble.dataset.copyText);el.append(menu);document.querySelector('#chat').append(el);}
+    </script>`;
+  const sources = { 'termcontrol/bridge/server.mjs': serverSource, 'termcontrol/app/index.html': page,
+    'termcontrol/app/reply-content.mjs': fs.readFileSync(new URL('../termcontrol/app/reply-content.mjs', import.meta.url)) };
+  for (const [name, text] of Object.entries(sources)) { fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true }); fs.writeFileSync(path.join(repo, name), text); }
+  git(['add', '.']); git(['commit', '-qm', 'fixture']); const revision = git(['rev-parse', 'HEAD']);
+  for (const [name, text] of Object.entries(sources)) { const file = path.join(release, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode: 0o444 }); }
+  fs.writeFileSync(path.join(release, 'release-info.json'), JSON.stringify({ commit: revision }), { mode: 0o444 });
+  return { root, repo, release, revision, sources, artifact: inspectDeployedRelease({ repo, revision, releaseDir: release }) };
+}
+
+test('the artifact checker compares all committed source bytes and refuses changed or writable releases', t => {
+  const f = fixture(t), file = path.join(f.release, 'termcontrol/app/index.html');
+  fs.chmodSync(file, 0o644);
+  assert.throws(() => inspectDeployedRelease({ repo: f.repo, revision: f.revision, releaseDir: f.release }), /mutable/);
+  fs.writeFileSync(file, 'different immutable bytes'); fs.chmodSync(file, 0o444);
+  assert.throws(() => inspectDeployedRelease({ repo: f.repo, revision: f.revision, releaseDir: f.release }), /differs/);
+});
+
+test('actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
+  const f = fixture(t), text = 'Original prompt\r\n~~~~text\r\n<pasted_content>literal</pasted_content>\r\n```\r\n~~~~\r\n';
+  const view = { bot: { id: 'abc123', generationId: 'generation-1' }, messages: [{ id: 'owner-1', role: 'operator', text: 'Please preserve the complete prompt.' }, { id: 'reply-1', role: 'bot', text }] };
+  const items = [{ id: 'R-1', source: 'bot:abc123', msgId: 'owner-1', words: view.messages[0].text }];
+  const requests = [], runtime = { pid: 123, loaded_at: 'fixture-start', source_sha256: f.artifact.runtimeSourceSha256 };
+  let serveWrongAsset = false;
+  const server = http.createServer((req, res) => {
+    requests.push(req.method + ' ' + req.url);
+    if (req.headers.cookie !== 'private-fixture=authorized') { res.writeHead(401); return res.end('Sign in'); }
+    const url = new URL(req.url, 'http://localhost');
+    const bodies = { '/api/action-evidence': JSON.stringify({ runtime }), '/api/bot': JSON.stringify(view), '/api/requirements': JSON.stringify({ items }),
+      '/': f.sources['termcontrol/app/index.html'], '/app/reply-content.mjs': f.sources['termcontrol/app/reply-content.mjs'] };
+    if (!bodies[url.pathname]) { res.writeHead(404); return res.end(); }
+    res.setHeader('content-type', url.pathname.endsWith('.mjs') ? 'text/javascript' : url.pathname === '/' ? 'text/html' : 'application/json'); res.end(serveWrongAsset && url.pathname === '/' ? '<html>Old release</html>' : bodies[url.pathname]);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); t.after(() => new Promise(resolve => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const ref = (name, data) => { const file = path.join(f.root, name); const bytes = JSON.stringify(data); fs.writeFileSync(file, bytes); return { path: file, sha256: digest(bytes) }; };
+  const behavior = { ...spec, contract: DEPLOYED_REPLY_PRODUCER, ownerTextSha256: digest(view.messages[0].text), requestWordsSha256: digest(items[0].words), replyTextSha256: digest(text) };
+  const repair = { requestId: 'R-1', sessionId: 'private-fixture-session', repo: f.repo, revision: f.revision, artifact: ref('artifact.json', f.artifact),
+    environment: { ...ref('environment.json', { kind: 'termcontrol-deployed-environment', id: 'private-fixture', origin, service: 'termcontrol.service' }), id: 'private-fixture' },
+    behavior: { contract: DEPLOYED_REPLY_PRODUCER, evidence: ref('behavior.json', behavior) } };
+  const reservation = net.createServer(); await new Promise(resolve => reservation.listen(0, '127.0.0.1', resolve));
+  const debugPort = reservation.address().port; await new Promise(resolve => reservation.close(resolve));
+  const browser = await chromium.launch({ headless: true, args: ['--enable-automation', '--remote-debugging-port=' + debugPort] }); t.after(() => browser.close());
+  const context = await browser.newContext({ serviceWorkers: 'block' }); const initial = await context.newPage();
+  const cdp = await browser.newBrowserCDPSession(), pageCdp = await context.newCDPSession(initial);
+  const identity = { version: await cdp.send('Browser.getVersion'), args: (await cdp.send('Browser.getBrowserCommandLine')).arguments,
+    privateContexts: (await cdp.send('Target.getBrowserContexts')).browserContextIds, contextId: (await pageCdp.send('Target.getTargetInfo')).targetInfo.browserContextId };
+  await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /authenticated/);
+  await context.addCookies([{ name: 'private-fixture', value: 'authorized', url: origin }]);
+  const receipt = await collectDeployedReply({ context, repair, identity, readServicePid: () => 123 });
+  assert.equal(receipt.observations.length, 6);
+  assert.deepEqual(receipt.observations.map(row => [row.width, row.connection]), [1440,390].flatMap(width => ['initial','reload','reconnect'].map(connection => [width, connection])));
+  assert.ok(receipt.observations.every(row => row.copySha256 === digest(text)));
+  assert.ok(requests.every(request => request.startsWith('GET ')), 'no provider calls or writes');
+  assert.ok(requests.every(request => !request.includes('read=1')), 'unread state preserved');
+  const pagesBefore = context.pages().length;
+  const attached = await withPrivateHeadlessBroker({ repo: process.cwd(), endpoint: 'http://127.0.0.1:' + debugPort, contextId: identity.contextId },
+    async ({ context: privateContext, identity: attachedIdentity }) => {
+      const result = await collectDeployedReply({ context: privateContext, repair, identity: attachedIdentity, readServicePid: () => 123 });
+      return result;
+    });
+  assert.equal(attached.observations.length, 6, 'CDP preserves the exact authenticated private context');
+  assert.equal(await initial.evaluate(() => 1), 1, 'disconnect leaves the broker and its original pages alive');
+  assert.equal(context.pages().length, pagesBefore, 'only the observation target is removed');
+  serveWrongAsset = true;
+  await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /browser assets/);
+  serveWrongAsset = false;
+  runtime.source_sha256 = 'f'.repeat(64);
+  await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /running service/);
+});

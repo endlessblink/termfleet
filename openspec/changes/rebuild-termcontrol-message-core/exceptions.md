@@ -13,3 +13,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-9: Starting a fresh instance fails: bot registry checker not found when run from a release copy (Noam R-21282) (Noam R-21282)
 - E-10: Structural review and plan page (read-only document), as Noam asked (Noam R-22047)
 - E-11: Restore a responsive chat after a failed consent popup (Noam R-23424)
+- E-12: Making reliability structural across agents and preserving complete replies (Noam R-23616)

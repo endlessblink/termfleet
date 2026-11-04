@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Bots } from '../bridge/bots.mjs';
+import { captureItems } from '../../scripts/termfleet-asks.mjs';
+import { registerCauseRepair } from '../../scripts/lib/reliability-intake.mjs';
+
+test('registered repair keeps bot done ids open, retains draft, and publishes factual progress without a retry loop', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-repair-completion-'));
+  const previous = process.env.TERMFLEET_RELIABILITY_DIR;
+  process.env.TERMFLEET_RELIABILITY_DIR = path.join(root, 'reliability');
+  t.after(() => { if (previous === undefined) delete process.env.TERMFLEET_RELIABILITY_DIR; else process.env.TERMFLEET_RELIABILITY_DIR = previous; fs.rmSync(root, { recursive: true, force: true }); });
+  for (const dir of ['.claude', '.codex']) fs.mkdirSync(path.join(root, dir));
+  fs.writeFileSync(path.join(root, '.claude/.credentials.json'), '{}');
+  fs.writeFileSync(path.join(root, '.codex/auth.json'), '{}');
+  fs.writeFileSync(path.join(root, 'daemon.sock'), '');
+  let calls = 0;
+  const closed = [];
+  const bots = new Bots({ checks: { home: root, socket: path.join(root, 'daemon.sock') }, dir: path.join(root, 'bots'), notify: () => {}, run: async () => {
+    calls += 1;
+    const env = { ...process.env, CODEX_THREAD_ID: 'provider-session', TERMFLEET_BOT_ID: bot.id, TERMFLEET_REQ_DIR: bots.reqDir() };
+    captureItems({ session_id: 'provider-session', cwd: root }, 'Repair the behavior.', 1, env);
+    const scope = registerCauseRepair({ task: 'test-task', requestId: 'R-1', repo: root, cause: { rule: 'The original authority accepted missing proof as success.', change: 'Completion must read the independently observed delivered result.', at: Date.now() } }, { env });
+    assert.equal(scope.registered, true);
+    return { text: 'The redirects are live and I checked them.\n[done: R-1]' };
+  } });
+  const { bot } = bots.create({ name: 'Repair tester', cwd: root });
+  bots.requestsClosed = (id, ids) => closed.push({ id, ids });
+  bots.send(bot.id, 'Repair the behavior.', { owner: true });
+  for (let i = 0; i < 600 && (bots.running.has(bot.id) || !calls); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  assert.equal(calls, 1, 'unverified evidence must not start a correction loop');
+  assert.deepEqual(closed, []);
+  const rows = bots.messages(bot.id);
+  assert.ok(rows.some(row => row.publication?.state === 'rejected' && row.publication.stage === 'repair-unverified' && row.publication.draft.includes('redirects are live')));
+  const visible = rows.filter(row => row.role === 'bot').map(row => row.text).join('\n');
+  assert.match(visible, /completion remains unverified/);
+  assert.doesNotMatch(visible, /redirects are live/);
+});

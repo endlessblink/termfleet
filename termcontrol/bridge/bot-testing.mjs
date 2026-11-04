@@ -1,5 +1,6 @@
 import { linkProblem, loadLedger, record } from './requirements.mjs';
 import { hasBrowserReceipt } from './browser-receipts.mjs';
+import { replyProse, requestsPrompt } from './reply-contract.mjs';
 
 import { testingInstructions } from './testing-instructions.mjs';
 export { testingInstructions } from './testing-instructions.mjs';
@@ -9,7 +10,7 @@ const DELIVERY_PREDICATE = /\b(?:ready|fixed|deployed|released|shipped|fix\s+(?:
 
 function deliveryProse(text) {
   // Quoted reports are evidence under discussion, not the speaker's handoff.
-  return String(text || '').replace(/```[\s\S]*?```/g, '')
+  return replyProse(text)
     .replace(/^\s*>.*$/gm, '')
     .replace(/"[^"\n]*"|“[^”]*”|«[^»]*»/g, '');
 }
@@ -38,6 +39,10 @@ export function isAttributedDeliveryObservation(text) {
 
 export function reportsDelivery(text, { attributedObservations = false } = {}) {
   let prose=deliveryProse(text);
+  // Readiness to perform an ordinary conversational action is a future action,
+  // rather than a delivered result. Keep readiness to test/use/ship gated, and
+  // remove only this predicate so an independent repair claim still counts.
+  prose = prose.replace(/\bready(?=\s+to\s+(?!(?:test|try|use|ship|deploy|release)\b)[a-z]+\b)/gi, '');
   if (attributedObservations === true) prose=withoutAttributedDelivery(prose);
   // In the optional mode a disclaimer about some other evidence cannot negate
   // an independent delivery clause. Default handoff classification is unchanged.
@@ -67,9 +72,14 @@ function reportingCorrection(problem) {
 }
 
 /** A browser receipt proves the bot opened it; the GET check rejects broken pages now. */
-export function testingHandoffProblem(text, { botId, since = Date.now() - 30 * 60_000, markedReady = false, hasReceipt = hasBrowserReceipt, checkLink = linkProblem, receiptDir } = {}) {
-  if (!botId || (!markedReady && !reportsDelivery(text))) return null;
-  const instruction = testingInstructions(text);
+export function testingHandoffProblem(text, { botId, since = Date.now() - 30 * 60_000, markedReady = false, requestText = '', hasReceipt = hasBrowserReceipt, checkLink = linkProblem, receiptDir } = {}) {
+  // A ledger readiness transition is supplementary evidence for its bound work
+  // request. It cannot turn a prompt delivery or a stop acknowledgment into a
+  // runtime handoff. Independent affirmative claims always retain their gate.
+  const conversationalRequest = requestsPrompt(requestText)
+    || /^(?:please\s+)?(?:stop|cancel|pause)\b|^(?:תעצור|עצור|תפסיק|הפסק|בטל|תבטל)(?:\s|[.!?]|$)/iu.test(String(requestText || '').trim());
+  if (!botId || (!reportsDelivery(text) && (!markedReady || conversationalRequest))) return null;
+  const instruction = testingInstructions(replyProse(text));
   if (!instruction?.link) return reportingCorrection('Before reporting a fix, version or ready item, include one plain line: Try: <specific action> <working https://link>. Open that link yourself with the browser first.');
   if (instruction.tryText.length < 8 || instruction.tryText.split(/\s+/).length < 2) return reportingCorrection('The Try: line needs a specific action Noam can perform, beside the link.');
   if (!hasReceipt({ botId, url: instruction.link, since }, receiptDir ? { dir: receiptDir } : {})) return reportingCorrection('Open the Try: link yourself with the browser in this turn before reporting it ready; no successful browser receipt exists for this bot and link.');
@@ -90,7 +100,7 @@ export function readyThisTurn(items, botId, since) {
 }
 
 export function saveTestingHandoff(text, botId, since, options = {}) {
-  const instruction = testingInstructions(text);
+  const instruction = testingInstructions(replyProse(text));
   if (!instruction?.link) return;
   const items = readyThisTurn([...loadLedger(options).items.values()], botId, since);
   if (items.length === 1) record(items.map((it) => ({ e: 'testing-handoff', id: it.id, ...instruction, by: `bot:${botId}` })), options);

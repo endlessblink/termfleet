@@ -721,7 +721,7 @@ async function main(argv) {
     const dir = botFolder();
     const { integrateHelperWorktree, gitTopLevel } = await import('./lib/parallel-worktree.mjs');
     const query = positional[0];
-    if (!query) fail('Usage: termfleet-team integrate <who> [--test "<cmd>"] [--url "<http://...>"]');
+    if (!query) fail('Usage: termfleet-team integrate <who> --target <unmounted-local-branch> --test "<behavior-check>" [--url "<http://...>"]');
     let helper = null;
     if (dir) {
       try {
@@ -736,12 +736,14 @@ async function main(argv) {
       baseRepo,
       worktreePath,
       branch,
+      targetBranch: typeof flags.target === 'string' ? flags.target : null,
+      authorized: typeof flags.target === 'string',
       testCmd: typeof flags.test === 'string' ? flags.test : null,
       liveUrl: typeof flags.url === 'string' ? flags.url : null,
     });
     if (json) return out(JSON.stringify(res));
-    if (!res.ok) fail(res.error, 2);
-    return out(`Integrated ${res.branch || query} into ${baseRepo} at ${res.head}.`);
+    if (!res.ok) fail(`${res.error} Owner: ${res.owner}. Next: ${res.nextAction}`, 2);
+    return out(`Integrated ${res.branch || query} into ${res.targetBranch} at ${res.head}. Helper branch and worktree preserved. Runtime remains unverified.`);
   }
   if (command === 'verify') {
     // Checks a "Noam's own words" record. Without an id: the recent ones (in a bot: its own).

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-03T23:59:36.779Z",
+  "updatedAt": "2026-11-04T07:38:15.900Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18106,6 +18106,97 @@
           "type": "evidence",
           "kind": "source",
           "note": "3075ac13 guard implemented; 25 focused checks and 230 private checks pass, two copied-data move checks pass; immutable 0d3cf76627 installed PID1043335, matching frozen source digest and authenticated API200. Natural idle chat observation remains in progress. docs/audits/2026-11-04-waiting-alerts-installed.json"
+        }
+      ]
+    },
+    {
+      "id": "TF-168",
+      "title": "Reliability checks accept claims without bound evidence and lose requested replies",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Repair gates trust filenames or wording while prompt saving strips fenced content and publication rejection loses the draft",
+      "rootCause": "",
+      "guard": "Structural repair receipts, safe integration, and durable reply regressions",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T07:38:14.718Z",
+          "note": "Demonstrated marker/prose admission, fenced literal rewriting, discarded rejected drafts and missing generation guards. Structural replacements and limits: docs/reliability-structural-review-2026-11-04.md. Historical incident attribution remains unknown."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T07:38:15.627Z",
+          "note": "104 reply/browser/trial checks passed (archive f32e6b1a2f6cc7a2); 46 evidence/intake/integration checks passed (archive 9fd5a9627eae0bec). Headless fixtures are isolated code proof, not production. See docs/reliability-structural-review-2026-11-04.md."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reproduce each demonstrated failure and replace the failing authority rule",
+      "history": [
+        {
+          "at": "2026-11-04T07:03:24.766Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:03:39.194Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Separate demonstrated source causes: marker-only proof, destructive helper integration, fenced prompt truncation, and publication rejection losing draft. Historical incident cause remains unproven."
+        },
+        {
+          "at": "2026-11-04T07:03:39.611Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Writing focused regressions before changing each failing authority boundary."
+        },
+        {
+          "at": "2026-11-04T07:18:44.798Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:18:45.038Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:32:11.583Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:32:11.810Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:38:14.718Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Demonstrated marker/prose admission, fenced literal rewriting, discarded rejected drafts and missing generation guards. Structural replacements and limits: docs/reliability-structural-review-2026-11-04.md. Historical incident attribution remains unknown."
+        },
+        {
+          "at": "2026-11-04T07:38:15.628Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "104 reply/browser/trial checks passed (archive f32e6b1a2f6cc7a2); 46 evidence/intake/integration checks passed (archive 9fd5a9627eae0bec). Headless fixtures are isolated code proof, not production. See docs/reliability-structural-review-2026-11-04.md."
+        },
+        {
+          "at": "2026-11-04T07:38:15.899Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Implemented and focused checks passed; installed providers, delivered revision and real-chat recovery remain unverified. Next: commit, causal old/new proof, immutable build, authorized installation and runtime read-back."
         }
       ]
     }

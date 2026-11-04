@@ -20,7 +20,7 @@ import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
-import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock } from './reply-contract.mjs';
+import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -45,6 +45,7 @@ import { endFollows } from './follows.mjs';
 import { recordOwnerWords, findOwnerWords } from './owner-words.mjs';
 import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements, messageProblem } from './requirements.mjs';
 import { testingHandoffProblem, readyThisTurn, saveTestingHandoff, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
+import { filterRepairCompletions } from '../../scripts/lib/reliability-intake.mjs';
 import { sidePrompt, parseSide, claimsDelivery, withPassedOn, putSteer, takeSteer, nextTurnText, steerDir, isCorrectionFragment } from './side-reply.mjs';
 import { questionStateContext } from './question-context.mjs';
 import { retrieveActionEvidence, needsDiagnosis } from './action-evidence.mjs';
@@ -773,8 +774,10 @@ export function codeVersion() {
 }
 
 export class Bots {
-  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null } = {}) {
+  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null, stopOwnedHelpers = null } = {}) {
     this.panesNow = panesNow;   // the bridge's pane facts, so terminal states use the one shared rule
+    this.stopOwnedHelpers = stopOwnedHelpers;
+    this.helperStops = new Map();
     // The quick side responder for messages that arrive mid-turn (R-7173). Off unless given:
     // the bridge passes runSide; tests pass a stand-in and never reach a real plan.
     this.side = side;
@@ -832,7 +835,12 @@ export class Bots {
     return bot;
   }
 
-  write(bot) {
+  write(bot, { create = false, previousGeneration = bot?.generationId } = {}) {
+    // Only explicit creation may make a conversation directory. An asynchronous
+    // writer from before Remove/Restore never acquires the new incarnation.
+    if (!bot?.id) return false;
+    const saved = this.read(bot.id);
+    if (create ? saved || fs.existsSync(this.folder(bot.id)) : !saved || saved.generationId !== previousGeneration) return false;
     for (const record of Object.values(bot.ownerAssignments || {})) {
       if (record?.version !== 1 || !record.claim?.helperReturn) continue;
       if (bot.ownerTaskReturn?.claimId === record.claim.claimId) record.claim = structuredClone(bot.ownerTaskReturn);
@@ -842,7 +850,7 @@ export class Bots {
       }
     }
     const dir = this.folder(bot.id);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (create) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     // The provider fields go to the one home first; bot.json keeps only the rest (a crash in between leaves the home authoritative).
     const rest = { ...bot }, kept = {};
     for (const key of PROVIDER_FIELDS) { if (key in rest) { kept[key] = rest[key]; delete rest[key]; } }
@@ -850,6 +858,7 @@ export class Bots {
     const tmp = path.join(dir, `bot.json.${process.pid}.tmp`);
     fs.writeFileSync(tmp, JSON.stringify(rest, null, 1), { mode: 0o600 });
     fs.renameSync(tmp, path.join(dir, 'bot.json'));
+    return true;
   }
 
   messages(id) {
@@ -860,6 +869,7 @@ export class Bots {
   }
 
   append(id, message) {
+    if (!this.read(id)) return null;
     // All answer paths (main, quick side answer and worker echo) pass here.
     // Repair before persistence/publication; never reflow the owner's words.
     if (['bot', 'activity'].includes(message.role) && message.text) message = { ...message, text: stripCockpitLines(message.text) };
@@ -878,6 +888,22 @@ export class Bots {
     const entry = { id: newId(), at: this.now(), ...message };
     fs.appendFileSync(path.join(this.folder(id), 'chat.jsonl'), JSON.stringify(entry) + '\n', { mode: 0o600 });
     return entry;
+  }
+
+  holdReply(id, { draft, reason, stage, turnId = null }) {
+    const bot = this.read(id);
+    if (!bot || !String(draft || '')) return null;
+    const ownerMessageId = this.messages(id).findLast(row => row.role === 'operator')?.id || null;
+    const sha256 = crypto.createHash('sha256').update(draft).digest('hex');
+    const key = crypto.createHash('sha256').update(JSON.stringify([bot.generationId, ownerMessageId, stage, sha256, reason])).digest('hex');
+    const existing = this.messages(id).find(row => row.publication?.key === key);
+    if (existing) return existing;
+    // The rejected text is immutable evidence, never a successful bot reply.
+    // It shares the conversation's durable log and normal synchronization path.
+    return this.append(id, { role: 'error', text: `Reply held: ${reason}`, publication: {
+      version: 1, state: 'rejected', key, generationId: bot.generationId,
+      ownerMessageId, turnId, stage, reason, draft, sha256,
+    } });
   }
 
   // Unread replies (Noam 2026-10-20: "the grey dot next to them doesn't help"): each bot keeps
@@ -992,7 +1018,7 @@ export class Bots {
       fallback: fallback === 'none' ? null : PROVIDERS.includes(fallback) && fallback !== p ? fallback : PROVIDERS.find((x) => x !== p), active: p, cwd: folder, createdAt: this.now(),
       sessions: { claude: { id: crypto.randomUUID(), started: false }, codex: null },
     };
-    this.write(bot);
+    this.write(bot, { create: true });
     this.append(bot.id, { role: 'system', text: `${n} was created.` });
     return { ok: true, bot: this.summary(bot.id) };
   }
@@ -1013,6 +1039,7 @@ export class Bots {
         || this.echoes.get(id)?.size
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)) return refused;
       const next = { ...bot, generationId: crypto.randomUUID() };
+      this.write(next, { previousGeneration: bot.generationId });
       this.writeHelperState(next);
       const saved = this.read(id);
       if (JSON.stringify(saved) !== JSON.stringify(next)) return refused;
@@ -1089,6 +1116,7 @@ export class Bots {
   remove(id) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    this.stop(id);
     fs.rmSync(this.folder(id), { recursive: true, force: true });
     this.queues.delete(id);
     return { ok: true };
@@ -1123,6 +1151,10 @@ export class Bots {
     if (this.read(id)) return { error: 'That bot is already in your list.' };
     if (this.list().some((b) => b.name.toLowerCase() === String(bot.name).toLowerCase())) return { error: `Another bot is already called ${bot.name}. Rename it first.` };
     fs.renameSync(from, this.folder(id));
+    // Explicit restore preserves history but invalidates every pre-removal
+    // callback, retry and provider continuation identity.
+    const restored = this.read(id);
+    this.write({ ...restored, generationId: crypto.randomUUID() }, { previousGeneration: restored.generationId });
     return { ok: true, bot: this.summary(id) };
   }
 
@@ -1500,6 +1532,14 @@ export class Bots {
   wake(id, text, kind, { quiet = false } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
+    // Observation can still publish a finish row, but only a newer owner request
+    // may resume automatic action for work that the owner explicitly stopped.
+    if (bot.helperStop && (kind?.startsWith('helper-') || kind === 'order-open')) {
+      let owner;
+      try { owner = this.strictTaskChat(id).findLast(row => row.role === 'operator')?.id || null; }
+      catch { return { ok: true, skipped: 'owner authority unavailable' }; }
+      if (owner === bot.helperStop.ownerMessageId) return { ok: true, skipped: 'owner stopped this work' };
+    }
     // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
     if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
     if (!quiet) this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
@@ -1531,8 +1571,11 @@ export class Bots {
     const context = this.helperContinuationContext(id, { identity, enrollmentKey });
     const continuation = captureContinuation(identity, context.items, context.ownerMessageId)
       || (identity.kind === 'completion' ? { version: 1, identityKey: eventId, identity: { ...identity }, assignments: [], ownerMessageId: context.ownerMessageId, attempts: 0, state: 'unknown', reason: 'No complete assignment authority was captured.' } : null);
+    const stoppedIncarnation = bot.helperStop && (!Number.isFinite(Number(identity.incarnation)) || Number(identity.incarnation) <= bot.helperStop.at);
+    if (stoppedIncarnation && continuation) Object.assign(continuation, { state: 'cancelled', reason: 'Explicit Stop cancelled this earlier helper incarnation.' });
     bot.helperEvents = { ...bot.helperEvents, [eventId]: { identity, text, queueText, state: 'observed', at: this.now(),
-      parentIdentity: { generationId: bot.generationId, provider: bot.active || bot.provider, ownerMessageId: this.messages(id).findLast(row => row.role === 'operator')?.id || null },
+      ...(stoppedIncarnation ? { executionCancelled: true } : {}),
+      parentIdentity: { generationId: bot.generationId, provider: bot.active || bot.provider, ownerMessageId: this.messages(id).findLast(row => row.role === 'operator')?.id || null, stopId: bot.coordinationReportStopId ?? null },
       ...(continuation ? { continuation, enrollmentKey } : {}) } };
     bot.helperEnrollments = { ...bot.helperEnrollments, [enrollmentKey]: enrollment };
     // Pin the first exact original-helper result in the same durable receipt.
@@ -1551,7 +1594,7 @@ export class Bots {
     // Chat projection is supporting evidence; a failed append cannot erase the outbox.
     try { this.append(id, { role: 'event', text, helperEventId: eventId }); } catch { /* durable pending receipt remains */ }
     // D100: Noam hears that the agent finished, in plain words, whether or not the automatic follow-up turn is allowed (D98 gate).
-    if (identity.kind === 'completion') {
+    if (identity.kind === 'completion' && !stoppedIncarnation) {
       try {
         const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
         const what = String(helper?.task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
@@ -1587,7 +1630,7 @@ export class Bots {
     const bot = this.read(id);
     return eventIds.flatMap(eventId => {
       const event = bot?.helperEvents?.[eventId];
-      if (!event?.continuation) return [];
+      if (!event?.continuation || event.executionCancelled) return [];
       const context = this.helperContinuationContext(id, event);
       if (question) context.pendingQuestionIds.push('current-parent-question');
       return [{ eventId, ...evaluateContinuation(event.continuation, context) }];
@@ -1595,6 +1638,7 @@ export class Bots {
   }
 
   continuationPermitted(id, event) {
+    if (event?.executionCancelled) return false;
     const context = this.helperContinuationContext(id, event);
     return context.automaticAllowed === true && evaluateContinuation(event.continuation, context).state === 'owed';
   }
@@ -1611,7 +1655,7 @@ export class Bots {
     const currentReview = () => {
       const bot = this.read(id), event = bot?.helperEvents?.[eventId];
       if (this.closing || this.running.has(id) || !bot || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch
-        || bot.failedProviderSwitch || event?.state !== 'delivered'
+        || bot.failedProviderSwitch || event?.state !== 'delivered' || event.executionCancelled
         || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) throw Error('Review is not currently admissible.');
       return { bot, event };
     };
@@ -1881,12 +1925,13 @@ export class Bots {
   }
 
   writeHelperState(bot) {
-    this.write(bot);
+    if (!this.write(bot)) return false;
     // The receipt must be durable before the source/follow can acknowledge it.
     for (const file of [path.join(this.folder(bot.id), 'bot.json'), this.folder(bot.id)]) {
       const fd = fs.openSync(file, 'r');
       try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     }
+    return true;
   }
 
   completionEventPermitted(id, event) {
@@ -1895,7 +1940,8 @@ export class Bots {
       const durable = bot?.helperEvents?.[helperEventId(event?.identity || {})];
       if (!durable || durable.state !== event.state || durable.queueText !== event.queueText
         || JSON.stringify(durable.parentIdentity) !== JSON.stringify(parent)) return false;
-      if (!bot || !parent || !parent.ownerMessageId || parent.generationId !== bot.generationId
+      if (!bot || !parent || !parent.ownerMessageId || parent.generationId !== bot.generationId || event.executionCancelled
+        || (parent.stopId ?? null) !== (bot.coordinationReportStopId ?? null)
         || parent.provider !== (bot.active || bot.provider) || this.closing
         || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
         || !['observed', 'pending'].includes(event.state)) return false;
@@ -1967,6 +2013,14 @@ export class Bots {
    */
   stop(id) {
     const current = this.running.get(id);
+    const before = this.read(id), ownerMessageId = this.messages(id).findLast(row => row.role === 'operator')?.id || null;
+    const scopes = current?.turnId && current.requestIds?.length ? [{ ownerMessageId, issuingTurnId: current.turnId, requestIds: [...current.requestIds] }] : [];
+    // Idle parents can still own a delegated task. Only an independently sealed,
+    // current owner assignment supplies that missing turn/request relationship.
+    for (const [claimId, record] of Object.entries(before?.ownerAssignments || {})) {
+      if (record.core?.messageId !== ownerMessageId || record.core?.helper?.followed || !this.ownerAssignmentSources(id, claimId)) continue;
+      scopes.push({ ownerMessageId, issuingTurnId: record.core.issuingTurnId, requestIds: [...record.core.requestIds], claimId, helper: structuredClone(record.core.helper), coreSha256: record.coreSha256 });
+    }
     try { this.continuationReviews.get(id)?.stop?.(); } catch { /* cancellation still invalidates its advice */ }
     this.queues.set(id, []);
     this.sides.get(id)?.pending.splice(0);
@@ -1975,6 +2029,7 @@ export class Bots {
     const bot = this.read(id);
     if (bot) {
       bot.coordinationReportStopId = crypto.randomUUID();
+      bot.helperStop = { botId: id, generationId: bot.generationId, stopId: bot.coordinationReportStopId, at: this.now(), ownerMessageId, scopes };
       if(bot.ownerTaskIntake?.state==='pending') {bot.ownerTaskIntake.state='cancelled';delete bot.queued;this.busyOwnerAdmissions?.delete(id);}
       this.writeHelperState(bot);
     }
@@ -1988,16 +2043,32 @@ export class Bots {
       delete bot.queued;
       this.write(bot);
     }
-    const cancellable = e => e.state === 'observed' || e.state === 'pending' || (e.state === 'delivered' && e.continuation?.attempts === 0
-      && !['resolved', 'superseded', 'reassigned'].includes(e.continuation.state));
+    const cancellable = e => ['observed', 'pending'].includes(e.state) || e.continuation && !['resolved', 'superseded', 'reassigned', 'cancelled'].includes(e.continuation.state);
     if (Object.values(bot?.helperEvents || {}).some(cancellable)) {
       // Stopping is explicit cancellation, not an implicit restart resurrection.
-      for (const e of Object.values(bot.helperEvents)) if (cancellable(e)) e.state = 'cancelled';
+      for (const e of Object.values(bot.helperEvents)) if (cancellable(e)) {
+        e.executionCancelled = true;
+        if (e.state !== 'delivered') e.state = 'cancelled';
+        if (e.continuation) Object.assign(e.continuation, { state: 'cancelled', reason: 'Explicit Stop cancelled automatic continuation.' });
+      }
       bot.queued = (bot.queued || []).filter((text) => !Object.values(bot.helperEvents).some((e) => e.queueText === text));
       this.writeHelperState(bot);
     }
-    {const waiting = this.read(id); if (waiting?.queued?.length) { delete waiting.queued; this.writeHelperState(waiting); }}
+    {const waiting = this.read(id); if (waiting) {
+      delete waiting.queued; delete waiting.inflight; delete waiting.retry;
+      this.writeHelperState(waiting);
+    }}
     this.append(id, { role: 'note', text: current?.stop ? 'Stopped. Your waiting messages were cleared.' : 'Stopped. Nothing was running; your waiting messages were cleared.' });
+    if (bot && this.stopOwnedHelpers) {
+      const snapshot = structuredClone(bot.helperStop);
+      const pending = Promise.resolve().then(() => this.stopOwnedHelpers(snapshot)).catch(() => {
+        const live = this.read(id);
+        if (live?.generationId === snapshot.generationId && live.coordinationReportStopId === snapshot.stopId)
+          this.append(id, { role: 'note', text: 'Helper interruption could not be verified.', helperStop: { stopId: snapshot.stopId, state: 'unconfirmed' } });
+      });
+      this.helperStops.set(id, pending);
+      pending.finally(() => { if (this.helperStops.get(id) === pending) this.helperStops.delete(id); });
+    }
     if (!current?.stop) return { ok: true, wasRunning: false };
     current.stop();
     return { ok: true, wasRunning: true };
@@ -3335,7 +3406,17 @@ export class Bots {
         }
       }
       const issuingQuestionSlot=this.running.get(id);
+      const issuingIdentity = this.read(id);
+      const currentIdentity = () => {
+        const live = this.read(id);
+        return live && live.generationId === issuingIdentity?.generationId
+          && live.coordinationReportStopId === issuingIdentity?.coordinationReportStopId;
+      };
       let result = await this.turn(id, text);
+      if (!currentIdentity()) {
+        if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id);
+        return;
+      }
       if ((pendingOwner || issuingQuestionSlot?.ownerQuestionClaimId) && (result?.killed || result?.limit || result?.error || result?.stopped)) {
         const uncertain=this.read(id);
         if(uncertain?.ownerTaskReturn?.claimId===issuingQuestionSlot?.ownerQuestionClaimId || uncertain?.ownerTaskReturn?.claimId===uncertain?.ownerTaskIntake?.claimId){
@@ -3392,6 +3473,10 @@ export class Bots {
         this.queues.get(id).unshift(...texts);
         continue;
       }
+      if (!currentIdentity()) {
+        if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id);
+        return;
+      }
       let bot = this.read(id);
       if (!bot) { this.running.delete(id); return; }
       if (!eventIds.length) delete bot.inflight;
@@ -3411,17 +3496,17 @@ export class Bots {
       // The review Noam asked for from the panel: ids it keeps stay open, everything else it was shown is cleared (R-21477).
       const sorting = bot && asked && !result.error ? this.pendingSort?.get(id) : null;
       if (sorting) {
-        const m = /\[keep:([^\]]*)\]/i.exec(asked.text || '');
+        const m = matchReplyProse(asked.text, /\[keep:([^\]]*)\]/i);
         if (m) {
           this.pendingSort.delete(id);
-          asked.text = String(asked.text).replace(m[0], ' ').replace(/[ \t]{2,}/g, ' ').trim();
+          asked.text = (asked.text.slice(0, m.index) + ' ' + asked.text.slice(m.index + m[0].length)).trim();
           const kept = [...new Set((m[1].match(/R-\d+/g) || []).filter((x) => sorting.includes(x)))];
           try { this.sortApplied?.(id, kept, sorting); } catch (error) { console.error('[sort]', error.message); }
         }
       }
       // "Nothing new" about messages it already answered: no second reply.
       const nothingNew = Boolean(asked && !asked.question && !listed?.checklist && new RegExp(`^\\W*${NOTHING_NEW}\\W*$`).test(asked.text || ''));
-      if (asked) asked.text = String(asked.text || '').replace(new RegExp(`\\s*\\b${NOTHING_NEW}\\b\\s*`, 'g'), ' ').trim();
+      if (asked) asked.text = mapReplyProse(asked.text, text => text.replace(new RegExp(`\\s*\\b${NOTHING_NEW}\\b\\s*`, 'g'), ' ')).trim();
       // A card asking him to choose between looks/designs/pages with no link (Noam 2026-10-24:
       // "שתמיד יהיה לינק עם אופציות"): held back once, and the bot adds the link first.
       let held = false;
@@ -3429,6 +3514,7 @@ export class Bots {
         const fresh = this.read(id);
         const again = fresh?.heldQuestion && sameQuestion(fresh.heldQuestion, asked.question);
         if (fresh && needsLink(asked.question) && !again) {
+          this.holdReply(id, { draft: result.text, reason: 'The question asks you to compare results without links to open them.', stage: 'question-links', turnId: issuingQuestionSlot?.turnId });
           fresh.heldQuestion = { text: asked.question.text, options: asked.question.options };
           this.write(fresh);
           const queue = this.queues.get(id) || [];
@@ -3441,9 +3527,11 @@ export class Bots {
       // Providers that do not run Stop hooks still cannot publish an unchecked fix report.
       if (asked && !result.error && !result.stopped) {
         const since = this.running.get(id)?.startedAt || this.now() - 30 * 60_000;
-        const markedReady = readyThisTurn([...loadRequirements({ dir: this.reqDir() }).items.values()], id, since).length > 0;
-        const problem = testingHandoffProblem(asked.text, { botId: id, since, markedReady });
+        const requestIds = new Set(this.running.get(id)?.requestIds || []);
+        const markedReady = readyThisTurn([...loadRequirements({ dir: this.reqDir() }).items.values()], id, since).some(item => requestIds.has(item.id));
+        const problem = testingHandoffProblem(asked.text, { botId: id, since, markedReady, requestText: texts.join('\n\n') });
         if (problem) {
+          this.holdReply(id, { draft: result.text, reason: problem, stage: 'testing-handoff', turnId: issuingQuestionSlot?.turnId });
           const fresh = this.read(id);
           const attempts = (fresh.heldTestingHandoff || 0) + 1;
           fresh.heldTestingHandoff = attempts;
@@ -3522,7 +3610,16 @@ export class Bots {
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
         const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running });
         const fresh = this.read(id);
-        if (problem && fresh && !fresh.heldLanguage) {
+        if (problem && fresh) {
+          this.holdReply(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, turnId: issuingQuestionSlot?.turnId });
+          // A second invalid prompt must remain rejected: a retry is not proof
+          // that the user's requested content exists in the accepted reply.
+          if (fresh.heldLanguage && problem.kind === 'prompt') {
+            delete fresh.heldLanguage; this.write(fresh);
+            this.running.delete(id);
+            return;
+          }
+          if (!fresh.heldLanguage) {
           fresh.heldLanguage = true;
           this.write(fresh);
           const queue = this.queues.get(id) || [];
@@ -3530,6 +3627,7 @@ export class Bots {
           this.queues.set(id, queue);
           asked.text = '';
           held = true;
+          } else { delete fresh.heldLanguage; this.write(fresh); }
         } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
       }
       // A bot that needs another folder asks with [access: /folder]; the reply turns into an Allow / Not now card (R-21773).
@@ -3547,7 +3645,16 @@ export class Bots {
           }
         }
       }
-      if (finishedIds.length && !held) { try { this.requestsClosed?.(id, finishedIds); } catch (error) { console.error('[done]', error.message); } }
+      if (finishedIds.length && !held) {
+        const completion = filterRepairCompletions(finishedIds, { repo: bot.cwd });
+        if (completion.unverified.length) {
+          // Retain the unsupported draft; publish a factual status without launching a correction loop.
+          this.holdReply(id, { draft: asked.text, reason: 'Repair completion evidence is incomplete.', stage: 'repair-unverified', turnId: issuingQuestionSlot?.turnId });
+          asked.text = 'Repair completion remains unverified; the affected requests are still open.';
+          this.append(id, { role: 'event', system: 'repair-unverified', text: 'Repair completion evidence is incomplete; the request remains open.', requestIds: completion.unverified.map(item => item.id) });
+        }
+        if (completion.allowed.length) { try { this.requestsClosed?.(id, completion.allowed); } catch (error) { console.error('[done]', error.message); } }
+      }
       // The same reply twice in a row (no message from him in between) is kept but not shown.
       let duplicate = false;
       if (bot && asked && !asked.question && !listed?.checklist && asked.text && !findMedia(asked.text).media.length) {
@@ -3682,7 +3789,11 @@ export class Bots {
         // responder said "I don't know" in 296 of 446 quick replies). Off: TC_SIDE_FORK=0.
         try { res = this.available(provider) ? await this.side(runner, prompt, { bins: this.bins, cwd, ...copy, images: batch.flatMap((e) => e.pictures || []) }) : { error: 'plan limited' }; } catch (e) { res = { error: String(e?.message || e) }; }
         const ms = this.now() - t0;
-        if (!this.read(id)) return;   // removed meanwhile
+        const live = this.read(id);
+        // A completed side model has no authority across Stop or Remove/Restore.
+        // Discard only its old batch; newer pending messages retain their turn.
+        if (!live || live.generationId !== bot.generationId
+          || live.coordinationReportStopId !== bot.coordinationReportStopId) continue;
         batch = batch.filter(e => !this.retracted.has(e.msgId));
         if (!batch.length) continue;
         const freshQuestions = questionStateContext(this.messages(id));
@@ -3725,7 +3836,10 @@ export class Bots {
         const reply = (forward || review) && !delivered
           ? (/[֐-׿]/.test(batch.map(e => e.text).join(' ')) ? 'מסירת השאלה לבדיקה נכשלה; עדיין אין אישור שהיא הגיעה לעבודה.' : 'Delivery for investigation failed; receipt by the running work is unconfirmed.')
           : withPassedOn(baseReply, forward && delivered, batch.map((e) => e.text));
-        if (heldReport) continue;
+        if (heldReport) {
+          this.holdReply(id, { draft: parsed.reply, reason: heldReport, stage: 'side-testing-handoff' });
+          continue;
+        }
         const sideMessage = this.append(id, { role: 'bot', text: reply, side: { ms, forward, review, receipts, evidenceAvailable: evidence?.available ?? false, diagnosis, to: batch.map((e) => e.msgId) } });
         if (bot.notify !== false) { try { this.notify({ title: bot.name, body: reply.replace(/\s+/g, ' ').slice(0, 200), url: `/#bot:${id}` }); } catch { /* never block on a notification */ } }
         if (forward) continue;

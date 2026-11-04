@@ -11,10 +11,11 @@
 // Usage: node termfleet-connect-agents.mjs [--check] [--json] [--force]
 //   --check  report only, change nothing
 //   --force  re-point existing TermFleet registrations at the stable copy
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, unlinkSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { reliabilityCoverage } from './lib/reliability-gate.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = new Set(process.argv.slice(2));
@@ -28,6 +29,13 @@ const configHome = process.env.XDG_CONFIG_HOME || path.join(HOME, ".config");
 const hookHome = path.join(dataHome, "termfleet", "agent-hooks");
 
 const HOOK_FILES = [
+  "termfleet-reliability-gate.mjs",
+  "lib/reliability-gate.mjs",
+  "lib/reliability-intake.mjs",
+  "lib/fix-proof.mjs",
+  "lib/deployed-reply-producer.mjs",
+  "lib/deployed-reply-evidence.mjs",
+  "collect-deployed-reply.mjs",
   "termfleet-sql-history-hook.mjs",
   "termfleet-claude-status-hook.mjs",
   "termfleet-codex-status-hook.mjs",
@@ -99,6 +107,13 @@ function registeredScript(command, scriptName) {
   return match?.[1];
 }
 
+function reliabilityClosureMatches(script, name) {
+  try {
+    const root = path.dirname(realpathSync(script));
+    return [name, 'lib/reliability-gate.mjs', 'lib/reliability-intake.mjs', 'lib/fix-proof.mjs', 'lib/deployed-reply-producer.mjs', 'lib/deployed-reply-evidence.mjs', 'collect-deployed-reply.mjs'].every(rel => readFileSync(path.join(root, rel)).equals(readFileSync(path.join(here, rel))));
+  } catch { return false; }
+}
+
 // Ensure each event carries exactly one TermFleet command hook for `scriptName`.
 function connectHookEvents(hooks, events, scriptName, makeHook) {
   let changed = false;
@@ -109,7 +124,7 @@ function connectHookEvents(hooks, events, scriptName, makeHook) {
       .flatMap((group) => (Array.isArray(group.hooks) ? group.hooks : [group]))
       .map((hook) => registeredScript(hook.command, scriptName))
       .filter(Boolean);
-    const working = existing.find((script) => existsSync(script));
+    const working = existing.find((script) => existsSync(script) && (scriptName !== 'termfleet-reliability-gate.mjs' || reliabilityClosureMatches(script, scriptName)));
     if (working && !force) continue;
     // Drop stale or to-be-repointed TermFleet entries for this script only.
     const kept = groups
@@ -149,7 +164,8 @@ function connectClaude() {
   const statusNeedsChange = connectHookEvents(probe, CLAUDE_EVENTS, "termfleet-claude-status-hook.mjs", () => ({}));
   const handoffNeedsChange = connectHookEvents(probe, ["UserPromptSubmit", "PreToolUse"], "context-handoff-hook.mjs", () => ({}));
   const historyNeedsChange = connectClaudeHistory(probe, () => ({}));
-  const needsChange = statusNeedsChange || handoffNeedsChange || historyNeedsChange;
+  const reliabilityNeedsChange = connectHookEvents(probe, ["PreToolUse", "PostToolUse"], "termfleet-reliability-gate.mjs", () => ({}));
+  const needsChange = statusNeedsChange || handoffNeedsChange || historyNeedsChange || reliabilityNeedsChange;
   if (!needsChange) return note("claude", "connected", "status hook registered for every turn event");
   if (checkOnly) return note("claude", "not-connected", "status hook missing on one or more turn events");
   connectHookEvents(settings.hooks, CLAUDE_EVENTS, "termfleet-claude-status-hook.mjs", (script) => ({
@@ -161,6 +177,7 @@ function connectClaude() {
     type: "command",command: `node "${script}"`,timeout: 15,
   }));
   connectClaudeHistory(settings.hooks, script => ({type: "command", command: `node "${script}"`, timeout: 5}));
+  connectHookEvents(settings.hooks, ["PreToolUse", "PostToolUse"], "termfleet-reliability-gate.mjs", script => ({ type: "command", command: `node "${script}"`, timeout: 15 }));
   writeJson(file, settings);
   note("claude", "connected", "registered; takes effect for newly started Claude Code sessions");
 }
@@ -194,7 +211,9 @@ function connectCodex() {
   const doc = readJson(file, {});
   doc.hooks ??= {};
   const probe = structuredClone(doc.hooks);
-  const needsChange = connectHookEvents(probe, CODEX_EVENTS, "termfleet-codex-status-hook.mjs", () => ({}));
+  const statusNeedsChange = connectHookEvents(probe, CODEX_EVENTS, "termfleet-codex-status-hook.mjs", () => ({}));
+  const reliabilityNeedsChange = connectHookEvents(probe, ["PreToolUse", "PostToolUse"], "termfleet-reliability-gate.mjs", () => ({}));
+  const needsChange = statusNeedsChange || reliabilityNeedsChange;
   const feature = ensureCodexHooksFeature(path.join(codexDir, "config.toml"));
   if (feature === "disabled-by-user") {
     return note("codex", "blocked", "hooks are turned off in ~/.codex/config.toml ([features] hooks = false); left unchanged");
@@ -210,6 +229,7 @@ function connectCodex() {
     // Our handoff injector enforces 150000 UTF-8 bytes; prevent provider middle offload.
     additionalContextLimit: 0,
   }));
+  connectHookEvents(doc.hooks, ["PreToolUse", "PostToolUse"], "termfleet-reliability-gate.mjs", script => ({ type: "command", command: `node "${script}"`, statusMessage: "Checking scoped repair completion" }));
   writeJson(file, doc);
   note("codex", "connected", "registered; Codex asks you to trust the new hook the next time it starts");
 }
@@ -218,7 +238,7 @@ function connectOpenCode() {
   const configDir = process.env.OPENCODE_CONFIG_DIR ?? path.join(configHome, "opencode");
   if (!existsSync(configDir)) return note("opencode", "absent", "OpenCode is not set up for this user");
   const target = path.join(configDir, "plugin", "termfleet-status.js");
-  if (existsSync(target) && !force) return note("opencode", "connected", "status plugin installed");
+  if (existsSync(target) && !force && reliabilityClosureMatches(target, 'termfleet-opencode-status-plugin.js')) return note("opencode", "connected", "status and scoped repair completion plugin bytes match; live execution unverified");
   if (checkOnly) return note("opencode", "not-connected", "status plugin missing");
   mkdirSync(path.dirname(target), { recursive: true });
   if (existsSync(target)) { backup(target); unlinkSync(target); }
@@ -237,7 +257,8 @@ try {
 
 const connected = results.filter((item) => item.state === "connected").length;
 const needed = results.filter((item) => item.state === "not-connected" || item.state === "blocked" || item.state === "error").length;
-const summary = { ok: needed === 0, connected, needed, hookHome, results };
+const reliability = ["claude", "codex", "opencode"].map(provider => ({ ...reliabilityCoverage(provider), registration: results.find(item => item.agent === provider)?.state || 'unverified' }));
+const summary = { ok: needed === 0, connected, needed, hookHome, results, reliability };
 if (asJson) {
   console.log(JSON.stringify(summary));
 } else {

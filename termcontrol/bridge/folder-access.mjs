@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { matchReplyProse } from './reply-contract.mjs';
 
 const FORBIDDEN_PARTS = new Set(['.ssh', '.gnupg', '.aws', '.config', '.claude', '.codex', '.kube', '.docker', '.password-store', '.local', 'node_modules']);
 
@@ -22,7 +23,7 @@ export function validAccessPath(raw, { home = os.homedir(), isDir = (p) => { try
 /** [access: /folder] taken out of a reply. */
 export function takeAccessBlock(text) {
   const t = String(text || '');
-  const m = /\s*\[access:\s*([^\]\n]+)\]/i.exec(t);
+  const m = matchReplyProse(t, /\s*\[access:\s*([^\]\n]+)\]/i);
   if (!m) return { text: t, path: null };
   return { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), path: m[1].trim() };
 }

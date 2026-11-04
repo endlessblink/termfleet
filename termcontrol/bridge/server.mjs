@@ -19,7 +19,8 @@ import { performance } from 'node:perf_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { retrieveActionEvidence } from './action-evidence.mjs';
 import { issueBotCaller, resolveBotCaller, BOT_CALLER_TOKEN_ENV } from '../../scripts/lib/bot-caller.mjs';
-import { handleBotRequirementsCommand } from './bot-requirements-command.mjs';
+import { handleBotRequirementsCommand, loadStrictRequirementsLedger } from './bot-requirements-command.mjs';
+import { interruptOwnedHelpers } from './helper-stop.mjs';
 import { createContinuationReviewObserver } from './continuation-review-observer.mjs';
 import { createAuthenticatedScopeIntake, createAuthenticatedScopeLookup } from './authenticated-scope-intake.mjs';
 import { createFileContinuationRunner, canResumeFileContinuationOwner } from './continuation-file-runner.mjs';
@@ -141,7 +142,7 @@ const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOStr
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -529,6 +530,27 @@ automaticInterval(refreshAgentHealth, 60 * 60_000, 'agent-health');
 // Private tests inject a separate authority without changing runtime routing.
 const botCallerOptions = {};
 const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, callerIssuer: input => issueBotCaller(input, botCallerOptions), actionEvidence: { recordActionEvidence, queryActionEvidence },
+  stopOwnedHelpers: snapshot => interruptOwnedHelpers(snapshot, {
+    readFacts: async () => {
+      const inventory = await currentPanes({ fresh: true });
+      if (inventory.daemon !== true) throw Error('Terminal inventory unavailable');
+      const bot = bots.read(snapshot.botId);
+      const helpersAt = id => { try { const rows = JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')); if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || !row.paneId)) throw Error('Helper inventory unavailable'); return rows; } catch (error) { if (error.code === 'ENOENT') return []; throw error; } };
+      const ids = fs.readdirSync(bots.dir).filter(id => /^[a-f0-9]{12}$/.test(id));
+      return { bot, ownerMessageId: bots.strictTaskChat(snapshot.botId).findLast(row => row.role === 'operator')?.id || null,
+        helpers: helpersAt(snapshot.botId), items: [...loadStrictRequirementsLedger(bots.reqDir()).items.values()],
+        panes: inventory.panes, otherHelpers: ids.filter(id => id !== snapshot.botId).flatMap(helpersAt) };
+    },
+    interrupt: request => requestDaemon(request, defaultDaemonSocket()),
+    record: (scope, outcomes) => {
+      const bot = bots.read(scope.botId);
+      if (bot?.generationId !== scope.generationId || bot.coordinationReportStopId !== scope.stopId) return;
+      const requested = outcomes.filter(row => row.state === 'interrupt-requested').length;
+      const unverified = outcomes.filter(row => row.state !== 'interrupt-requested').length;
+      if (outcomes.length) bots.append(scope.botId, { role: 'note', text: `${requested} helper interruption${requested === 1 ? '' : 's'} requested; stopping is not yet confirmed.${unverified ? ` ${unverified} helper interruption${unverified === 1 ? '' : 's'} could not be verified.` : ''}`,
+        helperStop: { version: 1, stopId: scope.stopId, outcomes } });
+    },
+  }),
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });

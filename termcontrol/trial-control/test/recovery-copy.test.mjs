@@ -15,7 +15,7 @@ for (const mode of ['preparing', 'archived', 'error', 'stopping', 'restoring', '
     mkdirSync(directory); mkdirSync(recordDirectory);
     const bots = new Bots({ dir: join(root, 'bots'), panesNow: async () => [] });
     const bot = { id, name: 'health-coach_dev', provider: 'claude', cwd: root, watches: [], sessions: {} };
-    bots.write(bot);
+    bots.write(bot, { create: true });
     assert.equal(bots.archive(id).ok, true);
     const routines = new Routines({ file: join(root, 'routines.json') });
     const controller = new TrialSwitch({ directory, adapter: {} });

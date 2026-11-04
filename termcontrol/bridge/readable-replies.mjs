@@ -1,5 +1,6 @@
 // A bounded presentation repair, not a rewriting/model pass. Only whitespace
 // between ordinary words may change; punctuation, claims and word order cannot.
+import { mapReplyProse } from './reply-contract.mjs';
 const MAX_PROSE_LINE = 200;
 const atoms = /`+[^`]*`+|!?\[[^\]]*\]\([^\n]*?\)|<[^>\n]+>|https?:\/\/\S+|\S+/gu;
 
@@ -14,19 +15,12 @@ function boundaryRank(token) {
 }
 
 function proseLines(text, visit) {
-  let fence = null;
-  return text.split('\n').map(line => {
-    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
-    if (fence) {
-      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
-      return line;
-    }
-    if (mark) { fence = mark; return line; }
+  return mapReplyProse(text, prose => prose.split('\n').map(line => {
     // Keep code, headings and table syntax byte-for-byte. Their length is not
     // evidence of a prose wall. Ordinary list items still receive the guard.
     if (/^(?: {4}|\t)|^\s{0,3}#{1,6}\s|^\s*\|/.test(line)) return line;
     return visit(line);
-  }).join('\n');
+  }).join('\n'));
 }
 
 export function replyStructureProblem(text) {
@@ -94,7 +88,7 @@ export function breakParagraphs(text) {
 }
 
 export function readableReply(text) {
-  const original = breakParagraphs(splitInlineList(String(text || '')));
+  const original = mapReplyProse(String(text || ''), prose => breakParagraphs(splitInlineList(prose)));
   const before = replyStructureProblem(original);
   if (!before) return { text: original };
   const repaired = proseLines(original, reflowLine);

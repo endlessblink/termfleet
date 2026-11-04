@@ -1,6 +1,8 @@
 // Noam 2026-11-01 (R-21626): "still too long, not structured, mixes english and hebrew for no reason".
 // One reply contract for every bot reply: his language (labels too), short, and no cockpit lines. Pure.
 import { languageOf, replyLanguageProblem } from './reply-language.mjs';
+import { replyParts } from '../app/reply-content.mjs';
+export { replyParts, replyProse, mapReplyProse, matchReplyProse } from '../app/reply-content.mjs';
 
 const MAX_WORDS = 90;
 // The system reports progress itself; a promised check time is a promise with no timer behind it (R-21942).
@@ -24,17 +26,20 @@ const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
 const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
 const ENGLISH_LABEL = /(?:^|[\s(])(?:Goal|Task|Try|Next|Done|Note|Status)\s*:/;
-const COCKPIT = /\s*\b(?:Goal|Task)\s*:[\s\S]*$/;
-const words = (t) => String(t || '').replace(/```[\s\S]*?```/g, ' ').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+const COCKPIT = /[ \t]*\b(?:Goal|Task)\s*:[^\r\n]*/g;
+const PROMPT_REQUEST = /\b(?:print|paste|show|give|write|send|provide|generate|create|copy)\b[^.!?\n]{0,100}\bprompt\b|(?:תכתוב|כתוב|תדפיס|הדפס|תן|תני|תשלח|שלח|תציג|הצג|תכין|הכן)[^.!?\n]{0,80}פרומפט/iu;
+const words = (t) => String(t || '').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+
+export function requestsPrompt(text) {
+  return PROMPT_REQUEST.test(String(text || ''));
+}
 
 /** The cockpit's Goal:/Task: lines are for the cockpit, never for the chat. */
 export function stripCockpitLines(text) {
-  let t = String(text || '');
-  if (/\b(?:Goal|Task)\s*:/.test(t)) t = t.replace(COCKPIT, '').trimEnd();
-  // The internal done-when block never reaches the chat (R-21938).
-  t = t.replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ');
-  // The done line is taken from the final reply before it is stored; a narration row never keeps it.
-  return t.replace(/\s*\[done:[^\]]*\]/gi, '').trimEnd();
+  return replyParts(text).map(part => part.code ? part.text : part.text
+    .replace(COCKPIT, '')
+    .replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ')
+    .replace(/\s*\[done:[^\]]*\]/gi, '')).join('').trim();
 }
 
 /** The reply contract as one short instruction added to every turn. */
@@ -47,14 +52,20 @@ export function replyHint(ownerText) {
 
 /** { kind, instruction } when the reply breaks the contract, else null. */
 export function replyProblem(ownerText, replyText, facts = {}) {
+  const parts = replyParts(replyText);
+  const payloads = parts.filter(part => part.code && part.closed && part.content.trim());
+  // Validate the requested deliverable before style. Announcing it exists does
+  // not deliver it; content inside the payload is never a new agent claim.
+  const prose = parts.map(part => part.code ? '\n' : part.text).join('');
+  if ((requestsPrompt(ownerText) || PASTE_PROMPT.test(prose)) && payloads.length !== 1)
+    return { kind: 'prompt', instruction: '[Reply contract] Print the entire requested prompt in this reply inside one complete, nonempty fenced markdown block. A claim that it was provided above, sent or ready cannot replace the content. Preserve the full prompt; do not repeat the work.' };
+  replyText = prose;
   const lang = replyLanguageProblem(ownerText, replyText);
   if (lang) return { kind: 'language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your last reply was not in Hebrew. Write the same answer again now, in Hebrew only, in at most 4 short lines. Do not repeat the work.' };
   if (languageOf(ownerText) === 'he' && ENGLISH_LABEL.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
     return { kind: 'labels', instruction: '[Reply contract] Your last reply mixed English labels (like "Try:" or "Goal:") into Hebrew text. Write the same answer again now in Hebrew only, labels included, in at most 4 short lines. Do not repeat the work.' };
   if (PLUMBING_ID.test(String(replyText || '').replace(/https?:\/\/\S+/g, ' ')))
     return { kind: 'ids', instruction: '[Reply contract] Your last reply contained internal ids or hashes (terminal ids, commit ids). Write the same answer again now without any of them, in at most 4 short lines. Say which agent or what it is in plain words. Do not repeat the work.' };
-  if (PASTE_PROMPT.test(String(replyText || '')) && !/```[\s\S]+```/.test(String(replyText || '')))
-    return { kind: 'prompt', instruction: '[Reply contract] You gave Noam a prompt for outside use but not as a copy-ready block. Write the answer again now: one short line saying what the prompt is for, then the whole prompt alone inside one fenced markdown block (three backticks), ready to copy, then one line on what to do with the result.' };
   if (CHECK_TIME_PROMISE.test(String(replyText || '')))
     return { kind: 'promise', instruction: '[Reply contract] Your last reply promises a check or a report at a specific time. Do not promise times: the system itself posts the agent\'s own latest step every 5 minutes, and you are woken when it finishes or is blocked. Write the answer again now without any promised time: what is true now, what is open, what happens next.' };
   if (facts.running === 0 && PROGRESS_CLAIM.test(String(replyText || '')))
@@ -75,7 +86,13 @@ export function replyProblem(ownerText, replyText, facts = {}) {
 /** The bot ends a reply with [done: R-1, R-2] for requests it finished and checked; the line is taken out of the chat and the ids returned. */
 export function takeDoneBlock(text) {
   const t = String(text || '');
-  const m = /\s*\[done:\s*([^\]]*)\]/i.exec(t);
-  if (!m) return { text: t, ids: [] };
-  return { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), ids: [...new Set(m[1].match(/R-\d+/g) || [])] };
+  let ids = null;
+  const result = replyParts(t).map(part => {
+    if (part.code || ids) return part.text;
+    return part.text.replace(/\s*\[done:\s*([^\]]*)\]/i, (_match, raw) => {
+      ids = [...new Set(raw.match(/R-\d+/g) || [])];
+      return '';
+    });
+  }).join('');
+  return { text: ids ? result.trim() : t, ids: ids || [] };
 }

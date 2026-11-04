@@ -22,6 +22,7 @@
 // `node scripts/termfleet-install-opencode-plugin.mjs`.
 
 import { homedir } from "node:os";
+import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   mkdirSync,
@@ -30,6 +31,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, dirname } from "node:path";
+import { providerRepairDecision } from './lib/reliability-gate.mjs';
+
+export function openCodeRepairDecision(input, output, phase, cwd, checks) {
+  return providerRepairDecision({ type: `tool.execute.${phase}`, input, output, cwd }, checks);
+}
 
 // ---------------------------------------------------------------------------
 // Sidecar paths. Kept byte-identical to scripts/lib/agent-status-paths.mjs (and
@@ -418,6 +424,16 @@ export async function publishOpenCodeEvent(writer,event,at=Date.now(),nativeSour
  return head;
 }
 
+export function captureOpenCodeOwnerRequest(input, output, cwd, run = spawnSync) {
+  const prompt = (output?.parts ?? []).filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n');
+  if (!input?.sessionID || !prompt.trim()) return false;
+  // Reuse the installed canonical owner intake producer; do not fork its ledger
+  // or classify repair intent in a provider adapter. Its context is not injected
+  // back into the owner's message.
+  const result = run('termfleet-asks', ['--hook'], { input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: input.sessionID, cwd, prompt }), encoding: 'utf8', timeout: 3000, windowsHide: true });
+  return !result.error && result.status === 0;
+}
+
 export const TermfleetStatus = async ({ directory, worktree }) => {
   // "/" means OpenCode could not resolve a project root; the pane's own cwd is
   // more useful to the reader than the filesystem root.
@@ -439,6 +455,7 @@ export const TermfleetStatus = async ({ directory, worktree }) => {
       try {await publishOpenCodeEvent(writer,event);}catch(error){trace(`v2-publisher-failed ${String(error)}`);}
     },
     "chat.message": async (input, output) => {
+      try { if (!captureOpenCodeOwnerRequest(input, output, resolved || process.cwd())) trace('canonical-owner-intake-unavailable'); } catch { trace('canonical-owner-intake-unavailable'); }
       if(input?.sessionID) writer.state.sessionId=clean(input.sessionID,128);
       const text = (output?.parts ?? [])
         .filter((part) => part?.type === "text")
@@ -451,6 +468,8 @@ export const TermfleetStatus = async ({ directory, worktree }) => {
       try {await publishOpenCodeEvent(writer,{type:"chat.message"},Date.now(),{input,output});}catch(error){trace(`v2-publisher-failed ${String(error)}`);}
     },
     "tool.execute.before": async (input, output) => {
+      const repair = openCodeRepairDecision(input, output, 'before', resolved || process.cwd());
+      if (!repair.allow) throw new Error(`Repair completion is unverified: ${repair.gaps.join('; ')}. Investigation and ordinary replies remain available.`);
       const observedEvent={type:"tool.execute.before",properties:{sessionID:input?.sessionID,tool:input?.tool,callID:input?.callID}};
       const capture=async()=>{
         try {await publishOpenCodeEvent(writer,observedEvent,Date.now(),{input,output});}
@@ -469,6 +488,8 @@ export const TermfleetStatus = async ({ directory, worktree }) => {
       await capture();
     },
     "tool.execute.after": async (input, output) => {
+      // Observational only: after-tool callbacks cannot retroactively cancel a tool.
+      openCodeRepairDecision(input, output, 'after', resolved || process.cwd());
       const observedEvent={type:"tool.execute.after",properties:{sessionID:input?.sessionID,tool:input?.tool,callID:input?.callID}};
       const capture=async()=>{
         try {await publishOpenCodeEvent(writer,observedEvent,Date.now(),{input,output});}

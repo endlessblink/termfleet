@@ -14,6 +14,7 @@
  * His Send arrives as his own message, written by checklistAnswer. Same plain-text idea
  * (and the same Hebrew/direction-mark tolerance) as the [question] card.
  */
+import { replyProse, matchReplyProse } from './reply-contract.mjs';
 const MARKS = /[‎‏‪-‮⁦-⁩]/g;
 const M = '[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*';
 const TAG = '(?:checklist|רשימה)';
@@ -23,7 +24,7 @@ const MAX_ROWS = 40;
 
 export function parseChecklist(reply) {
   const text = String(reply || '');
-  const m = BLOCK.exec(text);
+  const m = matchReplyProse(text, BLOCK);
   if (!m) return { text, checklist: null };
   const title = [], rows = [];
   for (const line of m[1].replace(MARKS, '').split('\n')) {
@@ -65,9 +66,9 @@ const CARD = /\[(?:checklist|רשימה|question|שאלה)\][\s\S]*?\[\/(?:check
  */
 export function carryCard(finalText, earlier = []) {
   const text = String(finalText || '');
-  if (CARD.test(text.replace(MARKS, ''))) return text;
+  if (CARD.test(replyProse(text).replace(MARKS, ''))) return text;
   for (let i = earlier.length - 1; i >= 0; i--) {
-    const card = CARD.exec(String(earlier[i] || '').replace(MARKS, ''));
+    const card = CARD.exec(replyProse(earlier[i]).replace(MARKS, ''));
     if (card) return text ? `${text}\n\n${card[0].trim()}` : card[0].trim();
   }
   return text;

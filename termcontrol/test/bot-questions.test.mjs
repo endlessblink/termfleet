@@ -95,8 +95,8 @@ test('a card written in a Hebrew conversation still becomes buttons', () => {
   const tags = parseQuestion('[שאלה]\nלשלוח היום?\n- כן (recommended)\n- לא\n[/שאלה]');
   assert.deepEqual(tags.question, { text: 'לשלוח היום?', options: ['כן', 'לא'], recommended: 0 });
   const fenced = parseQuestion('טקסט\n```\n[question]\nShip today?\n- Yes (recommended)\n- No\n[/question]\n```');
-  assert.equal(fenced.text, 'טקסט');
-  assert.deepEqual(fenced.question.options, ['Yes', 'No']);
+  assert.match(fenced.text, /```\n\[question\]/);
+  assert.equal(fenced.question, null, 'a fenced example is literal content, never an actionable question');
 });
 
 // Noam 2026-10-22: cards already posted twice for the same terminal prompt show once, the newest.

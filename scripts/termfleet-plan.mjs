@@ -5,7 +5,8 @@
 // termfleet-plan exception "<what>" --req R-123   record work Noam asked for that is not in the plan
 import { writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { setCause } from './lib/no-patch.mjs';
+import { setCause, readCause } from './lib/no-patch.mjs';
+import { registerCauseRepair, recordCanonicalTranscriptIntake } from './lib/reliability-intake.mjs';
 import { addException, exceptions, openTasks, readActive, setActive } from './lib/plan-gate.mjs';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -28,6 +29,16 @@ if (!command || command === 'list') {
   const result = setCause({ task: active?.id, rule: rest[0], change: rest[1], test: t < 0 ? null : rest[t + 1] });
   if (!result.ok) { process.stderr.write(result.error + '\n'); process.exit(1); }
   out(`Root cause recorded for ${active.id}.`);
+  const reqFlag = rest.indexOf('--req');
+  const requestId = reqFlag >= 0 ? rest[reqFlag + 1] : exceptions().find(task => task.id === active.id)?.request;
+  let scope = registerCauseRepair({ task: active.id, cause: readCause(), requestId });
+  if (!scope.registered && reqFlag >= 0 && requestId) {
+    const { loadLedger } = await import('../termcontrol/bridge/requirements.mjs');
+    const item=loadLedger().items.get(requestId);
+    const intake=recordCanonicalTranscriptIntake({item,repo:process.cwd()});
+    if(intake) scope=registerCauseRepair({task:active.id,cause:readCause(),requestId},{env:{...process.env,CODEX_THREAD_ID:intake.sessionId}});
+  }
+  out(scope.registered ? `Repair completion scope registered for ${scope.requestId}. Delivered proof remains unverified.` : `Repair completion scope unverified: ${scope.gap}.`);
 } else if (command === 'design-approved') {
   // Noam's own verified words approving a mockup unlock visible changes to the app screens for 24 hours (design gate).
   const file = rest[0], w = rest.indexOf('--owner-words'), words = w < 0 ? '' : rest[w + 1];

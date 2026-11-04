@@ -41,6 +41,7 @@ import { resolveBotCaller, readBotCallerMessages } from './lib/bot-caller.mjs';
 import { pendingChatQuestions } from '../termcontrol/bridge/continuation-review-observer.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from '../termcontrol/bridge/bot-requirements-command.mjs';
 import { requirementsAdvisory } from './lib/requirements-advisory.mjs';
+import { recordRepairIntake } from './lib/reliability-intake.mjs';
 
 const TAIL_BYTES = 8 * 1024 * 1024;
 // ready = built and live, waiting for Noam to try it (Noam 2026-10-20: "how will I know what
@@ -520,8 +521,12 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
     }
     if (env.TERMFLEET_BOT_ID) {
       const since = Number(env.TERMFLEET_BOT_TURN_STARTED_AT) || Date.now() - 30 * 60_000;
-      const markedReady = readyThisTurn([...loadLedger({ dir: reqDir(env) }).items.values()], env.TERMFLEET_BOT_ID, since).length > 0;
-      const problem = testingHandoffProblem(last, { botId: env.TERMFLEET_BOT_ID, since, markedReady, receiptDir: env.TERMFLEET_BROWSER_RECEIPTS_DIR });
+      // Only the accepted caller's bounded requests belong to this turn. A
+      // timestamp from another request is not a relationship to this reply.
+      const markedReady = Boolean(requestIds?.length && readyThisTurn([...loadLedger({ dir: reqDir(env) }).items.values()], env.TERMFLEET_BOT_ID, since).some(item => requestIds.includes(item.id)));
+      const originId = caller?.workflowScope?.originMessageId || caller?.coordinationScope?.ownerMessageId;
+      const requestText = originId ? readBotCallerMessages(caller.botFolder).find(message => message.id === originId && message.role === 'operator')?.text || '' : asks.at(-1)?.text || '';
+      const problem = testingHandoffProblem(last, { botId: env.TERMFLEET_BOT_ID, since, markedReady, requestText, receiptDir: env.TERMFLEET_BROWSER_RECEIPTS_DIR });
       if (problem) return { decision: 'block', reason: problem };
     }
     // The requirements gate (TF-102) is not a reminder: it blocks every time until each of
@@ -577,6 +582,8 @@ export function captureItems(payload, prompt, askN, env = process.env, requestId
     try { items = [...loadLedger({ dir }).items.values()].filter((it) => it.source === source && (!requestIds || requestIds.includes(it.id)) && !it.locked && !['done', 'dropped', 'context', 'answered'].includes(it.status)).sort((a, b) => a.n - b.n).slice(-25); } catch { return ''; }
   }
   if (!items.length) return '';
+  try { recordRepairIntake({ sessionId: payload?.session_id, repo: payload?.cwd || process.cwd(), items, paneId: env.TERMFLEET_PANE_ID }, { env }); }
+  catch { /* Intake failure cannot suppress the original request or ordinary replies. */ }
   const bot = source.startsWith('bot:');
   const lines = [bot
     ? `Noam's unfinished items in this chat, his exact words (name them in hand-offs: termfleet-team send <who> --req <id,id> "..."; full list: termfleet-asks items; one item: termfleet-asks show <id>). Every "new" one must be taken before you stop.`

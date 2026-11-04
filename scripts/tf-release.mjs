@@ -143,10 +143,13 @@ async function ship(yes) {
     // D97: protected changes need a recorded private end-to-end check on this exact commit.
     const liveSha = path.basename(currentRelease() || '').replace(/^unify-/, '');
     let changed = [];
-    try { changed = git('diff', '--name-only', liveSha, 'HEAD').split('\n').filter(Boolean); } catch { changed = []; }
+    try {
+      if (!liveSha) throw new Error('no live release revision');
+      changed = git('diff', '--name-only', liveSha, 'HEAD').split('\n').filter(Boolean);
+    } catch { say('Refused: cannot resolve the live revision and changed files required for release proof.'); process.exitCode = 5; return; }
     const decision = privateCheckDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD') });
     // D101: a code change ships only with a regression test that failed on the live version and passes on this one.
-    const proof = fixProofDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD') });
+    const proof = fixProofDecision({ changedFiles: changed, headSha: git('rev-parse', 'HEAD'), liveSha, repo });
     if (!proof.ok) { say(`Refused (D101): this change touches ${proof.files.slice(0, 6).join(', ')}. Prove it fixes the failure first: node scripts/verify-fix.mjs <regression test file> (the test must fail on the live version and pass now).`); process.exitCode = 5; return; }
     if (!decision.ok) { say(`Refused (D97): this change touches ${decision.files.join(', ')}. Run the private end-to-end check first: node scripts/private-check.mjs`); process.exitCode = 4; return; }
   }

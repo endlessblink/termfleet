@@ -720,15 +720,15 @@ body.chat main .msg.user{margin-left:12%;margin-right:0;grid-template-columns:44
 body.chat main .msg.user>.bubble{grid-column:2;border:0;background:var(--outgoing);border-radius:22px;padding:12px 14px;font-size:16px;line-height:1.6}
 body.chat main .msg.user>.message-menu:not([open]){grid-column:1}
 body.chat main .msg.user>.message-menu[open]>summary{inset-inline-start:auto;inset-inline-end:auto;left:0;right:auto}
-body.chat main .msg.assistant{margin-left:0;margin-right:4%}
+body.chat main .msg:not(.user){margin-left:0;margin-right:4%}
 body.chat main .msg.assistant>.bubble{background:var(--incoming);border:0;border-radius:22px;padding:13px 14px;font-size:16px;line-height:1.65;letter-spacing:0}
-body.chat main .msg.assistant>.message-menu[open]>summary{inset-inline-start:auto;inset-inline-end:auto;left:auto;right:0}
+body.chat main .msg:not(.user)>.message-menu[open]>summary{inset-inline-start:auto;inset-inline-end:auto;left:auto;right:0}
 :root:dir(rtl) body.chat main .msg.user{grid-template-columns:minmax(0,1fr) 44px}
 :root:dir(rtl) body.chat main .msg.user>.bubble{grid-column:1}
 :root:dir(rtl) body.chat main .msg.user>.message-menu:not([open]){grid-column:2}
-:root:dir(rtl) body.chat main .msg.assistant{grid-template-columns:44px minmax(0,1fr)}
-:root:dir(rtl) body.chat main .msg.assistant>.bubble{grid-column:2}
-:root:dir(rtl) body.chat main .msg.assistant>.message-menu:not([open]){grid-column:1}
+:root:dir(rtl) body.chat main .msg:not(.user){grid-template-columns:44px minmax(0,1fr)}
+:root:dir(rtl) body.chat main .msg:not(.user)>.bubble{grid-column:2}
+:root:dir(rtl) body.chat main .msg:not(.user)>.message-menu:not([open]){grid-column:1}
 body.chat main .rich p{margin:0 0 12px}
 body.chat main .rich p:last-child{margin-bottom:0}
 main .message-menu{position:static;grid-column:2;grid-row:1;min-width:44px;width:44px;height:44px;margin:0;color:var(--muted)}
@@ -915,9 +915,9 @@ dialog.room-dialog .room-create:disabled{opacity:.5;cursor:default}
 .room-field[hidden]{display:none}.model-field{margin-top:18px}.model-field select{width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}.model-field[hidden]{display:none}
 /* Message menu (2026-10-19): a small popover under the dots; rows are big, rounded and spaced. */
 body main .msg>.message-menu[open]{position:relative;width:44px!important;height:44px!important;padding:0!important;grid-row:1!important}
-body main .msg.assistant>.message-menu[open]{grid-column:2!important}
+body main .msg:not(.user)>.message-menu[open]{grid-column:2!important}
 body main .msg.user>.message-menu[open]{grid-column:1!important}
-:root:dir(rtl) body main .msg.assistant>.message-menu[open]{grid-column:1!important}
+:root:dir(rtl) body main .msg:not(.user)>.message-menu[open]{grid-column:1!important}
 :root:dir(rtl) body main .msg.user>.message-menu[open]{grid-column:2!important}
 body main .msg>.message-menu[open]>summary{position:static!important;background:var(--line);color:var(--text)}
 body main .msg>.message-menu[open]>.message-menu-panel{position:absolute;z-index:40;top:48px;inset-inline-end:0;width:min(264px,78vw);display:grid;gap:2px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 14px 36px rgba(0,0,0,.4)}
@@ -1482,6 +1482,7 @@ import { botAttention, botDiagnostics } from '/app/bot-attention.mjs';
 import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs';
 import { taskCardCss, plainOldUpdate } from '/app/task-card.mjs';
+import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
 import { foldHousekeeping, foldSteps, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
 {const st=document.createElement('style');st.textContent=taskCardCss+housekeepingCss;document.head.append(st);}
 let releaseWorkDashboard=null;
@@ -2140,27 +2141,20 @@ const tableHtml = (rows, header) => {
 };
 const pipeCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
 function readableText(src) {
-  return String(src || '').replace(/<\/?pasted_content\b[^>]*>/gi, '');
+  return mapReplyProse(src, prose => prose.replace(/<\/?pasted_content\b[^>]*>/gi, ''));
 }
 function richText(src) {
-  const lines = readableText(src).replace(/\r/g, '').split('\n');
   const out = [];
   let para = [];
   const flush = () => {
     if (para.length) out.push(`<p dir="${dirOf(para.join(' '))}">${para.length===1?inlineRich(para[0]):para.map(line=>`<span class="text-line" dir="${dirOf(line)}">${inlineRich(line)}</span>`).join('')}</p>`);
     para = [];
   };
-  for (let i = 0; i < lines.length;) {
+  for (const part of replyParts(readableText(src))) {
+    if (part.code) { flush(); out.push(`<pre><code>${esc(part.content)}</code></pre>`); continue; }
+    const lines = part.text.replace(/\r/g, '').split('\n');
+    for (let i = 0; i < lines.length;) {
     const line = lines[i];
-    if (/^\s*```/.test(line)) {
-      flush();
-      const code = [];
-      i += 1;
-      while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
-      i += 1;
-      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
-      continue;
-    }
     // Markdown table: a pipe row followed by a --- separator row.
     if (/^\s*\|.*\|\s*$/.test(line) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
       flush();
@@ -2214,6 +2208,7 @@ function richText(src) {
     if (!line.trim()) { flush(); i += 1; continue; }
     para.push(line.trim());
     i += 1;
+    }
   }
   flush();
   return `<div class="rich">${out.join('')}</div>`;
@@ -2390,7 +2385,7 @@ function messageHtml(kind, text, who, when='', extra='', delivery='', details=''
   const confirmed=delivery===ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.');
   const awaiting=delivery===ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.');
   return `<article class="msg ${kind}${extra}" aria-label="${esc(who)}"${reply.mid?` data-mid="${esc(reply.mid)}"`:''}>
-    ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source)}">${richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}</time>`:''}
+    ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source).replace(/\r/g,'&#13;')}">${richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}</time>`:''}
     ${extra.includes('pendingmsg') && when?`<div class="pending-delivery" role="status" dir="auto">${esc(when)}</div>`:''}
     ${delivery?`<details class="delivery-details" data-detail-key="delivery:${esc(source)}"><summary dir="auto">${esc(confirmed?ui('Confirmed by the agent','אושר אצל הסוכן'):awaiting?ui('Awaiting agent confirmation','ממתין לאישור הסוכן'):delivery)}</summary><p dir="auto">${esc(delivery)}</p></details>`:''}
     <details class="message-menu" data-detail-key="message:${esc(kind+':'+source)}"><summary aria-label="${ui('Message actions and source details','פעולות ופרטי מקור ההודעה')}" title="${ui('Message menu','תפריט ההודעה')}">⋯</summary><div class="message-menu-panel">
@@ -4203,13 +4198,14 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='operator' && m.deleted)return `<div class="msg-deleted" role="note" dir="auto" data-mid="${esc(m.id)}"><span aria-hidden="true">🚫</span> ${esc(m.deleted.cancelled?ui('You deleted this message. The bot never saw it.','מחקת את ההודעה הזו. הבוט לא ראה אותה.'):ui('You deleted this message. The bot had already started on it.','מחקת את ההודעה הזו. הבוט כבר התחיל לעבוד עליה.'))}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;
       if(m.role==='operator' && m.from)return `<div class="tagged-from" dir="auto"><a href="#${m.from.kind==='group'?'group':'bot'}:${esc(m.from.id)}">↪ ${esc(m.from.kind==='group'?ui(`You tagged ${bot.name} in the group ${m.from.name}`,`תייגת את ${bot.name} בקבוצה ${m.from.name}`):ui(`You tagged ${bot.name} in your chat with ${m.from.name}`,`תייגת את ${bot.name} בשיחה עם ${m.from.name}`))}</a></div>`+messageHtml('user',m.text,ui('You','אתה'),when);
       if(m.role==='operator')return messageHtml('user',(m.images?`${m.text}\n📷 ${ui(m.images===1?'1 picture':`${m.images} pictures`,m.images===1?'תמונה אחת':`${m.images} תמונות`)}`:m.text)+(Array.isArray(m.files) && m.files.length?`\n📎 ${m.files.join(', ')}`:''),ui('You','אתה'),when,'','','',{mid:m.id,del:true,seen:m.status,of:m.replyTo?{who:m.replyTo.role==='bot'?bot.name:ui('You','אתה'),text:m.replyTo.text,media:m.replyTo.media || null}:null});
-      if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',plainOldUpdate(m.text),m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
+      if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',m.text,m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText ?? mapReplyProse(m.text,plainOldUpdate)})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
       if(m.role==='housekeeping')return housekeepingHtml(m,{ui});
       if(m.role==='steps')return stepsHtml(m,{ui});
       if(m.role==='activity')return `<div class="${activityClass(m.text)}" dir="auto">${esc(cleanNarration(m.text))}</div>`;
       const internalHtml=internalMessageHtml(m,{esc,ui,when,currentFailure:bot.internalCheckFailure?.messageId===m.id?bot.internalCheckFailure:null,questionIds:internalQuestionIds});if(internalHtml!==null)return internalHtml;
       if(m.role==='event')return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(m.text.length>240?m.text.slice(0,239)+'…':m.text)}</div>`;
       if(m.role==='handoff')return `<a class="bot-handoff" title="${esc(String(m.text||'').slice(0,300))}" href="#${esc(m.pane || '')}" dir="auto">↪ <b>${esc(ui(`Handed to ${agentLabel(m.to)}`,`הועבר אל ${agentLabel(m.to)==='a terminal agent'?'סוכן מסוף':agentLabel(m.to)}`))}${handoffCount.get(m.id)?esc(ui(` (${handoffCount.get(m.id)} terminals)`,` (${handoffCount.get(m.id)} מסופים)`)):''}</b>${m.usual?` <span class="bot-handoff-usual">· ${esc(ui(`usually about ${m.usual.minutes} min`,`בדרך כלל כ־${m.usual.minutes} דקות`))}</span>`:''}</a>`;
+      if(m.role==='error' && m.publication?.state==='rejected')return messageHtml('error',m.text,bot.name,when,'','',m.publication.draft,{mid:m.id});
       if(m.role==='error')return `<div class="bot-error" role="alert" dir="auto">${esc(ui('The bot could not answer: ','הבוט לא הצליח לענות: ')+m.text)}</div>`;
       if(m.role==='terminal-ask')return liveTermAsk(m)?'':termAskHtml(m);
       if(m.role==='reminder' || m.role==='stuck'){const jumpCard=m.role==='reminder'&&m.card&&data.messages.some(c=>c.id===m.card&&liveTermAsk(c))?` <a href="#" class="reminder-jump" onclick="const pin=document.querySelector('.term-ask-pinned');if(pin)pin.open=true;this.closest('#main')?.querySelector('.term-ask-pinned [data-term-ask=&quot;${esc(m.card)}&quot;]')?.scrollIntoView({behavior:'smooth',block:'center'})||this.closest('#main')?.scrollTo({top:this.closest('#main').scrollHeight,behavior:'smooth'});return false">${ui('↓ Answer','↓ לענות')}</a>`:'';return `<div class="bot-note bot-event bot-${m.role}" role="${m.role==='stuck'?'alert':'note'}" dir="auto">${m.role==='stuck'?'⚠️':'⏰'} ${esc(m.text)}${jumpCard}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;}

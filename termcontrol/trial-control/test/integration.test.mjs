@@ -35,8 +35,8 @@ event('received');event('result',{decision:{reply:'Private trial reply.'}});})()
   writeFileSync(join(directory, 'config.json'), JSON.stringify({ sources }));
   writeFileSync(join(directory, 'runtime.json'), JSON.stringify({ version: 1, bot: id, cwd: directory, provider: 'claude', model: 'sonnet', env: { PATH: `${bin}:${process.env.PATH}`, TC_CLAUDE_BIN: join(bin, 'claude'), TC_CODEX_BIN: join(bin, 'codex') } }));
   const bots = new Bots({ dir: join(directory, 'old-bots'), bins: { claude: join(bin, 'claude'), codex: join(bin, 'codex') }, panesNow: async () => [] });
-  bots.write({ id, name: 'health-coach_dev', provider: 'claude', cwd: directory, watches: [{ path: directory, head: 'saved-head', paused: false }], sessions: {} });
-  const otherId = 'aaaaaaaaaaaa'; bots.write({ id: otherId, name: 'Other bot', provider: 'claude', sessions: {} });
+  bots.write({ id, name: 'health-coach_dev', provider: 'claude', cwd: directory, watches: [{ path: directory, head: 'saved-head', paused: false }], sessions: {} }, { create: true });
+  const otherId = 'aaaaaaaaaaaa'; bots.write({ id: otherId, name: 'Other bot', provider: 'claude', sessions: {} }, { create: true });
   const routines = new Routines({ file: join(directory, 'routines.json') });
   routines.create({ pane: `bot:${id}`, text: 'Saved routine', days: [1, 2], time: '09:15' });
   const saved = { routines: structuredClone(routines.forPane(`bot:${id}`)), watches: structuredClone(bots.watches(id)), bot: structuredClone(bots.read(id)) };

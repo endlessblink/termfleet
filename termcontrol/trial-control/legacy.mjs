@@ -25,7 +25,7 @@ export function legacyAdapter({ botId: id = TRIAL_BOT_ID, botName = 'health-coac
   const blocked = botId => botId === id && !privilege.getStore() && blocksOld();
   const original = Object.fromEntries(['read', 'write', 'append', 'restore'].map(name => [name, bots[name].bind(bots)]));
   bots.read = botId => blocked(botId) ? null : original.read(botId);
-  bots.write = bot => { if (blocked(bot.id)) throw Error('Trial owns this bot'); return original.write(bot); };
+  bots.write = (bot, ...args) => { if (blocked(bot.id)) throw Error('Trial owns this bot'); return original.write(bot, ...args); };
   bots.append = (botId, ...args) => {
     if (blocked(botId)) throw Error('Trial owns this bot');
     const entry = original.append(botId, ...args);

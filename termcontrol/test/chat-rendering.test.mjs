@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { replyParts, mapReplyProse } from '../app/reply-content.mjs';
 
 import { agentsByPane, reconcileLivePanes } from '../bridge/inventory.mjs';
 
@@ -77,7 +78,7 @@ const html = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.ur
 const start = html.indexOf('const esc = ');
 const end = html.indexOf("return `<div class=\"rich\">${out.join('')}</div>`;\n}", start);
 assert.ok(start > 0 && end > start, 'chat renderer source found');
-const richText = new Function(`${html.slice(start, end)}return \`<div class="rich">\${out.join('')}</div>\`;\n}\nreturn richText;`)();
+const richText = new Function('replyParts', 'mapReplyProse', `${html.slice(start, end)}return \`<div class="rich">\${out.join('')}</div>\`;\n}\nreturn richText;`)(replyParts, mapReplyProse);
 
 test('a Markdown table in an agent reply becomes a real table', () => {
   const out = richText('Plan:\n\n| When | What |\n|---|---|\n| Today | 📣 Mixboard live promotion |\n| Today | 💬 מעצבים עם AI WhatsApp group |\n\nDone.');
@@ -99,7 +100,7 @@ test('a box-drawn terminal table becomes a real table', () => {
 test('lists, code and emphasis render, and markup in the text stays inert', () => {
   const out = richText('Next steps:\n- Check the **event URL**\n- Run `npm test`\n\n```\n<script>x</script>\n```\n<img src=x onerror=alert(1)>');
   assert.match(out, /<ul dir="ltr"><li dir="ltr">Check the <strong>event URL<\/strong><\/li><li dir="ltr">Run <code>npm test<\/code><\/li><\/ul>/);
-  assert.match(out, /<pre><code>&lt;script&gt;x&lt;\/script&gt;<\/code><\/pre>/);
+  assert.match(out, /<pre><code>&lt;script&gt;x&lt;\/script&gt;\n<\/code><\/pre>/);
   assert.doesNotMatch(out, /<img|<script/);
 });
 

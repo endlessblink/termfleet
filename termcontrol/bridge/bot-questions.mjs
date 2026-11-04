@@ -15,6 +15,7 @@
  * Noam's next message. A block with fewer than two answers stays as plain text.
  */
 import { cardLink } from './question-view.mjs';
+import { replyProse, mapReplyProse, matchReplyProse } from './reply-contract.mjs';
 
 // A card written in a Hebrew conversation (Noam 2026-10-21) carries invisible direction
 // marks, Hebrew tags or a code fence around it; all still count as the same card.
@@ -32,7 +33,7 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/i;
 
 export function parseQuestion(reply, linkOpts) {
   const text = String(reply || '');
-  const m = BLOCK.exec(text);
+  const m = matchReplyProse(text, BLOCK);
   if (!m) return { text, question: null };
   const asked = [], options = [], optionLinks = [];
   let recommended = null, link = null;
@@ -286,7 +287,7 @@ export function findMedia(text, linkOpts) {
   // A whole path on its own line may contain spaces, parentheses or non-Latin
   // names. Do not tokenize it at whitespace; cardLink still checks the real
   // file, allowed roots and hidden-folder restrictions before signing it.
-  const candidates = String(text || '').split('\n').flatMap(line => {
+  const candidates = replyProse(text).split('\n').flatMap(line => {
     const full = own(line);
     return [ ...(/^(?:~?\/)/.test(full) && mediaKind(full) ? [full] : []), ...(line.match(MEDIA_FIND) || []) ];
   });
@@ -300,7 +301,7 @@ export function findMedia(text, linkOpts) {
     try { name = decodeURIComponent(name); } catch { /* as written */ }
     media.push({ kind: mediaKind(raw), href, name });
   }
-  const rest = String(text || '').split('\n').filter((line) => !shown.has(own(line))).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const rest = mapReplyProse(text, prose => prose.split('\n').filter((line) => !shown.has(own(line))).join('\n').replace(/\n{3,}/g, '\n\n')).trim();
   return { text: media.length ? rest : String(text || ''), media };
 }
 export const MEDIA_RULE = '- To show Noam a picture, GIF or video (something you made, a screenshot, a design), put its full file path or web address on its own line in your message: the chat shows it right there, so he never has to leave the chat to see it. On a question card, `- <answer> | <path or address of its picture or video>` shows that answer\'s picture on the card.';

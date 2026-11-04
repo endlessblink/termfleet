@@ -239,7 +239,8 @@ test('stopping after delivery cancels an unspent unfinished continuation before 
   f.bots.turn = async () => ({ text: 'Safe assigned work remains.' });
   await f.drain();
   f.bots.stop(f.bot.id);
-  assert.equal(f.state().state, 'cancelled', 'Stop must cancel the unspent continuation, not merely the empty queue');
+  assert.equal(f.state().state, 'delivered', 'Stop preserves the transport receipt');
+  assert.equal(f.state().continuation.state, 'cancelled', 'Stop cancels the unspent continuation');
   allowed = true;
   assert.equal(f.bots.reconcileHelperContinuations(f.bot.id).queued, 0);
 });
@@ -292,4 +293,21 @@ test('stopping retains an already evidenced resolved helper receipt', async t =>
   const before = structuredClone(f.state());
   f.bots.stop(f.bot.id);
   assert.deepEqual(f.state(), before);
+});
+
+test('late results from a stopped enrollment stay cancelled after newer owner input and restart', t => {
+  const f = fixture(t);
+  f.bots.stop(f.bot.id);
+  f.bots.append(f.bot.id, { role: 'operator', id: 'new-owner-request', text: 'Continue a separately assigned request.' });
+  const restarted = new Bots({ dir: f.dir, fill: () => null, completionObservation: fixtureCompletionObservation });
+  let wakes = 0;
+  restarted.automaticOpen = () => true;
+  restarted.wake = () => { wakes++; };
+  restarted.drain = () => { throw Error('Stopped enrollment may not execute'); };
+  const result = restarted.acceptHelperEvent(f.bot.id, { identity: { ...f.identity, turnId: 'late-turn' }, text: 'Historical helper result', enrollmentKey: 'enrollment', enrollment: { cursor: 3 } });
+  const event = restarted.read(f.bot.id).helperEvents[result.eventId];
+  assert.equal(event.executionCancelled, true);
+  assert.equal(event.continuation.state, 'cancelled');
+  assert.equal(wakes, 0);
+  assert.equal(restarted.completionEventPermitted(f.bot.id, event), false);
 });

@@ -27,7 +27,9 @@ test('a [checklist] block becomes a list with title, rows, details and pre-ticks
 test('no block, an empty block, Hebrew tags, direction marks and a code fence', () => {
   assert.equal(parseChecklist('Just text.').checklist, null);
   assert.equal(parseChecklist('[checklist]\nNothing here\n[/checklist]').checklist, null);
-  const he = parseChecklist('הנה:\n```\n‏[רשימה]‏\nמה לסגור?\n- [X] botson\n- [ ] paper-bot\n‏[/רשימה]\n```\n');
+  const literal = 'הנה:\n```\n‏[רשימה]‏\nמה לסגור?\n- [X] botson\n- [ ] paper-bot\n‏[/רשימה]\n```\n';
+  assert.deepEqual(parseChecklist(literal), { text: literal, checklist: null });
+  const he = parseChecklist('הנה:\n‏[רשימה]‏\nמה לסגור?\n- [X] botson\n- [ ] paper-bot\n‏[/רשימה]\n');
   assert.equal(he.text, 'הנה:');
   assert.equal(he.checklist.title, 'מה לסגור?');
   assert.deepEqual(he.checklist.rows.map((x) => [x.label, x.checked]), [['botson', true], ['paper-bot', false]]);

@@ -90,7 +90,7 @@ test('real Stop blocks repeat attempts, a stale receipt and HTTP errors; valid b
   const [item] = captureMessage({ text: 'Repair selection', source: `bot:${botId}`, project: 'fixture' }, { dir });
   assert.match(markItem({ status: 'ready', id: item.id, evidence: `Browser verification passes at ${url}` }, { dir }).error, /Try:/);
   record([{ e: 'status', id: item.id, status: 'ready', evidence: 'fixture' }], { dir });
-  assert.match(run('Here is the result.').reason, /Try:/, 'a ready mark cannot be hidden by neutral wording');
+  assert.equal(run('Here is the result.'), null, 'an unbound readiness mark cannot impose a handoff on another answer');
   saveTestingHandoff(text, botId, since, { dir });
   assert.equal(tryNowItems([...loadLedger({ dir }).items.values()])[0].link, url);
 });

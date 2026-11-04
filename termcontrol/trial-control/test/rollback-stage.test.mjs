@@ -11,7 +11,7 @@ test('a restore-stage verification failure leaves the current old directory and 
   const root = mkdtempSync('/tmp/tc-restore-stage-');
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bots = new Bots({ dir: join(root, 'bots'), panesNow: async () => [] });
-  bots.write({ id, name: 'health-coach_dev', watches: [], sessions: {} });
+  bots.write({ id, name: 'health-coach_dev', watches: [], sessions: {} }, { create: true });
   bots.append(id, { role: 'operator', text: 'Original private bytes' });
   const routines = new Routines({ file: join(root, 'routines.json') });
   routines.create({ pane: `bot:${id}`, text: 'Private routine', days: [1], time: '09:15' });

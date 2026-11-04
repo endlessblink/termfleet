@@ -17,7 +17,7 @@ const setup = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-readable-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bots = new Bots({ dir });
-  fs.mkdirSync(bots.folder('abcdefabcdef'), { recursive: true });
+  bots.write({ id: 'abcdefabcdef', name: 'Readable fixture', generationId: 'fixture' }, { create: true });
   return bots;
 };
 

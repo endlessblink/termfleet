@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { repairRequestCompletion, recordOwnerConfirmedRepair } from '../../scripts/lib/reliability-intake.mjs';
 import { seenProofProblem } from '../../scripts/lib/seen-proof.mjs';
 import { openStore, shadowAppend } from './task-store.mjs';
 import os from 'node:os';
@@ -425,6 +426,8 @@ export function record(events, { dir = ledgerDir(), ownerBase = undefined, expec
       if (actual !== expectedLedgerSha256) throw Object.assign(Error('Ledger changed before the command was saved.'), { code: 'requirements_ledger_changed' });
     }
     const { items } = loadLedger({ dir });
+    const ownerConfirmedRepairs = [];
+    const repairDeadline = Date.now() + 10000;
     for (const e of events) if (e.id && !items.has(e.id)) throw new Error(`${e.id} is not in Noam's list. termfleet-asks items shows the ids.`);
     // Every writer goes through here, including app verdicts and CLI batches. Validate
     // against the pre-transaction delivery state, never readiness manufactured in this batch.
@@ -439,6 +442,14 @@ export function record(events, { dir = ledgerDir(), ownerBase = undefined, expec
       if (!itemOwnerConfirmation(it, e.ownerMsg, { base: ownerBase })) {
         throw new Error(it.visual ? visualDoneProblem(it) : `${it.id} needs Noam's own recorded confirmation of this request, from its chat, after it was delivered. Agent-written --noam-said text is not confirmation.`);
       }
+      ownerConfirmedRepairs.push({ item: it, ownerMsg: e.ownerMsg });
+    }
+    for (const e of events) {
+      if (e.e !== 'status' || !['done', 'ready'].includes(e.status)) continue;
+      const item = items.get(e.id);
+      if (ownerConfirmedRepairs.some(confirmation => confirmation.item.id === e.id)) continue;
+      const decision = repairRequestCompletion(e.id, { item, deadline: repairDeadline });
+      if (!decision.allow) throw new Error(`${e.id} repair completion remains unverified: ${decision.gaps.join('; ')}. Keep the request open with a factual progress report.`);
     }
     const at = Date.now();
     const fresh = events.filter(e => {
@@ -448,6 +459,7 @@ export function record(events, { dir = ledgerDir(), ownerBase = undefined, expec
     // Caller-supplied historical at values cannot backdate when a new revision reached
     // this writer. This is chronology validation, not protection against direct file edits.
     if (fresh.length) append(dir, fresh.map((e) => ({ v: STORE_VERSION, at, ...e, recordedAt: at })), fsync);
+    for (const confirmation of ownerConfirmedRepairs) recordOwnerConfirmedRepair(confirmation.item, confirmation.ownerMsg);
     return true;
   });
 }

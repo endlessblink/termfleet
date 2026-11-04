@@ -6,12 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { resolveLocalImage } from '../bridge/local-image.mjs';
+import { replyParts, mapReplyProse } from '../app/reply-content.mjs';
 
 // Noam: "שהלינקים שהסוכנים נותנים יהיו לחיצים" + "ושיהיה קל להעתיק אותם אם צריך".
 const html = fs.readFileSync(process.env.TC_CHAT_VIEW_HTML || path.join(path.dirname(fileURLToPath(import.meta.url)), '../app/index.html'), 'utf8');
 const start = html.indexOf('const esc = ');
 const end = html.indexOf("return `<div class=\"rich\">${out.join('')}</div>`;\n}", start);
-const richText = new Function(`${html.slice(start, end)}return \`<div class="rich">\${out.join('')}</div>\`;\n}\nreturn richText;`)();
+const richText = new Function('replyParts', 'mapReplyProse', `${html.slice(start, end)}return \`<div class="rich">\${out.join('')}</div>\`;\n}\nreturn richText;`)(replyParts, mapReplyProse);
 const links = (out) => [...out.matchAll(/<a class="msg-link[^"]*" href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
 
 test('plain, bare and localhost addresses become links', () => {
