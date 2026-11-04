@@ -14,6 +14,10 @@ Start by: `git show --stat --oneline HEAD` in this checkout, then read this hand
 and the collector diff from `7938e57aa14209f8841bacaea52bd220d6055ef9` to HEAD.
 Do not resume broad implementation or deploy before understanding the pending gates.
 
+## First command
+
+`git show --stat --oneline HEAD`
+
 ## Original requests, corrections, and authority
 
 Noam: **“everything must be structural - No patches ever”**. His original attached
@@ -244,6 +248,9 @@ protected heartbeat visibility was unavailable. Keeper doctor still warned old
 Oct-23 running code vs Oct-29 installed; do not stop it.
 TermFleet at dropoff: appRunning=true, listening=true, insidePane=false.
 No owned focused run remains active; worker full run completed exit 0.
+Automatic successor launch was attempted once and refused: this desktop session
+has no identifiable TermFleet card. No successor was started. Do not retry with
+--separate or guess a pane; Noam can open a new Codex instance and use this handoff.
 
 Canonical desktop session file:
 `/home/endlessblink/.codex/sessions/2026/11/04/rollout-2026-11-04T08-59-38-01a1a55b-2d73-7b40-8946-a6a1b45cc9f4.jsonl`.
