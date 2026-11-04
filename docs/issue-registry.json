@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T20:00:10.478Z",
+  "updatedAt": "2026-11-04T20:22:02.639Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19057,6 +19057,52 @@
           "type": "evidence",
           "kind": "source",
           "note": "5e7925e7 actual-provider default helper launch correction is installed after exact admission. Existing real owned completion rows persist and one renders on installed chat through desktop/phone-width reload/reconnect. Original pc-helper helper provider identity remains missing; no retroactive identity or original result delivery is claimed. Keep verifying until the next natural default helper finish and checked reply are observed."
+        }
+      ]
+    },
+    {
+      "id": "TF-177",
+      "title": "Project plan completion accepts unchecked claims and stale scope",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Task status, checked snapshot import and later scope edits can retain done without applicable delivery evidence",
+      "rootCause": "",
+      "guard": "One guarded project completion boundary with task policy and candidate bound verifier evidence; separate owner acceptance when required",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T20:22:02.638Z",
+          "note": "R-23875/R-23876: docs/completion-evidence-readiness-2026-11-04.md records HIGH execution-plan confidence only. Independent source-bound review covers all six criteria; frozen snapshot and nine artifacts rehashed; existing review validator rejects wrong snapshot, missing criterion, fabricated digest and PASS with findings. Full runnable goal saved. No implementation/release/runtime proof claimed."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Finalize minimal evidence and producer contracts in docs/completion-evidence-design-2026-11-04.md, then add failing store and CLI import regressions before production edits",
+      "history": [
+        {
+          "at": "2026-11-04T20:13:48.529Z",
+          "type": "created",
+          "note": "R-23864 R-23868 R-23870 R-23871 read-only comparison and in-memory baseline diagnosis; no completion or live proof claimed"
+        },
+        {
+          "at": "2026-11-04T20:13:48.560Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Baseline actual task-door functions admit proof-free done, preserve done after scope edit, and adopt checked imports. Related TF-168 and TF-170 cover distinct authorities."
+        },
+        {
+          "at": "2026-11-04T20:14:01.876Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "docs/completion-evidence-design-2026-11-04.md records TermFleet, Freelance Desk, Rough Cut and ImagineBox source findings; in-memory actual task-door diagnosis demonstrates proof-free done, stale scope and checked import. Baseline only, no implementation approval."
+        },
+        {
+          "at": "2026-11-04T20:22:02.639Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "R-23875/R-23876: docs/completion-evidence-readiness-2026-11-04.md records HIGH execution-plan confidence only. Independent source-bound review covers all six criteria; frozen snapshot and nine artifacts rehashed; existing review validator rejects wrong snapshot, missing criterion, fabricated digest and PASS with findings. Full runnable goal saved. No implementation/release/runtime proof claimed."
         }
       ]
     }
