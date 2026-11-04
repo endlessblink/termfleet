@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T15:13:03.867Z",
+  "updatedAt": "2026-11-04T15:20:15.019Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18504,8 +18504,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T14:59:19.748Z",
-          "note": "Independent collector cancellation/cleanup review against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defects. All prior focused checks and assertions retained. A separate canonical archived-source ownership cause was reproduced and corrected; 18/18 private intake/shared-gate checks pass. Next: fresh exact clean revision, causal proofs, complete private-check and immutable dry ship. Activation and production proof remain unverified."
+          "at": "2026-11-04T15:20:15.019Z",
+          "note": "6036e7e8 exact admission passed 540/540 and both synthetic moves, but dry ship failed because private /tmp masked the temporary release artifact (60127f83762be948). Actual immutable artifact smoke RED 503b1bce44294b53; exact read-only artifact cwd mount correction passes 9/9 smoke, physical boundary and rollback guards (fe1ccaa225c78aff). Host records, daemon, HOME and network remain isolated. Fresh source-bound admission required; no activation."
         }
       ],
       "owner": "termfleet",
@@ -18592,6 +18592,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent collector cancellation/cleanup review against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defects. All prior focused checks and assertions retained. A separate canonical archived-source ownership cause was reproduced and corrected; 18/18 private intake/shared-gate checks pass. Next: fresh exact clean revision, causal proofs, complete private-check and immutable dry ship. Activation and production proof remain unverified."
+        },
+        {
+          "at": "2026-11-04T15:20:15.019Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "6036e7e8 exact admission passed 540/540 and both synthetic moves, but dry ship failed because private /tmp masked the temporary release artifact (60127f83762be948). Actual immutable artifact smoke RED 503b1bce44294b53; exact read-only artifact cwd mount correction passes 9/9 smoke, physical boundary and rollback guards (fe1ccaa225c78aff). Host records, daemon, HOME and network remain isolated. Fresh source-bound admission required; no activation."
         }
       ]
     },

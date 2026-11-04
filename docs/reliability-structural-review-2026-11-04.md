@@ -378,3 +378,25 @@ still runs release `0d3cf76627`; no release was activated. Fresh pre-ship live
 scorecard (3 November 17:00 to 4 November 17:00 local) records four silent turns
 and twelve stuck results. Production reporting remains unproven and TF-176
 remains verifying pending fresh exact-source admission and authorized activation.
+
+## Immutable dry-ship boundary correction
+
+Exact source `6036e7e8226614df8d30e8c2b1fe4c95f6752eb5` passed the three
+old-fail/new-pass checks (literal reply, archived intake and default helper
+registration), all 540 canonical checks and both synthetic moves
+(`51e32a239d501a07`). Its immutable dry build succeeded, but actual release smoke
+failed (`60127f83762be948`); no switch occurred.
+
+The confined smoke process hides host `/tmp` but had no mount for the exact
+immutable release stored there. A bounded syntax-read comparison reproduced
+MODULE_NOT_FOUND with source cwd and success with exact release cwd. The
+new real smoke regression preserves the original source-checkout check and adds
+a read-only archived release under `/tmp`: the former passed and the latter
+failed before the correction (`503b1bce44294b53`). The correction sets smoke cwd
+to its artifact, reusing the existing exact read-only cwd mount. It exposes no
+broader temporary directory, host home, socket or network authority. All nine
+smoke, physical-boundary and rollback guards pass (`fe1ccaa225c78aff`).
+The existing finished-observation safety recipe now also requires the actual
+team-start enrollment regression, so future canonical admission cannot omit it.
+Fresh final-source causal proofs, canonical admission and a successful immutable
+dry ship are required again; earlier revision receipts are not reused as approval.

@@ -10,10 +10,18 @@ import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
 import {privateProcessSpec} from '../scripts/lib/private-process-boundary.mjs';
 
-test('actual smoke startup isolates host records and daemon during waiting refresh', {timeout:20000}, async t=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-smoke-test-'));
-  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+for(const temporaryArtifact of [false,true])test(`actual smoke startup isolates host records and daemon during waiting refresh (${temporaryArtifact?'temporary immutable artifact':'source checkout'})`, {timeout:20000}, async t=>{
+  const root=fs.mkdtempSync('/tmp/private-smoke-test-');
+  t.after(()=>{const artifact=path.join(root,'release');if(fs.existsSync(artifact))execFileSync('chmod',['-R','u+w',artifact]);fs.rmSync(root,{recursive:true,force:true});});
   const repo=path.resolve(import.meta.dirname,'..'),host=path.join(root,'synthetic-host'),log=path.join(root,'reads.jsonl');
+  let artifact=repo;
+  if(temporaryArtifact){
+    artifact=path.join(root,'release');fs.mkdirSync(artifact);
+    const tar=execFileSync('git',['-C',repo,'archive','--format=tar','HEAD','scripts','shared','termcontrol','package.json','package-lock.json'],{maxBuffer:128*1024*1024});
+    execFileSync('tar',['-x','-C',artifact],{input:tar});
+    fs.symlinkSync(path.join(repo,'node_modules'),path.join(artifact,'node_modules'));
+    execFileSync('chmod',['-R','a-w',artifact]);
+  }
   fs.mkdirSync(host,{recursive:true});
   const guard=path.join(root,'guard.mjs');
   fs.writeFileSync(guard,`import fs from 'node:fs';import net from 'node:net';import {syncBuiltinESMExports} from 'node:module';
@@ -43,7 +51,7 @@ const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function
   const source=fs.readFileSync(path.join(repo,'scripts/tf-release.mjs'),'utf8');
   const body=source.slice(source.indexOf('async function smoke('),source.indexOf('\nexport async function smokeInsideBoundary'));
   let startupError;
-  try { await vm.runInNewContext(body+';smoke',context)(repo); } catch(error) { startupError=error; }
+  try { await vm.runInNewContext(body+';smoke',context)(artifact); } catch(error) { startupError=error; }
   if(child.exitCode===null&&child.signalCode===null)await once(child,'exit');
   const reads=fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).map(JSON.parse):[];
   assert.deepEqual(reads.filter(item=>item.path.startsWith(host)),[],'startup must not read inherited records or connect to its daemon');
