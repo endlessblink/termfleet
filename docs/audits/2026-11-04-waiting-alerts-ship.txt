@@ -1,0 +1,14 @@
+Preparing worktree (detached HEAD 163f1307)
+Fix proof recorded on 0d3cf76627: termcontrol/test/waiting-work-alerts.test.mjs fails on 163f13077c and passes now.
+# pass 230 # fail 0
+ok   the coach is back as a normal bot (no new-screen flag)
+ok   no page errors
+Private move check passed on 0d3cf76627.
+ok   the coach is back as a normal bot (no new-screen flag)
+ok   no page errors
+Private move check passed on 0d3cf76627.
+Private check passed on 0d3cf76627; ship may proceed.
+Built /home/endlessblink/.cache/termfleet/releases/unify-0d3cf76627
+The release did not answer in a private smoke check; nothing was switched.
+
+STOPPED at "ship". Nothing after it ran.

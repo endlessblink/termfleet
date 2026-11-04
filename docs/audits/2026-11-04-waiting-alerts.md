@@ -57,6 +57,45 @@ Tests exercise resumed real work as well as the idle gate, without any live
 provider, browser, consent request or owner answer. Source diff check passes.
 Production installation and natural-sweep evidence remain separate gates.
 
+## Installed result and bounded continuation
+
+Source saved as0d3cf76627 on the isolated release branch and3075ac13 on canonical
+main. Required private check passed230/230 plus both copied-data move checks.
+The first private release smoke failed without retained child diagnostics;
+an isolated diagnostic start then returned HTTP200, and the next normal smoke
+passed. No claim is made about the exact transient cause. Initial promotion
+hit the sandbox read-only service drop-in; the authorized normal workflow with
+required filesystem access completed, without any alternate activation path.
+
+Installed immutable release unify-0d3cf76627: PID1043335, active23:57:34Z.
+Authenticated loopback API returned200; source/frozen bot-events SHA256 both
+9c495a6dd2ba5cc17cf0f626c17a7014d0d2b918c4c4410d2c398e8b95bd72bb.
+Read-back recorded this agent working/producing with pendingTools true, so it
+does not establish natural idle suppression. No browser was launched, and the
+public HTTPS link was not opened. Exact receipts are adjacent installed.json,
+ship.txt and promotion.txt files prefixed2026-11-04-waiting-alerts-.
+
+Equal one-minute real-use scorecards bracket23:57:34Z. They were extracted
+after installation, and are too short to establish the reported failure gone;
+passing tests and live HTTP are not owner-chat acceptance.
+
+State remains in_progress, TF-167 verifying and shared BUG-99 IN PROGRESS.
+A bounded read-only observer is running as exec session92083, using the saved
+idle-watch.mjs diagnostic. It waits at most15minutes for an actual idle/no-tool,
+all-waiting interval, observes3minutes, records only pane/request metadata and
+system alert IDs in idle.json, then sends this same terminal one coordination
+wake to review/save that result. It launches no browser/provider/consent and
+does not answer any request. If no qualifying interval exists it records that
+missing proof rather than success. This is executor continuation, not another
+owner question or consumption of the used consent allowance.
+
+All six original consent requests were read back as waiting. Their current
+per-item manual gates remain unchanged; actual native popup/owner click and any
+subsequent permitted read-only result remain unverified. The alert correction
+does not grant, retry, delete or complete those obligations. Registry reference
+termcontrol current snapshot c7ccf34a documents this scoped installation while
+retaining existing purpose, owner, channel, service, secret and access boundaries.
+
 ## Undo and boundaries
 
 Normal immutable ship workflow is required. Rollback uses

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-03T23:52:21.418Z",
+  "updatedAt": "2026-11-03T23:59:36.779Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18045,6 +18045,11 @@
           "kind": "focused-test",
           "at": "2026-11-03T23:52:21.418Z",
           "note": "8 exact-input candidate tests plus17 existing progress/bot-event cases pass. 2RED before fix; preserves active, unknown, pending-tool and mixed-work alerts."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-03T23:59:36.779Z",
+          "note": "3075ac13 guard implemented; 25 focused checks and 230 private checks pass, two copied-data move checks pass; immutable 0d3cf76627 installed PID1043335, matching frozen source digest and authenticated API200. Natural idle chat observation remains in progress. docs/audits/2026-11-04-waiting-alerts-installed.json"
         }
       ],
       "owner": "termfleet",
@@ -18095,6 +18100,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "8 exact-input candidate tests plus17 existing progress/bot-event cases pass. 2RED before fix; preserves active, unknown, pending-tool and mixed-work alerts."
+        },
+        {
+          "at": "2026-11-03T23:59:36.779Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "3075ac13 guard implemented; 25 focused checks and 230 private checks pass, two copied-data move checks pass; immutable 0d3cf76627 installed PID1043335, matching frozen source digest and authenticated API200. Natural idle chat observation remains in progress. docs/audits/2026-11-04-waiting-alerts-installed.json"
         }
       ]
     }

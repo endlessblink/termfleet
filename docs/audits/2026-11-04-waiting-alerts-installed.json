@@ -1,0 +1,17 @@
+{
+  "at": "2026-11-03T23:59:27.051Z",
+  "status": 200,
+  "method": "Authenticated loopback HTTP API only; no browser launched",
+  "pane": {
+    "id": "terminal-6d8834be-b76c-4785-a61f-aeaeb3b0b17a-26a43a9e-9d99-4dd1-93cc-3ae6c91f8af7",
+    "turn": "working",
+    "producing": true,
+    "live": "producing",
+    "alive": true,
+    "pendingTools": false,
+    "workingSince": 1793749702606,
+    "sessionAuthority": false
+  },
+  "sourceHash": "9c495a6dd2ba5cc17cf0f626c17a7014d0d2b918c4c4410d2c398e8b95bd72bb",
+  "frozenHash": "9c495a6dd2ba5cc17cf0f626c17a7014d0d2b918c4c4410d2c398e8b95bd72bb"
+}
