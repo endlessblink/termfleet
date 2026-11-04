@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T14:59:19.748Z",
+  "updatedAt": "2026-11-04T15:13:03.867Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18829,6 +18829,85 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Source and private synthetic checks pass; actual installed migration remains unverified."
+        }
+      ]
+    },
+    {
+      "id": "TF-176",
+      "title": "Default helper launch loses completion ownership identity",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A helper launched without a provider finishes but the parent records no completion after later follows",
+      "rootCause": "",
+      "guard": "Successful child receipt supplies the selected provider to durable original helper enrollment; ambiguous historical identity stays rejected",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T15:12:45.525Z",
+          "note": "Actual CLI registration through real bounded Codex lifecycle parser, repeated same-generation follows and restarted Bots produces one exact observed receipt without wake, dispatch, retirement or helper rewriting. 69 focused tests pass (ef0c788d591bba86); live result reporting remains unverified."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-04T15:13:03.426Z",
+          "note": "Team start reads the selected provider from the successful app child receipt, including no-provider defaults; missing/conflicting/failed identity fails confirmation and does not retry. The observer and its historical identity refusal tests are unchanged. S2-15 completion outcome must be reopened; S2-14, S2-24 and S2-25 already plan reliable updates."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Lock default launch through repeated follows and passive completion across restart before changing registration",
+      "history": [
+        {
+          "at": "2026-11-04T15:09:01.384Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T15:10:57.104Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "R-23667 live metadata: original creation provider null, four same-generation exact-session Codex follows, no completion enrollment or event. Team start ignores successful child receipt provider. Existing S2.14/S2.15/S2.24/S2.25 cover the user outcome."
+        },
+        {
+          "at": "2026-11-04T15:11:45.049Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "RED actual team-start CLI regression: default successful child receipt returned Codex, but original helper provider persisted null; 16 existing staging checks still passed (f0ddb371cad2be7e)."
+        },
+        {
+          "at": "2026-11-04T15:12:44.697Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "RED f0ddb371cad2be7e preserves null default provider before fix; new test runs actual team CLI and existing observer, retaining all duplicate/session/generation refusals."
+        },
+        {
+          "at": "2026-11-04T15:12:45.120Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Original helper provider now comes from successful child creation receipt; bot starts refuse missing, unsupported, conflicting, failed or uncertain receipt without retry or retrospective identity repair."
+        },
+        {
+          "at": "2026-11-04T15:12:45.525Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Actual CLI registration through real bounded Codex lifecycle parser, repeated same-generation follows and restarted Bots produces one exact observed receipt without wake, dispatch, retirement or helper rewriting. 69 focused tests pass (ef0c788d591bba86); live result reporting remains unverified."
+        },
+        {
+          "at": "2026-11-04T15:13:03.426Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Team start reads the selected provider from the successful app child receipt, including no-provider defaults; missing/conflicting/failed identity fails confirmation and does not retry. The observer and its historical identity refusal tests are unchanged. S2-15 completion outcome must be reopened; S2-14, S2-24 and S2-25 already plan reliable updates."
+        },
+        {
+          "at": "2026-11-04T15:13:03.867Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "69 focused tests and source/diff checks pass; clean admission, release activation and next real completion-to-user delivery remain pending. Historical missing identity is not invented or replayed."
         }
       ]
     }

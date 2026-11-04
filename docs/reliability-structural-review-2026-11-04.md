@@ -336,3 +336,45 @@ cancellations or skips (`b8d7c41f98c8c99e`). Collector/intake syntax and
 `git diff --check` pass. TF-168 and TF-172 remain verifying. Exact clean-source
 causal checks, canonical private admission, immutable dry shipment, approved
 activation and actual delivered proof remain pending at this checkpoint.
+
+## Missing terminal reports: R-23667 / TF-176
+
+This outcome is already planned in S2.14 (closing every handoff promise), S2.15
+(completion evidence and bot follow-up), S2.24 (separate durable state stores)
+and S2.25 (durable events and computed report obligations). S2.15 was checked
+done despite its own full-day proof caveat. It is reopened through plan-door;
+no new competing backlog or completion claim was created.
+
+Bounded metadata from the reported pc-helper case shows one original helper
+registered with a null provider, followed by four Codex follows for the same
+pane and session in the same parent generation. No helper lifecycle enrollment
+or completion event exists for that pane. The passive observer requires a
+consistent original identity when follow history is present and rejects this
+shape. Team start persisted the optional provider argument instead of the
+selected provider already returned by the app's successful creation receipt.
+This identifies a concrete enrollment failure, not evidence that every missing
+report has this cause. No private transcript bodies were emitted.
+
+The correction makes child creation the source of the original provider identity.
+Bot launches refuse incomplete, failed, unsupported or conflicting receipts
+without retrying the launch. The separate fixed-Codex scoped creation contract
+is retained. No observer assertion or historical identity check is relaxed; no
+old helper is rebound and no pending result is replayed.
+
+The actual CLI regression failed with `null !== 'codex'` before the fix while
+the existing 16 staging checks passed (`f0ddb371cad2be7e`). The expanded test
+runs registration into the real bounded lifecycle parser and durable observer,
+after repeated follows and a Bots restart. It records one exact completion on
+repeated observation, and checks zero wake, dispatch, follow retirement or helper
+history mutation. Five negative launch-receipt controls preserve uncertainty.
+All 69 focused staging/caller/observer/projection checks pass
+(`ef0c788d591bba86`), as do syntax, diff, issue and plan consistency checks.
+
+Separately, exact clean source `2f0b4eee397446dfd5e21bedf39fa0b821d8e5ab`
+passed both old-fail/new-pass causal checks, all 540 canonical private checks
+and both synthetic bot moves (`63856b9078011b1b`). That admission applies only
+to that source and does not admit the newer TF-176 correction. The live bridge
+still runs release `0d3cf76627`; no release was activated. Fresh pre-ship live
+scorecard (3 November 17:00 to 4 November 17:00 local) records four silent turns
+and twelve stuck results. Production reporting remains unproven and TF-176
+remains verifying pending fresh exact-source admission and authorized activation.

@@ -607,6 +607,13 @@ async function main(argv) {
     let made = {};
     try { made = JSON.parse(String(run.stdout || '').trim().split('\n').filter((l) => l.startsWith('{')).pop() || '{}'); } catch { made = {}; }
     if (made.childPaneId) {
+      // Child creation owns provider selection (including the default). Optional
+      // caller flags are not evidence of what actually launched. Scoped creation
+      // has its separate fixed-Codex native contract and never uses this receipt.
+      if (ownDir && !scoped && (run.status !== 0 || made.ok !== true
+        || !['codex', 'claude', 'opencode', 'shell'].includes(made.provider)
+        || flags.provider && made.provider !== flags.provider))
+        fail(`Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
       if (worktreeMeta?.worktree) {
         const { recordWorktreeOwner } = await import('./lib/branch-disposition.mjs');
         if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) fail(`Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
@@ -617,7 +624,7 @@ async function main(argv) {
           if (!profiles.get(made.childPaneId)?.name) profiles.save(made.childPaneId, { ...(profiles.get(made.childPaneId) || {}), name: startName });
         } catch { /* the card title still carries the name */ }
       }
-      const registered = recordHelper({ paneId: made.childPaneId, provider: flags.provider || null, task: String(flags.task || flags.title || '').slice(0, 300), cwd: flags.cwd || null,
+      const registered = recordHelper({ paneId: made.childPaneId, provider: scoped ? 'codex' : made.provider || null, task: String(flags.task || flags.title || '').slice(0, 300), cwd: flags.cwd || null,
         ...(worktreeMeta || {}),
         completionEnrollment: { kind: 'new-session', registeredAt: enrollmentStartedAt } });
       if (ownDir && !registered) fail(`Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
