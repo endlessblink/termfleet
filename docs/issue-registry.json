@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T19:27:15.909Z",
+  "updatedAt": "2026-11-04T19:35:29.465Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16101,12 +16101,12 @@
         },
         {
           "kind": "source",
-          "at": "2026-11-04T19:27:15.909Z",
-          "note": "Exact d5d0b7af source admitted, not installed. Causal installed222c RED/new GREEN ce9ea0c1c92ab524; canonical576/576 and both private moves83e6a01c671bd4c5; immutable dryship D97/D101 and confined startup smoke Wouldswitch c7c7bfe0ff033644. Review /tmp/tf-reviewed-d5d0b7af/RELEASE_REVIEW.md. Source-specific bridge restart authority pending under HANDOFF317-320. No old replay, hold clearing, Desk resume or keeper stop. Real checked findings, original missing report and natural completion remain unverified."
+          "at": "2026-11-04T19:35:29.465Z",
+          "note": "Owner button approved exactd5d0b7af. Installed19:32:50.848Z PID4148607, authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180 and served assets/original data match. Ship7d6c25b24501f089; actual installed read-only chat DOM1440/390 reload/reconnect passes283bef0e2b012c52 with saved records unchanged. Ten notices remain unique; three pending digests and terminal PIDs unchanged. Doctor passes. Equal118-second local scorecard windows cross one ongoing reply, so no causal improvement claimed. Original missing report, natural new completion and checked findings/full day remain open. Legacy global holds stay; approval consumed."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Admit exact d5d0b7af single typed completion reporting obligation against installed222c; require reviewed source-specific activation authority, then observe a new natural owned completion and checked findings. Legacy aggregate holds and retained deliveries remain untouched. Broader strict duplicate receipt and exact follow-retirement proof remain open.",
+      "nextAction": "Approved exact d5d0b7af installed and authenticated runtime/chat readback passed. Observe a new natural owned completion and checked findings, then a full real day; no causal improvement inferred from short windows crossing a reply. Original missing identity, broader strict duplicate receipt and exact follow-retirement proof remain open. Preserve legacy aggregate holds and retained deliveries; no replay or historical grants.",
       "history": [
         {
           "at": "2026-10-28T13:36:59.809Z",
@@ -16171,6 +16171,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Exact d5d0b7af source admitted, not installed. Causal installed222c RED/new GREEN ce9ea0c1c92ab524; canonical576/576 and both private moves83e6a01c671bd4c5; immutable dryship D97/D101 and confined startup smoke Wouldswitch c7c7bfe0ff033644. Review /tmp/tf-reviewed-d5d0b7af/RELEASE_REVIEW.md. Source-specific bridge restart authority pending under HANDOFF317-320. No old replay, hold clearing, Desk resume or keeper stop. Real checked findings, original missing report and natural completion remain unverified."
+        },
+        {
+          "at": "2026-11-04T19:35:29.465Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Owner button approved exactd5d0b7af. Installed19:32:50.848Z PID4148607, authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180 and served assets/original data match. Ship7d6c25b24501f089; actual installed read-only chat DOM1440/390 reload/reconnect passes283bef0e2b012c52 with saved records unchanged. Ten notices remain unique; three pending digests and terminal PIDs unchanged. Doctor passes. Equal118-second local scorecard windows cross one ongoing reply, so no causal improvement claimed. Original missing report, natural new completion and checked findings/full day remain open. Legacy global holds stay; approval consumed."
         }
       ]
     },

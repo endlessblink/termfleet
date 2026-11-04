@@ -662,6 +662,31 @@ checker passes, lifecycle remains unknown. Overall **in_progress — installed,
 full requested result-delivery behavior not yet proven**. Approval gate satisfied.
 # Prospective completion ownership correction
 
+Owner button approved this exact revision; installed d5d0b7af at19:32:50.848Z
+on4November (21:32:50 local), PID4148607. Durable release
+/home/endlessblink/.cache/termfleet/releases/unify-d5d0b7af8c, ship7d6c25b24501f089.
+Authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180,
+served assets and original data binding match. Three retained-operation digests
+remain unchanged; global legacy hold stays. Doctor passes. Desktop/keeper
+PIDs41622/41366 unchanged. Real installed localhost chat DOM1440/390 initial,
+reload and reconnect passed with writes blocked and records unchanged283bef0e2b012c52.
+Ten saved conservative notices remain unique; two fine-tuned notices now correctly
+show currentOwnerMatches:false after newer owner messages, so they are historical
+and cannot authorize new-owner work.
+
+Equal local-time scorecard windows21:30:52–21:32:50 and21:32:50–21:34:48:
+before1owner/1answer/1silent, after0owner/1answer/0silent. The answer crossing
+the boundary and lack of new post-ship requests prevent a causal improvement
+claim. Earlier calls using Z timestamps are not valid UTC windows: the existing
+scorecard parser replaces timezone with local. These explicit local windows
+supersede those exploratory ranges. No scorecard source change was made.
+No natural new helper completion, checked findings, original missing report,
+physical device or full real day has been proven. Approval consumed; no replay,
+Desk resume, keeper stop or GitHub push. Runtime registry reference termcontrol
+updated and path checker passes SHA1b58c54e6943e30298a80f9299209a8332ad9d8e100a1b4fed8cc86aaa54e74c.
+Current evidence files live under /tmp/tf-reviewed-d5d0b7af; prior UI proof bytes
+were restored exactly after the reused read-only runner wrote its historical path.
+
 Exact source d5d0b7af8c5c5a0fcead55e8ffabc690c74418c3 admitted, not installed:
 causal installed222c assertion-failure/new-pass proof ce9ea0c1c92ab524;
 canonical576/576 and both private moves83e6a01c671bd4c5; immutable dry ship,
