@@ -488,3 +488,25 @@ JSON string and explicitly checks child process error and signal first. No
 production or proof-reader rule changed, and all original assertions and
 deadlines remain. The three corrected smoke cases pass (`be24577dd397050c`).
 Fresh exact-revision proof remains required before the approved activation.
+
+## Clean source and existing runtime data are separate authorities
+
+Revision `493df7ab` passed 570 canonical checks, both private moves, five causal
+proofs and immutable dry startup. The approved durable install restarted only
+the bridge. Installed read-back then returned HTTP 503 for scoped action
+evidence: `termcontrol/data` pointed into the clean review checkout rather than
+the existing live data directory. The previous bridge was immediately restored
+with the normal rollback command. Authenticated in-memory metadata again matched
+the old release and PID. Pending-operation SHA-256 digests remained identical;
+the terminal keeper and dock app were untouched. This was not a successful ship.
+
+The builder now derives the mutable data binding from the existing configured
+live release, resolves its existing directory without creating or copying data,
+and refuses missing authority. Reusing a built artifact also requires the same
+live data binding. Source and dependency locations remain source-owned.
+An actual clean fixture repository exercises the real build command with a
+separate live store: both retained-directory identity and retained bytes must
+match, while a missing directory must refuse. Both completed assertions fail on
+the prior builder (`11f8c5c6da3293e4`) and pass on the correction
+(`e9b301e15b116fbd`). This guard is part of the canonical release-boundary recipe.
+Fresh admission and installed authenticated read-back are still required.

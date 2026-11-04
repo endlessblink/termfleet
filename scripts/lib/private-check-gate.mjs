@@ -79,9 +79,9 @@ export const RELEASE_SAFETY_ROWS = [
     fault:'Any missing row or failed check blocks shipment and preserves diagnostics; no success receipt is written.',
     authority:'Only the chat bridge release changes; PTY keeper replacement remains separately authorized.',
     rollback:'node scripts/tf-release.mjs rollback --yes',
-    detector:'An actual private rollback command restores both configured release and CLI links with a trapped service manager.',
+    detector:'A clean source build preserves the existing live data directory and refuses missing data authority; a private rollback restores configured release and CLI links with a trapped service manager.',
     sunset:'Extends the existing private-check receipt and recipe; replaces the old recipe without safety admission, adds no parallel proof store.',
-    tests:['tests/release-safety.test.mjs','tests/private-release-rollback.test.mjs','tests/private-release-smoke.test.mjs','tests/private-check-output.test.mjs','tests/private-move-fixture.test.mjs','tests/private-scenario-isolation.test.mjs','tests/private-caller-isolation.test.mjs','tests/private-main-caller-isolation.test.mjs','tests/private-process-boundary.test.mjs','termcontrol/test/automation-drain.test.mjs','termcontrol/test/automation-drain-server.test.mjs','termcontrol/test/server-shutdown-admission.test.mjs','termcontrol/test/restart-safe-replies.test.mjs','termcontrol/test/ship-safe.test.mjs']},
+    tests:['tests/release-safety.test.mjs','tests/private-release-data.test.mjs','tests/private-release-rollback.test.mjs','tests/private-release-smoke.test.mjs','tests/private-check-output.test.mjs','tests/private-move-fixture.test.mjs','tests/private-scenario-isolation.test.mjs','tests/private-caller-isolation.test.mjs','tests/private-main-caller-isolation.test.mjs','tests/private-process-boundary.test.mjs','termcontrol/test/automation-drain.test.mjs','termcontrol/test/automation-drain-server.test.mjs','termcontrol/test/server-shutdown-admission.test.mjs','termcontrol/test/restart-safe-replies.test.mjs','termcontrol/test/ship-safe.test.mjs']},
 ];
 export function releaseSafetyRecipe(rows = RELEASE_SAFETY_ROWS, tests = PRIVATE_CHECK_TESTS) {
   const fields=['id','step','scope','fault','authority','rollback','detector','sunset'];

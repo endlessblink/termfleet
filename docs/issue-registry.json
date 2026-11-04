@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T16:06:01.173Z",
+  "updatedAt": "2026-11-04T16:16:59.342Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18521,9 +18521,14 @@
       "guard": "Existing exact-revision private check validates complete scoped safety rows and executes their failure and rollback regressions before any ship.",
       "evidence": [
         {
+          "kind": "installed-release",
+          "at": "2026-11-04T16:16:02.013Z",
+          "note": "Approved bridge install of 493df7ab passed confined startup but authenticated action-evidence returned HTTP 503. New artifact termcontrol/data pointed to review worktree; old artifact retains existing data at waiting-work-alerts. Bridge-only rollback restored 0d3cf76627; authenticated metadata PID/source matches. Pending operation digests unchanged; keeper untouched. Release remains unproven; no request resolved."
+        },
+        {
           "kind": "source",
-          "at": "2026-11-04T16:06:01.173Z",
-          "note": "22d614e7 passed 570 canonical checks and both private transfer scenarios (149cd12b37f1d667). Smoke causal proof refused nested TAP diagnostics, no activation. Child diagnostics now JSON encoded with explicit error/signal assertions; proof reader unchanged. Corrected smoke green 3/3 be24577dd397050c; old bbdbb579 completed 1 pass/2 assertion failures, unchanged reader accepts red ad9079f6ffb958be. Fresh exact-source admission required."
+          "at": "2026-11-04T16:16:59.342Z",
+          "note": "Release data authority regression: clean fixture source builds with a separate existing live data directory. Old builder fails both completed assertions (11f8c5c6da3293e4); correction passes both (e9b301e15b116fbd). Builder resolves existing configured live data, refuses missing directory and mismatched reusable artifact; creates/copies no store. Guard added to canonical release-boundary row. Fresh exact-source checks and installed read-back still required."
         }
       ],
       "owner": "termfleet",
@@ -18640,6 +18645,18 @@
           "type": "evidence",
           "kind": "source",
           "note": "22d614e7 passed 570 canonical checks and both private transfer scenarios (149cd12b37f1d667). Smoke causal proof refused nested TAP diagnostics, no activation. Child diagnostics now JSON encoded with explicit error/signal assertions; proof reader unchanged. Corrected smoke green 3/3 be24577dd397050c; old bbdbb579 completed 1 pass/2 assertion failures, unchanged reader accepts red ad9079f6ffb958be. Fresh exact-source admission required."
+        },
+        {
+          "at": "2026-11-04T16:16:02.013Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Approved bridge install of 493df7ab passed confined startup but authenticated action-evidence returned HTTP 503. New artifact termcontrol/data pointed to review worktree; old artifact retains existing data at waiting-work-alerts. Bridge-only rollback restored 0d3cf76627; authenticated metadata PID/source matches. Pending operation digests unchanged; keeper untouched. Release remains unproven; no request resolved."
+        },
+        {
+          "at": "2026-11-04T16:16:59.342Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Release data authority regression: clean fixture source builds with a separate existing live data directory. Old builder fails both completed assertions (11f8c5c6da3293e4); correction passes both (e9b301e15b116fbd). Builder resolves existing configured live data, refuses missing directory and mismatched reusable artifact; creates/copies no store. Guard added to canonical release-boundary row. Fresh exact-source checks and installed read-back still required."
         }
       ]
     },

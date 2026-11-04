@@ -30,7 +30,15 @@ const dropIn = process.env.TF_DROPIN || path.join(home, '.config/systemd/user/te
 const binDir = process.env.TF_BIN_DIR || path.join(home, '.local/bin');
 const unit = 'termcontrol.service';
 const livePort = Number(process.env.TF_LIVE_PORT || 7810);
-const sharedLinks = { node_modules: path.join(repo, 'node_modules'), 'termcontrol/data': path.join(repo, 'termcontrol/data') };
+function sharedLinks() {
+  // Source location is not mutable runtime authority. Keep the existing store
+  // when an exact source revision is built from another clean checkout.
+  const live = currentRelease();
+  if (!live) throw Error('Existing live release data authority is unavailable; nothing was built.');
+  const data = fs.realpathSync(path.join(live, 'termcontrol/data'));
+  if (!fs.statSync(data).isDirectory()) throw Error('Existing live release data is not a directory; nothing was built.');
+  return { node_modules: path.join(repo, 'node_modules'), 'termcontrol/data': data };
+}
 const parts = ['scripts', 'shared', 'termcontrol', 'package.json', 'package-lock.json'];
 
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
@@ -57,15 +65,19 @@ function releaseLinks() {
 
 function build() {
   if (git('status', '--porcelain', '--untracked-files=no', '--', ...parts)) throw new Error('Uncommitted changes in shipped folders; commit first so the release equals a commit.');
+  const links = sharedLinks();
   const sha = git('rev-parse', '--short=10', 'HEAD');
   const dest = path.join(releases, `unify-${sha}`);
-  if (fs.existsSync(dest)) { say(`Release already built: ${dest}`); return dest; }
+  if (fs.existsSync(dest)) {
+    if (fs.realpathSync(path.join(dest, 'termcontrol/data')) !== links['termcontrol/data']) throw Error('Built release data differs from the existing live store; nothing was switched.');
+    say(`Release already built: ${dest}`); return dest;
+  }
   const tmp = `${dest}.partial-${process.pid}`;
   fs.mkdirSync(tmp, { recursive: true });
   try {
   const tar = execFileSync('git', ['-C', repo, 'archive', '--format=tar', 'HEAD', ...parts], { maxBuffer: 1024 * 1024 * 1024 });
   execFileSync('tar', ['-x', '-C', tmp], { input: tar });
-  for (const [link, target] of Object.entries(sharedLinks)) {
+  for (const [link, target] of Object.entries(links)) {
     const p = path.join(tmp, link);
     fs.rmSync(p, { recursive: true, force: true });
     fs.symlinkSync(target, p);
