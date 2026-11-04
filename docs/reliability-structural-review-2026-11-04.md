@@ -660,3 +660,28 @@ own observation boundary to21:05:27 local. Existing S2.15/S2.35 stay open; regis
 reference/surface evidence updated with loaded222c and consent requirements intact;
 checker passes, lifecycle remains unknown. Overall **in_progress — installed,
 full requested result-delivery behavior not yet proven**. Approval gate satisfied.
+# Prospective completion ownership correction
+
+Implemented source candidate: six new regression cases; completion suite36/36.
+Four original cases failed before the source change (ordinary wake count,
+unadmitted RAM work, false receipt acknowledgement, false queue persistence).
+Adjacent completion/continuation/manual and owner return/publication suite147/147
+passed before the last two focused cases were added. Syntax, diff check and doctor
+pass. Independent read-only review found no actionable defect. The existing
+post-rename fault wrapper now returns the underlying successful writer result;
+its injected failure and all original recovery assertions remain unchanged.
+No installed behavior changed; exact release admission remains pending.
+
+Candidate: retain one typed completion obligation, carrying the request to check
+the exact result and report findings, instead of also launching an ordinary wake.
+The ordinary wake is memory-only and does not pass completionEventPermitted.
+Require successful durable helper-state writes before acceptance or RAM queue
+insertion. Reuse existing event identity, admission and interrupted-turn recovery;
+add no queue, provider permission, replay or dependency.
+
+Regression plan: automaticOpen with refused fresh admission must save one observed
+event and launch no ordinary wake; admitted completion must have one durable queue
+entry containing the reporting request; explicit false persistence must return no
+acceptance and schedule nothing. Existing restart/uncertainty tests remain intact.
+This is source work only. Both legacy aggregate holds remain untouched, and the
+original missing report and real checked-result delivery remain unproven.

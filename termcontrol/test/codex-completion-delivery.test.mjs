@@ -36,6 +36,83 @@ function fakeBrain(f, run = async () => ({ text: 'I have read the result.' })) {
   f.bots.turn = run;
 }
 
+test('completion has one typed reporting obligation and no ordinary wake', (t) => {
+  const f = fixture(t);
+  f.bots.automaticOpen = () => true;
+  let wakes = 0;
+  const wake = f.bots.wake.bind(f.bots);
+  f.bots.wake = (...args) => { wakes++; return wake(...args); };
+  const accepted = admit(f);
+  const state = f.bots.read(f.bot.id), saved = state.helperEvents[accepted.eventId];
+  assert.equal(wakes, 0, 'completion must use its durable typed obligation exclusively');
+  assert.deepEqual(f.bots.queues.get(f.bot.id), [saved.queueText]);
+  assert.deepEqual(state.queued, [saved.queueText]);
+  assert.match(saved.queueText, /Check what it really did against Noam's own words/);
+  assert.match(saved.queueText, /findings themselves/);
+  assert.equal(admit(f).eventId, accepted.eventId);
+  assert.deepEqual(f.bots.queues.get(f.bot.id), [saved.queueText]);
+  const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
+  restored.drain = () => {};
+  restored.resumeInterrupted();
+  assert.deepEqual(restored.queues.get(f.bot.id), [saved.queueText], 'restart preserves the same reporting obligation once');
+});
+
+test('open automation cannot bypass refused completion admission through an ordinary wake', (t) => {
+  const f = fixture(t);
+  f.bots.automaticOpen = () => true;
+  f.bots.completionObservation = () => null;
+  let launches = 0;
+  f.bots.drain = () => { launches++; };
+  const accepted = admit(f);
+  assert.equal(f.bots.read(f.bot.id).helperEvents[accepted.eventId].state, 'observed');
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+  assert.equal(launches, 0, 'unknown completion authority must not launch provider work');
+});
+
+test('refused durable acceptance cannot acknowledge or enqueue a completion', (t) => {
+  const f = fixture(t);
+  f.bots.write = () => false;
+  assert.throws(() => admit(f), /persist|durab/i);
+  assert.equal(f.bots.read(f.bot.id).helperEvents, undefined);
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
+test('refused durable queue transition leaves observed completion unscheduled', (t) => {
+  const f = fixture(t);
+  const accepted = f.bots.acceptHelperEvent(f.bot.id, {
+    identity: identityFor(f.bot), text: 'exact result', enrollmentKey: 'helper', enrollment: { cursor: 2 },
+  }, { observationOnly: true });
+  f.bots.write = () => false;
+  assert.equal(f.bots.reconcileHelperEvents(f.bot.id), false, 'queue persistence refusal must be explicit');
+  assert.equal(f.bots.read(f.bot.id).helperEvents[accepted.eventId].state, 'observed');
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
+test('refused duplicate receipt persistence cannot acknowledge the source', (t) => {
+  const f = fixture(t);
+  const accepted = admit(f);
+  const before = fs.readFileSync(path.join(f.bots.folder(f.bot.id), 'bot.json'));
+  f.bots.write = () => false;
+  assert.throws(() => admit(f), /persist|durab/i);
+  assert.deepEqual(fs.readFileSync(path.join(f.bots.folder(f.bot.id), 'bot.json')), before);
+  assert.deepEqual(f.bots.queues.get(f.bot.id), [f.bots.read(f.bot.id).helperEvents[accepted.eventId].queueText]);
+});
+
+test('refused completion save retains the source cursor and exact follow for retry', async (t) => {
+  const f = fixture(t);
+  const helpers = path.join(f.bots.folder(f.bot.id), 'helpers.json');
+  fs.writeFileSync(helpers, JSON.stringify([{ paneId: 'helper', at: 1, task: 'fixture work', followed: true }]));
+  await f.tick();
+  const before = fs.readFileSync(path.join(f.bots.folder(f.bot.id), 'bot.json'));
+  const followed = fs.readFileSync(helpers);
+  Object.assign(f.lifecycle, { cursor: 2, completions: [{ turnId: 'turn-1', cursor: 2, result: 'result', source: 'fixture:2' }] });
+  f.bots.write = () => false;
+  await assert.rejects(f.tick(), /persist|durab/i);
+  assert.deepEqual(fs.readFileSync(path.join(f.bots.folder(f.bot.id), 'bot.json')), before);
+  assert.deepEqual(fs.readFileSync(helpers), followed);
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
 test('actual lifecycle parser enrolls at a byte cursor and preserves exact completed result', (t) => {
   const f = fixture(t), file = path.join(f.dir, 'lifecycle.jsonl');
   fs.writeFileSync(file, event('task_started', 'old') + event('task_complete', 'old', 'prior result') + event('task_started', 'current'));
@@ -235,8 +312,9 @@ test('post-rename acceptance fault is reconciled on the next poll without restar
   const write = f.bots.writeHelperState.bind(f.bots);
   let fail = true;
   f.bots.writeHelperState = (bot) => {
-    write(bot);
+    const saved = write(bot);
     if (fail && Object.keys(bot.helperEvents || {}).length) { fail = false; throw new Error('fsync outcome fault after rename'); }
+    return saved;
   };
   await assert.rejects(f.tick(), /fsync outcome fault/);
   assert.equal(f.bots.queues.get(f.bot.id), undefined);

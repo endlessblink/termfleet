@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T19:08:13.231Z",
+  "updatedAt": "2026-11-04T19:24:03.166Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16101,8 +16101,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-28T13:38:38.002Z",
-          "note": "/tmp/termfleet-codex-integration-focused.tap35/35; broader85/87 and event17/19 match documented baseline failures. No live token savings proof."
+          "at": "2026-11-04T19:24:03.166Z",
+          "note": "Prospective single typed completion obligation: six new regressions cover ordinary-wake bypass, one reporting queue across restart, refused first/duplicate persistence, refused durable queue transition, and source cursor/follow retention. Original four cases causally failed before correction. Focused completion suite36/36; adjacent suites147/147 before final two added cases. Existing fsync fault fixture now returns the real writer result; all original assertions unchanged. Read-only independent review found no actionable issue. Source only; installed222c unchanged and legacy global holds remain. Exact clean admission and live checked findings still owed."
         }
       ],
       "owner": "termfleet",
@@ -16159,6 +16159,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "/tmp/termfleet-codex-integration-focused.tap35/35; broader85/87 and event17/19 match documented baseline failures. No live token savings proof."
+        },
+        {
+          "at": "2026-11-04T19:24:03.166Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Prospective single typed completion obligation: six new regressions cover ordinary-wake bypass, one reporting queue across restart, refused first/duplicate persistence, refused durable queue transition, and source cursor/follow retention. Original four cases causally failed before correction. Focused completion suite36/36; adjacent suites147/147 before final two added cases. Existing fsync fault fixture now returns the real writer result; all original assertions unchanged. Read-only independent review found no actionable issue. Source only; installed222c unchanged and legacy global holds remain. Exact clean admission and live checked findings still owed."
         }
       ]
     },
