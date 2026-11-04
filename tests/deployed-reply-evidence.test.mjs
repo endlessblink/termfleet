@@ -52,7 +52,7 @@ test('a timed-out fresh verifier refuses before the provider hook deadline', () 
 });
 
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-function fixture(t) {
+function fixture(t, { actualApp = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deployed-reply-'));
   const repo = path.join(root, 'repo'), release = path.join(root, 'release');
   fs.mkdirSync(repo); fs.mkdirSync(release);
@@ -71,6 +71,11 @@ function fixture(t) {
     </script>`;
   const sources = { 'termcontrol/bridge/server.mjs': serverSource, 'termcontrol/app/index.html': page,
     'termcontrol/app/reply-content.mjs': fs.readFileSync(new URL('../termcontrol/app/reply-content.mjs', import.meta.url)) };
+  if (actualApp) {
+    sources['termcontrol/app/index.html']=fs.readFileSync(new URL('../termcontrol/app/index.html',import.meta.url));
+    for(const file of fs.readdirSync(new URL('../termcontrol/app/',import.meta.url)).filter(name=>name.endsWith('.mjs')))
+      sources['termcontrol/app/'+file]=fs.readFileSync(new URL('../termcontrol/app/'+file,import.meta.url));
+  }
   for (const [name, text] of Object.entries(sources)) { fs.mkdirSync(path.dirname(path.join(repo, name)), { recursive: true }); fs.writeFileSync(path.join(repo, name), text); }
   git(['add', '.']); git(['commit', '-qm', 'fixture']); const revision = git(['rev-parse', 'HEAD']);
   for (const [name, text] of Object.entries(sources)) { const file = path.join(release, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, { mode: 0o444 }); }
@@ -86,9 +91,10 @@ test('the artifact checker compares all committed source bytes and refuses chang
   assert.throws(() => inspectDeployedRelease({ repo: f.repo, revision: f.revision, releaseDir: f.release }), /differs/);
 });
 
-test('actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
-  const f = fixture(t), text = 'Original prompt\r\n~~~~text\r\n<pasted_content>literal</pasted_content>\r\n```\r\n~~~~\r\n';
-  const view = { bot: { id: 'abc123', generationId: 'generation-1' }, messages: [{ id: 'owner-1', role: 'operator', text: 'Please preserve the complete prompt.' }, { id: 'reply-1', role: 'bot', text }] };
+for(const actualApp of [false,'LF','CRLF'])test(actualApp ? `actual app ${actualApp} telemetry stays local while the private collector verifies copy and full literals in six views` : 'actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
+  const f = fixture(t,{actualApp}), original = 'Original prompt\r\n~~~~text\r\n<pasted_content>literal</pasted_content>\r\n```\r\n~~~~\r\n';
+  const text=actualApp==='LF'?original.replace(/\r\n/g,'\n'):original;
+  const view = { bot: { id: 'abc123', generationId: 'generation-1',name:'Delivered fixture',provider:'codex',active:'codex',state:'idle',helpers:[] }, messages: [{ id: 'owner-1', role: 'operator', text: 'Please preserve the complete prompt.' }, { id: 'reply-1', role: 'bot', text }],requirements:[],asks:[],details:{},tryNow:[] };
   const items = [{ id: 'R-1', source: 'bot:abc123', msgId: 'owner-1', words: view.messages[0].text }];
   const requests = [], runtime = { pid: 123, loaded_at: 'fixture-start', source_sha256: f.artifact.runtimeSourceSha256 };
   let serveWrongAsset = false;
@@ -97,7 +103,9 @@ test('actual private headless browser exercises authenticated existing reply cop
     if (req.headers.cookie !== 'private-fixture=authorized') { res.writeHead(401); return res.end('Sign in'); }
     const url = new URL(req.url, 'http://localhost');
     const bodies = { '/api/action-evidence': JSON.stringify({ runtime }), '/api/bot': JSON.stringify(view), '/api/requirements': JSON.stringify({ items }),
-      '/': f.sources['termcontrol/app/index.html'], '/app/reply-content.mjs': f.sources['termcontrol/app/reply-content.mjs'] };
+      '/': f.sources['termcontrol/app/index.html'], '/api/bots':JSON.stringify({bots:[view.bot],groups:[]}) };
+    for(const [name,source] of Object.entries(f.sources))if(name.startsWith('termcontrol/app/')&&name.endsWith('.mjs'))bodies[name.slice('termcontrol'.length)]=source;
+    if(url.pathname.startsWith('/api/')&&!bodies[url.pathname])bodies[url.pathname]=JSON.stringify({ok:true,bots:[],groups:[],panes:[],rooms:[],agents:[],folders:[],skills:[],items:[],routines:[],asks:[]});
     if (!bodies[url.pathname]) { res.writeHead(404); return res.end(); }
     res.setHeader('content-type', url.pathname.endsWith('.mjs') ? 'text/javascript' : url.pathname === '/' ? 'text/html' : 'application/json'); res.end(serveWrongAsset && url.pathname === '/' ? '<html>Old release</html>' : bodies[url.pathname]);
   });
@@ -121,6 +129,10 @@ test('actual private headless browser exercises authenticated existing reply cop
   assert.equal(receipt.observations.length, 6);
   assert.deepEqual(receipt.observations.map(row => [row.width, row.connection]), [1440,390].flatMap(width => ['initial','reload','reconnect'].map(connection => [width, connection])));
   assert.ok(receipt.observations.every(row => row.copySha256 === digest(text)));
+  const presenceRequests=receipt.observationTelemetry.routes.find(row=>row.path==='/api/presence').requests;
+  assert.ok(actualApp?presenceRequests>0:presenceRequests===0,'real visible-page presence is observed and suppressed');
+  assert.deepEqual(receipt.observationTelemetry,{disposition:'suppressed-locally',delivered:false,provesPresenceOrNotificationBehavior:false,
+    routes:[{method:'POST',path:'/api/usage',requests:actualApp?12:0},{method:'POST',path:'/api/presence',requests:presenceRequests}]});
   assert.ok(requests.every(request => request.startsWith('GET ')), 'no provider calls or writes');
   assert.ok(requests.every(request => !request.includes('read=1')), 'unread state preserved');
   const pagesBefore = context.pages().length;
@@ -132,6 +144,15 @@ test('actual private headless browser exercises authenticated existing reply cop
   assert.equal(attached.observations.length, 6, 'CDP preserves the exact authenticated private context');
   assert.equal(await initial.evaluate(() => 1), 1, 'disconnect leaves the broker and its original pages alive');
   assert.equal(context.pages().length, pagesBefore, 'only the observation target is removed');
+  if(actualApp)for(const [method,target] of [['POST',origin+'/api/bot/send'],['PUT',origin+'/api/usage'],['POST',origin+'/api/usage?other=write'],['POST',origin+'/api/usage/'],['POST','http://127.0.0.1:1/api/usage'],['PUT',origin+'/api/presence'],['POST',origin+'/api/presence?other=write'],['POST',origin+'/api/presence/'],['POST','http://127.0.0.1:1/api/presence']]){
+    const deniedContext=await browser.newContext({serviceWorkers:'block'});
+    await deniedContext.addCookies([{name:'private-fixture',value:'authorized',url:origin}]);
+    await deniedContext.addInitScript(({method,target})=>document.addEventListener('click',()=>fetch(target,{method,body:'synthetic mutation attempt'}).catch(()=>{}),{capture:true,once:true}),{method,target});
+    try{await assert.rejects(collectDeployedReply({context:deniedContext,repair,identity,readServicePid:()=>123}),/non-read-only or cross-origin/,'only exact same-origin observation POSTs may be suppressed: '+method+' '+target);}
+    finally{await deniedContext.close();}
+  }
+  assert.ok(requests.every(request=>request.startsWith('GET ')),'real clicks, usage telemetry and forbidden controls never send writes to the service');
+  assert.ok(requests.every(request=>!request.includes('read=1')),'negative controls also preserve unread state');
   serveWrongAsset = true;
   await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /browser assets/);
   serveWrongAsset = false;

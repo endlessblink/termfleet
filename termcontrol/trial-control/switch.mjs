@@ -87,7 +87,9 @@ export class TrialSwitch {
   }
 
   async check(name, ...args) {
-    if ((await this.adapter[name](...args))?.ok !== true) throw Error(`Trial ${name} verification refused`);
+    const result = await this.adapter[name](...args);
+    if (result?.ok !== true) throw Error(`Trial ${name} verification refused`);
+    return result;
   }
 
   async command(action) {
@@ -151,7 +153,13 @@ export class TrialSwitch {
         const old = await this.adapter.inspectOld();
         if (old.verified !== true || (old.active && old.archived)) throw Error('Old ownership cannot be verified for restore');
         if (!old.active) await this.check('restoreOld');
-        await this.check('restoreSettings', structuredClone(state.settings));
+        const receipt = await this.check('restoreSettings', structuredClone(state.settings));
+        // The trusted adapter may change only the restored incarnation identity.
+        // Every other saved setting is still compared exactly below.
+        if (state.settings.bot) {
+          if (typeof receipt.restoredGeneration !== 'string' || !receipt.restoredGeneration) throw Error('Restored incarnation receipt missing');
+          state = { ...state, settings: { ...state.settings, bot: { ...state.settings.bot, generationId: receipt.restoredGeneration } } };
+        }
         const restored = await this.adapter.inspectOld({ allowObserved: !!this.adapter.prepareTransfer });
         if (!idle(restored) || !isDeepStrictEqual(restored.settings, state.settings)) throw Error('Exact old ownership/settings restoration not verified');
         state = this.save(state, 'off');

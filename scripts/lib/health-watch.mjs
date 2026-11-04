@@ -1,7 +1,11 @@
 const M = 60_000;
 /** Pure: what is wrong right now? Facts in, a list of {key,title,body} out. The caller notifies once per key and resets when the key clears. */
-export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [], browserUnits = 0, browserProcs = 0, planDrift = null, ledgerShadow = null }) {
+export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [], browserUnits = 0, browserProcs = 0, planDrift = null, ledgerShadow = null, helperLinks = null }) {
   const problems = [];
+  for (const bot of helperLinks?.bots || []) for (const eventId of bot.lost || []) {
+    problems.push({ key: `helper-result:${JSON.stringify([bot.id, eventId])}`, title: 'TermControl: a helper result has not reached its bot',
+      body: `A recorded pending result for ${bot.bot} remains undelivered while its current dispatch is eligible.` });
+  }
   if (!bridgeActive) problems.push({ key: 'bridge-down', title: 'TermControl: the chat bridge is down', body: 'Your bots cannot answer and nothing updates you.' });
   else if (!Number.isFinite(bridgeHeartbeatAt) || now - bridgeHeartbeatAt > 3 * M) problems.push({ key: 'bridge-silent', title: 'TermControl: the bridge is running but its self-check went silent', body: 'Its health check has not reported for over 3 minutes.' });
   // S2.35: an unsettled DELIVERY pauses only itself; only other unsettled operations still hold everything.

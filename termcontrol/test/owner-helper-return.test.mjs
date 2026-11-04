@@ -57,7 +57,15 @@ for(const mode of ['not-authenticated','stop','new-owner','pending-question','he
  if(mode==='pending-question')f.bots.append(f.id,{role:'bot',text:'',question:{text:'Approval?',options:['Yes','No']}});
  if(mode==='helper-question')f.state.question={text:'Approval required'};
  if(mode==='queue'){const b=f.bots.read(f.id);b.queued=['unrelated'];f.bots.writeHelperState(b);}
- if(['generation','provider','expired','per-bot-pause'].includes(mode)){const b=f.bots.read(f.id);if(mode==='generation')b.generationId='different-generation';if(mode==='provider')b.active='claude';if(mode==='expired')b.ownerTaskReturn.helperReturn.expiresAt=Date.now()-1;if(mode==='per-bot-pause')b.paused=true;f.bots.writeHelperState(b);}
+  if(mode==='generation'){
+   const b=f.bots.read(f.id),previousGeneration=b.generationId;
+   b.generationId='different-generation';
+   assert.equal(f.bots.write(b),false,'unbound generation replacement is refused');
+   assert.equal(f.bots.read(f.id).generationId,previousGeneration);
+   assert.equal(f.bots.write(b,{previousGeneration}),true,'the fixture must actually replace the current incarnation');
+   assert.equal(f.bots.read(f.id).generationId,'different-generation');
+  }
+  if(['provider','expired','per-bot-pause'].includes(mode)){const b=f.bots.read(f.id);if(mode==='provider')b.active='claude';if(mode==='expired')b.ownerTaskReturn.helperReturn.expiresAt=Date.now()-1;if(mode==='per-bot-pause')b.paused=true;f.bots.writeHelperState(b);}
  if(mode==='signed-owner-mismatch'){const file=path.join(f.bots.folder(f.id),'chat.jsonl');const rows=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);rows.find(row=>row.role==='operator').text='Tampered owner words';fs.writeFileSync(file,rows.map(JSON.stringify).join('\n')+'\n');}
  if(mode==='scope-mismatch'){const b=f.bots.read(f.id);if(b.ownerTaskReturn){b.ownerTaskReturn.requestIds=['R-999'];f.bots.writeHelperState(b);}}
  if(mode==='restart-claimed'){const b=f.bots.read(f.id);if(b.ownerTaskReturn){b.ownerTaskReturn.helperReturn.state='claimed';b.inflight={agentTask:true,ownerWorkflow:true,returnEventId:f.event.eventId};f.bots.writeHelperState(b);f.open().resumeInterrupted();}}

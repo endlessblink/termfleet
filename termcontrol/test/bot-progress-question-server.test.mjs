@@ -13,12 +13,11 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 test('isolated authenticated bridge registers progress-only question, renders options, and settles answer across reload', { timeout: 45000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-progress-server-'));
-  const config = path.join(dir, 'config'), id = '111111111111';
-  const folder = path.join(config, 'bots', id), home = path.join(dir, 'home');
-  fs.mkdirSync(folder, { recursive: true });
+  const config = path.join(dir, 'config'), home = path.join(dir, 'home');
+  let id, folder;
+  fs.mkdirSync(config, { recursive: true });
   fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
   fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
-  fs.writeFileSync(path.join(folder, 'bot.json'), JSON.stringify({ id, name: 'Synthetic progress', provider: 'codex', active: 'codex', cwd: dir, createdAt: 1, sessions: { codex: null }, queued: [] }));
   const release = path.join(dir, 'release'), bin = path.join(dir, 'fake-codex.mjs');
   const sideWaiting = path.join(dir, 'side-waiting'), sideRelease = path.join(dir, 'side-release');
   fs.writeFileSync(bin, `#!/usr/bin/env node
@@ -30,7 +29,7 @@ if (process.cwd().endsWith('/side')) {
     out({type:'item.completed',item:{type:'agent_message',text:'REPLY: You meant finecut.\\nPASS_ON: no'}});
     out({type:'turn.completed'});},10);
 } else {
-out({type:'thread.started',thread_id:'synthetic-progress-server'});
+out({type:'thread.started',thread_id:'11111111-1111-4111-8111-111111111111'});
 out({type:'item.completed',item:{id:'progress',type:'agent_message',text:'Question 1: When you say add this today without giving a time, what should Desk do? - Save it under today without a time, then confirm the save (recommended) - Ask me for a time before saving - Keep it as a proposal until I approve the whole day’s plan'}});
 out({type:'item.started',item:{id:'work',type:'command_execution',command:'synthetic delayed check'}});
 const timer=setInterval(()=>{if(!fs.existsSync(${JSON.stringify(release)}))return;clearInterval(timer);
@@ -54,7 +53,7 @@ out({type:'turn.completed'});},10);
   await new Promise(resolve => reservation.close(resolve));
   const child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], {
     cwd: new URL('../..', import.meta.url), stdio: ['ignore', 'ignore', 'ignore'],
-    env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: config,
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME:path.join(dir,'xdg-config'),XDG_CACHE_HOME:path.join(dir,'cache'),TC_BOTS_HOME:home, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: config,
       TC_BOT_CHECK_HOME: home, TC_CODEX_HOME: home, TC_CODEX_BIN: bin,
       XDG_DATA_HOME: path.join(dir, 'data'), TERMFLEET_DAEMON_SOCKET: socket,
       TERMFLEET_GENTLE_BRAINS: '0', TC_PAUSE_AUTOMATIC_ACTIONS: '1', TC_NO_AGENT_HEALTH: '1',
@@ -85,13 +84,17 @@ out({type:'turn.completed'});},10);
     body: new URLSearchParams({ email: 'fixture@example.test', password: secret, confirm: secret }) });
   assert.equal(auth.status, 302);
   const cookie = auth.headers.get('set-cookie')?.split(';')[0]; assert.ok(cookie);
+  const creation=await fetch(origin+'/api/bots',{method:'POST',headers:{cookie,origin,'content-type':'application/json'},body:JSON.stringify({name:'Synthetic progress',provider:'codex',cwd:dir})});
+  assert.equal(creation.status,200);const created=await creation.json();
+  assert.match(created.bot.generationId,/^[0-9a-f-]{36}$/,'authenticated creation must establish a fresh canonical generation');
+  id=created.bot.id;folder=path.join(config,'bots',id);
   const get = async () => (await fetch(origin + '/api/bot?id=' + id, { headers: { cookie } })).json();
   const sent = await fetch(origin + '/api/bot/send', { method: 'POST', headers: { cookie, origin, 'content-type': 'application/json' }, body: JSON.stringify({ id, text: 'Inspect the delayed fixture.' }) });
   assert.equal(sent.status, 200, JSON.stringify(await sent.json()));
   let during;
   for (let n = 0; n < 100; n++) { during = await get(); if (during.messages.some(row => row.progress)) break; await delay(30); }
   assert.ok(during.messages.some(row=>row.progress), JSON.stringify(during.messages));
-  assert.deepEqual(during.messages.filter(row => row.progress).map(row => row.text), ['Question 1: When you say add this today without giving a time, what should Desk do? - Save it under today without a time, then confirm the save (recommended) - Ask me for a time before saving - Keep it as a proposal until I approve the whole day’s plan']);
+  assert.deepEqual(during.messages.filter(row => row.progress).map(row => row.text), ['Question 1: When you say add this today without giving a time, what should Desk do?\n\n- Save it under today without a time, then confirm the save (recommended) - Ask me for a time before saving - Keep it as a proposal until I approve the whole day’s plan']);
   assert.equal(during.messages.some(row => row.role === 'bot'), false);
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const pages = [];

@@ -18,6 +18,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { privateCheckDecision } from './lib/private-check-gate.mjs';
 import { fixProofDecision } from './lib/fix-proof.mjs';
+import { privateBridgeEnvironment } from './lib/private-bridge-environment.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -89,9 +90,7 @@ async function smoke(dest) {
   for (const f of ['termcontrol/bridge/server.mjs', 'termcontrol/bridge/bots.mjs', 'scripts/termfleet-asks.mjs', 'scripts/termfleet-team.mjs']) execFileSync(process.execPath, ['--check', path.join(dest, f)]);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-release-smoke-'));
   const port = 8600 + Math.floor(Math.random() * 300);
-  const env = { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: path.join(tmp, 'cfg'), TC_BOTS_HOME: path.join(tmp, 'home'), TC_UPLOAD_DIR: path.join(tmp, 'up'),
-    TC_APP_DIR: path.join(dest, 'termcontrol/app'), TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1', TC_PAUSE_AUTOMATIC_ACTIONS: '1', TC_NO_WAITING_NOTIFY: '1', TC_NO_DOCK_ICON: '1' };
-  for (const d of [env.TC_CONFIG_DIR, env.TC_BOTS_HOME, env.TC_UPLOAD_DIR]) fs.mkdirSync(d, { recursive: true });
+  const env = { ...privateBridgeEnvironment(tmp, { port }), TC_APP_DIR: path.join(dest, 'termcontrol/app') };
   const child = spawn(process.execPath, [path.join(dest, 'termcontrol/bridge/server.mjs')], { env, stdio: 'ignore' });
   try {
     for (let i = 0; i < 60; i++) { if (await get(port) === 200) return true; await wait(250); }

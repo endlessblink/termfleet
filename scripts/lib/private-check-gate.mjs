@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 export const PROTECTED = [
-  /^termcontrol\/bridge\/(bots|provider-context|usage-limits|usage-alerts|trial-list|bot-events|wake-rules)\.mjs$/,
-  /^scripts\/lib\/provider-launch-policy\.mjs$/,
+  /^termcontrol\/(?:bridge|app)\//,
+  /^scripts\//,
   /^termcontrol\/trial-control\//,
   /^termcontrol\/trial-chat\//,
 ];
@@ -14,21 +15,99 @@ export const markerDir = () => process.env.TF_PRIVATE_CHECK_DIR || path.join(os.
 export const markerFile = (sha) => path.join(markerDir(), `${sha}.json`);
 export const touched = (files) => (files || []).filter((f) => PROTECTED.some((re) => re.test(f)));
 export const PRIVATE_MOVE_BOTS = ['92e6640f5c55', '6986898abbcb'];
+// S2.29/S2.33: these rows are the executable recipe for the existing release
+// receipt, not another task list or evidence store. Every row names the replaced
+// authority, scope, fault, interruption boundary and actual failure tests.
+export const RELEASE_SAFETY_ROWS = [
+  {id:'scoped-completion',step:'Whole-request completion',scope:'Only indexed original repair requests and their exact owning sessions; ordinary task progress stays independent.',
+    fault:'Missing, stale or malformed proof retains the repair; Stop and observations never execute this gate.',
+    authority:'Proof admission cannot send input, close a pane or grant a request to another session.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Rejected completion gives the exact missing-proof reason; corrupt indexed scope is not treated as empty.',
+    sunset:'Replaces transcript assertions, editable passed flags and manual scope replacement as completion authority.',
+    tests:['tests/reliability-gate.test.mjs','tests/reliability-intake.test.mjs','tests/fix-proof.test.mjs','tests/deployed-reply-evidence.test.mjs','termcontrol/test/reliability-completion.test.mjs']},
+  {id:'reply-identity',step:'Saved replies and deleted chats',scope:'Existing exact bot generation and literal reply boundaries; no new automatic execution.',
+    fault:'A removed or replaced chat refuses stale appends; rejected original replies remain copyable records.',
+    authority:'Only explicit creation creates a bot directory; ordinary writes never recreate a deleted chat.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Stale generation and rejected literal reply cases are exercised before release.',
+    sunset:'Replaces implicit mkdir-on-write and parsing control words inside literal prompt blocks.',
+    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/trial-control/test/restore-generation.test.mjs','termcontrol/trial-control/test/switch.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
+  {id:'owned-stop',step:'Stopping owned helper work',scope:'Explicit Stop with exact current owner, generation, enrollment and exclusive request assignment.',
+    fault:'Missing or changed identity causes a refusal; an interruption request never claims confirmed completion.',
+    authority:'ESC only to the exact owned live pane; no close, kill, Enter or unrelated terminal input.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Unknown, shared, stale and cancelled continuations are negative controls.',
+    sunset:'Replaces blanket helper interruption and automatic wake after a recorded cancellation.',
+    tests:['termcontrol/test/helper-stop.test.mjs','termcontrol/test/stop-continuation-accountability.test.mjs']},
+  {id:'finished-observation',step:'Showing a helper turn ending',scope:'Exact accepted completion and current owner enrollment; observation-only during maintenance.',
+    fault:'Unknown or stale identity produces no success row; a failed append remains retryable.',
+    authority:'A finished observation has no execution, closing or success authority.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Private phone and desktop reload/reconnect verify one visible conservative row; paused host effect guards remain active.',
+    sunset:'Replaces aggregate-idle-only finished-row inference and observation-triggered automatic wake.',
+    tests:['termcontrol/test/helper-finished-projection.test.mjs','termcontrol/test/helper-finished-projection-ui.test.mjs','termcontrol/test/passive-helper-completion-process.test.mjs']},
+  {id:'owned-integration',step:'Keeping helper work before closing',scope:'Only exact registered helper-owned branches and worktrees; main and ordinary panes stay outside this policy.',
+    fault:'Unknown authority or upstream drift refuses integration and closure; work stays in place.',
+    authority:'Compare-and-swap target update only after isolated checks; no branch deletion or reset.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Stale main, foreign ownership, uncommitted work and ref drift are exercised as failures.',
+    sunset:'Replaces transcript-only closure and unchecked merge-base or unique-commit assumptions.',
+    tests:['termcontrol/test/branch-disposition.test.mjs','termcontrol/test/parallel-worktree.test.mjs','termcontrol/test/team-close.test.mjs']},
+  {id:'review-admission',step:'Archiving proven Review items',scope:'One exact unambiguous carried item with an implemented verifier recipe; unsupported items stay in Review.',
+    fault:'Missing, stale, malformed or incomplete observations never become CLEAN or archive authority.',
+    authority:'Only the fixed item verifier can issue in-process archival admission; no URL or editable JSON approval.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Duplicate IDs, arbitrary proof paths, malformed scorecards and stale installed provenance are negative controls.',
+    sunset:'Replaces regex proof-link acceptance and first-match item selection; retains the single canonical carried list.',
+    tests:['termcontrol/test/proven-items.test.mjs','tests/proven-signals.test.mjs','tests/proven-status-observer.test.mjs','termcontrol/test/pane-sidecar-readers.test.mjs']},
+  {id:'delivery-settlement',step:'Recognizing already saved deliveries',scope:'Exact bot-chat receiver, generation, source occurrence and durable send identity only.',
+    fault:'Absent or ambiguous receipt remains unknown; terminal and legacy pending deliveries are never replayed or inferred absent.',
+    authority:'Reads only the targeted receiver record; acceptance proves saved chat input, never model execution.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Private crash after durable append, changed generation, unknown receiver and typed-only terminal cases are checked.',
+    sunset:'Wires the existing settlement hook to receiver truth, replacing indefinite uncertainty only where an exact receipt exists.',
+    tests:['termcontrol/test/automatic-bot-delivery.test.mjs','termcontrol/test/automatic-delivery-receipts.test.mjs','termcontrol/test/uncertain-delivery-local.test.mjs']},
+  {id:'lost-result-watch',step:'Detecting a lost helper result',scope:'Read-only canonical pending dispatch obligations with fresh host admission facts and no current blocker.',
+    fault:'Missing, stale or unreadable facts report unknown coverage; observed-only, cancelled, held and stale events never count as lost.',
+    authority:'Only the existing deduplicated watcher alert; no replay, wake, provider launch or terminal mutation.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'Private sabotage proves a genuinely lost event alarms after persistence, while stop and stale controls stay quiet.',
+    sunset:'Reuses the existing watcher settle/dedupe, replacing its missing helper-delivery signal rather than adding a second watcher.',
+    tests:['termcontrol/test/link-check.test.mjs','termcontrol/test/health-watch.test.mjs','termcontrol/test/invariants.test.mjs']},
+  {id:'release-boundary',step:'Checking and undoing a release',scope:'One exact clean revision and isolated fake-provider checks before the chat bridge can be replaced.',
+    fault:'Any missing row or failed check blocks shipment and preserves diagnostics; no success receipt is written.',
+    authority:'Only the chat bridge release changes; PTY keeper replacement remains separately authorized.',
+    rollback:'node scripts/tf-release.mjs rollback --yes',
+    detector:'An actual private rollback command restores both configured release and CLI links with a trapped service manager.',
+    sunset:'Extends the existing private-check receipt and recipe; replaces the old recipe without safety admission, adds no parallel proof store.',
+    tests:['tests/release-safety.test.mjs','tests/private-release-rollback.test.mjs','tests/private-release-smoke.test.mjs','tests/private-check-output.test.mjs','tests/private-move-fixture.test.mjs','termcontrol/test/automation-drain.test.mjs','termcontrol/test/automation-drain-server.test.mjs','termcontrol/test/server-shutdown-admission.test.mjs','termcontrol/test/restart-safe-replies.test.mjs','termcontrol/test/ship-safe.test.mjs']},
+];
+export function releaseSafetyRecipe(rows = RELEASE_SAFETY_ROWS, tests = PRIVATE_CHECK_TESTS) {
+  const fields=['id','step','scope','fault','authority','rollback','detector','sunset'];
+  if (!Array.isArray(rows) || !rows.length || new Set(rows.map(row=>row?.id)).size!==rows.length
+    || rows.some(row=>fields.some(key=>typeof row?.[key]!=='string'||!row[key].trim())
+      || !Array.isArray(row.tests)||!row.tests.length||row.tests.some(file=>!tests.includes(file)))) return null;
+  return {version:1,recipeSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),checkedRows:rows.map(row=>row.id)};
+}
 export const PRIVATE_CHECK_TESTS = [
   'termcontrol/test/provider-context.test.mjs', 'termcontrol/test/provider-context-runtime.test.mjs', 'termcontrol/test/provider-switch-never-stuck.test.mjs',
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
   'termcontrol/test/usage-limits.test.mjs', 'termcontrol/test/claude-run-usage.test.mjs', 'termcontrol/test/usage-alerts.test.mjs',
   'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/model-picker.test.mjs', 'termcontrol/test/new-base-bot-in-list.test.mjs',
   'tests/provider-launch-policy.test.mjs', 'termcontrol/test/bot-caller.test.mjs', 'termcontrol/test/bot-caller-generation.test.mjs', 'termcontrol/test/bot-caller-session-binding.test.mjs', 'termcontrol/test/assignment-scope.test.mjs', 'termcontrol/test/owner-helper-return.test.mjs', 'termcontrol/test/busy-owner-follow.test.mjs',
+  ...new Set(RELEASE_SAFETY_ROWS.flatMap(row=>row.tests)),
 ];
 
 export function validPrivateCheckReceipt(receipt, head) {
   if (!/^[0-9a-f]{40,64}$/.test(head || '') || receipt?.version !== 1 || receipt.kind !== 'termfleet-private-check'
     || receipt.head !== head || receipt.scope !== 'isolated-fake-provider' || !Number.isFinite(Date.parse(receipt.at))) return false;
+  const safety=releaseSafetyRecipe();
+  if (!safety || JSON.stringify(receipt.safety)!==JSON.stringify(safety)) return false;
   if (JSON.stringify(receipt.tests) !== JSON.stringify(PRIVATE_CHECK_TESTS) || receipt.unit?.exitCode !== 0 || typeof receipt.unit.stdout !== 'string') return false;
   const count = name => { const matches = [...receipt.unit.stdout.matchAll(new RegExp(`^# ${name} (\\d+)\\r?$`, 'gm'))]; return matches.length === 1 ? Number(matches[0][1]) : NaN; };
   const total = count('tests'), pass = count('pass'), fail = count('fail'), cancelled = count('cancelled'), skipped = count('skipped'), todo = count('todo');
-  if (!(total > 0 && pass > 0 && fail === 0 && cancelled === 0 && todo === 0 && pass + skipped === total)) return false;
+  if (!(total > 0 && pass === total && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0)) return false;
   if (!Array.isArray(receipt.moves) || receipt.moves.length !== PRIVATE_MOVE_BOTS.length) return false;
   return PRIVATE_MOVE_BOTS.every(botId => {
     const moves = receipt.moves.filter(move => move.botId === botId);

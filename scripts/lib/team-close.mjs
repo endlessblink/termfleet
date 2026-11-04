@@ -10,6 +10,18 @@ import { claudeTranscript as claudeTranscriptPath } from '../../termcontrol/brid
 import { transcriptPath as codexTranscriptPath } from '../../termcontrol/bridge/adapters/codex.mjs';
 import { ownedBranchDisposition, dispositionRefusal } from './branch-disposition.mjs';
 
+// A successful terminal close is not proof that its branches were integrated.
+// Carry the gate's uncertainty through both machine receipts and CLI-only output.
+function closeBranchCoverage(branch) {
+  if (branch?.state !== 'unverified' || !branch.ok) return branch;
+  return { ...branch, reason: branch.reason || branch.coverage || 'Completed branch ownership has not been established.',
+    owner: branch.owner || 'unverified work owner',
+    nextAction: branch.nextAction || 'Establish ownership of any completed branch, then record its integration or current reason for remaining separate.' };
+}
+function branchCoverageText(branch) {
+  return branch?.state === 'unverified' ? ` Branch disposition unverified: ${branch.reason} Owner: ${branch.owner}. Next: ${branch.nextAction}` : '';
+}
+
 const COMMIT = /\bgit\s+(?:-C\s+\S+\s+)?commit\b/;
 const WRITES = /\bsed\s+-i|>>?|\btee\b|\bcp\b|\bmv\b|\bpatch\b|\bgit\s+(?:apply|checkout|restore|stash)\b|\bperl\s+-[a-z]*i/;
 
@@ -128,13 +140,13 @@ export async function closeOwnTerminal({ query, panes, owned, resolvePane, state
     const files = unsaved(pane.cwd, Number(mine.at) || 0, undefined, changes(pane));
     if (files.length) return { ok: false, text: `Not closed: "${name}" has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit or hand it over first.` };
   }
-  const branch = branchGate(pane, { helper: mine, disposition });
+  const branch = closeBranchCoverage(branchGate(pane, { helper: mine, disposition }));
   if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
   const result = await request(pane.id, { by });
   if (!result.ok) return { ok: false, text: `Not closed: ${result.error}` };
   if (recordClosed && !recordClosed(mine, result.closure)) return {ok:false,text:'The terminal closed, but its saved closure could not be verified. Check it before archiving the bot.'};
-  record({ role: 'note', text: `Closed the "${name}" terminal; its work was finished.` });
-  return { ok: true, text: `Closed "${name}".`, branch };
+  record({ role: 'note', text: `Closed the "${name}" terminal; its work was finished.${branchCoverageText(branch)}` });
+  return { ok: true, text: `Closed "${name}".${branchCoverageText(branch)}`, branch };
 }
 
 /** Terminals this agent started itself (its children on the map), as the owned list closeOwnTerminal takes. */
@@ -153,11 +165,11 @@ export async function closeSelf({ pane, unsaved = unsavedWork, changes = filesTh
   if (pane.turn === 'waiting' || pane.attention) return { ok: false, text: 'Not closed: this terminal is waiting for Noam to answer a prompt.' };
   const files = unsaved(pane.cwd, Number(pane.startedAt) || 0, undefined, changes(pane));
   if (files.length) return { ok: false, text: `Not closed: you have unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Commit it or hand it over first.` };
-  const branch = branchGate(pane, { disposition });
+  const branch = closeBranchCoverage(branchGate(pane, { disposition }));
   if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
   const r = await schedule(pane.id);
   if (!r?.ok) return { ok: false, text: `Not closed: ${r?.error || 'the close could not be started.'}` };
-  return { ok: true, text: 'Closing: this terminal closes as soon as this reply is saved. Finish your reply now; do not start new work.' };
+  return { ok: true, text: 'Closing: this terminal closes as soon as this reply is saved. Finish your reply now; do not start new work.' + branchCoverageText(branch), branch };
 }
 
 /**
@@ -176,10 +188,10 @@ export async function closeWhenIdle(paneId, { look, request, stateOf, branchGate
     if (state === 'waiting') return { ok: false, text: 'Not closed: it is waiting for Noam.' };
     idleLooks = state === 'idle' ? idleLooks + 1 : 0;
     if (idleLooks >= 2) {
-      const branch = branchGate(pane);
+      const branch = closeBranchCoverage(branchGate(pane));
       if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
       const r = await request(paneId, { by: 'self' });
-      return r.ok ? { ok: true, text: 'Closed.' } : { ok: false, text: `Not closed: ${r.error}` };
+      return r.ok ? { ok: true, text: 'Closed.' + branchCoverageText(branch), branch } : { ok: false, text: `Not closed: ${r.error}` };
     }
   }
   return { ok: false, text: 'Not closed: it was still busy after 15 minutes.' };

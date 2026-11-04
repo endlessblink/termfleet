@@ -32,12 +32,8 @@ test('isolated paused bridge drains without terminal effects and serves an exact
  const initial=(await get('/api/action-evidence?bot_id='+id)).runtime;
  assert.equal(initial.automatic_actions.protocol,'registered-automatic-drain-v1');assert.equal(initial.automatic_actions.paused,true);
  assert.equal(initial.automatic_actions.active.length,0);
- // Only this disposable server supports the handler; never signal the legacy live PID.
- child.kill('SIGUSR2');let drained;
- for(let n=0;n<50;n++){drained=(await get('/api/action-evidence?bot_id='+id)).runtime.automatic_actions;if(drained.maintenance)break;await delay(20);}
- assert.equal(drained.maintenance.registered_callbacks_finished,true);assert.equal(drained.maintenance.registered_work_settled,false);assert.equal(drained.timers,0);
- assert.equal(drained.maintenance.bot_replies,0);assert.equal(drained.maintenance.bot_sides,0);assert.equal(drained.maintenance.restart_boundary_proven,false);
- assert.equal(fs.existsSync(path.join(config,'automatic-actions.paused')),true);
+ // Startup automatic pause permits read-only navigation; a sealed maintenance
+ // boundary later refuses the bot route because other callers can mark it read.
  const view=await get('/api/bot?id='+id);assert.equal(view.messages.filter(m=>m.id==='original-old').length,1);
  assert.equal(view.messages.some(m=>m.id==='already-answered'),false);assert.ok(view.messages.length>=300);
  const browser=await chromium.launch({headless:true});t.after(()=>browser.close());
@@ -52,6 +48,17 @@ test('isolated paused bridge drains without terminal effects and serves an exact
   assert.equal(await page.evaluate(()=>document.activeElement?.dataset.qid),'original-old');
   assert.equal(await page.locator('[data-qid="original-old"]').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert.equal(answers.some(p=>/answer|provider|send/.test(p)),false);await context.close();
+ }
+ // Only this disposable server supports the handler; never signal a live PID.
+ child.kill('SIGUSR2');let drained;
+ for(let n=0;n<50;n++){drained=(await get('/api/action-evidence?bot_id='+id)).runtime.automatic_actions;if(drained.maintenance)break;await delay(20);}
+ assert.equal(drained.maintenance.registered_callbacks_finished,true);assert.equal(drained.maintenance.registered_work_settled,false);assert.equal(drained.timers,0);
+ assert.equal(drained.maintenance.bot_replies,0);assert.equal(drained.maintenance.bot_sides,0);assert.equal(drained.maintenance.restart_boundary_proven,false);
+ assert.equal(fs.existsSync(path.join(config,'automatic-actions.paused')),true);
+ for(const suffix of ['', '&read=1']) {
+  const refused=await fetch(origin+'/api/bot?id='+id+suffix,{headers:{cookie}});assert.equal(refused.status,503);
+  const body=await refused.json();assert.equal(body.code,'server_stopping');assert.equal(body.accepted,false);
+  assert.equal(body.outcome,'not_accepted_this_attempt');assert.equal(body.previousOutcome,'unknown');
  }
  assert.equal(fs.readFileSync(path.join(folder,'bot.json'),'utf8'),botBefore,'pause and navigation retain original queued duplicates');
  assert.equal(fs.readFileSync(path.join(folder,'chat.jsonl'),'utf8'),chatBefore,'no question was answered, copied or retracted');

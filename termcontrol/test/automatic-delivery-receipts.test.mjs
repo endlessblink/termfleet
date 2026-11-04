@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {spawnSync} from 'node:child_process';
 import {createAutomaticActionBarrier} from '../bridge/automation-pause.mjs';
+import * as automaticBotDelivery from '../bridge/automatic-bot-delivery.mjs';
 const temp=t=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'tc-effect-'));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));return d;};
 const ref={kind:'routine',source_id:'routine-1:due-10',pane_id:'synthetic',provider:'codex',session_id:'fixture-session'};
 test('delivery receipts distinguish settled, before-effect failure and uncertainty',async t=>{
@@ -62,8 +63,10 @@ for(const uncertain of [false,true])test(`isolated child outlives completed call
 import vm from 'node:vm';
 test('actual server adapter settles only an existing exact bot message; typed-only terminal stays uncertain',async t=>{
  const source=fs.readFileSync(new URL('../bridge/server.mjs',import.meta.url),'utf8');const start=source.indexOf('function sendAutomaticDelivery('),end=source.indexOf('const rooms = new Rooms(',start);assert.ok(start>=0&&end>start);
- const b=createAutomaticActionBarrier({operationsDir:temp(t),env:{}});let terminalWrites=0;const rows=[];
- const context={automatic:b,bots:{send:(id,text)=>{const message={id:'synthetic-message',role:'operator',text};rows.push(message);return{ok:true,message};},messages:()=>rows},sendToPane:async()=>{terminalWrites++;return{ok:true,delivered:true};}};
+ const dir=temp(t),botsDir=path.join(dir,'bots'),id='111111111111',folder=path.join(botsDir,id),bot={id,generationId:'synthetic-generation'};
+ fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'bot.json'),JSON.stringify(bot));
+ const b=createAutomaticActionBarrier({operationsDir:path.join(dir,'operations'),env:{}});let terminalWrites=0;
+ const context={automatic:b,...automaticBotDelivery,bots:{dir:botsDir,read:()=>bot,send:(id,text,{sendId})=>{const message={id:'synthetic-message',role:'operator',origin:'system',text,sendId};fs.writeFileSync(path.join(folder,'chat.jsonl'),JSON.stringify(message)+'\n');return{ok:true,message};}},sendToPane:async()=>{terminalWrites++;return{ok:true,delivered:true};}};
  vm.runInNewContext(source.slice(start,end)+'\nthis.send=sendAutomaticDelivery',context);
  await context.send({...pane,id:'bot:111111111111'},'original',{...ref,pane_id:'bot:111111111111'});assert.equal(b.status().deliveries[0].state,'settled');assert.equal(b.status().deliveries[0].receipt,'bot-message:synthetic-message');
  await context.send({...pane,sessionId:null},'original',{...ref,session_id:null});assert.equal(terminalWrites,0);assert.equal(b.status().deliveries[1].state,'failed-before-effect');

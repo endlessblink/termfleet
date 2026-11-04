@@ -35,8 +35,8 @@ event('received');event('result',{decision:{reply:'Private trial reply.'}});})()
   writeFileSync(join(directory, 'config.json'), JSON.stringify({ sources }));
   writeFileSync(join(directory, 'runtime.json'), JSON.stringify({ version: 1, bot: id, cwd: directory, provider: 'claude', model: 'sonnet', env: { PATH: `${bin}:${process.env.PATH}`, TC_CLAUDE_BIN: join(bin, 'claude'), TC_CODEX_BIN: join(bin, 'codex') } }));
   const bots = new Bots({ dir: join(directory, 'old-bots'), bins: { claude: join(bin, 'claude'), codex: join(bin, 'codex') }, panesNow: async () => [] });
-  bots.write({ id, name: 'health-coach_dev', provider: 'claude', cwd: directory, watches: [{ path: directory, head: 'saved-head', paused: false }], sessions: {} }, { create: true });
-  const otherId = 'aaaaaaaaaaaa'; bots.write({ id: otherId, name: 'Other bot', provider: 'claude', sessions: {} }, { create: true });
+  bots.write({ id, generationId: randomUUID(), name: 'health-coach_dev', provider: 'claude', cwd: directory, watches: [{ path: directory, head: 'saved-head', paused: false }], sessions: {} }, { create: true });
+  const otherId = 'aaaaaaaaaaaa'; bots.write({ id: otherId, generationId: randomUUID(), name: 'Other bot', provider: 'claude', sessions: {} }, { create: true });
   const routines = new Routines({ file: join(directory, 'routines.json') });
   routines.create({ pane: `bot:${id}`, text: 'Saved routine', days: [1, 2], time: '09:15' });
   const saved = { routines: structuredClone(routines.forPane(`bot:${id}`)), watches: structuredClone(bots.watches(id)), bot: structuredClone(bots.read(id)) };
@@ -94,7 +94,9 @@ test('signed-in trial button shows helper refusal, starts, returns, repeats and 
     assert.equal(await control.getAttribute('data-state'), 'returning');
     releaseReturn(); releaseReturn = null;
     await until(async () => (await control.getAttribute('data-state')) === 'off');
-    assert.deepEqual(f.bots.read(id), f.saved.bot);
+    assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+    assert.notEqual(f.bots.read(id).generationId, f.saved.bot.generationId);
+    assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   f.integration.control.adapter.archiveOld = archive;
@@ -133,7 +135,8 @@ test('page reopening after an interrupted transfer offers return and never start
   assert.equal(starts, 0); assert.equal(f.integration.runtime.child, null);
   await page.getByRole('button', { name: 'Back to the old chat' }).click();
   await until(async () => (await page.locator('.trial-control').getAttribute('data-state')) === 'off');
-  assert.deepEqual(f.bots.read(id), f.saved.bot);
+  assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+  assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   assert.equal(starts, 0);
 });
 
@@ -168,7 +171,8 @@ test('single command transfers exclusive ownership, replies via fake provider, r
   assert.ok(f.bots.read(id)); assert.ok(f.bots.read(f.otherId));
   assert.deepEqual(f.routines.forPane(`bot:${id}`), f.saved.routines);
   assert.deepEqual(f.bots.watches(id), f.saved.watches);
-  assert.deepEqual(f.bots.read(id), f.saved.bot);
+  assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+  assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   assert.equal(existsSync(join(f.directory, 'record.sqlite')), true);
   assert.equal(f.integration.runtime.child, null);
   assert.equal((await f.request('/api/trial-chat/message', { id: randomUUID(), text: 'Off stays off' })).status, 503);

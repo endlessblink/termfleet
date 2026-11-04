@@ -167,8 +167,20 @@ test('bot slash provider command survives unavailable skills and retries safely 
   const port = 24000 + Math.floor(Math.random() * 20000);
   fs.mkdirSync(path.join(root, 'cfg'), { recursive: true });
   fs.mkdirSync(path.join(root, 'home'), { recursive: true });
+  const deny = path.join(root, 'deny-validation'), fake = path.join(root, 'fake-codex.mjs');
+  fs.writeFileSync(fake, `#!/usr/bin/env node
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {contextReceipt} from ${JSON.stringify(new URL('../bridge/provider-context.mjs',import.meta.url).href)};
+if(fs.existsSync(${JSON.stringify(deny)}))process.exit(1);
+const input=fs.readFileSync(0,'utf8'),json=input.split(/<portable-context[^>]*>\\n/)[1]?.split('\\n</portable-context>')[0];
+if(!json)throw Error('Fixture expects restricted context validation only');
+const receipt=contextReceipt(JSON.parse(json),createHash('sha256').update(json).digest('hex'));
+for(const event of [{type:'thread.started',thread_id:'11111111-1111-4111-8111-111111111111'},
+ {type:'item.completed',item:{type:'agent_message',text:JSON.stringify(receipt)}},{type:'turn.completed'}])process.stdout.write(JSON.stringify(event)+'\\n');
+`, {mode:0o755});
   const server = spawn(process.execPath, [path.resolve('termcontrol/bridge/server.mjs')], {
-    env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: path.join(root, 'cfg'), TC_HOST: '127.0.0.1', TC_BOTS_HOME: path.join(root, 'home'), TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: '/bin/false', TC_NO_AGENT_HEALTH: '1' },
+    env: { ...process.env, HOME:path.join(root,'home'),XDG_DATA_HOME:path.join(root,'data'),XDG_CONFIG_HOME:path.join(root,'config'),XDG_CACHE_HOME:path.join(root,'cache'),TC_BOT_CHECK_HOME:path.join(root,'home'),TC_CODEX_HOME:path.join(root,'home'),TERMFLEET_DAEMON_SOCKET:path.join(root,'unavailable-daemon.sock'),TC_PAUSE_AUTOMATIC_ACTIONS:'1',TC_NO_CANARY:'1',TC_NO_TERMINAL_HEALTH:'1',TC_NO_WATCHDOG:'1',TC_NO_AUTO_CLEANUP:'1',TC_NO_AUTO_SLEEP:'1',TC_NO_DOCK_ICON:'1',TERMFLEET_GENTLE_BRAINS:'0', TC_PORT: String(port), TC_CONFIG_DIR: path.join(root, 'cfg'), TC_HOST: '127.0.0.1', TC_BOTS_HOME: path.join(root, 'home'), TC_CLAUDE_BIN: '/bin/false', TC_CODEX_BIN: fake, TC_NO_AGENT_HEALTH: '1' },
     stdio: 'ignore',
   });
   let browser;
@@ -177,7 +189,7 @@ test('bot slash provider command survives unavailable skills and retries safely 
       try { if ((await fetch(`http://127.0.0.1:${port}/login`)).ok) break; } catch {}
       await wait(100);
     }
-    browser = await chromium.launch();
+    browser = await chromium.launch({headless:true});
     const context = await browser.newContext({ ...devices['Pixel 7'], locale: 'he-IL' });
     const page = await context.newPage();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -202,7 +214,21 @@ test('bot slash provider command survives unavailable skills and retries safely 
       await page.locator('form').evaluate(form => form.requestSubmit());
     }
     await page.waitForSelector('.bots-home');
-    const id = await page.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Provider browser' }) })).json()).bot.id);
+    const id = await page.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Provider browser', provider:'claude' }) })).json()).bot.id);
+    const state = () => new Bots({dir:path.join(root,'cfg','bots'),run:async()=>({})}).read(id);
+    const before = state();
+    fs.writeFileSync(deny,'reject');
+    const refused = await page.evaluate(async id => {const response=await fetch('/api/provider',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({botId:id,provider:'codex'})});return {status:response.status,body:await response.json()};},id);
+    assert.equal(refused.status,200,JSON.stringify(refused));assert.equal(refused.body.ok,true,JSON.stringify(refused));
+    const failureFile=path.join(root,'cfg','bots',id,'receipt-last-failure.json');
+    for(let n=0;n<200&&(!fs.existsSync(failureFile)||state().providerSwitch);n++)await wait(10);
+    assert.ok(fs.existsSync(failureFile),'failed validation must record its actual protocol outcome');
+    const failure=JSON.parse(fs.readFileSync(failureFile,'utf8'));
+    assert.equal(failure.target,'codex');assert.equal(failure.code,1);
+    assert.equal(state().providerSwitch,undefined,'failed validation must finish rollback');
+    assert.equal(state().provider,before.provider);assert.equal(state().active,before.active);
+    assert.deepEqual(state().sessions,before.sessions);assert.equal(state().lastProviderSwitch,undefined);
+    fs.unlinkSync(deny);
     await page.evaluate(id => { location.hash = `bot:${id}`; }, id);
     await page.waitForSelector('.bot-composer textarea');
     await page.waitForFunction(() => document.querySelector('.bot-names bdi')?.textContent === 'Provider browser');
@@ -231,6 +257,11 @@ test('bot slash provider command survives unavailable skills and retries safely 
     await page.locator('[data-provider="codex"]').click();
     await page.waitForFunction(() => /Codex/.test(document.querySelector('.bot-brain')?.textContent || ''));
     assert.equal(attempts, 2);
+    for(let n=0;n<200&&(!state().lastProviderSwitch?.verifiedAt||state().providerSwitch);n++)await wait(10);
+    assert.ok(state().lastProviderSwitch?.verifiedAt,'the genuine restricted context receipt must settle before persistence is claimed');
+    assert.equal(state().providerSwitch,undefined);
+    assert.equal(state().lastProviderSwitch.target,'codex');
+    assert.deepEqual(state().lastProviderSwitch.receipt,JSON.parse(fs.readFileSync(path.join(root,'cfg','bots',id,state().lastProviderSwitch.file),'utf8')).receipt);
     const persisted = await page.evaluate(async id => (await (await fetch('/api/bots')).json()).bots.find(bot => bot.id === id), id);
     assert.equal(persisted.provider, 'codex');
     assert.equal(persisted.active, 'codex');

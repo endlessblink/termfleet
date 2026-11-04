@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { PRIVATE_CHECK_TESTS } from '../scripts/lib/private-check-gate.mjs';
+
+test('private-check preserves actionable failed test output, skips moves and records no success receipt', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-check-output-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const repo=path.join(root,'repo'),receipts=path.join(root,'receipts'),moves=path.join(root,'moves');
+  const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs']) write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
+    ? `import test from 'node:test'; import assert from 'node:assert/strict'; console.error('FIXTURE_STDERR_REASON'); test('private diagnostic failure',()=>assert.equal('observed','required','FIXTURE_ASSERTION_REASON'));`
+    : `import test from 'node:test'; test('isolated passing fixture',()=>{});`);
+  write('scripts/private-move-check.mjs',`import fs from 'node:fs'; fs.writeFileSync(process.env.PRIVATE_TEST_MOVES,'called');`);
+  for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
+    const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'}); assert.equal(result.status,0,result.stderr);
+  }
+  const env={...process.env,TF_PRIVATE_CHECK_DIR:receipts,PRIVATE_TEST_MOVES:moves};
+  delete env.NODE_TEST_CONTEXT;
+  const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
+  assert.equal(result.status,1);
+  const output=result.stdout+result.stderr;
+  assert.match(output,/private diagnostic failure/);
+  assert.match(output,/FIXTURE_ASSERTION_REASON/);
+  assert.match(output,/FIXTURE_STDERR_REASON/);
+  assert.match(output,/nothing recorded/);
+  assert.equal(fs.existsSync(moves),false);
+  assert.equal(fs.existsSync(receipts),false);
+});
+
+test('private-check pins unit and move source to its clean checkout despite an inherited override', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-check-source-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const repo=path.join(root,'repo'),foreign=path.join(root,'foreign'),receipts=path.join(root,'receipts');
+  const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
+  fs.mkdirSync(foreign);fs.writeFileSync(path.join(foreign,'tested-source.txt'),'foreign implementation');
+  write('tested-source.txt','canonical implementation');
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs'])
+    write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
+    ? `import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
+       test('executes canonical implementation',()=>{assert.equal(process.env.TC_TEST_SOURCE_ROOT,process.cwd());assert.equal(fs.readFileSync(path.join(process.env.TC_TEST_SOURCE_ROOT,'tested-source.txt'),'utf8'),'canonical implementation');});`
+    : `import test from 'node:test';test('isolated recipe fixture',()=>{});`);
+  write('scripts/private-move-check.mjs',`import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
+    assert.equal(process.env.TC_TEST_SOURCE_ROOT,process.cwd());
+    assert.equal(fs.readFileSync(path.join(process.env.TC_TEST_SOURCE_ROOT,'tested-source.txt'),'utf8'),'canonical implementation');
+    for(const step of ['a sent message gets the (fake) answer on the new screen','at desktop width the moved bot also opens the new screen','switch off returns the old chat','no page errors'])console.log('ok   '+step);
+    console.log('Private move check passed on '+execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim().slice(0,10)+'.');`);
+  for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
+    const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+  }
+  const env={...process.env,TC_TEST_SOURCE_ROOT:foreign,TF_PRIVATE_CHECK_DIR:receipts};delete env.NODE_TEST_CONTEXT;
+  const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
+  assert.equal(result.status,0,result.stdout+result.stderr);
+  const files=fs.readdirSync(receipts);assert.equal(files.length,1);
+  const receipt=JSON.parse(fs.readFileSync(path.join(receipts,files[0]),'utf8'));
+  assert.equal(receipt.moves.length,2);
+  assert.equal(fs.readFileSync(path.join(foreign,'tested-source.txt'),'utf8'),'foreign implementation');
+});

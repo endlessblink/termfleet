@@ -25,7 +25,8 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
   if (state.heartbeatDir !== null) {
     const hdir = state.heartbeatDir || path.join(os.homedir(), '.config', 'termcontrol', 'health');
     try {
-      fs.mkdirSync(hdir, { recursive: true }); fs.writeFileSync(path.join(hdir, 'bridge-heartbeat.json'), JSON.stringify({ at: now }));
+      fs.mkdirSync(hdir, { recursive: true }); fs.writeFileSync(path.join(hdir, 'bridge-heartbeat.json'), JSON.stringify({ at: now,
+        helperLinks: { version: 1, observedAt: now, paused: automatic?.paused, draining: automatic?.draining } }));
       const w = JSON.parse(fs.readFileSync(path.join(hdir, 'watcher-heartbeat.json'), 'utf8'));
       if (now - Number(w.at) > 5 * M) raise('watcher-silent', { title: 'TermControl: the outside health watcher stopped', body: 'Nothing is checking the bridge from outside any more.', url: '/' }); else clear('watcher-silent');
     } catch { /* no watcher heartbeat yet: the timer is not installed */ }

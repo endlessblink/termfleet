@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createAutomaticActionBarrier} from '../bridge/automation-pause.mjs';
+import {createMaintenanceAdmission} from '../bridge/maintenance-admission.mjs';
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return{promise,resolve};};
 const temp=t=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tc-drain-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;};
 test('drain cancels registered timers before waiting and rejects new effects',async()=>{
@@ -62,6 +63,32 @@ test('scheduled root is registered until its promise completes and its timer is 
 });
 import vm from 'node:vm';
 import {Bots} from '../bridge/bots.mjs';
+for(const outcome of ['refused','unpersisted','generation-changed','removed'])test(`queue persistence retains exact memory prefix on ${outcome} writer outcome`,t=>{
+ const dir=temp(t),bots=new Bots({dir,run:async()=>assert.fail('no provider may run'),fill:()=>null});
+ const {bot}=bots.create({name:'Queue fixture',cwd:dir}),original=['duplicate','duplicate','later correction'];
+ const before=bots.read(bot.id);before.queued=['earlier'];assert.equal(bots.write(before),true);
+ bots.queues.set(bot.id,original.slice());const write=bots.write.bind(bots);
+ let replacement;
+ bots.write=value=>{
+  if(outcome==='refused')return false;
+  if(outcome==='unpersisted')return true;
+  if(outcome==='removed'){fs.rmSync(bots.folder(bot.id),{recursive:true});return write(value);}
+  replacement={...bots.read(bot.id),generationId:'replacement-generation',queued:['new generation work']};
+  assert.equal(write(replacement,{previousGeneration:bot.generationId}),true);return write(value);
+ };
+ let refused;try{bots.saveQueue(bot.id);}catch(error){refused=error;}
+ assert.deepEqual(bots.queues.get(bot.id),original,'unconfirmed persistence never consumes memory');
+ assert.match(refused?.message || '',/persist|queue|generation/i,'caller must receive an explicit persistence failure');
+ if(outcome==='removed')assert.equal(fs.existsSync(bots.folder(bot.id)),false,'removed bot is never recreated');
+ else if(replacement)assert.deepEqual(bots.read(bot.id).queued,['new generation work'],'stale work never enters the replacement generation');
+ else assert.deepEqual(bots.read(bot.id).queued,['earlier']);
+});
+test('queue save consumes only its verified prefix and retains later arrivals',t=>{
+ const dir=temp(t),bots=new Bots({dir,run:async()=>assert.fail('no provider may run'),fill:()=>null});
+ const {bot}=bots.create({name:'Queue prefix fixture',cwd:dir});const queue=['duplicate','duplicate'];bots.queues.set(bot.id,queue);
+ const write=bots.write.bind(bots);bots.write=value=>{const result=write(value);queue.push('new arrival');return result;};
+ bots.saveQueue(bot.id);assert.deepEqual(bots.read(bot.id).queued,['duplicate','duplicate']);assert.deepEqual(queue,['new arrival']);
+});
 test('actual maintenance handshake retains queued messages, reports active side work, and never exits',async t=>{
  const source=fs.readFileSync(new URL('../bridge/server.mjs',import.meta.url),'utf8');
  const start=source.indexOf('async function pauseAutomaticWork('),end=source.indexOf("process.on('SIGUSR2'",start);
@@ -73,9 +100,11 @@ test('actual maintenance handshake retains queued messages, reports active side 
  const bots=Object.create(Bots.prototype);
  Object.assign(bots,{running:new Map(),queues:new Map([['fixture',original.slice(1)]]),
   sides:new Map([['fixture',{busy:true,pending:['original side message']}]]),now:Date.now,
-  read:()=>bot,write:value=>{bot=value;fs.writeFileSync(queueFile,JSON.stringify(value));}});
- const context={automatic,bots,maintenanceDrain:null,console,process:{exit(){exited++;}}};
+   read:()=>bot,write:value=>{bot=value;fs.writeFileSync(queueFile,JSON.stringify(value));return true;}});
+ const maintenanceAdmission=createMaintenanceAdmission();
+ const context={automatic,bots,maintenanceAdmission,maintenanceDrain:null,console,process:{exit(){exited++;}}};
  const result=await vm.runInNewContext(source.slice(start,end)+'\npauseAutomaticWork({timeoutMs:0})',context);
+ assert.equal(maintenanceAdmission.snapshot().sealed,true);assert.equal(maintenanceAdmission.admit({url:'/api/bot-send',method:'POST'}),false);
  assert.equal(bots.closing,true);assert.deepEqual(JSON.parse(fs.readFileSync(queueFile,'utf8')).queued,original);assert.deepEqual(bots.sides.get('fixture').pending,['original side message']);assert.equal(result.registered_callbacks_finished,true);assert.equal(result.registered_work_settled,false);assert.equal(result.bot_sides,1);assert.equal(result.restart_boundary_proven,false);assert.equal(exited,0);assert.deepEqual(bot.queued,original);
 });
 test('a preexisting broken-link marker still pauses and is never replaced',t=>{
@@ -93,9 +122,10 @@ for (const failure of ['missing','read','write']) test(`actual pause preserves q
  const persisted={queued:['earlier original']};const bots=Object.create(Bots.prototype);
  Object.assign(bots,{running:new Map(),queues:new Map([['fixture',original.slice()]]),sides:new Map(),now:Date.now,
   read:()=>{if(fail&&failure==='read')throw Error('fixture read failure');return fail&&failure==='missing'?null:persisted;},
-  write:value=>{if(fail&&failure==='write')throw Error('fixture write failure');Object.assign(persisted,value);}});
- const automatic=createAutomaticActionBarrier({file:path.join(temp(t),'pause'),env:{}}),context={automatic,bots,maintenanceDrain:null};
+   write:value=>{if(fail&&failure==='write')throw Error('fixture write failure');Object.assign(persisted,value);return true;}});
+ const automatic=createAutomaticActionBarrier({file:path.join(temp(t),'pause'),env:{}}),maintenanceAdmission=createMaintenanceAdmission(),context={automatic,bots,maintenanceAdmission,maintenanceDrain:null};
  const run=()=>vm.runInNewContext(source.slice(start,end)+'\npauseAutomaticWork({timeoutMs:0})',context);
- await assert.rejects(run());assert.deepEqual(bots.queues.get('fixture'),original);assert.deepEqual(persisted.queued,['earlier original']);
+ await assert.rejects(run());assert.equal(maintenanceAdmission.snapshot().sealed,true);assert.equal(maintenanceAdmission.admit({url:'/api/bot-send',method:'POST'}),false);
+ assert.deepEqual(bots.queues.get('fixture'),original);assert.deepEqual(persisted.queued,['earlier original']);
  fail=false;await run();await run();assert.deepEqual(persisted.queued,['earlier original',...original]);assert.deepEqual(bots.queues.get('fixture'),[]);
 });

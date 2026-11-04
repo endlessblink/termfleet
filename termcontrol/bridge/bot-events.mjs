@@ -9,7 +9,7 @@ import { readFeed } from './feed.mjs';
 import { screenPromptAsk } from './asks.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { completionLifecycle } from './adapters/codex.mjs';
-import { observeCodexCompletion } from './helper-completions.mjs';
+import { observeCodexCompletion, projectHelperCompletions } from './helper-completions.mjs';
 import { stateOf } from './orchestrate.mjs';
 
 /**
@@ -220,6 +220,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
   const round = beginPromptObservation(bots);
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
   for (const b of bots.list()) {
+    projectHelperCompletions(bots, b.id);
     bots.reconcileHelperEvents?.(b.id);
     try { bots.kick?.(b.id); } catch { /* a kick never blocks the sweep */ }   // queued work must never wait for a new event (Noam 2 Nov)
     // One entry per terminal: a bot that followed the same agent twice is woken once.
@@ -252,6 +253,24 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // row, a new message in its own record, or the bot handing it more work; a flicker is none.
       let { finishedAt = 0, blocked = false } = before;
       const workRun = pane?.turn === 'working' ? (before.workRun || 0) + 1 : 0;
+      // One card per prompt until Noam answers it (Noam 2026-10-22: "להשאיר את אותה אחת עד
+      // שאני אענה"). The open card lives in the chat itself, so a restart or a re-detected
+      // prompt with a new id finds it; it closes only once the terminal has moved on.
+      let open = openTerminalAsk(bots, b.id, h.paneId);
+      const screen = pane && (state !== 'idle' || open || before.state !== 'idle') ? String(await readScreen(pane) || '') : '';
+      // The status says it moved on, but the menu is still on screen: the prompt is still open.
+      const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
+      const ask = state === 'waiting' ? await readAsk(pane) : (onScreen === true ? null : onScreen);
+      if (pane?.provider === 'codex' && isCurrentPromptObservation(bots, round)) {
+        observeCodexCompletion({ bots, bot: b, helper: h, pane, lifecycle: readCompletion, now, closeCheck,
+          safeToClose: state === 'idle' && !pane.attention && !ask && !onScreen && !open,
+          snapshot: () => leftOpen(bots, b.id, h.paneId, now) });
+      }
+      // A slow screen/transcript read from an earlier poll must never overwrite
+      // a newer observation (including a disconnect, cancellation or replacement).
+      if (!isCurrentPromptObservation(bots, round)) return;
+      // Exact lifecycle publication precedes the aggregate-state fallback, so one
+      // ended turn cannot receive both an inferred row and its accepted receipt row.
       // Codex tells its bot about a finish through its status hook; where that hook cannot run, its terminal state is the only signal there is.
       const viaScreen = pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId);
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
@@ -297,22 +316,6 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           }
         } else { idleSince = 0; silentWoke = false; }
       }
-      // One card per prompt until Noam answers it (Noam 2026-10-22: "להשאיר את אותה אחת עד
-      // שאני אענה"). The open card lives in the chat itself, so a restart or a re-detected
-      // prompt with a new id finds it; it closes only once the terminal has moved on.
-      let open = openTerminalAsk(bots, b.id, h.paneId);
-      const screen = pane && (state !== 'idle' || open || before.state !== 'idle') ? String(await readScreen(pane) || '') : '';
-      // The status says it moved on, but the menu is still on screen: the prompt is still open.
-      const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
-      const ask = state === 'waiting' ? await readAsk(pane) : (onScreen === true ? null : onScreen);
-      if (pane?.provider === 'codex' && isCurrentPromptObservation(bots, round)) {
-        observeCodexCompletion({ bots, bot: b, helper: h, pane, lifecycle: readCompletion, now, closeCheck,
-          safeToClose: state === 'idle' && !pane.attention && !ask && !onScreen && !open,
-          snapshot: () => leftOpen(bots, b.id, h.paneId, now) });
-      }
-      // A slow screen/transcript read from an earlier poll must never overwrite
-      // a newer observation (including a disconnect, cancellation or replacement).
-      if (!isCurrentPromptObservation(bots, round)) return;
       const observation = promptObservation({ card: open, pane, available, ask, screen, screenAsks: onScreen === true });
       const asking = observation === 'active' || (observation === 'replaced' && Boolean(ask?.id));
       const away = observation === 'absent' ? (before.away || 0) + 1 : 0;

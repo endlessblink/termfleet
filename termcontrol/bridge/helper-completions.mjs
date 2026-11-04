@@ -12,12 +12,40 @@ export function helperEventIds(bot, texts) {
     .map(([id]) => id);
 }
 
+/** A turn ending is visible evidence, independently of permission to act on it. */
+export function projectHelperCompletions(bots, botId) {
+  // Passive observation intentionally has no chat publication capability.
+  if (typeof bots.append !== 'function' || typeof bots.strictTaskChat !== 'function') return true;
+  try {
+    const bot = bots.read(botId), chat = bots.strictTaskChat(botId);
+    const ownerId = chat.findLast(row => row.role === 'operator')?.id;
+    if (!bot?.generationId || !ownerId || chat.filter(row => row.id === ownerId).length !== 1) return true;
+    for (const [eventId, event] of Object.entries(bot.helperEvents || {})) {
+      const identity = event?.identity;
+      if (!identity || identity.botId !== botId || identity.provider !== 'codex' || identity.kind !== 'completion'
+        || !['paneId', 'incarnation', 'sessionId', 'turnId'].every(key => typeof identity[key] === 'string' && identity[key])
+        || helperEventId(identity) !== eventId || event.parentIdentity?.generationId !== bot.generationId
+        || event.parentIdentity.ownerMessageId !== ownerId) continue;
+      const key = JSON.stringify([identity.paneId, identity.incarnation, identity.provider, identity.sessionId]);
+      const enrolled = bot.helperEnrollments?.[key];
+      if (event.enrollmentKey !== key || !enrolled?.source || !Number.isFinite(enrolled.cursor) || enrolled.unresolved || enrolled.initializing) continue;
+      if (chat.some(row => row.system === 'finished' && row.pane === identity.paneId && row.helperCompletionId === eventId)) continue;
+      const row = bots.append(botId, { id: `helper-finished-${eventId}`, role: 'event', system: 'finished',
+        pane: identity.paneId, helperCompletionId: eventId, text: 'Agent · turn ended; result unverified.' });
+      if (!row) return false;
+      chat.push(row);
+    }
+    return true;
+  } catch { return false; } // Durable receipts remain available for the next sweep.
+}
+
 export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, safeToClose, closeCheck, now, snapshot }) {
   const incarnation = String(helper.at || helper.startedAt || '');
   const enrollmentKey = JSON.stringify([helper.paneId, incarnation, 'codex', pane.sessionId]);
   let enrolled = bots.read(bot.id)?.helperEnrollments?.[enrollmentKey];
   if ((!enrolled || enrolled.cursor == null) && helper.completionEnrollment?.source) enrolled = { ...helper.completionEnrollment };
   if (enrolled?.retireFollow && helper.followed) {
+    if (!projectHelperCompletions(bots, bot.id)) return;
     bots.writeHelperState(bots.read(bot.id));
     bots.endFollow?.(bot.id, helper.paneId);
     return;
@@ -58,6 +86,7 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
       : `Check the result and report what it proves. This recorded event does not authorize closing: first re-read the current turn, approvals, assignments and unsaved work. Close only if this ended turn is still the latest and no work or prompt is active.`) + snapshot();
     const receipt = bots.acceptHelperEvent(bot.id, { identity, text, enrollmentKey, enrollment: { ...enrolled, lastResult: { ...completion, blocked }, cursor: completion.cursor, activeTurn: null, ...(helper.followed ? { retireFollow: true } : {}) } });
     if (!receipt?.ok) return;
+    if (!projectHelperCompletions(bots, bot.id)) return;
     enrolled = { ...enrolled, lastResult: { ...completion, blocked }, cursor: completion.cursor };
     // A follow is retired only after the durable event was accepted.
     if (helper.followed) { bots.endFollow?.(bot.id, helper.paneId); return; }

@@ -38,12 +38,13 @@ test('legacy display normalization keeps original bot copy and source text byte-
   assert.ok(out.includes('I have not checked the result yet;'));
   assert.ok(out.includes('<pre><code>&lt;pasted_content&gt;'));
 });
-test('browser attribute parsing retains original CRLF for the copy action', async () => {
+test('browser parsing retains original CRLF in visible code and the copy source', async () => {
   const source = 'Original reply\r\n~~~~text\r\n<pasted_content>\r\nGoal: literal\r\n</pasted_content>\r\n~~~~';
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
     await page.setContent(renderBot({ role: 'bot', id: 'message', text: source }));
     assert.equal(await page.locator('[data-copy-text]').getAttribute('data-copy-text'), source);
+    assert.equal(await page.locator('.bubble pre code').textContent(), contract.replyParts(source).find(part => part.code).content);
   } finally { await browser.close(); }
 });

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import vm from 'node:vm';
+import { createMaintenanceAdmission, maintenanceRefusal } from '../bridge/maintenance-admission.mjs';
 
 // Exercise the actual server callback without importing its timers, live stores,
 // provider launchers or signal handlers. All HTTP and retained data are fixtures.
@@ -32,7 +33,8 @@ async function fixture(t, { hold = false } = {}) {
     if (req.url === '/error') throw Error('synthetic failure');
     json(res, 200, { accepted: true });
   };
-  const ctx = vm.createContext({ http, handle, json, console: { error() {} } });
+  const maintenanceAdmission = createMaintenanceAdmission();
+  const ctx = vm.createContext({ http, handle, json, maintenanceAdmission, maintenanceRefusal, console: { error() {} } });
   const harness = vm.runInContext(callback + '\n({server, stop:()=>{stopping=true;}, state:()=>({inFlight, streams:streams.size})})', ctx);
   const { server } = harness;
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

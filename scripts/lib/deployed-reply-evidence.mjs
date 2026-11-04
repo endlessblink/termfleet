@@ -95,12 +95,20 @@ export async function collectDeployedReply({ context: browserContext, repair, id
   const runtimeRoute = '/api/action-evidence?bot_id=' + encodeURIComponent(spec.botId) + '&request_id=' + repair.requestId;
   requireThat(browserContext.serviceWorkers().length === 0, 'a private context without active service workers is required');
   const page = await browserContext.newPage(), observations = [], blocked = [];
+  const suppressedObservationPosts = { '/api/usage': 0, '/api/presence': 0 };
   try {
     const network = await browserContext.newCDPSession(page);
     try { await network.send('Network.enable'); await network.send('Network.setBypassServiceWorker', { bypass: true }); } finally { await network.detach(); }
     await page.route('**/*', route => {
       const request = route.request(), url = new URL(request.url());
-      if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method())) { blocked.push(request.method()); return route.abort(); }
+      // Real clicks emit usage; opening a visible page emits presence, which
+      // would suppress phone notifications. Fulfill only these exact routes
+      // locally: this proof establishes neither telemetry nor presence delivery.
+      if (url.origin === origin && request.method() === 'POST' && Object.hasOwn(suppressedObservationPosts, url.pathname) && !url.search) {
+        suppressedObservationPosts[url.pathname]++;
+        return route.fulfill({status:204,body:''});
+      }
+      if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method())) { blocked.push(`${request.method()} ${url.origin === origin ? 'same-origin' : 'cross-origin'} ${url.pathname}`); return route.abort(); }
       // Preserve unread state while observing the real chat.
       if (url.pathname === '/api/bot' && url.searchParams.has('read')) { url.searchParams.delete('read'); return route.continue({ url: url.href }); }
       return route.continue();
@@ -156,12 +164,14 @@ export async function collectDeployedReply({ context: browserContext, repair, id
     await getScope();
     const after = (await getJson(runtimeRoute)).runtime;
     requireThat(after.pid === runtime.pid && after.loaded_at === runtime.loaded_at && after.source_sha256 === runtime.source_sha256, 'service changed during delivery observation');
-    requireThat(blocked.length === 0, 'the observation attempted a non-read-only or cross-origin operation');
+    requireThat(blocked.length === 0, 'the observation attempted a non-read-only or cross-origin operation: ' + [...new Set(blocked)].join(', '));
     return { version: 1, stage: 'delivered-e2e', producer: DEPLOYED_REPLY_PRODUCER,
       requestId: repair.requestId, sessionId: repair.sessionId, revision: repair.revision,
       artifactSha256: repair.artifact.sha256, environmentId: repair.environment.id, environmentSha256: repair.environment.sha256,
       botId: spec.botId, generationId: spec.generationId, ownerMessageId: spec.ownerMessageId, replyId: spec.replyId,
-      runtimeSourceSha256: runtime.source_sha256, runtimePid: runtime.pid, observedAt: new Date().toISOString(), observations };
+      runtimeSourceSha256: runtime.source_sha256, runtimePid: runtime.pid, observedAt: new Date().toISOString(),
+      observationTelemetry: { disposition:'suppressed-locally',delivered:false,provesPresenceOrNotificationBehavior:false,
+        routes:Object.entries(suppressedObservationPosts).map(([path,requests])=>({method:'POST',path,requests})) }, observations };
   } finally { await page.close(); }
 }
 

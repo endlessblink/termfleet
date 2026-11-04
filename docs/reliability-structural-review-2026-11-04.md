@@ -2,8 +2,8 @@
 
 Status: **in progress; not installed or proven in production**.
 
-This review covers the original global reliability request first. The daily-driver
-handoff is subsequent work. No GitHub push, keeper replacement, live terminal
+This review covers the original global reliability request and the subsequent
+daily-driver handoff. No GitHub push, keeper replacement, live terminal
 interruption, or replay of a pending delivery is authorized by this report.
 
 ## Established causes and changed authority
@@ -75,10 +75,112 @@ the lifecycle observer can accept a durable completion while aggregate pane
 state still says working; the screen-state row condition requires idle, then
 the follow ends before a later sweep can create that row. The candidate is to
 project the accepted lifecycle identity into its owner-visible event exactly
-once. It needs a failing regression before implementation, and a real next
-finish before a production success claim.
+once. That regression and implementation now exist: exact accepted lifecycle
+identity projects one conservative "turn ended; result unverified" row, including
+after reconstruction. Private authenticated phone/desktop checks exercise initial
+render, reload and reconnect. They exposed and corrected a metadata collision
+that hid the row as a task card. The next real finish is still required before a
+production success claim. See the separate TF169 audit; the existing regression
+matrix is intentionally untouched under the handoff instruction.
+
+## Follow-on admission and recovery work
+
+- Review archival no longer accepts a proof-shaped path or picks the first of
+  two items with the same ID. A fixed per-item verifier must produce a fresh,
+  single-use admission tied to the exact item, revision, tests, private scenario
+  and actual delivered observation. TF138 has a bounded installed-pane-status
+  recipe; this does not prove unrelated items. Unsupported items retain named
+  gaps in the coverage audit. No carried item has been archived in this turn.
+- The scorecard parser requires complete, unique headers and totals with valid
+  counts. Missing or malformed data is unverified, never CLEAN and never grounds
+  for reopening an item. Actual failing signals remain distinct.
+- Lost-result monitoring extends the existing minute watcher. Only an aged
+  canonical pending dispatch with fresh unpaused host facts can count as lost;
+  passive observations, Stop, cancellation, stale parents, questions and held
+  work remain excluded. Missing coverage is recorded as unknown. The existing
+  persistent two-sweep deduplication remains the alert mechanism. The live timer
+  and notification path have not been exercised here.
+- Bot-chat automatic delivery uses the existing startup settlement hook with
+  exact generation/source/send identity. A saved receiver message can settle an
+  interrupted intent without replay. Legacy, terminal, held and ambiguous
+  outcomes stay unknown; the real pending terminal delivery is untouched.
+- S2.29/S2.33 safety and sunset rows live beside each executable step recipe in
+  the existing private-check gate. The same exact-revision receipt now includes
+  their recipe digest; it cannot omit the rows or their tests. Direct release
+  admission covers the changed reply, delivery, watcher and archival surfaces.
+  This extends the existing recipe instead of adding another proof store. Rows
+  explain exact scope, fault behavior, interruption authority, rollback,
+  negative tests, detector and retired authority. The actual rollback command
+  was exercised against private release links and a trapped service manager;
+  the host service manager and PTY daemon were never reached. All required
+  checks must run without skipped tests.
+
+Safety admission regression failed before the change (accepted missing safety
+evidence), then passed. Its focused release/rollback/diagnostic/ship checks passed
+12/12 with no failures, skips or cancellations, archive `83c78be69723e9e7`.
+This establishes source and isolated behavior only; it is not deployment proof.
+
+The broader checks also exposed persistence faults rather than only stale test
+fixtures. Queue saves now require a successful same-generation canonical
+read-back before removing the memory prefix, retaining queued work when a write
+is refused, a bot is deleted or replaced, or a writer falsely claims success.
+Legacy identity initialization now performs one guarded helper-state write and
+compares saved records by field values, so harmless object field order cannot
+reject equivalent durable state. The generation and related completion checks
+passed 42/42 (`5d97e8defe925e9d`); maintenance checks passed 38/38
+(`60280f2f520d01df`), and restart/provider checks passed 70/70
+(`909da37ec66437d6`). These are isolated checks, not live-chat results.
+
+Release review found that an inherited alternate-source test setting could
+exercise another checkout. Private checks now pin that setting to their exact
+clean checkout for both unit and move subprocesses. The release recipe also
+includes actual removed-chat lifecycle and rejected-reply recovery regressions.
+Move checks use synthetic isolated chats and fresh private keys; they no longer
+copy operator credentials, private transcripts, or the live request ledger.
+That change limits their evidence to synthetic behavior and exposed a real
+restoration-generation conflict. Restoration now returns an explicit fresh
+identity receipt, preserves every other saved setting, and keeps old callbacks
+rejected. The real-Bots restoration, switch and two empty-home browser move
+checks passed 26/26 (`f42429e4bf260387`); the worker's broader integration family
+passed 31/31. No live chat was moved.
+
+The same allowlisted private environment now fences the release smoke check.
+It discards inherited home, provider, request and daemon overrides rather than
+merely redirecting the bot configuration. A private fake-host trap exercises the
+actual startup through its delayed terminal refresh; no real terminal service is
+part of that check. Helper close paths also preserve and visibly report unknown
+branch ownership coverage, instead of dropping that uncertainty from a
+successful ordinary-close result. Exact owned helper disposition remains the
+only branch integration authority.
+
+The named remaining historical browser failures were rerun in isolation and
+corrected at demonstrated fixture faults: the project picker fixture now serves
+the real JavaScript module graph, progress-question setup creates a genuine
+fresh bot, and provider-switch checks wait for the saved verification receipt
+instead of a temporary label. A failing-provider control verifies rollback.
+The combined provider, picker, progress-question and unchanged cleanup checks
+passed 12/12 (`998a647b4ebf0e8e`). No failing browser test was quarantined or
+silently removed; this is not a claim that the entire repository suite is clean.
+
+An actual-app producer check found an additional literal-rendering boundary:
+HTML parsing normalized CRLF in visible code although the copy attribute kept
+the original. A real browser regression reproduced the byte mismatch
+(`88e3b5bcdaace2ac`). Encoding carriage returns as character references before
+parsing now preserves the exact code text; the focused checks pass 3/3
+(`e9c2b2a397ea6aa4`). Minimal producer fixtures had not exercised the full app's
+click telemetry; the actual-app producer check also reproduced that read-only
+observation conflict. The collector now fulfills only exact same-origin usage
+and presence POSTs locally, without delivering them or proving notification
+behavior. Actual-page LF/CRLF copying across six views, authenticated reconnect,
+and nine controls refusing other writes pass 8/8 (`ae479103ec1a32e0`).
 
 The terminal keeper still needs separate owner authorization for replacement.
 No current test, build or bridge deployment can prove keeper changes are live.
 The daily-driver completion gate remains a full clean day in real chats plus
 evidence-based Review disposition; it cannot be satisfied by synthetic tests.
+
+The stable combined recipe passed 502/502 checks (`1cd4fa2dec3fe4a5`), with
+59 changed JavaScript modules passing syntax checks and all 168 issue records
+valid. The frontend typecheck and build passed (`b9bdbd8efc0cf306`), retaining
+existing chunk-size and dynamic-import warnings. These are source/private proof;
+the exact committed release still requires its own admission receipt and build.

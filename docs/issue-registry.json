@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T07:38:15.900Z",
+  "updatedAt": "2026-11-04T08:47:56.248Z",
   "issues": [
     {
       "id": "TF-001",
@@ -15816,14 +15816,14 @@
       "guard": "node --test termcontrol/test/automation-pause.test.mjs",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T16:32:50.702Z",
-          "note": "Startup maintenance: 9/9 focused, explicit operational-import trap, three-file package missing-flag refusal, existing-session auth, byte-identical queued/uncertain fixtures and denied effects; 15/15 adjacent. /tmp/termfleet-startup-maintenance-focused.tap and /tmp/termfleet-startup-maintenance-adjacent.tap. Source only; live legacy outcomes remain unknown."
+          "kind": "source",
+          "at": "2026-11-04T08:08:59.221Z",
+          "note": "Exact automatic bot-chat recovery: named receiver current generation, occurrence/pane/text digest-bound sendId, operator/system row only; missing/legacy/terminal/held remain UNKNOWN. Source and RED causal assertions in docs/audits/tf143-exact-automatic-bot-receipts-2026-11-04.md. Bot registry reference termcontrol checker passed. No live restart or send."
         },
         {
-          "kind": "source",
-          "at": "2026-10-29T16:32:50.919Z",
-          "note": "Opt-in start.mjs loads maintenance graph only for exact flag1. Stateless identity-only server uses existing-session readOnly validation; normal defaults unchanged. No normal server/store/recovery imports. Separate reviewed service override and frozen three-file artifact required; no activation or normal rollback performed."
+          "kind": "focused-test",
+          "at": "2026-11-04T08:10:59.375Z",
+          "note": "Review clarification supersedes earlier wording: sendId binds source kind/occurrence + pane + bot ID/current generation ONLY; payload SHA remains separate strict pending/receiver evidence. A changed payload for the same occurrence returns the original saved ID with UNKNOWN receipt, no second append or provider drain. Intermediate text-hashed-ID implementation caused two causal RED regressions; corrected implementation26/26 including actual adapter changed-payload negative and same-payload positive. Production unverified."
         }
       ],
       "owner": "termfleet",
@@ -15968,6 +15968,24 @@
           "type": "evidence",
           "kind": "source",
           "note": "Opt-in start.mjs loads maintenance graph only for exact flag1. Stateless identity-only server uses existing-session readOnly validation; normal defaults unchanged. No normal server/store/recovery imports. Separate reviewed service override and frozen three-file artifact required; no activation or normal rollback performed."
+        },
+        {
+          "at": "2026-11-04T08:08:59.222Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Exact automatic bot-chat recovery: named receiver current generation, occurrence/pane/text digest-bound sendId, operator/system row only; missing/legacy/terminal/held remain UNKNOWN. Source and RED causal assertions in docs/audits/tf143-exact-automatic-bot-receipts-2026-11-04.md. Bot registry reference termcontrol checker passed. No live restart or send."
+        },
+        {
+          "at": "2026-11-04T08:08:59.429Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "26/26: node --test termcontrol/test/automatic-bot-delivery.test.mjs termcontrol/test/automatic-delivery-receipts.test.mjs termcontrol/test/automation-pause.test.mjs. Actual adapter+Bots subprocess crash after fsynced append; actual startup initializer settles exact saved receipt; repeated sendId appends/dispatches nothing. Legacy terminal records byte-preserved UNKNOWN. Syntax and diff checks pass. Source-path tests only, production unverified; retain verifying."
+        },
+        {
+          "at": "2026-11-04T08:10:59.376Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Review clarification supersedes earlier wording: sendId binds source kind/occurrence + pane + bot ID/current generation ONLY; payload SHA remains separate strict pending/receiver evidence. A changed payload for the same occurrence returns the original saved ID with UNKNOWN receipt, no second append or provider drain. Intermediate text-hashed-ID implementation caused two causal RED regressions; corrected implementation26/26 including actual adapter changed-payload negative and same-payload positive. Production unverified."
         }
       ]
     },
@@ -18121,14 +18139,14 @@
       "guard": "Structural repair receipts, safe integration, and durable reply regressions",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-04T07:38:14.718Z",
-          "note": "Demonstrated marker/prose admission, fenced literal rewriting, discarded rejected drafts and missing generation guards. Structural replacements and limits: docs/reliability-structural-review-2026-11-04.md. Historical incident attribution remains unknown."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-04T07:38:15.627Z",
           "note": "104 reply/browser/trial checks passed (archive f32e6b1a2f6cc7a2); 46 evidence/intake/integration checks passed (archive 9fd5a9627eae0bec). Headless fixtures are isolated code proof, not production. See docs/reliability-structural-review-2026-11-04.md."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:47:56.248Z",
+          "note": "Actual-app CRLF parsing regression was reproduced before the character-reference fix (88e3b5bcdaace2ac) and passed 3/3 after (e9c2b2a397ea6aa4). Actual collector usage/presence conflicts reproduced in 4defe1726bedba2f and b22ef6f26cb96c0e; exact routes now fulfilled locally without delivery or notification claims. Full actual-app collector passes 8/8 (ae479103ec1a32e0), including LF/CRLF six-view exact copy, reconnect and nine refused-write controls. Production remains unverified."
         }
       ],
       "owner": "termfleet",
@@ -18197,6 +18215,584 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Implemented and focused checks passed; installed providers, delivered revision and real-chat recovery remain unverified. Next: commit, causal old/new proof, immutable build, authorized installation and runtime read-back."
+        },
+        {
+          "at": "2026-11-04T08:37:26.458Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Actual browser diagnosis: richText emitted raw CR in code HTML; HTML parsing normalized CRLF while copy source retained it. Code content now encodes CR as a character reference before HTML parsing. tests/reply-literal-ui real browser assertion failed before this change (88e3b5bcdaace2ac); actual collector telemetry admission is being corrected separately. Production remains unverified."
+        },
+        {
+          "at": "2026-11-04T08:47:56.248Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Actual-app CRLF parsing regression was reproduced before the character-reference fix (88e3b5bcdaace2ac) and passed 3/3 after (e9c2b2a397ea6aa4). Actual collector usage/presence conflicts reproduced in 4defe1726bedba2f and b22ef6f26cb96c0e; exact routes now fulfilled locally without delivery or notification claims. Full actual-app collector passes 8/8 (ae479103ec1a32e0), including LF/CRLF six-view exact copy, reconnect and nine refused-write controls. Production remains unverified."
+        }
+      ]
+    },
+    {
+      "id": "TF-169",
+      "title": "Accepted helper completion can lose its visible finished row",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A helper turn ends and its follow retires while the terminal still reads working, leaving no finished row",
+      "rootCause": "",
+      "guard": "Exact lifecycle completion projects a durable visible row once across replay and restart",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T07:53:58.016Z",
+          "note": "helper-completions projectHelperCompletions derives conservative turn-ended/result-unverified row from intact accepted identity and known resolved enrollment; bot-events repairs projection even ended follows; bots acceptHelperEvent keeps passive receipt capability from waking"
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T07:59:28.197Z",
+          "note": "Headless isolated authenticated server browser regression passed desktop1440 and phone390 initial/reload/reconnect, one exact visible helper row and existing menu copy of separate fenced fixture report (c2f95b0e2af26bd1). Browser RED showed helperEventId routed plain row into report card; distinct helperCompletionId corrected it without UI changes. Logic issue evidence vocabulary rejects browser-render, recorded here as focused isolated regression. Production not proven"
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reproduce accepted lifecycle finish with aggregate working state before changing projection",
+      "history": [
+        {
+          "at": "2026-11-04T07:46:42.379Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T07:46:42.655Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Candidate: lifecycle receipt retires follow before aggregate-idle-only row projection can observe completion; observation and execution authority must stay separate"
+        },
+        {
+          "at": "2026-11-04T07:46:42.944Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Lock exact identity completion projection, replay, restart and passive facade constraints before source changes"
+        },
+        {
+          "at": "2026-11-04T07:53:57.466Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "RED: exact lifecycle accepted and follow ended with state working/turn idle but zero visible rows; restart repair also zero. Duplicate idle fallback emitted two rows. Passive facade with automatic gate open woke twice. Focused regressions preserved each before correction"
+        },
+        {
+          "at": "2026-11-04T07:53:57.728Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Project intact current generation/request/canonical enrollment accepted completion by exact helperEventId; retry publication and order lifecycle before aggregate fallback; observationOnly prevents downstream wake"
+        },
+        {
+          "at": "2026-11-04T07:53:58.016Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "helper-completions projectHelperCompletions derives conservative turn-ended/result-unverified row from intact accepted identity and known resolved enrollment; bot-events repairs projection even ended follows; bots acceptHelperEvent keeps passive receipt capability from waking"
+        },
+        {
+          "at": "2026-11-04T07:53:58.283Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "74 focused lifecycle/projection/observer/bot-event tests pass (archive 588bd4d11fac8538), including observed working/idle shape, restart/write-gap replay, exact stale generation/session/enrollment refusal, aggregate de-duplication and passive open-gate wake prevention. Syntax and diff checks pass. Production next real helper finish remains unverified"
+        },
+        {
+          "at": "2026-11-04T07:53:58.545Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source correction and isolated regressions pass; awaiting next real helper finish after authorized deployment, exact visible identity row and real-use read-back before completion"
+        },
+        {
+          "at": "2026-11-04T07:59:18.806Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final focused event/lifecycle/observer suite74 passed (507686fbdaea947a); projection suite11 passed with added foreign-session enrollment guard. Actual isolated paused-server process test passed with strict side-effect guards (a8a064fa739fc41a); fixture synthetic model avoids host model config fallback and waits for complete chat projection. Audit docs/audits/tf169-helper-finished-projection-2026-11-04.md. Real post-deployment finish still unverified"
+        },
+        {
+          "at": "2026-11-04T07:59:28.197Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Headless isolated authenticated server browser regression passed desktop1440 and phone390 initial/reload/reconnect, one exact visible helper row and existing menu copy of separate fenced fixture report (c2f95b0e2af26bd1). Browser RED showed helperEventId routed plain row into report card; distinct helperCompletionId corrected it without UI changes. Logic issue evidence vocabulary rejects browser-render, recorded here as focused isolated regression. Production not proven"
+        }
+      ]
+    },
+    {
+      "id": "TF-170",
+      "title": "Review archival admits arbitrary proof and incomplete scorecard data",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A nonexistent proof path can archive a Review item; duplicate item IDs select the first entry; missing scorecard columns become NaN and can read CLEAN",
+      "rootCause": "Archival validates proof syntax rather than an independent observation and scorecard columns are not validated before numeric comparison",
+      "guard": "Require unique item identity, complete fresh signal data and an application-owned behavior verifier before archival",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:32:12.626Z",
+          "note": "scripts/lib/proven-items.mjs requires exact evidence and conservative passive status observations; unsupported Review claims remain named gaps."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T08:32:12.828Z",
+          "note": "Worker verified 17/17 focused proven-items/signals/status/pane-sidecar tests including tests/proven-status-observer.test.mjs. No actual Review archive or live observation performed."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Observe exact installed TF138 behavior through the supported application-owned verifier. Keep unsupported 53 items as named gaps. No Review archive or live observation has been performed.",
+      "history": [
+        {
+          "at": "2026-11-04T07:53:19.253Z",
+          "type": "created",
+          "note": "Diagnosed during R-23619 daily-driver handoff. No Review state changed."
+        },
+        {
+          "at": "2026-11-04T07:53:19.498Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Demonstrated in source: archiveItem regex-only proof and first-match selection; proof-sweep missing header becomes NaN. Candidate is one machine evidence admission boundary plus fail-closed scorecard parsing."
+        },
+        {
+          "at": "2026-11-04T08:32:12.626Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "scripts/lib/proven-items.mjs requires exact evidence and conservative passive status observations; unsupported Review claims remain named gaps."
+        },
+        {
+          "at": "2026-11-04T08:32:12.828Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Worker verified 17/17 focused proven-items/signals/status/pane-sidecar tests including tests/proven-status-observer.test.mjs. No actual Review archive or live observation performed."
+        },
+        {
+          "at": "2026-11-04T08:32:24.546Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Existing archive proof admission failures reproduced by focused regressions."
+        },
+        {
+          "at": "2026-11-04T08:32:24.749Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Focused provenance and passive observer regression guards recorded."
+        },
+        {
+          "at": "2026-11-04T08:32:24.946Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Structural archive and observer guards implemented."
+        },
+        {
+          "at": "2026-11-04T08:32:25.155Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and 17 focused guards pass. Next is exact installed TF138 observation. Unsupported 53 items retain named evidence gaps. No real Review archive or live observation claimed."
+        }
+      ]
+    },
+    {
+      "id": "TF-171",
+      "title": "Minute watcher silently misses lost canonical helper obligations",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Durable eligible helper dispatch obligations are never checked by the minute watcher",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/link-check.test.mjs termcontrol/test/health-watch.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:06:48.237Z",
+          "note": "Read-only canonical link scanner is consumed by minute watcher; current host heartbeat explicitly supplies pause and drain facts. Passive, stopped, cancelled, stale and held work cannot count as lost; missing or corrupt coverage remains unknown. No live watcher or push was run."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T08:06:48.637Z",
+          "note": "node --test termcontrol/test/link-check.test.mjs termcontrol/test/health-watch.test.mjs termcontrol/test/invariants.test.mjs:22pass0fail. Actual watcher subprocess runs copied source with fake Push and systemctl under private HOME, proves single notice across restarts, cancellation clears it, corruption records unknown. Changed-file syntax and diff checks pass. Loaded timer, real notifications and all-day scorecard remain unverified."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Lock pending eligibility and unknown monitoring coverage before wiring read-only watcher input",
+      "history": [
+        {
+          "at": "2026-11-04T08:01:37.037Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T08:06:46.567Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Red9pass5fail demonstrated passive and stopped false lost classification plus omitted watcher input; conservative canonical pending obligation correction is under focused verification"
+        },
+        {
+          "at": "2026-11-04T08:06:46.973Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Red9pass5fail demonstrated passive and stopped false lost classification plus omitted watcher input; conservative canonical pending obligation correction is under focused verification"
+        },
+        {
+          "at": "2026-11-04T08:06:47.401Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Red9pass5fail demonstrated passive and stopped false lost classification plus omitted watcher input; conservative canonical pending obligation correction is under focused verification"
+        },
+        {
+          "at": "2026-11-04T08:06:47.802Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Red9pass5fail demonstrated passive and stopped false lost classification plus omitted watcher input; conservative canonical pending obligation correction is under focused verification"
+        },
+        {
+          "at": "2026-11-04T08:06:48.237Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Read-only canonical link scanner is consumed by minute watcher; current host heartbeat explicitly supplies pause and drain facts. Passive, stopped, cancelled, stale and held work cannot count as lost; missing or corrupt coverage remains unknown. No live watcher or push was run."
+        },
+        {
+          "at": "2026-11-04T08:06:48.637Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "node --test termcontrol/test/link-check.test.mjs termcontrol/test/health-watch.test.mjs termcontrol/test/invariants.test.mjs:22pass0fail. Actual watcher subprocess runs copied source with fake Push and systemctl under private HOME, proves single notice across restarts, cancellation clears it, corruption records unknown. Changed-file syntax and diff checks pass. Loaded timer, real notifications and all-day scorecard remain unverified."
+        },
+        {
+          "at": "2026-11-04T08:06:49.036Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Focused source and isolated process proof pass; awaiting authorized runtime release and read-back. No live watcher invocation performed."
+        }
+      ]
+    },
+    {
+      "id": "TF-172",
+      "title": "Shipping does not require executable safety and retirement rows",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "packaging",
+      "matrixRefs": [],
+      "symptom": "Step safety and sunset discipline is documented but not checked by release admission.",
+      "rootCause": "Release admission did not bind executable safety recipes, and smoke inherited host HOME, XDG, request, daemon and provider paths despite a private config directory.",
+      "guard": "Existing exact-revision private check validates complete scoped safety rows and executes their failure and rollback regressions before any ship.",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:32:58.156Z",
+          "note": "Causal guard tests/private-release-smoke.test.mjs: old source failed inherited HOME discovery. Corrected actual bridge startup after waiting refresh exercises only private workspace and absent private daemon, no seeded bots. Release safety rollback output and synthetic move family 9/9 pass. Packaging vocabulary has no focused-test category. Installed release and restart remain unverified."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Run the canonical safety recipe on the exact clean revision, then verify the installed immutable release and restart separately. Current proof is isolated source and synthetic tests only.",
+      "history": [
+        {
+          "at": "2026-11-04T08:02:24.487Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T08:05:41.568Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "A complete-looking exact-revision receipt currently admits shipment with no executable safety or sunset row; regression fails true versus false."
+        },
+        {
+          "at": "2026-11-04T08:05:41.837Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "tests/release-safety.test.mjs reproduced missing-row admission before production change."
+        },
+        {
+          "at": "2026-11-04T08:09:42.640Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Missing-row admission reproduced RED; fixed recipe now binds scope, fault, authority, rollback, negative tests, detector and retirement rows to the existing exact-revision receipt."
+        },
+        {
+          "at": "2026-11-04T08:09:43.320Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Direct release protection now covers changed app, recovery, watcher and archival surfaces; no second evidence store."
+        },
+        {
+          "at": "2026-11-04T08:09:43.677Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "12 isolated release safety, rollback, preserved-diagnostic and ship checks pass; actual deployment and clean full-day proof remain unverified."
+        },
+        {
+          "at": "2026-11-04T08:09:43.957Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Existing private-check-gate recipe and receipt extended with executable per-step safety/sunset rows; missing or changed rows and skipped tests refused."
+        },
+        {
+          "at": "2026-11-04T08:32:44.624Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Release smoke now uses shared scripts/lib/private-bridge-environment.mjs explicit private path allowlist also used by synthetic private moves. HOME XDG request daemon provider state and Node overrides cannot inherit host authority."
+        },
+        {
+          "at": "2026-11-04T08:32:58.156Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Causal guard tests/private-release-smoke.test.mjs: old source failed inherited HOME discovery. Corrected actual bridge startup after waiting refresh exercises only private workspace and absent private daemon, no seeded bots. Release safety rollback output and synthetic move family 9/9 pass. Packaging vocabulary has no focused-test category. Installed release and restart remain unverified."
+        }
+      ]
+    },
+    {
+      "id": "TF-173",
+      "title": "Refused queue persistence consumes unsaved waiting messages",
+      "state": "verifying",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A generation refusal or removed bot can leave queued messages absent from disk while saveQueue clears their exact in-memory prefix",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/automation-drain.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:12:26.782Z",
+          "note": "Bots.saveQueue now requires write===true and exact canonical id/generation/queued read-back before clearing only saved memory prefix. Refusal and removed/replaced generation retain memory with explicit error and cannot recreate or enqueue stale work in replacement chat. No change to other bot lifecycle regions."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T08:12:27.181Z",
+          "note": "RED four exact queue loss cases observed empty memory versus original duplicate messages. GREEN maintenance/drain family38/38 passes archive60280f2f520d01df, includes positive prefix-only removal with later arrival. Private actual bridge mobile/desktop old-question navigation and sealed503 metadata keep byte-identical chat and queued messages. No live process mutation; source proof only."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Require successful canonical queue read-back before consuming the saved memory prefix",
+      "history": [
+        {
+          "at": "2026-11-04T08:11:11.328Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T08:12:24.910Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Four isolated real Bots regressions demonstrate exact unsaved duplicate memory queue consumed on writer refusal, missing persistence, changed generation and deletion. Require writer acceptance and canonical generation plus exact queue read-back before consuming any prefix."
+        },
+        {
+          "at": "2026-11-04T08:12:25.334Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Four isolated real Bots regressions demonstrate exact unsaved duplicate memory queue consumed on writer refusal, missing persistence, changed generation and deletion. Require writer acceptance and canonical generation plus exact queue read-back before consuming any prefix."
+        },
+        {
+          "at": "2026-11-04T08:12:25.823Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Four isolated real Bots regressions demonstrate exact unsaved duplicate memory queue consumed on writer refusal, missing persistence, changed generation and deletion. Require writer acceptance and canonical generation plus exact queue read-back before consuming any prefix."
+        },
+        {
+          "at": "2026-11-04T08:12:26.346Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Four isolated real Bots regressions demonstrate exact unsaved duplicate memory queue consumed on writer refusal, missing persistence, changed generation and deletion. Require writer acceptance and canonical generation plus exact queue read-back before consuming any prefix."
+        },
+        {
+          "at": "2026-11-04T08:12:26.782Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Bots.saveQueue now requires write===true and exact canonical id/generation/queued read-back before clearing only saved memory prefix. Refusal and removed/replaced generation retain memory with explicit error and cannot recreate or enqueue stale work in replacement chat. No change to other bot lifecycle regions."
+        },
+        {
+          "at": "2026-11-04T08:12:27.181Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "RED four exact queue loss cases observed empty memory versus original duplicate messages. GREEN maintenance/drain family38/38 passes archive60280f2f520d01df, includes positive prefix-only removal with later arrival. Private actual bridge mobile/desktop old-question navigation and sealed503 metadata keep byte-identical chat and queued messages. No live process mutation; source proof only."
+        },
+        {
+          "at": "2026-11-04T08:12:27.589Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Queue source correction and focused38/38 pass; release and real post-release chat proof remain unverified."
+        }
+      ]
+    },
+    {
+      "id": "TF-174",
+      "title": "Legacy bot identity migration writes before durable admission",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "An authorized legacy migration is refused after changing identity, or fails a valid readback because object key order changed.",
+      "rootCause": "Legacy migration performed a preliminary write before its durable writer, then compared JSON key order rather than exact logical state after provider-state separation. Ordinary implicit-create fixture setup had concealed these failures.",
+      "guard": "termcontrol/test/bot-generation.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:14:48.812Z",
+          "note": "Single canonical durable legacy migration write with previousGeneration CAS, true acknowledgement and semantic exact readback. No preliminary write, no implicit creation, no rollback over fresh state. Corrected explicit legacy fixture preserves null generation and all original assertions. Cause/RED/limits: docs/audits/tf174-legacy-generation-durability-2026-11-04.md. Bot workflow termcontrol. Production unverified."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T08:14:49.067Z",
+          "note": "108/108: node --test termcontrol/test/bot-generation.test.mjs termcontrol/test/bot-lifecycle-admission.test.mjs termcontrol/test/bot-caller-generation.test.mjs termcontrol/test/owner-helper-return.test.mjs termcontrol/test/helper-completion-observer.test.mjs. Legacy24 cases include throw/lost/false writer, newer generation/removal CAS, no resurrection, exact fresh owner context; existing negatives retained. Syntax and diff checks pass. Synthetic source-path evidence only; no live migration."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "After authorized deployment, verify one actual affected legacy migration without losing owner/provider scope; source-only proof remains verifying.",
+      "history": [
+        {
+          "at": "2026-11-04T08:13:19.764Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T08:13:19.980Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Actual legacy disk fixture exposed preliminary write before durable callback and JSON key-order comparison rejecting equivalent state."
+        },
+        {
+          "at": "2026-11-04T08:13:20.196Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Meaningful baseline:17/21 pass,4 fail after explicit disk fixture preserves null generation; all existing assertions retained."
+        },
+        {
+          "at": "2026-11-04T08:13:40.612Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Regression guard includes original4meaningfulRED plus false-return durable writer and generation drift/removal during admission. No assertions weakened; legacy fixture writes exact old bot.json instead of implicit create."
+        },
+        {
+          "at": "2026-11-04T08:13:40.810Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Single writeHelperState(next,{previousGeneration:old}) returning true; semantic exact readback; no preliminary write or rollback over current generation."
+        },
+        {
+          "at": "2026-11-04T08:14:48.812Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Single canonical durable legacy migration write with previousGeneration CAS, true acknowledgement and semantic exact readback. No preliminary write, no implicit creation, no rollback over fresh state. Corrected explicit legacy fixture preserves null generation and all original assertions. Cause/RED/limits: docs/audits/tf174-legacy-generation-durability-2026-11-04.md. Bot workflow termcontrol. Production unverified."
+        },
+        {
+          "at": "2026-11-04T08:14:49.067Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "108/108: node --test termcontrol/test/bot-generation.test.mjs termcontrol/test/bot-lifecycle-admission.test.mjs termcontrol/test/bot-caller-generation.test.mjs termcontrol/test/owner-helper-return.test.mjs termcontrol/test/helper-completion-observer.test.mjs. Legacy24 cases include throw/lost/false writer, newer generation/removal CAS, no resurrection, exact fresh owner context; existing negatives retained. Syntax and diff checks pass. Synthetic source-path evidence only; no live migration."
+        },
+        {
+          "at": "2026-11-04T08:14:49.295Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and focused108/108 pass; retain verifying until real affected legacy migration proof, no production action taken."
+        }
+      ]
+    },
+    {
+      "id": "TF-175",
+      "title": "Returning from trial chat rejects the restored bot incarnation",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Switching back fails because restore rotates bot identity while the controller tries to write and compare the old identity.",
+      "rootCause": "",
+      "guard": "termcontrol/trial-control/test/restore-generation.test.mjs",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-04T08:24:44.721Z",
+          "note": "legacy.mjs returns admitted restoredGeneration; switch.mjs verifies exact saved settings with only that incarnation field changed. No Bots generation admission weakened."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T08:24:44.992Z",
+          "note": "RED real-Bots guard then GREEN restore-generation plus switch24/24; private-move-fixture2/2 runs both bot identities from emptyHOME with headless fake providers; existing integration5/5 passes with valid generation fixtures."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Verify fresh-incarnation restoration and both isolated synthetic private moves; installed real migration remains unverified.",
+      "history": [
+        {
+          "at": "2026-11-04T08:22:51.583Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-04T08:22:51.843Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Real Bots regression failed before changes with Exact old ownership/settings restoration not verified."
+        },
+        {
+          "at": "2026-11-04T08:24:44.721Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "legacy.mjs returns admitted restoredGeneration; switch.mjs verifies exact saved settings with only that incarnation field changed. No Bots generation admission weakened."
+        },
+        {
+          "at": "2026-11-04T08:24:44.992Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "RED real-Bots guard then GREEN restore-generation plus switch24/24; private-move-fixture2/2 runs both bot identities from emptyHOME with headless fake providers; existing integration5/5 passes with valid generation fixtures."
+        },
+        {
+          "at": "2026-11-04T08:24:55.273Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Actual private fixture and real-Bots regression both reproduced failed return."
+        },
+        {
+          "at": "2026-11-04T08:24:55.526Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Real-Bots RED regression preserved failure and stale-write protection."
+        },
+        {
+          "at": "2026-11-04T08:24:55.786Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Restore exact settings under the current fresh bot generation."
+        },
+        {
+          "at": "2026-11-04T08:24:56.076Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and private synthetic checks pass; actual installed migration remains unverified."
         }
       ]
     }

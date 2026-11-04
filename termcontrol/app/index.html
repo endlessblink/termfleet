@@ -2151,7 +2151,7 @@ function richText(src) {
     para = [];
   };
   for (const part of replyParts(readableText(src))) {
-    if (part.code) { flush(); out.push(`<pre><code>${esc(part.content)}</code></pre>`); continue; }
+    if (part.code) { flush(); out.push(`<pre><code>${esc(part.content).replace(/\r/g,'&#13;')}</code></pre>`); continue; }
     const lines = part.text.replace(/\r/g, '').split('\n');
     for (let i = 0; i < lines.length;) {
     const line = lines[i];

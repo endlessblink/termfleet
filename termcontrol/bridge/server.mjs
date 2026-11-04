@@ -121,6 +121,7 @@ function installedPromotion() {
 }
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
+import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt } from './automatic-bot-delivery.mjs';
 import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
 import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
 import { createCompletionObservation } from './completion-observation.mjs';
@@ -130,7 +131,8 @@ import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const automaticConfig = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config/termcontrol');
 const automatic = createAutomaticActionBarrier({file:path.join(automaticConfig,'automatic-actions.paused'),
-  operationsDir:path.join(automaticConfig,'automatic-operations')});
+  operationsDir:path.join(automaticConfig,'automatic-operations'),
+  settleDelivery:createAutomaticBotDeliveryResolver({botsDir:path.join(automaticConfig,'bots')})});
 const automaticInterval = (action, ms, label) => automatic.schedule(action, {ms,label,
   onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,label,once:true,
@@ -142,7 +144,7 @@ const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOStr
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../trial-control/switch.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -824,18 +826,20 @@ function asksForTranscript(file, source = file) {
 
 // Shared rooms deliver through the same path as a typed phone message.
 function sendAutomaticDelivery(pane,text,reference) {
+  const botTarget=String(pane.id).startsWith('bot:');
+  const prepared=botTarget ? prepareAutomaticBotDelivery(pane,text,reference,bots.read(pane.id.slice(4))) : null;
+  if (prepared) reference=prepared.reference;
   return automatic.delivery(reference,()=>{
-    if (!String(pane.id).startsWith('bot:') && (!reference.session_id || reference.pane_id!==pane.id
+    if (botTarget && (!prepared || bots.read(pane.id.slice(4))?.generationId!==reference.bot_delivery.generation_id))
+      return {error:'Automatic delivery target bot is unverified.',notSent:true};
+    if (!botTarget && (!reference.session_id || reference.pane_id!==pane.id
       || reference.provider!==pane.provider || reference.session_id!==pane.sessionId)) {
       return {error:'Automatic delivery target conversation is unverified.',notSent:true};
     }
-    return String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4),text) : sendToPane(pane,text);
+    return botTarget ? bots.send(pane.id.slice(4),text,{sendId:prepared.sendId}) : sendToPane(pane,text);
   },{receipt:result=>{
       // This proves acceptance into the exact bot chat, not that a model read it.
-      const id=result?.message?.id;
-      return String(pane.id).startsWith('bot:') && result?.ok && id
-        && bots.messages(pane.id.slice(4)).some(row=>row.id===id && row.role==='operator' && row.text===text)
-        ? 'bot-message:'+id : null;
+      return botTarget ? automaticBotDeliveryReceipt(result,reference,bots.dir) : null;
       // Terminal "delivered" is a typing heuristic, never a verified input receipt.
     }});
 }

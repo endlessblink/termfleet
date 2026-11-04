@@ -7,6 +7,15 @@ import path from 'node:path';
 import { invariantSweep } from '../bridge/invariants.mjs';
 import { Bots } from '../bridge/bots.mjs';
 const M = 60_000;
+test('host heartbeat supplies explicit pause and drain observations without guessing missing facts',t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tf-host-observation-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const bots={list:()=>[]};
+  for(const automatic of [{paused:false,draining:false},{paused:true,draining:true},{}]) {
+    invariantSweep({bots,automatic,now:1_000_000,state:{heartbeatDir:dir},notify:()=>assert.fail('no alert expected')});
+    const host=JSON.parse(fs.readFileSync(path.join(dir,'bridge-heartbeat.json'),'utf8')).helperLinks;
+    assert.deepEqual(host,{version:1,observedAt:1_000_000,...automatic});
+  }
+});
 function setup() {
   const bots = new Bots({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tf-inv-')), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
   const { bot } = bots.create({ name: 'Watched', cwd: os.tmpdir() });

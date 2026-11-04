@@ -141,8 +141,12 @@ export function legacyAdapter({ botId: id = TRIAL_BOT_ID, botName = 'health-coac
       // Only this bot's saved rows are restored; other bots retain current settings.
       routines.data.routines = [...routines.data.routines.filter(row => row.pane !== `bot:${id}`), ...structuredClone(saved.routines)];
       routines.save();
-      bots.write(structuredClone(saved.bot));
-      return { ok: true };
+      // Restore is a new incarnation. Settings may return, but pre-removal
+      // callbacks must never regain their old generation's write authority.
+      if (typeof bot.generationId !== 'string' || !bot.generationId) throw Error('Restored bot incarnation missing');
+      const restored = { ...structuredClone(saved.bot), generationId: bot.generationId };
+      if (bots.write(restored, { previousGeneration: bot.generationId }) !== true) throw Error('Restored bot settings were not admitted');
+      return { ok: true, restoredGeneration: bot.generationId };
     }),
   };
 }

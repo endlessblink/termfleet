@@ -240,3 +240,30 @@ test('parallel helpers detect overlap and validate integration without destroyin
   fs.rmSync(path.dirname(badIntegrate.validationWorktree), { recursive: true, force: true });
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('allowed close paths expose unverified branch coverage in CLI text and receipts',async()=>{
+  const {closeSelf,closeWhenIdle}=await import('../../scripts/lib/team-close.mjs');
+  const me=pane('terminal-review','idle',{cwd:'/shared'});
+  const coverage={ok:true,state:'unverified',coverage:'Feature branch ownership is unverified; ordinary replies are unaffected.'};
+  const branchGate=()=>coverage;
+  const notes=[];
+  const common={branchGate,unsaved:()=>[],changes:()=>null};
+  const results=[
+    await closeSelf({...common,pane:me,schedule:async()=>({ok:true})}),
+    await closeOwnTerminal({...common,query:me.id,panes:[me],owned:[{paneId:me.id,task:'Read-only answer'}],resolvePane,stateOf,request:async()=>({ok:true}),record:note=>notes.push(note)}),
+    await closeWhenIdle(me.id,{branchGate,look:async()=>[me],stateOf,pause:async()=>{},request:async()=>({ok:true})}),
+  ];
+  for(const result of results){
+    assert.equal(result.ok,true,'unknown ownership must not prevent ordinary closure');
+    assert.equal(result.branch.state,'unverified');
+    assert.equal(result.branch.coverage,coverage.coverage);
+    assert.match(result.text,/Branch disposition unverified/);
+    for(const key of ['reason','owner','nextAction'])assert.ok(result.branch[key]);
+    assert.ok(result.text.includes(result.branch.reason));
+    assert.ok(result.text.includes(result.branch.nextAction));
+  }
+  assert.match(notes[0].text,/Branch disposition unverified/);
+  const ordinary=await closeSelf({...common,pane:me,branchGate:()=>({ok:true,state:'ordinary'}),schedule:async()=>({ok:true})});
+  assert.equal(ordinary.ok,true);
+  assert.doesNotMatch(ordinary.text,/unverified/);
+});

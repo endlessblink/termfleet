@@ -6,29 +6,41 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt } from './lib/private-check-gate.mjs';
+import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe } from './lib/private-check-gate.mjs';
 import { inspectShipTree } from './lib/ship-safe.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (!inspectShipTree(repo).ok) { console.error('Commit first: the check is recorded for an exact clean commit.'); process.exit(2); }
+const safety=releaseSafetyRecipe();
+if (!safety) { console.error('Safety or retirement rows are incomplete or lack executable checks; nothing recorded.'); process.exit(2); }
 const fakeBin = process.env.TF_FAKE_AI_BIN; // directory with fake claude/codex first in PATH
-const env = { ...process.env, PATH: `${fakeBin ? fakeBin + ':' : ''}${process.env.PATH}` };
+// verify-fix deliberately tests alternate revisions; release admission must
+// always exercise this exact clean checkout, including both move subprocesses.
+const env = { ...process.env, TC_TEST_SOURCE_ROOT: repo, PATH: `${fakeBin ? fakeBin + ':' : ''}${process.env.PATH}` };
+function reportFailure(result, label) {
+  if (result.stdout) process.stdout.write(result.stdout);
+  if (result.stderr) process.stderr.write(result.stderr);
+  if (result.error) console.error(`${label} runner error: ${result.error.message}`);
+  if (result.signal) console.error(`${label} stopped by ${result.signal}.`);
+  console.error(`${label} FAILED (exit ${result.status ?? 'unavailable'}); nothing recorded.`);
+  process.exit(1);
+}
 const r = spawnSync(process.execPath, ['--test', ...TESTS], { cwd: repo, env, encoding: 'utf8', timeout: 540000 });
+if (r.status !== 0) reportFailure(r, 'Private check');
 const summary = (r.stdout || '').split('\n').filter((l) => /^# (pass|fail)/.test(l)).join(' ');
 console.log(summary);
-if (r.status !== 0) { console.error('Private check FAILED; nothing recorded.'); process.exit(1); }
-// The whole coach move on a copy of his real data (S2.6a): list, switch on, open the new screen, send, answer, switch off.
-// S2.6b: the same whole move for each bot that is configured to move (Rough-Cut_dev first), on a copy of ITS data.
+// Synthetic fixtures only: list, switch on, open the new screen, send a fake
+// answer and switch off for each supported identity. No real bot data is copied.
 const moves = [];
 for (const botId of PRIVATE_MOVE_BOTS) {
   const botArg = [botId];
   const mv = spawnSync(process.execPath, ['scripts/private-move-check.mjs', ...botArg], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
+  if (mv.status !== 0) reportFailure(mv, `Private move check for ${botId}`);
   console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
-  if (mv.status !== 0) { console.error(mv.stderr || ''); console.error(`Private move check FAILED${botArg[0] ? ` for ${botArg[0]}` : ''}; nothing recorded.`); process.exit(1); }
   moves.push({ botId, exitCode: mv.status, stdout: mv.stdout });
 }
-const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider',
+const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
   tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }

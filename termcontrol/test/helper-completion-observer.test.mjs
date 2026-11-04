@@ -31,6 +31,21 @@ test('paused passive completion stores ordered exact receipts once across restar
  assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.read(f.bot.id).queued,undefined);
 });
 
+test('passive observation cannot wake or reconcile even while the automatic gate is open', async t => {
+  const f = fixture(t);
+  let wakes = 0, dispatches = 0, reconciles = 0;
+  f.bots.automaticOpen = () => true;
+  f.bots.wake = () => { wakes++; };
+  f.bots.drain = () => { dispatches++; };
+  f.bots.reconcileHelperEvents = () => { reconciles++; };
+  await f.observe();
+  assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents || {}).length, 2);
+  assert.equal(wakes, 0, 'the bound receipt method cannot reach wake');
+  assert.equal(dispatches, 0);
+  assert.equal(reconciles, 0);
+  assert.equal(f.bots.messages(f.bot.id).filter(row => row.system === 'finished').length, 0, 'receipt-only facade cannot publish system completion rows');
+});
+
 test('unknown blockers, pause, cancellation, new owner and genuine questions never dispatch observed results',async t=>{
  const f=fixture(t);await f.observe();f.authorize();
  const event=Object.values(f.bots.read(f.bot.id).helperEvents)[0];

@@ -8,6 +8,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { Bots, runBrain } from '../bridge/bots.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-restart-'));
@@ -90,28 +91,42 @@ test('a reply killed outside a restart is re-run once in place; only a second ki
 });
 
 // The real service: a throwaway bot mid-reply while the service gets the restart signal.
-test('real service restart with a throwaway bot mid-reply', { timeout: 120000 }, async () => {
+test('real service restart with a throwaway bot mid-reply', { timeout: 120000 }, async t => {
   const root = tmp(), cfg = path.join(root, 'cfg'), home = path.join(root, 'home');
   for (const d of [cfg, home]) fs.mkdirSync(d);
+  fs.mkdirSync(path.join(home, '.codex'));
+  fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
+  const socket = path.join(root, 'daemon.sock'), daemonRequests = [];
+  const daemon = net.createServer(conn => {
+    let raw = ''; conn.on('data', b => { raw += b; });
+    conn.on('end', () => {
+      const request = JSON.parse(raw); daemonRequests.push(request.type);
+      conn.end(JSON.stringify({ type: request.type, reachable: true, sessions: [] }));
+    });
+  });
+  await new Promise(resolve => daemon.listen(socket, resolve));
+  t.after(() => daemon.close());
   const fake = path.join(root, 'fake-codex.mjs'), count = path.join(root, 'count');
   const services = [];
   // Keep the genuine issuer/validation, but use its explicit private test store.
   // Never borrow or mutate the real user's caller receipts for a throwaway bridge.
   const entry = path.resolve('termcontrol/bridge/.restart-fixture-' + path.basename(root) + '.mjs');
   const source = fs.readFileSync(path.resolve('termcontrol/bridge/server.mjs'), 'utf8');
-  assert.equal(source.split('callerIssuer: issueBotCaller').length, 2);
-  fs.writeFileSync(entry, source.replace('callerIssuer: issueBotCaller',
-    'callerIssuer: identity => issueBotCaller(identity, {base:' + JSON.stringify(path.join(root, 'callers')) + '})'));
+  assert.equal(source.split('const botCallerOptions = {};').length, 2);
+  fs.writeFileSync(entry, source.replace('const botCallerOptions = {};',
+    'const botCallerOptions = {base:' + JSON.stringify(path.join(root, 'callers')) + '};'));
 
   fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';
 import {resolveBotCaller} from '${new URL('../../scripts/lib/bot-caller.mjs',import.meta.url).href}';
 const caller=resolveBotCaller(process.env,{base:'${path.join(root,'callers')}'});
 if(caller.botFolder!=='${path.join(cfg,'bots')}/'+caller.id)throw Error('Wrong fixture caller');
+const current=JSON.parse(fs.readFileSync(caller.botFolder+'/bot.json','utf8'));
+if(!caller.generationId||caller.generationId!==current.generationId||!caller.issuingTurnId||caller.issuingTurnId!==current.inflight?.issuingTurnId||caller.provider!=='codex')throw Error('Stale fixture caller');
 const n = (Number(fs.existsSync('${count}') ? fs.readFileSync('${count}', 'utf8') : 0) || 0) + 1;
 fs.writeFileSync('${count}', String(n));
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
-out({ type: 'thread.started', thread_id: '11111111-1111-4111-8111-11111111111' + n });
+out({ type: 'thread.started', thread_id: caller.sessionId || '11111111-1111-4111-8111-111111111111' });
 setTimeout(() => {
   out({ type: 'item.completed', item: { type: 'agent_message', text: 'Reply number ' + n } });
   out({ type: 'turn.completed' });
@@ -119,13 +134,13 @@ setTimeout(() => {
 `, { mode: 0o755 });
   const start = (extra = {}) => {
     const port = 7300 + Math.floor(Math.random() * 200);
-    const child = spawn(process.execPath, [entry], { env: { ...process.env, TC_PORT: String(port), TC_CONFIG_DIR: cfg, TC_HOST: '127.0.0.1', TC_BOTS_HOME: home, TC_NO_AGENT_HEALTH: '1', TC_CODEX_BIN: fake, TC_DESK_STT: '0', TERMFLEET_GENTLE_BRAINS: '0', ...extra }, stdio: 'ignore' });
+    const child = spawn(process.execPath, [entry], { env: { ...process.env, HOME: home, XDG_DATA_HOME: path.join(root,'data'), XDG_CONFIG_HOME: path.join(root,'config'), XDG_CACHE_HOME: path.join(root,'cache'), TC_BOT_CHECK_HOME: home, TC_CODEX_HOME: home, TERMFLEET_DAEMON_SOCKET: socket, TC_PORT: String(port), TC_CONFIG_DIR: cfg, TC_HOST: '127.0.0.1', TC_BOTS_HOME: home, TC_NO_AGENT_HEALTH: '1', TC_NO_CANARY: '1', TC_NO_TERMINAL_HEALTH: '1', TC_NO_WATCHDOG: '1', TC_NO_AUTO_CLEANUP: '1', TC_NO_AUTO_SLEEP: '1', TC_NO_DOCK_ICON: '1', TC_CODEX_BIN: fake, TC_DESK_STT: '0', TERMFLEET_GENTLE_BRAINS: '0', ...extra }, stdio: 'ignore' });
     services.push(child);
     child.exited = new Promise((r) => child.on('exit', () => r(Date.now())));
     return { port, child };
   };
   const up = async (port) => { for (let i = 0; i < 80; i++) { try { await fetch(`http://127.0.0.1:${port}/login`); return; } catch { await wait(150); } } };
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({headless:true});
   const chat = (id) => new Bots({ dir: path.join(cfg, 'bots'), run: async () => ({}) }).messages(id);
   const login = async (port) => {
     const p = await (await browser.newContext()).newPage();
@@ -136,8 +151,8 @@ setTimeout(() => {
   };
   const say = (p, id, text) => p.evaluate(async ([botId, t]) => (await fetch('/api/bot/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: botId, text: t }) })).status, [id, text]);
   try {
-    // 1) Accepted work survives; new work after shutdown begins is explicitly
-    // unaccepted. The phone keeps that text for manual resend (shutdown-outbox).
+    // 1) Admission remains open while existing replies drain. Every accepted
+    // original must survive for recovery; the sealed boundary is tested separately.
     let s = start({ FAKE_MS: '3000' }); await up(s.port);
     let p = await login(s.port);
     const id = await p.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Restart throwaway', provider: 'codex' }) })).json()).bot.id);
@@ -149,16 +164,16 @@ setTimeout(() => {
     const signalled = Date.now();
     s.child.kill('SIGTERM');
     await wait(300);
-    assert.equal(await say(p, id, 'asked during the restart'), 503, 'new work is refused before admission');
-    assert.equal(chat(id).some(m => m.role === 'operator' && m.text === 'asked during the restart'), false);
+    assert.equal(await say(p, id, 'asked during the restart'), 200, 'work accepted while the running reply drains must be retained');
+    assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'asked during the restart').length, 1);
     const exitedAt = await s.child.exited;
     assert.ok(exitedAt - signalled > 1500, 'it waited for the reply before stopping');
     assert.ok(chat(id).some((m) => m.role === 'bot' && m.text === 'Reply number 1'));
     s = start({ FAKE_MS: '200' }); await up(s.port);
     for (let i = 0; i < 100 && !chat(id).some((m) => m.text === 'Reply number 2'); i++) await wait(100);
-    assert.ok(chat(id).some((m) => m.text === 'Reply number 2'), 'the message accepted before shutdown got its answer');
+    assert.ok(chat(id).some((m) => m.text === 'Reply number 2'), 'the message accepted before shutdown got its answer: ' + JSON.stringify({chat:chat(id),state:JSON.parse(fs.readFileSync(path.join(cfg,'bots',id,'bot.json'),'utf8'))}));
     assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'accepted before the restart').length, 1);
-    assert.equal(chat(id).some(m => m.role === 'operator' && m.text === 'asked during the restart'), false, 'a refusal cannot reappear through recovery');
+    assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'asked during the restart').length, 1, 'recovery cannot duplicate an accepted original');
     s.child.kill('SIGTERM'); await s.child.exited;
     // 2) A reply longer than the wait: it is cut, then re-run after the restart with no error in the chat.
     s = start({ FAKE_MS: '20000', TC_RESTART_WAIT_MS: '500' }); await up(s.port);
@@ -172,6 +187,7 @@ setTimeout(() => {
     const tail = chat(id).filter(m => m.role !== 'activity').slice(-3).map((m) => [m.role, m.text]);
     assert.deepEqual(tail, [['operator', 'a long job'], ['system', 'Restart throwaway was cut off by a restart and is picking up where it was.'], ['bot', 'Reply number 4']]);
     assert.equal(chat(id).some((m) => m.role === 'error'), false);
+    assert.ok(daemonRequests.every(type => ['status', 'listSessions'].includes(type)), 'private daemon receives read-only observations only');
     s.child.kill('SIGTERM'); await s.child.exited;
   } finally {
     await browser.close();

@@ -14,6 +14,7 @@ import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
@@ -1039,10 +1040,9 @@ export class Bots {
         || this.echoes.get(id)?.size
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)) return refused;
       const next = { ...bot, generationId: crypto.randomUUID() };
-      this.write(next, { previousGeneration: bot.generationId });
-      this.writeHelperState(next);
+      if (this.writeHelperState(next, { previousGeneration: bot.generationId }) !== true) return refused;
       const saved = this.read(id);
-      if (JSON.stringify(saved) !== JSON.stringify(next)) return refused;
+      if (!isDeepStrictEqual(saved, next)) return refused;
       return { ok: true, bot: saved };
     } catch { return refused; }
   }
@@ -1594,7 +1594,7 @@ export class Bots {
     // Chat projection is supporting evidence; a failed append cannot erase the outbox.
     try { this.append(id, { role: 'event', text, helperEventId: eventId }); } catch { /* durable pending receipt remains */ }
     // D100: Noam hears that the agent finished, in plain words, whether or not the automatic follow-up turn is allowed (D98 gate).
-    if (identity.kind === 'completion' && !stoppedIncarnation) {
+    if (!observationOnly && identity.kind === 'completion' && !stoppedIncarnation) {
       try {
         const helper = (() => { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).find((h) => h.paneId === identity.paneId); } catch { return null; } })();
         const what = String(helper?.task || 'the task').split(/[.\n]/)[0].trim().slice(0, 60) || 'the task';
@@ -1924,8 +1924,8 @@ export class Bots {
       }).join('');
   }
 
-  writeHelperState(bot) {
-    if (!this.write(bot)) return false;
+  writeHelperState(bot, options = {}) {
+    if (!this.write(bot, options)) return false;
     // The receipt must be durable before the source/follow can acknowledge it.
     for (const file of [path.join(this.folder(bot.id), 'bot.json'), this.folder(bot.id)]) {
       const fd = fs.openSync(file, 'r');
@@ -4230,7 +4230,11 @@ export class Bots {
     // Copy bot state too: a failed write must not append twice through a cached object.
     if(bot.ownerTaskIntake?.state==='pending' && JSON.stringify(bot.queued)===JSON.stringify(waiting))return;
     const alreadyDurable = new Set(Object.values(bot.helperEvents || {}).map((e) => e.queueText));
-    this.write({ ...bot, queued: [...(bot.queued || []), ...waiting.filter((text) => !alreadyDurable.has(text) || !bot.queued?.includes(text))] });
+    const queued = [...(bot.queued || []), ...waiting.filter((text) => !alreadyDurable.has(text) || !bot.queued?.includes(text))];
+    if (this.write({ ...bot, queued }) !== true) throw new Error('Cannot persist queued messages for the current bot generation.');
+    const persisted = this.read(id);
+    if (!persisted || persisted.id !== bot.id || persisted.generationId !== bot.generationId
+      || JSON.stringify(persisted.queued) !== JSON.stringify(queued)) throw new Error('Queued message persistence could not be verified.');
     // Repeated owner messages are distinct arrivals; remove only the saved prefix.
     if (this.queues.get(id) === queue && waiting.every((text, i) => queue[i] === text)) {
       queue.splice(0, waiting.length);

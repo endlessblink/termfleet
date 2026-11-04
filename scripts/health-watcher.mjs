@@ -7,8 +7,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { judge, settle } from './lib/health-watch.mjs';
+import { scanHelperLinks } from './link-check.mjs';
 import { Push } from '../termcontrol/bridge/push.mjs';
-const cfg = path.join(os.homedir(), '.config', 'termcontrol');
+const cfg = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
 const dir = path.join(cfg, 'health'); fs.mkdirSync(dir, { recursive: true });
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return d; } };
 const now = Date.now();
@@ -36,10 +37,12 @@ try {
     ledgerShadow = { ledger: n, db: Number(openStore(dbFile).prepare('SELECT COUNT(*) AS c FROM events').get().c) };
   }
 } catch { /* no plan database yet: nothing to compare */ }
-const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: read('bridge-heartbeat.json', {}).at, pendingOps, browserUnits, browserProcs, planDrift, ledgerShadow });
+const bridgeHeartbeat = read('bridge-heartbeat.json', {});
+const helperLinks = scanHelperLinks(path.join(cfg, 'bots'), { now, host: bridgeActive ? bridgeHeartbeat.helperLinks : null });
+const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: bridgeHeartbeat.at, pendingOps, browserUnits, browserProcs, planDrift, ledgerShadow, helperLinks });
 const prev = read('watcher-state.json', {});
 const { notify, state } = settle({ pending: prev.pending || [], announced: prev.announced || [] }, problems);
 const push = new Push();
 for (const p of notify) push.notify({ title: p.title, body: p.body, url: '/', force: true }).catch(() => {});
 fs.writeFileSync(path.join(dir, 'watcher-state.json'), JSON.stringify({ ...state, at: now }));
-fs.writeFileSync(path.join(dir, 'watcher-heartbeat.json'), JSON.stringify({ at: now }));
+fs.writeFileSync(path.join(dir, 'watcher-heartbeat.json'), JSON.stringify({ at: now, helperLinks: { coverage: helperLinks.coverage, lostTotal: helperLinks.lostTotal, unknown: helperLinks.unknown } }));

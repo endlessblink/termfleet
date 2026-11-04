@@ -2,6 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { judge } from '../../scripts/lib/health-watch.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { helperEventId } from '../bridge/helper-completions.mjs';
 const M = 60_000; const NOW = 10_000_000;
 const ok = { bridgeActive: true, bridgeHeartbeatAt: NOW - 30_000, pendingOps: [] };
 test('a healthy system raises nothing', () => assert.deepEqual(judge({ now: NOW, ...ok }), []));
@@ -22,6 +28,46 @@ test('a problem is announced only when two runs in a row see it, and once', () =
   r = settle(r.state, p); assert.deepEqual(r.notify.map((n) => n.key), ['bridge-silent']);
   r = settle(r.state, p); assert.deepEqual(r.notify, [], 'once');
   r = settle(r.state, []); assert.deepEqual(r.state, { pending: [], announced: [] });
+});
+test('lost helper notices persist and dedupe by full bot and event identity across runs',()=>{
+  const snapshot={coverage:'complete',lostTotal:1,bots:[{id:'bot',bot:'Helper bot',lost:['sameprefix-event-one']} ]};
+  const problems=judge({now:NOW,...ok,helperLinks:snapshot});assert.equal(problems.length,1);
+  let result=settle({pending:[],announced:[]},problems);assert.equal(result.notify.length,0);
+  result=settle(JSON.parse(JSON.stringify(result.state)),problems);assert.equal(result.notify.length,1);
+  result=settle(JSON.parse(JSON.stringify(result.state)),problems);assert.equal(result.notify.length,0);
+  const next=judge({now:NOW,...ok,helperLinks:{...snapshot,bots:[{...snapshot.bots[0],lost:['sameprefix-event-two']} ]}});
+  assert.notEqual(next[0].key,problems[0].key);
+  assert.deepEqual(judge({now:NOW,...ok,helperLinks:{coverage:'unknown',lostTotal:0,bots:[]}}),[],'unknown coverage is not a lost result alarm');
+});
+test('isolated actual watcher consumes canonical links, persists notices once and records unknown coverage',t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-watcher-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const repo=path.join(root,'repo'),home=path.join(root,'home'),cfg=path.join(home,'.config/termcontrol'),health=path.join(cfg,'health');
+  const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..'),copied=new Set();
+  const copy=file=>{
+    if(copied.has(file))return;copied.add(file);
+    const text=fs.readFileSync(path.join(source,file),'utf8'),target=path.join(repo,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,text);
+    for(const match of text.matchAll(/from\s+['"]([^'"]+)['"]/g))if(match[1].startsWith('.'))copy(path.normalize(path.join(path.dirname(file),match[1])));
+  };
+  copy('scripts/health-watcher.mjs');
+  const notices=path.join(root,'notices.jsonl');
+  fs.writeFileSync(path.join(repo,'termcontrol/bridge/push.mjs'),`import fs from 'node:fs';export class Push { async notify(value){fs.appendFileSync(process.env.FIXTURE_NOTICES,JSON.stringify(value)+'\\n');} }`);
+  const bin=path.join(root,'bin');fs.mkdirSync(bin);fs.writeFileSync(path.join(bin,'systemctl'),`#!${process.execPath}\nif(process.argv.includes('is-active'))console.log('active');`,{mode:0o755});
+  fs.mkdirSync(health,{recursive:true});const folder=path.join(cfg,'bots/bot');fs.mkdirSync(folder,{recursive:true});
+  const now=Date.now(),identity={botId:'bot',paneId:'pane',incarnation:'1',provider:'codex',sessionId:'session',turnId:'turn',kind:'completion'},key=helperEventId(identity);
+  const bot={id:'bot',name:'Fixture helper',generationId:'generation',provider:'codex',helperEvents:{[key]:{identity,at:now-180_000,state:'pending',queueText:'pending payload',parentIdentity:{generationId:'generation',provider:'codex',ownerMessageId:'owner'}}}};
+  fs.writeFileSync(path.join(folder,'bot.json'),JSON.stringify(bot));fs.writeFileSync(path.join(folder,'chat.jsonl'),JSON.stringify({id:'owner',role:'operator'})+'\n');
+  const run=()=>{
+    fs.writeFileSync(path.join(health,'bridge-heartbeat.json'),JSON.stringify({at:Date.now(),helperLinks:{version:1,observedAt:Date.now(),paused:false,draining:false}}));
+    const env={...process.env,HOME:home,TC_CONFIG_DIR:cfg,FIXTURE_NOTICES:notices,PATH:bin+path.delimiter+process.env.PATH};delete env.NODE_TEST_CONTEXT;
+    const result=spawnSync(process.execPath,[path.join(repo,'scripts/health-watcher.mjs')],{cwd:repo,env,encoding:'utf8',timeout:10_000});assert.equal(result.status,0,result.stderr);
+    return JSON.parse(fs.readFileSync(path.join(health,'watcher-heartbeat.json'),'utf8'));
+  };
+  assert.equal(run().helperLinks.coverage,'complete');assert.equal(fs.existsSync(notices),false);
+  run();run();assert.equal(fs.readFileSync(notices,'utf8').trim().split('\n').length,1);
+  bot.helperEvents[key].executionCancelled=true;fs.writeFileSync(path.join(folder,'bot.json'),JSON.stringify(bot));run();
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(health,'watcher-state.json'),'utf8')).pending,[]);
+  fs.writeFileSync(path.join(folder,'chat.jsonl'),'{');assert.equal(run().helperLinks.coverage,'unknown');
+  assert.equal(fs.readFileSync(notices,'utf8').trim().split('\n').length,1,'held and unreadable data never notify lost');
 });
 // S2.30: browser build-up is an alarm, measured on the real system (normal today: 1 browser service, 18 processes).
 test('more than one bot-browser service, or a browser group that has grown past 150 processes, raises one notice', () => {
