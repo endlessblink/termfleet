@@ -400,3 +400,13 @@ The existing finished-observation safety recipe now also requires the actual
 team-start enrollment regression, so future canonical admission cannot omit it.
 Fresh final-source causal proofs, canonical admission and a successful immutable
 dry ship are required again; earlier revision receipts are not reused as approval.
+
+The nested exact-revision smoke proof for `b7509c99` then exposed a second source
+dependency: the smoke command invoked the checkout's launcher, hidden when both
+source and release live under separate private temporary paths. That proof
+failed and wrote no success receipt (`2f6153ed65daa4f2`). The smoke command now
+uses the launcher's copy inside the exact archived artifact. The archived test
+fixture links installed dependencies by resolved entry, so it does not secretly
+depend on its disposable source checkout. Both actual smoke paths pass with
+the original 20-second deadlines (`37d2ec766a4698d1`). No boundary or assertion
+was weakened; final exact-source admission is still pending.

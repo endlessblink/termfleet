@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T15:20:15.019Z",
+  "updatedAt": "2026-11-04T15:23:14.889Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18504,8 +18504,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T15:20:15.019Z",
-          "note": "6036e7e8 exact admission passed 540/540 and both synthetic moves, but dry ship failed because private /tmp masked the temporary release artifact (60127f83762be948). Actual immutable artifact smoke RED 503b1bce44294b53; exact read-only artifact cwd mount correction passes 9/9 smoke, physical boundary and rollback guards (fe1ccaa225c78aff). Host records, daemon, HOME and network remain isolated. Fresh source-bound admission required; no activation."
+          "at": "2026-11-04T15:23:14.889Z",
+          "note": "Nested exact-revision proof for b7509c99 exposed that smoke still invoked the source-checkout launcher (2f6153ed65daa4f2); no new-source success receipt was recorded. Smoke now invokes the launcher inside its immutable artifact. Archived fixture resolves installed dependency artifacts independently of temporary source checkout. Source and temporary artifact smoke both pass with original 20-second deadlines (37d2ec766a4698d1). Fresh exact admission remains required."
         }
       ],
       "owner": "termfleet",
@@ -18598,6 +18598,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "6036e7e8 exact admission passed 540/540 and both synthetic moves, but dry ship failed because private /tmp masked the temporary release artifact (60127f83762be948). Actual immutable artifact smoke RED 503b1bce44294b53; exact read-only artifact cwd mount correction passes 9/9 smoke, physical boundary and rollback guards (fe1ccaa225c78aff). Host records, daemon, HOME and network remain isolated. Fresh source-bound admission required; no activation."
+        },
+        {
+          "at": "2026-11-04T15:23:14.889Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Nested exact-revision proof for b7509c99 exposed that smoke still invoked the source-checkout launcher (2f6153ed65daa4f2); no new-source success receipt was recorded. Smoke now invokes the launcher inside its immutable artifact. Archived fixture resolves installed dependency artifacts independently of temporary source checkout. Source and temporary artifact smoke both pass with original 20-second deadlines (37d2ec766a4698d1). Fresh exact admission remains required."
         }
       ]
     },

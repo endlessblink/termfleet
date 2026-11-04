@@ -92,7 +92,7 @@ async function smoke(dest) {
   const tmp = fs.mkdtempSync('/tmp/tf-release-smoke-');
   try {
     const env=privateBridgeEnvironment(tmp,{port:0});
-    const spec=privateProcessSpec(process.execPath,[path.join(here,'lib/private-process-boundary.mjs'),'--release-smoke',dest,tmp],{root:tmp,env,cwd:dest});
+    const spec=privateProcessSpec(process.execPath,[path.join(dest,'scripts/lib/private-process-boundary.mjs'),'--release-smoke',dest,tmp],{root:tmp,env,cwd:dest});
     const child=spawn(spec.command,spec.args,{...spec.options,stdio:'ignore'});
     await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error(`Private smoke failed (${signal||code}); nothing was switched.`)));});
     return true;

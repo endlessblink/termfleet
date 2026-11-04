@@ -19,7 +19,9 @@ for(const temporaryArtifact of [false,true])test(`actual smoke startup isolates 
     artifact=path.join(root,'release');fs.mkdirSync(artifact);
     const tar=execFileSync('git',['-C',repo,'archive','--format=tar','HEAD','scripts','shared','termcontrol','package.json','package-lock.json'],{maxBuffer:128*1024*1024});
     execFileSync('tar',['-x','-C',artifact],{input:tar});
-    fs.symlinkSync(path.join(repo,'node_modules'),path.join(artifact,'node_modules'));
+    const modules=path.join(artifact,'node_modules');fs.mkdirSync(modules);
+    for(const name of fs.readdirSync(path.join(repo,'node_modules')))
+      fs.symlinkSync(fs.realpathSync(path.join(repo,'node_modules',name)),path.join(modules,name));
     execFileSync('chmod',['-R','a-w',artifact]);
   }
   fs.mkdirSync(host,{recursive:true});
