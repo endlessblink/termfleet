@@ -46,7 +46,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'Private phone and desktop reload/reconnect verify one visible conservative row; paused host effect guards remain active.',
     sunset:'Replaces aggregate-idle-only finished-row inference and observation-triggered automatic wake.',
-    tests:['termcontrol/test/team-start-staging.test.mjs','termcontrol/test/helper-finished-projection.test.mjs','termcontrol/test/helper-finished-projection-ui.test.mjs','termcontrol/test/passive-helper-completion-process.test.mjs']},
+    tests:['termcontrol/test/team-start-staging.test.mjs','termcontrol/test/helper-finished-projection.test.mjs','termcontrol/test/helper-finished-projection-ui.test.mjs','termcontrol/test/passive-helper-completion-process.test.mjs','termcontrol/test/passive-helper-publication.test.mjs']},
   {id:'owned-integration',step:'Keeping helper work before closing',scope:'Only exact registered helper-owned branches and worktrees; main and ordinary panes stay outside this policy.',
     fault:'Unknown authority or upstream drift refuses integration and closure; work stays in place.',
     authority:'Compare-and-swap target update only after isolated checks; no branch deletion or reset.',

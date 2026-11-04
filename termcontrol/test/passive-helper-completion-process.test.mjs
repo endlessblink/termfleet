@@ -10,18 +10,19 @@ import { pathToFileURL } from 'node:url';
 import { createEventLog } from '../bridge/events-db.mjs';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-test('the real paused server captures a helper completion without dispatching or changing prior work', { timeout: 45000 }, async t => {
+for (const publish of [false, true]) test(publish ? 'the real server publishes exact owned completion while interrupted polling stays blocked' : 'the real paused server captures a helper completion without dispatching or changing prior work', { timeout: 45000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-passive-process-'));
   const cfg = path.join(root, 'cfg'), fixtureProviderRoot = path.join(root, 'provider-fixture'), data = path.join(root, 'data');
   const write = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
   const botId = 'aaaaaaaaaaaa', paneId = 'terminal-fixture-worker', sessionId = '11111111-1111-4111-8111-111111111111';
   const bot = write(path.join(cfg, 'bots', botId, 'bot.json'), JSON.stringify({ id: botId, name: 'Private fixture', provider: 'codex', model: 'synthetic-model', cwd: root,
     sessions: { codex: 'retained-bot-session' }, queued: ['retained queue entry'], inflight: { text: 'uncertain input', resumed: true },
+    ...(publish ? { generationId: 'exact-parent-generation' } : {}),
     helperEvents: { retained: { state: 'uncertain', receipt: 'original' } } }));
-  const chat = write(path.join(cfg, 'bots', botId, 'chat.jsonl'), JSON.stringify({ role: 'bot', text: '', question: { text: 'Retained real question?', options: ['One', 'Two'] } }) + '\n');
+  const chat = write(path.join(cfg, 'bots', botId, 'chat.jsonl'), (publish ? JSON.stringify({ id:'exact-owner',role:'operator',text:'Check and report the result.' })+'\n' : '') + JSON.stringify({ role: 'bot', text: '', question: { text: 'Retained real question?', options: ['One', 'Two'] } }) + '\n');
   const ledger = write(path.join(cfg, 'requirements', 'ledger.jsonl'), JSON.stringify({ type: 'fixture_retained', id: 'R-1', status: 'assigned' }) + '\n');
-  const uncertain = write(path.join(cfg, 'automatic-operations', 'original.pending.json'), '{"state":"uncertain","id":"original","text":"must not replay"}\n');
-  const pause = write(path.join(cfg, 'automatic-actions.paused'), 'fixture pause\n');
+  const uncertain = write(path.join(cfg, 'automatic-operations', 'original.pending.json'), publish ? JSON.stringify({version:1,id:'original',label:'bot-events',reference:null,at:1}) : '{"state":"uncertain","id":"original","text":"must not replay"}\n');
+  const pause = publish ? write(path.join(cfg,'automatic-operations','held.pending.json'), JSON.stringify({version:1,id:'held',label:'held-delivery',reference:null,at:1})) : write(path.join(cfg, 'automatic-actions.paused'), 'fixture pause\n');
   const originalBot = JSON.parse(fs.readFileSync(bot, 'utf8'));
   write(path.join(cfg, 'bots', botId, 'helpers.json'), JSON.stringify([{paneId,at:1,provider:'codex',sessionId,task:'Synthetic passive result',completionEnrollment:{source:'unused',cursor:0}}]));
   const originalChat=fs.readFileSync(chat,'utf8');
@@ -96,14 +97,23 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
     saved=JSON.parse(fs.readFileSync(bot,'utf8'));
     const event=Object.values(saved.helperEvents||{}).find(event=>event.identity?.turnId==='passive-turn');
     const rows=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean);
-    if(event && rows.some(row=>{try{return Boolean(JSON.parse(row).helperEventId);}catch{return false;}}))break;
+    if(event && rows.some(row=>{try{return Boolean(JSON.parse(row)[publish?'helperCompletionId':'helperEventId']);}catch{return false;}}))break;
     await delay(1000);
   }
   const event=Object.values(saved.helperEvents||{}).find(event=>event.identity?.turnId==='passive-turn');
   assert.equal(event?.state,'observed',JSON.stringify({saved,output}));
   assert.match(event.text,/Exact synthetic result/);
   assert.ok(fs.readFileSync(chat,'utf8').startsWith(originalChat));
-  const appended=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean).map(JSON.parse);assert.ok(appended.length>0 && appended.every(row=>row.role==='event' && row.helperEventId));
+  const appended=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean).map(JSON.parse);
+  if (!publish) assert.ok(appended.length>0 && appended.every(row=>row.role==='event' && row.helperEventId));
+  else {
+    const finished=appended.filter(row=>row.system==='finished');
+    assert.equal(finished.length,1,JSON.stringify({reason:'exact durable finish must reach the chat despite a retained polling operation',event,enrollments:saved.helperEnrollments,generation:saved.generationId,appended,output}));
+    assert.equal(finished[0].helperCompletionId, Object.keys(saved.helperEvents).find(id=>saved.helperEvents[id]===event));
+    assert.equal(finished[0].text,'Agent · turn ended; result unverified.');
+    assert.ok(appended.every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)));
+    const status=await read();assert.equal(status.runtime.automatic_actions.paused,true);
+  }
   assert.deepEqual(saved.queued,originalBot.queued);assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
   assert.ok(calls.some(call => call.type === 'listSessions'), 'actual cadence reached the private daemon');
   assert.deepEqual(calls.filter(call => call.type !== 'listSessions'), [], 'no input or mutation reached the daemon');

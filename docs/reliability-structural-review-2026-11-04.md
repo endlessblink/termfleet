@@ -410,3 +410,46 @@ fixture links installed dependencies by resolved entry, so it does not secretly
 depend on its disposable source checkout. Both actual smoke paths pass with
 the original 20-second deadlines (`37d2ec766a4698d1`). No boundary or assertion
 was weakened; final exact-source admission is still pending.
+
+## R-23667: interrupted polling also hides completion evidence
+
+Revision `8e363ecd6be0f2735a51213bb394d790f616f90a` passed all four
+causal recipes, 563 canonical checks and both synthetic moves
+(`7ac2551b2f9ae812`). These receipts cover that revision only; the further
+correction below requires fresh admission and no release has been activated.
+
+Read-only live metadata showed retained `bot-events` and `held-delivery`
+operation intents alongside an uncertain delivery, with no maintenance marker.
+The automatic barrier retains those aggregate operations and blocks the active
+bot-event loop. That loop was also the only publisher of identity-linked finish
+rows. Passive source observation persisted receipts but intentionally could not
+publish those rows. No marker or delivery was removed, settled or replayed.
+
+The new real-process regression preserved the original paused-server case and
+all 45-second deadlines, daemon request guards, provider/subprocess/socket
+denials, prior chat prefix, queue, in-flight work, question and retained bytes.
+Its added exact-owner case captured the completion but failed with zero visible
+finish rows before the correction (`fe9161319c63dc3e`).
+
+A separate drained passive publisher reuses the existing strict projection with
+only bound read/chat/append capabilities. It has no wake, reconcile, queue,
+terminal-input, follow-retirement or close capability. Publication failures
+leave receipts intact for retry. Source observation failures cannot skip the
+publication stage. The new real-process case now passes
+(`460ce0b72fd5d1a8`) while automatic actions remain paused and interrupted
+operation bytes remain identical. The receipt-only observer and its no-finished-
+publication assertion remain unchanged.
+
+This is part of S2.14/S2.15/S2.24/S2.25 and S2.35, not a new competing plan.
+S2.15 remains reopened. This correction makes an exact recorded turn ending
+visible as unverified evidence; it does not claim a checked findings report.
+Unknown historical helper identity is still refused. The reported real helper
+has that enrollment gap, so neither retrospective repair nor report replay is
+claimed. Full operation-local recovery, checked findings in the real chat,
+authorized activation and the clean real day remain unverified/in_progress.
+
+The final focused observation/publication/projection/process suite passes all
+30 checks with no skips or cancellations (`29f3fcc5b750cead`). Added publisher
+checks cover append failure/restart retry, exact deduplication, draining, new
+owner, foreign generation and unresolved source while retaining the interrupted
+intent byte-for-byte. Syntax, issue validation and diff checks also pass.

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T15:23:14.889Z",
+  "updatedAt": "2026-11-04T15:35:46.999Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18255,17 +18255,17 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T07:53:58.016Z",
-          "note": "helper-completions projectHelperCompletions derives conservative turn-ended/result-unverified row from intact accepted identity and known resolved enrollment; bot-events repairs projection even ended follows; bots acceptHelperEvent keeps passive receipt capability from waking"
+          "at": "2026-11-04T15:31:03.819Z",
+          "note": "R-23667 investigation: live bot-events and held-delivery pending markers remain retained; reason() globally pauses botEvents, the only path calling projectHelperCompletions. Candidate is separately drained passive publication of strictly validated unverified finish rows, without clearing markers, dispatch, queue, close or uncertain replay. Existing receipt-only observer remains unchanged."
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-04T07:59:28.197Z",
-          "note": "Headless isolated authenticated server browser regression passed desktop1440 and phone390 initial/reload/reconnect, one exact visible helper row and existing menu copy of separate fenced fixture report (c2f95b0e2af26bd1). Browser RED showed helperEventId routed plain row into report card; distinct helperCompletionId corrected it without UI changes. Logic issue evidence vocabulary rejects browser-render, recorded here as focused isolated regression. Production not proven"
+          "at": "2026-11-04T15:35:46.999Z",
+          "note": "Final focused observation/publication/projection/process suite 30/30 passes, zero skips or cancellations (29f3fcc5b750cead). Original receipt-only no-publication assertion and original 45-second process deadline remain. Failed append retries across restart; foreign generation, new owner, unresolved source and drain refuse publication. Pending intents remain byte-identical and no provider/input/queue action runs. Exact-source admission and real chat proof pending."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Reproduce accepted lifecycle finish with aggregate working state before changing projection",
+      "nextAction": "Admit exact-source passive publication release, obtain bridge-restart approval, then prove the next natural owned helper finish reaches the real chat; retained work must not replay",
       "history": [
         {
           "at": "2026-11-04T07:46:42.379Z",
@@ -18330,6 +18330,24 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Headless isolated authenticated server browser regression passed desktop1440 and phone390 initial/reload/reconnect, one exact visible helper row and existing menu copy of separate fenced fixture report (c2f95b0e2af26bd1). Browser RED showed helperEventId routed plain row into report card; distinct helperCompletionId corrected it without UI changes. Logic issue evidence vocabulary rejects browser-render, recorded here as focused isolated regression. Production not proven"
+        },
+        {
+          "at": "2026-11-04T15:31:03.819Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "R-23667 investigation: live bot-events and held-delivery pending markers remain retained; reason() globally pauses botEvents, the only path calling projectHelperCompletions. Candidate is separately drained passive publication of strictly validated unverified finish rows, without clearing markers, dispatch, queue, close or uncertain replay. Existing receipt-only observer remains unchanged."
+        },
+        {
+          "at": "2026-11-04T15:35:08.017Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "R-23667 real-process RED fe9161319c63dc3e: receipt captured but zero visible finishes under retained bot-events/held-delivery intents. Corrected host cadence GREEN 460ce0b72fd5d1a8 publishes one exact unverified row while automatic actions remain paused; all subprocess/socket/daemon, prior queue/inflight/question and pending-byte guards remain. Full final suite and fresh release admission still pending."
+        },
+        {
+          "at": "2026-11-04T15:35:46.999Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final focused observation/publication/projection/process suite 30/30 passes, zero skips or cancellations (29f3fcc5b750cead). Original receipt-only no-publication assertion and original 45-second process deadline remain. Failed append retries across restart; foreign generation, new owner, unresolved source and drain refuse publication. Pending intents remain byte-identical and no provider/input/queue action runs. Exact-source admission and real chat proof pending."
         }
       ]
     },
@@ -18867,7 +18885,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Lock default launch through repeated follows and passive completion across restart before changing registration",
+      "nextAction": "Admit reviewed default-provider enrollment with the passive publication change, then prove new natural owned completion delivery after authorized activation; do not invent historical identity",
       "history": [
         {
           "at": "2026-11-04T15:09:01.384Z",

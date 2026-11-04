@@ -124,6 +124,7 @@ import { createAutomaticActionBarrier } from './automation-pause.mjs';
 import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt } from './automatic-bot-delivery.mjs';
 import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
 import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
+import { createHelperCompletionPublisher } from './helper-completion-publication.mjs';
 import { createCompletionObservation } from './completion-observation.mjs';
 import { createDeliveryReconciler, createDeliveryObserver } from './delivery-reconciliation.mjs';
 import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS } from './terminal-health.mjs';
@@ -667,6 +668,7 @@ automatic.registerTimer(() => clearInterval(deliveryObservationTimer));
 const observeHelperCompletions = createHelperCompletionObserver({ automatic, bots, currentPanes,
   readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
   readLifecycle: completionLifecycle });
+const publishHelperCompletions = createHelperCompletionPublisher({ automatic, bots });
 const observeManualHelperReturns = createManualHelperReturnObserver({ automatic, bots, currentPanes,
   readLifecycle: completionLifecycle,
   readQuestion: async pane => {
@@ -674,8 +676,12 @@ const observeManualHelperReturns = createManualHelperReturnObserver({ automatic,
     return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen) || null;
   } });
 const helperCompletionObservationTimer = setInterval(() => {
-  observeHelperCompletions().then(() => observeManualHelperReturns())
-    .catch(() => console.error('[helper completion] observation unavailable'));
+  observeHelperCompletions()
+    .catch(() => console.error('[helper completion] observation unavailable'))
+    .then(() => publishHelperCompletions())
+    .catch(() => console.error('[helper completion] publication unavailable'))
+    .then(() => observeManualHelperReturns())
+    .catch(() => console.error('[helper completion] manual return observation unavailable'));
 }, 30_000);
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
