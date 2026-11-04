@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T17:21:14.796Z",
+  "updatedAt": "2026-11-04T17:24:39.363Z",
   "issues": [
     {
       "id": "TF-001",
@@ -15816,14 +15816,14 @@
       "guard": "node --test termcontrol/test/automation-pause.test.mjs",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-04T08:08:59.221Z",
-          "note": "Exact automatic bot-chat recovery: named receiver current generation, occurrence/pane/text digest-bound sendId, operator/system row only; missing/legacy/terminal/held remain UNKNOWN. Source and RED causal assertions in docs/audits/tf143-exact-automatic-bot-receipts-2026-11-04.md. Bot registry reference termcontrol checker passed. No live restart or send."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-04T17:21:14.795Z",
           "note": "Shared retained-operation classification now preserves delivery scope during execution and reconstruction. Four causal RED cases pass; adjacent pause/drain/delivery suite57/57 (fa5201656b1d19b4). Persistence suite13/13 after added same-process global storage-failure assertions. Independent code review found no actionable defect. Syntax/diff/doctor pass. Source only; live remains5e7925e7, pending digests unchanged. Legacy null-reference aggregate jobs cannot be safely scoped; future registration-only parents require exhaustive effect journaling first."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-04T17:24:39.363Z",
+          "note": "Candidate222c2549234a0a2b492a044bfac64315da266c42 clean-source admission complete: causal old5e/new assertion proof f2bb77d6ccc69bb5;576 canonical checks and both private moves22c45910b4133e4f; immutable dry startup b5266dcfcb06e828. Review /tmp/tf-reviewed-222c2549/RELEASE_REVIEW.md. New source-specific bridge restart approval requested per HANDOFF317-320, no activation. Live remains5e; original checked-report, legacy aggregate uncertainty and full real day remain open."
         }
       ],
       "owner": "termfleet",
@@ -15998,6 +15998,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Shared retained-operation classification now preserves delivery scope during execution and reconstruction. Four causal RED cases pass; adjacent pause/drain/delivery suite57/57 (fa5201656b1d19b4). Persistence suite13/13 after added same-process global storage-failure assertions. Independent code review found no actionable defect. Syntax/diff/doctor pass. Source only; live remains5e7925e7, pending digests unchanged. Legacy null-reference aggregate jobs cannot be safely scoped; future registration-only parents require exhaustive effect journaling first."
+        },
+        {
+          "at": "2026-11-04T17:24:39.363Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Candidate222c2549234a0a2b492a044bfac64315da266c42 clean-source admission complete: causal old5e/new assertion proof f2bb77d6ccc69bb5;576 canonical checks and both private moves22c45910b4133e4f; immutable dry startup b5266dcfcb06e828. Review /tmp/tf-reviewed-222c2549/RELEASE_REVIEW.md. New source-specific bridge restart approval requested per HANDOFF317-320, no activation. Live remains5e; original checked-report, legacy aggregate uncertainty and full real day remain open."
         }
       ]
     },
