@@ -662,6 +662,14 @@ checker passes, lifecycle remains unknown. Overall **in_progress — installed,
 full requested result-delivery behavior not yet proven**. Approval gate satisfied.
 # Prospective completion ownership correction
 
+Exact source d5d0b7af8c5c5a0fcead55e8ffabc690c74418c3 admitted, not installed:
+causal installed222c assertion-failure/new-pass proof ce9ea0c1c92ab524;
+canonical576/576 and both private moves83e6a01c671bd4c5; immutable dry ship,
+D97/D101 and confined startup smoke Would switch c7c7bfe0ff033644.
+Review artifact: /tmp/tf-reviewed-d5d0b7af/RELEASE_REVIEW.md.
+HANDOFF317–320 source-specific bridge restart approval remains pending.
+Three retained-operation digests unchanged. Installed222c stays authoritative.
+
 Implemented source candidate: six new regression cases; completion suite36/36.
 Four original cases failed before the source change (ordinary wake count,
 unadmitted RAM work, false receipt acknowledgement, false queue persistence).

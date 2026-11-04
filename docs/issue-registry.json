@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T19:24:03.166Z",
+  "updatedAt": "2026-11-04T19:27:15.909Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16095,18 +16095,18 @@
       "guard": "node --test termcontrol/test/codex-completion-delivery.test.mjs termcontrol/test/helper-link.test.mjs termcontrol/test/bot-caller.test.mjs",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-10-28T13:38:37.967Z",
-          "note": "Exact candidate26914f7 integrated from matching base4b0d52c; bundle a6e1fb90ad21567e78d39448e4d9b78671f756c1dd3dda09ed004974b12c3881 verified. Source-only; single bridge writer assumption."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-04T19:24:03.166Z",
           "note": "Prospective single typed completion obligation: six new regressions cover ordinary-wake bypass, one reporting queue across restart, refused first/duplicate persistence, refused durable queue transition, and source cursor/follow retention. Original four cases causally failed before correction. Focused completion suite36/36; adjacent suites147/147 before final two added cases. Existing fsync fault fixture now returns the real writer result; all original assertions unchanged. Read-only independent review found no actionable issue. Source only; installed222c unchanged and legacy global holds remain. Exact clean admission and live checked findings still owed."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-04T19:27:15.909Z",
+          "note": "Exact d5d0b7af source admitted, not installed. Causal installed222c RED/new GREEN ce9ea0c1c92ab524; canonical576/576 and both private moves83e6a01c671bd4c5; immutable dryship D97/D101 and confined startup smoke Wouldswitch c7c7bfe0ff033644. Review /tmp/tf-reviewed-d5d0b7af/RELEASE_REVIEW.md. Source-specific bridge restart authority pending under HANDOFF317-320. No old replay, hold clearing, Desk resume or keeper stop. Real checked findings, original missing report and natural completion remain unverified."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Keep activation gated on supported legacy admission/timer stop and reconciliation of already-issued effects; after authorized activation verify loaded fingerprint, helper/follow/queue behavior and separate wake/input/cache/output counters.",
+      "nextAction": "Admit exact d5d0b7af single typed completion reporting obligation against installed222c; require reviewed source-specific activation authority, then observe a new natural owned completion and checked findings. Legacy aggregate holds and retained deliveries remain untouched. Broader strict duplicate receipt and exact follow-retirement proof remain open.",
       "history": [
         {
           "at": "2026-10-28T13:36:59.809Z",
@@ -16165,6 +16165,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Prospective single typed completion obligation: six new regressions cover ordinary-wake bypass, one reporting queue across restart, refused first/duplicate persistence, refused durable queue transition, and source cursor/follow retention. Original four cases causally failed before correction. Focused completion suite36/36; adjacent suites147/147 before final two added cases. Existing fsync fault fixture now returns the real writer result; all original assertions unchanged. Read-only independent review found no actionable issue. Source only; installed222c unchanged and legacy global holds remain. Exact clean admission and live checked findings still owed."
+        },
+        {
+          "at": "2026-11-04T19:27:15.909Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Exact d5d0b7af source admitted, not installed. Causal installed222c RED/new GREEN ce9ea0c1c92ab524; canonical576/576 and both private moves83e6a01c671bd4c5; immutable dryship D97/D101 and confined startup smoke Wouldswitch c7c7bfe0ff033644. Review /tmp/tf-reviewed-d5d0b7af/RELEASE_REVIEW.md. Source-specific bridge restart authority pending under HANDOFF317-320. No old replay, hold clearing, Desk resume or keeper stop. Real checked findings, original missing report and natural completion remain unverified."
         }
       ]
     },
