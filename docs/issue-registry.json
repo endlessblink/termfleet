@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T17:24:39.363Z",
+  "updatedAt": "2026-11-04T19:08:13.231Z",
   "issues": [
     {
       "id": "TF-001",
@@ -15822,12 +15822,12 @@
         },
         {
           "kind": "source",
-          "at": "2026-11-04T17:24:39.363Z",
-          "note": "Candidate222c2549234a0a2b492a044bfac64315da266c42 clean-source admission complete: causal old5e/new assertion proof f2bb77d6ccc69bb5;576 canonical checks and both private moves22c45910b4133e4f; immutable dry startup b5266dcfcb06e828. Review /tmp/tf-reviewed-222c2549/RELEASE_REVIEW.md. New source-specific bridge restart approval requested per HANDOFF317-320, no activation. Live remains5e; original checked-report, legacy aggregate uncertainty and full real day remain open."
+          "at": "2026-11-04T19:08:13.231Z",
+          "note": "Owner button approved reviewed222c restart. Installed immutable222c2549234a0a2b492a044bfac64315da266c42 at19:05:27.623Z PID3751083; authenticated source99dabba0828cb886880bc5a8d3b3ae075cab3730e9602892fbb5a093565bed5b, assets and original data binding match. Three pending digests unchanged; legacy global hold stays. Ten saved notices remain unique; actual installed localhost chat DOM1440/390 initial/reload/reconnect passes read-only with records unchanged d0c3be7c24f2af11. Doctor passes. Natural delivery uncertainty transition, original pc-helper identity, checked findings and full day remain unproven; no replay, Desk resume or keeper stop."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "New S2.35 same-process delivery-scope correction needs exact clean-source causal/canonical admission and source-specific bridge-only activation authority. Legacy aggregates remain globally blocked and must not replay. Earlier quarantine-artifact review remains a separate gate; old accepted HTTP work and legacy effects remain unknown.",
+      "nextAction": "Approved222c delivery-scope correction installed and authenticated runtime/chat readback passes. Observe next natural owned completion and checked report, then a clean real day. Legacy null-reference aggregates remain globally blocked and must not replay; future operation-local scheduler recovery requires exhaustive per-effect journals. Earlier quarantine review is separate; old accepted HTTP work and legacy effects remain unknown.",
       "history": [
         {
           "at": "2026-10-28T10:39:54.466Z",
@@ -16004,6 +16004,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Candidate222c2549234a0a2b492a044bfac64315da266c42 clean-source admission complete: causal old5e/new assertion proof f2bb77d6ccc69bb5;576 canonical checks and both private moves22c45910b4133e4f; immutable dry startup b5266dcfcb06e828. Review /tmp/tf-reviewed-222c2549/RELEASE_REVIEW.md. New source-specific bridge restart approval requested per HANDOFF317-320, no activation. Live remains5e; original checked-report, legacy aggregate uncertainty and full real day remain open."
+        },
+        {
+          "at": "2026-11-04T19:08:13.231Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Owner button approved reviewed222c restart. Installed immutable222c2549234a0a2b492a044bfac64315da266c42 at19:05:27.623Z PID3751083; authenticated source99dabba0828cb886880bc5a8d3b3ae075cab3730e9602892fbb5a093565bed5b, assets and original data binding match. Three pending digests unchanged; legacy global hold stays. Ten saved notices remain unique; actual installed localhost chat DOM1440/390 initial/reload/reconnect passes read-only with records unchanged d0c3be7c24f2af11. Doctor passes. Natural delivery uncertainty transition, original pc-helper identity, checked findings and full day remain unproven; no replay, Desk resume or keeper stop."
         }
       ]
     },

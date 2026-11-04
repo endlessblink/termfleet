@@ -624,3 +624,39 @@ after the reviewable build. Previous approval was already consumed by installed5
 The existing registry now records candidate proof separately from loaded revision;
 the checker preserves lifecycle unknown. Overall **in_progress**; this candidate's
 activation gate is **manual_action_required** until the button answer arrives.
+
+## Approved222c installation and readback, 4 Nov21:05 local
+
+Owner answered the exact reviewed-release button with "Approve this reviewed
+bridge restart". Clean source222c2549234a0a2b492a044bfac64315da266c42 remained
+unchanged. Normal durable immutable ship passed confined startup and restarted
+only the bridge (`05d7f6cbf26ade0f`). Installed path is
+`/home/endlessblink/.cache/termfleet/releases/unify-222c254923`.
+
+Authenticated normal-loopback memory-session metadata confirms loaded
+PID3751083 at2026-11-04T19:05:27.623Z and exact source fingerprint
+`99dabba0828cb886880bc5a8d3b3ae075cab3730e9602892fbb5a093565bed5b`.
+Served assets match, and the original runtime data directory remains authoritative.
+All three retained pending-operation digests match the pre-ship baseline; legacy
+aggregate holds still pause automation. Doctor confirms canonical keeper alignment
+and unchanged desktop PID41622. No terminal/keeper restart, Desk resume, pending
+replay, retained-record change, GitHub push, hook or paid review occurred.
+
+The ten saved conservative notices remain exactly one copy each with current
+owner/generation/enrollment proof. Actual installed localhost chat DOM at1440/390
+shows one exact conservative row through initial load, reload and reconnect;
+non-GET and unrelated requests blocked, read acknowledgements stripped, original
+bot/chat/helper records unchanged (`d0c3be7c24f2af11`). This is saved-row rendering
+proof, not a natural new completion, physical-device acceptance, original missing
+helper identity, actual uncertain-delivery transition or checked findings report.
+Evidence saved under `/tmp/tf-reviewed-222c2549/`: installed-readback.json,
+retained-operation-digests.json, saved-completions.json and live-finished-ui.json.
+Historical5e UI evidence was preserved exactly while the fixed-output runner ran.
+
+The prior install's18:20:23–21:05:00 local window still has only one owner request,
+one answer and zero counted failures. This has no new owned completion and is not
+a clean real day or measured reliability improvement. New installation resets its
+own observation boundary to21:05:27 local. Existing S2.15/S2.35 stay open; registry
+reference/surface evidence updated with loaded222c and consent requirements intact;
+checker passes, lifecycle remains unknown. Overall **in_progress — installed,
+full requested result-delivery behavior not yet proven**. Approval gate satisfied.
