@@ -24,8 +24,21 @@ const saveRepair = (context, env) => {
 export function recordCanonicalTranscriptIntake({ item, repo }, { env = process.env } = {}) {
   if (!item || !path.isAbsolute(item.source || '') || !path.isAbsolute(repo || '')) return false;
   try {
-    const source = fs.realpathSync(item.source);
     const codex = fs.realpathSync(env.CODEX_HOME || path.join(env.HOME || os.homedir(), '.codex'));
+    let source;
+    try { source = fs.realpathSync(item.source); }
+    catch (error) {
+      if (error.code !== 'ENOENT') return false;
+      try { fs.lstatSync(item.source); return false; }
+      catch (missing) { if (missing.code !== 'ENOENT') return false; }
+      // Codex moves the file on archival; the ledger's original source remains
+      // its owner identity. Only a missing file under the real sessions tree may
+      // resolve the exact archived basename, never an external or invalid source.
+      const parent = fs.realpathSync(path.dirname(item.source));
+      const sessions = path.join(codex, 'sessions');
+      if (parent !== sessions && !parent.startsWith(sessions + path.sep)) return false;
+      source = fs.realpathSync(path.join(codex, 'archived_sessions', path.basename(item.source)));
+    }
     if (!['sessions', 'archived_sessions'].some(dir => source.startsWith(path.join(codex, dir) + path.sep))) return false;
     const fd=fs.openSync(source,'r');
     let first;

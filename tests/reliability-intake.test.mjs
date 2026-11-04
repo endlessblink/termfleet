@@ -93,6 +93,40 @@ test('desktop cause command recovers only verified canonical session metadata wi
   assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false);
 });
 
+test('archiving a canonical conversation preserves its original request binding without admitting another owner', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'repair-archived-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const id='11111111-2222-3333-4444-555555555555',codex=path.join(root,'.codex');
+  const sessions=path.join(codex,'sessions/2026/11/04'),archive=path.join(codex,'archived_sessions');
+  fs.mkdirSync(sessions,{recursive:true});fs.mkdirSync(archive);
+  const source=path.join(sessions,`rollout-2026-11-04T08-59-38-${id}.jsonl`),archived=path.join(archive,path.basename(source));
+  const env={HOME:root,CODEX_HOME:codex,TERMFLEET_RELIABILITY_DIR:path.join(root,'reliability')};
+  const item={id:'R-1',source,msgId:'original-message'};
+  const metadata=(sessionId=id,cwd=root)=>JSON.stringify({type:'session_meta',payload:{id:sessionId,cwd}})+'\nPRIVATE TRANSCRIPT MUST NOT BE PARSED\n';
+  fs.writeFileSync(source,metadata());fs.renameSync(source,archived);
+  assert.deepEqual(recordCanonicalTranscriptIntake({item,repo:root},{env}),{sessionId:id});
+  const cause={rule:'Physical archival movement discarded the original canonical owner.',change:'Verified archive metadata preserves the original logical request binding.',at:Date.now()};
+  assert.equal(registerCauseRepair({task:'repair',cause,requestId:item.id,repo:root},{env:{...env,CODEX_THREAD_ID:id}}).registered,true);
+  const scope=readRepairScope({sessionId:id,repo:root},{directory:env.TERMFLEET_RELIABILITY_DIR});
+  assert.deepEqual(scope.context.ownerRequest,{id:item.id,msgId:item.msgId,source},'the archived location never replaces the original request identity');
+  assert.equal(repairRequestCompletion(item.id,{repo:root,item,env}).allow,false,'recovering metadata supplies no completion proof');
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env:{...env,CODEX_THREAD_ID:'another-session'}}),false);
+  for(const text of [metadata('66666666-2222-3333-4444-555555555555'),metadata(id,codex),'invalid metadata\n']) {
+    fs.writeFileSync(archived,text);
+    assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false,'archival never weakens session, repository or schema checks');
+  }
+  fs.writeFileSync(archived,metadata());
+  const foreign=path.join(root,'foreign');fs.mkdirSync(foreign);
+  assert.equal(recordCanonicalTranscriptIntake({item:{...item,source:path.join(foreign,path.basename(source))},repo:root},{env}),false,'an external missing path cannot borrow a canonical archive');
+  const link=path.join(codex,'sessions/foreign');fs.symlinkSync(foreign,link);
+  assert.equal(recordCanonicalTranscriptIntake({item:{...item,source:path.join(link,path.basename(source))},repo:root},{env}),false,'a symlinked external parent cannot borrow an archive');
+  fs.symlinkSync(path.join(foreign,'missing'),source);
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false,'a dangling source is not an archival move');
+  fs.unlinkSync(source);
+  fs.writeFileSync(source,'invalid current metadata\n');
+  assert.equal(recordCanonicalTranscriptIntake({item,repo:root},{env}),false,'a present invalid source is never replaced with archived data');
+});
+
 test('central canonical writer gates done and ready, preserves progress, and rejects agent-written owner claims', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-writer-'));
   const prior = process.env.TERMFLEET_RELIABILITY_DIR;

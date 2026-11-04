@@ -300,3 +300,39 @@ cancellations or skips in 53.146 seconds (`3779ddad0166bc93`). Every LF/CRLF
 denial retains zero service writes, early refusal and page-closure assertions.
 Independent final review, clean exact-revision canonical admission, activation
 and production read-back remain pending. No new tests were started for dropoff.
+
+## Continuation review and canonical ownership (4 November)
+
+Independent review of the complete saved collector/test diff from
+`7938e57aa14209f8841bacaea52bd220d6055ef9` to `1b5a993f` found no actionable
+defect. The review traced the exact-owned-page context handler, fallback for
+other broker pages, immediate refusal, active-click settlement, pending-route
+draining, exact-handler removal and the bound broker facade. The split tests
+preserve the original 45-second deadlines, all nine LF/CRLF denial controls,
+six-view positives, unread-state and zero-service-write assertions. The saved
+26/26 result remains focused evidence, not clean admission or live proof.
+
+Bounded metadata inspection found both original ledger source paths absent, and
+the exact original conversation file in Codex's canonical archived directory.
+The ledger still binds the original source and owner-message IDs. This explains
+the current recovery failure; it does not establish when archival occurred or
+retroactively attribute the earlier intermittent failure. The current desktop
+request has a valid canonical metadata/intake binding and now owns its own
+repair scope. No old ownership was reassigned, conversation resumed or record moved.
+
+The structural correction separates the original logical owner from the file's
+archival location: only a genuinely absent file under the real sessions tree
+can recover its exact archived basename. Bounded first-record session, filename,
+repository and declared-provider checks remain mandatory. External parents,
+symlink escapes, dangling sources, present malformed sources and mismatched
+metadata fail closed. Saved intake continues to use the original ledger source;
+recovering metadata grants no delivered or completion proof.
+
+The new archive regression failed before the correction with one assertion and
+six passes (`837d679111a1373e`); an added dangling-source negative control also
+failed on the first candidate (`dbd712b32d270871`) and was corrected before
+admission. Final intake and shared-gate checks pass 18/18 with no failures,
+cancellations or skips (`b8d7c41f98c8c99e`). Collector/intake syntax and
+`git diff --check` pass. TF-168 and TF-172 remain verifying. Exact clean-source
+causal checks, canonical private admission, immutable dry shipment, approved
+activation and actual delivered proof remain pending at this checkpoint.

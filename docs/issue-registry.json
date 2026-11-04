@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T09:57:33.509Z",
+  "updatedAt": "2026-11-04T14:59:19.748Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18139,14 +18139,14 @@
       "guard": "Structural repair receipts, safe integration, and durable reply regressions",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-04T07:38:15.627Z",
-          "note": "104 reply/browser/trial checks passed (archive f32e6b1a2f6cc7a2); 46 evidence/intake/integration checks passed (archive 9fd5a9627eae0bec). Headless fixtures are isolated code proof, not production. See docs/reliability-structural-review-2026-11-04.md."
+          "kind": "source",
+          "at": "2026-11-04T14:57:42.946Z",
+          "note": "Independent review of saved collector cancellation and cleanup against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defect. Bounded canonical metadata diagnosis found original request source paths absent after Codex archival; exact archived basename exists. New archive-preserving ownership regression RED 6/7, one assertion failure (837d679111a1373e), no skips/cancellation. Exact archive recovery retains original source and validates real parent, session and repository; production unverified."
         },
         {
-          "kind": "source",
-          "at": "2026-11-04T08:47:56.248Z",
-          "note": "Actual-app CRLF parsing regression was reproduced before the character-reference fix (88e3b5bcdaace2ac) and passed 3/3 after (e9c2b2a397ea6aa4). Actual collector usage/presence conflicts reproduced in 4defe1726bedba2f and b22ef6f26cb96c0e; exact routes now fulfilled locally without delivery or notification claims. Full actual-app collector passes 8/8 (ae479103ec1a32e0), including LF/CRLF six-view exact copy, reconnect and nine refused-write controls. Production remains unverified."
+          "kind": "focused-test",
+          "at": "2026-11-04T14:59:19.546Z",
+          "note": "Canonical archive regression RED 6/7 (837d679111a1373e), dangling-source negative RED 6/7 (dbd712b32d270871), final private intake/shared gate GREEN 18/18 zero fail/cancel/skip (b8d7c41f98c8c99e). Original ledger source preserved; no scope reassignment or completion proof. Review docs/reliability-structural-review-2026-11-04.md; exact clean admission and production remain pending."
         }
       ],
       "owner": "termfleet",
@@ -18227,6 +18227,18 @@
           "type": "evidence",
           "kind": "source",
           "note": "Actual-app CRLF parsing regression was reproduced before the character-reference fix (88e3b5bcdaace2ac) and passed 3/3 after (e9c2b2a397ea6aa4). Actual collector usage/presence conflicts reproduced in 4defe1726bedba2f and b22ef6f26cb96c0e; exact routes now fulfilled locally without delivery or notification claims. Full actual-app collector passes 8/8 (ae479103ec1a32e0), including LF/CRLF six-view exact copy, reconnect and nine refused-write controls. Production remains unverified."
+        },
+        {
+          "at": "2026-11-04T14:57:42.946Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent review of saved collector cancellation and cleanup against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defect. Bounded canonical metadata diagnosis found original request source paths absent after Codex archival; exact archived basename exists. New archive-preserving ownership regression RED 6/7, one assertion failure (837d679111a1373e), no skips/cancellation. Exact archive recovery retains original source and validates real parent, session and repository; production unverified."
+        },
+        {
+          "at": "2026-11-04T14:59:19.546Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Canonical archive regression RED 6/7 (837d679111a1373e), dangling-source negative RED 6/7 (dbd712b32d270871), final private intake/shared gate GREEN 18/18 zero fail/cancel/skip (b8d7c41f98c8c99e). Original ledger source preserved; no scope reassignment or completion proof. Review docs/reliability-structural-review-2026-11-04.md; exact clean admission and production remain pending."
         }
       ]
     },
@@ -18492,8 +18504,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T09:57:33.508Z",
-          "note": "Physical private-home, socket, PID and loopback confinement now replaces environment-only containment; actual caller guard and synthetic move fixtures pass. Failure reporters drain complete diagnostics (four focused checks). Tracked disposable source builds exclude ignored assets and records (five focused checks, archive 815fc8b56ed8554f). Clean 7938e57aa142 causal proof passes, but canonical admission refuses at 520/521 due isolated collector timeout (333a0c54d48f6f5d, 9c52356c2d4c5ff1); no success receipt or production claim. Immediate first-denial rejection is under focused verification; installed release and restart remain unverified."
+          "at": "2026-11-04T14:59:19.748Z",
+          "note": "Independent collector cancellation/cleanup review against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defects. All prior focused checks and assertions retained. A separate canonical archived-source ownership cause was reproduced and corrected; 18/18 private intake/shared-gate checks pass. Next: fresh exact clean revision, causal proofs, complete private-check and immutable dry ship. Activation and production proof remain unverified."
         }
       ],
       "owner": "termfleet",
@@ -18574,6 +18586,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Physical private-home, socket, PID and loopback confinement now replaces environment-only containment; actual caller guard and synthetic move fixtures pass. Failure reporters drain complete diagnostics (four focused checks). Tracked disposable source builds exclude ignored assets and records (five focused checks, archive 815fc8b56ed8554f). Clean 7938e57aa142 causal proof passes, but canonical admission refuses at 520/521 due isolated collector timeout (333a0c54d48f6f5d, 9c52356c2d4c5ff1); no success receipt or production claim. Immediate first-denial rejection is under focused verification; installed release and restart remain unverified."
+        },
+        {
+          "at": "2026-11-04T14:59:19.748Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent collector cancellation/cleanup review against 7938e57aa14209f8841bacaea52bd220d6055ef9 found no actionable defects. All prior focused checks and assertions retained. A separate canonical archived-source ownership cause was reproduced and corrected; 18/18 private intake/shared-gate checks pass. Next: fresh exact clean revision, causal proofs, complete private-check and immutable dry ship. Activation and production proof remain unverified."
         }
       ]
     },
