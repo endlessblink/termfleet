@@ -67,12 +67,29 @@ test('bots are told to close their finished terminals', () => {
   assert.ok(bots);
 });
 
-test('bots are told to close a finished terminal they started, in the brief and in the finished wake-up', () => {
+test('bots are told to close their finished owned terminal only when its work is saved', async t => {
   // Noam 2026-10-20: 24 terminals open, 23 idle.
   const brief = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
   assert.match(brief, /Always close a terminal you started once its work is done/);
-  const events = fs.readFileSync(new URL('../bridge/bot-events.mjs', import.meta.url), 'utf8');
-  assert.match(events, /has finished\. Read its result[\s\S]{0,400}Then close it \(termfleet-team close \$\{h\.paneId\}\) unless you are sending it more work now/);
+  const {checkBotEvents}=await import('../bridge/bot-events.mjs');
+  for(const files of [[],['src/unsaved.js']]) {
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'team-finish-contract-'));
+    t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+    const bots=new Bots({dir,run:async()=>({text:'unused fixture'}),fill:()=>null,checks:{home:os.homedir()}});
+    const {bot}=bots.create({name:'Finished helper fixture',cwd:dir});
+    fs.writeFileSync(path.join(bots.folder(bot.id),'helpers.json'),JSON.stringify([{paneId:'terminal-owned',task:'check the result',at:1}]));
+    const wakes=[]; bots.wake=(_id,text)=>{wakes.push(text);return {ok:true};};
+    const seen=new Map();
+    const observe=turn=>checkBotEvents({bots,seen,panes:[pane('terminal-owned',turn)],readAsk:async()=>null,readScreen:async()=>'',closeCheck:()=>files,head:()=>'',prompted:()=>false,notify:()=>{}});
+    await observe('working'); assert.equal(wakes.length,0);
+    await observe('idle'); assert.equal(wakes.length,1);
+    assert.match(wakes[0],/Read its result \(termfleet-team read terminal-owned\)/);
+    assert.match(wakes[0],/tell Noam in plain words/);
+    if(files.length) {
+      assert.match(wakes[0],/cannot be closed yet: it has unsaved work \(src\/unsaved.js\)/);
+      assert.doesNotMatch(wakes[0],/Then close it/);
+    } else assert.match(wakes[0],/Then close it \(termfleet-team close terminal-owned\) unless you are sending it more work now/);
+  }
 });
 
 test('only unsaved work the agent made itself blocks its close, not a stranger\'s files in the same folder', async () => {

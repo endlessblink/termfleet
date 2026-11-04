@@ -34,5 +34,6 @@ test('a request follows its items: all answered or done reads done, a mix reads 
   assert.equal(statusFromItems(asks[1], [{ status: 'dropped' }]), 'dropped');
   assert.equal(statusFromItems(asks[1], [{ status: 'assigned' }]), 'open');
   assert.equal(statusFromItems(asks[1], []), 'open', 'no items: the request keeps its own mark');
-  assert.equal(statusFromItems(asks[2], [{ status: 'assigned' }]), 'done', 'his own done mark is never undone');
+  assert.equal(statusFromItems(asks[2], [{ status: 'assigned' }]), 'open', 'an agent or transcript-only done mark cannot hide canonical unfinished work');
+  assert.equal(statusFromItems(asks[2], [{ status: 'done', locked: true, confirmedBy: 'canonical-owner-confirmation' }]), 'done', 'a canonical item locked after authenticated owner confirmation stays done');
 });

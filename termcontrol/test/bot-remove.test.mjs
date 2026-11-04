@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { botClosePlan, removeBot } from '../bridge/bot-close.mjs';
 import { Bots } from '../bridge/bots.mjs';
 import { Routines } from '../bridge/routines.mjs';
@@ -21,10 +22,11 @@ test('remove closes everything, archives chat and memory, and can bring the bot 
   const routines = new Routines({ file: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-r-')), 'r.json') });
   routines.create({ pane: `bot:${bot.id}`, text: 'Morning summary', days: [1], time: '09:00' });
   const helpers = [{ paneId: 'terminal-busy', task: 'Fix the upload' }];
+  fs.writeFileSync(path.join(bots.folder(bot.id),'helpers.json'),JSON.stringify(helpers));
   const panes = [{ id: 'terminal-busy', turn: 'working', alive: true }];
   const plan = botClosePlan({ bot: { ...bots.summary(bot.id), helpers }, panes, routines: routines.forPane(`bot:${bot.id}`), watches: [] });
   const closed = [];
-  const out = await removeBot({ bot: bots.summary(bot.id), plan, bots, routines, requestClose: async (id) => { closed.push(id); return { ok: true }; } });
+  const out = await removeBot({ bot: bots.summary(bot.id), plan, bots, routines, requestClose: async (id) => { closed.push(id); return { ok: true, closure:{version:1,paneId:id,daemonAbsent:true,closedAt:Date.now(),requestId:randomUUID()} }; } });
   assert.equal(out.ok, true);
   assert.deepEqual(closed, ['terminal-busy'], 'everything it runs is closed, mid-work too');
   assert.equal(routines.forPane(`bot:${bot.id}`)[0].enabled, false);
@@ -39,6 +41,7 @@ test('remove stops if something will not close, and the manager needs the extra 
   const bots = makeBots();
   const routines = new Routines({ file: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tc-r-')), 'r.json') });
   const { bot } = bots.create({ name: 'Quill', cwd: os.tmpdir() });
+  fs.writeFileSync(path.join(bots.folder(bot.id),'helpers.json'),JSON.stringify([{paneId:'t1',task:'Render'}]));
   const plan = botClosePlan({ bot: { ...bots.summary(bot.id), helpers: [{ paneId: 't1', task: 'Render' }] }, panes: [{ id: 't1', turn: 'idle', alive: true }] });
   const out = await removeBot({ bot: bots.summary(bot.id), plan, bots, routines, requestClose: async () => ({ ok: false, error: 'TermFleet did not answer' }) });
   assert.equal(out.ok, false);
@@ -52,6 +55,24 @@ test('remove stops if something will not close, and the manager needs the extra 
   bots.archive(restoredName.id);
   bots.create({ name: 'Twin', cwd: os.tmpdir() });
   assert.match(bots.restore(restoredName.id).error, /already called Twin/);
+});
+
+test('remove refuses invented ownership and an unproved successful close without archiving', async () => {
+  const bots=makeBots();
+  const {bot}=bots.create({name:'Guarded removal',cwd:os.tmpdir()});
+  const helper={paneId:'owned-terminal',task:'Protected work'};
+  const plan=botClosePlan({bot:{...bots.summary(bot.id),helpers:[helper]},panes:[{id:helper.paneId,turn:'idle',alive:true}]});
+  let calls=0;
+  const requestClose=async()=>{calls++;return {ok:true};};
+  const unowned=await removeBot({bot:bots.summary(bot.id),plan,bots,requestClose});
+  assert.equal(unowned.ok,false); assert.match(unowned.error,/owned helper enrollment cannot be verified/);
+  assert.equal(calls,0,'a client-only plan cannot grant terminal ownership');
+  fs.writeFileSync(path.join(bots.folder(bot.id),'helpers.json'),JSON.stringify([helper]));
+  const unproved=await removeBot({bot:bots.summary(bot.id),plan,bots,requestClose});
+  assert.equal(unproved.ok,false); assert.match(unproved.error,/saved closure could not be verified/);
+  assert.equal(calls,1);
+  assert.equal(bots.list().some(item=>item.id===bot.id),true);
+  assert.deepEqual(bots.archived(),[]);
 });
 
 test('Remove bot… from the row menu: confirm sheet, gone from list, Bring back works', { timeout: 120000 }, async () => {
