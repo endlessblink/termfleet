@@ -4,7 +4,10 @@ export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [], b
   const problems = [];
   if (!bridgeActive) problems.push({ key: 'bridge-down', title: 'TermControl: the chat bridge is down', body: 'Your bots cannot answer and nothing updates you.' });
   else if (!Number.isFinite(bridgeHeartbeatAt) || now - bridgeHeartbeatAt > 3 * M) problems.push({ key: 'bridge-silent', title: 'TermControl: the bridge is running but its self-check went silent', body: 'Its health check has not reported for over 3 minutes.' });
-  const stuck = pendingOps.filter((o) => now - Number(o.at) > 2 * M);
+  // S2.35: an unsettled DELIVERY pauses only itself; only other unsettled operations still hold everything.
+  const stuck = pendingOps.filter((o) => o.kind !== 'delivery' && now - Number(o.at) > 2 * M);
+  const stuckDeliveries = pendingOps.filter((o) => o.kind === 'delivery' && now - Number(o.at) > 30 * M);
+  if (stuckDeliveries.length) problems.push({ key: 'stuck-delivery', title: 'TermControl: a delivery was cut off and never confirmed', body: `${stuckDeliveries.length} delivery(ies) (first ${String(stuckDeliveries[0].id).slice(0, 8)}) are unconfirmed and will not be re-sent; everything else keeps running.` });
   if (stuck.length) problems.push({ key: 'stuck-operation', title: 'TermControl: an unsettled automatic operation is holding everything', body: `${stuck.length} unsettled operation(s) (first ${String(stuck[0].id).slice(0, 8)}) keep automatic actions paused.` });
   if (browserUnits > 1 || browserProcs > 150) problems.push({ key: 'browser-buildup', title: 'TermControl: bot browsers are building up', body: `${browserUnits} browser service(s) with ${browserProcs} processes (normal: 1 service, about 20 processes).` });
   if (planDrift?.drift) problems.push({ key: 'plan-drift', title: 'TermControl: the plan file was edited by hand', body: `It no longer matches the task database (${planDrift.firstDifference}). Use plan-door, or import --force to adopt the edit.` });

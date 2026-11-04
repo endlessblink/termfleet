@@ -16,7 +16,7 @@ let bridgeActive = false;
 try { bridgeActive = execFileSync('systemctl', ['--user', 'is-active', 'termcontrol.service'], { encoding: 'utf8' }).trim() === 'active'; } catch { bridgeActive = false; }
 const ops = path.join(cfg, 'automatic-operations');
 let pendingOps = [];
-try { pendingOps = fs.readdirSync(ops).filter((n) => n.endsWith('.pending.json')).map((n) => { const f = path.join(ops, n); let at = fs.statSync(f).mtimeMs; try { at = JSON.parse(fs.readFileSync(f, 'utf8')).at || at; } catch { /* use mtime */ } return { id: n.replace('.pending.json', ''), at }; }); } catch { /* none */ }
+try { pendingOps = fs.readdirSync(ops).filter((n) => n.endsWith('.pending.json')).map((n) => { const f = path.join(ops, n); let at = fs.statSync(f).mtimeMs, kind = null; try { const row = JSON.parse(fs.readFileSync(f, 'utf8')); at = row.at || at; kind = row.kind || null; } catch { /* use mtime */ } return { id: n.replace('.pending.json', ''), at, kind }; }); } catch { /* none */ }
 let browserUnits = 0, browserProcs = 0;
 try {
   const units = execFileSync('systemctl', ['--user', 'list-units', '--no-legend', '--plain', 'termfleet-bot-browser-*'], { encoding: 'utf8' }).split('\n').filter((l) => /\.scope/.test(l)).map((l) => l.trim().split(/\s+/)[0]);

@@ -43,3 +43,14 @@ test('the ledger and the task database copy disagreeing by more than 100 events 
   assert.deepEqual(judge({ ...ok, ledgerShadow: { ledger: 55700, db: 55690 } }), []);
   assert.deepEqual(judge({ ...ok, ledgerShadow: { ledger: 55700, db: 50000 } }).map((p) => p.key), ['ledger-shadow-drift']);
 });
+
+test('S2.35: a stuck delivery does not claim to hold everything; it alarms later and says what is true', async () => {
+  const { judge } = await import('../../scripts/lib/health-watch.mjs');
+  const M = 60_000, T = 1_000_000_000_000;
+  const base = { now: T, bridgeActive: true, bridgeHeartbeatAt: T };
+  assert.equal(judge({ ...base, pendingOps: [{ id: 'd1', at: T - 10 * M, kind: 'delivery' }] }).length, 0, 'ten minutes: still quiet');
+  const late = judge({ ...base, pendingOps: [{ id: 'd1', at: T - 40 * M, kind: 'delivery' }] });
+  assert.deepEqual(late.map((p) => p.key), ['stuck-delivery']);
+  assert.match(late[0].body, /everything else keeps running/);
+  assert.deepEqual(judge({ ...base, pendingOps: [{ id: 'x', at: T - 9 * M }] }).map((p) => p.key), ['stuck-operation'], 'any other stuck operation still holds everything');
+});
