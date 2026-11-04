@@ -785,3 +785,36 @@ or UI receipt. Body-free metadata is in
 scorecard still has zero new owner turns, so its zero failures are not causal proof.
 All three pending-record digests remain unchanged. Legacy holds and original
 pc-helper identity/report gaps remain open; no historical authority was invented.
+
+## Approved receipt-cleanup installation and readback
+
+Owner button approved exact31f9b232, then durable ship completed from its unchanged
+clean source (not the temporary review artifact). Loaded19:56:40.387Z /21:56:40
+Israel, PID330173; authenticated source
+5914f17222dcb67751ebb71ab8619163a75f49474ae3551192c05aa5c00e9f61 matches.
+Actual served assets and original data binding match; installed localhost chat DOM
+1440/390 initial/reload/reconnect passes with non-GET writes blocked, read
+acknowledgments stripped and bot/helper/chat bytes unchanged. Historical5e UI
+proof restored byte-for-byte by the evidence wrapper. Three retained-operation
+hashes and desktop/keeper PIDs41622/41366 unchanged. Doctor passes. Evidence:
+`/tmp/tf-reviewed-31f9b232/installed-readback.json`, `live-finished-ui.json`,
+`retained-operation-digests.json`; ship log `/tmp/tf-receipt-approved-install.log`.
+Approval consumed. No replay, hold clearing, Desk resume, hook installation,
+keeper stop or GitHub push.
+
+Equal120-second local scorecard windows21:54:40–21:56:40 and21:56:40–21:58:40
+contain no activity or owner turns; their zero failures are not causal proof.
+Installed31f9 natural receipt/cleanup and actual checked findings remain unverified;
+a full real day cannot precede21:56:40 Israel on5Nov and requires relevant activity.
+The broader reliability work remains in_progress; 53 older proof gaps remain open.
+
+Independent read-only source analysis confirmed ordinary completion execution
+requires paused=false. A separate existing manual-return observer can operate only
+with an intake-time one-use grant, exact owner/helper identity and all its fresh
+idle/queue/question checks. Sanitized runtime metadata for the fresh fine-tuned
+event shows no agentTask or ownerTaskReturn claim, no grant, and two queued entries
+(`/tmp/tf-reviewed-31f9b232/exact-return-metadata.json`). Thus the narrow return
+route supplies no authority for that old report. No grant, owner scope or receipt
+was retrofitted. Safely settling unknown-scope legacy aggregates still requires
+authoritative per-effect outcome evidence; freshness alone cannot replace it.
+The new receipt/cleanup code is shipped, not yet proven on a new natural completion.
