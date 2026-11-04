@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T15:35:46.999Z",
+  "updatedAt": "2026-11-04T15:59:27.612Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18522,8 +18522,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T15:23:14.889Z",
-          "note": "Nested exact-revision proof for b7509c99 exposed that smoke still invoked the source-checkout launcher (2f6153ed65daa4f2); no new-source success receipt was recorded. Smoke now invokes the launcher inside its immutable artifact. Archived fixture resolves installed dependency artifacts independently of temporary source checkout. Source and temporary artifact smoke both pass with original 20-second deadlines (37d2ec766a4698d1). Fresh exact admission remains required."
+          "at": "2026-11-04T15:59:27.612Z",
+          "note": "Durable smoke correction preserves physical home isolation: stages built artifact bytes and verbatim links to an owned separate directory, then uses existing read-only cwd mount; boundary unchanged. Nested OS-home RED d8fcfc43730e8dbd, smoke/boundary/release-safety 12/12 1918805c9e038b23; final three smoke cases pass 7e1767790c3170c4 with byte/metadata equality, read-only mount and cleanup assertions. No live switch; fresh exact-source admission pending."
         }
       ],
       "owner": "termfleet",
@@ -18622,6 +18622,18 @@
           "type": "evidence",
           "kind": "source",
           "note": "Nested exact-revision proof for b7509c99 exposed that smoke still invoked the source-checkout launcher (2f6153ed65daa4f2); no new-source success receipt was recorded. Smoke now invokes the launcher inside its immutable artifact. Archived fixture resolves installed dependency artifacts independently of temporary source checkout. Source and temporary artifact smoke both pass with original 20-second deadlines (37d2ec766a4698d1). Fresh exact admission remains required."
+        },
+        {
+          "at": "2026-11-04T15:57:58.259Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Approved durable bbdbb579 installation built successfully but private smoke failed before any switch. Existing confinement replaces OS home, hiding the durable artifact. Nested isolated real-OS-home RED d8fcfc43730e8dbd preserves original deadlines and host guards. Candidate stages exact immutable artifact bytes/symlinks to a separate read-only cwd via the unchanged boundary; no home exception or service restart occurred."
+        },
+        {
+          "at": "2026-11-04T15:59:27.612Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Durable smoke correction preserves physical home isolation: stages built artifact bytes and verbatim links to an owned separate directory, then uses existing read-only cwd mount; boundary unchanged. Nested OS-home RED d8fcfc43730e8dbd, smoke/boundary/release-safety 12/12 1918805c9e038b23; final three smoke cases pass 7e1767790c3170c4 with byte/metadata equality, read-only mount and cleanup assertions. No live switch; fresh exact-source admission pending."
         }
       ]
     },

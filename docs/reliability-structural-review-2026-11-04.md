@@ -453,3 +453,29 @@ The final focused observation/publication/projection/process suite passes all
 checks cover append failure/restart retry, exact deduplication, draining, new
 owner, foreign generation and unresolved source while retaining the interrupted
 intent byte-for-byte. Syntax, issue validation and diff checks also pass.
+
+## Approved activation blocked safely at the durable artifact check
+
+The owner approved the bridge-only restart through the app button. The real
+installation built `~/.cache/termfleet/releases/unify-bbdbb579b2`, but confined
+startup failed before `apply`; live release remained `unify-0d3cf76627` and no
+process was restarted. The physical private-home replacement hides artifacts
+stored beneath the actual OS home. The earlier temporary artifact case could
+not expose that installation-location failure.
+
+A new nested, fully confined real-OS-home artifact case reproduces the failure
+(`d8fcfc43730e8dbd`), preserving the original two smoke cases, their 20-second
+deadlines and every host-read/socket/empty-config assertion. The correction
+copies a built artifact with its metadata and verbatim dependency symlinks to
+an owned separate temporary directory; the existing exact cwd mount exposes
+only that artifact read-only. No private-process-boundary exception was added.
+Source-checkout smoke still follows its existing path. No user data, records or
+pending work is copied, moved or replayed.
+
+The smoke/boundary/release-safety run passes all 12 cases
+(`1918805c9e038b23`). Final smoke cases also pass (`7e1767790c3170c4`), comparing
+the actual startup artifact's server bytes and release metadata, verifying its
+read-only mount and owned-copy cleanup. The bridge and helper-reporting payload
+are unchanged from the approved revision. Fresh exact-source admission and
+another successful durable startup are required before any activation or
+installed claim.

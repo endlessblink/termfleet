@@ -90,13 +90,30 @@ const get = (port, p = '/login') => new Promise((resolve) => {
 async function smoke(dest) {
   for (const f of ['termcontrol/bridge/server.mjs', 'termcontrol/bridge/bots.mjs', 'scripts/termfleet-asks.mjs', 'scripts/termfleet-team.mjs']) execFileSync(process.execPath, ['--check', path.join(dest, f)]);
   const tmp = fs.mkdtempSync('/tmp/tf-release-smoke-');
+  let artifactRoot;
   try {
+    // Installed artifacts may live below the OS home that confinement replaces.
+    // Stage their exact bytes and symlinks, never rebuild or expose the host home.
+    // The existing boundary mounts this separate artifact cwd read-only.
+    if(fs.existsSync(path.join(dest,'release-info.json'))) {
+      artifactRoot=fs.mkdtempSync('/tmp/tf-smoke-artifact-');
+      const staged=path.join(artifactRoot,'release');
+      fs.cpSync(dest,staged,{recursive:true,dereference:false,verbatimSymlinks:true,errorOnExist:true,force:false});
+      dest=staged;
+    }
     const env=privateBridgeEnvironment(tmp,{port:0});
     const spec=privateProcessSpec(process.execPath,[path.join(dest,'scripts/lib/private-process-boundary.mjs'),'--release-smoke',dest,tmp],{root:tmp,env,cwd:dest});
     const child=spawn(spec.command,spec.args,{...spec.options,stdio:'ignore'});
     await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error(`Private smoke failed (${signal||code}); nothing was switched.`)));});
     return true;
-  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+  } finally {
+    if(artifactRoot) {
+      const staged=path.join(artifactRoot,'release');
+      if(fs.existsSync(staged))execFileSync('chmod',['-R','u+w',staged]);
+      fs.rmSync(artifactRoot,{recursive:true,force:true});
+    }
+    fs.rmSync(tmp,{recursive:true,force:true});
+  }
 }
 
 export async function smokeInsideBoundary(dest,tmp) {
