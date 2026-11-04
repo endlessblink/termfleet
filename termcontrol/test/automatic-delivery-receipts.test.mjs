@@ -52,6 +52,8 @@ for (const phase of ['create','rename']) test(`receipt ${phase} failure retains 
  const dir=temp(t),b=createAutomaticActionBarrier({operationsDir:dir,env:{}});let original;
  await b.delivery(ref,()=>{original=fs.readdirSync(dir).find(n=>n.endsWith('.pending.json'));if(phase==='create')fs.writeFileSync(path.join(dir,original+'.settling'),'fixture conflict');else fs.mkdirSync(path.join(dir,original.replace('.pending.json','.receipt.json')));return{received:true,receipt:'exact-receipt'};});
  assert.equal(fs.existsSync(path.join(dir,original)),true,'failed receipt persistence must not unlink original intent');
+  assert.equal(b.paused,true,'storage failure still blocks globally before reconstruction');
+  assert.equal(b.guard(()=>assert.fail('storage failure must prevent unrelated effects'))().notSent,true);
  assert.equal((await b.drain({timeoutMs:0})).settled,false);
  const after=createAutomaticActionBarrier({operationsDir:dir,env:{}});assert.equal(after.paused,true);assert.equal(after.status().deliveries[0].reference.source_id,ref.source_id);
 });

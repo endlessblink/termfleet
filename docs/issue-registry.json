@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T16:33:43.576Z",
+  "updatedAt": "2026-11-04T17:21:14.796Z",
   "issues": [
     {
       "id": "TF-001",
@@ -15822,12 +15822,12 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-04T08:10:59.375Z",
-          "note": "Review clarification supersedes earlier wording: sendId binds source kind/occurrence + pane + bot ID/current generation ONLY; payload SHA remains separate strict pending/receiver evidence. A changed payload for the same occurrence returns the original saved ID with UNKNOWN receipt, no second append or provider drain. Intermediate text-hashed-ID implementation caused two causal RED regressions; corrected implementation26/26 including actual adapter changed-payload negative and same-payload positive. Production unverified."
+          "at": "2026-11-04T17:21:14.795Z",
+          "note": "Shared retained-operation classification now preserves delivery scope during execution and reconstruction. Four causal RED cases pass; adjacent pause/drain/delivery suite57/57 (fa5201656b1d19b4). Persistence suite13/13 after added same-process global storage-failure assertions. Independent code review found no actionable defect. Syntax/diff/doctor pass. Source only; live remains5e7925e7, pending digests unchanged. Legacy null-reference aggregate jobs cannot be safely scoped; future registration-only parents require exhaustive effect journaling first."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Freeze exact three-file quarantine artifact; review effective bridge-only override and retained in-memory session readback. No live activation authorized, no automatic normal rollback; old accepted HTTP work and legacy effects remain unknown.",
+      "nextAction": "New S2.35 same-process delivery-scope correction needs exact clean-source causal/canonical admission and source-specific bridge-only activation authority. Legacy aggregates remain globally blocked and must not replay. Earlier quarantine-artifact review remains a separate gate; old accepted HTTP work and legacy effects remain unknown.",
       "history": [
         {
           "at": "2026-10-28T10:39:54.466Z",
@@ -15986,6 +15986,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Review clarification supersedes earlier wording: sendId binds source kind/occurrence + pane + bot ID/current generation ONLY; payload SHA remains separate strict pending/receiver evidence. A changed payload for the same occurrence returns the original saved ID with UNKNOWN receipt, no second append or provider drain. Intermediate text-hashed-ID implementation caused two causal RED regressions; corrected implementation26/26 including actual adapter changed-payload negative and same-payload positive. Production unverified."
+        },
+        {
+          "at": "2026-11-04T17:19:39.039Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "S2.35 continuation RED: all four same-process uncertainty cases (uncertain result, absent receipt, sync throw, async rejection) globally pause unrelated work before reconstruction. Guard: uncertain-delivery-local.test.mjs. Constructor already preserves delivery scope, but finish loses it. Independent read-only review confirms; legacy aggregate holds and persistence failures must remain global."
+        },
+        {
+          "at": "2026-11-04T17:21:14.796Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Shared retained-operation classification now preserves delivery scope during execution and reconstruction. Four causal RED cases pass; adjacent pause/drain/delivery suite57/57 (fa5201656b1d19b4). Persistence suite13/13 after added same-process global storage-failure assertions. Independent code review found no actionable defect. Syntax/diff/doctor pass. Source only; live remains5e7925e7, pending digests unchanged. Legacy null-reference aggregate jobs cannot be safely scoped; future registration-only parents require exhaustive effect journaling first."
         }
       ]
     },

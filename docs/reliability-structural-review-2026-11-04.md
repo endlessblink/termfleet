@@ -570,3 +570,45 @@ unchanged. The prescribed project-note updater is absent at its documented
 location; a bounded filename search found no replacement. No alternative note
 authority or memory was created. This repository audit and the existing plan
 retain the current continuation state.
+
+## Continuation: delivery uncertainty scope, 4 Nov 19:20
+
+Read-only installed identity still matches5e7925e7/PID2222501 and its recorded
+source/assets/data binding. The three retained operation digests are unchanged.
+No new owned completion was saved after the restart. Equal one-hour scorecards
+(17:20:23–18:20:23 and18:20:23–19:20:23 local) contain respectively0 and1 owner
+requests,0 and1 answers, and0 counted failures. Unequal activity and no new
+completion make this insufficient for improvement or full-day proof.
+
+S2.35 already intended delivery-local uncertainty, but live execution lost its
+operation type when retaining an unknown outcome. The constructor restored
+`delivery:true` after restart while `finish()` omitted it, making the same
+uncertainty globally pause unrelated automation until reconstruction. Four new
+regressions first failed on explicit uncertainty, missing receipt, synchronous
+throw and asynchronous rejection. Shared typed retention now derives scope from
+the original operation kind in every path. Unknown pending bytes stay exact,
+the same item cannot replay, unrelated work continues, and restart agrees.
+Receipt storage failure still blocks globally; strengthened create/rename
+failure assertions prove that in the same process, too.
+
+Focused suite57/57 (`fa5201656b1d19b4`) and strengthened persistence suite13/13
+pass; syntax, diff, issue validation and doctor pass. Independent read-only
+review found no actionable defect. This extends the existing S2.35 guard and
+TF-143; it does not change unrelated regression-matrix history. Exact clean-source
+admission, immutable startup and source-specific activation authority remain
+pending for this new correction. Installed5e7925e7 remains unchanged.
+
+Independent source mapping also confirms legacy aggregate `bot-events` and
+`held-delivery` records have null references and no exhaustive child-effect list.
+Neither timestamps nor matching child deliveries prove every effect settled.
+They stay retained and globally blocking. A future structural scheduler must
+track parent lifetime without treating it as an effect, and journal **every**
+actual wake, send, reconcile and related mutation with stable target/occurrence
+identity and receiver evidence before removing aggregate execution journals.
+No whitelist, legacy rewrite, replay, provider call, Desk resume, terminal close,
+keeper restart or release activation was performed in this continuation.
+
+Original pc-helper metadata remains unchanged: creation provider null, later
+follows lack authoritative follow-assignment receipts, lifecycle says the turn
+ended, but no valid owned completion event or checked report exists. Do not
+retrofit creation authority from those later follows. Overall **in_progress**.

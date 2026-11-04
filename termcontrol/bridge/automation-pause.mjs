@@ -13,6 +13,11 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
   operationsDir, now = Date.now, settleDelivery = null } = {}) {
   let draining = false, storageBlocked = false;
   const active = new Map(), retained = new Map(), timers = new Set(), deliveries = new Map();
+  // Retention scope comes from the operation type, both live and after restart.
+  // Storage failures still block globally through storageBlocked.
+  const retain = (row, reason) => retained.set(row.id, { id: row.id,
+    label: String(row.label || 'automatic operation'), reference: row.reference ?? null,
+    reason, ...(row.kind === 'delivery' ? { delivery: true } : {}) });
   const context = new AsyncLocalStorage();
   let omittedCompleted = 0;
   const trimCompleted = () => {
@@ -57,10 +62,10 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
               } catch { /* could not record the outcome: stay retained, locally */ }
             }
             deliveries.set(row.id, {...row, state:'uncertain'});
-            retained.set(row.id, { id: row.id, label: String(row.label || 'automatic operation'), reference: row.reference ?? null, reason: 'interrupted operation', delivery: true });
+            retain(row, 'interrupted operation');
             continue;
           }
-          retained.set(row.id, { id: row.id, label: String(row.label || 'automatic operation'), reference: row.reference ?? null, reason: 'interrupted operation' });
+          retain(row, 'interrupted operation');
         } catch { storageBlocked = true; }
       }
     } catch (error) { if (error.code !== 'ENOENT') storageBlocked = true; }
@@ -140,14 +145,14 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
             settlementPersisted=true;
           } catch {
             row.state='uncertain';row.receipt=null;storageBlocked=true;
-            retained.set(row.id,{id:row.id,label,reference,reason:'delivery receipt persistence failed'});
+            retain(row, 'delivery receipt persistence failed');
           }
         }
       }
-      if (unknown) retained.set(row.id, { id: row.id, label, reference, reason: 'operation outcome unknown' });
+      if (unknown) retain(row, 'operation outcome unknown');
       else if (pending && settlementPersisted) {
         try { fs.unlinkSync(pending); syncDirectory(); }
-        catch { storageBlocked = true; retained.set(row.id, { id: row.id, label, reference, reason: 'operation settlement could not be persisted' }); }
+        catch { storageBlocked = true; retain(row, 'operation settlement could not be persisted'); }
       }
       active.delete(row.id);
       trimCompleted(); // metadata on disk is retained; never trim pending/uncertain work

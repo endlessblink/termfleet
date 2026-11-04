@@ -60,3 +60,33 @@ test('a non-delivery interrupted operation still pauses (only deliveries became 
   const b = createAutomaticActionBarrier({ operationsDir: dir, env: {} });
   assert.equal(b.paused, true);
 });
+
+for (const failure of ['uncertain-result', 'missing-receipt', 'throw', 'reject']) {
+  test(`a running delivery stays local after ${failure}, before and after restart`, async (t) => {
+    const dir = temp(t), b = createAutomaticActionBarrier({ operationsDir: dir, env: {} });
+    let effects = 0;
+    const action = () => {
+      effects++;
+      if (failure === 'throw') throw Error('effect outcome unknown');
+      if (failure === 'reject') return Promise.reject(Error('effect outcome unknown'));
+      return failure === 'uncertain-result' ? { uncertain: true } : { received: true };
+    };
+    if (failure === 'throw' || failure === 'reject') await assert.rejects(async () => b.delivery(ref, action));
+    else await b.delivery(ref, action);
+    const names = fs.readdirSync(dir);
+    assert.equal(names.length, 1);
+    const pending = path.join(dir, names[0]), bytes = fs.readFileSync(pending);
+    assert.equal(JSON.parse(bytes).state, 'uncertain');
+    for (const barrier of [b, createAutomaticActionBarrier({ operationsDir: dir, env: {} })]) {
+      assert.equal(barrier.paused, false, 'unknown delivery must not become an unrelated global hold');
+      assert.equal(barrier.status().deliveries[0].state, 'uncertain');
+      assert.equal(barrier.delivery(ref, () => { effects++; }).notSent, true, 'same item stays fenced');
+      assert.deepEqual(fs.readFileSync(pending), bytes, 'no settlement or replay of uncertain intent');
+      assert.equal(barrier.guard(() => 'unrelated follow-up')(), 'unrelated follow-up');
+      const other = await barrier.delivery({ ...ref, source_id: `other:${barrier === b ? 'live' : 'restart'}` },
+        () => ({ received: true, receipt: 'separate-receiver-record' }));
+      assert.equal(other.received, true);
+    }
+    assert.equal(effects, 1, 'unknown action ran once only');
+  });
+}
