@@ -612,3 +612,15 @@ Original pc-helper metadata remains unchanged: creation provider null, later
 follows lack authoritative follow-assignment receipts, lifecycle says the turn
 ended, but no valid owned completion event or checked report exists. Do not
 retrofit creation authority from those later follows. Overall **in_progress**.
+
+Exact committed candidate222c2549234a0a2b492a044bfac64315da266c42 subsequently
+passed fresh causal admission against actual installed5e7925e7
+(`f2bb77d6ccc69bb5`), all576 canonical checks and both private move scenarios
+(`22c45910b4133e4f`). Immutable dry ship built the exact clean artifact and passed
+confined startup, printing Would switch (`b5266dcfcb06e828`). Concrete review:
+`/tmp/tf-reviewed-222c2549/RELEASE_REVIEW.md`. No activation occurred. HANDOFF317–320
+requires button approval for this new source-specific bridge restart; asked only
+after the reviewable build. Previous approval was already consumed by installed5e.
+The existing registry now records candidate proof separately from loaded revision;
+the checker preserves lifecycle unknown. Overall **in_progress**; this candidate's
+activation gate is **manual_action_required** until the button answer arrives.
