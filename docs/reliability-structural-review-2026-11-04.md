@@ -479,3 +479,12 @@ read-only mount and owned-copy cleanup. The bridge and helper-reporting payload
 are unchanged from the approved revision. Fresh exact-source admission and
 another successful durable startup are required before any activation or
 installed claim.
+
+Revision `22d614e7` passed all 570 canonical checks and both private transfer
+scenarios (`149cd12b37f1d667`). Its smoke causal proof was refused
+(`dab3f7f0a92a49bd`): child TAP embedded verbatim in a parent assertion diagnostic
+was parsed as extra parent failures. The test now encodes that diagnostic as one
+JSON string and explicitly checks child process error and signal first. No
+production or proof-reader rule changed, and all original assertions and
+deadlines remain. The three corrected smoke cases pass (`be24577dd397050c`).
+Fresh exact-revision proof remains required before the approved activation.

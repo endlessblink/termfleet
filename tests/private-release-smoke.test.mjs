@@ -16,7 +16,11 @@ for(const location of ['source checkout','temporary immutable artifact','durable
     try {
       const spec=privateProcessSpec(process.execPath,['--test','--test-name-pattern=durable home artifact',import.meta.filename],{root:outer,env:privateProcessEnvironment(outer)});
       const result=spawnSync(spec.command,spec.args,{...spec.options,stdio:'pipe',encoding:'utf8',timeout:18000});
-      assert.equal(result.status,0,result.stdout+'\n'+result.stderr);
+      assert.ifError(result.error);
+      assert.equal(result.signal,null);
+      // Keep child TAP diagnostic text inside one encoded message so proof
+      // readers cannot mistake it for additional parent test records.
+      assert.equal(result.status,0,JSON.stringify({stdout:result.stdout,stderr:result.stderr}));
     } finally {fs.rmSync(outer,{recursive:true,force:true});}
     return;
   }

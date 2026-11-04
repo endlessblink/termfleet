@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T15:59:27.612Z",
+  "updatedAt": "2026-11-04T16:06:01.173Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18522,8 +18522,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T15:59:27.612Z",
-          "note": "Durable smoke correction preserves physical home isolation: stages built artifact bytes and verbatim links to an owned separate directory, then uses existing read-only cwd mount; boundary unchanged. Nested OS-home RED d8fcfc43730e8dbd, smoke/boundary/release-safety 12/12 1918805c9e038b23; final three smoke cases pass 7e1767790c3170c4 with byte/metadata equality, read-only mount and cleanup assertions. No live switch; fresh exact-source admission pending."
+          "at": "2026-11-04T16:06:01.173Z",
+          "note": "22d614e7 passed 570 canonical checks and both private transfer scenarios (149cd12b37f1d667). Smoke causal proof refused nested TAP diagnostics, no activation. Child diagnostics now JSON encoded with explicit error/signal assertions; proof reader unchanged. Corrected smoke green 3/3 be24577dd397050c; old bbdbb579 completed 1 pass/2 assertion failures, unchanged reader accepts red ad9079f6ffb958be. Fresh exact-source admission required."
         }
       ],
       "owner": "termfleet",
@@ -18634,6 +18634,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Durable smoke correction preserves physical home isolation: stages built artifact bytes and verbatim links to an owned separate directory, then uses existing read-only cwd mount; boundary unchanged. Nested OS-home RED d8fcfc43730e8dbd, smoke/boundary/release-safety 12/12 1918805c9e038b23; final three smoke cases pass 7e1767790c3170c4 with byte/metadata equality, read-only mount and cleanup assertions. No live switch; fresh exact-source admission pending."
+        },
+        {
+          "at": "2026-11-04T16:06:01.173Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "22d614e7 passed 570 canonical checks and both private transfer scenarios (149cd12b37f1d667). Smoke causal proof refused nested TAP diagnostics, no activation. Child diagnostics now JSON encoded with explicit error/signal assertions; proof reader unchanged. Corrected smoke green 3/3 be24577dd397050c; old bbdbb579 completed 1 pass/2 assertion failures, unchanged reader accepts red ad9079f6ffb958be. Fresh exact-source admission required."
         }
       ]
     },
