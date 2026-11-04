@@ -765,3 +765,23 @@ is published while automation stays paused, no dispatch is attempted and retaine
 bytes stay unchanged. Final independent review found no further actionable issue.
 Exact clean-source admission, immutable release, source-specific approval and live
 checked-report proof remain pending. Installed d5d0 remains unchanged.
+
+Exact source 31f9b2324823d19779a18f216f404fb43bf80290 has now passed clean admission:
+the committed completion regression asserts failure on actual installed d5d0 and
+passes on the new source (`/tmp/tf-receipt-exact-causal.log`); canonical private
+checks pass 576/576 and both private moves (`/tmp/tf-receipt-private-check.log`).
+The immutable review release built and its confined smoke passed; dry ship printed
+Would switch without activation (`/tmp/tf-receipt-dryship.log`). Review artifact:
+`/tmp/tf-reviewed-31f9b232/RELEASE_REVIEW.md`. New source-specific bridge restart
+approval is required under HANDOFF317–320. Earlier approvals are consumed.
+
+A natural completion was observed on installed d5d0 during this work: fine-tuned
+turn 01a1a80c-0a6a-7b32-a7c0-0ef2e6f6a9c7 ended at19:45:27.215Z; its one exact
+conservative finished notice was saved in the owning chat at19:45:51.665Z (24.450s).
+The event remains observed, with no checked findings reply. This establishes
+natural observation and saved conservative publication, not checked-result delivery
+or UI receipt. Body-free metadata is in
+`/tmp/tf-reviewed-31f9b232/natural-completion-on-d5d0.json`. The post21:32:50 local
+scorecard still has zero new owner turns, so its zero failures are not causal proof.
+All three pending-record digests remain unchanged. Legacy holds and original
+pc-helper identity/report gaps remain open; no historical authority was invented.

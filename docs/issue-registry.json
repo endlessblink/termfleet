@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T19:51:34.512Z",
+  "updatedAt": "2026-11-04T19:55:22.183Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16095,18 +16095,18 @@
       "guard": "node --test termcontrol/test/codex-completion-delivery.test.mjs termcontrol/test/helper-link.test.mjs termcontrol/test/bot-caller.test.mjs",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-04T19:50:42.122Z",
-          "note": "Receipt and exact follow cleanup candidate: initial causal RED36/40; structural unit GREEN258/258. Real owner-follow trailing metadata and ownerless historical observation reproduced and corrected without weakening assertions. Isolated process recheck, exact clean admission, activation and checked live findings remain pending."
-        },
-        {
           "kind": "source",
           "at": "2026-11-04T19:51:34.512Z",
           "note": "Immutable source receipt and exact locked follow cleanup implemented; final independent review no further findings. Structural258/258 and actual isolated server2/2 pass; source syntax, doctor and diff check pass. Installed d5d0 unchanged; exact clean release admission and checked live findings remain open."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-04T19:55:22.183Z",
+          "note": "Exact31f9b232 receipt/cleanup candidate: causal assertions fail on installedd5d0 and pass new; canonical576/576 plus both private moves; immutable build/confined smoke Would switch. New source approval pending. Natural d5d0 fine-tuned completion saved one conservative notice24.450s later, no checked findings; retained hashes unchanged."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Approved exact d5d0b7af installed and authenticated runtime/chat readback passed. Observe a new natural owned completion and checked findings, then a full real day; no causal improvement inferred from short windows crossing a reply. Original missing identity, broader strict duplicate receipt and exact follow-retirement proof remain open. Preserve legacy aggregate holds and retained deliveries; no replay or historical grants.",
+      "nextAction": "Exact31f9b232 immutable completion receipt and exact follow cleanup passed causal and canonical admission plus immutable dryship; obtain source-specific bridge approval under HANDOFF317-320, then install and read back. Natural installedd5d0 completion saved one conservative notice24.450s later, no checked findings. Original missing identity, checked live reporting and full real day remain open. Preserve legacy aggregate holds and retained deliveries; no replay or historical grants.",
       "history": [
         {
           "at": "2026-10-28T13:36:59.809Z",
@@ -16189,6 +16189,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Immutable source receipt and exact locked follow cleanup implemented; final independent review no further findings. Structural258/258 and actual isolated server2/2 pass; source syntax, doctor and diff check pass. Installed d5d0 unchanged; exact clean release admission and checked live findings remain open."
+        },
+        {
+          "at": "2026-11-04T19:55:22.183Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact31f9b232 receipt/cleanup candidate: causal assertions fail on installedd5d0 and pass new; canonical576/576 plus both private moves; immutable build/confined smoke Would switch. New source approval pending. Natural d5d0 fine-tuned completion saved one conservative notice24.450s later, no checked findings; retained hashes unchanged."
         }
       ]
     },
