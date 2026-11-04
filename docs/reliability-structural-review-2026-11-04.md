@@ -240,3 +240,19 @@ and explicitly verifies unchanged preflight. That family passes 29/29
 families 31/31 (`5b9b723b0ee77572`), and the read-only restart fixture 5/5
 (`6cd4ee3059486cfc`). Final admission must still rerun the entire recipe on the
 saved clean revision; these targeted results do not certify that recipe.
+
+The exact clean `29a131295fb6` revision produced a valid causal regression proof
+(`90138328d2b6497a`), but combined release admission refused and recorded no
+success receipt. Its failure reporter exited before draining large diagnostics;
+the replacement awaits both stream callbacks. New large-output unit and move
+regressions reproduced the loss before the change, then passed with the original
+two output/source-binding checks (4/4, `6b7618d1ee1134b9`). Independent review
+found no failure-to-success path introduced by the reporting change.
+
+A separately streamed clean run exposes the actual admission failure: 514/517
+checks passed, with all three failures reaching the new chat but timing out on
+its message box (`d7a818e8dcde5071`). The private move harness relied on an
+ignored browser build absent from clean source. The selected correction builds
+the tracked source in a disposable tree with its normal asset layout; production
+asset routing and authority remain unchanged. Final exact-revision admission and
+production delivery are still unverified.

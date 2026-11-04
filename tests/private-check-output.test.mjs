@@ -6,6 +6,36 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PRIVATE_CHECK_TESTS } from '../scripts/lib/private-check-gate.mjs';
 
+for(const phase of ['unit','move'])test(`private-check drains large ${phase} failure diagnostics before exiting`,t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-check-large-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const repo=path.join(root,'repo'),receipts=path.join(root,'receipts');
+  const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs'])write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  const output=`const flush=(stream,text)=>new Promise((resolve,reject)=>stream.write(text,error=>error?reject(error):resolve()));
+    await flush(process.stdout,'x'.repeat(240000)+'\\nFINAL_STDOUT_DIAGNOSTIC\\n');
+    await flush(process.stderr,'y'.repeat(240000)+'\\nFINAL_STDERR_DIAGNOSTIC\\n');`;
+  const unitOutput=`const flush=(stream,text)=>new Promise((resolve,reject)=>stream.write(text,error=>error?reject(error):resolve()));
+    await flush(process.stderr,'FINAL_STDERR_DIAGNOSTIC\\n');
+    await flush(process.stdout,'x'.repeat(240000)+'\\nFINAL_STDOUT_DIAGNOSTIC\\n');`;
+  for(const [index,file] of PRIVATE_CHECK_TESTS.entries())write(file,phase==='unit'&&index===0
+    ? `import test from 'node:test';import assert from 'node:assert/strict';test('large failing child',async()=>{${unitOutput}assert.fail('FINAL_ASSERTION_DIAGNOSTIC');});`
+    : `import test from 'node:test';test('passing recipe fixture',()=>{});`);
+  write('scripts/private-move-check.mjs',phase==='move'?`${output}process.exitCode=1;`:`throw Error('move must never run after failed units');`);
+  for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]){
+    const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
+  }
+  const env={...process.env,TF_PRIVATE_CHECK_DIR:receipts};delete env.NODE_TEST_CONTEXT;
+  const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8',maxBuffer:2*1024*1024});
+  assert.equal(result.status,1);
+  const combined=result.stdout+result.stderr;
+  assert.ok(combined.includes('FINAL_STDOUT_DIAGNOSTIC'),'stdout tail must survive parent exit');
+  assert.ok(combined.includes('FINAL_STDERR_DIAGNOSTIC'),'stderr tail must survive parent exit '+JSON.stringify({failure:combined.slice(combined.indexOf('not ok'),combined.indexOf('not ok')+1200)}));
+  if(phase==='unit')assert.ok(combined.includes('FINAL_ASSERTION_DIAGNOSTIC'),'last failing assertion must survive parent exit');
+  assert.match(combined,/FAILED .*nothing recorded/);
+  assert.equal(fs.existsSync(receipts),false);
+});
+
 test('private-check preserves actionable failed test output, skips moves and records no success receipt', t => {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-check-output-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

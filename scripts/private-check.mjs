@@ -19,12 +19,13 @@ const fakeBin = process.env.TF_FAKE_AI_BIN; // directory with fake claude/codex 
 // verify-fix deliberately tests alternate revisions; release admission must
 // always exercise this exact clean checkout, including both move subprocesses.
 const env = { ...process.env, TC_TEST_SOURCE_ROOT: repo, PATH: `${fakeBin ? fakeBin + ':' : ''}${process.env.PATH}` };
-function reportFailure(result, label) {
-  if (result.stdout) process.stdout.write(result.stdout);
-  if (result.stderr) process.stderr.write(result.stderr);
-  if (result.error) console.error(`${label} runner error: ${result.error.message}`);
-  if (result.signal) console.error(`${label} stopped by ${result.signal}.`);
-  console.error(`${label} FAILED (exit ${result.status ?? 'unavailable'}); nothing recorded.`);
+async function reportFailure(result, label) {
+  const errors=[result.stderr || '',
+    ...(result.error ? [`${label} runner error: ${result.error.message}`] : []),
+    ...(result.signal ? [`${label} stopped by ${result.signal}.`] : []),
+    `${label} FAILED (exit ${result.status ?? 'unavailable'}); nothing recorded.\n`].filter(Boolean).join('\n');
+  const flush=(stream,text)=>new Promise((resolve,reject)=>stream.write(text,error=>error?reject(error):resolve()));
+  await Promise.all([flush(process.stdout,result.stdout || ''),flush(process.stderr,errors)]);
   process.exit(1);
 }
 const unitRoot = fs.mkdtempSync('/tmp/tf-unit-');
@@ -34,7 +35,7 @@ try {
   const spec = privateProcessSpec(process.execPath, ['--test', ...TESTS], {root:unitRoot,env:unitEnv,cwd:repo});
   r = spawnSync(spec.command, spec.args, {...spec.options, stdio:'pipe', encoding:'utf8', timeout:540000});
 } finally { fs.rmSync(unitRoot,{recursive:true,force:true}); }
-if (r.status !== 0) reportFailure(r, 'Private check');
+if (r.status !== 0) await reportFailure(r, 'Private check');
 const summary = (r.stdout || '').split('\n').filter((l) => /^# (pass|fail)/.test(l)).join(' ');
 console.log(summary);
 // Synthetic fixtures only: list, switch on, open the new screen, send a fake
@@ -43,7 +44,7 @@ const moves = [];
 for (const botId of PRIVATE_MOVE_BOTS) {
   const botArg = [botId];
   const mv = spawnSync(process.execPath, ['scripts/private-move-check.mjs', ...botArg], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
-  if (mv.status !== 0) reportFailure(mv, `Private move check for ${botId}`);
+  if (mv.status !== 0) await reportFailure(mv, `Private move check for ${botId}`);
   console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
   moves.push({ botId, exitCode: mv.status, stdout: mv.stdout });
 }
