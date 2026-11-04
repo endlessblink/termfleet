@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T20:22:02.639Z",
+  "updatedAt": "2026-11-04T20:30:53.777Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19103,6 +19103,34 @@
           "type": "evidence",
           "kind": "source",
           "note": "R-23875/R-23876: docs/completion-evidence-readiness-2026-11-04.md records HIGH execution-plan confidence only. Independent source-bound review covers all six criteria; frozen snapshot and nine artifacts rehashed; existing review validator rejects wrong snapshot, missing criterion, fabricated digest and PASS with findings. Full runnable goal saved. No implementation/release/runtime proof claimed."
+        }
+      ]
+    },
+    {
+      "id": "TF-178",
+      "title": "Terminal assignments need continuous ownership through checked result delivery",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A delegated context request remains unanswered while the bot reports working and promises a completion wake; current source has unequal typed-completion and idle-fallback paths",
+      "rootCause": "",
+      "guard": "Identity-bound durable assignment and owed-report lifecycle with safe disconnect reconciliation and receiver-confirmed checked results",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Trace the first broken transition for the affected request without inferring cause from the screenshot; preserve TF-116 TF-145 TF-176 and retained-delivery safeguards, then define candidate and failing recovery regressions",
+      "history": [
+        {
+          "at": "2026-11-04T20:30:53.745Z",
+          "type": "created",
+          "note": "R-23893/R-23897: architectural planning scope. Screenshot-specific root cause remains unknown. Source review recorded in docs/terminal-result-continuity-design-2026-11-04.md; no production change or live proof."
+        },
+        {
+          "at": "2026-11-04T20:30:53.777Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Source confirms different typed Codex and idle fallback paths; incident path unproven. Link continuity to existing assignment/completion/delivery obligations rather than notification-only patch."
         }
       ]
     }

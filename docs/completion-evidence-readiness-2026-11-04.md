@@ -2,6 +2,8 @@
 
 **HIGH / PASS — confidence in execution-plan readiness only.** Implementation remains **in_progress** under S2.38 / TF-177. No production fix, release admission, activation, owner acceptance or live success is established by this assessment.
 
+Scope update: the execution goal was subsequently expanded for R-23893/R-23897 to cover architectural terminal assignment/result continuity. This assessment and its frozen goal hash refer to the version at commit `feb3f8de`; they do not grant HIGH to the added scope. See `docs/terminal-result-continuity-design-2026-11-04.md` and revalidate the concrete expanded implementation candidate before code changes.
+
 ## Five-point assessment
 
 1. **Root cause:** `termcontrol/bridge/task-door.mjs:36–40` changes completion without checking delivery evidence; import, scope edit and generated/carried projections provide additional unsupported completion paths. Synchronization and persistence are separate from proof of fulfillment.
