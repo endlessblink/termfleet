@@ -7,6 +7,16 @@ const directory = (env = process.env) => env.TERMFLEET_RELIABILITY_DIR || path.j
 const fileFor = (kind, id, env) => path.join(directory(env), `${kind}-${digest(id)}.json`);
 const read = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (error) { if (error.code === 'ENOENT') return null; throw error; } };
 const save = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(value), { mode: 0o600 }); };
+const saveRepair = (context, env) => {
+  const scopeFile=repairScopeFile(context.sessionId,directory(env));
+  const previous=read(scopeFile);
+  const sameOwner=previous?.sessionId===context.sessionId && previous?.repo===context.repo;
+  const registeredRequestIds=[...new Set([...(sameOwner ? previous.registeredRequestIds || [previous.requestId] : []),context.requestId])];
+  // Persist admission before the request record: interruption leaves an explicit
+  // unreadable/missing reference, never a silently forgotten repair.
+  save(scopeFile,{...context,registeredRequestIds});
+  save(fileFor('request',context.requestId,env),context);
+};
 
 // An explicit canonical --req can recover its real conversation identity when
 // desktop launches omit provider environment variables. Read only bounded first
@@ -64,8 +74,7 @@ export function registerCauseRepair({ task, cause, requestId, repo = process.cwd
     cause: { failedRule: cause.rule, replacementRule: cause.change }, producer: { kind: 'termfleet-plan-cause', task, at: cause.at },
     ...(cause.test ? { regressionTest: cause.test } : {}) };
   // A new cause invalidates the earlier chain; it never carries old success forward.
-  save(requestFile, context);
-  save(repairScopeFile(intake.sessionId, directory(env)), context);
+  saveRepair(context,env);
   return { registered: true, requestId: selected, sessionId: intake.sessionId };
 }
 
@@ -88,8 +97,7 @@ export function recordOwnerConfirmedRepair(item, ownerMsg, { env = process.env }
   const context = read(file);
   if (!context || context.ownerRequest?.msgId !== item.msgId || context.ownerRequest?.source !== item.source) return false;
   context.lifecycle = { state: 'owner-confirmed', ownerMsg, at: Date.now(), revision: context.revision ?? null };
-  save(file, context);
-  save(repairScopeFile(context.sessionId, directory(env)), context);
+  saveRepair(context,env);
   return true;
 }
 
@@ -100,9 +108,8 @@ export function updateRepairEvidence(context, { env = process.env } = {}) {
   if (!prior || prior.producer?.kind !== 'termfleet-plan-cause' || ['requestId', 'sessionId', 'repo'].some(key => context[key] !== prior[key]) || JSON.stringify(context.cause) !== JSON.stringify(prior.cause) || JSON.stringify(context.producer) !== JSON.stringify(prior.producer)) return { updated: false, gap: 'evidence does not match the existing cause and request owner' };
   const next = { ...prior };
   for (const key of ['revision', 'baseRevision', 'reproduction', 'artifact', 'environment', 'behavior', 'delivered']) if (Object.hasOwn(context, key)) next[key] = context[key];
-  if (['revision', 'artifact', 'environment'].some(key => Object.hasOwn(context,key) && JSON.stringify(context[key]) !== JSON.stringify(prior[key]))) delete next.lifecycle;
-  save(file, next);
-  save(repairScopeFile(next.sessionId, directory(env)), next);
+  if (['revision', 'baseRevision', 'reproduction', 'artifact', 'environment', 'behavior', 'delivered'].some(key => Object.hasOwn(context,key) && JSON.stringify(context[key]) !== JSON.stringify(prior[key]))) delete next.lifecycle;
+  saveRepair(next,env);
   return { updated: true };
 }
 

@@ -16,6 +16,13 @@ if (process.argv.includes('--register')) {
     process.exit(0);
   }
   const file = repairScopeFile(payload.sessionId);
+  let existing;
+  try { existing=JSON.parse(fs.readFileSync(file,'utf8')); }
+  catch(error) { if(error.code!=='ENOENT') { process.stderr.write('Existing repair admission is unreadable; registration cannot replace it.\n'); process.exit(1); } }
+  if(existing?.producer?.kind==='termfleet-plan-cause' || existing?.registeredRequestIds) {
+    process.stderr.write('Canonical repair admission cannot be replaced; update evidence using its existing cause and owner.\n');
+    process.exit(1);
+  }
   // Lifecycle verdicts are emitted only by canonical verified producers, never
   // accepted as evidence declarations in this registration interface.
   delete payload.lifecycle;

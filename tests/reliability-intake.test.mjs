@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { captureItems } from '../scripts/termfleet-asks.mjs';
 import { loadLedger, record, captureMessage } from '../termcontrol/bridge/requirements.mjs';
 import { recordOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
-import { readRepairScope } from '../scripts/lib/reliability-gate.mjs';
+import { readRepairScope, digest } from '../scripts/lib/reliability-gate.mjs';
 import { filterRepairCompletions, registerCauseRepair, updateRepairEvidence, repairRequestCompletion, recordCanonicalTranscriptIntake } from '../scripts/lib/reliability-intake.mjs';
 
 test('canonical owner capture and existing cause command automatically register exact repair ownership', t => {
@@ -38,6 +38,36 @@ test('canonical owner capture and existing cause command automatically register 
 test('absent or ambiguous canonical intake never guesses a request or uses another conversation', () => {
   const result = registerCauseRepair({ task: 'E-1', cause: {}, repo: '/repo' }, { env: { CODEX_THREAD_ID: 'missing', TERMFLEET_RELIABILITY_DIR: '/tmp/no-existing-repair-intake-test' } });
   assert.equal(result.registered, false);
+});
+
+test('durable session admissions cannot lose an older repair when its request record is missing or malformed', t => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'repair-index-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const env={...process.env,CODEX_THREAD_ID:'index-session',TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_RELIABILITY_DIR:path.join(root,'reliability'),TERMFLEET_BOT_ID:''};
+  const cause={rule:'The old aggregate silently ignored unreadable repair records.',change:'The durable admission list requires each referenced repair record.',at:Date.now()};
+  for(const [requestId,prompt] of [['R-1','Repair the first failure.'],['R-2','Repair the second failure.']]) {
+    captureItems({session_id:'index-session',cwd:root},prompt,1,env);
+    assert.equal(registerCauseRepair({task:requestId,requestId,repo:root,cause},{env}).registered,true);
+  }
+  const inspect=()=>readRepairScope({sessionId:'index-session',repo:root},{directory:env.TERMFLEET_RELIABILITY_DIR});
+  assert.deepEqual(inspect().context.registeredRequestIds,['R-1','R-2']);
+  const latest=inspect().context;
+  updateRepairEvidence({...latest,revision:'a'.repeat(40)},{env});
+  assert.deepEqual(inspect().context.registeredRequestIds,['R-1','R-2'],'evidence updates retain prior admissions');
+  const adapter=fileURLToPath(new URL('../scripts/termfleet-reliability-gate.mjs',import.meta.url));
+  const replaced=spawnSync(process.execPath,[adapter,'--register'],{env,input:JSON.stringify({version:1,kind:'repair',requestId:'fake',sessionId:'index-session',repo:root}),encoding:'utf8'});
+  assert.equal(replaced.status,1);
+  assert.match(replaced.stderr,/Canonical repair admission cannot be replaced/);
+  assert.deepEqual(inspect().context.registeredRequestIds,['R-1','R-2']);
+  const oldFile=path.join(env.TERMFLEET_RELIABILITY_DIR,`request-${digest('R-1')}.json`);
+  const saved=fs.readFileSync(oldFile);
+  fs.writeFileSync(oldFile,'broken JSON');
+  assert.match(inspect().error,/R-1.*unreadable/);
+  fs.rmSync(oldFile);
+  assert.match(inspect().error,/R-1.*missing/);
+  fs.writeFileSync(oldFile,saved);
+  fs.writeFileSync(path.join(env.TERMFLEET_RELIABILITY_DIR,`request-${digest('unrelated')}.json`),'broken unrelated record');
+  assert.equal(inspect().contexts.length,2,'unknown corrupt files cannot block an unrelated session');
 });
 
 test('desktop cause command recovers only verified canonical session metadata with explicit request', t => {
@@ -99,6 +129,8 @@ test('only canonical signed request confirmation retires a repair; changed evide
   record([{e:'status',id:'R-1',status:'done',ownerMsg:'real-confirmation'}],{dir:env.TERMFLEET_REQ_DIR,ownerBase});
   assert.equal(repairRequestCompletion('R-1',{repo:root,env}).state,'owner-confirmed');
   const scope=readRepairScope({sessionId:'owner-session',repo:root},{directory:env.TERMFLEET_RELIABILITY_DIR});
+  assert.equal(updateRepairEvidence({...scope.context,behavior:{contract:'Changed delivered behavior contract',evidence:{path:'/different-behavior',sha256:'b'.repeat(64)}}},{env}).updated,true);
+  assert.equal(repairRequestCompletion('R-1',{repo:root,env}).allow,false,'changing behavior must invalidate owner confirmation even with the same source, artifact and environment');
   assert.equal(updateRepairEvidence({...scope.context,revision:'b'.repeat(40)},{env}).updated,true);
   assert.equal(repairRequestCompletion('R-1',{repo:root,env}).allow,false);
 });

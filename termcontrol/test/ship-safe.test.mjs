@@ -39,6 +39,39 @@ test('clean-tree ship guard also refuses untracked code and unreadable repositor
   assert.equal(inspectShipTree(join(root, 'missing')).ok, false);
 });
 
+test('ship CLI verifies each named regression separately and stops before every later operation on failure', t => {
+  const root = mkdtempSync(join(tmpdir(), 'ship-arguments-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo'), callsFile = join(root, 'calls.jsonl');
+  mkdirSync(join(repo, 'scripts/lib'), { recursive: true });
+  for (const relative of ['ship-safe.mjs', 'lib/ship-safe.mjs']) writeFileSync(join(repo, 'scripts', relative), readFileSync(new URL(`../../scripts/${relative}`, import.meta.url)));
+  const stub = `import fs from 'node:fs';
+fs.appendFileSync(process.env.SHIP_TEST_CALLS, JSON.stringify({script:process.argv[1].split('/').at(-1),args:process.argv.slice(2)})+'\\n');
+if(process.argv[2]===process.env.SHIP_TEST_FAILURE) process.exit(1);
+`;
+  for (const name of ['verify-fix.mjs', 'private-check.mjs', 'tf-release.mjs']) writeFileSync(join(repo, 'scripts', name), stub);
+  for (const args of [['init'], ['config','user.email','fixture@example.invalid'], ['config','user.name','Fixture'], ['add','.'], ['commit','-qm','fixture']]) {
+    const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'}); assert.equal(result.status,0,result.stderr);
+  }
+  const tests = ['one.test.mjs','two.test.mjs','three.test.mjs'];
+  const env = {...process.env,SHIP_TEST_CALLS:callsFile,SHIP_TEST_FAILURE:'two.test.mjs'};
+  const run=()=>spawnSync(process.execPath,[join(repo,'scripts/ship-safe.mjs'),...tests],{env,encoding:'utf8'});
+  const failed=run();
+  assert.equal(failed.status,1,failed.stdout+failed.stderr);
+  const calls=()=>readFileSync(callsFile,'utf8').trim().split('\n').map(line=>JSON.parse(line));
+  assert.deepEqual(calls(),[
+    {script:'verify-fix.mjs',args:['one.test.mjs']},
+    {script:'verify-fix.mjs',args:['two.test.mjs']},
+  ]);
+  writeFileSync(callsFile,''); env.SHIP_TEST_FAILURE='';
+  const succeeded=run(); assert.equal(succeeded.status,0,succeeded.stderr);
+  assert.deepEqual(calls(),[
+    ...tests.map(test=>({script:'verify-fix.mjs',args:[test]})),
+    {script:'private-check.mjs',args:[]},
+    {script:'tf-release.mjs',args:['ship','--yes']},
+  ]);
+});
+
 test('the ship stops at the first failed step and never reaches the ship step', () => {
   const ran = [];
   const steps = [['verify', () => { ran.push('verify'); return 0; }], ['private-check', () => { ran.push('private-check'); return 1; }], ['ship', () => { ran.push('ship'); return 0; }]];

@@ -11,7 +11,7 @@ if (!tests.length) { console.error('Give the regression test file(s) that prove 
 const run = (cmd, args, extra = {}) => () => spawnSync(cmd, args, { cwd: repo, stdio: 'inherit', env: { ...process.env, ...extra } }).status ?? 1;
 const result = runSteps([
   ['clean tree', () => { const clean = inspectShipTree(repo); if (!clean.ok) console.error(clean.reason); return clean.ok ? 0 : 1; }],
-  ['verify-fix', run(process.execPath, ['scripts/verify-fix.mjs', ...tests])],
+  ...tests.map(test => [`verify-fix ${test}`, run(process.execPath, ['scripts/verify-fix.mjs', test])]),
   ['private-check', run(process.execPath, ['scripts/private-check.mjs'], process.env.TF_FAKE_AI_BIN ? {} : {})],
   ['ship', run(process.execPath, ['scripts/tf-release.mjs', 'ship', '--yes'])],
 ]);

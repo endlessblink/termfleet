@@ -40,6 +40,17 @@ export function readRepairScope({ sessionId, repo }, { directory, read = (file) 
   try { context = JSON.parse(read(file)); } catch (error) { return error.code === 'ENOENT' ? null : { error: 'registered repair context is unreadable' }; }
   if (context?.version !== 1 || context.kind !== 'repair' || !text(context.requestId) || context.sessionId !== sessionId || !path.isAbsolute(context.repo || '') || !repo || path.resolve(context.repo) !== path.resolve(repo)) return { error: 'registered repair context does not match this session and repository' };
   const contexts = new Map([[context.requestId, context]]);
+  if (context.registeredRequestIds !== undefined) {
+    if (!Array.isArray(context.registeredRequestIds) || !context.registeredRequestIds.includes(context.requestId) || context.registeredRequestIds.some(id => !text(id))) return {error:'registered repair request index is invalid'};
+    for (const requestId of context.registeredRequestIds) {
+      let candidate;
+      try { candidate=JSON.parse(read(path.join(path.dirname(file),`request-${digest(requestId)}.json`))); }
+      catch { return {error:`registered repair ${requestId} is missing or unreadable`}; }
+      if(candidate?.version!==1 || candidate.kind!=='repair' || candidate.requestId!==requestId || candidate.sessionId!==sessionId || candidate.repo!==context.repo) return {error:`registered repair ${requestId} does not match its owning session and repository`};
+      contexts.set(requestId,candidate);
+    }
+    return {context,contexts:[...contexts.values()]};
+  }
   // Cause registration keeps one durable record per request, so a later cause
   // cannot hide an older outstanding repair in this same conversation.
   let names;

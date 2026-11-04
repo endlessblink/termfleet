@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { recordIntegrationReceipt } from './branch-disposition.mjs';
 
 function git(cwd, args, timeout = 15_000) {
   return spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout });
@@ -137,7 +138,9 @@ export async function integrateHelperWorktree({ baseRepo, worktreePath, branch, 
     const promotion = spawnSync('git', ['-C', baseRepo, 'update-ref', '--stdin'], { input: commands, encoding: 'utf8', timeout: 15_000 });
     if (promotion.status !== 0) return blocked('refs_changed', 'Source, target or upstream changed during verification; nothing was promoted.', 'Review the changed refs and rerun validation.', { validationWorktree: candidate });
     promoted = true;
-    return { ok: true, state: 'integrated', targetBranch, targetRef, head: preparedHead, previousHead: targetHead, sourceHead, branch, upstreamHead, staleDiffStat, checks: { command: testCmd, passed: true }, runtimeVerified: false, worktreeRemoved: false };
+    const receipt = { ok: true, state: 'integrated', targetBranch, targetRef, head: preparedHead, previousHead: targetHead, sourceHead, branch, upstreamHead, staleDiffStat, checks: { command: testCmd, passed: true }, runtimeVerified: false, worktreeRemoved: false };
+    if (!recordIntegrationReceipt(baseRepo, receipt)) return blocked('integration_receipt_unsaved', 'The target was integrated, but its durable receipt could not be saved.', 'Inspect the exact source and target refs and save their integration disposition before closing.', { head: preparedHead, sourceHead, targetBranch });
+    return receipt;
   } finally {
     // Remove only our disposable clean worktree, never source work or dirty evidence.
     if (promoted) {

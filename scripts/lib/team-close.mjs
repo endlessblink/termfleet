@@ -8,6 +8,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { claudeTranscript as claudeTranscriptPath } from '../../termcontrol/bridge/paths.mjs';
 import { transcriptPath as codexTranscriptPath } from '../../termcontrol/bridge/adapters/codex.mjs';
+import { ownedBranchDisposition, dispositionRefusal } from './branch-disposition.mjs';
 
 const COMMIT = /\bgit\s+(?:-C\s+\S+\s+)?commit\b/;
 const WRITES = /\bsed\s+-i|>>?|\btee\b|\bcp\b|\bmv\b|\bpatch\b|\bgit\s+(?:apply|checkout|restore|stash)\b|\bperl\s+-[a-z]*i/;
@@ -111,7 +112,7 @@ export async function panesAfterTwoLooks(look, pause = (ms) => new Promise((r) =
  * Decide and do. `owned` lists the terminals this caller started: [{ paneId, task, at }].
  * Returns { ok, text } for the caller to print; never closes on a refusal.
  */
-export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, recordClosed, unsaved = unsavedWork, changes = filesTheAgentChanged, by }) {
+export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, recordClosed, unsaved = unsavedWork, changes = filesTheAgentChanged, branchGate = ownedBranchDisposition, disposition, by }) {
   const found = resolvePane(panes, query, {});
   if (found.error) return { ok: false, text: found.error };
   const pane = found.pane, mine = owned.find((h) => h.paneId === pane.id);
@@ -127,11 +128,13 @@ export async function closeOwnTerminal({ query, panes, owned, resolvePane, state
     const files = unsaved(pane.cwd, Number(mine.at) || 0, undefined, changes(pane));
     if (files.length) return { ok: false, text: `Not closed: "${name}" has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit or hand it over first.` };
   }
+  const branch = branchGate(pane, { helper: mine, disposition });
+  if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
   const result = await request(pane.id, { by });
   if (!result.ok) return { ok: false, text: `Not closed: ${result.error}` };
   if (recordClosed && !recordClosed(mine, result.closure)) return {ok:false,text:'The terminal closed, but its saved closure could not be verified. Check it before archiving the bot.'};
   record({ role: 'note', text: `Closed the "${name}" terminal; its work was finished.` });
-  return { ok: true, text: `Closed "${name}".` };
+  return { ok: true, text: `Closed "${name}".`, branch };
 }
 
 /** Terminals this agent started itself (its children on the map), as the owned list closeOwnTerminal takes. */
@@ -145,11 +148,13 @@ export function ownedChildren(panes, selfId) {
  * own work is finished). Refuses while the terminal waits for Noam or holds unsaved work of its
  * own; otherwise hands the close to a separate waiter that closes it once this reply is saved.
  */
-export async function closeSelf({ pane, unsaved = unsavedWork, changes = filesTheAgentChanged, schedule }) {
+export async function closeSelf({ pane, unsaved = unsavedWork, changes = filesTheAgentChanged, branchGate = ownedBranchDisposition, disposition, schedule }) {
   if (!pane) return { ok: false, text: 'Not closed: TermFleet cannot tell which terminal you are in.' };
   if (pane.turn === 'waiting' || pane.attention) return { ok: false, text: 'Not closed: this terminal is waiting for Noam to answer a prompt.' };
   const files = unsaved(pane.cwd, Number(pane.startedAt) || 0, undefined, changes(pane));
   if (files.length) return { ok: false, text: `Not closed: you have unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Commit it or hand it over first.` };
+  const branch = branchGate(pane, { disposition });
+  if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
   const r = await schedule(pane.id);
   if (!r?.ok) return { ok: false, text: `Not closed: ${r?.error || 'the close could not be started.'}` };
   return { ok: true, text: 'Closing: this terminal closes as soon as this reply is saved. Finish your reply now; do not start new work.' };
@@ -159,7 +164,7 @@ export async function closeSelf({ pane, unsaved = unsavedWork, changes = filesTh
  * The waiter behind `close self`: look until the agent's turn has ended (two idle looks in a
  * row, so the final reply is written), then close. Gives up if Noam is asked something.
  */
-export async function closeWhenIdle(paneId, { look, request, stateOf, pause = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 15 * 60_000, now = Date.now }) {
+export async function closeWhenIdle(paneId, { look, request, stateOf, branchGate = ownedBranchDisposition, pause = (ms) => new Promise((r) => setTimeout(r, ms)), timeoutMs = 15 * 60_000, now = Date.now }) {
   const until = now() + timeoutMs;
   let idleLooks = 0;
   while (now() < until) {
@@ -171,6 +176,8 @@ export async function closeWhenIdle(paneId, { look, request, stateOf, pause = (m
     if (state === 'waiting') return { ok: false, text: 'Not closed: it is waiting for Noam.' };
     idleLooks = state === 'idle' ? idleLooks + 1 : 0;
     if (idleLooks >= 2) {
+      const branch = branchGate(pane);
+      if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
       const r = await request(paneId, { by: 'self' });
       return r.ok ? { ok: true, text: 'Closed.' } : { ok: false, text: `Not closed: ${r.error}` };
     }

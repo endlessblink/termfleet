@@ -55,3 +55,12 @@ an unavailable CLI is reported as an intake gap. Generic repositories without th
 canonical intake/cause lifecycle, free-text claims, and stop events have no universal
 completion enforcement. Local files are not a security boundary against arbitrary
 direct filesystem edits.
+
+Completed helper-owned branches also need a disposition before their terminal
+closes. Successful integration records the exact source, target and resulting
+commit and rechecks refreshed main. When integration must remain separate, a
+current reason, owner and next action can be recorded with the existing close
+command's `--reason`, `--owner` and `--next-action` options. This does not grant
+merge authority. Main, ordinary shared-folder answers and unowned feature
+branches are not silently attributed to the helper; unowned coverage is
+unverified. No branch is deleted.

@@ -607,6 +607,10 @@ async function main(argv) {
     let made = {};
     try { made = JSON.parse(String(run.stdout || '').trim().split('\n').filter((l) => l.startsWith('{')).pop() || '{}'); } catch { made = {}; }
     if (made.childPaneId) {
+      if (worktreeMeta?.worktree) {
+        const { recordWorktreeOwner } = await import('./lib/branch-disposition.mjs');
+        if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) fail(`Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
+      }
       if (startName) {
         try {
           const { profiles } = await import('../termcontrol/bridge/profiles.mjs');
@@ -684,6 +688,9 @@ async function main(argv) {
     const { closeOwnTerminal, panesAfterTwoLooks, closeSelf, ownedChildren } = await import('./lib/team-close.mjs');
     const { requestClose } = await import('./lib/close-request.mjs');
     const query = positional.join(' ').trim();
+    const disposition = ['reason', 'owner', 'next-action'].some(key => flags[key] !== undefined)
+      ? { reason: flags.reason, owner: flags.owner, nextAction: flags['next-action'] } : undefined;
+    if (disposition && !Object.values(disposition).every(value => typeof value === 'string' && value.trim())) fail('A held branch needs --reason, --owner and --next-action together.', 2);
     if (!dir && /^(self|me|myself)$/i.test(query)) {
       const allPanes = await fleetPanes();
       let me = caller.paneId ? allPanes.find((p) => p.id === caller.paneId) : null;
@@ -692,7 +699,7 @@ async function main(argv) {
         const inCwd = allPanes.filter((p) => p.alive && p.provider !== 'shell' && p.cwd && (p.cwd === cwd || cwd.startsWith(p.cwd + '/')));
         if (inCwd.length === 1) me = inCwd[0];
       }
-      const r = await closeSelf({ pane: me, schedule: async (paneId) => {
+      const r = await closeSelf({ pane: me, disposition, schedule: async (paneId) => {
         // A separate waiter, outside this terminal's process group, closes it once this reply is saved.
         // Inside Codex's box that waiter dies with this command, so a note also lets Codex's Stop
         // hook (outside the box) start it again (lib/self-close-handoff.mjs).
@@ -710,7 +717,7 @@ async function main(argv) {
     if (dir) { try { owned = JSON.parse(readFileSync(join(dir, 'helpers.json'), 'utf8')).filter((h) => h?.paneId && !h.followed); } catch { owned = []; } }
     else owned = ownedChildren(panes, caller.paneId);
     const r = await closeOwnTerminal({
-      query, panes, owned, resolvePane, stateOf,
+      query, panes, owned, resolvePane, stateOf, disposition,
       recordClosed: dir ? (helper, receipt) => recordHelperClosure(dir, helper, receipt) : undefined,
       request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
     });
