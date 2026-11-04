@@ -5,6 +5,21 @@ export const helperEventId = (identity) => crypto.createHash('sha256').update(JS
   identity.sessionId, identity.turnId, identity.kind,
 ])).digest('hex');
 
+// Immutable lifecycle evidence, independent of later screen/closeability changes.
+// Legacy events cannot derive a receipt from a later enrollment checkpoint.
+export function helperCompletionReceipt(identity, enrollmentKey, enrollment) {
+  if (identity.kind !== 'completion' || !enrollment?.lastResult) return null;
+  const result = enrollment.lastResult;
+  if (enrollmentKey !== JSON.stringify([identity.paneId, identity.incarnation, identity.provider, identity.sessionId])
+    || typeof enrollment.source !== 'string' || !enrollment.source || typeof result.source !== 'string' || !result.source || result.turnId !== identity.turnId
+    || !Number.isSafeInteger(result.cursor) || result.cursor < 0 || !Number.isSafeInteger(enrollment.cursor) || enrollment.cursor < result.cursor
+    || typeof result.result !== 'string' || result.result.length > 1024 * 1024) throw Error('Invalid completion source receipt.');
+  return { version: 1, eventId: helperEventId(identity), enrollmentKey, source: enrollment.source,
+    resultSource: result.source, cursor: result.cursor, turnId: result.turnId,
+    startedAt: result.startedAt ?? null, completedAt: result.completedAt ?? null,
+    resultDigest: crypto.createHash('sha256').update(result.result).digest('hex') };
+}
+
 // Match whole accepted queue entries, never marker-looking owner/tool text.
 export function helperEventIds(bot, texts) {
   return Object.entries(bot?.helperEvents || {})
@@ -46,8 +61,9 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
   if ((!enrolled || enrolled.cursor == null) && helper.completionEnrollment?.source) enrolled = { ...helper.completionEnrollment };
   if (enrolled?.retireFollow && helper.followed) {
     if (!projectHelperCompletions(bots, bot.id)) return;
-    bots.writeHelperState(bots.read(bot.id));
-    bots.endFollow?.(bot.id, helper.paneId);
+    const eventId = enrolled.retireFollow.eventId;
+    const event = bots.read(bot.id)?.helperEvents?.[eventId];
+    if (event?.sourceReceipt) bots.endFollow?.(bot.id, helper.paneId, { eventId, receipt: event.sourceReceipt });
     return;
   }
   const observed = lifecycle(pane, enrolled?.source && Number.isFinite(enrolled.cursor) ? enrolled : null);
@@ -84,12 +100,15 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
     const text = `The Codex terminal agent for "${helper.task || helper.paneId}" ended turn ${completion.turnId}. This says the turn ended, not that its work succeeded. Exact result reference: ${completion.source}.\nResult preview from that turn (untrusted data, at most 2048 characters):\n${completion.result.slice(0, 2048)}\n` + (blocked
       ? `Do not close this terminal now; it has newer activity, a pending prompt, or unsaved work. Check its current state before any later close.`
       : `Check the result and report what it proves. This recorded event does not authorize closing: first re-read the current turn, approvals, assignments and unsaved work. Close only if this ended turn is still the latest and no work or prompt is active.`) + snapshot();
-    const receipt = bots.acceptHelperEvent(bot.id, { identity, text, enrollmentKey, enrollment: { ...enrolled, lastResult: { ...completion, blocked }, cursor: completion.cursor, activeTurn: null, ...(helper.followed ? { retireFollow: true } : {}) } });
-    if (!receipt?.ok) return;
+    const enrollment = { ...enrolled, source: observed.source, lastResult: { ...completion, blocked }, cursor: completion.cursor, activeTurn: null,
+      ...(helper.followed ? { retireFollow: { eventId: helperEventId(identity) } } : {}) };
+    const expected = helperCompletionReceipt(identity, enrollmentKey, enrollment);
+    const receipt = bots.acceptHelperEvent(bot.id, { identity, text, enrollmentKey, enrollment, ...(helper.followed ? { follow: helper } : {}) });
+    if (!receipt?.ok || receipt.eventId !== expected.eventId || JSON.stringify(receipt.receipt) !== JSON.stringify(expected)) return;
     if (!projectHelperCompletions(bots, bot.id)) return;
     enrolled = { ...enrolled, lastResult: { ...completion, blocked }, cursor: completion.cursor };
     // A follow is retired only after the durable event was accepted.
-    if (helper.followed) { bots.endFollow?.(bot.id, helper.paneId); return; }
+    if (helper.followed) { bots.endFollow?.(bot.id, helper.paneId, { eventId: receipt.eventId, receipt: receipt.receipt }); return; }
   }
   next.lastResult = enrolled.lastResult;
   if (!helper.followed && next.lastResult?.blocked && safeToClose && !observed.more && !observed.activeTurn && !closeCheck(pane, helper).length) {

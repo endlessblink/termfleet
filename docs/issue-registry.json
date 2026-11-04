@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T19:35:29.465Z",
+  "updatedAt": "2026-11-04T19:51:34.512Z",
   "issues": [
     {
       "id": "TF-001",
@@ -16096,13 +16096,13 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-04T19:24:03.166Z",
-          "note": "Prospective single typed completion obligation: six new regressions cover ordinary-wake bypass, one reporting queue across restart, refused first/duplicate persistence, refused durable queue transition, and source cursor/follow retention. Original four cases causally failed before correction. Focused completion suite36/36; adjacent suites147/147 before final two added cases. Existing fsync fault fixture now returns the real writer result; all original assertions unchanged. Read-only independent review found no actionable issue. Source only; installed222c unchanged and legacy global holds remain. Exact clean admission and live checked findings still owed."
+          "at": "2026-11-04T19:50:42.122Z",
+          "note": "Receipt and exact follow cleanup candidate: initial causal RED36/40; structural unit GREEN258/258. Real owner-follow trailing metadata and ownerless historical observation reproduced and corrected without weakening assertions. Isolated process recheck, exact clean admission, activation and checked live findings remain pending."
         },
         {
           "kind": "source",
-          "at": "2026-11-04T19:35:29.465Z",
-          "note": "Owner button approved exactd5d0b7af. Installed19:32:50.848Z PID4148607, authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180 and served assets/original data match. Ship7d6c25b24501f089; actual installed read-only chat DOM1440/390 reload/reconnect passes283bef0e2b012c52 with saved records unchanged. Ten notices remain unique; three pending digests and terminal PIDs unchanged. Doctor passes. Equal118-second local scorecard windows cross one ongoing reply, so no causal improvement claimed. Original missing report, natural new completion and checked findings/full day remain open. Legacy global holds stay; approval consumed."
+          "at": "2026-11-04T19:51:34.512Z",
+          "note": "Immutable source receipt and exact locked follow cleanup implemented; final independent review no further findings. Structural258/258 and actual isolated server2/2 pass; source syntax, doctor and diff check pass. Installed d5d0 unchanged; exact clean release admission and checked live findings remain open."
         }
       ],
       "owner": "termfleet",
@@ -16177,6 +16177,18 @@
           "type": "evidence",
           "kind": "source",
           "note": "Owner button approved exactd5d0b7af. Installed19:32:50.848Z PID4148607, authenticated source85c1677ed870b7bc2ae7f81f22834af9ccd16f9119e1ac6a5c2ee880274f2180 and served assets/original data match. Ship7d6c25b24501f089; actual installed read-only chat DOM1440/390 reload/reconnect passes283bef0e2b012c52 with saved records unchanged. Ten notices remain unique; three pending digests and terminal PIDs unchanged. Doctor passes. Equal118-second local scorecard windows cross one ongoing reply, so no causal improvement claimed. Original missing report, natural new completion and checked findings/full day remain open. Legacy global holds stay; approval consumed."
+        },
+        {
+          "at": "2026-11-04T19:50:42.123Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Receipt and exact follow cleanup candidate: initial causal RED36/40; structural unit GREEN258/258. Real owner-follow trailing metadata and ownerless historical observation reproduced and corrected without weakening assertions. Isolated process recheck, exact clean admission, activation and checked live findings remain pending."
+        },
+        {
+          "at": "2026-11-04T19:51:34.512Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Immutable source receipt and exact locked follow cleanup implemented; final independent review no further findings. Structural258/258 and actual isolated server2/2 pass; source syntax, doctor and diff check pass. Installed d5d0 unchanged; exact clean release admission and checked live findings remain open."
         }
       ]
     },

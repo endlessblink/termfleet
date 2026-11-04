@@ -718,3 +718,50 @@ entry containing the reporting request; explicit false persistence must return n
 acceptance and schedule nothing. Existing restart/uncertainty tests remain intact.
 This is source work only. Both legacy aggregate holds remain untouched, and the
 original missing report and real checked-result delivery remain unproven.
+
+## Completion receipt and follow-retirement continuation
+
+Status: in_progress. Candidate: bind newly observed Codex completion evidence to
+its durable event and retire only the exact followed helper incarnation named by
+that event. Current duplicate acceptance checks event identity alone, and current
+follow cleanup ends every active follow for the pane. Conflicting result evidence
+can therefore be acknowledged, or cleanup for an older result can erase a newer
+follow. Neither is authority to rewrite historical records.
+
+Cleanup plan: first reproduce those failures with isolated regression fixtures;
+persist an immutable projection of lifecycle source, result source, cursor, turn,
+timestamps and bounded result digest in the existing event; validate that receipt
+before acknowledging observation; persist exact follow-retirement intent alongside
+it, then use the existing locked helper-history writer for idempotent cleanup.
+Dynamic screen snapshots and closeability are not immutable result evidence.
+Manual unfollow retains its existing explicit pane/all behavior. Passive observation
+retains no follow-retirement capability. Legacy events without receipts remain
+historical and cannot acquire a new strong acknowledgment from current enrollment.
+Changed parent generation, owner or Stop invalidates receipt acknowledgment.
+
+Falsifiable proof: conflicting source/result/cursor duplicates refuse without
+changing saved bytes; dynamic snapshots remain idempotent; newer follows survive;
+a fault after durable acceptance retries only exact cleanup once. Production
+activation and real checked-result delivery remain separate, unproved gates.
+
+Source evidence: four initial regressions failed on the unchanged implementation
+(`/tmp/tf-receipt-red.log`, 36 passed / 4 failed); the correction now preserves newer
+follows and compares immutable source evidence before acknowledgment. Additional
+guards cover changed owners, legacy no-upgrade, false successful persistence,
+conflicting readback, ambiguous helper history, and the existing acceptance/cleanup
+fault retry. Dynamic screen text and closeability do not replace original evidence.
+
+Independent review found a real compatibility defect in the first candidate:
+owner-follow scans can extend beyond the completed result. A real-reader regression
+failed, then passed after separating the immutable result boundary from the scan
+checkpoint (`/tmp/tf-receipt-follow-red.log`). The broader process suite also exposed
+ownerless historical observation losing its chat projection. A new regression
+reproduced that failure; historical evidence is now saved and projected without
+granting acknowledgment, cleanup or dispatch. Original assertions were preserved.
+Structural unit guards: 258/258 (`/tmp/tf-receipt-structural-unit.log`). Source syntax
+checks and `npm run doctor` pass. The isolated actual server checks now pass 2/2
+(`/tmp/tf-receipt-process.log`): ownerless evidence is saved, exact owned evidence
+is published while automation stays paused, no dispatch is attempted and retained
+bytes stay unchanged. Final independent review found no further actionable issue.
+Exact clean-source admission, immutable release, source-specific approval and live
+checked-report proof remain pending. Installed d5d0 remains unchanged.

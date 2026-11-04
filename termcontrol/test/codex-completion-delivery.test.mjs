@@ -27,6 +27,116 @@ function fixture(t) {
 const event = (type, turn_id, last_agent_message, timestamp = '2026-10-28T12:00:00Z') => JSON.stringify({ type: 'event_msg', timestamp, payload: { type, turn_id, last_agent_message } }) + '\n';
 const identityFor = (bot, kind = 'completion') => ({ botId: bot.id, paneId: 'helper', incarnation: '1', provider: 'codex', sessionId: 'session-fixture', turnId: 'turn-1', kind });
 const admit = (f, text = 'exact result') => f.bots.acceptHelperEvent(f.bot.id, { identity: identityFor(f.bot), text, enrollmentKey: 'helper', enrollment: { cursor: 2 } });
+const sourcedInput = f => ({ identity: identityFor(f.bot), text: 'result and current screen',
+  enrollmentKey: JSON.stringify(['helper', '1', 'codex', 'session-fixture']),
+  enrollment: { source: 'fixture-source', cursor: 2, lastResult: {
+    turnId: 'turn-1', cursor: 2, result: 'exact findings', source: 'fixture:2',
+    startedAt: '2026-11-04T18:00:00Z', completedAt: '2026-11-04T18:01:00Z', blocked: true,
+  } } });
+
+test('same completion cannot acknowledge conflicting immutable source evidence', t => {
+  for (const field of ['result', 'source', 'cursor']) {
+    const f = fixture(t), input = sourcedInput(f);
+    f.bots.acceptHelperEvent(f.bot.id, input, { observationOnly: true });
+    const file = path.join(f.bots.folder(f.bot.id), 'bot.json'), before = fs.readFileSync(file);
+    const conflicting = structuredClone(input);
+    conflicting.enrollment.lastResult[field] = field === 'cursor' ? 3 : 'different';
+    assert.throws(() => f.bots.acceptHelperEvent(f.bot.id, conflicting), /receipt|evidence|conflict/i, field);
+    assert.deepEqual(fs.readFileSync(file), before);
+    assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+  }
+});
+
+test('completion receipt ignores changed screen and closeability but preserves original evidence', t => {
+  const f = fixture(t), input = sourcedInput(f);
+  const first = f.bots.acceptHelperEvent(f.bot.id, input, { observationOnly: true });
+  assert.ok(first.receipt, 'acceptance must return the exact saved source receipt');
+  const retry = structuredClone(input);
+  retry.text = 'a different current screen'; retry.enrollment.lastResult.blocked = false;
+  const duplicate = f.bots.acceptHelperEvent(f.bot.id, retry, { observationOnly: true });
+  assert.deepEqual(duplicate.receipt, first.receipt);
+  assert.equal(f.bots.read(f.bot.id).helperEvents[first.eventId].text, input.text);
+});
+
+test('changed owner cannot acknowledge an earlier completion receipt', t => {
+  const f = fixture(t), input = sourcedInput(f);
+  f.bots.acceptHelperEvent(f.bot.id, input, { observationOnly: true });
+  f.bots.append(f.bot.id, { id: 'new-owner', role: 'operator', text: 'Different work now.' });
+  const file = path.join(f.bots.folder(f.bot.id), 'bot.json'), before = fs.readFileSync(file);
+  assert.throws(() => f.bots.acceptHelperEvent(f.bot.id, input), /owner|authority|receipt/i);
+  assert.deepEqual(fs.readFileSync(file), before);
+});
+
+test('finishing an older follow preserves a newer follow added before cleanup', async t => {
+  const f = fixture(t), file = path.join(f.bots.folder(f.bot.id), 'helpers.json');
+  const older = { paneId: 'helper', at: 1, task: 'older work', followed: true };
+  const newer = { paneId: 'helper', at: 3, task: 'newer work', followed: true };
+  fs.writeFileSync(file, JSON.stringify([older]));
+  await f.tick();
+  Object.assign(f.lifecycle, { cursor: 2, completions: [{ turnId: 'turn-1', cursor: 2, result: 'result', source: 'fixture:2' }] });
+  const end = f.bots.endFollow.bind(f.bots);
+  f.bots.endFollow = (...args) => { fs.writeFileSync(file, JSON.stringify([older, newer])); return end(...args); };
+  await f.tick();
+  const rows = JSON.parse(fs.readFileSync(file));
+  assert.ok(rows[0].ended);
+  assert.deepEqual(rows[1], newer, 'old completion must not retire newer work');
+});
+
+test('legacy event without source receipt cannot acquire acknowledgment from current enrollment', t => {
+  const f = fixture(t), input = sourcedInput(f);
+  const accepted = admit(f), file = path.join(f.bots.folder(f.bot.id), 'bot.json');
+  const before = fs.readFileSync(file);
+  assert.throws(() => f.bots.acceptHelperEvent(f.bot.id, input), /receipt|evidence/i);
+  assert.deepEqual(fs.readFileSync(file), before);
+  assert.equal(f.bots.read(f.bot.id).helperEvents[accepted.eventId].sourceReceipt, undefined);
+});
+
+test('false successful write cannot enqueue a missing completion receipt', t => {
+  const f = fixture(t);
+  f.bots.writeHelperState = () => true;
+  assert.throws(() => f.bots.acceptHelperEvent(f.bot.id, sourcedInput(f)), /receipt|readback/i);
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
+test('ownerless observation preserves historical evidence without acknowledging cleanup or dispatch', t => {
+  const f = fixture(t);
+  fs.writeFileSync(path.join(f.bots.folder(f.bot.id), 'chat.jsonl'), '');
+  const result = f.bots.acceptHelperEvent(f.bot.id, sourcedInput(f), { observationOnly: true });
+  assert.equal(result.ok, false);
+  assert.equal(result.receipt, null);
+  const saved = f.bots.read(f.bot.id).helperEvents[result.eventId];
+  assert.equal(saved.state, 'observed');
+  assert.ok(saved.sourceReceipt, 'historical evidence remains durable');
+  assert.ok(f.bots.messages(f.bot.id).some(row => row.helperEventId === result.eventId));
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
+test('duplicate receipt readback must match before queue admission', t => {
+  const f = fixture(t), input = sourcedInput(f);
+  const accepted = f.bots.acceptHelperEvent(f.bot.id, input, { observationOnly: true });
+  const file = path.join(f.bots.folder(f.bot.id), 'bot.json');
+  const write = f.bots.writeHelperState.bind(f.bots);
+  f.bots.writeHelperState = (...args) => {
+    const ok = write(...args), saved = JSON.parse(fs.readFileSync(file));
+    saved.helperEvents[accepted.eventId].sourceReceipt.resultDigest = 'conflicting readback';
+    fs.writeFileSync(file, JSON.stringify(saved));
+    return ok;
+  };
+  assert.throws(() => f.bots.acceptHelperEvent(f.bot.id, input), /receipt|readback/i);
+  assert.equal(f.bots.queues.get(f.bot.id)?.length || 0, 0);
+});
+
+test('ambiguous exact follow history is preserved rather than broadly retired', async t => {
+  const f = fixture(t), file = path.join(f.bots.folder(f.bot.id), 'helpers.json');
+  const followed = { paneId: 'helper', at: 1, task: 'same', followed: true };
+  fs.writeFileSync(file, JSON.stringify([followed]));
+  await f.tick();
+  Object.assign(f.lifecycle, { cursor: 2, completions: [{ turnId: 'turn-1', cursor: 2, result: 'result', source: 'fixture:2' }] });
+  const end = f.bots.endFollow.bind(f.bots);
+  f.bots.endFollow = (...args) => { fs.writeFileSync(file, JSON.stringify([followed, followed])); return end(...args); };
+  await f.tick();
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)), [followed, followed]);
+});
 function fakeBrain(f, run = async () => ({ text: 'I have read the result.' })) {
   f.bots.preflight = () => ({ ok: true });
   f.bots.terminalDigest = () => '';

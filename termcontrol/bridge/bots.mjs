@@ -15,7 +15,7 @@ import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
-import { helperEventId, helperEventIds, plainHelperUpdate } from './helper-completions.mjs';
+import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
@@ -1334,9 +1334,25 @@ export class Bots {
   }
 
   /** End this bot's follow of one terminal (it finished the job it was followed for). */
-  endFollow(id, paneId) {
+  endFollow(id, paneId, completion = null) {
     const file = path.join(this.folder(id), 'helpers.json');
     try{return mutateHelperHistory(file,list=>{
+      if (completion) {
+        const bot = this.read(id), event = bot?.helperEvents?.[completion.eventId];
+        if (!event?.sourceReceipt || !isDeepStrictEqual(event.sourceReceipt, completion.receipt)
+          || helperEventId(event.identity) !== completion.eventId || event.sourceReceipt.eventId !== completion.eventId
+          || event.enrollmentKey !== event.sourceReceipt.enrollmentKey
+          || !this.helperReceiptCurrent(id, bot, event) || event.identity.paneId !== paneId
+          || !event.followRetirement || event.followRetirement.paneId !== paneId
+          || String(event.followRetirement.at || event.followRetirement.startedAt || '') !== event.identity.incarnation) return { next: null, value: 0 };
+        const matches = list.filter(row => {
+          const { ended, ...original } = row;
+          return isDeepStrictEqual(original, event.followRetirement);
+        });
+        // Ambiguous or changed history supplies no cleanup authority.
+        if (matches.length !== 1 || matches[0].ended) return { next: null, value: 0 };
+        return { next: list.map(row => row === matches[0] ? { ...row, ended: this.now() } : row), value: 1 };
+      }
       const {list:next,count}=endFollows(list,{paneId,followedOnly:true,at:this.now()});
       return {next:count?next:null,value:count};
     });}catch(error){if(error.helperHistoryReadFailed)return 0;throw error;}
@@ -1551,13 +1567,29 @@ export class Bots {
   }
 
   /** Persist identity, payload, delivery obligation and source acknowledgment together. */
-  acceptHelperEvent(id, { identity, text, enrollmentKey, enrollment }, { observationOnly = false } = {}) {
+  helperReceiptCurrent(id, bot, event) {
+    const parent = event.parentIdentity, chat = this.strictTaskChat(id);
+    const owner = chat.findLast(row => row.role === 'operator')?.id;
+    return Boolean(parent && owner && chat.filter(row => row.id === owner).length === 1
+      && parent.generationId === bot.generationId && parent.provider === (bot.active || bot.provider)
+      && parent.ownerMessageId === owner && parent.stopId === (bot.coordinationReportStopId ?? null)
+      && !event.executionCancelled && !(bot.helperStop && (!Number.isFinite(Number(event.identity.incarnation)) || Number(event.identity.incarnation) <= bot.helperStop.at)));
+  }
+
+  acceptHelperEvent(id, { identity, text, enrollmentKey, enrollment, follow }, { observationOnly = false } = {}) {
     const bot = this.read(id);
     if (!bot || identity.botId !== id || !['botId', 'paneId', 'incarnation', 'provider', 'sessionId', 'turnId', 'kind'].every((k) => identity[k]) || identity.provider !== 'codex') throw new Error('Incomplete helper event identity.');
     const eventId = helperEventId(identity);
+    const sourceReceipt = helperCompletionReceipt(identity, enrollmentKey, enrollment);
+    if (follow && (!sourceReceipt || !follow.followed || follow.ended || follow.paneId !== identity.paneId
+      || String(follow.at || follow.startedAt || '') !== identity.incarnation)) throw Error('Invalid completion follow receipt.');
     const existing = bot.helperEvents?.[eventId];
     if (existing) {
+      if ((sourceReceipt || existing.sourceReceipt) && (!isDeepStrictEqual(sourceReceipt, existing.sourceReceipt)
+        || !this.helperReceiptCurrent(id, bot, existing)
+        || !isDeepStrictEqual(follow, existing.followRetirement))) throw Error('Completion receipt evidence or owner authority conflicts.');
       if (this.writeHelperState(bot) !== true) throw new Error('Helper receipt persistence was refused.');
+      this.confirmHelperReceipt(id, eventId, identity, sourceReceipt, follow);
       if (!observationOnly && existing.state === 'observed') this.reconcileHelperEvents(id);
       if (!observationOnly && existing.state === 'pending' && this.completionEventPermitted(id, existing)) {
         const queue = this.queues.get(id) || [];
@@ -1565,7 +1597,7 @@ export class Bots {
         this.queues.set(id, queue);
         if (!this.running.has(id)) this.drain(id);
       }
-      return { ok: true, eventId, state: existing.state, duplicate: true };
+      return { ok: true, eventId, state: existing.state, duplicate: true, receipt: existing.sourceReceipt || null };
     }
     // One durable typed obligation owns checking and reporting. A separate ordinary
     // wake would lose this identity and bypass fresh completion admission.
@@ -1579,6 +1611,7 @@ export class Bots {
     const stoppedIncarnation = bot.helperStop && (!Number.isFinite(Number(identity.incarnation)) || Number(identity.incarnation) <= bot.helperStop.at);
     if (stoppedIncarnation && continuation) Object.assign(continuation, { state: 'cancelled', reason: 'Explicit Stop cancelled this earlier helper incarnation.' });
     bot.helperEvents = { ...bot.helperEvents, [eventId]: { identity, text, queueText, state: 'observed', at: this.now(),
+      ...(sourceReceipt ? { sourceReceipt, ...(follow ? { followRetirement: structuredClone(follow) } : {}) } : {}),
       ...(stoppedIncarnation ? { executionCancelled: true } : {}),
       parentIdentity: { generationId: bot.generationId, provider: bot.active || bot.provider, ownerMessageId: this.messages(id).findLast(row => row.role === 'operator')?.id || null, stopId: bot.coordinationReportStopId ?? null },
       ...(continuation ? { continuation, enrollmentKey } : {}) } };
@@ -1596,10 +1629,23 @@ export class Bots {
     }
     }
     if (this.writeHelperState(bot) !== true) throw new Error('Helper receipt persistence was refused.');
+    const saved = this.confirmHelperReceipt(id, eventId, identity, sourceReceipt, follow, { requireCurrent: false });
     // Chat projection is supporting evidence; a failed append cannot erase the outbox.
     try { this.append(id, { role: 'event', text, helperEventId: eventId }); } catch { /* durable pending receipt remains */ }
+    // Observation can preserve historical evidence without granting acknowledgment,
+    // cleanup or dispatch authority to a missing/changed parent owner.
+    if (sourceReceipt && !this.helperReceiptCurrent(id, this.read(id), saved)) return { ok: false, eventId, state: saved.state, receipt: null };
     if (!observationOnly) this.reconcileHelperEvents(id);
-    return { ok: true, eventId, state: this.read(id)?.helperEvents?.[eventId]?.state || 'observed' };
+    return { ok: true, eventId, state: saved.state, receipt: saved.sourceReceipt || null };
+  }
+
+  confirmHelperReceipt(id, eventId, identity, receipt, follow, { requireCurrent = true } = {}) {
+    const bot = this.read(id), saved = bot?.helperEvents?.[eventId];
+    if (!saved || !isDeepStrictEqual(saved.identity, identity)
+      || receipt && (!isDeepStrictEqual(saved.sourceReceipt, receipt)
+        || !isDeepStrictEqual(saved.followRetirement, follow) || saved.enrollmentKey !== receipt.enrollmentKey
+        || requireCurrent && !this.helperReceiptCurrent(id, bot, saved))) throw Error('Completion receipt readback or owner authority failed.');
+    return saved;
   }
 
   helperContinuationContext(id, event) {

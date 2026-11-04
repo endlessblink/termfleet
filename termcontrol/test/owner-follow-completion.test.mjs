@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { helperEventId } from '../bridge/helper-completions.mjs';
+import { Bots } from '../bridge/bots.mjs';
 import { readOwnerFollowCompletion, validOwnerFollowAssignment, validOwnerFollowProof } from '../bridge/owner-follow-completion.mjs';
 const sha=text=>crypto.createHash('sha256').update(text).digest('hex');
 const row=(type,payload)=>JSON.stringify({type,payload,timestamp:'2026-10-30T17:00:00.000Z'})+'\n';
@@ -99,6 +100,29 @@ for(const mode of ['truncated-between-pages','partial-boundary','source-budget',
 });
 
 const realInput=text=>row('response_item',{type:'message',role:'user',content:[{type:'input_text',text}]});
+test('saved completion receipt separates exact result boundary from advancing follow scan', t => {
+  const f = fixture(t), dir = path.join(path.dirname(f.file), 'bots');
+  const bots = new Bots({ dir, fill: () => null });
+  const { bot } = bots.create({ name: 'Follow receipt fixture', cwd: path.dirname(f.file) });
+  bots.append(bot.id, { id: 'owner', role: 'operator', text: 'Check the exact follow result.' });
+  f.append();
+  const makeInput = () => {
+    const found = f.read(), a = f.assignment;
+    return { identity: { botId: bot.id, paneId: a.paneId, incarnation: a.id, provider: 'codex', sessionId: a.sessionId, turnId: found.completion.turnId, kind: 'completion' },
+      text: 'Exact result', enrollmentKey: JSON.stringify([a.paneId, a.id, 'codex', a.sessionId]),
+      enrollment: { source: found.source, cursor: found.cursor, lastResult: found.completion } };
+  };
+  fs.appendFileSync(f.file, row('compacted', { text: 'valid trailing metadata' }));
+  const first = makeInput();
+  assert.ok(first.enrollment.cursor > first.enrollment.lastResult.cursor);
+  const accepted = bots.acceptHelperEvent(bot.id, first, { observationOnly: true });
+  assert.equal(accepted.receipt.cursor, first.enrollment.lastResult.cursor);
+  assert.equal(bots.read(bot.id).helperEnrollments[first.enrollmentKey].cursor, first.enrollment.cursor);
+  fs.appendFileSync(f.file, row('compacted', { text: 'another valid trailing record' }));
+  const retry = makeInput();
+  assert.ok(retry.enrollment.cursor > first.enrollment.cursor);
+  assert.deepEqual(bots.acceptHelperEvent(bot.id, retry, { observationOnly: true }).receipt, accepted.receipt);
+});
 for(const current of [false,true])test(`real provider input binds exact ${current?'checkpoint active':'new'} turn after earlier unrelated inputs`,t=>{
  const f=fixture(t),turn=current?'old':'new';
  fs.appendFileSync(f.file,(current?'':event('task_complete','old')+event('task_started',turn))+realInput('earlier unrelated instruction')+realInput(f.framed)+event('task_complete',turn));
