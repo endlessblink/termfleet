@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T16:16:59.342Z",
+  "updatedAt": "2026-11-04T16:33:43.576Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18254,18 +18254,18 @@
       "guard": "Exact lifecycle completion projects a durable visible row once across replay and restart",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-04T15:31:03.819Z",
-          "note": "R-23667 investigation: live bot-events and held-delivery pending markers remain retained; reason() globally pauses botEvents, the only path calling projectHelperCompletions. Candidate is separately drained passive publication of strictly validated unverified finish rows, without clearing markers, dispatch, queue, close or uncertain replay. Existing receipt-only observer remains unchanged."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-04T15:35:46.999Z",
           "note": "Final focused observation/publication/projection/process suite 30/30 passes, zero skips or cancellations (29f3fcc5b750cead). Original receipt-only no-publication assertion and original 45-second process deadline remain. Failed append retries across restart; foreign generation, new owner, unresolved source and drain refuse publication. Pending intents remain byte-identical and no provider/input/queue action runs. Exact-source admission and real chat proof pending."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-04T16:32:40.019Z",
+          "note": "Live saved metadata: ten exact owned conservative completion rows across three bots, each one copy after corrected restart; current owner/generation/hash/enrollment match. Actual installed localhost chat DOM at1440/390 retains one exact row through reload/reconnect; read-only guarded headless memory context, bot/chat/helper bytes unchanged (42b1c27918e2e6a0). This is bounded saved-row rendering proof, not original pc-helper identity, natural new finish or automatic checked findings delivery."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Admit exact-source passive publication release, obtain bridge-restart approval, then prove the next natural owned helper finish reaches the real chat; retained work must not replay",
+      "nextAction": "Installed 5e7925e7; ten exact notices persist and one renders at phone/desktop widths through reload/reconnect. Prove the next natural owned helper finish and checked reply in the actual chat, then a clean real day; retained work must not replay",
       "history": [
         {
           "at": "2026-11-04T07:46:42.379Z",
@@ -18348,6 +18348,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Final focused observation/publication/projection/process suite 30/30 passes, zero skips or cancellations (29f3fcc5b750cead). Original receipt-only no-publication assertion and original 45-second process deadline remain. Failed append retries across restart; foreign generation, new owner, unresolved source and drain refuse publication. Pending intents remain byte-identical and no provider/input/queue action runs. Exact-source admission and real chat proof pending."
+        },
+        {
+          "at": "2026-11-04T16:32:40.019Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Live saved metadata: ten exact owned conservative completion rows across three bots, each one copy after corrected restart; current owner/generation/hash/enrollment match. Actual installed localhost chat DOM at1440/390 retains one exact row through reload/reconnect; read-only guarded headless memory context, bot/chat/helper bytes unchanged (42b1c27918e2e6a0). This is bounded saved-row rendering proof, not original pc-helper identity, natural new finish or automatic checked findings delivery."
         }
       ]
     },
@@ -18521,18 +18527,18 @@
       "guard": "Existing exact-revision private check validates complete scoped safety rows and executes their failure and rollback regressions before any ship.",
       "evidence": [
         {
-          "kind": "installed-release",
-          "at": "2026-11-04T16:16:02.013Z",
-          "note": "Approved bridge install of 493df7ab passed confined startup but authenticated action-evidence returned HTTP 503. New artifact termcontrol/data pointed to review worktree; old artifact retains existing data at waiting-work-alerts. Bridge-only rollback restored 0d3cf76627; authenticated metadata PID/source matches. Pending operation digests unchanged; keeper untouched. Release remains unproven; no request resolved."
-        },
-        {
           "kind": "source",
           "at": "2026-11-04T16:16:59.342Z",
           "note": "Release data authority regression: clean fixture source builds with a separate existing live data directory. Old builder fails both completed assertions (11f8c5c6da3293e4); correction passes both (e9b301e15b116fbd). Builder resolves existing configured live data, refuses missing directory and mismatched reusable artifact; creates/copies no store. Guard added to canonical release-boundary row. Fresh exact-source checks and installed read-back still required."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-04T16:32:39.812Z",
+          "note": "Corrected durable 5e7925e740390b69a81bbfd8a3ced0942e0fc0bc installed after 572 checks, two private moves and six causal proofs. Authenticated runtime PID2222501/source digest matches; three served assets and original data directory match. Keeper/dock untouched. Prior installation503 was rolled back before correction. Full original requested outcome remains in_progress."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Run the canonical safety recipe on the exact clean revision, then verify the installed immutable release and restart separately. Current proof is isolated source and synthetic tests only.",
+      "nextAction": "Corrected 5e7925e7 is installed with authenticated PID/source/assets/original data read-back after 572 checks and two private moves. Keep verifying original requested behavior, next natural finish and clean real day; preserve retained operations and the keeper.",
       "history": [
         {
           "at": "2026-11-04T08:02:24.487Z",
@@ -18657,6 +18663,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Release data authority regression: clean fixture source builds with a separate existing live data directory. Old builder fails both completed assertions (11f8c5c6da3293e4); correction passes both (e9b301e15b116fbd). Builder resolves existing configured live data, refuses missing directory and mismatched reusable artifact; creates/copies no store. Guard added to canonical release-boundary row. Fresh exact-source checks and installed read-back still required."
+        },
+        {
+          "at": "2026-11-04T16:32:39.812Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Corrected durable 5e7925e740390b69a81bbfd8a3ced0942e0fc0bc installed after 572 checks, two private moves and six causal proofs. Authenticated runtime PID2222501/source digest matches; three served assets and original data directory match. Keeper/dock untouched. Prior installation503 was rolled back before correction. Full original requested outcome remains in_progress."
         }
       ]
     },
@@ -18915,12 +18927,12 @@
         },
         {
           "kind": "source",
-          "at": "2026-11-04T15:13:03.426Z",
-          "note": "Team start reads the selected provider from the successful app child receipt, including no-provider defaults; missing/conflicting/failed identity fails confirmation and does not retry. The observer and its historical identity refusal tests are unchanged. S2-15 completion outcome must be reopened; S2-14, S2-24 and S2-25 already plan reliable updates."
+          "at": "2026-11-04T16:33:43.576Z",
+          "note": "5e7925e7 actual-provider default helper launch correction is installed after exact admission. Existing real owned completion rows persist and one renders on installed chat through desktop/phone-width reload/reconnect. Original pc-helper helper provider identity remains missing; no retroactive identity or original result delivery is claimed. Keep verifying until the next natural default helper finish and checked reply are observed."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Admit reviewed default-provider enrollment with the passive publication change, then prove new natural owned completion delivery after authorized activation; do not invent historical identity",
+      "nextAction": "Installed default-provider enrollment and passive publication in 5e7925e7. Prove a new natural default helper completion and checked reply in the original chat; historical missing identity remains unresolved and must not be invented",
       "history": [
         {
           "at": "2026-11-04T15:09:01.384Z",
@@ -18973,6 +18985,12 @@
           "from": "fixing",
           "to": "verifying",
           "note": "69 focused tests and source/diff checks pass; clean admission, release activation and next real completion-to-user delivery remain pending. Historical missing identity is not invented or replayed."
+        },
+        {
+          "at": "2026-11-04T16:33:43.576Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "5e7925e7 actual-provider default helper launch correction is installed after exact admission. Existing real owned completion rows persist and one renders on installed chat through desktop/phone-width reload/reconnect. Original pc-helper helper provider identity remains missing; no retroactive identity or original result delivery is claimed. Keep verifying until the next natural default helper finish and checked reply are observed."
         }
       ]
     }

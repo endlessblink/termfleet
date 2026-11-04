@@ -510,3 +510,63 @@ match, while a missing directory must refuse. Both completed assertions fail on
 the prior builder (`11f8c5c6da3293e4`) and pass on the correction
 (`e9b301e15b116fbd`). This guard is part of the canonical release-boundary recipe.
 Fresh admission and installed authenticated read-back are still required.
+
+## Corrected installation and bounded live evidence
+
+Installed source is `5e7925e740390b69a81bbfd8a3ced0942e0fc0bc`, after fresh
+572/572 canonical checks and both private moves (`1c1bfe9bdd269393`). Six exact
+causal proofs passed: literal reply `1f8dc9ffa7321d0c`, default launch
+`71afadf625843817`, intake `1495306762f47835`, durable smoke
+`bb660460cfed29e6`, existing data binding `26feb44a6d3bca60`, and passive real
+server publication `cd4dcd3f63720af0`. Immutable dry startup passed and printed
+Would switch (`4edd1992300e8443`). The owner-approved bridge-only install then
+passed durable artifact startup and normal health admission.
+
+At 16:20:23.673Z the installed bridge loaded as PID 2222501. Authenticated
+API-only read-back through the normal loopback product sign-in matches that
+PID and runtime digest
+`253167554a481871ba8a5f2a2f53db7c5d078acb096adffda59f47f6dd5b37a8`.
+Served index, internal-message and reply-content bytes match this exact release;
+the existing event-data directory resolves to the original main checkout data.
+CLI links name the durable installed release. Doctor still reports the same
+dock app PID 41622 and canonical keeper alignment; neither was restarted.
+
+Ten previously missing conservative finished rows were saved at 16:12:03Z during
+the earlier brief installation, across three bots. They match current owner,
+generation, exact completion event hash and valid enrollment, and each remains
+one copy through the corrected restart and later sweeps. They are turn-ending
+observations, explicitly result unverified; no automatic checked finding is
+claimed. All three retained-operation file SHA-256 digests are unchanged and
+automatic execution remains paused. Desk was not resumed.
+
+Actual installed localhost chat DOM read-back (`42b1c27918e2e6a0`) retains exactly
+one such row in bot `3227127c7b85` at 1440 and 390 widths through initial load,
+reload and offline/reconnect. A disposable headless memory context used normal
+loopback sign-in; no credential file, copied profile, forged cookie, screen
+takeover or production fixture was used. Non-GET requests and unrelated GET
+routes were blocked, read acknowledgements removed, and an unsettled terminal
+card would refuse the check before navigation. Bot, helper and chat records
+remain byte-identical. This proves that exact saved row renders in the real
+installed chat under these constraints; it does not prove a physical device,
+an actual desktop-source request, the original pc-helper incident or checked
+findings reaching the owner. Metadata artifacts are under
+`/tmp/tf-reviewed-5e7925e7/` (installed-readback, saved-completions,
+retained-operation-digests and live-finished-ui JSON).
+
+Equal five-minute windows 18:15:23–18:20:23 and 18:20:23–18:25:23 local both
+score zero failures; the first has no owner activity, the second one owner
+message and one answer. This unequal, tiny activity cannot establish improvement.
+The 24-hour pre-install baseline still records four silent chats and twelve
+stuck results. The original missing helper identity, full operation-local
+recovery, automatic checked-result delivery, next natural owned completion,
+full clean real day and 53 Review proof gaps remain open. Overall status is
+**in_progress — installed, not yet proven for the full requested outcome**.
+
+The existing S2.15 task was updated through the plan door and remains open;
+plan/database read-back passes. The existing `termcontrol` / `termcontrol-web`
+registry records now contain the installed revision, runtime and bounded DOM
+evidence; checker passes with lifecycle still unknown and existing consent gates
+unchanged. The prescribed project-note updater is absent at its documented
+location; a bounded filename search found no replacement. No alternative note
+authority or memory was created. This repository audit and the existing plan
+retain the current continuation state.
