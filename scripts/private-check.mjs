@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe } from './lib/private-check-gate.mjs';
 import { inspectShipTree } from './lib/ship-safe.mjs';
+import {privateProcessSpec,privateProcessEnvironment} from './lib/private-process-boundary.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -26,7 +27,13 @@ function reportFailure(result, label) {
   console.error(`${label} FAILED (exit ${result.status ?? 'unavailable'}); nothing recorded.`);
   process.exit(1);
 }
-const r = spawnSync(process.execPath, ['--test', ...TESTS], { cwd: repo, env, encoding: 'utf8', timeout: 540000 });
+const unitRoot = fs.mkdtempSync('/tmp/tf-unit-');
+let r;
+try {
+  const unitEnv = {...privateProcessEnvironment(unitRoot), TC_TEST_SOURCE_ROOT:repo};
+  const spec = privateProcessSpec(process.execPath, ['--test', ...TESTS], {root:unitRoot,env:unitEnv,cwd:repo});
+  r = spawnSync(spec.command, spec.args, {...spec.options, stdio:'pipe', encoding:'utf8', timeout:540000});
+} finally { fs.rmSync(unitRoot,{recursive:true,force:true}); }
 if (r.status !== 0) reportFailure(r, 'Private check');
 const summary = (r.stdout || '').split('\n').filter((l) => /^# (pass|fail)/.test(l)).join(' ');
 console.log(summary);

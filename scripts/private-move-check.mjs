@@ -7,8 +7,11 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn, execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
-import { markerDir } from './lib/private-check-gate.mjs';
 import {seedPrivateMoveFixture,privateMoveEnvironment} from './lib/private-move-fixture.mjs';
+import { enterPrivateHarness } from './lib/private-process-boundary.mjs';
+
+const boundaryRoot = enterPrivateHarness('tf-mc-');
+if (!boundaryRoot) process.exit(process.exitCode ?? 1);
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const COACH = '92e6640f5c55';
@@ -18,7 +21,7 @@ const API = isCoach ? '/api/trial-chat' : `/api/trial-chat/b/${BOT}`;
 // The imported runner uses Unix sockets, whose paths must fit within 107 bytes.
 const tmpRoot = process.env.TF_PRIVATE_TMP || '/tmp';
 fs.mkdirSync(tmpRoot, { recursive: true });
-const tmp = fs.mkdtempSync(path.join(tmpRoot, 'mc-'));
+const tmp = boundaryRoot;
 const log = (s) => console.log(s);
 let child, browser, ok = false;
 try {
@@ -87,10 +90,9 @@ try {
 } finally {
   await browser?.close();
   if(child && child.exitCode===null){child.kill('SIGTERM');await new Promise(resolve=>{child.once('close',resolve);setTimeout(()=>{if(child.exitCode===null)child.kill('SIGKILL');resolve();},3000).unref();});}
-  fs.rmSync(tmp, { recursive: true, force: true });
+  // The outer process owns removal after all namespaced children have exited.
 }
 if (!ok) process.exit(1);
 const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-fs.mkdirSync(markerDir(), { recursive: true });
-fs.writeFileSync(path.join(markerDir(), (isCoach ? `${head}.move.json` : `${head}.move-${BOT}.json`)), JSON.stringify({ head, at: new Date().toISOString(), check: 'private-move-check', scope:'synthetic-fixture', bot: BOT }));
+// private-check records the combined exact-head receipt after both move checks pass.
 log(`Private move check passed on ${head.slice(0, 10)}.`);

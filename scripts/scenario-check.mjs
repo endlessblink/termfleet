@@ -1,28 +1,40 @@
 #!/usr/bin/env node
-// S2.37: a synthetic user. Starts a PRIVATE bridge on a copy of one bot's data with a fake provider, drives the phone page
+// S2.37: a synthetic user. Starts a PRIVATE bridge with invented bot records and a fake provider, drives the phone page
 // headless at phone width, and checks what a person would see. Nothing here touches the live bridge, bots or terminals.
 // node scripts/scenario-check.mjs [botId]      prints one "ok"/"FAILED" line per scenario; exit 1 on any failure.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { chromium } from 'playwright';
+import { privateBridgeEnvironment } from './lib/private-bridge-environment.mjs';
+import { enterPrivateHarness } from './lib/private-process-boundary.mjs';
+
+const boundaryRoot = enterPrivateHarness('tf-sc-');
+if (!boundaryRoot) process.exit(process.exitCode ?? 1);
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const BOT = process.argv[2] || 'fecef58f219d';
-const realConfig = path.join(os.homedir(), '.config/termcontrol');
-const tmpRoot = process.env.TF_PRIVATE_TMP || '/media/endlessblink/data/.dev-tmp';
+const BOT = process.argv[2] || 'aaaaaaaaaaaa';
+if (!/^[a-f0-9]{12}$/.test(BOT)) throw Error('Scenario fixture identity must be twelve hexadecimal characters.');
+const tmpRoot = process.env.TF_PRIVATE_TMP || os.tmpdir();
 fs.mkdirSync(tmpRoot, { recursive: true });
-const tmp = fs.mkdtempSync(path.join(tmpRoot, 'sc-'));
-const cp = (a, b) => execFileSync('cp', ['-a', a, b]);
+const tmp = boundaryRoot;
 const results = []; let child, browser;
 const scenario = async (name, fn) => { try { await fn(); results.push([true, name]); console.log(`ok   ${name}`); } catch (e) { results.push([false, name]); console.log(`FAILED ${name}: ${String(e.message || e).slice(0, 400)}`); } };
 try {
   const config = path.join(tmp, 'config'), req = path.join(tmp, 'req'), bin = path.join(tmp, 'bin'), home = path.join(tmp, 'home');
   for (const d of [config, path.join(config, 'bots'), req, bin, home]) fs.mkdirSync(d, { recursive: true });
-  cp(path.join(realConfig, 'bots', BOT), path.join(config, 'bots', BOT));
-  cp(path.join(realConfig, 'bots', 'provider-state.json'), path.join(config, 'bots', 'provider-state.json'));
+  const botDir = path.join(config, 'bots', BOT), cwd = path.join(tmp, 'workspace');
+  fs.mkdirSync(botDir); fs.mkdirSync(cwd);
+  const bot = { id: BOT, generationId: randomUUID(), name: 'Synthetic scenario fixture', job: 'Private scenario checks', rules: '',
+    provider: 'claude', active: 'claude', fallback: null, cwd, createdAt: Date.now(), sessions: { claude: { id: randomUUID(), started: false }, codex: null }, watches: [] };
+  fs.writeFileSync(path.join(botDir, 'bot.json'), JSON.stringify(bot));
+  fs.writeFileSync(path.join(botDir, 'helpers.json'), '[]');
+  fs.writeFileSync(path.join(botDir, 'chat.jsonl'), JSON.stringify({ id: randomUUID(), at: Date.now(), role: 'bot', text: 'Synthetic scenario conversation.' }) + '\n');
+  fs.writeFileSync(path.join(config, 'bots', 'provider-state.json'), JSON.stringify({ version: 1, bots: {} }));
   fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env node
 (async()=>{let input='';for await(const part of process.stdin)input+=part;const p=JSON.parse(input);
 const event=(kind,body={})=>console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:JSON.stringify({protocol:'tc-run/1',...p.identity,kind,...body})}]}}));
@@ -30,9 +42,10 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
   fs.copyFileSync(path.join(bin, 'claude'), path.join(bin, 'codex'));
   const l = net.createServer(); await new Promise((r) => l.listen(0, '127.0.0.1', r)); const port = l.address().port; await new Promise((r) => l.close(r));
   const base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: config, TERMFLEET_REQ_DIR: req, TC_BOTS_HOME: home, TC_NO_AGENT_STATUS: '1', TC_CLAUDE_BIN: path.join(bin, 'claude'), TC_CODEX_BIN: path.join(bin, 'codex'), PATH: `${bin}:${process.env.PATH}`, TC_PROVIDER_STATE_FILE: path.join(config, 'bots', 'provider-state.json'), TC_PAUSE_AUTOMATIC_ACTIONS: '1', TC_NO_WAITING_NOTIFY: '1' } });
+  const env = { ...privateBridgeEnvironment(tmp, { port, config, req, bin, home }), TC_CLAUDE_BIN: path.join(bin, 'claude'), TC_CODEX_BIN: path.join(bin, 'codex') };
+  child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env });
   for (let i = 0; i < 120; i++) { try { await fetch(base + '/login'); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, env, ...(process.env.TF_PRIVATE_CHROMIUM_EXECUTABLE ? { executablePath: process.env.TF_PRIVATE_CHROMIUM_EXECUTABLE } : {}) });
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
@@ -64,7 +77,8 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
     const chat = path.join(config, 'bots', BOT, 'chat.jsonl');
     fs.appendFileSync(chat, JSON.stringify({ id: 'scenario-q1', at: Date.now(), role: 'bot', text: 'Scenario question: may I continue?', question: { text: 'Scenario: allow the test?', options: ['Allow', 'Not now'] } }) + '\n');
     await page.reload();
-    if (await page.locator(`[data-bot="${BOT}"]`).count()) await page.locator(`[data-bot="${BOT}"]`).first().click();
+    const row = page.locator(`[data-bot="${BOT}"]`).first();
+    if (await row.isVisible()) await row.click();
     const allow = page.getByRole('button', { name: 'Allow', exact: true }).last();
     await allow.waitFor({ timeout: 15000 });
     if (!(await page.getByRole('button', { name: 'Not now', exact: true }).last().isVisible())) throw new Error('second choice not visible');
@@ -75,7 +89,11 @@ event('received');event('result',{decision:{reply:'Fake answer from the scenario
   });
   await scenario('phone: no page errors', async () => { if (errors.length) throw new Error(errors.join(' | ')); });
 } catch (e) { console.log('FAILED setup: ' + String(e.message || e).slice(0, 400)); results.push([false, 'setup']); }
-finally { await browser?.close(); child?.kill('SIGTERM'); fs.rmSync(tmp, { recursive: true, force: true }); }
+finally {
+  await browser?.close();
+  if (child && child.exitCode === null && child.signalCode === null) { const exited = once(child, 'exit'); child.kill('SIGTERM'); await exited; }
+  // The outer process removes the owned mount source after the entire child exits.
+}
 const failed = results.filter((r) => !r[0]).length;
 console.log(`${results.length - failed} of ${results.length} scenarios passed`);
 process.exit(failed ? 1 : 0);

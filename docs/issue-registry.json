@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T08:47:56.248Z",
+  "updatedAt": "2026-11-04T08:56:44.857Z",
   "issues": [
     {
       "id": "TF-001",
@@ -18492,8 +18492,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T08:32:58.156Z",
-          "note": "Causal guard tests/private-release-smoke.test.mjs: old source failed inherited HOME discovery. Corrected actual bridge startup after waiting refresh exercises only private workspace and absent private daemon, no seeded bots. Release safety rollback output and synthetic move family 9/9 pass. Packaging vocabulary has no focused-test category. Installed release and restart remain unverified."
+          "at": "2026-11-04T08:56:44.857Z",
+          "note": "R-23619 E12 scenario isolation: actual old CLI RED attempted host HOME/.config/termcontrol/bots/aaaaaaaaaaaa copy and was trapped. scripts/scenario-check.mjs now creates invented records and uses shared privateBridgeEnvironment for bridge and Chromium. tests/private-scenario-isolation.test.mjs observes both actual child environments and denies host provider/session/caller paths. All five original scenario assertions pass. Combined scenario smoke synthetic moves and release-safety family 7/7 PASS. Earlier exact-source runner binding smoke isolation and synthetic rollback guards remain. No live service or production scenario run and no installed release proof."
         }
       ],
       "owner": "termfleet",
@@ -18556,6 +18556,18 @@
           "type": "evidence",
           "kind": "source",
           "note": "Causal guard tests/private-release-smoke.test.mjs: old source failed inherited HOME discovery. Corrected actual bridge startup after waiting refresh exercises only private workspace and absent private daemon, no seeded bots. Release safety rollback output and synthetic move family 9/9 pass. Packaging vocabulary has no focused-test category. Installed release and restart remain unverified."
+        },
+        {
+          "at": "2026-11-04T08:51:08.945Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Additional diagnosed scope under R-23619 cause E12: scripts/scenario-check.mjs copies production bot records and provider state and inherits host HOME XDG request daemon authority. Candidate synthetic records plus shared private environment. Causal guard tests/private-scenario-isolation.test.mjs planned before source."
+        },
+        {
+          "at": "2026-11-04T08:56:44.857Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "R-23619 E12 scenario isolation: actual old CLI RED attempted host HOME/.config/termcontrol/bots/aaaaaaaaaaaa copy and was trapped. scripts/scenario-check.mjs now creates invented records and uses shared privateBridgeEnvironment for bridge and Chromium. tests/private-scenario-isolation.test.mjs observes both actual child environments and denies host provider/session/caller paths. All five original scenario assertions pass. Combined scenario smoke synthetic moves and release-safety family 7/7 PASS. Earlier exact-source runner binding smoke isolation and synthetic rollback guards remain. No live service or production scenario run and no installed release proof."
         }
       ]
     },

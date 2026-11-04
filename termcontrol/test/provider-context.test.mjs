@@ -95,7 +95,15 @@ function machine(t, { gate = () => {}, receipt = 'good', runWork } = {}) {
     }
     return runWork ? runWork(bot, text, options) : { text: 'Acknowledged and continued.' };
   };
-  const options = { dir: path.join(f.dir, 'bots'), run, providerGate: gate, contextOptions: f.options, bins: { claude: '/bin/false', codex: '/bin/false' } };
+  // Both fake providers, including rollback to Claude, need disposable local
+  // preflight facts rather than the operator's sign-in or terminal service.
+  const home=path.join(f.dir,'home'),socket=path.join(f.dir,'daemon.sock');
+  for(const [folder,file] of [['.claude','.credentials.json'],['.codex','auth.json']]) {
+    fs.mkdirSync(path.join(home,folder),{recursive:true});
+    fs.writeFileSync(path.join(home,folder,file),'{}');
+  }
+  fs.writeFileSync(socket,''); // Fake runner: preflight checks presence only.
+  const options = { dir: path.join(f.dir, 'bots'), run, checks:{home,socket}, providerGate: gate, contextOptions: f.options, bins: { claude: '/bin/false', codex: '/bin/false' } };
   const bots = new Bots(options);
   // Keep all test authorities inside the disposable fixture.
   bots.reqDir = () => path.join(f.dir, 'requirements');

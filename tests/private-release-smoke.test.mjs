@@ -8,6 +8,7 @@ import vm from 'node:vm';
 import {spawn,execFileSync} from 'node:child_process';
 import {once} from 'node:events';
 import {pathToFileURL} from 'node:url';
+import {privateProcessSpec} from '../scripts/lib/private-process-boundary.mjs';
 
 test('actual smoke startup isolates host records and daemon during waiting refresh', {timeout:20000}, async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-smoke-test-'));
@@ -22,16 +23,25 @@ const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function
   const inherited={...process.env,HOME:host,XDG_DATA_HOME:host+'/data',XDG_CONFIG_HOME:host+'/config',XDG_CACHE_HOME:host+'/cache',XDG_RUNTIME_DIR:host+'/runtime',TERMFLEET_REQ_DIR:host+'/req',TERMFLEET_DAEMON_SOCKET:host+'/daemon.sock',TC_PROVIDER_STATE_FILE:host+'/providers.json',TC_CLAUDE_PROJECTS_DIR:host+'/claude',TC_CODEX_HOME:host+'/codex',PRIVATE_HOST_SENTINEL:'must-not-leak',NODE_OPTIONS:'--definitely-invalid-inherited-option'};
   let child,childEnv,seededBots,first=true;
   const helper=path.join(repo,'scripts/lib/private-bridge-environment.mjs');
-  const context={fs,os,path,Math,process:{...process,env:inherited},execFileSync,
+  const context={fs,os,path,Math,process:{...process,env:inherited},execFileSync,here:path.join(repo,'scripts'),privateProcessSpec,
     ...(fs.existsSync(helper)?await import(pathToFileURL(helper)):{}),
     // The inherited invalid Node option is removed only in the test adapter so
     // a broken environment still reaches the read/socket traps; captured env
     // below must independently prove that production discarded it.
-    spawn:(exe,args,options)=>{childEnv=options.env;seededBots=fs.existsSync(path.join(childEnv.TC_CONFIG_DIR,'bots'));child=spawn(exe,['--import',guard,...args],{...options,env:{...options.env,NODE_OPTIONS:undefined}});return child;},
+    spawn:(exe,args,options)=>{
+      childEnv=options.env;seededBots=fs.existsSync(path.join(childEnv.TC_CONFIG_DIR,'bots'));
+      const privateGuard=path.join(childEnv.TMPDIR,'guard.mjs'),privateLog=path.join(childEnv.TMPDIR,'reads.jsonl');
+      const original=fs.readFileSync(guard,'utf8');
+      fs.writeFileSync(privateGuard,original.replace(JSON.stringify(log),JSON.stringify(privateLog))+`\nimport cp from 'node:child_process';import http from 'node:http';const spawn=cp.spawn;cp.spawn=function(exe,args,options){if(args.some(a=>a.endsWith('/bridge/server.mjs')))args=['--import',${JSON.stringify(privateGuard)},...args];return spawn.call(this,exe,args,options);};const emit=http.Server.prototype.emit;http.Server.prototype.emit=function(name,...args){if(name==='request'&&args[0].url==='/login'){setTimeout(()=>emit.call(this,name,...args),2300);return true;}return emit.call(this,name,...args);};syncBuiltinESMExports();`);
+      args=[...args];args.splice(args.indexOf('--')+2,0,'--import',privateGuard);
+      child=spawn(exe,args,options);
+      child.once('exit',()=>{if(fs.existsSync(privateLog))fs.copyFileSync(privateLog,log);});
+      return child;
+    },
     wait:ms=>new Promise(resolve=>setTimeout(resolve,ms)),
     get:async port=>{if(first){first=false;await new Promise(resolve=>setTimeout(resolve,2300));}return new Promise(resolve=>{const req=http.get({host:'127.0.0.1',port,path:'/login'},res=>{res.resume();resolve(res.statusCode);});req.on('error',()=>resolve(0));});}};
   const source=fs.readFileSync(path.join(repo,'scripts/tf-release.mjs'),'utf8');
-  const body=source.slice(source.indexOf('async function smoke('),source.indexOf('\nfunction record('));
+  const body=source.slice(source.indexOf('async function smoke('),source.indexOf('\nexport async function smokeInsideBoundary'));
   let startupError;
   try { await vm.runInNewContext(body+';smoke',context)(repo); } catch(error) { startupError=error; }
   if(child.exitCode===null&&child.signalCode===null)await once(child,'exit');
@@ -44,6 +54,6 @@ const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function
   assert.equal(childEnv.PRIVATE_HOST_SENTINEL,undefined);
   assert.equal(childEnv.NODE_OPTIONS,undefined);
   for(const key of ['HOME','XDG_DATA_HOME','XDG_CONFIG_HOME','XDG_CACHE_HOME','XDG_RUNTIME_DIR','TMPDIR','TERMFLEET_REQ_DIR','TERMFLEET_DAEMON_SOCKET','TC_PROVIDER_STATE_FILE','TC_CLAUDE_PROJECTS_DIR','TC_CODEX_HOME','TC_BOTS_HOME','TC_CONFIG_DIR','TC_TRIAL_DIR','TC_UPLOAD_DIR']) {
-    assert.ok(childEnv[key]?.startsWith(os.tmpdir()+'/tf-release-smoke-'),key+' must belong to the smoke workspace');
+    assert.ok(childEnv[key]?.startsWith('/tmp/tf-release-smoke-'),key+' must belong to the smoke workspace');
   }
 });

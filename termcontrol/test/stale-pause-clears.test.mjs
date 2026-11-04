@@ -7,7 +7,7 @@ import { Bots, codeVersion } from '../bridge/bots.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-stale-pause-'));
 const settle = async (bots, id) => { for (let i = 0; i < 200 && bots.running.has(id); i++) await new Promise((r) => setTimeout(r, 5)); };
-const readyComputer = () => { const home = tmp(); fs.mkdirSync(path.join(home, '.claude'), { recursive: true }); fs.writeFileSync(path.join(home, '.claude', '.credentials.json'), '{}'); fs.mkdirSync(path.join(home, '.codex'), { recursive: true }); fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}'); return { home }; };
+const readyComputer = () => { const home = tmp(); fs.mkdirSync(path.join(home, '.claude'), { recursive: true }); fs.writeFileSync(path.join(home, '.claude', '.credentials.json'), '{}'); fs.mkdirSync(path.join(home, '.codex'), { recursive: true }); fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}'); const socket=path.join(home,'daemon.sock'); fs.writeFileSync(socket,''); return { home,socket }; }; // The injected runner needs only disposable preflight presence, never a real daemon.
 
 test('an old provider pause clears itself once the bot answers a newer message', async () => {
   let now = Date.parse('2026-10-30T20:00:00Z');

@@ -443,10 +443,16 @@ test('after a Codex turn the bot records which brief its conversation has', asyn
   fs.writeFileSync(path.join(home, '.claude', '.credentials.json'), '{}');
   fs.writeFileSync(path.join(home, '.codex', 'auth.json'), '{}');
   fs.writeFileSync(path.join(home, 'daemon.sock'), '');
+  const bins = {};
+  for (const provider of ['claude', 'codex']) {
+    bins[provider] = path.join(home, provider);
+    fs.writeFileSync(bins[provider], '#!/bin/sh\nexit 99\n', { mode: 0o700 });
+  }
   const seen = [];
-  const bots = new Bots({ checks: { home, socket: path.join(home, 'daemon.sock') }, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tc-cb-bots-')), notify: () => {},
+  const bots = new Bots({ bins, checks: { home, socket: path.join(home, 'daemon.sock') }, dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tc-cb-bots-')), notify: () => {},
     run: async (runner, text, { onEvent }) => { seen.push(brainCommand(runner, text).args.at(-1)); onEvent({ session: 'T1' }); return { text: 'ok' }; } });
   const { bot } = bots.create({ name: 'Cody', cwd: os.tmpdir(), provider: 'codex' });
+  assert.deepEqual(bots.preflight(bot), { ok: true, problems: [] }, 'the injected runner uses only fixture-owned preflight facts');
   for (const msg of ['one', 'two']) {
     bots.send(bot.id, msg);
     for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise((r) => setTimeout(r, 5));

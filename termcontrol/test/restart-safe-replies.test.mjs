@@ -110,11 +110,18 @@ test('real service restart with a throwaway bot mid-reply', { timeout: 120000 },
   const services = [];
   // Keep the genuine issuer/validation, but use its explicit private test store.
   // Never borrow or mutate the real user's caller receipts for a throwaway bridge.
-  const entry = path.resolve('termcontrol/bridge/.restart-fixture-' + path.basename(root) + '.mjs');
-  const source = fs.readFileSync(path.resolve('termcontrol/bridge/server.mjs'), 'utf8');
+  const entry = path.join(root, 'restart-fixture.mjs');
+  const canonicalServer = new URL('../bridge/server.mjs', import.meta.url);
+  const source = fs.readFileSync(canonicalServer, 'utf8');
   assert.equal(source.split('const botCallerOptions = {};').length, 2);
-  fs.writeFileSync(entry, source.replace('const botCallerOptions = {};',
-    'const botCallerOptions = {base:' + JSON.stringify(path.join(root, 'callers')) + '};'));
+  // Only the generated entry is writable. Its real dependencies and resources
+  // still resolve from the canonical source, which stays mounted read-only.
+  const fixtureSource = source.replace('const botCallerOptions = {};',
+    'const botCallerOptions = {base:' + JSON.stringify(path.join(root, 'callers')) + '};')
+    .replace(/(\bfrom\s+|\bimport\s*(?:\(\s*)?)(['"])(\.{1,2}\/[^'"]+)\2/g,
+      (_, prefix, quote, specifier) => prefix + quote + new URL(specifier, canonicalServer).href + quote)
+    .replaceAll('import.meta.url', JSON.stringify(canonicalServer.href));
+  fs.writeFileSync(entry, fixtureSource);
 
   fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';

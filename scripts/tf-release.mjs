@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { privateCheckDecision } from './lib/private-check-gate.mjs';
 import { fixProofDecision } from './lib/fix-proof.mjs';
 import { privateBridgeEnvironment } from './lib/private-bridge-environment.mjs';
+import { privateProcessSpec,privateHomeMounted } from './lib/private-process-boundary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -88,14 +89,27 @@ const get = (port, p = '/login') => new Promise((resolve) => {
 /** Starts the release's bridge privately (own config, stand-in brains) and checks it answers. */
 async function smoke(dest) {
   for (const f of ['termcontrol/bridge/server.mjs', 'termcontrol/bridge/bots.mjs', 'scripts/termfleet-asks.mjs', 'scripts/termfleet-team.mjs']) execFileSync(process.execPath, ['--check', path.join(dest, f)]);
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-release-smoke-'));
+  const tmp = fs.mkdtempSync('/tmp/tf-release-smoke-');
+  try {
+    const env=privateBridgeEnvironment(tmp,{port:0});
+    const spec=privateProcessSpec(process.execPath,[path.join(here,'lib/private-process-boundary.mjs'),'--release-smoke',dest,tmp],{root:tmp,env});
+    const child=spawn(spec.command,spec.args,{...spec.options,stdio:'ignore'});
+    await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error(`Private smoke failed (${signal||code}); nothing was switched.`)));});
+    return true;
+  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+}
+
+export async function smokeInsideBoundary(dest,tmp) {
+  if(!privateHomeMounted(path.join(tmp,'home')))throw Error('Smoke requires its exact mounted private home.');
   const port = 8600 + Math.floor(Math.random() * 300);
   const env = { ...privateBridgeEnvironment(tmp, { port }), TC_APP_DIR: path.join(dest, 'termcontrol/app') };
   const child = spawn(process.execPath, [path.join(dest, 'termcontrol/bridge/server.mjs')], { env, stdio: 'ignore' });
   try {
     for (let i = 0; i < 60; i++) { if (await get(port) === 200) return true; await wait(250); }
     throw new Error('The release did not answer in a private smoke check; nothing was switched.');
-  } finally { child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally {
+    if(child.exitCode===null&&child.signalCode===null)await new Promise(resolve=>{child.once('exit',resolve);child.kill('SIGKILL');});
+  }
 }
 
 function record(note) {

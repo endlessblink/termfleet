@@ -184,3 +184,59 @@ The stable combined recipe passed 502/502 checks (`1cd4fa2dec3fe4a5`), with
 valid. The frontend typecheck and build passed (`b9bdbd8efc0cf306`), retaining
 existing chunk-size and dynamic-import warnings. These are source/private proof;
 the exact committed release still requires its own admission receipt and build.
+
+A subsequent ordinary-send isolation diagnostic invalidated environment-only
+containment as sufficient release evidence: caller identity intentionally uses
+the operating-system account home, ignoring a redirected `HOME`. A guard stopped
+the first attempted authority-store operation before any host write. The selected
+replacement is an operating-system process boundary with the account home
+physically mapped to a disposable home, private sockets, temporary files, PIDs
+and loopback. Production caller resolution remains unchanged. Until the actual
+ordinary-send check and complete release recipe pass inside that boundary, the
+earlier 502-check result is a baseline, not final release admission.
+
+The two historical request-menu checks and four removal checks also passed
+6/6 inside the physical-home/private-network boundary (`a1ac4c4ad967215b`).
+Their previously committed canonical-request, helper-enrollment and closure
+fixtures retain the negative cases. This closes that named rerun gap without
+claiming the complete repository suite is clean.
+
+The ordinary-send regression now passes alongside the physical-home and private
+loopback probe (2/2, `db120a3d66bfa4f8`). It checks each caller-store operation
+against the exact disposable home inode, reaches a fixture-owned provider through
+a fixture-owned service wrapper, and observes its answer in the real bridge's
+saved chat. This does not replace the pending combined release check or prove
+any production reply.
+
+Independent review also rejected a counterfeit home symlink and a home outside
+the owned temporary root before filesystem creation. Re-entry now checks the
+actual mount plus inode identity; no environment flag alone skips confinement.
+The focused runner family passes 9/9, and an independent boundary rerun passes
+3/3. The read-only host root remains visible outside the masked home aliases, so
+this is bounded home/control isolation, not a universal confidentiality sandbox.
+The unconsumed standalone move markers are retired; the combined exact-revision
+private-check receipt remains the sole release admission record.
+
+Read-only service inspection distinguishes two delivery paths: the chat bridge
+still points at the older immutable release, while the minute watcher's service
+executes this checkout directly. Its existing timer may therefore consume source
+changes without a bridge shipment. A successful timer exit alone does not prove
+the new helper observations were present; fresh watcher evidence remains
+unverified. No service was started, stopped or restarted for this inspection.
+
+The first combined boundary run correctly refused admission: 514 checks yielded
+494 passes, nine failures and eleven cancellations (`19f3a1289f65b44d`). Diagnosis
+identified bridge-specific pause flags injected into neutral unit fixtures,
+nested browser-artifact paths hidden by the private temporary mount, and one
+restart fixture writing its generated module beside production source. These
+are verification-boundary repairs; the original behavior assertions remain
+required and the failed run creates no release receipt.
+
+The next combined run reached 516/517 with no skips or cancellations
+(`88144fdbadc13a36`). Its last failing fake-runner fixture depended on the
+installed provider executable; it now supplies owned executable placeholders
+and explicitly verifies unchanged preflight. That family passes 29/29
+(`043a7e18b72db890`). The lifecycle family passes 11/11, provider and stale-pause
+families 31/31 (`5b9b723b0ee77572`), and the read-only restart fixture 5/5
+(`6cd4ee3059486cfc`). Final admission must still rerun the entire recipe on the
+saved clean revision; these targeted results do not certify that recipe.

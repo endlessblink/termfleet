@@ -3,19 +3,32 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { Bots } from '../bridge/bots.mjs';
 import { checkBotEvents } from '../bridge/bot-events.mjs';
 
-function fixture(t) {
+async function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-lifecycle-admission-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const bots = new Bots({ dir: path.join(dir, 'bots'), run: async () => ({ text: 'ok' }), checks: { home: dir } });
+  const socket=path.join(dir,'fixture-daemon.sock'),daemon=net.createServer(connection=>connection.end());
+  await new Promise((resolve,reject)=>{daemon.once('error',reject);daemon.listen(socket,resolve);});
+  t.after(async()=>{await new Promise(resolve=>daemon.close(resolve));fs.rmSync(dir,{recursive:true,force:true});});
+  const bins={};
+  for(const provider of ['claude','codex']) {
+    const folder=path.join(dir,provider==='claude'?'.claude':'.codex');fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder,provider==='claude'?'.credentials.json':'auth.json'),'{}');
+    bins[provider]=path.join(dir,provider);fs.writeFileSync(bins[provider],'#!/bin/sh\nexit 99\n',{mode:0o700});
+  }
+  // Preflight sees only owned fixture credentials, executables and a real private
+  // socket. Provider execution remains the injected lifecycle-controlled runner.
+  const bots = new Bots({ dir: path.join(dir, 'bots'), bins, run: async () => ({ text: 'ok' }), checks: { home: dir,socket } });
   const { bot } = bots.create({ name: 'Lifecycle fixture', cwd: dir });
+  assert.equal(fs.statSync(socket).isSocket(),true);
+  assert.deepEqual(bots.preflight(bot),{ok:true,problems:[]},'owned fixture facts must satisfy real preflight before lifecycle assertions');
   return { bots, id: bot.id };
 }
 
 test('a provider result from before removal cannot enter the explicitly restored conversation', async t => {
-  const { bots, id } = fixture(t);
+  const { bots, id } = await fixture(t);
   for (const [folder, file] of [['.claude', '.credentials.json'], ['.codex', 'auth.json']]) {
     fs.mkdirSync(path.join(bots.checks.home, folder), { recursive: true });
     fs.writeFileSync(path.join(bots.checks.home, folder, file), '{}');
@@ -33,8 +46,8 @@ test('a provider result from before removal cannot enter the explicitly restored
   assert.equal(bots.read(id).inflight, undefined);
 });
 
-test('a stale write cannot recreate an intentionally archived bot, including after restart', t => {
-  const { bots, id } = fixture(t);
+test('a stale write cannot recreate an intentionally archived bot, including after restart', async t => {
+  const { bots, id } = await fixture(t);
   const stale = bots.read(id);
   assert.equal(bots.archive(id).ok, true);
   bots.write({ ...stale, name: 'Late asynchronous result' });
@@ -46,8 +59,8 @@ test('a stale write cannot recreate an intentionally archived bot, including aft
   assert.equal(restarted.archived().length, 1);
 });
 
-test('explicit restore admits a new incarnation and refuses writes from the old one', t => {
-  const { bots, id } = fixture(t);
+test('explicit restore admits a new incarnation and refuses writes from the old one', async t => {
+  const { bots, id } = await fixture(t);
   const stale = bots.read(id);
   bots.append(id, { role: 'operator', text: 'Keep this conversation' });
   bots.archive(id);
@@ -62,8 +75,8 @@ test('explicit restore admits a new incarnation and refuses writes from the old 
   assert.equal(bots.read(id).name, 'New owner edit');
 });
 
-test('a removed bot cannot be recreated by a stale writer', t => {
-  const { bots, id } = fixture(t);
+test('a removed bot cannot be recreated by a stale writer', async t => {
+  const { bots, id } = await fixture(t);
   const stale = bots.read(id);
   bots.remove(id);
   bots.write(stale);
@@ -71,8 +84,8 @@ test('a removed bot cannot be recreated by a stale writer', t => {
   assert.equal(fs.existsSync(bots.folder(id)), false);
 });
 
-test('appending after archive is refused without creating a new conversation', t => {
-  const { bots, id } = fixture(t);
+test('appending after archive is refused without creating a new conversation', async t => {
+  const { bots, id } = await fixture(t);
   bots.archive(id);
   assert.equal(bots.append(id, { role: 'bot', text: 'Late reply' }), null);
   assert.equal(fs.existsSync(bots.folder(id)), false);
@@ -80,7 +93,7 @@ test('appending after archive is refused without creating a new conversation', t
 
 for (const action of ['stop', 'archive-restore']) {
   test(`an in-flight quick reply cannot publish or forward after ${action}`, async t => {
-    const { bots, id } = fixture(t);
+    const { bots, id } = await fixture(t);
     bots.available = () => true;
     let finish, started;
     const entered = new Promise(resolve => { started = resolve; });
@@ -104,7 +117,7 @@ for (const action of ['stop', 'archive-restore']) {
 }
 
 test('discarding a stale quick reply still answers newer input in the restored generation', async t => {
-  const { bots, id } = fixture(t);
+  const { bots, id } = await fixture(t);
   bots.available = () => true;
   let finish, started, calls = 0;
   const entered = new Promise(resolve => { started = resolve; });
@@ -126,7 +139,7 @@ test('discarding a stale quick reply still answers newer input in the restored g
 });
 
 test('a held quick reply retains its full rejected draft while forwarding original input', async t => {
-  const { bots, id } = fixture(t);
+  const { bots, id } = await fixture(t);
   bots.available = () => true;
   const draft = 'I fixed the missing button.';
   bots.side = async () => ({ text: `REPLY: ${draft}\nPASS_ON: no` });
@@ -146,7 +159,7 @@ test('a held quick reply retains its full rejected draft while forwarding origin
 });
 
 test('Stop invokes the owned-helper host with cancelled turn identity and preserves delivered evidence', async t => {
-  const { bots, id } = fixture(t), calls = [];
+  const { bots, id } = await fixture(t), calls = [];
   bots.stopOwnedHelpers = async snapshot => { calls.push(snapshot); return []; };
   bots.append(id, { id: 'owner-stop-scope', role: 'operator', text: 'Work on this request' });
   bots.running.set(id, { turnId: 'issuing-turn', requestIds: ['R-1'] });
@@ -166,7 +179,7 @@ test('Stop invokes the owned-helper host with cancelled turn identity and preser
 });
 
 test('screen follow completion after Stop remains visible without waking the stopped owner scope', async t => {
-  const { bots, id } = fixture(t);
+  const { bots, id } = await fixture(t);
   bots.append(id, { role: 'operator', id: 'owner-stop-scope', text: 'Watch this assigned work.' });
   fs.writeFileSync(path.join(bots.folder(id), 'helpers.json'), JSON.stringify([{ paneId: 'followed-helper', provider: 'claude', at: 1, followed: true }]));
   let drains = 0;

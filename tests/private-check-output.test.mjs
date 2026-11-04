@@ -11,7 +11,7 @@ test('private-check preserves actionable failed test output, skips moves and rec
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const repo=path.join(root,'repo'),receipts=path.join(root,'receipts'),moves=path.join(root,'moves');
   const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
-  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs']) write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/private-bridge-environment.mjs']) write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
   for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
     ? `import test from 'node:test'; import assert from 'node:assert/strict'; console.error('FIXTURE_STDERR_REASON'); test('private diagnostic failure',()=>assert.equal('observed','required','FIXTURE_ASSERTION_REASON'));`
     : `import test from 'node:test'; test('isolated passing fixture',()=>{});`);
@@ -39,7 +39,7 @@ test('private-check pins unit and move source to its clean checkout despite an i
   const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
   fs.mkdirSync(foreign);fs.writeFileSync(path.join(foreign,'tested-source.txt'),'foreign implementation');
   write('tested-source.txt','canonical implementation');
-  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs'])
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/private-bridge-environment.mjs'])
     write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
   for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
     ? `import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';

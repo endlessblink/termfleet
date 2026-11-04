@@ -32,7 +32,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'Stale generation and rejected literal reply cases are exercised before release.',
     sunset:'Replaces implicit mkdir-on-write and parsing control words inside literal prompt blocks.',
-    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/trial-control/test/restore-generation.test.mjs','termcontrol/trial-control/test/switch.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
+    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/test/bot-remove.test.mjs','termcontrol/test/bot-menu-clean-asks.test.mjs','termcontrol/trial-control/test/restore-generation.test.mjs','termcontrol/trial-control/test/switch.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
   {id:'owned-stop',step:'Stopping owned helper work',scope:'Explicit Stop with exact current owner, generation, enrollment and exclusive request assignment.',
     fault:'Missing or changed identity causes a refusal; an interruption request never claims confirmed completion.',
     authority:'ESC only to the exact owned live pane; no close, kill, Enter or unrelated terminal input.',
@@ -81,7 +81,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'An actual private rollback command restores both configured release and CLI links with a trapped service manager.',
     sunset:'Extends the existing private-check receipt and recipe; replaces the old recipe without safety admission, adds no parallel proof store.',
-    tests:['tests/release-safety.test.mjs','tests/private-release-rollback.test.mjs','tests/private-release-smoke.test.mjs','tests/private-check-output.test.mjs','tests/private-move-fixture.test.mjs','termcontrol/test/automation-drain.test.mjs','termcontrol/test/automation-drain-server.test.mjs','termcontrol/test/server-shutdown-admission.test.mjs','termcontrol/test/restart-safe-replies.test.mjs','termcontrol/test/ship-safe.test.mjs']},
+    tests:['tests/release-safety.test.mjs','tests/private-release-rollback.test.mjs','tests/private-release-smoke.test.mjs','tests/private-check-output.test.mjs','tests/private-move-fixture.test.mjs','tests/private-scenario-isolation.test.mjs','tests/private-caller-isolation.test.mjs','tests/private-main-caller-isolation.test.mjs','tests/private-process-boundary.test.mjs','termcontrol/test/automation-drain.test.mjs','termcontrol/test/automation-drain-server.test.mjs','termcontrol/test/server-shutdown-admission.test.mjs','termcontrol/test/restart-safe-replies.test.mjs','termcontrol/test/ship-safe.test.mjs']},
 ];
 export function releaseSafetyRecipe(rows = RELEASE_SAFETY_ROWS, tests = PRIVATE_CHECK_TESTS) {
   const fields=['id','step','scope','fault','authority','rollback','detector','sunset'];
