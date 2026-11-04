@@ -256,3 +256,12 @@ ignored browser build absent from clean source. The selected correction builds
 the tracked source in a disposable tree with its normal asset layout; production
 asset routing and authority remain unchanged. Final exact-revision admission and
 production delivery are still unverified.
+
+The disposable source builder now copies only ordinary tracked files from the
+release source paths, links installed dependencies and builds the chat at its
+normal asset location before starting the copied bridge. Focused checks pass
+5/5 (`815fc8b56ed8554f`): both synthetic identities complete their phone and
+desktop flows, the caller-authority guard remains intact, ignored poisoned assets
+and records are excluded, and a tracked symbolic link is rejected before copying.
+No production routing override or loader hook is introduced. The complete clean
+release recipe remains the next admission gate.

@@ -9,6 +9,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 import {seedPrivateMoveFixture,privateMoveEnvironment} from './lib/private-move-fixture.mjs';
 import { enterPrivateHarness } from './lib/private-process-boundary.mjs';
+import { buildPrivateChatSource } from './lib/private-chat-source.mjs';
 
 const boundaryRoot = enterPrivateHarness('tf-mc-');
 if (!boundaryRoot) process.exit(process.exitCode ?? 1);
@@ -25,13 +26,15 @@ const tmp = boundaryRoot;
 const log = (s) => console.log(s);
 let child, browser, ok = false;
 try {
+  const source=await buildPrivateChatSource(repo,path.join(tmp,'source'));
+  log('Private chat assets built from tracked source in the disposable directory.');
   const fixture=seedPrivateMoveFixture(tmp,BOT);
   const {config}=fixture;
   const approvalFile = path.join(config, 'new-base-approved.json');
   log('Scope: synthetic-fixture; no actual migration or live delivery proof.');
   const l = net.createServer(); await new Promise((r) => l.listen(0, '127.0.0.1', r)); const port = l.address().port; await new Promise((r) => l.close(r));
   const base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: repo, stdio: ['ignore', 'pipe', 'pipe'], env:privateMoveEnvironment(tmp,fixture,BOT,port) });
+  child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { cwd: source, stdio: ['ignore', 'pipe', 'pipe'], env:privateMoveEnvironment(tmp,fixture,BOT,port) });
   let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   for (let i = 0; i < 120; i++) { try { await fetch(base + '/login'); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   browser = await chromium.launch({ headless: true, env:privateMoveEnvironment(tmp,fixture,BOT,port), ...(process.env.TF_PRIVATE_CHROMIUM_EXECUTABLE?{executablePath:process.env.TF_PRIVATE_CHROMIUM_EXECUTABLE}:{}) });
