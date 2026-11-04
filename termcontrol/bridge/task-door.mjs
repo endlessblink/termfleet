@@ -1,73 +1,144 @@
-/**
- * The one door for plan tasks (S2.32, Noam R-22995): the database is the source, the plan file is a generated view of it.
- * Every line of the file is kept in order (headings and prose too), so the view renders back byte for byte; a task line is also a row you can change by id.
- */
+/** Project-plan authority. Imported checkboxes are historical claims, never proof. */
+import { createHash, randomUUID } from 'node:crypto';
+import { completionDecision } from './plan-completion.mjs';
+import { renderMasterPlan } from '../../scripts/lib/plan-generate.mjs';
 const TASK_LINE = /^- \[( |x)\] (\S+)(.*)$/s;
-
-export function ensureSchema(db) {
-  db.exec(`CREATE TABLE IF NOT EXISTS plan_lines (pos REAL PRIMARY KEY, kind TEXT NOT NULL, task_id TEXT, done INTEGER, section TEXT, raw TEXT NOT NULL);`);
+export const planDigest = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
+const has = (db, name) => Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(name));
+export const authorityInitialized = db => has(db, 'plan_meta');
+export function ensureSchema(db) { db.exec('CREATE TABLE IF NOT EXISTS plan_lines (pos REAL PRIMARY KEY, kind TEXT NOT NULL, task_id TEXT, done INTEGER, section TEXT, raw TEXT NOT NULL)'); }
+function parse(text) {
+  let section = null; const ids = new Set();
+  return String(text).replace(/^<!-- termfleet-plan-generation:\d+; current evidence view -->\n/, '').split('\n').map((line, i) => {
+    const raw = line.replace(/ <!-- historical checked claim; current delivery unverified -->$/, '');
+    if (/^## /.test(raw)) section = raw.slice(3).trim();
+    const match = TASK_LINE.exec(raw), id = match?.[2];
+    if (id && ids.has(id)) throw Error(`Duplicate canonical task ${id}`);
+    if (id) ids.add(id);
+    return { pos: i + 1, kind: match ? 'task' : 'text', task_id: id || null, done: match ? Number(match[1] === 'x') : null, section, raw };
+  });
 }
-
-/** Replaces the stored plan with the lines of `text` (an import is a full, repeatable snapshot). */
-export function importTasksMd(db, text) {
-  ensureSchema(db);
-  const put = db.prepare('INSERT INTO plan_lines (pos, kind, task_id, done, section, raw) VALUES (?, ?, ?, ?, ?, ?)');
-  db.exec('BEGIN; DELETE FROM plan_lines;');
+function rows(db) { return has(db, 'plan_lines') ? db.prepare('SELECT * FROM plan_lines ORDER BY pos').all() : []; }
+function putAuthority(db, row, previous) {
+  const scope = planDigest({ section: row.section, text: row.raw.replace(/^- \[( |x)\] \S+\s*/, '') });
+  const changed = previous && previous.scope_sha256 !== scope;
+  db.prepare(`INSERT INTO plan_authority VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(task_id) DO UPDATE SET row_revision=excluded.row_revision,scope_revision=excluded.scope_revision,scope_sha256=excluded.scope_sha256,legacy_checked=excluded.legacy_checked,active=1,lifecycle=excluded.lifecycle,completion_json=excluded.completion_json`).run(row.task_id,
+    previous ? previous.row_revision + 1 : 1, previous ? previous.scope_revision + Number(changed) : 1, scope, previous?.policy_revision ?? null,
+    Number(Boolean(previous?.legacy_checked || row.done)), 1, changed ? 'verifying' : previous?.lifecycle || 'open', changed ? null : previous?.completion_json ?? null);
+}
+/** Explicit migration boundary. Readers never create or migrate authority. */
+export function initializePlanAuthority(db, { legacyViews } = {}) {
+  if (authorityInitialized(db)) return;
+  ensureSchema(db); const legacy = rows(db); parse(legacy.map(row => row.raw).join('\n'));
+  db.exec('PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
   try {
-    let section = null;
-    text.split('\n').forEach((line, i) => {
-      if (/^## /.test(line)) section = line.slice(3).trim();
-      const m = TASK_LINE.exec(line);
-      if (m) put.run(i + 1, 'task', m[2], m[1] === 'x' ? 1 : 0, section, line);
-      else put.run(i + 1, 'text', null, null, section, line);
-    });
+    db.exec(`CREATE TABLE plan_meta (singleton INTEGER PRIMARY KEY CHECK(singleton=1), schema_version INTEGER NOT NULL, generation INTEGER NOT NULL, exported_generation INTEGER NOT NULL, migration_snapshot TEXT NOT NULL);
+      CREATE TABLE plan_authority (task_id TEXT PRIMARY KEY, row_revision INTEGER NOT NULL, scope_revision INTEGER NOT NULL, scope_sha256 TEXT NOT NULL, policy_revision INTEGER, legacy_checked INTEGER NOT NULL, active INTEGER NOT NULL, lifecycle TEXT NOT NULL, completion_json TEXT);
+      CREATE TABLE plan_policy_revisions (task_id TEXT NOT NULL, revision INTEGER NOT NULL, digest TEXT NOT NULL, policy_json TEXT NOT NULL, PRIMARY KEY(task_id,revision));
+      CREATE TABLE plan_operations (operation_id TEXT PRIMARY KEY, request_sha256 TEXT NOT NULL, task_id TEXT, before_json TEXT NOT NULL, after_json TEXT NOT NULL, generation INTEGER NOT NULL, result_json TEXT NOT NULL);
+      CREATE TABLE plan_generations (generation INTEGER PRIMARY KEY, source_snapshot TEXT NOT NULL, imported_source TEXT, carried_sha256 TEXT, detailed_bytes TEXT, master_bytes TEXT, detailed_sha256 TEXT, master_sha256 TEXT, state TEXT NOT NULL, error TEXT);
+      CREATE UNIQUE INDEX plan_canonical_ids ON plan_lines(task_id) WHERE kind='task';`);
+    db.prepare('INSERT INTO plan_meta VALUES(1,1,0,-1,?)').run(JSON.stringify(legacy));
+    for (const row of legacy.filter(row => row.kind === 'task')) putAuthority(db, row);
+    db.prepare("INSERT INTO plan_generations(generation,source_snapshot,imported_source,state) VALUES(0,?,?,'pending')").run(JSON.stringify(legacy), legacy.map(row => row.raw).join('\n'));
+    if (legacyViews) db.prepare('UPDATE plan_generations SET detailed_bytes=?,detailed_sha256=?,master_bytes=?,master_sha256=? WHERE generation=0').run(legacyViews.detailed ?? null, typeof legacyViews.detailed === 'string' ? planDigest(legacyViews.detailed) : null, legacyViews.master ?? null, typeof legacyViews.master === 'string' ? planDigest(legacyViews.master) : null);
     db.exec('COMMIT');
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
-
-const taskRaw = (row) => row.raw.replace(/^- \[( |x)\]/, `- [${row.done ? 'x' : ' '}]`);
-export function renderTasksMd(db) {
-  ensureSchema(db);
-  return db.prepare('SELECT * FROM plan_lines ORDER BY pos').all().map((r) => (r.kind === 'task' ? taskRaw(r) : r.raw)).join('\n');
+function requireAuthority(db) { if (!authorityInitialized(db)) throw Error('Plan authority migration required; use explicit plan-door migrate or import on a verified copy first.'); }
+function singleLine(value, name) { if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value)) throw Error(`${name} must be one non-empty line`); }
+function mutate(db, request, options, change) {
+  requireAuthority(db); const operationId = options.operationId || randomUUID(), requestSha = planDigest(request);
+  db.exec('PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
+  try {
+    const prior = db.prepare('SELECT * FROM plan_operations WHERE operation_id=?').get(operationId);
+    if (prior) { if (prior.request_sha256 !== requestSha) throw Error('Conflicting operation retry'); db.exec('COMMIT'); return JSON.parse(prior.result_json); }
+    const meta = db.prepare('SELECT * FROM plan_meta').get();
+    if (options.expectedGeneration !== undefined && options.expectedGeneration !== meta.generation) throw Error('Plan generation conflict');
+    const before = request.id ? db.prepare('SELECT * FROM plan_authority WHERE task_id=? AND active=1').get(request.id) : null;
+    if (request.id && !before) throw Error(`Unknown task ${request.id}`);
+    if (options.expectedRevision !== undefined && options.expectedRevision !== before?.row_revision) throw Error('Task revision conflict');
+    const result = change(before), generation = meta.generation + 1;
+    db.prepare('UPDATE plan_meta SET generation=?').run(generation);
+    const previousImport = db.prepare('SELECT imported_source FROM plan_generations WHERE imported_source IS NOT NULL ORDER BY generation DESC LIMIT 1').get()?.imported_source ?? '';
+    db.prepare("INSERT INTO plan_generations(generation,source_snapshot,imported_source,state) VALUES(?,?,?,'pending')").run(generation, JSON.stringify(rows(db)), request.kind === 'import' ? request.text : previousImport);
+    if (options.projection) {
+      const { carried, carriedSha256 } = options.projection;
+      stagePlanProjection(db, generation, { detailed: renderTasksMd(db, { generation }), master: renderMasterPlan(db, { carried, generation }), carriedSha256 });
+    }
+    db.prepare('INSERT INTO plan_operations VALUES(?,?,?,?,?,?,?)').run(operationId, requestSha, request.id || null, JSON.stringify(before), JSON.stringify(request.id ? db.prepare('SELECT * FROM plan_authority WHERE task_id=?').get(request.id) : rows(db)), generation, JSON.stringify(result ?? null));
+    db.exec('COMMIT'); return result;
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
-
-export const taskList = (db) => { ensureSchema(db); return db.prepare("SELECT task_id AS id, done, section FROM plan_lines WHERE kind = 'task' ORDER BY pos").all().map((r) => ({ id: r.id, done: Boolean(r.done), section: r.section })); };
-
-export function setTaskStatus(db, id, status) {
-  ensureSchema(db);
-  const row = db.prepare("SELECT pos FROM plan_lines WHERE kind = 'task' AND task_id = ?").get(id);
-  if (!row) throw new Error(`unknown task ${id}`);
-  db.prepare('UPDATE plan_lines SET done = ? WHERE pos = ?').run(status === 'done' ? 1 : 0, row.pos);
+export function importTasksMd(db, text, options = {}) {
+  const input = parse(text); initializePlanAuthority(db, options);
+  return mutate(db, { kind: 'import', text }, options, () => {
+    const prior = new Map(db.prepare('SELECT * FROM plan_authority').all().map(row => [row.task_id, row]));
+    db.exec('DELETE FROM plan_lines; UPDATE plan_authority SET active=0'); const insert = db.prepare('INSERT INTO plan_lines VALUES(?,?,?,?,?,?)');
+    for (const row of input) { insert.run(row.pos, row.kind, row.task_id, row.done, row.section, row.raw); if (row.kind === 'task') putAuthority(db, row, prior.get(row.task_id)); }
+    return { imported: input.filter(row => row.kind === 'task').length };
+  });
 }
-
-/** Adds a task at the end of a section, with the next free number for its prefix; returns the new id. */
-export function addTask(db, { section, prefix, text }) {
-  ensureSchema(db);
-  const nums = db.prepare("SELECT task_id FROM plan_lines WHERE kind = 'task' AND task_id LIKE ?").all(`${prefix}.%`).map((r) => Number(String(r.task_id).slice(prefix.length + 1).replace(/\D.*$/, ''))).filter(Number.isFinite);
-  const id = `${prefix}.${(nums.length ? Math.max(...nums) : 0) + 1}`;
-  const last = db.prepare("SELECT pos FROM plan_lines WHERE kind = 'task' AND section = ? ORDER BY pos DESC LIMIT 1").get(section)
-    || db.prepare("SELECT pos FROM plan_lines WHERE section = ? AND raw LIKE '## %' ORDER BY pos LIMIT 1").get(section);
-  if (!last) throw new Error(`unknown section ${section}`);
-  const next = db.prepare('SELECT MIN(pos) AS p FROM plan_lines WHERE pos > ?').get(last.pos);
-  const pos = next?.p ? (last.pos + next.p) / 2 : last.pos + 1;
-  db.prepare('INSERT INTO plan_lines (pos, kind, task_id, done, section, raw) VALUES (?, ?, ?, 0, ?, ?)').run(pos, 'task', id, section, `- [ ] ${id} ${text}`);
-  return id;
+export function renderImportedSource(db) {
+  if (!authorityInitialized(db)) return rows(db).map(row => row.raw).join('\n');
+  return db.prepare('SELECT imported_source FROM plan_generations WHERE imported_source IS NOT NULL ORDER BY generation DESC LIMIT 1').get()?.imported_source || '';
 }
-
-/** Is the file on disk still exactly what the database renders? If not, which line differs first? */
+export function taskList(db) {
+  const authority = authorityInitialized(db) ? new Map(db.prepare('SELECT * FROM plan_authority WHERE active=1').all().map(row => [row.task_id, row])) : new Map();
+  return rows(db).filter(row => row.kind === 'task').map(row => {
+    const a = authority.get(row.task_id), decision = completionDecision(a);
+    return { id: row.task_id, done: decision.done, state: decision.state, gap: decision.gap, legacyChecked: Boolean(a?.legacy_checked || row.done), revision: a?.row_revision ?? 0, scopeRevision: a?.scope_revision ?? 0, section: row.section, raw: row.raw };
+  });
+}
+export function renderTasksMd(db, { generation } = {}) {
+  const tasks = new Map(taskList(db).map(row => [row.id, row]));
+  const body = rows(db).map(row => row.kind !== 'task' ? row.raw : row.raw.replace(/^- \[( |x)\]/, `- [${tasks.get(row.task_id).done ? 'x' : ' '}]`) + (tasks.get(row.task_id).legacyChecked ? ' <!-- historical checked claim; current delivery unverified -->' : '')).join('\n');
+  return generation === undefined ? body : `<!-- termfleet-plan-generation:${generation}; current evidence view -->\n${body}`;
+}
+export function setTaskStatus(db, id, status, options = {}) {
+  if (!['done', 'open', 'working', 'verifying'].includes(status)) throw Error('Invalid task status');
+  return mutate(db, { kind: 'status', id, status }, options, row => {
+    if (status === 'done') throw Error('Completion requires a registered verifier evidence admission; no completion producer is supported yet.');
+    db.prepare('UPDATE plan_authority SET row_revision=row_revision+1,lifecycle=?,completion_json=NULL WHERE task_id=?').run(status, id);
+    return { id, status, revision: row.row_revision + 1 };
+  });
+}
+export function editTask(db, id, text, options = {}) {
+  singleLine(text, 'Task text');
+  return mutate(db, { kind: 'scope', id, text }, options, prior => {
+    const row = db.prepare("SELECT * FROM plan_lines WHERE kind='task' AND task_id=?").get(id); row.raw = `- [${row.done ? 'x' : ' '}] ${id} ${text}`;
+    db.prepare('UPDATE plan_lines SET raw=? WHERE task_id=?').run(row.raw, id); putAuthority(db, row, prior); return { id, revision: prior.row_revision + 1 };
+  });
+}
+export function appendTaskNote(db, id, note, options = {}) {
+  singleLine(note, 'Progress note');
+  return mutate(db, { kind: 'note', id, note }, options, prior => { db.prepare('UPDATE plan_authority SET row_revision=row_revision+1 WHERE task_id=?').run(id); return { id, note, revision: prior.row_revision + 1 }; });
+}
+export function addTask(db, { section, prefix, text }, options = {}) {
+  singleLine(text, 'Task text'); singleLine(section, 'Section'); if (!/^[A-Za-z][A-Za-z0-9]*$/.test(prefix || '')) throw Error('Invalid task prefix');
+  return mutate(db, { kind: 'add', section, prefix, text }, options, () => {
+    const nums = db.prepare("SELECT task_id FROM plan_authority WHERE task_id LIKE ?").all(`${prefix}.%`).map(row => Number(row.task_id.slice(prefix.length + 1).replace(/\D.*$/, ''))).filter(Number.isFinite);
+    const id = `${prefix}.${(nums.length ? Math.max(...nums) : 0) + 1}`;
+    const last = db.prepare("SELECT pos FROM plan_lines WHERE section=? AND kind='task' ORDER BY pos DESC LIMIT 1").get(section) || db.prepare("SELECT pos FROM plan_lines WHERE section=? AND raw LIKE '## %' ORDER BY pos LIMIT 1").get(section);
+    if (!last) throw Error(`Unknown section ${section}`);
+    const next = db.prepare('SELECT MIN(pos) AS p FROM plan_lines WHERE pos>?').get(last.pos);
+    const row = { pos: next?.p ? (last.pos + next.p) / 2 : last.pos + 1, kind: 'task', task_id: id, done: 0, section, raw: `- [ ] ${id} ${text}` };
+    db.prepare('INSERT INTO plan_lines VALUES(?,?,?,?,?,?)').run(row.pos, row.kind, id, 0, section, row.raw); putAuthority(db, row); return id;
+  });
+}
 export function viewDrift(db, fileText) {
-  const want = renderTasksMd(db).split('\n'), have = String(fileText).split('\n');
-  for (let i = 0; i < Math.max(want.length, have.length); i++) {
-    if (want[i] !== have[i]) return { drift: true, line: i + 1, firstDifference: `line ${i + 1}: database says "${String(want[i] ?? '').slice(0, 80)}", file says "${String(have[i] ?? '').slice(0, 80)}"` };
-  }
+  const want = renderTasksMd(db).split('\n'), have = String(fileText).replace(/^<!-- termfleet-plan-generation:\d+; current evidence view -->\n/, '').split('\n');
+  for (let i = 0; i < Math.max(want.length, have.length); i++) if (want[i] !== have[i]) return { drift: true, line: i + 1, firstDifference: `line ${i + 1}: database says "${String(want[i] ?? '').slice(0, 80)}", file says "${String(have[i] ?? '').slice(0, 80)}"` };
   return { drift: false };
 }
-
-/** Replaces the text after the id of one task (progress notes, wording); the checkbox and the id stay. */
-export function editTask(db, id, rest) {
-  ensureSchema(db);
-  const row = db.prepare("SELECT pos, raw FROM plan_lines WHERE kind = 'task' AND task_id = ?").get(id);
-  if (!row) throw new Error(`unknown task ${id}`);
-  const head = /^(- \[( |x)\] \S+)/.exec(row.raw)[1];
-  db.prepare('UPDATE plan_lines SET raw = ? WHERE pos = ?').run(`${head} ${rest}`, row.pos);
+export function planMeta(db) { return authorityInitialized(db) ? db.prepare('SELECT schema_version,generation,exported_generation FROM plan_meta').get() : null; }
+export function recordPlanProjection(db, options) {
+  return mutate(db, { kind: 'projection', carriedSha256: options.carriedSha256 }, options, () => ({ rendered: true }));
+}
+function stagePlanProjection(db, generation, { detailed, master, carriedSha256 }) {
+  if (generation !== planMeta(db)?.generation) throw Error('Projection generation conflict');
+  if (typeof detailed !== 'string' || typeof master !== 'string' || !/^[a-f0-9]{64}$/.test(carriedSha256 || '')) throw Error('Invalid projection outputs');
+  const row = db.prepare('SELECT * FROM plan_generations WHERE generation=?').get(generation);
+  if (row.detailed_bytes !== null && (row.detailed_bytes !== detailed || row.master_bytes !== master || row.carried_sha256 !== carriedSha256)) throw Error('Committed projection bytes differ; create a new generation');
+  db.prepare('UPDATE plan_generations SET detailed_bytes=?,master_bytes=?,detailed_sha256=?,master_sha256=?,carried_sha256=? WHERE generation=?').run(detailed, master, planDigest(detailed), planDigest(master), carriedSha256, generation);
 }

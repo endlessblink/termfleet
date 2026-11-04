@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { listPanes, reconcileLivePanes, readWorkspace } from './inventory.mjs';
 import { withSleepingLives } from './sleep.mjs';
-import { liveness } from './liveness.mjs';
+import { liveness, projectPaneLiveness } from './liveness.mjs';
 import { readSessionStatus, applyVendorStatus, stalledFor, conversationMtime } from './session-status.mjs';
 import { pendingAsk } from './asks.mjs';
 import { shouldHold, holdMessage, hasHeld, deliverHeldTo } from './held-messages.mjs';
@@ -63,9 +63,8 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
     const stalledForMs = life && !life.sleeping ? stalledFor(pane, life, 0, Date.now(), conversationMtime(pane)) : 0;
     // A question or approval left open is Noam's to answer, never a crash (read only when stalled).
     const ask = stalledForMs ? pendingAsk(pane) : null;
-    return {
+    return projectPaneLiveness({
       ...pane,
-      alive: Boolean(life),
       producing: life?.producing ?? false,
       stalledForMs,
       ...(ask ? { attention: { kind: ask.kind, title: ask.title } } : {}),
@@ -77,14 +76,16 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
       profile: named[p.id] || null,
       // When its terminal process started: the unsaved-work check counts only files changed since.
       startedAt: life?.pid ? processStart(life.pid) : null,
-    };
+    }, { reachable, byId });
   });
 }
 
 /** Stuck is a silence diagnostic, never a crash or completion verdict. */
 export function stateOf(pane) {
   // The one place that turns pane facts into an agent state; every caller reads this.
-  if (!pane || pane.alive === false) return 'closed';
+  if (!pane) return 'closed';
+  if (pane.connection === 'unavailable' || pane.processState === 'unknown' || pane.alive === null) return 'unknown';
+  if (pane.alive === false || pane.exited === true || pane.processState === 'exited' || pane.processState === 'absent') return 'closed';
   if (pane.turn === 'waiting') return 'waiting';
   // A running tool is silent on purpose: a pending tool call is never "stuck".
   if (pane.turn === 'working' && pane.stalledForMs > 0 && pane.pendingTools !== true) return pane.attention ? 'waiting' : 'stuck';
@@ -159,7 +160,8 @@ export function framedMessage(text, from, { ownerWords = null, requirements = nu
 }
 
 export async function delegate(target, text, { from = null, ownerWords = null, requirements = null, delivery = null, send = sendToPane, heldOpts = {}, resolveTarget = async (id) => (await fleetPanes()).find(p=>p.id===id) } = {}) {
-  if (!target.alive&&!target.sleeping) return { error: 'That terminal is not running any more.', notSent:true };
+  if (stateOf(target) === 'unknown') return { error: 'The live terminal connection is unavailable; nothing was sent.', notSent: true };
+  if (stateOf(target) === 'closed' || (!target.alive && !target.sleeping)) return { error: 'That terminal is not running any more.', notSent:true };
   const framed = framedMessage(text, from, { ownerWords, requirements, delivery });
   // A Codex agent mid-turn would fold this into the running turn: it waits and goes with the rest.
   if (target.sleeping||shouldHold(target)) { holdMessage(target.id, framed, {...heldOpts,target}); return { ok: true, held: true }; }
@@ -184,6 +186,8 @@ export async function waitForReply(paneId, { since = Date.now(), timeoutMs = 10 
     const pane = (await panesFn()).find((p) => p.id === paneId);
     if (!pane) return { error: 'That terminal closed while waiting.' };
     const state = stateOf(pane);
+    if (state === 'unknown') return { error: 'The live terminal connection is unavailable; the reply is unverified.', state };
+    if (state === 'closed') return { error: 'That terminal closed while waiting.', state };
     if (state === 'working') { sawWork = true; calm = 0; continue; }
     if (state === 'waiting') return { state, pane, reply: lastReply(pane, { since }), note: 'The agent is waiting for a person (a question or an approval).' };
     if (state === 'stuck') return { state, pane, reply: lastReply(pane, { since }), note: stuckNote(pane) };

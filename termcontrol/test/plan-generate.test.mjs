@@ -15,9 +15,9 @@ test('the master plan is a clean table: real titles (never P1/P2), real statuses
   const rows = parseTable(md);
   assert.equal(rows.length, 4);
   assert.equal(rows.find((r) => r.id === 'S2-1').task, 'Show the real finish row in his chat.');
-  assert.equal(rows.find((r) => r.id === 'S2-1').status, 'Planned'); assert.equal(rows.find((r) => r.id === 'S2-2').status, 'Done');
+  assert.equal(rows.find((r) => r.id === 'S2-1').status, 'Planned'); assert.equal(rows.find((r) => r.id === 'S2-2').status, 'Review');
   assert.ok(rows.every((r) => !/^P\d$/.test(r.task) && r.task.length > 5));
-  assert.equal(rows.find((r) => r.id === 'TFWP-01').lane, 'Carried from the old plan');
+  assert.equal(rows.find((r) => r.source === 'TF-WP-01').lane, 'Carried from the old plan');
   assert.match(md, /generated/i); assert.doesNotMatch(md, /TC-019/);
 });
 test('generating twice gives the same text', () => {

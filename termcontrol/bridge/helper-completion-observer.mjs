@@ -1,17 +1,19 @@
 import { observeCodexCompletion, helperEventId } from './helper-completions.mjs';
 import { readOwnerFollowCompletion, validOwnerFollowAssignment, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
+import { helperObservationSource, exactCompletionCheckpoint, readOfflineCodexCompletion } from './offline-helper-completion.mjs';
 
 // Receipt observation only: this facade exposes no wake, drain, follow retirement,
 // terminal input, question settlement or close callback.
-export function createHelperCompletionObserver({ automatic, bots, currentPanes, readHelpers, readLifecycle, readFollowCompletion = readOwnerFollowCompletion, now = Date.now }) {
+export function createHelperCompletionObserver({ automatic, bots, currentPanes, readHelpers, readLifecycle, readOfflineLifecycle = readOfflineCodexCompletion, readFollowCompletion = readOwnerFollowCompletion, now = Date.now }) {
   let running = false;
   return async () => {
     if (running || automatic.draining) return;
     running = true;
     try {
       return await automatic.observe(async () => {
-        const inventory = await currentPanes({ fresh: true });
-        if (!inventory?.daemon || automatic.draining) return;
+        let inventory;
+        try { inventory = await currentPanes({ fresh: true }); } catch { /* Persisted source evidence is independent of daemon availability. */ }
+        if (automatic.draining) return;
         const receipts = {
           read: bots.read.bind(bots),
           writeHelperState: bots.writeHelperState.bind(bots),
@@ -27,10 +29,10 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
           // permission to normalize a foreign parent into the original helper row.
           for(const helper of helpers.filter(row=>row?.followAssignment)) {
             if(automatic.draining)return;
-            const matches=inventory.panes.filter(pane=>pane.id===helper.paneId);
-            if(matches.length!==1)continue;
-            const pane=matches[0],a=helper.followAssignment,current=bots.read(summary.id),claim=current?.ownerTaskReturn;
-            if(!validOwnerFollowAssignment(helper,pane) || !pane.alive || a.botId!==summary.id
+            const source=helperObservationSource(helper,inventory);
+            if(!source)continue;
+            const pane=source.pane,a=helper.followAssignment,current=bots.read(summary.id),claim=current?.ownerTaskReturn;
+            if(!validOwnerFollowAssignment(helper,pane) || a.botId!==summary.id
               || current.generationId!==a.generationId || claim?.taskAssignmentVersion!==1
               || claim.claimId!==a.claimId || claim.messageId!==a.ownerMessageId || claim.generationId!==a.generationId
               || !['executing','produced-unverified'].includes(claim.state)
@@ -60,15 +62,17 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
             if (automatic.draining) return;
             if (!entry?.paneId || entry.followAssignment || visited.has(entry.paneId)) continue;
             visited.add(entry.paneId);
-            const matches = inventory.panes.filter(pane => pane.id === entry.paneId);
-            if (matches.length !== 1) continue;
-            const pane = matches[0], rows = helpers.filter(row => row?.paneId === entry.paneId);
-            if (pane.provider !== 'codex' || !pane.sessionId || !pane.alive) continue;
+            const rows = helpers.filter(row => row?.paneId === entry.paneId);
             let helper = entry;
             if (rows.length > 1) {
               const originals = rows.filter(row => !row.followed);
               if (originals.length !== 1) continue;
               helper = originals[0];
+            }
+            const source = helperObservationSource(helper, inventory);
+            if (!source) continue;
+            const pane = source.pane;
+            if (rows.length > 1) {
               const parent = helper.parentCaller;
               if (helper.provider !== 'codex' || !parent?.generationId || !parent.issuingTurnId
                 || rows.some(row => row !== helper && (row.followed !== true || row.provider !== 'codex'
@@ -81,9 +85,17 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
                   || row.sessionId != null && row.sessionId !== pane.sessionId))) continue;
             }
             if (helper.sessionId != null && helper.sessionId !== pane.sessionId) continue;
+            if (source.offline) {
+              const key = JSON.stringify([helper.paneId, String(helper.at || helper.startedAt || ''), 'codex', pane.sessionId]);
+              const stored = bots.read(summary.id)?.helperEnrollments?.[key];
+              if (!exactCompletionCheckpoint(stored?.cursor != null ? stored : helper.completionEnrollment)) {
+                bots.saveHelperEnrollment(summary.id, key, { ...stored, unresolved: 'Offline observation lacks an exact persisted source checkpoint.', retryable: true });
+                continue;
+              }
+            }
             try {
               observeCodexCompletion({ bots: receipts, bot: summary, helper, pane,
-                lifecycle: readLifecycle, safeToClose: false, closeCheck: () => [], now: now(), snapshot: () => '' });
+                lifecycle: source.offline ? readOfflineLifecycle : readLifecycle, safeToClose: false, closeCheck: () => [], now: now(), snapshot: () => '' });
             } catch { /* no durable receipt means source enrollment remains retryable */ }
           }
         }

@@ -1,0 +1,45 @@
+{
+  "candidate": "exact-enrollment-offline-observation-v1",
+  "state": "implemented-source-only",
+  "beforeReceipt": "/tmp/tf178-observation-before.json",
+  "redObserved": {
+    "command": "node --test termcontrol/test/helper-completion-offline.test.mjs",
+    "pass": 7,
+    "fail": 4,
+    "exit": 1,
+    "failedCases": [
+      "absent pane receipt 0 versus 1",
+      "exited pane receipt 0 versus 1",
+      "unavailable inventory receipt 0 versus 1",
+      "inventory throws instead of observing persisted source"
+    ],
+    "note": "Actual pre-production-edit tool output; no separate TAP file retained."
+  },
+  "green": {
+    "command": "node --test termcontrol/test/helper-completion-offline.test.mjs termcontrol/test/helper-completion-observer.test.mjs termcontrol/test/helper-completion-observer31.test.mjs termcontrol/test/owner-follow-completion.test.mjs",
+    "tests": 92,
+    "pass": 92,
+    "fail": 0,
+    "skipped": 0,
+    "tap": "/tmp/tf178-offline-green.tap",
+    "tapSha256": "edde9a3508fc4ab37ff1b8bd302144c744b793583dcc81351c86f057000f606d"
+  },
+  "sources": {
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/helper-completion-observer.mjs": "58988f409965b8a2afa47b8bf277fe6afa467a40ad00ca1716993619cb79a2f6",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/offline-helper-completion.mjs": "acefb5162f2ffc0527b8d18f2ecc9c3c18a63e0827826f9d8af92fe8a9aea7ee",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/test/helper-completion-offline.test.mjs": "d3ea0a4929ff50018f59ce073845eb300ee1e5f0edf669c94d3f77e50d10a426"
+  },
+  "limits": [
+    "No source deployment or activation",
+    "No real-user result delivered",
+    "Bots reconstruction restart proof only, not whole-server process restart in new cases",
+    "No full release admission",
+    "Typed follows without current matching claim remain explicit gap",
+    "Missing stored provider/session identity cannot be recovered from latest/cwd"
+  ],
+  "owned": [
+    "termcontrol/bridge/helper-completion-observer.mjs",
+    "termcontrol/bridge/offline-helper-completion.mjs",
+    "termcontrol/test/helper-completion-offline.test.mjs"
+  ]
+}

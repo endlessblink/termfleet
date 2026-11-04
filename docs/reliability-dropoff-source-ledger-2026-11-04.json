@@ -1,0 +1,31 @@
+{
+  "status": "in_progress",
+  "parent": "ec44ba423a18d46016bc7a1c18157dd216bbd8e4",
+  "tracked_wip_sha256": {
+    "HANDOFF.md": "520faf2d91b84fa066750620fdcb7b0495d3b2e01550c2bec76a362a528290e2",
+    "docs/completion-evidence-execution-goal.md": "82d53488e4d88a26b54439b6b63dbd7f260363d02a1188770ab86b6983fc3489",
+    "docs/issue-registry.json": "c2d0bcebbbc3b59a126b1acf93f0655d9e43f97db39d47b7852ae749fa13bd75",
+    "docs/terminal-result-continuity-design-2026-11-04.md": "1d06c8fab5cdc901ff37946fbb8458c41bda3180d49453c46d5b22b45803d282",
+    "scripts/lib/plan-generate.mjs": "ccd1595db1de527b28fc325e0c5acffb9c9bc94d60c83275050822ba03c3bad1",
+    "scripts/lib/team-close.mjs": "d375fa82117e5b44441a29043d8bb4418066f35c98738046f1ea4fdf3e80b424",
+    "scripts/plan-door.mjs": "ebc857734c92b29ea1b3e2c90cf52f9b70fa0396698dec936696cd88387de00e",
+    "termcontrol/app/index.html": "d712a0bf3ca31fff54481d1cebc264f54916189d85b1db76c2e257513d529889",
+    "termcontrol/bridge/helper-completion-observer.mjs": "58988f409965b8a2afa47b8bf277fe6afa467a40ad00ca1716993619cb79a2f6",
+    "termcontrol/bridge/liveness.mjs": "b50ad3b4bb86b4be42fd29ade1ac452f6ecc34bf49b0bad5b18ec3a4bdd220da",
+    "termcontrol/bridge/orchestrate.mjs": "63d70a1f9e65e187363f5cbd6b2d53310f5002805748b1d771334318df0617ba",
+    "termcontrol/bridge/server.mjs": "8f291e27522bd1c7a1a5832db682e226685c5eb9590314f8fcf09123ca4796c9",
+    "termcontrol/bridge/task-door.mjs": "26a33167d224871c8d4797ffb196e4235e4426f918fcd70cc2c64f9c00350e7d",
+    "termcontrol/test/plan-door-cli.test.mjs": "76fc3b2db9ffce6cf996ccf175c6eea51c5d37cf1624ff03a2908e621245b6d5",
+    "termcontrol/test/plan-generate.test.mjs": "f3bc35d7bd5cdf055dbcc3b74aeb3425ea60b23cbcf55345efebcf532e2e1af2",
+    "termcontrol/test/task-door.test.mjs": "ca86352347eac03e20301cdff1d232849aa938ee11b55a38160931e8d8b4bd58",
+    "termcontrol/bridge/offline-helper-completion.mjs": "acefb5162f2ffc0527b8d18f2ecc9c3c18a63e0827826f9d8af92fe8a9aea7ee",
+    "termcontrol/bridge/plan-completion.mjs": "ffb94d34bae5d029fdf57bc4c6148402e5f0bbdc6807b61f059924a965f8e4e9",
+    "termcontrol/bridge/plan-projections.mjs": "d98da1bfe3defa731c5023c95554a5cd5aa191426415944bcc44f00995efc913",
+    "termcontrol/test/helper-completion-offline.test.mjs": "d3ea0a4929ff50018f59ce073845eb300ee1e5f0edf669c94d3f77e50d10a426",
+    "termcontrol/test/liveness-projection.test.mjs": "7946364c1c499e82566f7a864895104569977140c862fd0c0a0301a2484965da",
+    "termcontrol/test/plan-completion.test.mjs": "0514d4e069ec62886135199bc4c060bd4e51018c1724c5d1695205887d11ffd3",
+    "termcontrol/test/plan-export-recovery.test.mjs": "416d3e8307f69712a0cbb3395561e09e30d645e744be8a1845cc4fb7b0c300c2",
+    "docs/reliability-execution-2026-11-04.md": "7c136bb41504fc085fdb2a5e1b77fe2ba09339e9d2c01e34a2bc41bdf3c85679"
+  },
+  "note": "WIP source fingerprint, not release or test admission; includes new owned files. Selected source-review and private proof receipts copied into docs/reliability-dropoff-evidence-2026-11-04; detailed logs remain at referenced /tmp paths."
+}

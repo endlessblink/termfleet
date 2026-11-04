@@ -1,3 +1,101 @@
+# Dropoff — 2026-11-04 23:00 IST — in_progress
+
+You are continuing TermFleet on main. Noam explicitly requested this dropoff and a runnable goal for the next instance. This is unfinished implementation, not a completed fix. Read this entire file including the preserved prior handoff below.
+
+## Current task & singular next step
+
+Start with `git show --stat --oneline HEAD`. Then independently review the unactivated completion-authority WIP, especially its missing positive producer and consumer integration, against parent ec44ba423a18d46016bc7a1c18157dd216bbd8e4 before making additional changes. The first useful review target is `termcontrol/bridge/plan-completion.mjs` together with `task-door.mjs` and the new projections. Do not mistake its 27 passing checks for a usable delivered completion system.
+
+The active objective is the full `docs/completion-evidence-execution-goal.md`: structural terminal disconnection/dead-provider detection, false wake promises, missing checked reports, unsupported Done, exact installed proof and natural real-use outcomes. Continue into implementation and authorized delivery, not another plan-only verdict. Do not create a second parallel tracker. If an active goal already exists, continue it rather than creating a duplicate.
+
+## Owner requests and later corrections
+
+Original continuation: read HANDOFF completely; start git show; independently review collector cancellation/cleanup against 7938e57aa14209f8841bacaea52bd220d6055ef9; focused26/26 was not final review/admission/activation/live proof. Structural work only, no symptomatic patches, weakened assertions, invented evidence, unrelated work loss or test-only completion.
+
+Noam repeatedly reported that agents do not update after terminal work finishes. He requested comparison with Freelance Desk and Rough Cut, fit to TermFleet, Sure HIGH review, a runnable goal rather than prose, deep investigation of disconnected/dead terminals and false promises to be woken. Earlier revision-specific bridge restart approvals were consumed and do not authorize this new source.
+
+R-23905: agents/terminals disconnect, parent fails to know terminal is dead and promises a wake that will not happen. R-23951: “terminal finished but it never updateded... needs to be added to the plan as a strctural fix” (pc-helper screenshot). R-23952: “happend again here... the agent answered is unusable - I need the agent to get this and update accoridngly” (Freelance Desk screenshot). Both now explicitly included in execution goal and continuity design. A finished card, source preview, notification or “turn ended; result unverified” never settles the owed checked answer. Exact result consumption, checking and saved useful answer in original chat are required. Screenshots show symptoms, not cause.
+
+R-23953: `$dropoff` and give a goal to run in next instance. Skill read completely. Its push instruction is overridden by explicit no-GitHub-push. No tests were started for dropoff; below are already-obtained evidence. User explicitly requested handover, so same-provider TermFleet successor is permitted; do not spawn recursive successors.
+
+## Work saved / exact files
+
+Source parent before these WIP edits: ec44ba42 Extend reliability execution goal through terminal result delivery. All source below is WIP, unactivated. Dropoff commit is a backup, not an admission or correctness verdict.
+
+Liveness: modified `termcontrol/bridge/liveness.mjs`, `orchestrate.mjs`, `server.mjs`, `scripts/lib/team-close.mjs`, `termcontrol/app/index.html`; new `termcontrol/test/liveness-projection.test.mjs`.
+
+Offline observation: modified `termcontrol/bridge/helper-completion-observer.mjs`; new `termcontrol/bridge/offline-helper-completion.mjs`, `termcontrol/test/helper-completion-offline.test.mjs`.
+
+Completion authority: modified `termcontrol/bridge/task-door.mjs`, `scripts/plan-door.mjs`, `scripts/lib/plan-generate.mjs`, `termcontrol/test/task-door.test.mjs`, `plan-door-cli.test.mjs`, `plan-generate.test.mjs`; new `termcontrol/bridge/plan-completion.mjs`, `plan-projections.mjs`, `termcontrol/test/plan-completion.test.mjs`, `plan-export-recovery.test.mjs`.
+
+Metadata: modified `docs/completion-evidence-execution-goal.md`, `docs/terminal-result-continuity-design-2026-11-04.md`, `docs/issue-registry.json`; new `docs/reliability-execution-2026-11-04.md`; this handoff. No local plan DB, MASTER_PLAN.md, tasks.md or carried.json migration/write was performed. `docs/regression-matrix.md` must remain untouched under prior constraint.
+
+Separate checkout: `bots+automation/bots-directory/bot-registry.yaml` has one source-only termcontrol-web evidence string. Not committed with TermFleet. Verify its exact diff/placement and registry checker before a separate commit. Workflow reference `termcontrol`; previous checker passed. Runtime/status was not marked active for this new source.
+
+Unrelated pre-existing untracked work to preserve: .backups/, .pause-ship.sh, .ship-when-calm.sh, .watchpost/, .worktrees/, docs/design/built/, docs/design/chat-mockups-v2/finished-blocked-rows.standalone.html, docs/design/chat-mockups/, docs/design/termcontrol-chat-rebuild-2026-10-31/, docs/proofs/, live.json. Never git add -A, reset, stash or delete to get clean admission.
+
+## Evidence and implementation limits
+
+### Liveness projection
+Concrete corrected candidate reviews `/tmp/tf178-liveness-review.json` SHA66416a23fb43a6f20279b63690e1dc09ac4d4e6eab887d040be158c4465623b9; v3 `/tmp/tf178-liveness-review-v3.json` SHA8c8aff9236848df047f38890d702802b76c52896755cc3d5267021aa9301c917. Parent verified source hashes before edits. Existing inventory already filters exited sessions: rejected initial claim that normal exited rows reached main bridge as alive. Unknown inventory is now separate from known absence/exit; output activity keyed pane+runtimeRunId, reset on uncertainty/replacement. Delegate/wait/close refuse unknown/exited. Unknown raw turn clears Working timer, displayed Connection unknown. Sleeping and existing protections preserved.
+
+Retained causal RED logs: /tmp/tf178-liveness-red.log 0/10, /tmp/tf178-liveness-exit-send-red.log0/1, /tmp/tf178-liveness-ui-red.log0/2. GREEN focused57/57, nonbrowser38/38, UI10/10; parent independently ran new projection test successfully (do not repeat an earlier incorrect15-case count). Static mjs/inline script checks passed. Existing helper-liveness-safety automatic-close bool assertion fails unchanged HEAD/current because existing cleanup requires exact completionToken: do not weaken it. Existing broader inventory reconnect browser test timed out10s; not a pass and not blind-rerun.
+
+Private actual bridge + headless browser proof completed by wake_path_investigation, natural poll only. /tmp/tf178-private-outage/evidence.json SHAde2e655a4e952e9d9f3da1bdadffc1538939ee90400a42049cc456478acbb7d1; case.mjs SHA3937f6be2e8fd29195fe9dad02e72fba00c9e07b13509e7f77bbdf1eb90661a1. Working -> Connection unknown after14,985ms; exact same session/run restored -> Working after15,010ms. Existing15sec poll+1.5sec shared cache,19sec falsifiable bound. Therefore ~15sec stale display remains, not immediate detection. Covers terminal fleet card and actual /api/panes, NOT opened conversation chat header or parent wake. 24 daemon calls all listSessions. Two background presence POST attempts aborted before server, zero successful writes/input/close/provider effects. bwrap private home/network/PID/proc/tmp/run, host read-only. Five before/after source hashes identical. Initial cache and overbroad blocked-presence diagnostic failures retained, not erased. Parent received evidence but has not yet independently read final receipt/source hashes.
+
+### Offline exact completion capture
+Review /tmp/tf178-post-exit-review.json SHA055218f5e961c025ab72f20adbf3e14ab3aa18a6ca3ba1a4b5853e3e3a71e771, eight source hashes verified. Observer no longer abandons eligible exact enrolled result solely because daemon inventory is unavailable or worker missing/exited. Offline only Codex exact persisted helper identity/checkpoint, unique resolver, O_NOFOLLOW regular file, dev:ino, exact session header, complete record boundary, unchanged stat/path and lifecycle parser. No latest/cwd fallback, fabricated grant or wake/drain/close. Duplicate/mismatched identities rejected; missing checkpoint becomes explicit retryable gap. Stop allows historical observation without execution grant.
+
+Final /tmp/tf178-offline-result.json SHA33087557ca65396fe78a9d0cd92931acc4f79cc83119b6acb643140ba6271c57; /tmp/tf178-offline-green.tap SHAedde9a3508fc4ab37ff1b8bd302144c744b793583dcc81351c86f057000f606d 92/92,0skip. Parent independently ran offline+existing observer38/38,0skip. Tests cover missing/exited/unavailable/error, malformed/replaced/truncated/symlink/duplicate source, Stop/current claim/generation paths and reconstruction. This is result capture, NOT checked answer delivery or full server-restart live proof.
+
+### Completion authority core WIP — independently review next
+Candidate /tmp/tf-completion-authority-candidate-20261104.json SHA8d5b658e754f1799cbe69ec5c95a66161ab104d1dd9337808819fc50efd39c4c, seven source hashes verified, five-point scoped review. Substantive RED0/7 completion bypasses, RED0/3 CLI/export before changes. Worker latest six-file suite completion/export/task-door/CLI/generate/proven-items27/27, diffcheckpass; parent has NOT independently reviewed final code or rerun suite. Dropoff begins now, no new tests for handoff.
+
+Adds explicit mutation-boundary migration, additive authority/policy/operation/generation/meta tables, row+scope revisions, historical raw imported bytes, legacy checked claims projected unchecked Review, strict statuses/duplicate rejection, transaction/idempotent operation history, persisted exact generation bytes and repair after filesystem failure. No migration on read-only inspect. Carried aliases source-identity CARRIED-hash retain canonical Source column; independently archived authority unchanged.
+
+CRITICAL: no registered completion producer, policy registration API or owner/runtime adapter; ALL Done currently fails closed. No positive verified completion, live migration, installed admission or owner proof. Native `src/lib/masterPlanTasks.ts` generation/status/source integration NOT done; existing S2 prefix parser defect remains. archive-proven/proof-sweep carried writers not integrated with generation/export or carried concurrency. task-door<->generator ESM cycle passes focused checks but needs review/simplification. These are incomplete source foundations, not completed S2.38. Never ship as complete merely because unsupported Done is rejected.
+
+### Build and issue state
+Parent npm run build passed tsc+Vite8839 modules before worker final completion changes, warnings only; no Rust edits. Do not imply that build validated later worker edits. TF178 lifecycle fixing, TF177 reproducing; neither resolved. S2.38/S2.39 open. Issue registry check previously171 records/5 surfaces valid. Scoped evidence recorded; pending final/private evidence should be added after readback. New docs/reliability-execution-2026-11-04.md contains detailed audit (new progress section was prepended, preserved rest).
+
+## Root reporting gap / next architectural work
+
+The existing post-turn `sealOwnerAssignment` cannot reserve report debt before dispatch. team send Esc/startup input happens BEFORE exact checkpoint; follow persisted AFTER delegate. start launches child BEFORE helper registration. Fast completion/crash can outrun ownership. Need prospective reportIntent extension to existing ownerTaskReturn/ownerAssignments reserved/read back BEFORE all interrupt/input/held-enqueue/spawn effects. Bind original request/message digests, parent generation/provider/session/turn/Stop, exact target incarnation or exclusive launch, delivery/prompt digest and cursor. Separate dispatch uncertainty, observations and reporting debt; no uncertain resend. Expired/cancelled execution grant must not erase owed report, and owed report must not become execution authority.
+
+`restricted-cli-profile.mjs` explicitly says Codex all-MCP restricted advisory isolation unsupported. Do not call ordinary tool-enabled Codex a report-only checker. Preserve Stop/generation/owner/question/denial/pause/queue controls. Existing Claude restricted path may be usable only after real enforcement proof. If checked reporting cannot execute safely, retain debt and expose precise gap; host factual interruption notice is not checked findings. Retire only after exact original-chat row readback and output digest with deterministic save/retry identity.
+
+Final read-only prospective design: /tmp/tf178-prospective-report-review.json SHA256 d0d23e8f562cd3840825115fa3114557d3535b89cee30167b23c155267d7bfe3, twelve source hashes. Full send/start/report admission remains BLOCKED: missing prelaunch ownership and unsupported Codex confinement. Proposed foundation is prospective variant within existing ownerAssignments, authenticated bridge reserve and effect dispatcher before every effect; uncertain effects never replay; separate retained report debt/attempt. Next independently review the reservation foundation before implementing it. No production reporting-debt implementation exists yet. Also still required: provider dead inside living shell, per-pane replacement, supported provider adapters, direct child path, full end-to-end original-chat checked result, positive evidence policy producers, installed projections/callers, canonical release admission and real-use proof.
+
+## Safe live observations — not causal proof
+
+Read-only metadata scripts /tmp/tf178-incident-metadata.mjs/json and /tmp/tf23951-pc-helper-metadata.mjs/json. No private chat/result body read. pc-helper at20:54Z: botfecef58f219d, generationcb09ebbb-a1b7-4d19-923e-56087a90ee58; pausedfalse; ownerTaskReturn accepted but helperReturn cancelled. Two exact completion events observed with continuationunknown, same parent generation, executionCancelledfalse; exact pane still in daemon, no exit. Why return cancelled NOT established; do not restore grant/replay. Fine-tuned exact helper process was alive at20:43Z, so screenshot alone did not prove dead terminal. Some historical follows lack typed assignment and cannot be upgraded into authority.
+
+Runtime last observed bridge MainPID330173, loaded registered release31f9b2324823d19779a18f216f404fb43bf80290 under ~/.cache/termfleet/releases/unify-31f9b23248; daemonPID41366 old build. These drift-prone observations require current readback before reliance. No new source activated. No current background builds/trials owned by parent. Children stopped source work for dropoff. termfleet-child status23:00: appRunningtrue/listeningtrue/insidePanefalse.
+
+## Safety / authority / workflow
+
+Never GitHub push, replay retained deliveries, resume Desk, stop terminal keeper/PTY daemon, run paid providers, duplicate conversation, read secrets/private transcripts or activate release on old approvals. HANDOFF317–320 in preserved prior text governs exact reviewed clean release + source-specific app-button approval for bridge-only restart; do safe prep first. Legacy unknown-scope hold remains intentional. Preserve unrelated dirty tree. Do not edit regression matrix. Private headless isolation only; no real-screen control without app-button permission.
+
+Apply Sure and regression planner/verifier, select concrete falsifiable bounded candidate before trial. Source HIGH is scoped; no full-goal HIGH/completion from checks. No arbitrary passed:true/command/selfauthored evidence can mint completion. Do not copy agent-ops or cross-project status into this plan. Vault stores durable decisions, source/runtime fresh truth. Use lean-ctx; ctx_compose unavailable. /tmp reads may be blocked by ctx_read; owned scratch scripts through ctx_shell work. No trust workaround. Parent must not view_image in ongoing session; disposable visual child returns text only if needed.
+
+Keep one plain ongoing task and Goal/Task commentary. Midtask termfleet-say was attempted and refused “No verified conversation identity; nothing saved”; do not claim phone delivery. #20 remains partial/in_progress, R23951/R23952 answered as scoped plan additions but implementation open. Null open-page #5/#6/#7/#21 are context events with null IDs; do not invent pages/actions or mark done falsely. Earlier original screenshot incidents R20658 etc remain linked/unresolved until proof.
+
+## Exact continuation sequence
+
+1. First git show --stat --oneline HEAD, read all HANDOFF, inspect clean/dirty identity; verify WIP commit and isolated files.
+2. Independently review completion core/generation/status callers; capture concrete review findings before more code. Read latest artifact ledger below and docs audit/design/goal. Confirm worker final reporting design if available.
+3. Read/verify private liveness receipt/hash; add scoped proof to audit/issues. Do not promote card proof to chat/wake proof.
+4. Finish positive completion producers, strict consumer/source generation and archive writers; implement reviewed prospective reporting debt and safe checked delivery. Write meaningful RED regressions before code; preserve all old authority guards. Use private copies and actual code, never existing pending work.
+5. Run appropriate relevant checks and actual private multi-boundary proof, fix findings structurally. No live migration until reviewed candidate and authority permit it.
+6. Canonical clean immutable release admission; obtain new source-specific activation approval when genuinely required, no keeper stop. Verify actual loaded version/surfaces, before/after equal-window read-only real-use scorecard and natural delivery. Missing events/empty windows inconclusive. Do not ask Noam to run54 Review checks.
+7. Save evidence/issues/plan through supported authorities; only then truthful complete or exact manual gate. Full goal remains in_progress.
+
+## Paste-ready goal for the next instance
+
+`/goal Continue the structural reliability work in /media/endlessblink/data/my-projects/ai-development/devops/termfleet. Start with git show --stat --oneline HEAD and read HANDOFF.md completely, then execute docs/completion-evidence-execution-goal.md end to end, including R-23905, R-23951 and R-23952. Independently review saved WIP first; finish evidence-backed plan completion, dead/disconnected provider detection, durable report ownership and checked original-chat result delivery. Preserve existing authority guards and unrelated work; prove actual private, installed and natural-use behavior. No GitHub push, Desk resume, pending-delivery replay, keeper stop or activation without exact required authority. Tests alone never establish completion; continue until verified delivery or a named external gate.`
+
+## Preserved prior handoff — read completely; newer constraints above take precedence
+
 # Dropoff — 2026-11-04 16:45 Israel time
 
 You are continuing work in TermFleet on branch `main` in

@@ -8,7 +8,7 @@ import { requestDaemon, defaultDaemonSocket } from '../../scripts/termfleetctl.m
  * however many terminals there are.
  *
  * Two facts come out of it:
- *   alive     — the daemon still owns a session with this id
+ *   alive     — a listed child has no recorded exit and a known process id
  *   producing — its output grew since the last look, i.e. something is running
  */
 const seen = new Map();      // id -> { bytes, at, lastGrewAt, pulse: number[] }
@@ -33,37 +33,44 @@ export function observe(before, bytes, now) {
   };
 }
 
-export async function liveness() {
-  let sessions = [];
-  try {
-    const res = await requestDaemon({ type: 'listSessions' }, defaultDaemonSocket());
-    if (!res || res.ok !== true) throw new Error('unavailable');
-    sessions = res.value.sessions || [];
-  } catch {
+/** A malformed/ambiguous list cannot prove that a terminal is absent. */
+export function projectLivenessInventory(response, { now = Date.now(), samples = seen } = {}) {
+  const sessions = response?.value?.sessions;
+  if (response?.ok !== true || !Array.isArray(sessions)
+    || sessions.some(s => !s || typeof s !== 'object' || Array.isArray(s) || typeof s.id !== 'string' || !s.id.trim())
+    || new Set(sessions.map(s => s.id)).size !== sessions.length) {
+    samples.clear();
     return { reachable: false, byId: new Map() };
   }
-
-  const now = Date.now();
   const byId = new Map();
 
   for (const s of sessions) {
-    const bytes = Number(s.scrollbackBytes || 0);
-    const before = seen.get(s.id);
+    const exited = s.lastExit && typeof s.lastExit === 'object' && !Array.isArray(s.lastExit)
+      && typeof s.lastExit.success === 'boolean' && Number.isInteger(s.lastExit.code)
+      && s.lastExit.code >= 0 && s.lastExit.code <= 0xffffffff && typeof s.lastExit.description === 'string'
+      ? true : s.lastExit === null ? false : null;
+    const pid = Number.isSafeInteger(s.pid) && s.pid > 0 ? s.pid : null;
+    const runtimeRunId = typeof s.runtimeRunId === 'string' && s.runtimeRunId.trim() ? s.runtimeRunId : null;
+    const processState = exited === true ? 'exited' : exited === false && pid ? 'running' : 'unknown';
+    const bytes = Number.isSafeInteger(s.scrollbackBytes) && s.scrollbackBytes >= 0 ? s.scrollbackBytes : 0;
+    // A stable pane can own several successive processes. Never carry a prior
+    // run's output pulse across a restart, or across an uncertain observation.
+    const previous = samples.get(s.id);
+    const before = runtimeRunId && previous?.runtimeRunId === runtimeRunId ? previous : null;
     const next = observe(before, bytes, now);
     const { lastGrewAt, pulse } = next;
-    seen.set(s.id, next);
+    samples.set(s.id, { ...next, runtimeRunId });
 
     byId.set(s.id, {
-      alive: true,
-      exited: s.lastExit != null,
-      pid: s.pid ?? null,
+      alive: processState === 'unknown' ? null : processState === 'running',
+      exited, processState, runtimeRunId, pid,
       initialCwd: typeof s.initialCwd === 'string' ? s.initialCwd : null,
       // How it was started; kept after its program ends (a shell's exec replaces its own name).
       command: typeof s.command === 'string' ? s.command : null,
       bytes,
       // "Producing" means output moved within the last few seconds. Without a
       // previous sample we say nothing rather than guess.
-      producing: lastGrewAt != null && now - lastGrewAt < QUIET_AFTER_MS,
+      producing: processState === 'running' && lastGrewAt != null && now - lastGrewAt < QUIET_AFTER_MS,
       quietForMs: lastGrewAt == null ? null : now - lastGrewAt,
       // Quiet since output last moved on two looks in a row; a lone repaint does not count.
       busyQuietForMs: next.lastBusyAt == null ? null : now - next.lastBusyAt,
@@ -73,11 +80,37 @@ export async function liveness() {
   }
 
   // Sessions the daemon no longer lists have gone.
-  for (const id of seen.keys()) {
-    if (!byId.has(id)) seen.delete(id);
+  for (const id of samples.keys()) {
+    if (!byId.has(id)) samples.delete(id);
   }
 
   return { reachable: true, byId };
+}
+
+/** Shared by the CLI and bridge; stale provider status never overrides transport facts. */
+export function projectPaneLiveness(pane, inventory) {
+  const unknown = (connection, runtimeRunId = null) => ({ ...pane,
+    observedProviderState: pane.observedProviderState || { turn: pane.turn ?? null, live: pane.live ?? null, workingSince: pane.workingSince ?? null },
+    connection, processState: 'unknown', alive: null, exited: null,
+    turn: 'unknown', live: 'unknown', workingSince: null, producing: false, runtimeRunId, stalledForMs: 0,
+  });
+  if (inventory?.reachable !== true || !(inventory.byId instanceof Map)) return unknown('unavailable');
+  const life = inventory.byId.get(pane.id);
+  if (life?.sleeping === true) return { ...pane, connection: 'available', processState: 'sleeping',
+    alive: true, exited: null, sleeping: true, sleptAt: life.sleptAt, turn: 'idle', producing: false, stalledForMs: 0, runtimeRunId: null };
+  if (life && !['running', 'exited'].includes(life.processState)) return unknown('available', life.runtimeRunId ?? null);
+  return { ...pane, connection: 'available', processState: life?.processState || (life ? 'unknown' : 'absent'),
+    alive: life ? life.alive ?? null : false, exited: life?.exited ?? null,
+    sleeping: false, runtimeRunId: life?.runtimeRunId ?? null,
+    producing: life?.alive === true && life.producing === true };
+}
+
+export async function liveness() {
+  try {
+    return projectLivenessInventory(await requestDaemon({ type: 'listSessions' }, defaultDaemonSocket()));
+  } catch {
+    return projectLivenessInventory(null);
+  }
 }
 
 /**

@@ -2,6 +2,8 @@
 
 Status: **in_progress — source investigation and execution scope; not an implemented or live-proven fix**.
 
+R-23905 adds recurring disconnections, agents failing to recognize dead terminals, and false promises of a future wake as explicit required failure surfaces. The executable goal now requires causal tracing across PTY, provider, assignment and parent-wake delivery; bounded liveness detection; verified wake capability; and adversarial private exit/outage/recovery cases. This is an expansion of the investigation and acceptance contract, not a diagnosis from the screenshot or an implemented correction. The earlier HIGH snapshot does not cover this expansion.
+
 Request R-23893 asks to add an architectural solution for the agent losing connection to its terminals. R-23896/R-23897 ask for actual end-to-end structural delivery and one complete runnable goal. The screenshot shows a delegated context question with no returned answer and a promise of a future wake. It does not establish transport failure, a dead terminal, lost assignment, failed capture or failed report delivery as the incident's cause.
 
 ## Existing protection and concrete gaps to investigate
@@ -29,3 +31,21 @@ The complete architecture requirements and rejection/recovery scenarios are in t
 The HIGH review at commit `feb3f8de` covered the earlier frozen completion-authority plan, not this newly added continuity scope. Running the expanded goal requires a fresh five-point Sure assessment for a concrete candidate, independently checked inputs, failing regressions, private real-code end-to-end scenarios, exact clean release admission and source-specific activation authority where required. Its completion criterion requires actual installed behavior and real-use outcomes, not this design document.
 
 No provider migration, terminal restart/resume, new grant for an old completion, retained-delivery replay, keeper/daemon stop, Desk activity, cross-project mutation or GitHub push is authorized by this addition.
+
+## Execution investigation: prospective return ownership
+
+R-23952 repeats the missing usable parent answer in Freelance Desk after a finished-agent card. The owner asks that the agent receive the result and update accordingly. Track this independently from pc-helper through exact result consumption, checking and original-chat save; preserve the owed answer when authority is unavailable. Neither an expandable source report nor an unverified notice closes it. No Desk resume or retained-delivery replay is authorized.
+
+R-23951 explicitly reports a finished terminal with no parent update in pc-helper. Its finished card/unverified-turn notice is a receipt of observation, not the requested checked report. The execution plan now requires tracing that separate boundary, retaining the owed answer while the parent is ineligible, and proving one actual saved checked report after eligible recovery. This extends existing S2.39/S2.15/S2.14 coverage; it is not a new notification-only fix or a claim that the screenshot identifies the cause.
+
+The source review on November 4 found two distinct dispatch races. `termfleet-team send` records its exact owner-follow receipt after `delegate` has already had an effect; `start` launches a child before recording helper ownership. A fast completion or sender crash can therefore precede durable return ownership. An observational follow also prints a wake promise without establishing a functioning receiver. This is source evidence, not attribution of the attached incident.
+
+The implementation candidate must reserve and read back the owed report **before** interrupt, input, held enqueue or launch. Extend the existing admitted assignment rather than creating a second task tracker. Bind the reservation to the original request/message digests, parent bot/generation/provider/session/turn/Stop epoch, target pane/provider/session/incarnation (or exclusive launch reservation), exact delivery/prompt digest and lifecycle checkpoint. Keep dispatch preparation/effect uncertainty, source observations and reporting debt separate. A queue receipt is not task acceptance, an ended turn is not checked success, and an expired execution grant must not erase the debt.
+
+Receipt collection must survive the worker's exit and parent execution ineligibility. Only exact persisted session/checkpoint evidence can supply a result; missing adapters or identities remain named gaps. Historical session-only follows cannot be upgraded into assignment authority. Never recover by selecting the latest chat, matching a folder or replaying an uncertain send.
+
+Checking/report delivery needs enforceable report-only capability. Preserve Stop, generation, owner, pending-question, denial, queue and pause/drain guards. If the model path cannot structurally exclude terminal input, spawn, resume, close and task completion, do not call it report-only: a bounded host-generated factual interruption notice may be recorded while checked findings remain owed. Retire reporting debt only after read-back of the exact saved owning-chat row, bound to assignment and output digest. A deterministic delivery key must recover a crash after save without appending a duplicate or dispatching work again.
+
+Required counterexamples include crashes around every dispatch/save boundary, completion immediately before exit, a live shell with dead provider child, unavailable inventory, two assignments in one session, old/out-of-order completion, parent/worker replacement, Stop or owner change between transitions, and receiver-save uncertainty. Positive private scenarios must exercise actual supported provider adapters and prove the checked answer reaches the original chat once. A provider with no exact adapter is an explicit implementation gap.
+
+These are required design constraints for the next bounded candidate review. They are not an implementation verdict, deployment approval or live proof.

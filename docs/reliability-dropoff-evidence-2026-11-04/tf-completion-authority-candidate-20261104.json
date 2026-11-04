@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "kind": "bounded-source-implementation-candidate",
+  "owner": "completion_boundary_inventory",
+  "status": "candidate-awaiting-independent-parent-verification",
+  "scope": "Close all supported project-plan completion bypasses, preserving historical claims, guarded mutation concurrency, and repairable generated views. This core supplies no runtime/owner verifier and claims no delivered fix.",
+  "source_sha256": {
+    "termcontrol/bridge/task-door.mjs": "b98707c389dba0d5aa357add805722b51d7322578ad81f86bde0122cf3097eac",
+    "termcontrol/bridge/task-store.mjs": "d6da2819ff8bf8e8dcd8e9ac86b4914b7394b4b48e358e1bbaabd3a64142daf7",
+    "scripts/plan-door.mjs": "0c3c3ff8d2f0e45cb20c5caaeb04f522e5bde024b7e42e28f4d5a4b5186c7f46",
+    "scripts/lib/plan-generate.mjs": "43ecc480a4f4a149ca5fc3545487ba074670a68a8bf4a37eccabaa84e710f643",
+    "scripts/lib/proven-items.mjs": "c49393ad2d03fba116e422b4d08dd7476608fa1089e8c7a1c7b9ae4b1f9df344",
+    "src/lib/masterPlanTasks.ts": "57083741d95339885a6b4d251533e9b4586b980fcf8a6b0698cb04b552d09769",
+    "docs/completion-evidence-design-2026-11-04.md": "860f7575c3c77fe6d9c1b895b042c754fa99f39ecb1b94170ccd2a44fb5f7372"
+  },
+  "schema": {
+    "existing": "Keep plan_lines and raw legacy done field; the latter is historical input only, never current completion authority.",
+    "plan_authority": "task_id TEXT PRIMARY KEY, row_revision INTEGER, scope_revision INTEGER, scope_sha256 TEXT, policy_revision INTEGER NULL, legacy_checked INTEGER, active INTEGER, lifecycle TEXT, completion_json TEXT NULL, board_id TEXT UNIQUE",
+    "plan_policy_revisions": "task_id TEXT, revision INTEGER, digest TEXT, policy_json TEXT; PRIMARY KEY(task_id, revision). Immutable append-only; fixed registered policies only. No CLI arbitrary recipe/command/policy downgrade flag.",
+    "plan_operations": "operation_id TEXT PRIMARY KEY, request_sha256 TEXT, task_id TEXT NULL, before_json TEXT, after_json TEXT, evidence_json TEXT, generation INTEGER, result_json TEXT. Append-only transition/idempotency history.",
+    "plan_generations": "generation INTEGER PRIMARY KEY, source_snapshot_json TEXT, carried_sha256 TEXT, detailed_bytes TEXT, detailed_sha256 TEXT, master_bytes TEXT, master_sha256 TEXT, state TEXT, error TEXT NULL. Immutable bytes plus pending/exported state.",
+    "plan_meta": "singleton INTEGER PRIMARY KEY, schema_version INTEGER, generation INTEGER, exported_generation INTEGER, migration_snapshot TEXT, stable_carried_ids_json TEXT",
+    "discipline": "BEGIN IMMEDIATE; bounded busy timeout; compare expected revision/generation before mutation; commit mutation, history/idempotency result and export-pending bytes atomically; retry identical operation returns committed result, conflicting retry rejects. New schema changes never implicitly migrate live DB during read-only inspection."
+  },
+  "admission": {
+    "module": "termcontrol/bridge/plan-completion.mjs",
+    "contract": "Private WeakMap stores one-use process-owned admissions; binding includes DB instance, task ID, row/scope/policy revisions, policy digest, assessed dependency candidate identity and classed receipt digests. Ordinary JSON and stored receipt JSON never mint capability. Consumption occurs inside matching transaction, with candidate/policy recheck before update.",
+    "initial_producers": [],
+    "initial_behavior": "No registered behavior verifier exists for these project-plan tasks yet. verify reports exact missing-policy/producer/evidence/runtime/owner gaps; status done cannot succeed. Do not invent generic green admission to make positive Done tests pass. Later fixed producers require their own candidate and RED coverage; automated readiness never waives installed/live/owner classes.",
+    "future_owner": "Authenticated exact request/candidate/proof-bundle action required where policy says so. Existing message provenance alone is insufficient; no owner adapter is supplied by this bounded core."
+  },
+  "api": [
+    "initializePlanAuthority(db): validate legacy IDs; preserve exact old rows/raw/checkbox snapshot; create unconfigured revision-one records. Historical checked claims remain explicitly unverified.",
+    "importTasksMd(db,text,{operationId,expectedGeneration}): parse and validate whole input first; duplicate IDs reject; preserve original import bytes and prior task history; checked lines create historical claims only; scope changes invalidate applicability; absent tasks become inactive, not erased history. --force permits drift adoption only.",
+    "setTaskStatus(db,id,status,{operationId,expectedRevision,admission}): explicit enum only; done requires matching admission; open/working/verifying record transition; unknown values reject, never coerce to open.",
+    "editTask(db,id,text,{operationId,expectedRevision}): conservatively scope edit; row and scope revisions advance, current applicability clears, history stays. Reject CR/LF. Separate appendTaskNote API adds explicit non-scope note without rewriting acceptance text.",
+    "addTask(db,args,{operationId,expectedGeneration}): validate single-line text and prefix; allocate ID and position inside transaction; unrelated rows unchanged.",
+    "taskList/assessTask: derive current state from authoritative applicability; compatibility done cannot bypass. Missing adapters stay named unverified gaps.",
+    "renderImportedSource: exact preserved imported bytes for lossless archival/round-trip. renderTasksMd: current checkbox only derives verified completion; original checked claim shown as Review legacy note. Preserve original raw bytes separately rather than pretending an unchecked current view is byte-identical legacy source.",
+    "export/repair: generate and persist both exact outputs in transaction; write temp files then atomic per-file rename/readback; mark exported only when both match committed generation. CLI reports committed but export pending distinctly and repairs from DB before a subsequent mutation. Never force-import stale projection."
+  ],
+  "projection": {
+    "states": "Planned, Working, Verifying, Review, Ready, Done; legacy checked claims render Review with explicit legacy explanation, never words completed/shipped/closed that generic parser would misclassify.",
+    "identity": "Persist board IDs per canonical task; carried source uses exact immutable item identity and stored stable mapping, not position-based OLD numbers. Reject canonical duplicates rather than aliasing silently; preserve legitimate independent carried entries.",
+    "carried": "Fail visibly for malformed/unexpected missing canonical carried source before projection mutation. Existing archive-proven remains separate authority; preserve archived entries and receipts. Raw class DONE/state Done is not current verified project completion. No new archival authority.",
+    "freshness": "Both generated outputs contain generation identity; checks compare committed stored digests and pending state. Native generated-format reader must reject mismatched/unfinished generation; do not alter unrelated generic plans' status rules."
+  },
+  "ownership": {
+    "completion_worker_primary": [
+      "termcontrol/bridge/task-door.mjs",
+      "termcontrol/bridge/plan-completion.mjs (new)",
+      "termcontrol/bridge/plan-projections.mjs (new)",
+      "scripts/plan-door.mjs",
+      "scripts/lib/plan-generate.mjs",
+      "termcontrol/test/task-door.test.mjs",
+      "termcontrol/test/plan-door-cli.test.mjs",
+      "termcontrol/test/plan-generate.test.mjs",
+      "termcontrol/test/plan-completion.test.mjs (new)",
+      "termcontrol/test/plan-export-recovery.test.mjs (new)"
+    ],
+    "integration_parent_or_explicit_followup": [
+      "termcontrol/bridge/task-store.mjs: only bounded busy timeout/shared transaction settings if needed",
+      "scripts/archive-proven.mjs and scripts/proof-sweep.mjs: use generation export API and preserve carried write protection; no evidence semantics weakening",
+      "src/lib/masterPlanTasks.ts, actual project-plan hook and parser/view tests: generated identity/current status/stale generation reader",
+      "MASTER_PLAN.md and detailed tasks.md live migration/export: parent only after disposable migration proof; never hand edit",
+      "issue/backlog/handoff metadata: parent only"
+    ],
+    "untouched": ["docs/regression-matrix.md", "assignment/report/liveness modules", "all real terminal/provider state", "shared agent-ops queue"]
+  },
+  "sure": [
+    {
+      "point": 1,
+      "root_cause": "task-door.mjs:36-40 stores proof-free done, import12-25 adopts checked claims, edit67-72 preserves them, and plan-generate38-42 displays legacy/carried booleans as current Done without an applicability authority."
+    },
+    {
+      "point": 2,
+      "rating": "HIGH",
+      "scope": "Bounded source implementation design readiness only; candidate awaits independent artifact/source verification by parent, so this self-assessment alone is not a gate pass. No release/runtime/live confidence claimed.",
+      "evidence": "Exact mutation/CLI/generator/proven-items/parser source reviewed; sole direct plan_lines mutator inventory established; existing tests explicitly expect proof-free status. Fixed no-producer core cannot claim runtime completion."
+    },
+    {
+      "point": 3,
+      "remaining_before_gate_pass": "Parent independently validates this artifact, source SHA map, scope coherence and all five falsifiers; any finding changes candidate before RED-first implementation. No acceptance/live trial used to search for this design."
+    },
+    {
+      "point": 4,
+      "fix": [
+        "Add minimal versioned task authority/history/generation alongside preserved raw plan lines and fail-closed admission boundary.",
+        "Route all status/import/edit/add and generated projections through the same semantics; keep carried verification separate.",
+        "Make committed export failures explicit and repairable without duplicate mutation; keep runtime/owner producers unsupported until separately implemented and proven."
+      ]
+    },
+    {
+      "point": 5,
+      "risks_and_preservation": "Legacy detailed checkboxes change visible meaning; preserve exact original snapshots and historical labels. Current consumers/parser can misclassify or omit rows; integrate reader checks before broad claim. Preserve byte-source roundtrip, drift refusal, unchanged unrelated rows, carried exact-item admissions, release guards and real-use requirements. No existing protection is removed or waived; existing roundtrip assertion moves to preserved imported-source API because current projection must not misrepresent legacy Done."
+    }
+  ],
+  "falsifiers": [
+    {
+      "id": "F1-completion-bypass",
+      "red": "Direct API done and CLI status done currently succeed without evidence; force import adopts [x]. New tests require all to reject current completion while preserving historical claim.",
+      "prediction": "Missing/forged/deserialized/wrong-task/wrong-revision capability never establishes current Done; unsupported runtime/owner producer remains explicit gap."
+    },
+    {
+      "id": "F2-stale-scope-and-projection",
+      "red": "Current edit preserves done and raw carried DONE/state Done displays Done. Tests require scope invalidation, separate notes, legacy Review, stable source IDs and no parser reinterpretation.",
+      "prediction": "No compatibility flag, import checkbox, carried assertion or prose status can grant current verified Done; original raw bytes/history remain recoverable."
+    },
+    {
+      "id": "F3-concurrent-idempotent-mutation",
+      "red": "Current API has no expected revision/idempotency and add allocation is not transactional. Tests use two DB handles for stale writes/parallel adds and exact/conflicting retry IDs.",
+      "prediction": "Only current revision mutates; identical retry returns same committed result; conflicting retry rejects; no duplicate identity or unrelated row mutation."
+    },
+    {
+      "id": "F4-export-crash-recovery",
+      "red": "Current write does DB plus two independent file writes without generation repair. Disposable copies inject filesystem failure between exact export stages and restart actual CLI.",
+      "prediction": "Committed mutation remains once with observable export-pending state; restart repairs identical committed generation; stale views cannot pass check or become forced import authority."
+    },
+    {
+      "id": "F5-conservative-import-and-preserved-protections",
+      "red": "Current import accepts duplicate IDs; edit/add accept newline injection; carried parse failure becomes empty. Tests assert rejection, preserved last good views, migration raw snapshot and old drift/isolation/archive behavior.",
+      "prediction": "No work/evidence disappears on migration/import/carried errors; all original safeguards still reject their prior harm while new completion authority rejects unsupported claims."
+    }
+  ],
+  "completion_limits": "Core implementation alone is in_progress for full goal. Positive verified Done requires a later fixed behavior-specific producer and every policy evidence class; actual installed path, live proof, owner acceptance where required and source-specific activation gates remain mandatory. No generic green tests, metadata closeout, live migration, service restart, push or pending replay authorized by this artifact."
+}

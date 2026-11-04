@@ -55,7 +55,7 @@ import { agentsByPane } from './inventory.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
 import { adapterFor } from './feed.mjs';
 import { readPrefs, writePrefs, byProject, moveInOrder } from './prefs.mjs';
-import { liveness, lastLine, screenOf } from './liveness.mjs';
+import { liveness, lastLine, screenOf, projectPaneLiveness } from './liveness.mjs';
 import { requestDaemon, defaultDaemonSocket } from '../../scripts/termfleetctl.mjs';
 import { pendingAsk, screenPermissionAsk, matchesAsk, questionResults } from './asks.mjs';
 import { deskRoot, readDesk } from './desk.mjs';
@@ -272,7 +272,7 @@ async function buildCurrentPanes() {
       panes: panes.map((p) => {
         const pane = applyVendorStatus({ ...p, ...readSessionStatus(p) });
         const ask = pendingAsk(pane);
-        return { ...pane, attention: ask ? { kind: ask.kind, title: ask.title } : null };
+        return projectPaneLiveness({ ...pane, attention: ask ? { kind: ask.kind, title: ask.title } : null }, { reachable, byId });
       }),
       daemon: false, ...snapshot,
     };
@@ -290,9 +290,8 @@ async function buildCurrentPanes() {
       const lastActiveAt = Math.max(Number(p.updatedAt) || 0, conversationMtime(p), life.quietForMs != null ? Date.now() - life.quietForMs : 0) || startedAt(life.pid);
       // The same, counting output only when it kept moving: an idle agent's lone repaint is not use (R-7214).
       const lastWorkedAt = Math.max(Number(p.updatedAt) || 0, conversationMtime(p), life.busyQuietForMs != null ? Date.now() - life.busyQuietForMs : 0) || startedAt(life.pid);
-      return {
+      return projectPaneLiveness({
         ...pane,
-        alive: true,
         lastActiveAt,
         lastWorkedAt,
         // Record activity is an idle-age baseline, not proof of a crash or finished turn.
@@ -315,7 +314,7 @@ async function buildCurrentPanes() {
         attention: ask ? { kind: ask.kind, title: ask.title } : null,
         ...(life.sleeping ? { sleeping: true, sleptAt: life.sleptAt, live: 'sleeping', turn: 'idle', producing: false } : {}),
         keepAwake: isKeepAwake(p.id),
-      };
+      }, { reachable, byId });
     });
 
   const named = profiles.all();

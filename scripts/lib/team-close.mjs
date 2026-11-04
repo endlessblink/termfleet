@@ -131,6 +131,7 @@ export async function closeOwnTerminal({ query, panes, owned, resolvePane, state
   const name = mine?.task || pane.profile?.name || pane.title || pane.project || pane.id;
   if (!mine) return { ok: false, text: `Not closed: you did not start "${name}". Only Noam can close it.` };
   const state = stateOf(pane);
+  if (state === 'unknown') return { ok: false, text: `Not closed: the live state of "${name}" could not be verified.` };
   if (state === 'closed') return { ok: false, text: `"${name}" is already closed.` };
   if (state === 'working') return { ok: false, text: `Not closed: "${name}" is still working. Wait for it to finish (termfleet-team wait ${pane.id}).` };
   if (state === 'waiting') return { ok: false, text: `Not closed: "${name}" is waiting on a prompt for Noam. He has to answer it first.` };

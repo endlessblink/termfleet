@@ -1,0 +1,141 @@
+{
+  "candidate": "prospective-owner-report-intent-v1",
+  "scope": "read-only architecture review; no implementation or trial",
+  "verdict": "BLOCKED for full send/start/report execution admission; concrete implementation slices identified",
+  "reason": "Existing sender writes effects before durable owner/report receipt, native prepared scoped child reports launchAvailable=false and no runtimeRunId, and Codex tools-none reporting confinement is explicitly unsupported. Neither a report record nor prompt text can close these enforcement gaps.",
+  "inspected": {
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bots.mjs": "14604df61346ae2720e1a42e1a1f8bb037582e556d5b58f71aac1c13275cda27",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/server.mjs": "8f291e27522bd1c7a1a5832db682e226685c5eb9590314f8fcf09123ca4796c9",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-team.mjs": "9fca908bf1770917ce09dded0e8c31a20c67bd915f5fdabbe89969fd485e0a2f",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/termfleet-child.mjs": "897e5ad3b64db4bceae549447a7d2d9e9f6ff016bc9a68a2c8e1c20472009f3e",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/owner-assignment.mjs": "dc20fe4998a819f0e3001ca3aadd8ba6f3c6f20ec44e51845831d7155a4fc1a6",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/bot-caller.mjs": "8dd9383190e84b7154359b9a1c7f4b16946a2f1ae2de45fd91200682e71d0bff",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/restricted-cli-profile.mjs": "d017446c36dd4886d904bc3906a6afbb1a47519f926fa0847dddca51e5a10d76",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/scripts/lib/scoped-child-transport.mjs": "052184893c6ac717404387ec17b213b3e64a01539a8b731dab14b45a99c3c5b2",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/held-messages.mjs": "2fdce89e8f33e68c36df91b7454291a882ecaeb2153e07bd48c0f8fddd648e98",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/coordination-reports.mjs": "1b14c7b73f8548bb97ff1cc33255a8e49d442dd7343f4c180af6e8e198a33136",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/src-tauri/src/helper_owner.rs": "2c5f9ed424c98433f8ece291e85db32cc4b2b2c658c54d15af606c3aef990e59",
+    "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/src/lib/childRequestLoop.ts": "02ab24b2a0c855504ed9603bd63ec697f7c78d7159ac64510dd8f9a6fb4cfccf"
+  },
+  "fivePoint": [
+    {
+      "point": 1,
+      "root": "Supported assignment paths persist helper ownership after terminal effects and seal owner assignments only after the dispatching turn returns cleanly, while owed checking/reporting is conflated with execution continuation and cancellation."
+    },
+    {
+      "point": 2,
+      "confidence": "HIGH in source diagnosis and proposed record/enforcement boundaries; no HIGH implementation admission for a universal report-only or exact prelaunch contract. Split prospective receipt foundation, effect transport admission, and enforceable checking/reporting into independently reviewed candidates."
+    },
+    {
+      "point": 3,
+      "evidence": [
+        "team send writes Esc at436-440 and startup input447-451 before follow checkpoint455-459, delegate462, and helper receipt481.",
+        "team start invokes child605 then registers helper627-630; direct child publishes app request465-466 independently.",
+        "sealOwnerAssignment2929 requires produced-unverified and runs after clean result4490; existing sealed record cannot be called a pre-send reservation.",
+        "owner-assignment.mjs7-18 requires sealed version1 core/hash/claim relationship; new unsealed report metadata must never satisfy it.",
+        "restricted-cli-profile10-25 allows tools-none Claude profile, explicitly denies Codex effective MCP isolation; normal brainCommand347 onward is not a report-only checker.",
+        "scoped-child-transport34-55 and helper_owner.rs453-460 offer durable prelaunch intent with prepared state but runtimeRunId None, launchAvailable false and scopeEnforced false; use as pattern, not working launch proof."
+      ]
+    },
+    {
+      "point": 4,
+      "fix": [
+        "Extend existing ownerAssignments record into an explicit prospective-versus-sealed variant, preserving the old sealed core and validation contract. Add immutable per-delivery report intents under the owning claim; do not create a separate task/debt tracker. A prospective record is evidence of an owed report, not an execution/continuation grant.",
+        "Add bridge-owned current-caller reserve/claim-effect/observe-effect methods, authenticated with existing bot-caller receipt and current running turn. Resolve owner/request/caller/target/checkpoint on host; reject caller-selected authority fields. Persist and fsync/readback immutable intent before any terminal interrupt, startup answer, held publication or spawn request.",
+        "Keep report debt and execution state independent. Stop or newer owner cancels execution/report attempts without erasing owed evidence. Only an exact accepted checked report plus owning chat append/readback receipt resolves debt; ended card, raw source event, queue success or generic report-ready note never settles it."
+      ]
+    },
+    {
+      "point": 5,
+      "falsifiers": [
+        "Injected storage failure before reservation must yield zero daemon writes, held writes and child requests, including interrupt and startup press branches.",
+        "Crash/restart at reservation, effect-claimed, transport submission, observed receipt and checked-report append boundaries must retain debt and refuse automatic replay. Duplicate reservation with same caller+idempotency key+exact payload returns same receipt; any conflicting byte refuses.",
+        "Changed owner/request source digest, provider/session/parent turn/Stop, target session/runtimeRunId/source checkpoint, pending question, denial, queued conflict or pause/drain must deny effect; stale tokens and body-selected bot/claim cannot write.",
+        "Explicit Stop/new owner/provider switch retains historical owed-report metadata but cannot re-arm execution, typed follow grant, old return budget, report attempt or cleanup.",
+        "For real current helper completion after sender dies, exact result joins only its prospective delivery intent; no pane/cwd/latest fallback, no historical grant.",
+        "A tools-none report attempt must demonstrably expose zero shell, filesystem mutation, browser, MCP/plugin/hook, terminal input or delegation capabilities. Unsupported Codex profile must refuse rather than use normal model runner.",
+        "Checked report must cover exact original requested findings and proof gaps, independently bound to candidate/policy/source revisions; semantic checker rejects result-ready wording and finished-card-only evidence. Exact report append must survive crash/retry once."
+      ]
+    }
+  ],
+  "record": {
+    "container": "bot.ownerAssignments[claimId], explicit versioned prospective record upgraded/sealed without discarding report intents; bot.ownerTaskReturn references active intent IDs. Existing version1 assignmentClaim remains strict; adapters for new variant return execution claim only after full original seal validation.",
+    "immutableIntent": [
+      "intentId and idempotency key",
+      "claimId, botId, exact original owner message ID and host source digest",
+      "canonical request IDs, source/msgId and source-word digest per request, expected ledger revision/assignment revision",
+      "parent generation, configured/active provider snapshot, provider conversation, issuing turn, caller receipt reference, Stop ID",
+      "operation send or child-create, exact framed prompt digest, delivery ID",
+      "existing target pane/provider/session/runtimeRunId, exact transcript device/inode/cursor checkpoint",
+      "for new child: preassigned creationRequestId and targetPaneId plus immutable launch-policy/prompt digest; exact actual runtime binding must be an independent host receipt, not a guessed field"
+    ],
+    "mutableState": {
+      "effect": "reserved -> effect-claimed -> submitted/observed OR failed-before-effect OR uncertain; uncertain is terminal for automatic submission, never reset by age/PID/owner retry",
+      "source": "unknown/unavailable/running/exited/completed observations with exact immutable receipt refs; liveness does not settle report",
+      "execution": "current/cancelled/blocked tracked independently",
+      "reportDebt": "owed until exact checked report receipt or explicit authenticated owner disposition; cancellation alone is not a disposition",
+      "reportAttempt": "unclaimed/claimed/blocked/uncertain/cancelled/delivered; current authority revalidated before each effect; no second normal model turn justified by debt alone"
+    }
+  },
+  "bridgeApi": [
+    {
+      "method": "reserveOwnerReportIntent(caller, body)",
+      "input": "Operation, delivery/idempotency IDs, exact staged prompt source and target selector only; host resolves authority and canonical source digests. Limits and strict schema.",
+      "guard": "Current caller matches running slot/inflight owner-request claim, source exact, request set exact, owner current, all Stop/pause/drain/queue/question/denial gates clear. Persist before returning receipt."
+    },
+    {
+      "method": "dispatchReservedOwnerIntent(caller, {intentId,expectedRevision})",
+      "input": "Reference only; no caller body-supplied effect bytes or authority.",
+      "guard": "Single host effect claimant; re-resolve target and authority, persist effect-claimed before any external call; execute fixed existing transport or native admission only. HTTP timeout is uncertain, not permission for client fallback/resend."
+    },
+    {
+      "method": "observeOwnerIntentReceipt(hostObservation)",
+      "input": "Host exact delivery/creation/provider source receipts, never caller attestation.",
+      "guard": "Records evidence without queue/drain/cleanup authority; binds unknown new child runtime only once against native creation receipt and prepared request. Does not retrofit historical helpers."
+    },
+    {
+      "method": "claimOwnerReportAttempt(host, intentId)",
+      "input": "Fixed report/checking profile and exact immutable evidence packet.",
+      "guard": "Independent from continued work; retains current owner/Stop/generation/pause/drain/queue/denial admission; unsupported confinement blocks. Deterministic host rendering from verified facts can avoid model tools entirely."
+    },
+    {
+      "method": "acceptCheckedOwnerReport(hostReceipt)",
+      "input": "Exact request/evidence/policy/candidate bindings, checked payload digest, owning chat append/readback ID.",
+      "guard": "Only current admitted report attempt; host checker provides facts and scope decisions, append/readback first, resolve debt idempotently after. Ordinary model claim or completion card is not proof."
+    }
+  ],
+  "integration": {
+    "send": "Move authenticated reservation before team send interrupt436 and startup presses447, not merely before delegate462. For bot-owned owner-request calls route the terminal effect through bridge-owned dispatcher; raw CLI delegate cannot be the sole enforcer. Attach intent reference to held row and ensure held dispatcher revalidates same exact report intent/run before later input. Existing ordinary non-owner/manual commands must not advertise durable owed-report/wakeup guarantees.",
+    "teamStart": "Allocate creationRequestId/targetPaneId and reserve intent before spawnSync605; pass reference through termfleet-child and native/app request. Never register report ownership only after child creation. Reconcile child creation receipt into same intent. Failure after accepted request is uncertain and must not spawn a second helper.",
+    "directChild": "For current authenticated owner-request bot caller, mandatory same bridge reservation path before app startup/request publication, even when bypassing team start. Native/app consumer must verify reference and exact prepared request before creating/launching; an optional flag or frontend-only check is insufficient. Ordinary interactive/non-bot child use has no owner report guarantee unless separately attributed.",
+    "newChildBinding": "Before creation, only planned request/pane/policy identity is knowable today. Do not fabricate an actual runtimeRunId/provider session before native creation. Structural completion needs native prepare/consume contract that durably preallocates run identity or stages launch without task effects until exact runtime receipt is bound, then performs one admitted task input. The current prepared scoped lane explicitly cannot launch; do not substitute legacy spawn.",
+    "sealedAssignments": "sealOwnerAssignment must recognize only its own prospective record and preserve intent metadata, while still requiring original clean parent turn, exact helper/assignment/source and all existing claim validations. Prospective record alone remains invisible to assignmentClaim, acknowledgment, return or cleanup authority."
+  },
+  "checkerNeeds": {
+    "hostFixed": "Before automated checking, define registered deterministic adapters per claim family, bounded exact inputs and receipts for source, delivery, artifact/live revision and owner acceptance. Avoid arbitrary command/path recipes supplied by model. Each verdict binds original request digest, task policy revision, exact candidate and evidence digest; changed inputs invalidate verdict.",
+    "semantic": "Arbitrary requested findings cannot be declared checked from terminal completion or synchronized task status. A confined advisory model may draft from a bounded evidence packet but its output remains untrusted until fixed host schema/claim coverage/source checks pass. Unsupported semantic claims remain explicitly unverified and debt remains owed.",
+    "confinement": "Claude advisory tools-none implementation is available but changing provider or spending money is not authorized by this review. Codex tools-none CLI remains unsupported; fixed pure host checker/renderer is the immediately enforceable no-tools option. Do not silently fall back to normal Codex, unrestricted Claude, file-tools continuation or prompt-only instructions."
+  },
+  "unsupported": [
+    "Historical helpers without prospective intent: observation/gap reporting only, no invented return/report grant.",
+    "Unattributed direct child/manual shell launches: no owner/report claim inferred from cwd or inherited bot name.",
+    "Fresh generic legacy child without host/native pre-effect intent verification and runtime binding: no guaranteed launch/report admission.",
+    "Codex advisory tools-none report runner: currently unsupported.",
+    "Automatic provider switching/paid Claude use: not authorized here.",
+    "Multiple worker fanout under an old one-helper return claim: preserve per-delivery debt but do not expand the existing single return or seal semantics without an explicit reviewed aggregate design.",
+    "Arbitrary file/source findings with no registered proof/checker: truthful unverified report may be delivered but cannot settle checked-answer debt."
+  ],
+  "nextIndependentReviews": [
+    "Exact prospective record schema/state machine and all sealed-record consumers, including Stop/reset/provider changes.",
+    "Effect ordering fault injection for send interrupt/startup/held and start/direct-child/native consumers.",
+    "Native immutable launch identity and pre-task-input consume contract; actual runtime support readback.",
+    "Report capability inventory and negative tool-catalog proof; semantic/structured checker binding and one-time append/readback."
+  ],
+  "actionsPerformed": [
+    "Read source and relevant safety/skill guidance only",
+    "Saved this scratch review with source hashes",
+    "No code changes for this candidate",
+    "No private/live trial",
+    "No runtime/state mutation"
+  ]
+}

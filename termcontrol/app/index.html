@@ -1789,7 +1789,7 @@ function setTheme(theme){document.documentElement.dataset.theme=theme;localStora
 setTheme(localStorage.getItem('termcontrol-theme')==='light'?'light':'dark');
 themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 const groupColor=color=>/^#[0-9a-f]{3,8}$/i.test(String(color || ''))?color:'var(--muted)';
-const avatarState=p=>p.sleeping?'sleeping':p.attention?'needs-you':p.alive===false || ['exited','ended','crashed','completed','finished'].includes(p.turn)?'exited':p.producing?'producing':p.turn==='working'?'working':'idle';
+const avatarState=p=>p.connection==='unavailable' || p.processState==='unknown' || p.alive===null || p.turn==='unknown'?'unknown':p.sleeping?'sleeping':p.attention?'needs-you':p.alive===false || ['exited','ended','crashed','completed','finished'].includes(p.turn)?'exited':p.producing?'producing':p.turn==='working'?'working':'idle';
 // Blob family: soft silhouettes in one project colour, white pill eyes. The shape is chosen from a stable hash of
 // the agent id (never list position); the eyes carry the state. Inline SVG, no network.
 const blobHues=['#e8457f','#7c5ce6','#3b7ae8','#0b9fc4','#0f9f74','#c93fd0','#5b5fd6','#0e9a98'];
@@ -1993,13 +1993,15 @@ void claudeApprovalCall();setInterval(()=>void claudeApprovalCall(),60000);
 const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) || !list.length)return '';const brief=p=>`<span class="usage-brief"><span class="usage-name">${esc(p.label)}</span>${p.known && p.windows.length?p.windows.map(w=>`<b class="${w.remainingPercent<=20?'low':''}">${w.remainingPercent}%</b>`).join('<i aria-hidden="true">·</i>'):`<span class="usage-unknown">${ui('unknown','לא ידוע')}</span>`}</span>`;const open=sessionStorage.getItem('termcontrol-usage-open')==='open';return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left: 5 hours, then week. Tap for reset times','כמה נשאר מהמנוי: 5 שעות, ואז שבוע. הקשה לזמני האיפוס')}">${list.map(brief).join('')}<svg class="usage-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(p=>`<div class="usage-row" title="${p.observedAt?ui(`Read from this computer, updated ${new Date(p.observedAt).toLocaleString(usageLocale())}`,`נקרא מהמחשב, עודכן ${new Date(p.observedAt).toLocaleString(usageLocale())}`):ui('Nothing recorded on this computer yet','עוד לא נרשם במחשב')}"><span class="usage-name">${esc(p.label)}</span><span class="usage-windows">${p.known?p.windows.map(usageWindow).join(''):`<span class="usage-window">${ui('unknown','לא ידוע')}</span>`}</span></div>`).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
 const stallAge = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
 const statusHtml = (pane) => {
-  const working = pane.workingSince
+  const unknown = avatarState(pane)==='unknown';
+  const connection = unknown ? `<span role="status">${ui('Connection unknown','החיבור לא ידוע')}</span>` : '';
+  const working = !unknown && pane.workingSince
     ? `<span class="workingtime" data-working-since="${Number(pane.workingSince)}">Working (${duration(Date.now() - pane.workingSince)})</span>`
     : '';
   const quotas = quotaHtml(pane.limits);
   const memory = Number.isFinite(pane.contextPercent) ? `<span class="memfill${pane.contextPercent>=80?' high':''}" title="${ui('How full the agent’s working memory is. Near full, it summarises or hands over.','כמה מלא הזיכרון של הסוכן. כשהוא כמעט מלא הוא מסכם או מעביר הלאה.')}">${ui(`Memory ${pane.contextPercent}% full`,`זיכרון ${pane.contextPercent}% מלא`)}</span>` : '';
-  const stalled = pane.stalledForMs ? `<span class="stallnote" role="status">${ui(`No activity for ${stallAge(pane.stalledForMs)} — it may be stuck. Check its screen.`,`ללא פעילות ${stallAge(pane.stalledForMs)} — ייתכן שנתקע. בדקו את המסך.`)}</span>` : '';
-  return working || quotas || stalled || memory ? `<div class="agentstatus">${stalled}${working}${memory}${quotas}</div>` : '';
+  const stalled = !unknown && pane.stalledForMs ? `<span class="stallnote" role="status">${ui(`No activity for ${stallAge(pane.stalledForMs)} — it may be stuck. Check its screen.`,`ללא פעילות ${stallAge(pane.stalledForMs)} — ייתכן שנתקע. בדקו את המסך.`)}</span>` : '';
+  return connection || working || quotas || stalled || memory ? `<div class="agentstatus">${connection}${stalled}${working}${memory}${quotas}</div>` : '';
 };
 const updateClocks = () => {
   document.querySelectorAll('[data-working-since]').forEach((el) => {
@@ -4758,7 +4760,7 @@ function paneHeadline(p){
 }
 function card(p) {
   const session=p.sessionAuthority?p.sessionViewV2:null;
-  const state=avatarState(p),stalled=state==='working' && p.stalledForMs,label=stalled?ui(`No activity ${stallAge(p.stalledForMs)}`,`ללא פעילות ${stallAge(p.stalledForMs)}`):({producing:ui('Working','עובד'),working:ui('Working','עובד'),'needs-you':ui('Needs you','נדרש מענה'),idle:ui('Idle','פנוי'),exited:ui('Exited','הסתיים'),sleeping:ui('Sleeping','ישן')})[state];
+  const state=avatarState(p),stalled=state==='working' && p.stalledForMs,label=stalled?ui(`No activity ${stallAge(p.stalledForMs)}`,`ללא פעילות ${stallAge(p.stalledForMs)}`):({unknown:ui('Connection unknown','החיבור לא ידוע'),producing:ui('Working','עובד'),working:ui('Working','עובד'),'needs-you':ui('Needs you','נדרש מענה'),idle:ui('Idle','פנוי'),exited:ui('Exited','הסתיים'),sleeping:ui('Sleeping','ישן')})[state];
   const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(p.task) || '';
   const named=p.profile?.name || p.title || p.name || '',projectName=projectLabel(p.project);
   // The project is the group heading, so the row is named by what this chat is about.
