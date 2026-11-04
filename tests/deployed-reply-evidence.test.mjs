@@ -91,7 +91,10 @@ test('the artifact checker compares all committed source bytes and refuses chang
   assert.throws(() => inspectDeployedRelease({ repo: f.repo, revision: f.revision, releaseDir: f.release }), /differs/);
 });
 
-for(const actualApp of [false,'LF','CRLF'])test(actualApp ? `actual app ${actualApp} telemetry stays local while the private collector verifies copy and full literals in six views` : 'actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
+const deniedOperations=[['POST','/api/bot/send'],['PUT','/api/usage'],['POST','/api/usage?other=write'],['POST','/api/usage/'],['POST','http://127.0.0.1:1/api/usage'],['PUT','/api/presence'],['POST','/api/presence?other=write'],['POST','/api/presence/'],['POST','http://127.0.0.1:1/api/presence']];
+const browserCases=[...[false,'LF','CRLF'].map(actualApp=>({actualApp})),...['LF','CRLF'].flatMap(actualApp=>deniedOperations.map(denial=>({actualApp,denial})))];
+for(const {actualApp,denial} of browserCases)test(denial ? `actual app ${actualApp} immediately refuses ${denial.join(' ')}` : actualApp ? `actual app ${actualApp} telemetry stays local while the private collector verifies copy and full literals in six views` : 'actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
+  const started=Date.now(),mark=phase=>t.diagnostic(`${Date.now()-started}ms ${phase}`);
   const f = fixture(t,{actualApp}), original = 'Original prompt\r\n~~~~text\r\n<pasted_content>literal</pasted_content>\r\n```\r\n~~~~\r\n';
   const text=actualApp==='LF'?original.replace(/\r\n/g,'\n'):original;
   const view = { bot: { id: 'abc123', generationId: 'generation-1',name:'Delivered fixture',provider:'codex',active:'codex',state:'idle',helpers:[] }, messages: [{ id: 'owner-1', role: 'operator', text: 'Please preserve the complete prompt.' }, { id: 'reply-1', role: 'bot', text }],requirements:[],asks:[],details:{},tryNow:[] };
@@ -123,9 +126,14 @@ for(const actualApp of [false,'LF','CRLF'])test(actualApp ? `actual app ${actual
   const cdp = await browser.newBrowserCDPSession(), pageCdp = await context.newCDPSession(initial);
   const identity = { version: await cdp.send('Browser.getVersion'), args: (await cdp.send('Browser.getBrowserCommandLine')).arguments,
     privateContexts: (await cdp.send('Target.getBrowserContexts')).browserContextIds, contextId: (await pageCdp.send('Target.getTargetInfo')).targetInfo.browserContextId };
+  mark('starting unauthenticated refusal');
   await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /authenticated/);
+  mark('finished unauthenticated refusal');
   await context.addCookies([{ name: 'private-fixture', value: 'authorized', url: origin }]);
+  if(!denial){
+  mark('starting direct six-view observation');
   const receipt = await collectDeployedReply({ context, repair, identity, readServicePid: () => 123 });
+  mark('finished direct six-view observation');
   assert.equal(receipt.observations.length, 6);
   assert.deepEqual(receipt.observations.map(row => [row.width, row.connection]), [1440,390].flatMap(width => ['initial','reload','reconnect'].map(connection => [width, connection])));
   assert.ok(receipt.observations.every(row => row.copySha256 === digest(text)));
@@ -136,26 +144,46 @@ for(const actualApp of [false,'LF','CRLF'])test(actualApp ? `actual app ${actual
   assert.ok(requests.every(request => request.startsWith('GET ')), 'no provider calls or writes');
   assert.ok(requests.every(request => !request.includes('read=1')), 'unread state preserved');
   const pagesBefore = context.pages().length;
+  mark('starting broker six-view observation');
   const attached = await withPrivateHeadlessBroker({ repo: process.cwd(), endpoint: 'http://127.0.0.1:' + debugPort, contextId: identity.contextId },
     async ({ context: privateContext, identity: attachedIdentity }) => {
       const result = await collectDeployedReply({ context: privateContext, repair, identity: attachedIdentity, readServicePid: () => 123 });
       return result;
     });
   assert.equal(attached.observations.length, 6, 'CDP preserves the exact authenticated private context');
+  mark('finished broker six-view observation');
   assert.equal(await initial.evaluate(() => 1), 1, 'disconnect leaves the broker and its original pages alive');
   assert.equal(context.pages().length, pagesBefore, 'only the observation target is removed');
-  if(actualApp)for(const [method,target] of [['POST',origin+'/api/bot/send'],['PUT',origin+'/api/usage'],['POST',origin+'/api/usage?other=write'],['POST',origin+'/api/usage/'],['POST','http://127.0.0.1:1/api/usage'],['PUT',origin+'/api/presence'],['POST',origin+'/api/presence?other=write'],['POST',origin+'/api/presence/'],['POST','http://127.0.0.1:1/api/presence']]){
+  }
+  if(denial)for(const [method,target] of [[denial[0],denial[1].startsWith('http:')?denial[1]:origin+denial[1]]]){
+    mark('starting refusal control '+method+' '+target);
     const deniedContext=await browser.newContext({serviceWorkers:'block'});
+    const deniedRequests=[];
+    deniedContext.on('request',request=>{const url=new URL(request.url());deniedRequests.push({origin:url.origin,method:request.method(),path:url.pathname,query:url.search,navigation:request.isNavigationRequest()});if(request.method()===method&&request.url()===target)mark('forbidden request dispatched');});
+    deniedContext.on('page',page=>{page.on('domcontentloaded',()=>mark('refused page DOM '+new URL(page.url()).pathname));page.on('close',()=>mark('collector closed refused page'));});
     await deniedContext.addCookies([{name:'private-fixture',value:'authorized',url:origin}]);
     await deniedContext.addInitScript(({method,target})=>document.addEventListener('click',()=>fetch(target,{method,body:'synthetic mutation attempt'}).catch(()=>{}),{capture:true,once:true}),{method,target});
-    try{await assert.rejects(collectDeployedReply({context:deniedContext,repair,identity,readServicePid:()=>123}),/non-read-only or cross-origin/,'only exact same-origin observation POSTs may be suppressed: '+method+' '+target);}
-    finally{await deniedContext.close();}
+    try{
+      await assert.rejects(collectDeployedReply({context:deniedContext,repair,identity,readServicePid:()=>123}),/non-read-only or cross-origin/,'only exact same-origin observation POSTs may be suppressed: '+method+' '+target);
+      assert.equal(deniedRequests.filter(row=>row.navigation&&row.path==='/').length,1,'first forbidden click stops before any reload or next viewport');
+      assert.equal(deniedRequests.filter(row=>row.path==='/api/requirements'&&row.query.startsWith('?closed=1&dashboard=1&source=')).length,1,'refusal stops before final collector scope read (independent of dashboard reads)');
+      assert.ok(deniedRequests.filter(row=>row.origin===origin&&row.method==='POST'&&row.path==='/api/usage'&&!row.query).length<=1,'refusal stops before the next copy action');
+      assert.equal(deniedContext.pages().length,0,'the collector closes its refused observation page');
+      mark('finished refusal control '+method+' '+target);
+    }
+    finally{mark('closing refused context');await deniedContext.close();mark('closed refused context');}
   }
-  assert.ok(requests.every(request=>request.startsWith('GET ')),'real clicks, usage telemetry and forbidden controls never send writes to the service');
+  assert.ok(requests.every(request=>request.startsWith('GET ')),'real clicks, usage telemetry and forbidden controls never send writes to the service: '+JSON.stringify(requests.filter(request=>!request.startsWith('GET '))));
   assert.ok(requests.every(request=>!request.includes('read=1')),'negative controls also preserve unread state');
+  if(!denial){
   serveWrongAsset = true;
+  mark('starting changed-assets refusal');
   await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /browser assets/);
+  mark('finished changed-assets refusal');
   serveWrongAsset = false;
   runtime.source_sha256 = 'f'.repeat(64);
+  mark('starting changed-runtime refusal');
   await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /running service/);
+  mark('finished changed-runtime refusal');
+  }
 });

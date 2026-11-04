@@ -96,10 +96,28 @@ export async function collectDeployedReply({ context: browserContext, repair, id
   requireThat(browserContext.serviceWorkers().length === 0, 'a private context without active service workers is required');
   const page = await browserContext.newPage(), observations = [], blocked = [];
   const suppressedObservationPosts = { '/api/usage': 0, '/api/presence': 0 };
+  let rejectObservation, refusal, result, activeClick;
+  const pendingRoutes = new Set();
+  let routeObservation;
+  const denied = new Promise((_, reject) => { rejectObservation = reject; });
+  const click = async locator => {
+    if (refusal) throw refusal;
+    const action = locator.click();
+    activeClick = action;
+    try { await action; if (refusal) throw refusal; }
+    finally { if (activeClick === action) activeClick = null; }
+  };
   try {
+    // Attach both rejection handlers before observation starts. Closing the page
+    // cancels pending browser work; the race also consumes its later rejection.
+    result = await Promise.race([denied, Promise.resolve().then(async () => {
     const network = await browserContext.newCDPSession(page);
     try { await network.send('Network.enable'); await network.send('Network.setBypassServiceWorker', { bypass: true }); } finally { await network.detach(); }
-    await page.route('**/*', route => {
+    routeObservation = route => {
+      // Context routing survives this target closing. Other broker pages retain
+      // their own routing policy and are never covered by this observation.
+      if (route.request().frame().page() !== page) return route.fallback();
+      const work = (async () => {
       const request = route.request(), url = new URL(request.url());
       // Real clicks emit usage; opening a visible page emits presence, which
       // would suppress phone notifications. Fulfill only these exact routes
@@ -108,11 +126,21 @@ export async function collectDeployedReply({ context: browserContext, repair, id
         suppressedObservationPosts[url.pathname]++;
         return route.fulfill({status:204,body:''});
       }
-      if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method())) { blocked.push(`${request.method()} ${url.origin === origin ? 'same-origin' : 'cross-origin'} ${url.pathname}`); return route.abort(); }
+      if (url.origin !== origin || !['GET', 'HEAD'].includes(request.method())) {
+        blocked.push(`${request.method()} ${url.origin === origin ? 'same-origin' : 'cross-origin'} ${url.pathname}`);
+        refusal ||= new Error('the observation attempted a non-read-only or cross-origin operation: ' + blocked[0]);
+        rejectObservation(refusal);
+        return route.abort();
+      }
       // Preserve unread state while observing the real chat.
       if (url.pathname === '/api/bot' && url.searchParams.has('read')) { url.searchParams.delete('read'); return route.continue({ url: url.href }); }
       return route.continue();
-    });
+      })();
+      pendingRoutes.add(work);
+      work.then(() => pendingRoutes.delete(work), () => pendingRoutes.delete(work));
+      return work;
+    };
+    await browserContext.route('**/*', routeObservation);
     // Page-scoped fetch uses this exact off-record context's session without reading cookies.
     const auth = await page.goto(origin + runtimeRoute, { waitUntil: 'domcontentloaded' });
     requireThat(auth && auth.ok() && !page.url().includes('/login'), 'authenticated deployed surface is unavailable');
@@ -154,8 +182,8 @@ export async function collectDeployedReply({ context: browserContext, repair, id
         requireThat(await row.locator('[data-copy-text]').getAttribute('data-copy-text') === reply.text, 'delivered original text was altered');
         const rendered = await row.locator('.bubble pre').allTextContents();
         requireThat(rendered.length === fences.length && rendered.every((text, index) => text === fences[index]), 'full rendered literal payload differs');
-        const menu = row.locator('.message-menu'); if (await menu.getAttribute('open') === null) await menu.locator(':scope > summary').click();
-        await row.locator('.copy-message:not([data-copy-source])').click();
+        const menu = row.locator('.message-menu'); if (await menu.getAttribute('open') === null) await click(menu.locator(':scope > summary'));
+        await click(row.locator('.copy-message:not([data-copy-source])'));
         const copied = await page.evaluate(() => window.__deliveredCopies.at(-1));
         requireThat(copied === reply.text, 'the actual copy action changed the original reply');
         observations.push({ width, connection, textSha256: sha(reply.text), copySha256: sha(copied), fencesSha256: sha(JSON.stringify(rendered)) });
@@ -172,7 +200,21 @@ export async function collectDeployedReply({ context: browserContext, repair, id
       runtimeSourceSha256: runtime.source_sha256, runtimePid: runtime.pid, observedAt: new Date().toISOString(),
       observationTelemetry: { disposition:'suppressed-locally',delivered:false,provesPresenceOrNotificationBehavior:false,
         routes:Object.entries(suppressedObservationPosts).map(([path,requests])=>({method:'POST',path,requests})) }, observations };
-  } finally { await page.close(); }
+    })]);
+  } finally {
+    try {
+      // A click dispatches every listener before it settles. Keep interception
+      // alive for sibling keepalive telemetry, then stop before another action.
+      if (activeClick) await activeClick.catch(() => {});
+      await page.close();
+      while (pendingRoutes.size) await Promise.allSettled([...pendingRoutes]);
+    } finally {
+      if (routeObservation) await browserContext.unroute('**/*', routeObservation);
+    }
+  }
+  // A request routed during cleanup must invalidate even an already-built receipt.
+  if (refusal) throw refusal;
+  return result;
 }
 
 function deployedServicePid() {
@@ -217,7 +259,8 @@ export async function withPrivateHeadlessBroker({ repo, endpoint, contextId }, o
       if (!page) await new Promise(resolve => setTimeout(resolve, 20));
     }
     requireThat(page, 'authentication gap: the authorized private context is unavailable');
-    const scoped = { newPage: async () => page, newCDPSession: selected.newCDPSession.bind(selected), serviceWorkers: selected.serviceWorkers.bind(selected) };
+    const scoped = { newPage: async () => page, newCDPSession: selected.newCDPSession.bind(selected), serviceWorkers: selected.serviceWorkers.bind(selected),
+      route: selected.route.bind(selected), unroute: selected.unroute.bind(selected) };
     return await observe({ context: scoped, identity });
   } finally {
     // connectOverCDP's browser process close closes transport only; preserve the broker.

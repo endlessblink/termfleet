@@ -265,3 +265,38 @@ desktop flows, the caller-authority guard remains intact, ignored poisoned asset
 and records are excluded, and a tracked symbolic link is rejected before copying.
 No production routing override or loader hook is introduced. The complete clean
 release recipe remains the next admission gate.
+
+Clean `7938e57aa142` causal proof succeeds (`cc813b5521551866`). Its complete
+private run clears the asset failures but refuses admission at 520/521, with
+one browser test cancelled at its unchanged 45-second deadline and no skipped
+checks (`333a0c54d48f6f5d`). The same test times out alone
+(`9c52356c2d4c5ff1`), rejecting parallel scheduling as a sufficient explanation;
+the proposed scheduling change was discarded. The collector currently aborts
+forbidden requests but delays rejecting the observation until after all six
+views. The selected correction rejects immediately on the first forbidden
+request and closes its owned page, keeping the exact route policy and all
+existing assertions. No release receipt or production success is inferred.
+
+The first-denial regression reproduces further navigation on the old collector
+(`e419a904b5acb365`). Its replacement passes the navigation and cleanup checks,
+but phase diagnosis shows a second, independent test-budget defect: setup took
+16.4 seconds, positive observations another 9.4 seconds, and the first six
+rejection controls each passed in 2.3–2.8 seconds before the shared deadline
+cancelled the seventh (`cbee5424f866d8fa`). Denial-to-page-close took 2–14 ms;
+cross-origin rejection also worked. The test restructuring plan is to reuse
+setup through a fixture helper and give each independent forbidden operation
+its own fixture and unchanged 45-second deadline. Every LF/CRLF control, positive
+six-view observation, broker check, unread-state and zero-write assertion remains
+required; no skipped, retried or relaxed case grants admission.
+
+At the requested dropoff, the split cases exposed a cleanup race: closing the
+collector page removed its route before a sibling keepalive request was handled
+(`f30f10611681ea44`); context interception alone still leaked
+(`2a586d93571c1590`). The WIP now settles the active click before closing, keeps
+an exact-page context handler through cleanup and exposes bound route methods on
+the existing private broker facade. The single-case check passed
+(`62b4212a55b8fd33`), followed by all 26 focused checks with zero failures,
+cancellations or skips in 53.146 seconds (`3779ddad0166bc93`). Every LF/CRLF
+denial retains zero service writes, early refusal and page-closure assertions.
+Independent final review, clean exact-revision canonical admission, activation
+and production read-back remain pending. No new tests were started for dropoff.
