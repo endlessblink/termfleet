@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T12:06:24.265Z",
+  "updatedAt": "2026-11-05T12:26:48.078Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19229,14 +19229,14 @@
       "guard": "Identity-bound durable assignment and owed-report lifecycle with safe disconnect reconciliation and receiver-confirmed checked results",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-05T09:24:18.916Z",
-          "note": "Normal private ingress now passes one independently reviewed frozen trial: actual b14 setup/authenticated owner send, real provider adapter-issued caller, supported CLI and HTTP start/report, actual dee keeper/Tauri, server inventory and passive result observer. Cookie-only start 401, unsupported CLI 3, repeat start retained without replay, early report owed, one checked original synthetic-chat row, repeated same message ID, genuine eight-check admission. Proof /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-cli-http/proof.json SHA81fd7b91dec277e45da7533257ef0d0620a1453ad0c58cb8ae5a66e55158724b; independent source/hash audit clear and all four children exited. No new visual map capture, production activation, dee host admission, vendor or real-use proof; old live keeper capability remains absent."
-        },
-        {
           "kind": "source",
           "at": "2026-11-05T11:31:48.796Z",
           "note": "Independent exact-source startup audit /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/chat-startup-authority-audit-008.json SHA f0745b009320b71e376085443c07bc750161deb1b3af3a5e142831b6cbbaa3ca confirms008 and liveb14 have identical chat-runtime modules, so redundant chat restart was dropped. Approved partial desktop008 is loaded with old keeper and PTY preserved; minimized-window output, checked original-chat delivery and natural pc-helper/Desk outcomes remain unverified. Retained guards untouched; no replay or Desk resume."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-05T12:26:48.078Z",
+          "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
         }
       ],
       "owner": "termfleet",
@@ -19382,6 +19382,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent exact-source startup audit /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/chat-startup-authority-audit-008.json SHA f0745b009320b71e376085443c07bc750161deb1b3af3a5e142831b6cbbaa3ca confirms008 and liveb14 have identical chat-runtime modules, so redundant chat restart was dropped. Approved partial desktop008 is loaded with old keeper and PTY preserved; minimized-window output, checked original-chat delivery and natural pc-helper/Desk outcomes remain unverified. Retained guards untouched; no replay or Desk resume."
+        },
+        {
+          "at": "2026-11-05T12:26:48.078Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
         }
       ]
     }
