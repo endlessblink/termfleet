@@ -223,7 +223,18 @@ if [[ "${1:-}" == --rollback ]]; then
   printf 'TERMFLEET_RELEASE_ROLLED_BACK checkpoint=%s sha256=%s daemon=unchanged services=unchanged\n' "$checkpoint" "$2"
   exit 0
 fi
-[[ $# == 0 ]] || { printf 'Unknown install arguments.\n' >&2; exit 64; }
+promote_built=0
+if [[ "${1:-}" == --promote-built ]]; then
+  [[ $# == 5 && "$2" =~ ^[0-9a-f]{40}$ && "$3" =~ ^[0-9a-f]{64}$ &&
+     "$4" =~ ^[0-9a-f]{64}$ && "$5" =~ ^[0-9a-f]{64}$ ]] || {
+    printf 'Usage: install-release.sh --promote-built <source SHA> <binary SHA256> <frontend SHA256> <resources SHA256>\n' >&2
+    exit 64
+  }
+  promote_built=1
+  selected_source="$2" selected_binary="$3" selected_frontend="$4" selected_resources="$5"
+else
+  [[ $# == 0 ]] || { printf 'Unknown install arguments.\n' >&2; exit 64; }
+fi
 # Require an eligible known-good prior file release before a normal promotion.
 # No current link is a first install; it cannot promise a previous rollback target.
 prior_fingerprint=""
@@ -258,6 +269,27 @@ fi
 resources_sha="$(python3 "$RESOURCE_TOOL" inventory "$APP_ROOT")"
 source_revision="$(git rev-parse --verify HEAD)"
 
+# These selectors preserve already checked bytes; they grant no release authority
+# and do not establish build provenance. Admission remains an independent gate.
+assert_built_inputs() {
+  local current_source current_status current_frontend current_resources
+  current_source="$(git rev-parse --verify HEAD)" || return 1
+  current_status="$(git status --porcelain=v1 --untracked-files=all)" || return 1
+  [[ "$current_source" == "$selected_source" && -z "$current_status" &&
+     "$(readlink -f -- "$APP_ROOT")" == "$APP_ROOT" &&
+     ! -L "$SOURCE_BINARY" && -f "$SOURCE_BINARY" && -x "$SOURCE_BINARY" &&
+     "$(stat -c %u -- "$SOURCE_BINARY")" == "$UID" &&
+     "$(sha256sum -- "$SOURCE_BINARY" | awk '{print $1}')" == "$selected_binary" ]] || {
+    printf 'Previously built source or binary no longer matches the exact selection.\n' >&2; return 1;
+  }
+  current_frontend="$(find "$APP_ROOT/dist" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')" || return 1
+  current_resources="$(python3 "$RESOURCE_TOOL" inventory "$APP_ROOT")" || return 1
+  [[ "$current_frontend" == "$selected_frontend" && "$current_resources" == "$selected_resources" ]] || {
+    printf 'Previously built frontend or resources no longer match the exact selection.\n' >&2; return 1;
+  }
+}
+if (( promote_built == 1 )); then assert_built_inputs; fi
+
 run_background_build() {
   if command -v ionice >/dev/null 2>&1; then
     ionice -c 3 nice -n "${TERMFLEET_BUILD_NICE:-10}" "$@"
@@ -266,14 +298,17 @@ run_background_build() {
   fi
 }
 
-printf 'Building TermFleet frontend...\n'
-run_background_build env VITE_TERMFLEET_RELEASE_ID="${source_revision:0:12}" npm run build
+if (( promote_built == 0 )); then
+  printf 'Building TermFleet frontend...\n'
+  run_background_build env VITE_TERMFLEET_RELEASE_ID="${source_revision:0:12}" npm run build
+fi
 
 # The bundled web assets can receive new hashed filenames on each frontend
 # build. Tell Cargo their completed tree checksum so build.rs always reruns the
 # embed step, even when the previous asset list has been replaced.
 frontend_sha="$(find "$APP_ROOT/dist" -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}')"
 
+if (( promote_built == 0 )); then
 printf 'Building safe TermFleet desktop release...\n'
 # The installed desktop entry runs the immutable binary directly. Building an AppImage
 # here adds an unrelated linuxdeploy failure surface without producing an install input.
@@ -283,6 +318,7 @@ run_background_build env \
   CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}" \
   cargo build --manifest-path "$APP_ROOT/src-tauri/Cargo.toml" \
     --bin terminal-workspace --features tauri/custom-protocol --release
+fi
 
 [[ -x "$SOURCE_BINARY" ]] || {
   printf 'Release build did not produce %s\n' "$SOURCE_BINARY" >&2
@@ -290,6 +326,7 @@ run_background_build env \
 }
 
 binary_sha="$(sha256sum "$SOURCE_BINARY" | awk '{print $1}')"
+if (( promote_built == 1 )); then assert_built_inputs; fi
 git_revision="$(git rev-parse --verify HEAD)"
 release_id="${git_revision:0:12}-${binary_sha:0:12}"
 release_id="${release_id}-${frontend_sha:0:12}"
@@ -356,6 +393,20 @@ grep -qx "TERMFLEET_BINARY_SHA256=$binary_sha" "$release_dir/manifest.env" || {
   printf 'Release manifest checksum mismatch: %s\n' "$release_dir" >&2
   exit 1
 }
+if (( promote_built == 1 )); then
+  assert_selected_release() {
+  [[ ! -L "$release_dir/termfleet" && -f "$release_dir/termfleet" &&
+     ! -L "$release_dir/manifest.env" && -f "$release_dir/manifest.env" &&
+     "$(resources_fingerprint "$release_dir")" == "$selected_resources" ]] &&
+  [[ "$(sha256sum "$release_dir/termfleet" | awk '{print $1}')" == "$selected_binary" ]] &&
+    grep -qx "TERMFLEET_GIT_REVISION=$selected_source" "$release_dir/manifest.env" &&
+    grep -qx "TERMFLEET_FRONTEND_SHA256=$selected_frontend" "$release_dir/manifest.env" &&
+    grep -qx "TERMFLEET_RESOURCES_SHA256=$selected_resources" "$release_dir/manifest.env" || {
+      printf 'Staged release no longer matches the exact selection.\n' >&2; exit 1;
+    }
+  }
+  assert_selected_release
+fi
 [[ "$(resources_fingerprint "$release_dir")" == "$resources_sha" ]] || {
   printf 'Existing immutable resource checksum mismatch.\n' >&2; exit 1;
 }
@@ -391,6 +442,7 @@ if [[ -L "$INSTALL_ROOT/current" ]]; then
   sha256sum <"$previous_release/manifest.env" | awk '{print $1}' >"$checkpoint/previous-manifest.sha256"
   resources_fingerprint "$previous_release" 1 >"$checkpoint/previous-resources.sha256"
 fi
+if (( promote_built == 1 )); then assert_built_inputs; fi
 transaction_active=1
 
 if [[ -L "$INSTALL_ROOT/current" ]]; then
@@ -399,6 +451,12 @@ if [[ -L "$INSTALL_ROOT/current" ]]; then
   mv -Tf -- "$INSTALL_ROOT/.previous-$release_id-$$" "$INSTALL_ROOT/previous"
 fi
 ln -s "releases/$release_id" "$INSTALL_ROOT/.current-$release_id-$$"
+if (( promote_built == 1 )); then
+  # Recheck at the pointer boundary, after checkpoint/previous-link writes.
+  # This detects cooperative drift; it is not immunity from arbitrary writers.
+  assert_built_inputs
+  assert_selected_release
+fi
 mv -Tf -- "$INSTALL_ROOT/.current-$release_id-$$" "$INSTALL_ROOT/current"
 
 ln -s "$INSTALL_ROOT/current/termfleet" "$BIN_DIR/.termfleet-$release_id-$$"

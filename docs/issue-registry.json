@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T08:03:23.594Z",
+  "updatedAt": "2026-11-05T08:27:51.948Z",
   "issues": [
     {
       "id": "TF-001",
@@ -1434,11 +1434,6 @@
           "note": "2026-09-06 read-only visual child captured dock window 0x03600003 PID 788850: map, sidebar and terminal buffers render. Screenshot /tmp/termfleet-dock-visual-20260906.png SHA256 661440fa8062673e1807b1c07897a0e7bcf3563682f6530aed8126f9ee2e251c. Static capture does not prove input responsiveness; UI separately shows sync attention and 6 reconnected / 1 exited."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-10-29T13:55:04.700Z",
-          "note": "R20561 canonical rebuild from frozen7f48dfc,539sourcefiles digest51a3d9 unchanged.27 installer/provenance tests PASS. Staged immutable candidate0f3b9ceda662 frontend72a3a30757a1 resources27230c3d5fe3 passes installed verifier. Actual private Xvfb window1987174 loaded exact candidateSHA and renders empty-profile shell; independent screenshot review clear, /tmp/tfr20561-private/result.json. This is not owner-window acceptance; live file promotion separately underway preserving existing processes."
-        },
-        {
           "kind": "source",
           "at": "2026-10-29T14:04:06.589Z",
           "note": "Doctor age comparator confirmed without changes. Native/frontend/resource content mismatch corrected by canonical installation from frozen7f48dfc, host doctor0failures2expectedwarnings. Separate R19521 tracing probe: existing termfleet-say refused No verified conversation identity; nothing saved. No environment identity injected, other pane used or bridge success claimed. Real owner-window adoption and automatic bridge-visible deployment trace remain open."
@@ -1447,6 +1442,11 @@
           "kind": "installed-release",
           "at": "2026-10-29T14:53:25.097Z",
           "note": "Fresh resume canonical installed verifier PASS /tmp/termfleet-release-resume-installed.log and27/27 installer checks /tmp/termfleet-release-resume-tests.log; host doctor0failures2warnings /tmp/termfleet-release-resume-doctor.log. Exact installed native0f3b9ced and unchanged real desktop1506185/aa4517a, keeper2068834/b9e857c read back /tmp/termfleet-release-resume-processes.json. Existing actual installed private loaded render remains /tmp/tfr20561-installed/result.json. Build freeze ended explicitly and0ff received coordination. Real-window adoption needs owner close/reopen dock; no rebuild justified for separate JS-only classifier source. R19521 automatic bridge ingestion of outside installer receipt remains unimplemented, not satisfied by manual tracker note or denied progress publication."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-05T08:27:51.948Z",
+          "note": "Exact-byte promotion candidate: explicit --promote-built retains clean full source/binary/frontend/resource selectors, default frontend-before-Cargo embedding, prior-release eligibility, immutable resources and rollback. Actual isolated installer RED unsupported mode then34/34 installed-release tests and25/25 pressure tests pass; source/staged mutation and pointer-boundary refusal covered. Independent review clear. One separate build-pressure static assertion fails identically on original HEAD and remains untouched. No new native build, admission or live installation yet. Logs /tmp/tf-promote-built-red.log and /tmp/tf-promote-built-full-green.log."
         }
       ],
       "owner": "termfleet",
@@ -1791,6 +1791,12 @@
           "type": "evidence",
           "kind": "review",
           "note": "Independent review corrected two overclaims/bounds before save: scope is explicitly release-content-consistency with targetApplication:unverified (the fixture proves an absent launcher cannot be misrepresented as verified), and resource directory scanning now streams opendir instead of materializing an unbounded listing. Final10/10 receipt/auth tests pass; independent re-review reports no remaining blocker. This is release content observation only, not full installer-target application, command attribution or activation proof."
+        },
+        {
+          "at": "2026-11-05T08:27:51.948Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact-byte promotion candidate: explicit --promote-built retains clean full source/binary/frontend/resource selectors, default frontend-before-Cargo embedding, prior-release eligibility, immutable resources and rollback. Actual isolated installer RED unsupported mode then34/34 installed-release tests and25/25 pressure tests pass; source/staged mutation and pointer-boundary refusal covered. Independent review clear. One separate build-pressure static assertion fails identically on original HEAD and remains untouched. No new native build, admission or live installation yet. Logs /tmp/tf-promote-built-red.log and /tmp/tf-promote-built-full-green.log."
         }
       ]
     },
@@ -19072,14 +19078,14 @@
       "guard": "One guarded project completion boundary with task policy and candidate bound verifier evidence; separate owner acceptance when required",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-04T22:36:51.121Z",
-          "note": "Private fixed plan-policy suite passes 32 cases across seven supported families in /tmp/tf-plan-positive-final-green.log; native generated projection passes five cases. Positive checks use candidate-bound host evidence and reject arbitrary narrative or parent-task acceptance. Canonical release admission, actual installed write boundary and natural-use proof remain unverified; no task completion or owner acceptance claimed."
-        },
-        {
           "kind": "source",
           "at": "2026-11-04T22:37:36.601Z",
           "note": "Current store/CLI scope invalidation, opaque one-use candidate-bound completion admission and native generated plan projection are implemented and independently reviewed. Only registered fixed policies can execute host checks; unknown families, parent acceptance, legacy review gaps and the existing canonical-store migration refusal stay visible. No local checkbox or serialized receipt authorizes Done. Next: exact clean-commit admission and installed/real-use proof, with keeper replacement separately unauthorized."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-05T08:21:08.235Z",
+          "note": "Disposable migration and 13 guarded CLI operations passed, then supported live migrate/check passed at 2026-11-05T08:19:44Z with fresh backup and sole project-plan writer. Preserved116 raw rows/77IDs/16historical claims/78carried records and prior request-ledger prefix/identities; generation1 exported1, zero currentDone. Proof /tmp/tf-plan-live-migration-PvLkuR/verified.json. Installed plan view and full acceptance remain unverified; issue remains open."
         }
       ],
       "owner": "termfleet",
@@ -19148,6 +19154,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Current store/CLI scope invalidation, opaque one-use candidate-bound completion admission and native generated plan projection are implemented and independently reviewed. Only registered fixed policies can execute host checks; unknown families, parent acceptance, legacy review gaps and the existing canonical-store migration refusal stay visible. No local checkbox or serialized receipt authorizes Done. Next: exact clean-commit admission and installed/real-use proof, with keeper replacement separately unauthorized."
+        },
+        {
+          "at": "2026-11-05T08:21:08.235Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Disposable migration and 13 guarded CLI operations passed, then supported live migrate/check passed at 2026-11-05T08:19:44Z with fresh backup and sole project-plan writer. Preserved116 raw rows/77IDs/16historical claims/78carried records and prior request-ledger prefix/identities; generation1 exported1, zero currentDone. Proof /tmp/tf-plan-live-migration-PvLkuR/verified.json. Installed plan view and full acceptance remain unverified; issue remains open."
         }
       ]
     },

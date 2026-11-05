@@ -21,6 +21,194 @@ RESOURCE_TOOL = ROOT / "scripts" / "release-resources.py"
 
 
 class InstalledReleaseTests(unittest.TestCase):
+    def make_built_installer(self, root: pathlib.Path):
+        app = root / "source"
+        scripts = app / "scripts"
+        scripts.mkdir(parents=True)
+        for name in (
+            "install-release.sh", "verify-installed-release.sh", "release-resources.py",
+            "termfleet-desktop-launcher.sh", "filter-termfleet-restore.py",
+            "termfleet-pressure-watchdog.sh", "termfleet-capture-desktop-incident.sh",
+            "monitor-cockpit-pane-screens.mjs", "monitor-cockpit-pane-health.mjs",
+            "termfleet-load-shed.sh", "termfleet-incident-log.sh",
+        ):
+            shutil.copy2(ROOT / "scripts" / name, scripts / name)
+        (app / "dist").mkdir()
+        (app / "dist" / "index.html").write_text("<html>exact checked frontend</html>")
+        binary = app / "src-tauri" / "target" / "release" / "terminal-workspace"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"checked desktop fixture, never executed")
+        binary.chmod(0o755)
+        (app / "src-tauri" / "tauri.conf.json").write_text(
+            '{"bundle":{"resources":{"../public/brand/termfleet-vessel-master.svg":"brand/icon.svg"}}}'
+        )
+        brand = app / "public" / "brand"
+        brand.mkdir(parents=True)
+        (brand / "termfleet-vessel-master.svg").write_text("<svg/>")
+        (app / "systemd").mkdir()
+        (app / "systemd" / "termfleet-pane-screen-monitor.service").write_text("[Unit]\n")
+        (app / ".gitignore").write_text("dist/\nsrc-tauri/target/\n")
+        (app / "source-marker").write_text("original tracked source")
+        for args in (("init", "-q"), ("add", "."),
+                     ("-c", "user.name=Fixture", "-c", "user.email=fixture@invalid", "commit", "-qm", "fixture")):
+            subprocess.run(["/usr/bin/git", "-C", str(app), *args], check=True, capture_output=True)
+        revision = subprocess.check_output(["/usr/bin/git", "-C", str(app), "rev-parse", "HEAD"], text=True).strip()
+        resources = subprocess.check_output(["python3", str(RESOURCE_TOOL), "inventory", str(app)], text=True).strip()
+        selected = [revision, hashlib.sha256(binary.read_bytes()).hexdigest(), self.frontend_tree_sha(app / "dist"), resources]
+        fake_bin = root / "tools"
+        fake_bin.mkdir()
+        for name in ("npm", "cargo"):
+            tool = fake_bin / name
+            tool.write_text(f'#!/bin/sh\nprintf "{name} must not run\\n" >&2\nexit 88\n')
+            tool.chmod(0o755)
+        # Cache-refresh tools remain inside this disposable fixture; no real session bus exists.
+        for name in ("update-desktop-database", "kbuildsycoca6", "kbuildsycoca5", "qdbus6", "systemctl"):
+            tool = fake_bin / name
+            tool.write_text("#!/bin/sh\nexit 0\n")
+            tool.chmod(0o755)
+        runtime = root / "runtime"
+        runtime.mkdir()
+        env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}",
+               "TERMFLEET_INSTALL_ROOT": str(root / "installed"), "TERMFLEET_BIN_DIR": str(root / "bin"),
+               "TERMFLEET_LOAD_SHED_PATH": str(root / "bin" / "termfleet-load-shed"),
+               "TERMFLEET_APPLICATIONS_DIR": str(root / "applications"), "TERMFLEET_ICON_DIR": str(root / "icons"),
+               "TERMFLEET_PLASMA_ICON_DIR": str(root / "plasma-icons"), "XDG_CONFIG_HOME": str(root / "config"),
+               "XDG_RUNTIME_DIR": str(runtime), "TERMFLEET_BUILD_LOCK_FILE": str(root / "build.lock")}
+        return app, binary, selected, env
+
+    def run_built_installer(self, app, selected, env):
+        return subprocess.run(["bash", str(app / "scripts" / "install-release.sh"), "--promote-built", *selected],
+                              env=env, capture_output=True, text=True, check=False, timeout=30)
+
+    def test_promote_built_installs_exact_selected_bytes_without_building(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            app, binary, selected, env = self.make_built_installer(root)
+            result = self.run_built_installer(app, selected, env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            current = root / "installed" / "current"
+            self.assertEqual((current / "termfleet").read_bytes(), binary.read_bytes())
+            manifest = (current / "manifest.env").read_text()
+            for key, value in zip(("GIT_REVISION", "BINARY_SHA256", "FRONTEND_SHA256", "RESOURCES_SHA256"), selected):
+                self.assertIn(f"TERMFLEET_{key}={value}\n", manifest)
+            self.assertNotIn("must not run", result.stderr)
+
+    def test_promote_built_refuses_stale_or_changed_inputs_without_changing_prior_release(self):
+        for change in ("source", "binary", "frontend", "resources", "dirty", "untracked", "symlink"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                app, binary, selected, env = self.make_built_installer(root)
+                first = self.run_built_installer(app, selected, env)
+                self.assertEqual(first.returncode, 0, first.stderr)
+                prior = (root / "installed" / "current").readlink()
+                prior_bytes = (root / "installed" / "current" / "termfleet").read_bytes()
+                if change in ("source", "binary", "frontend", "resources"):
+                    selected[("source", "binary", "frontend", "resources").index(change)] = "f" * (40 if change == "source" else 64)
+                elif change == "dirty":
+                    (app / "source-marker").write_text("changed tracked source")
+                elif change == "untracked":
+                    (app / "unexpected-source").write_text("not admitted")
+                else:
+                    replacement = root / "replacement"
+                    replacement.write_bytes(binary.read_bytes())
+                    replacement.chmod(0o755)
+                    binary.unlink()
+                    binary.symlink_to(replacement)
+                result = self.run_built_installer(app, selected, env)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertEqual((root / "installed" / "current").readlink(), prior)
+                self.assertEqual((root / "installed" / "current" / "termfleet").read_bytes(), prior_bytes)
+
+    def test_promote_built_refuses_frontend_changed_beside_old_checked_binary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            app, _, selected, env = self.make_built_installer(root)
+            (app / "dist" / "index.html").write_text("new frontend, old binary")
+            result = self.run_built_installer(app, selected, env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "installed" / "current").exists())
+
+    def test_promote_built_requires_strict_complete_selectors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            app, _, selected, env = self.make_built_installer(root)
+            for args in ([], selected[:-1], selected + ["extra"], [selected[0][:12], *selected[1:]],
+                         [selected[0], "invalid", *selected[2:]], [selected[0].upper(), *selected[1:]]):
+                with self.subTest(args=args):
+                    result = self.run_built_installer(app, args, env)
+                    self.assertEqual(result.returncode, 64, result.stderr)
+                    self.assertFalse((root / "installed" / "current").exists())
+
+    def test_promote_built_refuses_a_different_clean_source_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            app, _, selected, env = self.make_built_installer(root)
+            (app / "source-marker").write_text("different committed source")
+            subprocess.run(["/usr/bin/git", "-C", str(app), "add", "source-marker"], check=True)
+            subprocess.run(["/usr/bin/git", "-C", str(app), "-c", "user.name=Fixture", "-c",
+                            "user.email=fixture@invalid", "commit", "-qm", "changed"], check=True)
+            self.assertEqual(subprocess.check_output(["/usr/bin/git", "-C", str(app), "status", "--porcelain"], text=True), "")
+            result = self.run_built_installer(app, selected, env)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "installed" / "current").exists())
+
+    def test_promote_built_rechecks_source_and_staged_bytes_before_pointer_swap(self):
+        for change in ("source", "staged", "pointer-source", "pointer-staged"):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                app, _, selected, env = self.make_built_installer(root)
+                first = self.run_built_installer(app, selected, env)
+                self.assertEqual(first.returncode, 0, first.stderr)
+                old = (root / "installed" / "current").readlink()
+                # Different ignored binary selects a fresh immutable release.
+                binary = app / "src-tauri" / "target" / "release" / "terminal-workspace"
+                binary.write_bytes(b"second checked desktop")
+                selected[1] = hashlib.sha256(binary.read_bytes()).hexdigest()
+                pointer = change.startswith("pointer-")
+                hook = root / "tools" / ("ln" if pointer else "install")
+                hook.write_text(
+                    '#!/bin/sh\n' + ('/usr/bin/ln' if pointer else '/usr/bin/install') + ' "$@" || exit $?\n'
+                    'for dest do :; done\ncase "$dest" in ' + ('*/.current-*)\n' if pointer else '*/.staging-*/termfleet)\n')
+                    + ('printf changed > "$TF_FIXTURE_MARKER"\n' if change.endswith("source") else
+                       ('printf tampered > "$TF_FIXTURE_STAGED"\n' if pointer else 'printf tampered > "$dest"\n'))
+                    + ';; esac\n'
+                )
+                hook.chmod(0o755)
+                release_id = "-".join(value[:12] for value in selected)
+                result = self.run_built_installer(app, selected, {**env, "TF_FIXTURE_MARKER": str(app / "source-marker"),
+                    "TF_FIXTURE_STAGED": str(root / "installed" / "releases" / release_id / "termfleet")})
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertEqual((root / "installed" / "current").readlink(), old)
+                self.assertEqual((root / "installed" / "current" / "termfleet").read_bytes(), b"checked desktop fixture, never executed")
+
+    def test_default_installer_builds_frontend_before_passing_completed_hash_to_cargo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            app, _, selected, env = self.make_built_installer(root)
+            frontend = app / "dist" / "index.html"
+            previous = frontend.read_text()
+            frontend.write_text("fresh frontend")
+            completed_sha = self.frontend_tree_sha(app / "dist")
+            frontend.write_text(previous)
+            npm = root / "tools" / "npm"
+            npm.write_text('#!/bin/sh\nprintf "fresh frontend" > dist/index.html\nprintf "frontend\\n" >> "$TF_FIXTURE_ORDER"\n')
+            cargo = root / "tools" / "cargo"
+            cargo.write_text(
+                '#!/bin/sh\n'
+                '[ "$TERMFLEET_FRONTEND_SHA256" = "$TF_FIXTURE_FRONTEND" ] || exit 81\n'
+                '[ "$VITE_TERMFLEET_RELEASE_ID" = "$TF_FIXTURE_REVISION" ] || exit 82\n'
+                'printf "cargo\\n" >> "$TF_FIXTURE_ORDER"\n'
+                'printf "newly compiled fixture" > src-tauri/target/release/terminal-workspace\n'
+            )
+            cargo.chmod(0o755)
+            result = subprocess.run(["bash", str(app / "scripts" / "install-release.sh")],
+                                    env={**env, "TF_FIXTURE_ORDER": str(root / "order"), "TF_FIXTURE_FRONTEND": completed_sha,
+                                         "TF_FIXTURE_REVISION": selected[0][:12]}, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual((root / "order").read_text(), "frontend\ncargo\n")
+            self.assertEqual((root / "installed" / "current" / "termfleet").read_bytes(), b"newly compiled fixture")
+            self.assertIn(f"TERMFLEET_FRONTEND_SHA256={completed_sha}\n", (root / "installed" / "current" / "manifest.env").read_text())
+
     def test_installer_forces_the_asset_embed_to_follow_the_completed_frontend(self):
         installer = INSTALLER.read_text()
         build_script = (ROOT / "src-tauri" / "build.rs").read_text()
