@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openStore } from '../termcontrol/bridge/task-store.mjs';
-import { importTasksMd, setTaskStatus, addTask, editTask, appendTaskNote, initializePlanAuthority, authorityInitialized, planMeta, planDigest, recordPlanProjection } from '../termcontrol/bridge/task-door.mjs';
+import { importTasksMd, setTaskStatus, addTask, editTask, appendTaskNote, initializePlanAuthority, authorityInitialized, planMeta, planDigest, recordPlanProjection, registerPlanPolicy, completePlanTask } from '../termcontrol/bridge/task-door.mjs';
 import { repairPlanExports, checkPlanExports } from '../termcontrol/bridge/plan-projections.mjs';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const detailedFile = process.env.PLAN_DOOR_FILE || path.join(repo, 'openspec/changes/rebuild-termcontrol-message-core/tasks.md');
@@ -23,7 +23,7 @@ try {
     if (key === 'force') flags.set(key, true);
     else { const value = args[++i]; if (value === undefined || value.startsWith('--')) throw Error(`Missing --${key} value`); flags.set(key, value); }
   }
-  if (!['import', 'migrate', 'status', 'add', 'edit', 'note', 'render', 'repair', 'check'].includes(command)) throw Error('Use: import | migrate | status | add | edit | note | render | repair | check');
+  if (!['import', 'migrate', 'status', 'add', 'edit', 'note', 'policy', 'complete', 'render', 'repair', 'check'].includes(command)) throw Error('Use: import | migrate | status | add | edit | note | policy | complete | render | repair | check');
   const carriedBytes = fs.readFileSync(carriedFile, 'utf8'), carried = JSON.parse(carriedBytes);
   if (!Array.isArray(carried)) throw Error('Canonical carried source must be an array');
   const carriedSha256 = planDigest(carriedBytes), files = { detailedFile, masterFile, carriedSha256 };
@@ -55,6 +55,8 @@ try {
     else if (command === 'add') console.log(addTask(db, { section: flags.get('section'), prefix: flags.get('prefix'), text: positional.join(' ') }, options));
     else if (command === 'edit') editTask(db, positional[0], positional.slice(1).join(' '), options);
     else if (command === 'note') appendTaskNote(db, positional[0], positional.slice(1).join(' '), options);
+    else if (command === 'policy') { if(positional.length!==2)throw Error('Use policy <id> <registered-recipe>'); registerPlanPolicy(db,positional[0],positional[1],options); }
+    else if (command === 'complete') { if(positional.length!==1)throw Error('Use complete <id>'); completePlanTask(db,positional[0],options); }
     repairPlanExports(db, files); console.log(`${command} saved`);
   }
 } catch (error) { console.error(error.message || error); process.exitCode = 1; }

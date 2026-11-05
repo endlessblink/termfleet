@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {issueBotCaller} from '../../scripts/lib/bot-caller.mjs';
+
+test('private actual HTTP dispatch route enforces attribution and schema without terminal effects',{timeout:15000},async t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-report-http-')),config=path.join(root,'config'),socket=path.join(root,'daemon.sock');fs.mkdirSync(config);
+ const requests=[],daemon=net.createServer(connection=>{let raw='';connection.on('data',bytes=>raw+=bytes);connection.on('end',()=>{const request=JSON.parse(raw);requests.push(request);connection.end(JSON.stringify({type:request.type,sessions:[],reachable:true}));});});
+ await new Promise(resolve=>daemon.listen(socket,resolve));
+ const probe=net.createServer();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const port=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+ const child=spawn(process.execPath,['termcontrol/bridge/server.mjs'],{cwd:new URL('../..',import.meta.url),stdio:['ignore','pipe','pipe'],env:{...process.env,TC_CONFIG_DIR:config,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_BOT_CHECK_HOME:root,TC_CODEX_HOME:root,TERMFLEET_DAEMON_SOCKET:socket,XDG_DATA_HOME:path.join(root,'data'),XDG_RUNTIME_DIR:path.join(root,'runtime'),XDG_CACHE_HOME:path.join(root,'cache'),TC_PAUSE_AUTOMATIC_ACTIONS:'1',TC_NO_AGENT_HEALTH:'1',TC_NO_CANARY:'1',TC_NO_TERMINAL_HEALTH:'1',TC_NO_WATCHDOG:'1',TC_NO_AUTO_CLEANUP:'1',TC_NO_AUTO_SLEEP:'1',TC_NO_DOCK_ICON:'1',TC_NO_WAITING_NOTIFY:'1'}});
+ let output='';child.stdout.on('data',bytes=>output+=bytes);child.stderr.on('data',bytes=>output+=bytes);
+ t.after(async()=>{if(child.exitCode===null){const done=once(child,'exit');child.kill('SIGTERM');await done;}await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});});
+ const origin=`http://127.0.0.1:${port}`;let ready=false;
+ for(let n=0;n<160;n++){try{ready=(await fetch(origin+'/login')).ok;}catch{}if(ready)break;if(child.exitCode!==null)break;await new Promise(resolve=>setTimeout(resolve,25));}assert.ok(ready,output);
+ const post=(body,token)=>fetch(origin+'/api/bot/assignment/dispatch',{method:'POST',headers:{'content-type':'application/json',...(token?{'x-termfleet-bot-caller':token}:{})},body:JSON.stringify(body)});
+ assert.equal((await post({})).status,401);
+ assert.equal((await fetch(origin+'/api/bot/assignment/report',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({assignmentId:'unattributed'})})).status,401);
+ const receipt=issueBotCaller({id:'123456abcdef',name:'Private route fixture',provider:'codex',botFolder:path.join(config,'bots','123456abcdef')});t.after(()=>receipt.revoke());
+ const schema=await post({checkpoint:{source:'client-forged'}},receipt.token);assert.equal(schema.status,409);assert.equal((await schema.json()).code,'dispatch_invalid');
+ const body={assignmentId:'11111111-1111-4111-8111-111111111111',paneId:'absent-private-worker',deliveryId:'D-123456ab',requestIds:['R-1'],text:'Exact isolated request.'};
+ const refused=await post(body,receipt.token),result=await refused.json();assert.equal(refused.status,409);assert.equal(result.ok,false);assert.equal(result.received,false);assert.equal(result.notSent,true);
+ const retry=await post(body,receipt.token);assert.equal(retry.status,409);
+ assert.equal(requests.some(request=>['writeSession','createSession','closeSession'].includes(request.type)),false);
+ assert.equal(fs.existsSync(path.join(config,'bots','123456abcdef','bot.json')),false,'refused ingress creates no assignment');
+});

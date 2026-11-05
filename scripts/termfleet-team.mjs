@@ -14,13 +14,17 @@
 //                                            --req R-12,R-13 names Noam's items (TF-102): his exact words for
 //                                            them, plus his open and approved words on the same topic, go
 //                                            with it (required inside a bot; --no-req "<why>" for a plain
-//                                            question). It fails (exit 3) unless the agent really received it.
+//                                            question). Host submission is unverified; receipt and a checked
+//                                            result remain owed. Unsupported work is refused without a grant.
 //   termfleet-team send <who> --observe <text>  coordination only: mentioning request IDs does not
 //                                            assign them or enroll/follow a helper; still sends input
 //                                            and requires the usual delivery receipt
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
+//   termfleet-team start --provider codex --project-id ID [--json]
+//                                            original-owner launch: host frames the current request;
+//                                            reserved card is not task receipt; never retry automatically
 //   termfleet-team start --provider P --task T [--cwd D] [--title X]
 //                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
@@ -30,7 +34,7 @@
 //                          --message T [--for <who>]   a scheduled message (default: you)
 //   termfleet-team routine list [--for <who>] | routine remove <id>
 //   termfleet-team watch add|remove|list <folder>   (inside a bot) new code there wakes it
-//   termfleet-team follow <who> [--why T]  (inside a bot) wake me once when that agent finishes its turn
+//   termfleet-team follow <who> [--why T]  (inside a bot) save completion observation; wake and answer remain unconfirmed
 //   termfleet-team unfollow <who> | --all  (inside a bot) stop being woken by that agent (or by every one I follow)
 //   termfleet-team close <who>             close a terminal YOU started (a bot's helper, or your own child
 //                                          terminal), once it is done; refused while it works, waits
@@ -38,6 +42,8 @@
 //   termfleet-team close self              close YOUR OWN terminal once your work is done, checked and
 //                                          saved; it closes right after this reply is saved
 //   termfleet-team review-assignment <claim-id>  current bot turn acknowledges an existing task; no new grant
+//   termfleet-team report <assignmentId> [--json]  request the supported fixed host check and
+//                                            original-chat readback; unsupported results remain owed
 //   termfleet-team identity --json         read your current caller identity without inspecting environment values
 //
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
@@ -46,6 +52,7 @@ import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
+import { newAgentTask } from './lib/new-agent-task.mjs';
 import { readFileSync, realpathSync, writeSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +74,7 @@ import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../ter
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
 import { paneSidecarPath } from './lib/agent-status-paths.mjs';
+import { agentInputRequest } from '../termcontrol/bridge/agent-input.mjs';
 
 /** Inside a bot (TF-096 part 6): its chat shows what it handed over and to whom. */
 function botFolder(env = process.env, callerOptions = {}) {
@@ -165,12 +173,26 @@ import { adapterFor } from '../termcontrol/bridge/feed.mjs';
 import { mkdirSync } from 'node:fs';
 import { botTerminalLimit, liveBotTerminals, startFolderProblem } from './lib/spawn-guards.mjs';
 
+// A transport reply is not an acknowledgement that the daemon admitted input.
+async function writeAgentInput(pane, data) {
+  const result = await requestDaemon(agentInputRequest(pane, data), defaultDaemonSocket());
+  if (result?.ok !== true || result?.error || result?.value?.ok !== true || result?.value?.error) {
+    throw Error(`${result?.error || result?.value?.error || 'Agent input acknowledgement is unavailable'}. Do not resend automatically.`);
+  }
+  return result;
+}
+
 /** How the receipt checks see the fleet (real daemon and records; tests pass their own). */
-export const receiptDeps = () => ({
+export const receiptDeps = (expected = null) => ({
   panes: fleetPanes,
   screen: (id) => screenOf(id, 40),
   transcript: (p) => { try { return adapterFor(p)?.transcriptPath(p) || null; } catch { return null; } },
-  write: (id, data) => requestDaemon({ type: 'writeSession', id, data }, defaultDaemonSocket()),
+  write: async (id, data) => {
+    const matches=(await fleetPanes()).filter(p=>p.id===id);
+    if(matches.length!==1)throw Error('Exact agent connection is unavailable; receipt input was not sent.');
+    const pane=expected ? await refreshSendTarget(expected,async()=>matches) : matches[0];
+    return writeAgentInput(pane,data);
+  },
 });
 
 /** Noam's items in the sender's own conversation that nobody has taken yet (TF-102). */
@@ -304,6 +326,19 @@ async function target(query, selfId) {
   return { pane: found.pane, panes };
 }
 
+/** A saved pane is an address, not permission to type into its next process. */
+export async function refreshSendTarget(expected, look = fleetPanes) {
+  const matches = (await look()).filter(pane => pane.id === expected.id);
+  const pane = matches.length === 1 ? matches[0] : null;
+  if (!pane || pane.provider !== expected.provider || pane.sessionId !== expected.sessionId
+    || pane.runtimeRunId !== expected.runtimeRunId || Boolean(pane.sleeping) !== Boolean(expected.sleeping)
+    || ['closed', 'unknown'].includes(stateOf(pane))
+    || (expected.providerPresence?.pid && (pane.providerPresence?.pid !== expected.providerPresence.pid
+      || pane.providerPresence?.startTime !== expected.providerPresence.startTime)))
+    throw Error('NOT sent: the original agent connection is unavailable or changed. No automatic restart or resend was attempted.');
+  return pane;
+}
+
 /** Read-only attribution, never a new execution or approval grant. */
 export async function readCallerIdentity(caller, { readState } = {}) {
   if (caller.kind !== 'bot') return { kind: 'terminal', paneId: caller.paneId || null };
@@ -334,6 +369,13 @@ async function main(argv) {
   }
   const selfId = typeof flags.from === 'string' ? flags.from : caller.paneId || null;
   const json = flags.json === true;
+
+  if (command === 'report') {
+    if(caller.kind!=='bot'||positional.length!==1||Object.keys(flags).some(key=>key!=='json'))fail('Use report with one original assignment from the current bot turn; no result or proof may be supplied.',3);
+    const {reportOwnerAssignment}=await import('./lib/owner-report-client.mjs');
+    const receipt=await reportOwnerAssignment(positional[0]);
+    out(JSON.stringify(receipt));if(!receipt.ok)process.exit(3);return;
+  }
 
   if (command === 'review-assignment') {
     if(caller.kind!=='bot' || positional.length!==1 || Object.keys(flags).some(key=>key!=='json'))fail('Use review-assignment with one original task claim from the current bot turn.',3);
@@ -412,7 +454,8 @@ async function main(argv) {
       const sender = process.env.TERMFLEET_BOT_NAME ? { id: `bot:${process.env.TERMFLEET_BOT_ID || ''}`, bot: process.env.TERMFLEET_BOT_NAME } : (selfId ? { id: selfId } : null);
       return out(framedMessage(text, sender, { ownerWords, requirements, delivery }));
     }
-    const { pane, panes } = await target(who, selfId);
+    const { pane: originalPane, panes } = await target(who, selfId);
+    let pane = originalPane;
     // A plain shell terminal has no agent to receive and queue a message; typing text into it
     // as commands is a safety bug. Refuse the send entirely.
     if (pane.provider === 'shell') fail(`Cannot send to ${pane.profile?.name || pane.project || pane.id} (${pane.id}): it is a plain shell with no agent. Text typed into it would run as commands. Hand it over first, or start an agent in it.`);
@@ -430,28 +473,43 @@ async function main(argv) {
       const scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery, checkout: pane.cwd, pane });
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not sent: ${error.message}`, 3); }
+    const ownerCaller=resolveBotCaller();
+    if(flags.observe && ownerCaller?.workflowScope?.kind==='owner-request-v1')fail('Owner-request workflows cannot send through observation mode. Nothing was sent.',3);
+    if(ownerCaller?.workflowScope?.kind==='owner-request-v1') {
+      // This branch precedes Escape, prompt handling, local writes and follow enrollment.
+      if(flags.interrupt===true || pictures.length)fail('This owner dispatch does not support interruption or pictures. Nothing was sent.',3);
+      const {dispatchOwnerReport}=await import('./lib/owner-report-client.mjs');
+      const result=await dispatchOwnerReport({assignmentId:ownerCaller.workflowScope.claimId,paneId:pane.id,
+        deliveryId:delivery,requestIds:reqs.ids,text,...(ownerWords?{ownerWordsId:ownerWords.id}:{})});
+      if(!result.ok)fail(`${result.message}${result.notSent===true?'':' Do not resend automatically.'}`,3);
+      return out(json?JSON.stringify({...result,id:pane.id,delivery,items:reqs.ids}):result.message);
+    }
     // A bot runs outside the terminals; its messages say which bot sent them.
     const bot = caller.kind === 'bot' ? { id: `bot:${caller.botId}`, bot: caller.name } : null;
     const from = bot || panes.find((p) => p.id === selfId) || (selfId ? { id: selfId } : null);
-    if (flags.interrupt === true) {
+    pane = await refreshSendTarget(originalPane);
+    if (flags.interrupt === true && !pane.sleeping) {
       // Esc stops the running turn in Claude, Codex and OpenCode; the message then
       // starts a fresh one instead of waiting in the queue (Grok Bot's "interrupt").
-      await requestDaemon({ type: 'writeSession', id: pane.id, data: '\u001b' }, defaultDaemonSocket());
+      await writeAgentInput(pane,'\u001b');
       await new Promise((r) => setTimeout(r, 600));
     }
     // A startup question on screen (Claude's folder trust, Codex's hook review) is answered or
     // reported first: typed text and Enter went into it and chose "No, exit" (2026-10-23).
-    if (['claude', 'codex'].includes(pane.provider)) {
+    if (['claude', 'codex'].includes(pane.provider) && !pane.sleeping) {
       const startup = trustDecision(await screenOf(pane.id, 40), { cwd: pane.cwd || null });
       if (startup?.error) fail(`NOT sent to ${pane.profile?.name || pane.project} (${pane.id}). ${startup.error}`, 3);
       if (startup?.press) {
-        await requestDaemon({ type: 'writeSession', id: pane.id, data: startup.press }, defaultDaemonSocket());
+        pane = await refreshSendTarget(originalPane);
+        await writeAgentInput(pane,startup.press);
         await new Promise((r) => setTimeout(r, 200));
-        await requestDaemon({ type: 'writeSession', id: pane.id, data: '\r' }, defaultDaemonSocket());
+        pane = await refreshSendTarget(originalPane);
+        await writeAgentInput(pane,'\r');
         await new Promise((r) => setTimeout(r, 2500));
         out(startup.note);
       }
     }
+    pane = await refreshSendTarget(originalPane);
     // A fresh owner follow records its own pre-send checkpoint, never the old helper's incarnation.
     const followCaller=!flags.observe ? resolveBotCaller() : null;
     const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
@@ -467,8 +525,8 @@ async function main(argv) {
     // Delivered means received: the mark is in its conversation, or it started a turn. A message
     // held for a busy Codex agent goes in, with any others, the moment its turn ends.
     const receipt = sent.held
-      ? { received: false, queued: true, notes: [], message: 'it is in the middle of a turn, so the message is held and handed to it, together with any others, as soon as that turn ends.' }
-      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps() });
+      ? { received: false, queued: true, notes: [], message: 'the message is saved in its queue. Receipt and a returned answer are not confirmed.' }
+      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
     const name = agentLabel(pane.profile?.name || pane.project);
@@ -479,12 +537,12 @@ async function main(argv) {
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
     recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
-    if (!followAssignment && receipt.queued && !flags.observe && botFolder()) recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
+    if (!followAssignment && receipt.queued && !flags.observe && botFolder() && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true })) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
-      : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}${!flags.observe && botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`
-      : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}${!flags.observe && botFolder() ? ' You are following it and will be woken when its turn ends.' : ''}`);
+      : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}`
+      : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}`);
     // A bot that waits silently looks stuck (paper-bot_dev sat 10 minutes on "Checking
     // something"): inside a bot, wait at most 20 seconds, then follow the agent instead. A bot
     // has one lane; a 2-minute wait made Noam's next message wait behind it (median 124 s, 2026-10-26).
@@ -492,8 +550,8 @@ async function main(argv) {
     const limit = inBot ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
     if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      if(!followAssignment)recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true });
-      return out(`${pane.profile?.name || pane.project} is still working after ${limit} seconds. You are now following it and will be woken when it finishes its turn. Tell Noam in one plain sentence that it is in progress, then end your turn.`);
+      if(!followAssignment && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true })) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+      return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
     if (json) return out(JSON.stringify(result.error ? result : { state: result.state, reply: result.reply, note: result.note || null }, null, 2));
     if (result.error) fail(result.note || result.error, 2);
@@ -507,8 +565,8 @@ async function main(argv) {
     const waitLimit = inBotWait ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since: 0, timeoutMs: waitLimit * 1000 });
     if (inBotWait && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: pane.title || pane.project || '', cwd: pane.cwd || null, followed: true });
-      return out(`${pane.profile?.name || pane.project} is still working after ${waitLimit} seconds. You are now following it and will be woken when it finishes. Tell Noam it is in progress, then end your turn.`);
+      if (!recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: pane.title || pane.project || '', cwd: pane.cwd || null, followed: true })) fail('The observation receipt could not be saved. No wake or answer was confirmed.', 3);
+      return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${waitLimit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
     if (json) return out(JSON.stringify(result, null, 2));
     if (result.error) fail(result.note || result.error, 2);
@@ -516,6 +574,15 @@ async function main(argv) {
   }
 
   if (command === 'start') {
+    const ownerLaunchCaller=resolveBotCaller();
+    if (ownerLaunchCaller?.workflowScope?.kind === 'owner-request-v1') {
+      const supported=new Set(['provider','project-id','json']);
+      if(positional.length||Object.keys(flags).some(key=>!supported.has(key))||flags.provider!=='codex'||typeof flags['project-id']!=='string')
+        fail('Prospective report launch supports only: termfleet-team start --provider codex --project-id <project> [--json]. Task, path and advanced launch options are unsupported; no staging or child was created.',3);
+      const {startOwnerAssignment}=await import('./lib/owner-report-client.mjs');
+      const receipt=await startOwnerAssignment(ownerLaunchCaller.workflowScope.claimId,flags['project-id']);
+      out(JSON.stringify(receipt));if(!receipt.ok)process.exit(3);return;
+    }
     const taskInputs = ['task', 'task-file', 'file'].filter(key => flags[key] !== undefined);
     if (taskInputs.length !== 1) fail('Start needs exactly one of --task, --task-file or --file.', 2);
     const taskInput = taskInputs[0];
@@ -578,10 +645,9 @@ async function main(argv) {
         const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error);
         taskText = `${taskText.trim()}\n\nRestricted local assignment: edit, build, test and verify only in the authorized checkout. Network, plugins, hooks, external tools, delegation, later terminal input and post-exit shells are unavailable. Use headless checks only; never open a window on the operator's screen. Report the actual result and any limitation in your final answer. Do not update external request stores or claim a deployment.\nCanonical request items:\n${brief.named.map(item => `- ${item.id}: ${item.words}`).join('\n')}\n[delivery ${delivery}]`;
       } else {
-      // A new agent can read what earlier sessions in its folder said and decided (complaint #6).
-      taskText = `${taskText.trim()}\n\nEarlier agent sessions in this folder (what was said and decided before): run \`termfleet-session-digest recent\`, or \`termfleet-session-digest search <words>\`, before asking Noam to repeat anything. Never run a headed (visible) browser or test, or open a window on Noam's screen, unless he approves it with a button question in the app: use headless runs or xvfb-run.`;
-      if (reqs.ids.length) { const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error); taskText = `${taskText.trim()}\n\n${briefBlock(brief, { delivery })}`; }
-      else taskText = `${taskText.trim()}\n\n[delivery ${delivery}]`;
+      const brief = reqs.ids.length ? briefItems(reqs.ids) : null;
+      if (brief?.error) fail(brief.error);
+      taskText = newAgentTask(taskText, brief, delivery);
       }
     }
     let scoped = null;
@@ -642,7 +708,9 @@ async function main(argv) {
         // The task file cannot carry a picture; once it is running, each one is pasted in on its own.
         if (startPictures.length) {
           const { sendToPane } = await import('../termcontrol/bridge/send.mjs');
-          const pane = (await fleetPanes()).find((p) => p.id === made.childPaneId) || { id: made.childPaneId, provider: flags.provider || 'codex' };
+          const matches = (await fleetPanes()).filter(p => p.id === made.childPaneId);
+          if (matches.length !== 1) fail('The pictures were NOT sent: the new agent connection was not confirmed. Do not resend automatically.', 3);
+          const pane = await refreshSendTarget(matches[0]);
           const sent = await sendToPane(pane, ['Pictures for this task, from Noam (attached):', ...startPictures].join('\n'));
           out(sent.error ? `The pictures were NOT sent: ${sent.error}` : `Sent ${startPictures.length} picture${startPictures.length === 1 ? '' : 's'} to it.`);
         }
@@ -652,13 +720,12 @@ async function main(argv) {
   }
 
   if (command === 'follow') {
-    // A bot that says it will check back must be woken: following an agent wakes the
-    // bot when that agent next finishes (any agent, not only ones it started).
+    // Following registers observation; it does not prove a parent can be woken.
     if (!botFolder()) fail('Following works inside a bot.');
     const { pane } = await target(positional[0], null);
     const why = String(flags.why || pane.title || pane.project || '').slice(0, 300);
     if (!recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: why, cwd: pane.cwd || null, followed: true })) fail('The observation receipt could not be saved; following was not confirmed.', 3);
-    return out(`Following ${pane.profile?.name || pane.project} (${pane.id}): you will be woken when it finishes its turn.`);
+    return out(`Observation receipt saved for ${pane.profile?.name || pane.project || pane.id} (${pane.id}). A wake and a checked answer are not confirmed.`);
   }
 
   if (command === 'unfollow') {

@@ -6,6 +6,18 @@ import {execFileSync} from 'node:child_process';
 const syncDirectory=dir=>{const fd=fs.openSync(dir,'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
 
 const MAX_BYTES=4*1024*1024;
+const heldMutationLocks=new Map();
+const privateLock=stat=>stat.isFile()&&stat.uid===process.getuid()&&stat.nlink===1&&(stat.mode&0o777)===0o600;
+function validateMutationLock(lockPath,{fd,dev,ino}){
+ const current=fs.lstatSync(lockPath),opened=fs.fstatSync(fd);
+ if(!privateLock(current)||!privateLock(opened)||current.dev!==dev||current.ino!==ino
+   ||opened.dev!==dev||opened.ino!==ino)throw Error('Mutation lock identity changed before the operation.');
+}
+function synchronousMutation(action){
+ const result=action();
+ if(result!==null&&(typeof result==='object'||typeof result==='function')&&typeof result.then==='function')throw Error('Mutation lock callbacks must be synchronous.');
+ return result;
+}
 function readHistory(file){
  let fd;
  try{fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);}catch(error){if(error.code==='ENOENT')return null;throw error;}
@@ -28,12 +40,30 @@ function confirmHistory(file,expected){
  * flock belongs to this open file description and the kernel releases it even
  * if this owner crashes. No stale-lock timeout supplies write permission.
  */
-export function mutateHelperHistory(file,transform){
- const dir=path.dirname(file),lock=fs.openSync(file+'.mutation.lock',fs.constants.O_RDWR|fs.constants.O_CREAT|fs.constants.O_NOFOLLOW,0o600);
- let temporary=null;
+export function withFileMutationLock(file,action,{waitForWriter=false}={}){
+  if(typeof action!=='function'||Object.prototype.toString.call(action)==='[object AsyncFunction]')throw Error('Mutation lock callbacks must be synchronous.');
+  const lockPath=path.resolve(file+'.mutation.lock');
+  // Only an already acquired FD on this synchronous stack can be reused. The
+  // context disappears before close; callers must not schedule escaped work.
+  const held=heldMutationLocks.get(lockPath);
+  if(held){validateMutationLock(lockPath,held);return synchronousMutation(action);}
+  const lock=fs.openSync(lockPath,fs.constants.O_RDWR|fs.constants.O_CREAT|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK,0o600);
  try{
-  if(!fs.fstatSync(lock).isFile())throw Error('Helper mutation lock is not a regular file.');
-  execFileSync('/usr/bin/flock',['-n','3'],{stdio:['ignore','pipe','pipe',lock],env:{PATH:'/usr/bin:/bin',LANG:'C'},timeout:5000});
+    const before=fs.fstatSync(lock);
+     if(!privateLock(before))throw Error('Mutation lock is not a private owned regular file.');
+  // Canonical read-modify-write callers may wait once before reading any state.
+  // This never retries an effect; native launch and other callers fail closed.
+  execFileSync('/usr/bin/flock',waitForWriter===true?['-w','2','3']:['-n','3'],{stdio:['ignore','pipe','pipe',lock],env:{PATH:'/usr/bin:/bin',LANG:'C'},timeout:5000});
+     const identity={fd:lock,dev:before.dev,ino:before.ino};
+     validateMutationLock(lockPath,identity);
+     heldMutationLocks.set(lockPath,identity);
+     return synchronousMutation(action);
+ }finally{heldMutationLocks.delete(lockPath);fs.closeSync(lock);}
+}
+export function mutateHelperHistory(file,transform){
+ return withFileMutationLock(file,()=>{
+ const dir=path.dirname(file);let temporary=null;
+ try{
   let rows=[],original;
   try{original=readHistory(file);if(original!==null)rows=JSON.parse(original);
     if(!Array.isArray(rows)||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)))throw Error('Helper history is invalid.');
@@ -49,6 +79,7 @@ export function mutateHelperHistory(file,transform){
   if(readHistory(file)!==bytes)throw Error('Helper mutation could not be confirmed.');
   return result.value;
  }finally{
-  try{if(temporary)try{fs.unlinkSync(temporary);}catch(error){if(error.code!=='ENOENT')throw error;}}finally{fs.closeSync(lock);}
+  if(temporary)try{fs.unlinkSync(temporary);}catch(error){if(error.code!=='ENOENT')throw error;}
  }
+ });
 }

@@ -20,6 +20,10 @@ export function checkPlanExports(db, { detailedFile, masterFile, carriedSha256 }
   for (const [file, key] of [[detailedFile, 'detailed'], [masterFile, 'master']]) {
     const bytes = fs.readFileSync(file, 'utf8');
     if (planDigest(bytes) !== output[`${key}_sha256`]) throw Error(`DRIFT: ${key} view differs from committed generation ${meta.generation}${key === 'detailed' ? `; ${viewDrift(db, bytes).firstDifference || 'generation marker differs'}` : ''}`);
+    if (key === 'detailed') {
+      const current = viewDrift(db, bytes);
+      if (current.drift) throw Error(`DRIFT: current completion applicability changed; explicitly render a new generation; ${current.firstDifference}`);
+    }
   }
   return output;
 }

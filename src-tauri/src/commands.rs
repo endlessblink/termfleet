@@ -1124,14 +1124,26 @@ pub fn daemon_ensure_session(
     command: Option<String>,
     cols: Option<u16>,
     rows: Option<u16>,
+    managed_agent: Option<crate::pty::ManagedAgentLaunch>,
+    shell_after_runtime: Option<String>,
 ) -> Result<PtyEnsureResult, String> {
-    match send_daemon_request(DaemonRequest::EnsureSession {
+    let existing_only=managed_agent.is_some() || shell_after_runtime.is_some();
+    if managed_agent.is_some() && shell_after_runtime.is_some() { return Err("managed_launch_modes_conflict".into()); }
+    let request=if let Some(launch)=managed_agent {
+        if command.is_some() { return Err("managed_launch_command_forbidden".into()); }
+        DaemonRequest::EnsureManagedAgentSession{id:id.ok_or("managed_launch_id_required")?,cwd,launch,cols,rows}
+    } else if let Some(runtime_run_id)=shell_after_runtime {
+        if command.is_some() || cwd.is_some() { return Err("fresh_shell_override_forbidden".into()); }
+        DaemonRequest::EnsureShellAfterAgentExit{id:id.ok_or("fresh_shell_id_required")?,runtime_run_id,cols,rows}
+    } else { DaemonRequest::EnsureSession {
         id,
         cwd,
         command,
         cols,
         rows,
-    })? {
+    }};
+    let response=if existing_only {crate::daemon::send_existing_managed_request(request)} else {send_daemon_request(request)}?;
+    match response {
         DaemonResponse::EnsureSession {
             id,
             reused,
@@ -1363,8 +1375,10 @@ pub fn daemon_restore_session(id: String, reviewed: Option<bool>) -> Result<(), 
 }
 
 #[tauri::command]
-pub fn daemon_list_sessions() -> Result<Vec<PtySessionSummary>, String> {
-    match send_daemon_request(DaemonRequest::ListSessions)? {
+pub fn daemon_list_sessions(existing_only:Option<bool>) -> Result<Vec<PtySessionSummary>, String> {
+    let response=if existing_only==Some(true){crate::daemon::send_existing_managed_request(DaemonRequest::ListSessions)}
+        else{send_daemon_request(DaemonRequest::ListSessions)}?;
+    match response {
         DaemonResponse::ListSessions { sessions } => Ok(sessions),
         DaemonResponse::Error { message } => Err(message),
         response => Err(format!("Unexpected daemon response: {response:?}")),
@@ -1419,6 +1433,15 @@ pub fn grid_screen_text(grids: State<'_, GridManager>, id: String) -> Result<Str
 #[tauri::command]
 pub fn grid_revision(grids: State<'_, GridManager>, id: String) -> Result<u64, String> {
     grids.revision(&id)
+}
+
+#[tauri::command]
+pub fn grid_feed_status(
+    grids: State<'_, GridManager>,
+    id: String,
+    attach_token: String,
+) -> Result<crate::vt_grid::GridFeedStatus, String> {
+    grids.feed_status(&id, &attach_token)
 }
 
 #[tauri::command]
@@ -1979,26 +2002,14 @@ fn valid_child_request_id(id: &str) -> bool {
 
 /// Take (read and remove) pending child-terminal requests, oldest name first.
 #[tauri::command(async)]
-pub fn child_requests_take(project_launch_version: Option<u32>) -> Result<Vec<String>, String> {
+pub fn child_requests_take(project_launch_version: Option<u32>,owner_exclusive_launch_version:Option<u32>) -> Result<Vec<String>, String> {
     const MAX_REQUESTS: usize = 16;
     const MAX_BYTES: u64 = 64 * 1024;
     // Heartbeat: lets `termfleet-child` tell "app listening" from "app closed / listener off"
     // in a second instead of timing out silently.
-    let _ = fs::create_dir_all(child_requests_dir());
-    let _ = fs::write(
-        child_requests_dir().join(".listener"),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis().to_string())
-            .unwrap_or_default(),
-    );
-    if project_launch_version == Some(2) {
-        let updated_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        let temporary = child_requests_dir().join(format!(".project-launch-{}.tmp", uuid::Uuid::new_v4()));
-        let published = fs::write(&temporary, format!("{{\"version\":2,\"updatedAt\":{updated_at}}}"))
-            .and_then(|_| fs::rename(&temporary, child_requests_dir().join(".project-launch")));
-        if published.is_err() { let _ = fs::remove_file(&temporary); }
-    }
+    let updated_at=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d|d.as_millis()).unwrap_or(0);
+    if project_launch_version==Some(2){publish_child_launch_heartbeat(&child_requests_dir(),owner_exclusive_launch_version,updated_at)?;}
+    else{publish_child_heartbeat_files(&child_requests_dir(),None,updated_at)?;}
     let entries = match fs::read_dir(child_requests_dir()) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -2027,14 +2038,40 @@ pub fn child_requests_take(project_launch_version: Option<u32>) -> Result<Vec<St
 /// Record the outcome of a child-terminal request for the waiting CLI.
 #[tauri::command(async)]
 pub fn child_request_complete(request_id: String, result: String) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
     if !valid_child_request_id(&request_id) {
         return Err("invalid child request id".into());
     }
     let dir = child_requests_dir();
-    fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-    let tmp = dir.join(format!("{request_id}.result.json.tmp"));
-    fs::write(&tmp, result).map_err(|error| error.to_string())?;
-    fs::rename(&tmp, dir.join(format!("{request_id}.result.json"))).map_err(|error| error.to_string())
+    if !dir.exists() { fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|error| error.to_string())?; }
+    let meta = fs::symlink_metadata(&dir).map_err(|error| error.to_string())?;
+    if !meta.is_dir() || meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o022 != 0
+        || fs::canonicalize(&dir).ok().as_deref() != Some(dir.as_path()) {
+        return Err("child result directory is not canonical, owned and secure".into());
+    }
+    let target = dir.join(format!("{request_id}.result.json"));
+    let validate_destination = || -> Result<(), String> {
+        match fs::symlink_metadata(&target) {
+            Ok(meta) if meta.is_file() && meta.uid() == unsafe { libc::geteuid() }
+                && meta.nlink() == 1 && meta.mode() & 0o022 == 0 => Ok(()),
+            Ok(_) => Err("child result destination is not an owned secure regular file".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    };
+    validate_destination()?;
+    let tmp = dir.join(format!(".{request_id}.result-{}.tmp", uuid::Uuid::new_v4()));
+    let published = (|| {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC).open(&tmp).map_err(|error| error.to_string())?;
+        file.write_all(result.as_bytes()).and_then(|_| file.sync_all()).map_err(|error| error.to_string())?;
+        validate_destination()?;
+        fs::rename(&tmp, &target).map_err(|error| error.to_string())?;
+        fs::File::open(&dir).and_then(|directory| directory.sync_all()).map_err(|error| error.to_string())
+    })();
+    if published.is_err() { let _ = fs::remove_file(&tmp); }
+    published
 }
 
 /// Return the contents of pane status sidecars for the one-time recovery
@@ -3008,17 +3045,48 @@ fn write_cockpit_snapshot(contents: String) -> Result<(), String> {
 fn workspace_layout_file() -> Result<PathBuf, String> {
     let root = crate::pty::data_root_dir()
         .ok_or_else(|| "Could not resolve data directory".to_string())?;
-    fs::create_dir_all(&root).map_err(|error| error.to_string())?;
+    use std::os::unix::fs::DirBuilderExt;
+    if !root.exists() {
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(&root).map_err(|error| error.to_string())?;
+    }
     Ok(root.join("workspace.json"))
 }
 
 #[tauri::command]
 pub fn workspace_layout_save(contents: String) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     let path = workspace_layout_file()?;
-    // Atomic temp+rename so a crash mid-write can't truncate the mirror.
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, contents.as_bytes()).map_err(|error| error.to_string())?;
-    fs::rename(&tmp, &path).map_err(|error| error.to_string())
+    let source_lock = crate::mutation_lock::MutationLock::acquire(&path)?;
+    let parent = path.parent().ok_or("Workspace parent is unavailable")?;
+    let metadata = fs::symlink_metadata(parent).map_err(|error| error.to_string())?;
+    if !metadata.is_dir() || metadata.uid() != unsafe { libc::geteuid() }
+        || fs::canonicalize(parent).ok().as_deref() != Some(parent) {
+        return Err("Workspace parent is not a canonical owned secure directory".into());
+    }
+    let validate_destination = || -> Result<(), String> {
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_file() && meta.uid() == unsafe { libc::geteuid() }
+                && meta.nlink() == 1 && meta.mode() & 0o022 == 0 => Ok(()),
+            Ok(_) => Err("Workspace destination is not an owned secure regular file".into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error.to_string()),
+        }
+    };
+    validate_destination()?;
+    // A unique create_new temporary cannot follow the historical json.tmp link.
+    let tmp = parent.join(format!(".workspace-{}.tmp", uuid::Uuid::new_v4()));
+    let result = (|| {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC).open(&tmp).map_err(|error| error.to_string())?;
+        file.write_all(contents.as_bytes()).and_then(|_| file.sync_all()).map_err(|error| error.to_string())?;
+        source_lock.validate()?;
+        validate_destination()?;
+        fs::rename(&tmp, &path).map_err(|error| error.to_string())?;
+        fs::File::open(parent).and_then(|directory| directory.sync_all()).map_err(|error| error.to_string())
+    })();
+    if result.is_err() { let _ = fs::remove_file(&tmp); }
+    result
 }
 
 #[tauri::command]
@@ -3053,6 +3121,121 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::process::Command;
     use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn child_result_publication_is_private_and_never_follows_old_temporary_symlink() {
+        use std::os::unix::fs::{MetadataExt, symlink};
+        const CHILD: &str = "TF_PRIVATE_CHILD_RESULT_UMASK_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let root = std::env::temp_dir().join(format!("tf-result-writer-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&root).unwrap();
+            let status = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "commands::tests::child_result_publication_is_private_and_never_follows_old_temporary_symlink", "--nocapture"])
+                .env(CHILD, "1").env("XDG_DATA_HOME", &root).status().unwrap();
+            fs::remove_dir_all(root).unwrap();
+            assert!(status.success(), "isolated child result fixture failed");return;
+        }
+        unsafe { libc::umask(0o002); }
+        let result = r#"{"ok":true,"received":false}"#;
+        super::child_request_complete("private-result-one".into(), result.into()).unwrap();
+        let dir = super::child_requests_dir();
+        let path = dir.join("private-result-one.result.json");
+        let metadata = fs::metadata(&path).unwrap();
+        let victim = dir.join("victim");fs::write(&victim, "untouched").unwrap();
+        let old_tmp = dir.join("private-result-two.result.json.tmp");symlink(&victim, &old_tmp).unwrap();
+        super::child_request_complete("private-result-two".into(), result.into()).unwrap();
+        assert_eq!((metadata.mode() & 0o777, fs::read_to_string(&victim).unwrap()), (0o600, "untouched".to_owned()), "result must be private and must never follow historical temporary links");
+        assert!(fs::symlink_metadata(old_tmp).unwrap().is_symlink());
+        assert_eq!(metadata.uid(), unsafe { libc::geteuid() });assert_eq!(metadata.nlink(), 1);
+        assert_eq!(fs::read_to_string(&path).unwrap(), result);
+        assert_eq!(fs::read_to_string(dir.join("private-result-two.result.json")).unwrap(), result);
+        assert!(super::child_request_complete("../invalid".into(), result.into()).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn workspace_save_is_private_and_never_follows_old_temporary_symlink() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+        const CHILD: &str = "TF_PRIVATE_WORKSPACE_UMASK_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let root = std::env::temp_dir().join(format!("tf-workspace-writer-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&root).unwrap();
+            let status = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "commands::tests::workspace_save_is_private_and_never_follows_old_temporary_symlink", "--nocapture"])
+                .env(CHILD, "1").env("XDG_DATA_HOME", &root).status().unwrap();
+            fs::remove_dir_all(root).unwrap();
+            assert!(status.success(), "isolated workspace publication fixture failed");
+            return;
+        }
+        unsafe { libc::umask(0o002); }
+        let path = super::workspace_layout_file().unwrap();
+        let victim = path.parent().unwrap().join("victim");
+        fs::write(&victim, "untouched").unwrap();
+        let old_temp = path.with_extension("json.tmp");
+        symlink(&victim, &old_temp).unwrap();
+        super::workspace_layout_save("exact workspace".into()).unwrap();
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched", "workspace publication followed the predictable temporary symlink");
+        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+        assert!(fs::symlink_metadata(old_temp).unwrap().is_symlink());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "exact workspace");
+        // Parent mode is not part of the selected workspace-file contract.
+        fs::set_permissions(path.parent().unwrap(), fs::Permissions::from_mode(0o775)).unwrap();
+        super::workspace_layout_save("exact workspace".into()).unwrap();
+        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o777, 0o600);
+        fs::remove_file(&path).unwrap();
+        symlink(&victim, &path).unwrap();
+        assert!(super::workspace_layout_save("forbidden linked destination".into()).is_err());
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "untouched");
+        fs::remove_file(&path).unwrap();
+        super::workspace_layout_save("exact workspace".into()).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o664)).unwrap();
+        assert!(super::workspace_layout_save("forbidden replacement".into()).is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), "exact workspace");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn workspace_save_respects_native_creation_source_lock() {
+        use std::io::{Read, Write};
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        use std::process::Stdio;
+        // This fixture deliberately exercises the real selected workspace path.
+        // Refuse host execution before creating or modifying that path.
+        let home = std::env::var("HOME").unwrap();
+        assert!(home.starts_with("/tmp/") && home.ends_with("/home"), "private HOME required");
+        let mounted = fs::read_to_string("/proc/self/mountinfo").unwrap();
+        // The passwd home names the mount masked by the private process runner;
+        // HOME alone is insufficient evidence of filesystem isolation.
+        let passwd_home = unsafe {
+            let entry = libc::getpwuid(libc::geteuid());
+            assert!(!entry.is_null());
+            std::ffi::CStr::from_ptr((*entry).pw_dir).to_str().unwrap().to_owned()
+        };
+        assert!(mounted.lines().any(|line| line.split(' ').nth(4) == Some(passwd_home.as_str())), "physical private home mount required");
+        let path = super::workspace_layout_file().unwrap();
+        // This is an owned private fixture, not migration of a saved layout.
+        fs::set_permissions(path.parent().unwrap(), fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(&path, "original workspace").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        let lock_path = PathBuf::from(format!("{}.mutation.lock", path.display()));
+        let lock = fs::OpenOptions::new().write(true).create(true).truncate(false).mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(&lock_path).unwrap();
+        drop(lock);
+        let mut owner = Command::new("/usr/bin/flock").arg("-n").arg(&lock_path)
+            .args(["/bin/sh", "-c", "printf held; cat >/dev/null"])
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
+        let mut ready = [0; 4]; owner.stdout.as_mut().unwrap().read_exact(&mut ready).unwrap();
+        assert_eq!(&ready,b"held");
+        let result = super::workspace_layout_save("changed workspace".into());
+        // Release the holder before assertions, even on the meaningful RED.
+        owner.stdin.take().unwrap().flush().unwrap();
+        assert!(owner.wait().unwrap().success());
+        assert!(result.is_err(), "workspace save crossed held native source lock");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original workspace");
+        super::workspace_layout_save("changed workspace".into()).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "changed workspace");
+    }
 
     #[test]
     fn latency_trace_sanitizer_removes_terminal_contents_recursively() {
@@ -3111,6 +3294,7 @@ mod tests {
             subscriber_count: 0,
             last_exit,
             runtime_run_id: None,
+            managed_agent_provider: None,
         }
     }
 
@@ -4181,4 +4365,68 @@ mod project_folder_scan_tests {
         assert_eq!(shared_project_parent(&["/a/b".to_string(), "/c/d".to_string()]), None, "never scans the whole disk");
         assert_eq!(shared_project_parent(&[]), None);
     }
+}
+
+#[tauri::command]
+pub fn daemon_exclusive_owner_launch(request:crate::pty::ExclusiveOwnerLaunchRequest)->Result<serde_json::Value,String>{
+    match crate::daemon::send_existing_managed_request(DaemonRequest::ExclusiveOwnerLaunch(request))? {
+        DaemonResponse::ExclusiveOwnerLaunch{receipt}=>Ok(receipt),DaemonResponse::Error{message}=>Err(message),_=>Err("exclusive_launch_response_invalid".into())
+    }
+}
+
+fn child_launch_capability(owner_version:Option<u32>,updated_at:u128)->String{
+    if owner_version==Some(1){format!("{{\"version\":2,\"updatedAt\":{updated_at},\"ownerExclusiveLaunchVersion\":1}}")}
+    else{format!("{{\"version\":2,\"updatedAt\":{updated_at}}}")}
+}
+#[cfg(test)]mod exclusive_listener_tests{
+ #[test]fn exclusive_listener_capability_is_explicit_and_old_ui_removes_it(){
+  let fresh:serde_json::Value=serde_json::from_str(&super::child_launch_capability(Some(1),100)).unwrap();assert_eq!(fresh["ownerExclusiveLaunchVersion"],1);
+  let dir=std::env::temp_dir().join(format!("tf-owner-cap-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&dir).unwrap();let file=dir.join(".project-launch");std::fs::write(&file,super::child_launch_capability(Some(1),100)).unwrap();
+  std::fs::write(&file,super::child_launch_capability(None,101)).unwrap();let old:serde_json::Value=serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();assert!(old.get("ownerExclusiveLaunchVersion").is_none());
+  let unknown:serde_json::Value=serde_json::from_str(&super::child_launch_capability(Some(2),102)).unwrap();assert!(unknown.get("ownerExclusiveLaunchVersion").is_none());std::fs::remove_dir_all(dir).unwrap();
+ }
+}
+
+fn publish_child_launch_heartbeat(dir:&std::path::Path,owner_version:Option<u32>,at:u128)->Result<(),String>{publish_child_heartbeat_files(dir,Some(owner_version),at)}
+fn publish_child_heartbeat_files(dir:&std::path::Path,project:Option<Option<u32>>,at:u128)->Result<(),String>{
+ use std::os::unix::fs::{DirBuilderExt,MetadataExt,OpenOptionsExt};use std::io::Write;
+ if !dir.exists(){std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(|e|e.to_string())?;}
+ let metadata=std::fs::symlink_metadata(dir).map_err(|e|e.to_string())?;
+ if !metadata.is_dir()||metadata.uid()!=unsafe{libc::geteuid()}||metadata.mode()&0o022!=0||std::fs::canonicalize(dir).ok().as_deref()!=Some(dir){return Err("child_listener_directory_untrusted".into());}
+ // Every poll replaces capability state: an older UI cannot retain a newer
+ // listener's still-fresh authority advertisement.
+ let capability=match project{Some(owner_version)=>child_launch_capability(owner_version,at),None=>format!("{{\"version\":0,\"updatedAt\":{at}}}")};
+ let files=vec![(".listener",at.to_string()),(".project-launch",capability)];
+ for(name,bytes)in files{
+  let target=dir.join(name);match std::fs::symlink_metadata(&target){Ok(meta)=>if !meta.is_file()||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1||meta.mode()&0o022!=0{return Err("child_listener_target_untrusted".into());},Err(e)if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())}
+  let temp=dir.join(format!(".{name}-{}.tmp",uuid::Uuid::new_v4()));
+  let result=(||{let mut file=std::fs::OpenOptions::new().create_new(true).write(true).mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&temp).map_err(|e|e.to_string())?;file.write_all(bytes.as_bytes()).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;std::fs::rename(&temp,&target).map_err(|e|e.to_string())?;std::fs::File::open(dir).and_then(|file|file.sync_all()).map_err(|e|e.to_string())})();
+  if result.is_err(){let _=std::fs::remove_file(&temp);}result?;
+ }
+ Ok(())
+}
+#[cfg(test)]mod exclusive_heartbeat_tests{
+ use std::os::unix::fs::{PermissionsExt,MetadataExt};
+ #[test]fn exclusive_legacy_poll_clears_previous_project_capability(){
+  let dir=std::env::temp_dir().join(format!("tf-legacy-heartbeat-{}",uuid::Uuid::new_v4()));
+  super::publish_child_launch_heartbeat(&dir,Some(1),100).unwrap();
+  super::publish_child_heartbeat_files(&dir,None,101).unwrap();
+  let raw:serde_json::Value=serde_json::from_slice(&std::fs::read(dir.join(".project-launch")).unwrap()).unwrap();
+  assert!(raw.get("ownerExclusiveLaunchVersion").is_none(),"legacy poll retained exclusive launch capability");
+  assert_ne!(raw.get("version"),Some(&serde_json::json!(2)),"legacy poll must not advertise project-v2 support");
+  std::fs::remove_dir_all(dir).unwrap();
+ }
+ #[test]fn exclusive_heartbeat_is_private_under_group_writable_umask_and_rejects_foreign_paths(){
+  const CHILD:&str="TF_PRIVATE_HEARTBEAT_UMASK_CHILD";
+  if std::env::var_os(CHILD).is_none(){
+   let status=std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact","commands::exclusive_heartbeat_tests::exclusive_heartbeat_is_private_under_group_writable_umask_and_rejects_foreign_paths","--nocapture"]).env(CHILD,"1").status().unwrap();
+   assert!(status.success(),"isolated umask fixture failed");return;
+  }
+  let root=std::env::temp_dir().join(format!("tf-heartbeat-{}",uuid::Uuid::new_v4()));std::fs::create_dir(&root).unwrap();
+  let dir=root.join("requests");let old=unsafe{libc::umask(0o002)};let result=super::publish_child_launch_heartbeat(&dir,Some(1),100);unsafe{libc::umask(old)};result.unwrap();
+  for file in [".listener",".project-launch"]{assert_eq!(std::fs::metadata(dir.join(file)).unwrap().mode()&0o777,0o600);}
+  std::fs::set_permissions(&dir,std::fs::Permissions::from_mode(0o775)).unwrap();assert!(super::publish_child_launch_heartbeat(&dir,Some(1),101).is_err());std::fs::set_permissions(&dir,std::fs::Permissions::from_mode(0o700)).unwrap();
+  let target=dir.join(".project-launch");std::fs::remove_file(&target).unwrap();std::os::unix::fs::symlink(root.join("absent"),&target).unwrap();assert!(super::publish_child_launch_heartbeat(&dir,Some(1),102).is_err());assert!(!root.join("absent").exists());
+  std::fs::remove_file(&target).unwrap();super::publish_child_launch_heartbeat(&dir,Some(1),103).unwrap();super::publish_child_launch_heartbeat(&dir,None,104).unwrap();let raw:serde_json::Value=serde_json::from_slice(&std::fs::read(target).unwrap()).unwrap();assert!(raw.get("ownerExclusiveLaunchVersion").is_none());std::fs::remove_dir_all(root).unwrap();
+ }
 }

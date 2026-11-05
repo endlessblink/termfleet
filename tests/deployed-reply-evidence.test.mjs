@@ -92,8 +92,8 @@ test('the artifact checker compares all committed source bytes and refuses chang
 });
 
 const deniedOperations=[['POST','/api/bot/send'],['PUT','/api/usage'],['POST','/api/usage?other=write'],['POST','/api/usage/'],['POST','http://127.0.0.1:1/api/usage'],['PUT','/api/presence'],['POST','/api/presence?other=write'],['POST','/api/presence/'],['POST','http://127.0.0.1:1/api/presence']];
-const browserCases=[...[false,'LF','CRLF'].map(actualApp=>({actualApp})),...['LF','CRLF'].flatMap(actualApp=>deniedOperations.map(denial=>({actualApp,denial})))];
-for(const {actualApp,denial} of browserCases)test(denial ? `actual app ${actualApp} immediately refuses ${denial.join(' ')}` : actualApp ? `actual app ${actualApp} telemetry stays local while the private collector verifies copy and full literals in six views` : 'actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
+const browserCases=[...[false,'LF','CRLF'].map(actualApp=>({actualApp})),...['LF','CRLF'].flatMap(actualApp=>deniedOperations.map(denial=>({actualApp,denial}))),{actualApp:false,denial:['POST','/api/bot/send'],closeCancelsClick:true},...['error','timeout','route-timeout','route-error'].map(cleanupFailure=>({actualApp:false,cleanupFailure}))];
+for(const {actualApp,denial,closeCancelsClick,cleanupFailure} of browserCases)test(cleanupFailure ? `private observation refuses ${cleanupFailure} cleanup without removing route containment` : denial ? `actual app ${actualApp} immediately refuses ${denial.join(' ')}${closeCancelsClick?' with a close-cancelled click':''}` : actualApp ? `actual app ${actualApp} telemetry stays local while the private collector verifies copy and full literals in six views` : 'actual private headless browser exercises authenticated existing reply copy and full literals in six views', { timeout: 45000 }, async t => {
   const started=Date.now(),mark=phase=>t.diagnostic(`${Date.now()-started}ms ${phase}`);
   const f = fixture(t,{actualApp}), original = 'Original prompt\r\n~~~~text\r\n<pasted_content>literal</pasted_content>\r\n```\r\n~~~~\r\n';
   const text=actualApp==='LF'?original.replace(/\r\n/g,'\n'):original;
@@ -130,6 +130,33 @@ for(const {actualApp,denial} of browserCases)test(denial ? `actual app ${actualA
   await assert.rejects(collectDeployedReply({ context, repair, identity, readServicePid: () => 123 }), /authenticated/);
   mark('finished unauthenticated refusal');
   await context.addCookies([{ name: 'private-fixture', value: 'authorized', url: origin }]);
+  if(cleanupFailure){
+    const fresh=await browser.newContext({serviceWorkers:'block'});
+    await fresh.addCookies([{name:'private-fixture',value:'authorized',url:origin}]);
+    const newPage=fresh.newPage.bind(fresh),unroute=fresh.unroute.bind(fresh),route=fresh.route.bind(fresh);
+    let observedPage,close,unroutes=0,deadline,handler;
+    fresh.route=async(pattern,observe)=>{handler=observe;return route(pattern,observe);};
+    fresh.unroute=async(...args)=>{unroutes++;return unroute(...args);};
+    fresh.newPage=async()=>{observedPage=await newPage();close=observedPage.close.bind(observedPage);
+      observedPage.close=async()=>{
+        if(cleanupFailure==='error')throw Error('private close failure');
+        if(cleanupFailure==='timeout')return new Promise(()=>{});
+        // Model an already-routed keepalive whose browser acknowledgement stalls
+        // even after close. It must retain containment and invalidate evidence.
+        handler({request:()=>({frame:()=>({page:()=>observedPage}),url:()=>origin+'/api/usage',method:()=> 'POST'}),
+          fulfill:()=>cleanupFailure==='route-error'?Promise.reject(Error('private route failure')):new Promise(()=>{})}).catch(()=>{});
+        return close();
+      };
+      return observedPage;};
+    try{
+      await assert.rejects(Promise.race([collectDeployedReply({context:fresh,repair,identity,readServicePid:()=>123}),
+        new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('missing bounded cleanup refusal')),3000);})]),
+      cleanupFailure==='error'?/cleanup failed.*private close failure/:cleanupFailure==='route-error'?/cleanup failed.*route failure/:/cleanup.*timed out/);
+      assert.equal(unroutes,0,'keep interception installed until the observation target is confirmed closed');
+      assert.equal(observedPage.isClosed(),cleanupFailure.startsWith('route-'),'failed closure or drainage cannot produce a successful receipt');
+    }finally{clearTimeout(deadline);if(close)await close();await fresh.close();}
+    return;
+  }
   if(!denial){
   mark('starting direct six-view observation');
   const receipt = await collectDeployedReply({ context, repair, identity, readServicePid: () => 123 });
@@ -158,13 +185,35 @@ for(const {actualApp,denial} of browserCases)test(denial ? `actual app ${actualA
   if(denial)for(const [method,target] of [[denial[0],denial[1].startsWith('http:')?denial[1]:origin+denial[1]]]){
     mark('starting refusal control '+method+' '+target);
     const deniedContext=await browser.newContext({serviceWorkers:'block'});
+    if(closeCancelsClick){
+      const newPage=deniedContext.newPage.bind(deniedContext);
+      deniedContext.newPage=async()=>{
+        const page=await newPage(),locator=page.locator.bind(page);
+        // The real click dispatches the forbidden request, but its outstanding
+        // browser work settles only when this observation target is closed.
+        const wrap=target=>new Proxy(target,{get(target,key){
+          if(key==='locator')return (...args)=>wrap(target.locator(...args));
+          if(key==='click')return (...args)=>new Promise((_,reject)=>{
+            page.once('close',()=>reject(Error('click cancelled by page close')));
+            target.click(...args).catch(reject);
+          });
+          const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value;
+        }});
+        page.locator=(...args)=>wrap(locator(...args));return page;
+      };
+    }
     const deniedRequests=[];
     deniedContext.on('request',request=>{const url=new URL(request.url());deniedRequests.push({origin:url.origin,method:request.method(),path:url.pathname,query:url.search,navigation:request.isNavigationRequest()});if(request.method()===method&&request.url()===target)mark('forbidden request dispatched');});
     deniedContext.on('page',page=>{page.on('domcontentloaded',()=>mark('refused page DOM '+new URL(page.url()).pathname));page.on('close',()=>mark('collector closed refused page'));});
     await deniedContext.addCookies([{name:'private-fixture',value:'authorized',url:origin}]);
     await deniedContext.addInitScript(({method,target})=>document.addEventListener('click',()=>fetch(target,{method,body:'synthetic mutation attempt'}).catch(()=>{}),{capture:true,once:true}),{method,target});
     try{
-      await assert.rejects(collectDeployedReply({context:deniedContext,repair,identity,readServicePid:()=>123}),/non-read-only or cross-origin/,'only exact same-origin observation POSTs may be suppressed: '+method+' '+target);
+      let cleanupDeadline;
+      try{
+        const collection=collectDeployedReply({context:deniedContext,repair,identity,readServicePid:()=>123});
+        const observed=closeCancelsClick?Promise.race([collection,new Promise((_,reject)=>{cleanupDeadline=setTimeout(()=>reject(Error('cleanup blocked before page.close')),1000);})]):collection;
+        await assert.rejects(observed,/non-read-only or cross-origin/,'only exact same-origin observation POSTs may be suppressed: '+method+' '+target);
+      }finally{clearTimeout(cleanupDeadline);}
       assert.equal(deniedRequests.filter(row=>row.navigation&&row.path==='/').length,1,'first forbidden click stops before any reload or next viewport');
       assert.equal(deniedRequests.filter(row=>row.path==='/api/requirements'&&row.query.startsWith('?closed=1&dashboard=1&source=')).length,1,'refusal stops before final collector scope read (independent of dashboard reads)');
       assert.ok(deniedRequests.filter(row=>row.origin===origin&&row.method==='POST'&&row.path==='/api/usage'&&!row.query).length<=1,'refusal stops before the next copy action');

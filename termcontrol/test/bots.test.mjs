@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { contextReceipt } from '../bridge/provider-context.mjs';
+import { foldSteps } from '../app/housekeeping.mjs';
 import { Bots, brainCommand, brainBrief, briefStamp, parseBrainLine, brainReplyText, runBrain, activityLine, brainEnv, isLimitText, resetTime } from '../bridge/bots.mjs';
 
 // TF-096 part 1: bots are managers outside the terminals (Grok Bot's model). These
@@ -44,6 +45,38 @@ test('a message gets an answer from the brain, and the chat keeps both', async (
   assert.deepEqual(roles, ['system', 'operator', 'activity', 'bot']);
   assert.equal(bots.view(bot.id).messages.at(-1).text, 'Answer to: What is running?');
   assert.equal(bots.summary(bot.id).state, 'idle');
+});
+
+for (const request of [
+  'I do not see a terminal working on this request.',
+  'From now on answer in Hebrew. Then inspect the fixture.',
+]) test(`an intake receipt does not claim work started before the request can run: ${request}`, t => {
+  let providerCalls = 0;
+  const root = tmp(), checks = readyComputer();
+  t.after(() => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(checks.home, { recursive: true, force: true }); });
+  const bots = new Bots({ checks, dir: path.join(root, 'bots'), run: async () => { providerCalls++; return { text: 'answer' }; } });
+  bots.ownerWordsBase = path.join(root, 'owner');
+  bots.requirementsDir = path.join(root, 'requests');
+  const { bot } = bots.create({ name: 'Receipt', cwd: os.tmpdir() });
+  // Hold execution at the normal drain boundary, without inventing a live worker.
+  bots.drain = () => {};
+  assert.equal(bots.send(bot.id, request, { owner: true }).ok, true);
+  const messages = bots.messages(bot.id);
+  assert.equal(messages.find(message => message.role === 'operator').text, request);
+  assert.equal(providerCalls, 0);
+  assert.equal(bots.running.has(bot.id), false);
+  assert.equal(bots.queues.get(bot.id).length, 1);
+  assert.ok(bots.queues.get(bot.id)[0].includes(request));
+  const receipt = messages.find(message => ['activity', 'note'].includes(message.role));
+  assert.equal(receipt.text, 'ההודעה התקבלה.');
+  assert.equal(receipt.role, 'note');
+  const folded = foldSteps([receipt, { id: 'actual-activity', role: 'activity', text: 'Reading files' }]);
+  assert.deepEqual(folded.map(message => message.role), ['note', 'activity']);
+  if (request.startsWith('From now on')) {
+    assert.match(bots.read(bot.id).rules, /From now on answer in Hebrew/);
+    assert.equal(messages.filter(message => message.text?.startsWith('Saved as a rule:')).length, 1);
+    assert.ok(bots.queues.get(bot.id)[0].includes('Then inspect the fixture.'), 'saving a rule does not consume the task');
+  }
 });
 
 test('messages sent while the bot works are answered together next, oldest first', async () => {
@@ -401,7 +434,11 @@ test('a bot waiting on a terminal agent says so (not a bare "Checking something"
   assert.equal(activityLine('Bash', { command: 'termfleet-team ask paper-bot "status?"' }), 'Waiting for a terminal agent\'s answer');
   assert.equal(activityLine('Bash', { command: 'termfleet-team wait paper-bot' }), 'Waiting for a terminal agent to finish');
   assert.equal(activityLine('Bash', { command: 'termfleet-team send paper-bot "go"' }), 'Handing work to a terminal agent');
-  assert.match(brainBrief({ id: 'b', name: 'Q', job: 'x', rules: '' }, {}), /waits at most 20 seconds[^`]*woken when it finishes/);
+  const instructions=brainBrief({ id: 'b', name: 'Q', job: 'x', rules: '' }, {});
+  assert.doesNotMatch(instructions,/you are woken when it finishes|wakes you once|automatically woken|automatically wake/i);
+  assert.match(instructions,/receipt|observed/i);
+  assert.match(instructions,/original chat/i);
+  assert.match(instructions,/unsupported|unverified/i);
 });
 
 test('the bot summary says when the current step started', () => {

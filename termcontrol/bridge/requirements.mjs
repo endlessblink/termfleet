@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 import { repairRequestCompletion, recordOwnerConfirmedRepair } from '../../scripts/lib/reliability-intake.mjs';
 import { seenProofProblem } from '../../scripts/lib/seen-proof.mjs';
 import { openStore, shadowAppend } from './task-store.mjs';
@@ -222,6 +223,12 @@ function readEvents(dir) {
 
 function withLock(dir, fn) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // Native owner launch holds this same fixed inode through validation/spawn.
+  // Keep the legacy writer lock inside it; never unlink the kernel lock.
+  return withFileMutationLock(ledgerFile(dir),()=>withLegacyLock(dir,fn),{waitForWriter:true});
+}
+
+function withLegacyLock(dir, fn) {
   const lock = path.join(dir, '.lock');
   const until = Date.now() + 5000;
   for (;;) {

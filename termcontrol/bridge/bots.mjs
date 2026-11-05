@@ -1,6 +1,11 @@
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
-import { mutateHelperHistory } from '../../scripts/lib/helper-history.mjs';
-import { validOwnerFollowAssignment, validOwnerFollowProof, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
+import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
+import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
+import { createOwnerReportIntent, validOwnerReportIntent, validAnyOwnerReportIntent, ownerReportHelper, ownerReportProjection, validOwnerReportObservation, retainOwnerReportDebt } from './owner-report-intent.mjs';
+import {ownerReportAssignmentBy,ownerReportSourceBinding,ownerReportSourcesDigest} from './owner-report-source.mjs';
+import {takeOwnerReportRetirement} from './owner-checked-report.mjs';
+import {createReportOnlyGrant,validReportOnlyGrant,takeReportReceiverAttempt} from './owner-report-recovery.mjs';
+import {ownerReportDiagnostics} from './owner-report-diagnostics.mjs';
 import { REPORT_ORIGIN, HELD_REPORT_ERROR, repairOrigin, makeCoordinationReport, validCoordinationReport } from './coordination-reports.mjs';
 import { recoverCoordinationFinal } from './coordination-report-recovery.mjs';
 import { assignmentDigest, assignmentClaim, assignmentAcknowledged } from '../../scripts/lib/owner-assignment.mjs';
@@ -8,7 +13,7 @@ import { isInternalCheckError } from '../app/internal-check-state.mjs';
 import { stateOf } from './orchestrate.mjs';
 import { gentleCommand } from '../../scripts/lib/cpu-priority.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
-import { BOT_CALLER_TOKEN_ENV, validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent } from '../../scripts/lib/bot-caller.mjs';
+import { BOT_CALLER_TOKEN_ENV, validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
 import { pendingChatQuestions } from './continuation-review-observer.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './bot-requirements-command.mjs';
 import { statedRules, withRules } from './stated-rules.mjs';
@@ -197,7 +202,8 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Do light work and quick fixes yourself: read files, search, check status, answer questions, or edit a single file directly when no terminal agent is working on that file.',
     '- Larger changes, builds, tests, parallel work and long jobs go to terminal agents, which you direct with the termfleet-team command:',
     '  `termfleet-team list` (who is working on what), `termfleet-team read <who>` (their latest messages),',
-    '  `termfleet-team send <who> "<task>"` (hand work over), `termfleet-team ask <who> "<question>"` (waits at most 20 seconds for the answer; if it is not ready you are woken when it finishes, so then just tell Noam it is in progress and stop: never wait or poll in a loop),',
+    '  `termfleet-team report <assignmentId>` explicitly asks the host to check a captured result and read back its saved report in this original chat. Only the registered fixed plan-progress assertion checker is supported; arbitrary helper text and unsupported work remain owed and unverified. Supply only the assignment ID, never a result, policy or proof. This command does not dispatch work, wake an agent, resume it or mark its task complete.',
+    '  `termfleet-team send <who> "<task>"` (hand work over), `termfleet-team ask <who> "<question>"` (waits at most 20 seconds; submission is not a receipt or checked result. If unfinished, say the result is still owed and whether a supported receiver is available. Never promise a wake or poll in a loop),',
     '  `termfleet-team start --cwd <folder> --task "<task>"` (open a new terminal agent for a job; it starts in Codex. Add `--provider claude` only when the job needs complex reasoning or handling a conversation),',
     '  `termfleet-session-digest recent --cwd <folder>` and `termfleet-session-digest search <words> --cwd <folder>` (what earlier terminal agent sessions in a folder said and decided, from their own records: look there before telling Noam you do not know),',
     "  never run a headed (visible) browser or test, drive Noam's real Chrome, or open a window on his screen unless he approves it with a button question in the app: use headless runs or a private virtual screen (xvfb-run),",
@@ -235,10 +241,10 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- `termfleet-memory propose "<one or two sentences>" --kind preference|decision|fact|lesson` suggests something to remember; it counts only after Noam approves it.',
     '- `termfleet-asks done|ready|partial|dropped <n> "<proof or note>"` marks his numbered requests. Use `ready` (not `partial`) when it is built and live but Noam has not tried it yet; the note says exactly what he should try, in a few words (e.g. "open a bot chat on the phone and tap 25/30"). It stays quiet: no notification, and it is NOT in his "Waiting for you" list (that list is only for approvals and questions that block work until he acts); untried work goes into one quiet "try later" task, never a ping. When he says it works, mark it `done`.',
     '- Every message from Noam is also split into items with ids (R-12), each in his exact words (`termfleet-asks items` lists them). You cannot end a turn while one is untaken. Take each one: hand it to a terminal with `termfleet-team send <who> --req R-12,R-13 "<task>"` (his words for those items, his open words on the same topic and the ones he already approved go with it automatically; the send fails loudly if the terminal did not really receive it), answer it (`termfleet-asks answered R-12 "<answer>"`), ask him (`termfleet-asks waiting R-12 "<question>"`) or mark it background (`termfleet-asks context R-12 "<why>"`). Give items a topic (`termfleet-asks topic R-12 title-strip`). Before you tell him an item is ready, check its evidence in the list (`termfleet-asks items`) against his words; ready/done needs evidence per item (`--evidence "<screenshot or test output>"`). Tell Noam the result in 1-3 plain sentences: what is now true, what is not done yet, what to try. No item ids, no quoted words, no table: the chat shows the per-item list (his words, what was done, the evidence) under your reply\'s Details toggle. When he says an item works, lock it (`termfleet-asks lock R-12 --owner-words <his message id>`): later work on that topic must re-check it first.',
-    '- You wake up by yourself on schedules (`termfleet-team routine add --time 09:00 --days weekdays --message "<what to do>"`), when a terminal agent you started finishes, and when new code lands in a folder you watch (`termfleet-team watch add <folder>`). Messages starting with [Event] come from these, not from Noam.',
+    '- Schedules, terminal completion observations and watched folders can produce events. An event is not proof you can run, that the work is correct or that Noam received its result. Messages starting with [Event] are observations, not new approval from Noam.',
     '- Skills: Noam\'s shared skill library holds tested ways of doing recurring jobs; when he says "Use the <name> skill" or types /<name>, follow it. `termfleet-skill list` shows them, and his own skills in ~/.claude/skills, ~/.codex/skills and ~/.config/opencode/skills work the same way (read <folder>/<name>/SKILL.md and follow it). Never say a bot cannot run a skill. When a process worked and will recur, offer to save it: `termfleet-skill save <name-with-dashes> --description "<when to use it>" --body "<the steps, what to check, what needs Noam\'s approval>"`. It is only a suggestion until he approves it.',
     '- The bots\' browser: Chrome on Noam\'s PC that only bots use, with shared sign-ins. Use the browser tools for web tasks that need clicking or signing in (plain reading can use web search). You get your own window there: you see only your own pages, other bots browse at the same time in theirs, and your window closes when your task ends. If the browser tools cannot connect, run `termfleet-browser start` once. Never type passwords, codes or card numbers. When a step needs Noam (signing in, a code, a choice), run `termfleet-browser ask-noam "<exactly what he should do in your window>"`, tell him the same in one line, and stop: your window stays open, and when he hands it back his note arrives as a message; then look at the page and carry on. If a browser tool says Noam has taken over, stop and wait for his note. Before anything that pays, sends, posts or deletes, ask him first.',
-    '- You only act when a message or an event arrives; nothing runs between them. So never say you will check or do something later unless you set up the wake-up first: `termfleet-team follow <who>` wakes you once when that agent finishes (then the follow ends; `termfleet-team unfollow <who>` or `unfollow --all` stops it sooner), `termfleet-team routine add` wakes you at a time. Report on another agent\'s work only when Noam asked for it. Otherwise do it now; say it is waiting for Noam only for one of the real reasons above. Do not end with "Next I\'m doing" unless a wake-up is set.',
+    '- You act only through a currently authorized message or event. `termfleet-team follow <who>` requests observation; it does not guarantee a later run or delivery. Keep the exact result owed to the original chat until independently checked and its saved message is read back there. Unsupported checking or an unavailable receiver leaves it unverified; do not promise a wake, resume stopped work or tell Noam a report arrived without that readback. `unfollow` ends observation, not an owed report. Report on another agent\'s work only when Noam asked for it.',
     card ? `\n${card}` : '',
     handover ? `\nYou are continuing after a fresh start (your previous conversation filled up). Pick up exactly here:\n${handover}` : '',
   ].filter((l) => l !== '').join('\n');
@@ -839,10 +845,24 @@ export class Bots {
   write(bot, { create = false, previousGeneration = bot?.generationId } = {}) {
     // Only explicit creation may make a conversation directory. An asynchronous
     // writer from before Remove/Restore never acquires the new incarnation.
-    if (!bot?.id) return false;
+    if (!/^[0-9a-f]{12}$/.test(bot?.id||'')) return false;
+    if(create)fs.mkdirSync(this.dir,{recursive:true,mode:0o700});
+    try{return withFileMutationLock(path.join(this.dir,bot.id+'.bot-write'),()=>{
     const saved = this.read(bot.id);
     if (create ? saved || fs.existsSync(this.folder(bot.id)) : !saved || saved.generationId !== previousGeneration) return false;
+    const revision=value=>value?.ownerAuthorityRevision??0;
+    if(!Number.isSafeInteger(revision(bot)) || revision(bot)<0 || saved && revision(bot)!==revision(saved))return false;
+    if(saved?.ownerAssignments)bot.ownerAssignments=retainOwnerReportDebt(bot.ownerAssignments,saved.ownerAssignments,takeOwnerReportRetirement(bot),takeReportReceiverAttempt(bot));
+    if(bot.paused===true)for(const claim of [bot.ownerTaskReturn,bot.agentTask]){
+      if(['granted','claimed'].includes(claim?.helperReturn?.state)){
+        claim.helperReturn.state='cancelled';claim.helperReturn.cancelledAt=this.now();
+      }
+    }
     for (const record of Object.values(bot.ownerAssignments || {})) {
+      const intent=record?.reportIntent;
+      if(validAnyOwnerReportIntent(intent)&&validReportOnlyGrant(intent)&&!record.receiverRevocation
+        &&(bot.paused===true||!ownerProviderSnapshotCurrent(bot,{provider:'codex',sessionId:intent.core.callerSessionId,providerSnapshot:intent.core.reportOnlyGrant.providerSnapshot})))
+        record.receiverRevocation={version:1,at:this.now(),reason:bot.paused===true?'bot-paused':'provider-route-changed'};
       if (record?.version !== 1 || !record.claim?.helperReturn) continue;
       if (bot.ownerTaskReturn?.claimId === record.claim.claimId) record.claim = structuredClone(bot.ownerTaskReturn);
       const grant=record.claim.helperReturn;
@@ -850,6 +870,15 @@ export class Bots {
         grant.state='cancelled'; grant.cancelledAt=this.now();
       }
     }
+    // A revision is concurrency evidence, never an execution grant. Every
+    // authority transition invalidates stale snapshots, including ordinary
+    // writers that would otherwise restore a pre-Stop ownerTaskReturn.
+    const authority=value=>assignmentDigest({paused:value?.paused===true,stop:value?.coordinationReportStopId??null,helperStop:value?.helperStop??null,
+      provider:value?.provider??null,active:value?.active??null,sessions:value?.sessions??null,
+      ownerTaskReturn:value?.ownerTaskReturn??null,agentTask:value?.agentTask??null,
+      assignments:Object.fromEntries(Object.entries(value?.ownerAssignments||{}).filter(([,record])=>record?.claim).map(([id,record])=>[id,record.claim]))});
+    bot.ownerAuthorityRevision=revision(saved)+(saved && authority(saved)!==authority(bot)?1:0);
+    if(!Number.isSafeInteger(bot.ownerAuthorityRevision))return false;
     const dir = this.folder(bot.id);
     if (create) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     // The provider fields go to the one home first; bot.json keeps only the rest (a crash in between leaves the home authoritative).
@@ -860,6 +889,7 @@ export class Bots {
     fs.writeFileSync(tmp, JSON.stringify(rest, null, 1), { mode: 0o600 });
     fs.renameSync(tmp, path.join(dir, 'bot.json'));
     return true;
+    });}catch{return false;}
   }
 
   messages(id) {
@@ -867,6 +897,11 @@ export class Bots {
       return recoverProgressQuestions(fs.readFileSync(path.join(this.folder(id), 'chat.jsonl'), 'utf8').split('\n').filter(Boolean)
         .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
     } catch { return []; }
+  }
+
+  /** All canonical chat appends share this synchronous, cross-process boundary. */
+  withChatMutation(id,action) {
+    return withFileMutationLock(path.join(this.folder(id),'chat.jsonl'),action);
   }
 
   append(id, message) {
@@ -887,7 +922,7 @@ export class Bots {
     if (message.role === 'bot' && message.text) message = { ...message, ...readableReply(message.text) };
     if (message.structure?.remaining) console.error(`[bots] Message structure issue: ${message.structure.remaining}`);
     const entry = { id: newId(), at: this.now(), ...message };
-    fs.appendFileSync(path.join(this.folder(id), 'chat.jsonl'), JSON.stringify(entry) + '\n', { mode: 0o600 });
+    this.withChatMutation(id,()=>fs.appendFileSync(path.join(this.folder(id), 'chat.jsonl'), JSON.stringify(entry) + '\n', { mode: 0o600 }));
     return entry;
   }
 
@@ -961,6 +996,7 @@ export class Bots {
     const replyFailed = last?.role === 'error' && !internalCheckFailure;
     const working = this.running.get(id);
     const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
+      reports: ownerReportDiagnostics(bot),
       continuations: Object.entries(bot.helperEvents || {}).filter(([, event]) => event.continuation && event.continuation.state !== 'resolved')
         .map(([eventId, event]) => ({ eventId, pane: event.identity.paneId, sessionId: event.identity.sessionId,
           state: event.continuation.state, attempts: event.continuation.attempts, exhausted: event.continuation.exhausted === true,
@@ -2476,7 +2512,9 @@ export class Bots {
     }
     this.handed.set(msg.id, { bot: id, brain: forBrain, items: questionClaim ? [...questionClaim.requestIds] : (items || []).map((it) => it?.id).filter(Boolean) });
     if (this.handed.size > 300) this.handed.delete(this.handed.keys().next().value);
-    if (owner) this.append(id, { role: 'activity', text: 'קיבלתי, עובד על זה...' });
+    // Intake confirms only the saved message, before execution admission below.
+    // A note also stays out of the UI's "Worked" activity-step grouping.
+    if (owner) this.append(id, { role: 'note', text: 'ההודעה התקבלה.' });
     if (owner) {
       // A lasting rule he states is kept in this bot's standing rules now, and he sees that once.
       try {
@@ -2524,6 +2562,8 @@ export class Bots {
    */
   retract(id, msgId) {
     if (!this.read(id)) return { error: 'That bot no longer exists.' };
+    return this.withChatMutation(id,()=>{
+    if (!this.read(id)) return { error: 'That bot no longer exists.' };
     const key = String(msgId || '');
     const chat = this.messages(id);
     const at = chat.findIndex((m) => m.id === key);
@@ -2548,6 +2588,7 @@ export class Bots {
       try { const r = markRequirement({ status: 'dropped', id: rid, note: 'Noam deleted this message before the bot saw it.', by: 'message-delete' }, { dir: this.reqDir() }); if (r?.events) recordRequirements(r.events, { dir: this.reqDir() }); } catch { /* the message itself is gone */ }
     }
     return { ok: true, message: gone, cancelled };
+    });
   }
 
   /** Pulls his message out of every place it waits before reaching the bot. True when it was still waiting. */
@@ -2926,15 +2967,228 @@ export class Bots {
   }
 
   /** Seal only a prospective original claim after a clean turn and exact delivered assignment. */
+  /** Internal host preparation only; reservation neither sends input nor grants a wake.
+   * The fixed dispatcher must derive host facts and hash its actual frame before use.
+   * No public endpoint may accept the third argument from its request body.
+   */
+  /** New direct-exec helper admission; no historical claim or batch upgrade. */
+  exclusiveOwnerLaunchCurrent(caller,assignmentId) {
+    try {
+      const id=caller?.id,bot=this.read(id),slot=this.running.get(id),claim=bot?.ownerTaskReturn,grant=claim?.helperReturn,chat=this.strictTaskChat(id);
+      if(caller.provider!=='codex'||caller.workflowScope?.kind!=='owner-request-v1'||!workflowScopeCurrent(caller,bot,chat,{ownerWordsBase:this.ownerWordsBase})
+        ||claim?.taskAssignmentVersion!==1||claim.state!=='executing'||assignmentId!==claim.claimId||claim.ownerBatch||claim.questionContinuation||Object.keys(bot.questionTaskBudgets||{}).length
+        ||grant?.state!=='granted'||grant.expiresAt<=this.now()||!this.ownerReturnScope(id,claim)||caller.issuingTurnId!==slot?.turnId
+        ||slot.cancelled||slot.agentTask||slot.coordination||slot.returnBlocked||slot.evidenceFailed||slot.pendingTools?.size
+        ||this.closing||bot.paused===true||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
+        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
+        ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length))return null;
+      const row=chat.find(row=>row.id===claim.messageId),receipt=findOwnerWords(claim.messageId,this.ownerWordsBase?{base:this.ownerWordsBase}:{});
+      if(!row||!receipt||receipt.botId!==id||receipt.text!==row.text||receipt.at!==row.at)return null;
+      return {bot,claim,grant,ownerSources:[{messageId:claim.messageId,sha256:assignmentDigest(row),receiptSha256:assignmentDigest(receipt)}]};
+    }catch{return null;}
+  }
+
+  reserveOwnerReportIntent(caller, body, host = {}) {
+    const denied={ok:false,code:'report_intent_refused',message:'Exact reporting ownership could not be reserved. Nothing was dispatched.'};
+    try {
+      const id=caller?.id,bot=this.read(id),slot=this.running.get(id),claim=bot?.ownerTaskReturn,grant=claim?.helperReturn;
+      const chat=this.strictTaskChat(id),pane=host.pane,c=host.checkpoint,presence=pane?.providerPresence;
+      if(!body || Object.keys(body).sort().join(',')!=='assignmentId,deliveryId,framedSha256,paneId,requestIds'
+        || caller.provider!=='codex' || caller.workflowScope?.kind!=='owner-request-v1'
+        || !workflowScopeCurrent(caller,bot,chat,{ownerWordsBase:this.ownerWordsBase})
+        || claim?.taskAssignmentVersion!==1 || claim.state!=='executing' || body.assignmentId!==claim.claimId
+        || grant?.state!=='granted' || grant.expiresAt<=this.now() || !this.ownerReturnScope(id,claim)
+        || caller.issuingTurnId!==slot?.turnId || slot.cancelled || slot.agentTask || slot.coordination || slot.returnBlocked || slot.evidenceFailed
+        || this.closing || bot.paused===true || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch || this.verifyingProviders?.has(id)
+        || bot.queued?.length || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
+        || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size || pendingChatQuestions(chat).length
+        || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)
+        || JSON.stringify(body.requestIds)!==JSON.stringify(claim.requestIds)
+        || !pane || pane.id!==body.paneId || pane.provider!=='codex' || pane.alive!==true || !pane.sessionId || !pane.runtimeRunId
+        || ['closed','unknown'].includes(stateOf(pane)) || presence?.state!=='running'
+        || presence.provider!==pane.provider || presence.sessionId!==pane.sessionId || presence.runtimeRunId!==pane.runtimeRunId
+        || !Number.isSafeInteger(presence.observedAt) || presence.observedAt>this.now() || this.now()-presence.observedAt>1000
+        || !c || c.initializing || c.kind || c.unresolved
+        || !isDeepStrictEqual(host.stop,{report:bot.coordinationReportStopId??null,helper:bot.helperStop??null}))return denied;
+      const origins=[...(questionTaskOrigins(claim)||[{messageId:claim.messageId}]),...(claim.questionContinuation?.parameters||[]).map(p=>({messageId:p.answerId}))];
+      const ownerSources=[...new Set(origins.map(row=>row.messageId))].map(messageId=>{
+        const row=chat.find(row=>row.id===messageId),receipt=findOwnerWords(messageId,this.ownerWordsBase?{base:this.ownerWordsBase}:{});
+        if(!row || !receipt || receipt.botId!==id || receipt.text!==row.text || receipt.at!==row.at)throw Error('Owner source changed.');
+        return {messageId,sha256:assignmentDigest(row),receiptSha256:assignmentDigest(receipt)};
+      });
+      const {items}=loadStrictRequirementsLedger(this.reqDir(),{requestedIds:claim.requestIds});
+      const existing=bot.ownerAssignments?.[claim.claimId];
+      const requestSourceBinding=existing?.reportIntent?existing.reportIntent.core.requestSourceBinding:ownerReportSourceBinding(items,claim.requestIds);
+      const requestSourcesSha256=ownerReportSourcesDigest(items,claim.requestIds,requestSourceBinding,{botId:id,claimId:claim.claimId,paneId:pane.id,deliveryId:body.deliveryId});
+      if(existing?.reportIntent){
+        const old=existing.reportIntent,a=old.core?.assignment;
+        if(!validOwnerReportIntent(old) || a.botId!==id || a.claimId!==claim.claimId || a.generationId!==caller.generationId
+          || a.issuingTurnId!==caller.issuingTurnId || old.core.callerSessionId!==caller.sessionId
+          || a.paneId!==pane.id || a.sessionId!==pane.sessionId || old.core.runtimeRunId!==pane.runtimeRunId
+          || !isDeepStrictEqual(old.core.providerLifetime,{rootPid:presence.rootPid,rootStartTime:presence.rootStartTime,pid:presence.pid,startTime:presence.startTime})
+          || !isDeepStrictEqual(old.core.ownerSources,ownerSources) || old.core.requestSourcesSha256!==requestSourcesSha256
+          || a.deliveryId!==body.deliveryId || a.framedSha256!==body.framedSha256 || !isDeepStrictEqual(a.checkpoint,c)
+          || !isDeepStrictEqual(old.core.stop,host.stop) || !isDeepStrictEqual(old.core.checkPolicy??null,host.checkPolicy??null) || !isDeepStrictEqual(a.requestIds,body.requestIds))return denied;
+        return {ok:true,assignmentId:claim.claimId,reportIntentId:a.id,state:'reserved-unsent',duplicate:true,message:'Reporting ownership is reserved; input remains unsent.'};
+      }
+      // A sealed legacy assignment cannot silently acquire a different prospective identity.
+      if(existing)return denied;
+      const assignment={version:1,kind:'owner-follow-delivery-v1',id:crypto.randomUUID(),accepted:true,botId:id,claimId:claim.claimId,
+        ownerMessageId:claim.messageId,generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,requestIds:[...claim.requestIds],
+        paneId:pane.id,provider:pane.provider,sessionId:pane.sessionId,deliveryId:body.deliveryId,framedSha256:body.framedSha256,checkpoint:structuredClone(c)};
+      const reportIntent=createOwnerReportIntent({assignment,runtimeRunId:pane.runtimeRunId,
+        providerLifetime:{rootPid:presence.rootPid,rootStartTime:presence.rootStartTime,pid:presence.pid,startTime:presence.startTime},callerSessionId:caller.sessionId,ownerSources,
+        requestSourcesSha256,requestSourceBinding,checkPolicy:host.checkPolicy,reportOnlyGrant:createReportOnlyGrant(host.checkPolicy,grant.providerSnapshot),stop:host.stop,at:this.now()});
+      bot.ownerAssignments={...bot.ownerAssignments,[claim.claimId]:{version:1,reportIntent,dispatch:{version:1,state:'reserved-unsent'},report:{version:1,state:'owed'}}};
+      if(this.writeHelperState(bot)!==true || !isDeepStrictEqual(this.read(id)?.ownerAssignments?.[claim.claimId]?.reportIntent,reportIntent))return denied;
+      return {ok:true,assignmentId:claim.claimId,reportIntentId:assignment.id,state:'reserved-unsent',message:'Reporting ownership is reserved; input remains unsent.'};
+    }catch{return denied;}
+  }
+
+  ownerReportDispatchCurrent(caller, binding, host) {
+    try {
+      const record=this.read(caller.id)?.ownerAssignments?.[binding.assignmentId],intent=record?.reportIntent,a=intent?.core?.assignment;
+      if(!validOwnerReportIntent(intent) || a.id!==binding.reportIntentId || a.framedSha256!==binding.framedSha256)return false;
+      return this.reserveOwnerReportIntent(caller,{assignmentId:a.claimId,paneId:a.paneId,deliveryId:a.deliveryId,framedSha256:a.framedSha256,requestIds:a.requestIds},host).ok===true;
+    }catch{return false;}
+  }
+
+  enrollOwnerReportDispatch(caller,binding,host) {
+    try {
+      if(!this.ownerReportDispatchCurrent(caller,binding,host))return false;
+      const intent=this.read(caller.id).ownerAssignments[binding.assignmentId].reportIntent;
+      const helper={...ownerReportHelper(intent),at:this.now(),completionEnrollment:structuredClone(intent.core.assignment.checkpoint)};
+      return mutateHelperHistory(path.join(this.folder(caller.id),'helpers.json'),rows=>{
+        if(!this.ownerReportDispatchCurrent(caller,binding,host))throw Error('Reporting owner changed before enrollment.');
+        const matches=rows.filter(row=>row.followAssignment?.claimId===binding.assignmentId);
+        if(matches.length){
+          if(matches.length!==1 || matches[0].ended || !isDeepStrictEqual(matches[0].followAssignment,helper.followAssignment)
+            || !isDeepStrictEqual(matches[0].parentCaller,helper.parentCaller))throw Error('Reporting enrollment conflicts.');
+          return {next:null,value:true};
+        }
+        return {next:[...rows,helper],value:true};
+      })===true;
+    }catch{return false;}
+  }
+
+  claimOwnerReportDispatch(caller,binding,host) {
+    try {
+      if(!this.ownerReportDispatchCurrent(caller,binding,host))return null;
+      const bot=this.read(caller.id),record=bot.ownerAssignments[binding.assignmentId];
+      if(record.dispatch?.state!=='reserved-unsent' || record.report?.state!=='owed')return null;
+      const helpers=JSON.parse(fs.readFileSync(path.join(this.folder(caller.id),'helpers.json'),'utf8'));
+      const selected=helpers.filter(row=>row.followAssignment?.id===binding.reportIntentId);
+      if(selected.length!==1 || selected[0].ended || !isDeepStrictEqual(selected[0].followAssignment,record.reportIntent.core.assignment))return null;
+      const dispatch={version:1,state:'effect-claimed',attemptId:crypto.randomUUID(),at:this.now(),effects:[]};
+      record.dispatch=dispatch;
+      if(this.writeHelperState(bot)!==true || !isDeepStrictEqual(this.read(caller.id)?.ownerAssignments?.[binding.assignmentId]?.dispatch,dispatch))return null;
+      return dispatch.attemptId;
+    }catch{return null;}
+  }
+
+  recordOwnerReportAssignment(caller,binding,attemptId,host) {
+    try {
+      if(!this.ownerReportDispatchCurrent(caller,binding,host))return false;
+      const record=this.read(caller.id)?.ownerAssignments?.[binding.assignmentId],d=record?.dispatch,a=record?.reportIntent?.core.assignment;
+      if(d?.state!=='effect-claimed'||d.attemptId!==attemptId||d.effects?.length!==0)return false;
+      const snapshot=loadStrictRequirementsSnapshot(this.reqDir()),by=ownerReportAssignmentBy(a);
+      const existing=a.requestIds.map(id=>snapshot.ledger.items.get(id)?.assigned?.filter(row=>row.by===by)||[]);
+      if(existing.some(rows=>rows.length))return existing.every(rows=>rows.length===1)&&this.ownerReportDispatchCurrent(caller,binding,host);
+      recordRequirements(a.requestIds.map(id=>({e:'assign',id,pane:a.paneId,delivery:a.deliveryId,by})),{dir:this.reqDir(),expectedLedgerSha256:snapshot.sha256,fsync:true});
+      const {items}=loadStrictRequirementsLedger(this.reqDir(),{requestedIds:a.requestIds});
+      return a.requestIds.every(id=>{const tail=items.get(id).assigned.at(-1);return tail?.by===by&&tail.pane===a.paneId&&tail.delivery===a.deliveryId;})
+        && this.ownerReportDispatchCurrent(caller,binding,host);
+    }catch{return false;}
+  }
+
+  recordOwnerReportEffect(id,assignmentId,attemptId,phase) {
+    try {
+      const bot=this.read(id),record=bot?.ownerAssignments?.[assignmentId],d=record?.dispatch;
+      if(!validOwnerReportIntent(record?.reportIntent) || d?.state!=='effect-claimed' || d.attemptId!==attemptId
+        || !['paste','enter'].includes(phase) || d.effects?.includes(phase)
+        || (phase==='paste' ? d.effects?.length!==0 : !isDeepStrictEqual(d.effects,['paste'])))return false;
+      d.effects=[...d.effects,phase];
+      return this.writeHelperState(bot)===true && isDeepStrictEqual(this.read(id)?.ownerAssignments?.[assignmentId]?.dispatch,d);
+    }catch{return false;}
+  }
+
+  finishOwnerReportDispatch(id,assignmentId,attemptId,{state,reason=''}) {
+    try {
+      const bot=this.read(id),record=bot?.ownerAssignments?.[assignmentId],d=record?.dispatch;
+      if(!validOwnerReportIntent(record?.reportIntent) || !['submitted-unverified','uncertain','blocked-unsent'].includes(state)
+        || (state==='blocked-unsent' ? d?.state!=='reserved-unsent' || attemptId!==null : d?.state!=='effect-claimed' || d.attemptId!==attemptId))return false;
+      record.dispatch={...d,state,reason:String(reason).slice(0,512),finishedAt:this.now()};
+      return this.writeHelperState(bot)===true && isDeepStrictEqual(this.read(id)?.ownerAssignments?.[assignmentId]?.dispatch,record.dispatch);
+    }catch{return false;}
+  }
+
+  /** Read-only receiver guard. Capture is necessary, never correctness authority. */
+  ownerCheckedReportState(caller,assignmentId) {
+    try {
+      const id=caller?.id,bot=this.read(id),slot=this.running.get(id),chat=this.strictTaskChat(id);
+      const record=bot?.ownerAssignments?.[assignmentId],intent=record?.reportIntent,projection=ownerReportProjection(record),a=projection?.assignment;
+      if(!projection||!intent.core.checkPolicy||caller.provider!=='codex'
+        ||caller.workflowScope?.kind!=='owner-request-v1'||!workflowScopeCurrent(caller,bot,chat,{ownerWordsBase:this.ownerWordsBase})
+        ||!slot||slot.turnId!==caller.issuingTurnId||slot.cancelled||slot.coordination||slot.returnBlocked||slot.evidenceFailed
+        ||this.closing||bot.paused||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
+        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
+        ||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
+        ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
+        ||a.botId!==id||a.generationId!==caller.generationId||intent.core.callerSessionId!==caller.sessionId
+        ||!isDeepStrictEqual(intent.core.stop,{report:bot.coordinationReportStopId??null,helper:bot.helperStop??null}))return null;
+      const historical=slot.ownerAssignmentId||null,claim=historical?assignmentClaim(bot,historical):bot.ownerTaskReturn;
+      if(claim?.claimId!==assignmentId||!this.ownerReturnScope(id,claim,historical))return null;
+      for(const source of intent.core.ownerSources){
+        const row=chat.find(row=>row.id===source.messageId),receipt=findOwnerWords(source.messageId,this.ownerWordsBase?{base:this.ownerWordsBase}:{});
+        if(assignmentDigest(row)!==source.sha256||!receipt||assignmentDigest(receipt)!==source.receiptSha256)return null;
+      }
+      const {items}=loadStrictRequirementsLedger(this.reqDir(),{requestedIds:a.requestIds});
+      if(ownerReportSourcesDigest(items,a.requestIds,intent.core.requestSourceBinding,{botId:id,claimId:assignmentId,paneId:a.paneId,deliveryId:a.deliveryId})!==intent.core.requestSourcesSha256)return null;
+      const observation=record.reportObservation;
+      if(!validOwnerReportObservation(record,observation))return null;
+      return {bot,record};
+    }catch{return null;}
+  }
+
+  /** Report-only host receiver: no original caller, execution slot or helper-return grant. */
+  ownerReportReceiverState(id,assignmentId,{attemptId=null}={}) {
+    try {
+      const bot=this.read(id),chat=this.strictTaskChat(id),record=bot?.ownerAssignments?.[assignmentId],intent=record?.reportIntent,projection=ownerReportProjection(record),a=projection?.assignment;
+      if(!projection||!validReportOnlyGrant(intent)||record.report?.state!=='owed'||record.receiverRevocation
+        ||(record.receiverAttempt && !(attemptId&&record.receiverAttempt.id===attemptId&&record.receiverAttempt.state==='claimed'))
+        ||this.running.has(id)||bot.inflight||this.closing||bot.paused||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
+        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
+        ||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
+        ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
+        ||a.botId!==id||a.claimId!==assignmentId||a.generationId!==bot.generationId
+        ||!ownerProviderSnapshotCurrent(bot,{provider:'codex',sessionId:intent.core.callerSessionId,providerSnapshot:intent.core.reportOnlyGrant.providerSnapshot})
+        ||!isDeepStrictEqual(intent.core.stop,{report:bot.coordinationReportStopId??null,helper:bot.helperStop??null})
+        ||!intent.core.ownerSources.some(source=>source.messageId===chat.findLast(row=>row.role==='operator')?.id))return null;
+      for(const source of intent.core.ownerSources){
+        const rows=chat.filter(row=>row.id===source.messageId),receipt=findOwnerWords(source.messageId,this.ownerWordsBase?{base:this.ownerWordsBase}:{});
+        if(rows.length!==1||rows[0].role!=='operator'||rows[0].deleted||rows[0].from||assignmentDigest(rows[0])!==source.sha256||!receipt||assignmentDigest(receipt)!==source.receiptSha256)return null;
+      }
+      const {items}=loadStrictRequirementsLedger(this.reqDir(),{requestedIds:a.requestIds});
+      if(a.requestIds.some(key=>['dropped','context'].includes(items.get(key)?.status))
+        ||ownerReportSourcesDigest(items,a.requestIds,intent.core.requestSourceBinding,{botId:id,claimId:assignmentId,paneId:a.paneId,deliveryId:a.deliveryId})!==intent.core.requestSourcesSha256)return null;
+      const observation=record.reportObservation;
+      if(!validOwnerReportObservation(record,observation))return null;
+      return {bot,record};
+    }catch{return null;}
+  }
+
   sealOwnerAssignment(id, claim) {
     try {
       const bot=this.read(id),grant=claim.helperReturn;
       if(claim.taskAssignmentVersion!==1 || claim.state!=='produced-unverified' || grant?.state!=='granted'
         || !grant.sessionId || !grant.issuingTurnId || !this.ownerReturnScope(id,claim)
-        || bot.ownerTaskReturn?.claimId!==claim.claimId || bot.ownerAssignments?.[claim.claimId])return false;
+        || bot.ownerTaskReturn?.claimId!==claim.claimId)return false;
+      const existing=bot.ownerAssignments?.[claim.claimId];
+      if(existing && (existing.core || existing.claim || !validOwnerReportIntent(existing.reportIntent)))return false;
       const helpers=JSON.parse(fs.readFileSync(path.join(this.folder(id),'helpers.json'),'utf8'));
       const helper=this.ownerAssignmentHelper(helpers,claim,id);
       if(!helper)return false;
+      if(existing && (!helper.followAssignment || !isDeepStrictEqual(helper.followAssignment,existing.reportIntent.core.assignment)))return false;
       const {items}=loadStrictRequirementsLedger(this.reqDir(),{requestedIds:claim.requestIds});
       const assignments=claim.requestIds.map(id=>({id,...items.get(id)?.assigned?.at(-1)}));
       if(assignments.some(row=>row.pane!==helper.paneId || typeof row.delivery!=='string' || !row.delivery
@@ -2943,7 +3197,7 @@ export class Bots {
       const core={...(claim.questionContinuation ? {questionContinuation:structuredClone(claim.questionContinuation)} : {}),claimId:claim.claimId,messageId:claim.messageId,generationId:claim.generationId,requestIds:[...claim.requestIds],
         issuingTurnId:grant.issuingTurnId,sessionId:grant.sessionId,providerSnapshot:structuredClone(grant.providerSnapshot),expiresAt:grant.expiresAt,
         helper:this.ownerAssignmentHelperCore(helper),assignments,...(claim.ownerBatch ? {ownerBatch:structuredClone(claim.ownerBatch)} : {})};
-      bot.ownerAssignments={...bot.ownerAssignments,[claim.claimId]:{version:1,core,coreSha256:assignmentDigest(core),claim:structuredClone(claim)}};
+      bot.ownerAssignments={...bot.ownerAssignments,[claim.claimId]:{...existing,version:1,core,coreSha256:assignmentDigest(core),claim:structuredClone(claim)}};
       this.writeHelperState(bot);
       return Boolean(assignmentClaim(this.read(id),claim.claimId));
     }catch{return false;}
@@ -3159,6 +3413,7 @@ export class Bots {
   }
 
   appendReportEvidence(id, row) {
+    return this.withChatMutation(id,()=>{
     const entry={id:newId(),at:this.now(),...row};
     const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),fs.constants.O_WRONLY|fs.constants.O_APPEND|fs.constants.O_NOFOLLOW);
     try {
@@ -3166,6 +3421,7 @@ export class Bots {
       fs.writeFileSync(fd,JSON.stringify(entry)+'\n'); fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
     return this.confirmReportEvidence(id,entry);
+    });
   }
 
   reviewCoordinationReport(body) {
@@ -4033,7 +4289,7 @@ export class Bots {
     const since = [];
     for (let k = chat.length - 1; k >= 0 && chat[k].role !== 'operator'; k--) since.unshift(chat[k]);
     const to = [...new Set(since.filter((e) => e.role === 'handoff' && e.to).map((e) => e.to))];
-    if (to.length) return `I handed this to ${to.join(' and ')}. They are working on it and I will report here when they finish.`;
+    if (to.length) return `A handoff to ${to.join(' and ')} is recorded, but I have not verified that work started or received a checked result.`;
     return 'I did not manage to write you an answer this time and nothing new was done. Please send it again.';
   }
 
@@ -4393,6 +4649,8 @@ export class Bots {
     const workflowClaim = current?.ownerWorkflow || current?.ownerReturnClaimId ? (current?.ownerAssignmentId ? assignmentClaim(bot,current.ownerAssignmentId) : bot.ownerTaskReturn) : current?.agentTask ? bot.agentTask : null;
     const workflowScope = workflowClaim ? {kind: current?.ownerWorkflow || current?.ownerReturnClaimId ? 'owner-request-v1' : 'agent-task-v1',
       claimId:workflowClaim.claimId,originMessageId:workflowClaim.messageId,requestIds:workflowClaim.requestIds ? [...workflowClaim.requestIds] : []} : null;
+    if(current?.ownerReturnClaimId&&!current.ownerWorkflow)
+      text+='\n\n[For an initial helper for this exact request, use `termfleet-team start --provider codex --project-id <saved-project-id>`. The host frames the canonical request words. A reserved visible card is not task receipt; never automatically retry an unconfirmed launch.]';
     bot.inflight = { ...(bot.inflight || { text, at: this.now() }), issuingTurnId: turnId, ...(workflowScope ? {workflowScope} : {}) };
     this.write(bot);
     this.recordEvidence(id, { action_id: turnId, source_id: `${turnId}:start`, kind: 'turn', state: 'started' });

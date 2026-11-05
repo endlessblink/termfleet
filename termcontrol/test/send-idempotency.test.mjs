@@ -24,7 +24,7 @@ test('acknowledged text followed by failed Enter stays uncertain and never types
     result={sessions:[{id,scrollbackBytes:0}]};
     if(mode==='hold-list'){firstList();releaseList=()=>socket.end(JSON.stringify(result));return;}
    }
-   else if(req.type==='writeSession'){
+    else if(req.type==='writeAgentSession'){
     writes.push(req.data);
     if(mode==='lost-ack'){socket.end();return;}
     result=req.data==='\r'||mode==='picture-failure'?{error:'fixture Enter failure'}:{ok:true};
@@ -36,7 +36,9 @@ test('acknowledged text followed by failed Enter stays uncertain and never types
  server.listen(socketPath);await once(server,'listening');t.after(()=>server.close());
  const {sendToPane}=await import('../bridge/send.mjs');
  const sendOnce=createSendOnce({dir:path.join(root,'receipts')});
- const run=()=>sendToPane({id,provider:'codex',turn:'idle'},'one owner message');
+  const pane={id,provider:'codex',turn:'idle',sessionId:'fixture-session',runtimeRunId:'fixture-run',
+    providerPresence:{state:'running',provider:'codex',sessionId:'fixture-session',runtimeRunId:'fixture-run',rootPid:20,rootStartTime:'100',pid:21,startTime:'101'}};
+  const run=()=>sendToPane(pane,'one owner message');
  const first=await sendOnce('draft','one owner message',run,{scope:id});
  const again=await sendOnce('draft','one owner message',run,{scope:id});
  assert.equal(first.uncertain,true,JSON.stringify(first));assert.equal(first.ok,undefined);
@@ -45,19 +47,19 @@ test('acknowledged text followed by failed Enter stays uncertain and never types
  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'sent.log'),'utf8').trim().split('\n').at(-1)).uncertain,true);
 
  mode='lost-ack';writes.length=0;
- const lost=await sendToPane({id,provider:'codex'},'lost acknowledgement');
+  const lost=await sendToPane(pane,'lost acknowledgement');
  assert.equal(lost.uncertain,true);assert.deepEqual(writes,['lost acknowledgement'],'unknown write acknowledgement must not cause a replay or Enter');
 
  mode='hold-list';writes.length=0;
  const listed=new Promise(resolve=>firstList=resolve);
- const pending=sendToPane({id,provider:'codex'},'held send');await listed;
- const blocked=await sendToPane({id,provider:'codex'},'different draft');
+  const pending=sendToPane(pane,'held send');await listed;
+  const blocked=await sendToPane(pane,'different draft');
  assert.equal(blocked.busy,true);assert.equal(blocked.notSent,true);assert.deepEqual(writes,[]);
  mode='enter';releaseList();await pending;
 
  mode='picture-failure';writes.length=0;
  const picture=path.join(root,'fixture.png');fs.writeFileSync(picture,'fixture');
- const partial=await sendToPane({id,provider:'codex'},picture+'\nremaining text');
+  const partial=await sendToPane(pane,picture+'\nremaining text');
  assert.equal(partial.uncertain,true);assert.equal(writes.length,1);assert.ok(writes[0].includes(picture));
 });
 

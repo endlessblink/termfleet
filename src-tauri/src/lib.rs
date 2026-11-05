@@ -4,6 +4,7 @@ mod agent_lifecycle;
 mod bidi;
 mod cpu_priority;
 mod commands;
+mod mutation_lock;
 mod child_request_claim;
 pub mod daemon;
 mod daemon_ipc;
@@ -106,6 +107,7 @@ pub fn run() {
             commands::daemon_ensure_session,
             commands::daemon_prepare_helper_creation,
             commands::daemon_spawn_prepared_helper,
+            commands::daemon_exclusive_owner_launch,
             commands::handoff_lifecycle_quarantine,
             commands::handoff_unsent_recover,
             commands::handoff_framed_input,
@@ -129,6 +131,7 @@ pub fn run() {
             commands::grid_snapshot,
             commands::grid_screen_text,
             commands::grid_revision,
+            commands::grid_feed_status,
             commands::grid_selection_text,
             commands::grid_search,
             commands::grid_detach,

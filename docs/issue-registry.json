@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-04T20:55:34.654Z",
+  "updatedAt": "2026-11-05T07:10:31.278Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19063,7 +19063,7 @@
     {
       "id": "TF-177",
       "title": "Project plan completion accepts unchecked claims and stale scope",
-      "state": "reproducing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -19072,13 +19072,18 @@
       "guard": "One guarded project completion boundary with task policy and candidate bound verifier evidence; separate owner acceptance when required",
       "evidence": [
         {
+          "kind": "focused-test",
+          "at": "2026-11-04T22:36:51.121Z",
+          "note": "Private fixed plan-policy suite passes 32 cases across seven supported families in /tmp/tf-plan-positive-final-green.log; native generated projection passes five cases. Positive checks use candidate-bound host evidence and reject arbitrary narrative or parent-task acceptance. Canonical release admission, actual installed write boundary and natural-use proof remain unverified; no task completion or owner acceptance claimed."
+        },
+        {
           "kind": "source",
-          "at": "2026-11-04T20:22:02.638Z",
-          "note": "R-23875/R-23876: docs/completion-evidence-readiness-2026-11-04.md records HIGH execution-plan confidence only. Independent source-bound review covers all six criteria; frozen snapshot and nine artifacts rehashed; existing review validator rejects wrong snapshot, missing criterion, fabricated digest and PASS with findings. Full runnable goal saved. No implementation/release/runtime proof claimed."
+          "at": "2026-11-04T22:37:36.601Z",
+          "note": "Current store/CLI scope invalidation, opaque one-use candidate-bound completion admission and native generated plan projection are implemented and independently reviewed. Only registered fixed policies can execute host checks; unknown families, parent acceptance, legacy review gaps and the existing canonical-store migration refusal stay visible. No local checkbox or serialized receipt authorizes Done. Next: exact clean-commit admission and installed/real-use proof, with keeper replacement separately unauthorized."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Finalize minimal evidence and producer contracts in docs/completion-evidence-design-2026-11-04.md, then add failing store and CLI import regressions before production edits",
+      "nextAction": "Admit the exact reviewed clean commit, build the immutable candidate, then verify actual guarded writes and projections after specifically authorized activation; retain unsupported policies, migration refusal and real-use gaps",
       "history": [
         {
           "at": "2026-11-04T20:13:48.529Z",
@@ -19110,6 +19115,39 @@
           "from": "triaged",
           "to": "reproducing",
           "note": null
+        },
+        {
+          "at": "2026-11-04T22:36:50.669Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Completion writes now require fixed host verifier admission and candidate-bound opaque evidence; unsupported policy families remain explicit gaps."
+        },
+        {
+          "at": "2026-11-04T22:36:50.892Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Guarded store, CLI imports, scope invalidation and native plan projection are implemented; independent private verification is in progress."
+        },
+        {
+          "at": "2026-11-04T22:36:51.121Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private fixed plan-policy suite passes 32 cases across seven supported families in /tmp/tf-plan-positive-final-green.log; native generated projection passes five cases. Positive checks use candidate-bound host evidence and reject arbitrary narrative or parent-task acceptance. Canonical release admission, actual installed write boundary and natural-use proof remain unverified; no task completion or owner acceptance claimed."
+        },
+        {
+          "at": "2026-11-04T22:36:51.385Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source and private checks exist; keep open for exact clean-commit canonical admission, installed-path observation and real-use evidence. Current plan authority migration refusal remains visible and is not bypassed."
+        },
+        {
+          "at": "2026-11-04T22:37:36.601Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Current store/CLI scope invalidation, opaque one-use candidate-bound completion admission and native generated plan projection are implemented and independently reviewed. Only registered fixed policies can execute host checks; unknown families, parent acceptance, legacy review gaps and the existing canonical-store migration refusal stay visible. No local checkbox or serialized receipt authorizes Done. Next: exact clean-commit admission and installed/real-use proof, with keeper replacement separately unauthorized."
         }
       ]
     },
@@ -19126,12 +19164,17 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-04T20:52:45.531Z",
-          "note": null
+          "at": "2026-11-04T23:26:11.666Z",
+          "note": "Independent continuation review keeps ordinary first-worker creation and persistent feed-disconnected display open. Native reconnect no longer gives up after the private 41-failure causal case; no keeper startup/replay is admitted. Prospective report-only receiver has checked ended-parent private HTTP proof, but fixed semantic family only; historical pc-helper/Desk reports remain owed and unsupported. Canonical test recipe extended without issuing full admission. Found two ignored local maintenance tools in a new test; removing that tracked-snapshot dependency before admission."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-05T07:10:31.277Z",
+          "note": "Rust native canonical workspace/result writers: private umask002 and temporary-link causal regressions; commands23/23 plus2 isolated subprocess checks, zero ignored. /tmp/tf-native-writer-closure-green.log SHA256 7f0464591328d1eacaef41c3084269271e78c1e8dfb2df2471f6739bf8b18228. Owned0775parent accepted with0600file; existing0664file refuses unchanged and remains installed preparation gate. Source/private only; no live write or activation."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Trace the first broken transition for the affected request without inferring cause from the screenshot; preserve TF-116 TF-145 TF-176 and retained-delivery safeguards, then define candidate and failing recovery regressions",
+      "nextAction": "Connect ordinary supported helper creation to prelaunch report ownership and exact fresh runtime/result observation; admit the reviewed clean candidate and build concrete artifacts before any required keeper/activation approval, then prove natural original-chat delivery without incident replay or Desk resume",
       "history": [
         {
           "at": "2026-11-04T20:30:53.745Z",
@@ -19177,6 +19220,72 @@
           "type": "evidence",
           "kind": "source",
           "note": null
+        },
+        {
+          "at": "2026-11-04T21:33:42.057Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Current private candidate: provider exit with surviving original shell and exact-session refusal verified in isolated physical fixtures; team send RED 0/3 exposed Escape and startup writes before liveness gate; corrected path plus timeout promise regression and launch compatibility now 26/26 in /tmp/tf-team-send-presence-green.tap. This is source/private evidence only. Owed-report predispatch ownership, checked original-chat answer, canonical release and real-use proof remain open; no activation, replay, Desk resume or keeper stop."
+        },
+        {
+          "at": "2026-11-04T21:35:14.788Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent continuation review in docs/reliability-execution-2026-11-04.md: exact provider presence and pre-effect identity guard implemented privately; passive report debt and host dispatch integration still in progress. Known daemon id-only write TOCTOU remains an explicit gap. Separate repeated pc-helper and Freelance Desk incidents remain owed, not resolved; fresh equal-window baseline retains 25 stuck results, 3 silent replies, 3 errors. Next: complete prospective predispatch ownership and checked return, then immutable admission/authorized activation/natural-use proof."
+        },
+        {
+          "at": "2026-11-04T22:16:06.190Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private current-source checks: native managed input 321 passed with 4 existing ignored, exact old-writer lifetime and physical exit/sibling refusal; team nested daemon ACK RED accepted rejected input, fixed with 27/27 send checks; owner creation admission RED occurred after child creation, now team staging 24/24 and direct/scoped 6/6 refuse before effects. Durable report/revocation/capture lane 144/144. These are source/private checks, not installed or real-use proof. Checked original-chat report production and canonical admission remain in progress; legacy shared-shell and old-daemon input cannot be silently migrated. No activation, replay, keeper stop or Desk resume."
+        },
+        {
+          "at": "2026-11-04T22:58:19.846Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "R-24017 fine-tuned incident is explicit in execution goal and evidence record. Source confirms canned working receipt before admission, not proven task loss from standing rules; receipt now a received-only note outside Worked grouping. Ordinary supported helper creation remains blanket-disabled and must gain durable prelaunch ownership plus native fresh-only authority and exact observer binding. Report CLI connected; loaded production unchanged. No activation, keeper stop, replay or Desk resume."
+        },
+        {
+          "at": "2026-11-04T22:58:21.395Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Additional private actual-code proof: report CLI to HTTP checker/save 53/53; received-only owner intake with held execution and mixed rule-task plus bot/rule/housekeeping compatibility 39/39 no skip in /tmp/tf-intake-receipt-private.log SHA256 f2b7a7036cca07da521e7971007da0a722af41be1c23bb89f02eb73935e1ed7b. Receipt causal RED failed old working sentence with ERR_ASSERTION; missing-owner setup failure excluded. Independent receipt review passes. Prior native/input/debt proofs retained in history and execution record. These do not establish installed or real-use success."
+        },
+        {
+          "at": "2026-11-04T23:21:17.536Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private causal evidence added: empty-turn handoff fallback RED then 43/43 GREEN; canonical required-family omission RED then 6/6 GREEN. Read-feed reconnect RED at 41 attempts then focused 3/3 GREEN and grid 50 passed with one existing ignored replay test. Receiver private HTTP 3/3 and focused compatibility 144/144 reported by independent worker, under review. No production activation or natural-use proof."
+        },
+        {
+          "at": "2026-11-04T23:26:11.666Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent continuation review keeps ordinary first-worker creation and persistent feed-disconnected display open. Native reconnect no longer gives up after the private 41-failure causal case; no keeper startup/replay is admitted. Prospective report-only receiver has checked ended-parent private HTTP proof, but fixed semantic family only; historical pc-helper/Desk reports remain owed and unsupported. Canonical test recipe extended without issuing full admission. Found two ignored local maintenance tools in a new test; removing that tracked-snapshot dependency before admission."
+        },
+        {
+          "at": "2026-11-04T23:43:05.318Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private actual terminal component catches stale same-attachment RPC reply clearing unverified; request-age correction passes 2/2, reviewed final log /tmp/tf-grid-feed-reviewed-final-green.log SHA b5694c93710d8315073c24f29ca0bab65aca3e10f3fe079540071e4e6155875c. Saved owed-report API/dialog checks 23/23 plus stronger byte-invariance 1/1; first visible-worker path, clean admission, activation and real-chat proof still open."
+        },
+        {
+          "at": "2026-11-05T06:44:32.236Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Actual component browser checks, not installed proof: canonical wrapper passed both exact families (13 owner/pending and 2 feed), physically isolated inside release-style boundary; source hashes unchanged. Log SHA f3c9eefcf7d4723777ffbcc083f94fbc14869903cf729310d5f69e0044d8e1b6. Native RPCs mocked. Full provider/report composition, clean candidate admission, authorized activation and natural proof remain open."
+        },
+        {
+          "at": "2026-11-05T07:05:14.567Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Strict prospective first-input reader: causal compacted-history/duplicate-header RED 106 cases, 6 failures; reviewed GREEN 145/145, zero skipped/cancelled/TODO. /tmp/tf-initial-input-reviewed-green.log SHA256 93a1346c58d1010e87548684ec75a7204a4df22f6c0e3b403dd69dbe4f3087d1; independent source review HIGH and exact hash-check artifact /tmp/tf-initial-input-checked-review.json. Bounded private parser only, not full launch/report or installed proof. Production trial is now the explicit next delivery milestone; natural real-use remains required."
+        },
+        {
+          "at": "2026-11-05T07:10:31.278Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Rust native canonical workspace/result writers: private umask002 and temporary-link causal regressions; commands23/23 plus2 isolated subprocess checks, zero ignored. /tmp/tf-native-writer-closure-green.log SHA256 7f0464591328d1eacaef41c3084269271e78c1e8dfb2df2471f6739bf8b18228. Owned0775parent accepted with0600file; existing0664file refuses unchanged and remains installed preparation gate. Source/private only; no live write or activation."
         }
       ]
     }

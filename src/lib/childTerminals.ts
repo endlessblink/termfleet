@@ -1,4 +1,4 @@
-import type { AgentProvider, CanvasNode, Tab } from "./types";
+import type { AgentProvider, CanvasNode, Tab, ManagedAgentLaunch } from "./types";
 import type { HandoffDescriptor } from "./handoffFreshness";
 import { findFreeCanvasSpot, projectTerminalPlacement, type CanvasPosition } from "./canvasArrange";
 
@@ -329,6 +329,21 @@ export function requestIdOf(raw: string): string | null {
 
 function shellQuote(value: string) {
   return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+/** Managed providers own their PTY for one run; a shell needs a fresh runtime. */
+export function managedChildLaunch(provider: AgentProvider, task: string, model?: string): ManagedAgentLaunch | null {
+  return provider === "shell" ? null : {version: 1, provider, task, ...(model ? {model} : {})};
+}
+
+export function verifyManagedChildSession(raw: unknown, id: string, provider: string): boolean {
+  if (!Array.isArray(raw)) return false;
+  const exact=raw.filter(row=>row && typeof row==='object' && row.id===id);
+  if(exact.length!==1) return false;
+  const row=exact[0];
+  return row.managedAgentProvider===provider && typeof row.runtimeRunId==='string' &&
+    /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.runtimeRunId) &&
+    Number.isSafeInteger(row.pid) && row.pid>0 && row.lastExit===null;
 }
 
 /**

@@ -96,7 +96,7 @@ export async function collectDeployedReply({ context: browserContext, repair, id
   requireThat(browserContext.serviceWorkers().length === 0, 'a private context without active service workers is required');
   const page = await browserContext.newPage(), observations = [], blocked = [];
   const suppressedObservationPosts = { '/api/usage': 0, '/api/presence': 0 };
-  let rejectObservation, refusal, result, activeClick;
+  let rejectObservation, refusal, result, activeClick, routeFailure;
   const pendingRoutes = new Set();
   let routeObservation;
   const denied = new Promise((_, reject) => { rejectObservation = reject; });
@@ -137,7 +137,7 @@ export async function collectDeployedReply({ context: browserContext, repair, id
       return route.continue();
       })();
       pendingRoutes.add(work);
-      work.then(() => pendingRoutes.delete(work), () => pendingRoutes.delete(work));
+      work.then(() => pendingRoutes.delete(work), error => { routeFailure ||= error; pendingRoutes.delete(work); });
       return work;
     };
     await browserContext.route('**/*', routeObservation);
@@ -202,15 +202,37 @@ export async function collectDeployedReply({ context: browserContext, repair, id
         routes:Object.entries(suppressedObservationPosts).map(([path,requests])=>({method:'POST',path,requests})) }, observations };
     })]);
   } finally {
+    let cleanupDeadline;
     try {
-      // A click dispatches every listener before it settles. Keep interception
-      // alive for sibling keepalive telemetry, then stop before another action.
-      if (activeClick) await activeClick.catch(() => {});
-      await page.close();
-      while (pendingRoutes.size) await Promise.allSettled([...pendingRoutes]);
-    } finally {
-      if (routeObservation) await browserContext.unroute('**/*', routeObservation);
-    }
+      await Promise.race([(async () => {
+        let dispatchError;
+        if (activeClick) {
+          // A browser task barrier lets the already-dispatched click finish its
+          // sibling listeners without depending on locator action settlement.
+          // A wedged page must still reach close, which cancels browser work.
+          let dispatchDeadline;
+          try { await Promise.race([page.evaluate(() => new Promise(resolve => setTimeout(resolve, 0))),
+            new Promise((_, reject) => { dispatchDeadline = setTimeout(() => reject(Error('click dispatch drainage timed out')), 250); })]); }
+          catch (error) { dispatchError = error; }
+          finally { clearTimeout(dispatchDeadline); }
+        }
+        // Closing cancels outstanding clicks. Keep context interception through
+        // target closure and sibling keepalive drainage; never wait on a click
+        // before initiating the close that may be needed to settle it.
+        await page.close();
+        if (activeClick) await activeClick.catch(() => {});
+        if (dispatchError) throw dispatchError;
+        while (pendingRoutes.size) await Promise.allSettled([...pendingRoutes]);
+        if (routeFailure) throw Error('route drainage failed: ' + routeFailure.message);
+        if (routeObservation) await browserContext.unroute('**/*', routeObservation);
+      })(), new Promise((_, reject) => {
+        cleanupDeadline = setTimeout(() => reject(Error('cleanup timed out; target closure and route drainage are unconfirmed')), 1500);
+      })]);
+    } catch (error) {
+      // The cleanup promise remains rejection-handled by the race. If it has not
+      // finished, retain containment rather than exposing the broker context.
+      throw Error('deployed observation cleanup failed: ' + error.message);
+    } finally { clearTimeout(cleanupDeadline); }
   }
   // A request routed during cleanup must invalidate even an already-built receipt.
   if (refusal) throw refusal;

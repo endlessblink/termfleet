@@ -37,6 +37,7 @@ import type { WorkstreamOpsContext } from "../lib/workstreamOpsContext";
 import { projectEmojiFor } from "../lib/projectEmoji";
 import { saveWorkstreamQuestEnabled, workstreamQuestEnabledPreference } from "../lib/gamification";
 import { persistedMainUserAsk } from "../lib/terminalMainUserAsk";
+import {pendingOwnerProjectionMatches,type ExclusiveOwnerChildRequest} from '../lib/exclusiveOwnerChild';
 import {
   planCanvasLanes,
   planCanvasRow,
@@ -5540,6 +5541,7 @@ const DISK_MIRROR_MIN_INTERVAL_MS = 2_000;
 let lastDiskMirrorAt = 0;
 let pendingDiskMirror: string | null = null;
 let pendingDiskMirrorTimer: ReturnType<typeof setTimeout> | null = null;
+let diskMirrorFailures = 0;
 
 function flushPendingDiskMirror() {
   const next = pendingDiskMirror;
@@ -5569,6 +5571,7 @@ function mirrorWorkspaceLayoutToDisk(serialized: string, force = false) {
       await invoke("workspace_layout_save", { contents: serialized });
     })
     .catch((error) => {
+      diskMirrorFailures += 1;
       console.warn("Could not mirror workspace layout to disk:", error);
     });
 }
@@ -5600,6 +5603,23 @@ async function flushWorkspacePersistence(options: { force?: boolean } = {}) {
   flushPendingDiskMirror();
   flushStorageWrites();
   await diskMirrorQueue;
+}
+
+/** Reuse the single save queue, then verify the authoritative pending projection. */
+export async function checkpointWorkspaceForOwnerLaunch(request:ExclusiveOwnerChildRequest):Promise<void> {
+  const failures=diskMirrorFailures;
+  await flushWorkspacePersistence({force:true});
+  if(diskMirrorFailures!==failures)throw Error('pending owner card could not be saved');
+  const {invoke}=await import('@tauri-apps/api/core');
+  const raw=await invoke<string|null>('workspace_layout_load');
+  if(typeof raw!=='string')throw Error('pending owner checkpoint unavailable');
+  const saved=JSON.parse(raw);
+  if(!saved||!Array.isArray(saved.tabs)||!Array.isArray(saved.groups)||!Array.isArray(saved.canvasState?.nodes)
+    ||!pendingOwnerProjectionMatches(request,{tabs:saved.tabs,groups:saved.groups,nodes:saved.canvasState.nodes})) {
+    throw Error('pending owner checkpoint identity unverified');
+  }
+  const current=useWorkspaceStore.getState();
+  if(!pendingOwnerProjectionMatches(request,{tabs:current.tabs,groups:current.groups,nodes:current.canvasState.nodes}))throw Error('pending owner card changed during checkpoint');
 }
 
 let closeFlushInProgress = false;

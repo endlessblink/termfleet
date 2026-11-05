@@ -99,6 +99,17 @@ export function projectPaneLiveness(pane, inventory) {
   if (life?.sleeping === true) return { ...pane, connection: 'available', processState: 'sleeping',
     alive: true, exited: null, sleeping: true, sleptAt: life.sleptAt, turn: 'idle', producing: false, stalledForMs: 0, runtimeRunId: null };
   if (life && !['running', 'exited'].includes(life.processState)) return unknown('available', life.runtimeRunId ?? null);
+  if (life?.alive === true && pane.providerPresence) {
+    const presence = pane.providerPresence, now = inventory.now ?? Date.now();
+    const current = Number.isSafeInteger(presence.observedAt) && presence.observedAt <= now && now - presence.observedAt <= 3000
+      && presence.rootPid === life.pid && presence.runtimeRunId === life.runtimeRunId
+      && presence.provider === pane.provider && presence.sessionId === pane.sessionId;
+    const state = current ? presence.state : 'unknown';
+    if (state !== 'running') return { ...pane, providerPresence: { ...presence, state },
+      connection: 'available', processState: life.processState, alive: true, exited: false, sleeping: false,
+      runtimeRunId: life.runtimeRunId, turn: 'unknown', live: 'unknown',
+      workingSince: null, producing: false, stalledForMs: 0 };
+  }
   return { ...pane, connection: 'available', processState: life?.processState || (life ? 'unknown' : 'absent'),
     alive: life ? life.alive ?? null : false, exited: life?.exited ?? null,
     sleeping: false, runtimeRunId: life?.runtimeRunId ?? null,

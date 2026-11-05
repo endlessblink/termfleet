@@ -19,6 +19,7 @@ import {
 import { getSharedAtlas, measureCell } from "../lib/fontAtlas";
 import { register as registerExitWatch, unregister as unregisterExitWatch } from "../lib/exitWatcher";
 import { GridBuffer } from "../lib/gridBuffer";
+import { acceptGridFeedStatus, gridFeedNotice, type GridFeedStatus } from "../lib/gridFeedStatus";
 import { decodeFrame } from "../lib/gridDiff";
 import { useTerminalRenderTheme } from "../lib/tokens";
 import { needsLegacyPromptRepair } from "../lib/legacyPromptRepair";
@@ -51,7 +52,7 @@ import {
   type SelectionRange,
 } from "../lib/selection";
 import { useWorkspaceStore } from "../stores/workspace";
-import { attachScopedRuntime, scopedRuntimeForSession } from "../lib/scopedRuntime";
+import { attachScopedRuntime, isExclusiveOwnerBinding, scopedRuntimeForSession } from "../lib/scopedRuntime";
 import type { GridSnapshot } from "../lib/gridSnapshot";
 import type { WorkstreamInput } from "../lib/types";
 import { syncTerminalLatencyTraceEnv, traceTerminalLatency } from "../lib/terminalLatencyTrace";
@@ -324,6 +325,7 @@ export function TerminalCanvas({
       : TERMINAL_FONT_FACES.every((face) => document.fonts.check(face)),
   );
   const [attachError, setAttachError] = useState<string | null>(null);
+  const [feedNotice, setFeedNotice] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchMatches, setSearchMatches] = useState<SearchMatch[]>([]);
@@ -562,7 +564,39 @@ export function TerminalCanvas({
         };
       });
     };
-    const geometryTimer = setInterval(emitGeometry, 2000);
+    // Keep output connectivity independent of local render frames and provider
+    // activity. Reuse the existing idle-pane timer and allow only one read.
+    let acceptedFeedStatus: GridFeedStatus | null = null;
+    let feedReadInFlight = false;
+    let lastFeedReadAt = performance.now();
+    setFeedNotice("Connecting to terminal output…");
+    const checkFeedStatus = async () => {
+      if (disposed || !attached) return;
+      if (performance.now() - lastFeedReadAt > 4500) setFeedNotice(gridFeedNotice(null));
+      if (feedReadInFlight) return;
+      feedReadInFlight = true;
+      const feedReadStartedAt = performance.now();
+      try {
+        const value = await invoke("grid_feed_status", { id: sessionId, attachToken });
+        if (disposed) return;
+        if (performance.now() - feedReadStartedAt > 4500) {
+          setFeedNotice(gridFeedNotice(null));
+          return;
+        }
+        const status = acceptGridFeedStatus(value, sessionId, acceptedFeedStatus);
+        if (status) acceptedFeedStatus = status;
+        lastFeedReadAt = performance.now();
+        setFeedNotice(gridFeedNotice(status));
+      } catch {
+        if (!disposed) setFeedNotice(gridFeedNotice(null));
+      } finally {
+        feedReadInFlight = false;
+      }
+    };
+    const geometryTimer = setInterval(() => {
+      emitGeometry();
+      void checkFeedStatus();
+    }, 2000);
 
     const scheduleRender = () => {
       const interactiveRender = performance.now() - lastInputAtRef.current < 120;
@@ -970,12 +1004,14 @@ export function TerminalCanvas({
       // reused session's wide history) is parsed at the width the shell is using.
       onStatusRef.current?.("starting");
       setAttachError(null);
-      const daemonStatus = await invoke<{ reachable: boolean; message: string }>("daemon_ensure_running");
-      if (!daemonStatus.reachable) {
-        throw new Error(daemonStatus.message);
+      const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, `terminal-${tabId}-${paneId}`);
+      if (!isExclusiveOwnerBinding(scoped)) {
+        const daemonStatus = await invoke<{ reachable: boolean; message: string }>("daemon_ensure_running");
+        if (!daemonStatus.reachable) {
+          throw new Error(daemonStatus.message);
+        }
       }
       const init = measure();
-      const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, `terminal-${tabId}-${paneId}`);
       const ensured = scoped !== undefined
         ? await attachScopedRuntime(scoped, sessionId, invoke)
         : await invoke<{
@@ -1029,6 +1065,7 @@ export function TerminalCanvas({
       await invoke("grid_scroll_to_bottom", { id: sessionId });
       if (disposed) return;
       attached = true;
+      void checkFeedStatus();
       if(nativeTransportGapRef.current) {
         nativeTransportGapRef.current=false;
         void invoke('agent_status_runtime_event',{ptyId:sessionId,kind:'transport.reconnected'}).catch(()=>{});
@@ -2351,11 +2388,12 @@ export function TerminalCanvas({
           imageRendering: terminalCanvasImageRendering(mapProjection),
         }}
       />
-      {attachError ? (
+      {attachError || feedNotice ? (
         <div
           className="terminal-canvas-error"
+          data-testid={attachError ? undefined : "terminal-feed-status"}
           role="status"
-          title={attachError}
+          title={attachError ?? feedNotice ?? undefined}
           style={{
             position: "absolute",
             top: 10,
@@ -2374,7 +2412,7 @@ export function TerminalCanvas({
             whiteSpace: "pre-wrap",
           }}
         >
-          Can't reach this terminal right now. Reopen it or reconnect to try again.
+          {attachError ? "Can't reach this terminal right now. Reopen it or reconnect to try again." : feedNotice}
         </div>
       ) : null}
       <textarea

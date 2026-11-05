@@ -36,10 +36,11 @@ function withQueueLock(file,fn) {
   try{fs.fsyncSync(fd);return fn();}finally{fs.closeSync(fd);fs.unlinkSync(lock);syncDir(path.dirname(file));}
 }
 
-export function holdMessage(paneId, text, { dir = heldDir(), now = Date.now(), target = null } = {}) {
+export function holdMessage(paneId, text, { dir = heldDir(), now = Date.now(), target = null, reportIntent = undefined } = {}) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const row={id:randomUUID(),at:now,pane:paneId,text,
-    ...(target?.id===paneId?{sessionId:target.sessionId||null,provider:target.provider||null}:{})};
+    ...(target?.id===paneId?{sessionId:target.sessionId||null,provider:target.provider||null}:{}),
+    ...(reportIntent!==undefined?{reportIntent:structuredClone(reportIntent)}:{})};
   const file=fileOf(dir,paneId);withQueueLock(file,()=>{
     if(fs.existsSync(file+'.quarantine'))throw Error('Held target is quarantined; explicit recovery is required. New message was not queued.');
     appendRows(file,[row]);
@@ -52,10 +53,14 @@ export function takeHeld(paneId, { dir = heldDir() } = {}) {
   const file = fileOf(dir, paneId);
   if(fs.existsSync(file+'.quarantine'))return [];
   const taking = `${file}.${process.pid}.${Date.now()}.taking`;
-  try { fs.renameSync(file, taking); } catch { return []; }
-  let rows = [];
-  try { rows = fs.readFileSync(taking, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } finally { fs.rmSync(taking, { force: true }); }
-  return rows;
+  try{return withQueueLock(file,()=>{
+    if(readRows(file).some(row=>Object.hasOwn(row,'reportIntent')))return [];
+    fs.renameSync(file,taking);
+    let rows=[];
+    try{rows=fs.readFileSync(taking,'utf8').split('\n').filter(Boolean).map(l=>{try{return JSON.parse(l);}catch{return null;}}).filter(Boolean);}
+    finally{fs.rmSync(taking,{force:true});}
+    return rows;
+  });}catch{return [];}
 }
 
 /** Put messages back (a delivery failed). */
@@ -111,6 +116,7 @@ export async function deliverHeldTo(pane,{send,dir=heldDir(),resolveTarget=async
   try {
   if(fs.existsSync(file+'.quarantine'))return {held:true,notSent:true,blocked:true,error:'Held target is quarantined; explicit recovery required.'};
   let rows=readRows(fs.existsSync(claim)?claim:file);
+  if(rows.some(row=>Object.hasOwn(row,'reportIntent')))return {held:true,notSent:true,blocked:true,error:'Protected reporting assignment retained: release through its exact host dispatcher is not implemented.'};
   let fresh;try{fresh=await resolveTarget(pane.id);}catch{fresh=null;}
   if(!sameTarget(fresh,rows)) {
     if(rows.length)reportRows(pane.id,rows,fresh?.sleeping?'sleeping':'target-unverified',notify,log);
@@ -138,6 +144,7 @@ export async function deliverHeldTo(pane,{send,dir=heldDir(),resolveTarget=async
     withQueueLock(file,()=>{fs.renameSync(file,claim);syncDir(dir);});
   }
   rows=readRows(claim);
+  if(rows.some(row=>Object.hasOwn(row,'reportIntent')))return {held:true,notSent:true,blocked:true,error:'Protected reporting assignment retained without replay or receipt retirement.'};
   try{fresh=await resolveTarget(pane.id);}catch{fresh=null;}
   if(!sameTarget(fresh,rows)) {
     reportRows(pane.id,rows,'target-unverified',notify,log);

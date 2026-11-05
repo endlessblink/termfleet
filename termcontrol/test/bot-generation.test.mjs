@@ -41,7 +41,7 @@ test('supported empty update durably initializes exactly one host generation and
   assert.equal(result.ok, true);
   const saved = f.bots.read(f.id);
   assert.match(saved.generationId, /^[0-9a-f]{8}-[0-9a-f-]{27}$/);
-  assert.deepEqual(saved, { ...f.original, generationId: saved.generationId });
+  assert.deepEqual(saved, { ...f.original, generationId: saved.generationId, ownerAuthorityRevision: 0 });
   assert.deepEqual(f.bots.messages(f.id), chat);
   assert.deepEqual(f.bots.read(other.id), other);
   assert.deepEqual(new Bots({ dir: f.bots.dir }).read(f.id), saved);
@@ -152,5 +152,5 @@ test('client chosen generation values cannot replace or initialize host identity
   assert.equal(f.bots.read(f.id).generationId, null);
   const saved = { ...f.original, generationId: 'existing-host-generation' }; seedLegacyRecord(f.bots, saved);
   f.bots.update(f.id, { generationId: 'client-chosen' });
-  assert.deepEqual(f.bots.read(f.id), saved);
+  assert.deepEqual(f.bots.read(f.id), {...saved,ownerAuthorityRevision:0});
 });

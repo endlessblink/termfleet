@@ -6,6 +6,22 @@ import { mkdirSync, chmodSync, readFileSync, openSync, writeFileSync, fsyncSync,
 import { join, resolve } from 'node:path';
 
 export const TRIAL_BOT_ID = '92e6640f5c55';
+// A settings snapshot never rolls back live execution or reporting authority.
+// This is also the complete whitelist accepted from the trusted restore adapter.
+export const RESTORED_AUTHORITY_FIELDS=Object.freeze(['generationId','ownerAuthorityRevision','paused','provider','active','sessions',
+  'coordinationReportStopId','helperStop','ownerTaskReturn','agentTask','ownerAssignments','ownerTaskIntake','questionTaskBudgets',
+  'helperEvents','helperEnrollments','unresolvedHelperTurns','inflight','queued','blocked','retry','providerSwitch','failedProviderSwitch']);
+export function applyRestoredAuthority(snapshot,receipt) {
+  if(!receipt || Object.keys(receipt).sort().join(',')!=='missing,values,version' || receipt.version!==1
+    || !receipt.values || typeof receipt.values!=='object' || Array.isArray(receipt.values) || !Array.isArray(receipt.missing))throw Error('Restored authority receipt invalid');
+  const present=Object.keys(receipt.values),keys=[...present,...receipt.missing];
+  if(keys.length!==RESTORED_AUTHORITY_FIELDS.length || new Set(keys).size!==keys.length || keys.some(key=>!RESTORED_AUTHORITY_FIELDS.includes(key))
+    || typeof receipt.values.generationId!=='string' || !receipt.values.generationId
+    || !Number.isSafeInteger(receipt.values.ownerAuthorityRevision) || receipt.values.ownerAuthorityRevision<0)throw Error('Restored authority receipt invalid');
+  const next={...structuredClone(snapshot),...structuredClone(receipt.values)};
+  for(const key of receipt.missing)delete next[key];
+  return next;
+}
 const modes = new Set(['off', 'preparing', 'archived', 'on', 'stopping', 'restoring', 'error']);
 const initial = (bot = TRIAL_BOT_ID) => ({ version: 1, bot, mode: 'off', generation: 'initial', changedAt: null, settings: null });
 const exclusive = old => old?.verified === true && old.active === false && old.archived === true && old.refuses === true && old.busy === false && old.queued === 0 && Array.isArray(old.helpers) && old.helpers.length === 0;
@@ -154,11 +170,13 @@ export class TrialSwitch {
         if (old.verified !== true || (old.active && old.archived)) throw Error('Old ownership cannot be verified for restore');
         if (!old.active) await this.check('restoreOld');
         const receipt = await this.check('restoreSettings', structuredClone(state.settings));
-        // The trusted adapter may change only the restored incarnation identity.
-        // Every other saved setting is still compared exactly below.
+        // The trusted adapter retains current host authority. Every saved user
+        // setting outside the explicit authority whitelist is compared exactly.
         if (state.settings.bot) {
           if (typeof receipt.restoredGeneration !== 'string' || !receipt.restoredGeneration) throw Error('Restored incarnation receipt missing');
-          state = { ...state, settings: { ...state.settings, bot: { ...state.settings.bot, generationId: receipt.restoredGeneration } } };
+          const expected=applyRestoredAuthority(state.settings.bot,receipt.restoredAuthority);
+          if(expected.generationId!==receipt.restoredGeneration)throw Error('Restored incarnation receipt mismatch');
+          state = { ...state, settings: { ...state.settings, bot: expected } };
         }
         const restored = await this.adapter.inspectOld({ allowObserved: !!this.adapter.prepareTransfer });
         if (!idle(restored) || !isDeepStrictEqual(restored.settings, state.settings)) throw Error('Exact old ownership/settings restoration not verified');

@@ -43,13 +43,29 @@ event('received');event('result',{decision:{reply:'Private trial reply.'}});})()
   const assetsDirectory = join(directory, 'assets');
   await buildChat(assetsDirectory);
   const integration = createTrialIntegration({ directory, bots, routines, assetsDirectory });
+  let restoreHost;
+  const restoreSettings=integration.control.adapter.restoreSettings;
+  integration.control.adapter.restoreSettings=snapshot=>{
+    restoreHost=integration.control.adapter.inspectOld().settings.bot;
+    return restoreSettings(snapshot);
+  };
+  const assertRestored=()=>{
+    const restored=bots.read(id),expected={...saved.bot};
+    assert.ok(restoreHost,'capture fresh authorized host state before settings restoration');
+    for(const key of ['generationId','ownerAuthorityRevision','coordinationReportStopId','helperStop']){
+      assert.deepEqual(restored[key],restoreHost[key],`retain exact current ${key}`);
+      if(Object.hasOwn(restoreHost,key))expected[key]=restoreHost[key];else delete expected[key];
+    }
+    assert.deepEqual(restored,expected,'all saved configuration remains exact beside independently captured host fences');
+    assert.equal(restored.ownerTaskReturn,undefined);assert.equal(restored.agentTask,undefined);assert.equal(restored.ownerAssignments,undefined);
+  };
   const server = createServer(async (req, res) => { if (!await integration.handle(req, res, new URL(req.url, 'http://private'))) { res.writeHead(404); res.end(); } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   const request = (route, body, signedIn = true) => fetch(`${base}${route}`, { method: body ? 'POST' : 'GET', headers: { ...(signedIn ? { cookie } : {}), origin: base, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const command = action => trialSwitchCommand([action, base], { env: { TC_TRIAL_COOKIE: cookie } });
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await integration.close(); rmSync(directory, { recursive: true, force: true }); });
-  return { directory, integration, bots, routines, saved, request, command, otherId, sources, base };
+  return { directory, integration, bots, routines, saved, request, command, otherId, sources, base,assertRestored };
 }
 
 test('signed-in trial button shows helper refusal, starts, returns, repeats and survives reload', async t => {
@@ -94,7 +110,7 @@ test('signed-in trial button shows helper refusal, starts, returns, repeats and 
     assert.equal(await control.getAttribute('data-state'), 'returning');
     releaseReturn(); releaseReturn = null;
     await until(async () => (await control.getAttribute('data-state')) === 'off');
-    assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+    f.assertRestored();
     assert.notEqual(f.bots.read(id).generationId, f.saved.bot.generationId);
     assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   }
@@ -135,7 +151,7 @@ test('page reopening after an interrupted transfer offers return and never start
   assert.equal(starts, 0); assert.equal(f.integration.runtime.child, null);
   await page.getByRole('button', { name: 'Back to the old chat' }).click();
   await until(async () => (await page.locator('.trial-control').getAttribute('data-state')) === 'off');
-  assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+  f.assertRestored();
   assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   assert.equal(starts, 0);
 });
@@ -171,7 +187,7 @@ test('single command transfers exclusive ownership, replies via fake provider, r
   assert.ok(f.bots.read(id)); assert.ok(f.bots.read(f.otherId));
   assert.deepEqual(f.routines.forPane(`bot:${id}`), f.saved.routines);
   assert.deepEqual(f.bots.watches(id), f.saved.watches);
-  assert.deepEqual({ ...f.bots.read(id), generationId: f.saved.bot.generationId }, f.saved.bot);
+  f.assertRestored();
   assert.deepEqual(f.integration.control.read().settings.bot, f.bots.read(id));
   assert.equal(existsSync(join(f.directory, 'record.sqlite')), true);
   assert.equal(f.integration.runtime.child, null);

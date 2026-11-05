@@ -16,6 +16,9 @@ use tauri::{AppHandle, Emitter, Runtime};
 
 #[path = "helper_owner.rs"]
 mod helper_owner;
+#[path = "owner_exclusive_launch.rs"]
+mod owner_exclusive_launch;
+pub use owner_exclusive_launch::{ExclusiveOwnerLaunchRequest,ExclusiveOwnerSnapshotRequest};
 pub use helper_owner::{OwnerAdmissionReceipt, OwnerReserveRequest, OwnerSnapshotRequest,
     PrepareHelperCreationRequest, SpawnPreparedHelperRequest, HelperCreationReceipt};
 
@@ -86,6 +89,193 @@ struct NativeProviderBinding {
     hash: String,
     revision: u64,
     generation: String,
+}
+
+/// Transport safety only: this does not grant scoped work or native authority.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ManagedAgentLaunch {
+    pub version: u16,
+    pub provider: String,
+    pub task: String,
+    pub model: Option<String>,
+    #[cfg(test)]
+    #[serde(skip)]
+    test_program: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentSessionInput {
+    pub version: u16,
+    pub id: String,
+    pub runtime_run_id: String,
+    pub provider: String,
+    pub session_id: String,
+    pub pid: u32,
+    pub root_start_time: String,
+    pub provider_pid: u32,
+    pub provider_start_time: String,
+    pub data: String,
+}
+
+const MANAGED_PROFILE: &str = "managed-agent-no-auto-resume-v1";
+const FRESH_SHELL_PROFILE: &str = "fresh-shell-after-agent-v1";
+
+#[cfg(target_os="linux")]
+fn managed_terminal_handle(master:&dyn MasterPty)->Result<File,String> {
+    use std::os::fd::FromRawFd;
+    let fd=master.as_raw_fd().ok_or("agent_input_terminal_unknown")?;
+    let copy=unsafe{libc::fcntl(fd,libc::F_DUPFD_CLOEXEC,0)};
+    if copy<0{return Err("agent_input_terminal_unknown".into());}
+    Ok(unsafe{File::from_raw_fd(copy)})
+}
+#[cfg(not(target_os="linux"))]
+fn managed_terminal_handle(_: &dyn MasterPty)->Result<File,String>{Err("agent_input_platform_unsupported".into())}
+
+#[cfg(target_os="linux")]
+fn verify_agent_foreground(terminal:&File,pid:u32)->Result<(),String>{
+    let foreground=unsafe{libc::tcgetpgrp(terminal.as_raw_fd())};
+    let provider_group=unsafe{libc::getpgid(pid as i32)};
+    if foreground<=0 || provider_group<=0 || foreground!=provider_group{return Err("agent_input_foreground_unknown_or_changed".into());}
+    Ok(())
+}
+#[cfg(not(target_os="linux"))]
+fn verify_agent_foreground(_: &File,_:u32)->Result<(),String>{Err("agent_input_platform_unsupported".into())}
+
+#[cfg(target_os = "linux")]
+fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
+    use std::os::unix::fs::MetadataExt;
+    use std::os::unix::fs::OpenOptionsExt;
+    fn stat(pid: u32) -> Result<(u32, String), String> {
+        let value = fs::read_to_string(format!("/proc/{pid}/stat")).map_err(|_| "agent_input_process_unknown")?;
+        let fields: Vec<_> = value.rsplit_once(") ").ok_or("agent_input_process_unknown")?.1.split_whitespace().collect();
+        if fields.len() < 20 || matches!(fields[0], "Z" | "X" | "x") { return Err("agent_input_process_unknown".into()); }
+        Ok((fields[1].parse().map_err(|_| "agent_input_process_unknown")?, fields[19].to_owned()))
+    }
+    fn argv_word(file: &mut File) -> Result<String, String> {
+        let mut bytes = Vec::new();
+        for _ in 0..4096 {
+            let mut byte = [0];
+            if file.read(&mut byte).map_err(|_| "agent_input_argv_unknown")? != 1 { return Err("agent_input_argv_unknown".into()); }
+            if byte[0] == 0 { return String::from_utf8(bytes).map_err(|_| "agent_input_argv_unknown".into()); }
+            bytes.push(byte[0]);
+        }
+        Err("agent_input_argv_unknown".into())
+    }
+    fn provider_name(pid:u32)->Result<Option<&'static str>,String> {
+        let mut command=File::open(format!("/proc/{pid}/cmdline")).map_err(|_|"agent_input_argv_unknown")?;
+        let first=argv_word(&mut command)?;
+        let basename=Path::new(&first).file_name().and_then(|name|name.to_str()).ok_or("agent_input_argv_unknown")?;
+        let name=if matches!(basename,"node"|"nodejs"){argv_word(&mut command)?}else{first};
+        Ok(crate::pane_process::provider_for_process_name(&name))
+    }
+    let root = stat(input.pid)?;
+    let provider = stat(input.provider_pid)?;
+    if root.1 != input.root_start_time || provider.1 != input.provider_start_time { return Err("agent_input_process_changed".into()); }
+    let mut ancestry = Vec::new();
+    let mut cursor = input.provider_pid;
+    for _ in 0..64 {
+        let sample = stat(cursor)?;
+        ancestry.push((cursor, sample.clone()));
+        if cursor == input.pid { break; }
+        if sample.0 < 2 || sample.0 == cursor { return Err("agent_input_provider_not_owned".into()); }
+        cursor = sample.0;
+    }
+    if ancestry.last().map(|row| row.0) != Some(input.pid) { return Err("agent_input_provider_not_owned".into()); }
+    let deadline = Instant::now() + Duration::from_millis(150);
+    // Re-observe the complete owned tree at write admission, not a cached fleet
+    // descriptor. A new sibling provider makes the foreground recipient unknown.
+    let mut pending=vec![(input.pid,false)];
+    let mut sampled=std::collections::HashMap::new();
+    let mut candidates=Vec::new();
+    while let Some((pid,parent_provider))=pending.pop() {
+        if sampled.contains_key(&pid){continue;}
+        if sampled.len()>=256 || Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
+        let sample=stat(pid)?;
+        let provider=provider_name(pid)?;
+        if provider.is_some() && !parent_provider { candidates.push((pid,provider)); }
+        sampled.insert(pid,sample);
+        let mut tasks=0;
+        let mut children=std::collections::HashSet::new();
+        for task in fs::read_dir(format!("/proc/{pid}/task")).map_err(|_|"agent_input_process_tree_unknown")? {
+            tasks+=1;
+            if tasks>256 || Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
+            let path=task.map_err(|_|"agent_input_process_tree_unknown")?.path().join("children");
+            let text=fs::read_to_string(path).map_err(|_|"agent_input_process_tree_unknown")?;
+            for child in text.split_whitespace(){
+                if children.len()>=256 || Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
+                children.insert(child.parse::<u32>().map_err(|_|"agent_input_process_tree_unknown")?);
+            }
+        }
+        if tasks==0{return Err("agent_input_process_tree_unknown".into());}
+        pending.extend(children.into_iter().map(|child|(child,parent_provider || provider.is_some())));
+    }
+    if candidates!=vec![(input.provider_pid,Some("codex"))]{return Err("agent_input_provider_ambiguous_or_changed".into());}
+    let mut identity = None;
+    let mut count = 0;
+    for entry in fs::read_dir(format!("/proc/{}/fd", input.provider_pid)).map_err(|_| "agent_input_session_unknown")? {
+        count += 1;
+        if count > 256 || Instant::now() > deadline { return Err("agent_input_session_unknown".into()); }
+        let path = entry.map_err(|_| "agent_input_session_unknown")?.path();
+        let target = fs::read_link(&path).map_err(|_| "agent_input_session_unknown")?;
+        let Some(name) = target.file_name().and_then(|name| name.to_str()) else { continue; };
+        if !name.starts_with("rollout-") || !name.ends_with(".jsonl") { continue; }
+        let mut file = OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
+            .open(&path).map_err(|_| "agent_input_session_unknown")?;
+        let before = file.metadata().map_err(|_| "agent_input_session_unknown")?;
+        if !before.is_file() {return Err("agent_input_session_unknown".into());}
+        let mut header = Vec::new();
+        let mut complete = false;
+        for _ in 0..8192 {
+            let mut byte = [0];
+            if file.read(&mut byte).map_err(|_| "agent_input_session_unknown")? != 1 { break; }
+            if byte[0] == b'\n' { complete = true; break; }
+            header.push(byte[0]);
+        }
+        if !complete { return Err("agent_input_session_unknown".into()); }
+        let header: serde_json::Value = serde_json::from_slice(&header).map_err(|_| "agent_input_session_unknown")?;
+        if header["type"] != "session_meta" || header["payload"]["id"].as_str() != Some(input.session_id.as_str())
+            || !name.ends_with(&format!("-{}.jsonl", input.session_id)) { return Err("agent_input_session_changed".into()); }
+        let after = fs::metadata(&path).map_err(|_| "agent_input_session_unknown")?;
+        let source = (before.dev(), before.ino());
+        if source != (after.dev(), after.ino()) || fs::read_link(&path).ok().as_ref() != Some(&target)
+            || identity.is_some_and(|previous| previous != source) { return Err("agent_input_session_changed".into()); }
+        identity = Some(source);
+    }
+    if identity.is_none() { return Err("agent_input_session_unknown".into()); }
+    for (pid, before) in ancestry { if stat(pid)? != before { return Err("agent_input_process_changed".into()); } }
+    for (pid,before) in sampled {if stat(pid)?!=before{return Err("agent_input_process_tree_changed".into());}}
+    if Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn verify_managed_codex_input(_: &AgentSessionInput) -> Result<(), String> { Err("agent_input_platform_unsupported".into()) }
+
+impl ManagedAgentLaunch {
+    fn validate(&self) -> Result<(), String> {
+        if self.version != 1 || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
+            || self.task.is_empty() || self.task.trim_start().starts_with('-') || self.task.len() > 128 * 1024 || self.task.contains('\0')
+            || self.model.as_ref().is_some_and(|model| self.provider != "claude" || model.is_empty()
+                || model.len() > 80 || !model.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.')))
+        { return Err("managed_agent_launch_invalid".into()); }
+        Ok(())
+    }
+    fn command(&self) -> CommandBuilder {
+        #[cfg(test)]
+        if let Some(program) = &self.test_program { return CommandBuilder::new(program); }
+        let mut command = CommandBuilder::new(&self.provider);
+        if self.provider == "opencode" { command.arg("--prompt"); }
+        if let Some(model) = &self.model {
+            command.arg("--model"); command.arg(model);
+            if model.to_ascii_lowercase().contains("haiku") {
+                command.arg("--permission-mode"); command.arg("acceptEdits");
+            }
+        }
+        command.arg(&self.task);
+        command
+    }
 }
 
 // Disabled session-only foundation. This state lives inside the existing PTY
@@ -224,6 +414,7 @@ impl AdmissionState {
 
 struct PtyEntry {
     runtime_run_id: String,
+    managed_agent: Option<ManagedAgentLaunch>,
     scoped_provider_observer: Option<Arc<Mutex<crate::scoped_provider_receipt::ScopedProviderObserver>>>,
     admission: AdmissionState,
     handoff_generation: Option<String>,
@@ -552,6 +743,7 @@ pub struct PtyManager {
     // supply attribution sources; this never enables automatic closure.
     owner_sources: Option<helper_owner::OwnerSources>,
     scoped_helper_source: Option<crate::user_config::ScopedHelperSource>,
+    owner_report_launch_source: Option<crate::user_config::OwnerReportLaunchSource>,
     // Serialize session creation so concurrent renderer attaches cannot launch
     // two copies of the same provider conversation before the first PTY is
     // inserted. Codex rejects that second writer as an active-writer error.
@@ -592,6 +784,8 @@ pub struct PtySessionSummary {
     pub pid: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_run_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_agent_provider: Option<String>,
     pub initial_cwd: Option<String>,
     pub command: String,
     pub scrollback_bytes: usize,
@@ -990,6 +1184,7 @@ impl PtyManager {
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
             scoped_helper_source: None,
+            owner_report_launch_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1012,6 +1207,7 @@ impl PtyManager {
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
             scoped_helper_source: None,
+            owner_report_launch_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1027,6 +1223,7 @@ impl PtyManager {
     }
 
     fn from_host_config(mut manager: Self, config: &crate::user_config::UserConfig) -> Self {
+        manager.owner_report_launch_source=crate::user_config::helper_owner_source(config).and_then(|source|source.owner_report_launch()).cloned();
         manager.scoped_helper_source = crate::user_config::helper_owner_source(config)
             .and_then(|source| source.scoped_spawn()).cloned();
         manager.owner_sources = crate::user_config::helper_owner_source(config).map(|source| helper_owner::OwnerSources {
@@ -1044,6 +1241,7 @@ impl PtyManager {
             admission_authority_id: uuid::Uuid::new_v4().to_string(),
             owner_sources: None,
             scoped_helper_source: None,
+            owner_report_launch_source: None,
             ensure_lock: Mutex::new(()),
             native_operation_boundary: Arc::new(std::sync::RwLock::new(())),
             native_handoff_reservations: Mutex::new(HashMap::new()),
@@ -1168,17 +1366,56 @@ impl PtyManager {
             }
             if reserved{return Err("native handoff target outcome unknown; no ordinary launch/retry".into());}
         }
-        self.ensure_with_sink_mode(event_sink,id,cwd,command,cols,rows,None,None)
+        self.ensure_with_sink_mode(event_sink,id,cwd,command,cols,rows,None,None,None,None,None)
     }
 
     fn ensure_with_sink_mode<S: PtyEventSink>(
         &self,event_sink:S,id:Option<String>,cwd:Option<String>,command:Option<String>,
         cols:Option<u16>,rows:Option<u16>,handoff:Option<&crate::handoff_native::Intent>,
         scoped:Option<&helper_owner::ScopedProcessLaunch>,
+        managed:Option<&ManagedAgentLaunch>,shell_after:Option<&str>,exclusive:Option<&ExclusiveOwnerLaunchRequest>,
     ) -> Result<(String, bool), String> {
         let id = id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let _ensure_guard = self.ensure_lock.lock().unwrap();
+        let exclusive_guard=if let Some(request)=exclusive {
+            let guard=self.validate_exclusive_launch(request)?;
+            if id!=guard.envelope.pane_id||cwd.as_deref()!=Some(&guard.envelope.checkout)||command.is_some()||handoff.is_some()||scoped.is_some()||shell_after.is_some()
+                ||managed.is_none_or(|m|m.provider!="codex"||m.version!=1||m.model.is_some()||m.task!=guard.envelope.task) {return Err("exclusive_binding".into());}
+            self.consume_exclusive_launch(request,&guard)?;Some(guard)
+        } else {None};
+        if let Some(launch) = managed { launch.validate()?; }
+        if managed.is_some() && shell_after.is_some() { return Err("managed_agent_launch_invalid".into()); }
+        {
+            let registry = self.ptys.lock().map_err(|_| "managed_agent_registry_unavailable")?;
+            if let Some(entry) = registry.get(&id) {
+                if let Some(expected) = shell_after {
+                    if entry.managed_agent.is_none() || entry.runtime_run_id != expected
+                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(Some(_)))
+                        || entry.admission.pending() != 0 || entry.admission.inflight.load(Ordering::Acquire) != 0
+                        || entry.handoff_operation_id.is_some() || entry.protected_source_operation.is_some()
+                    { return Err("fresh_shell_requires_exact_ended_unreserved_managed_run".into()); }
+                } else if entry.managed_agent.is_some() {
+                    if entry.ended.load(Ordering::Acquire)
+                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(None))
+                    { return Err("managed_agent_ended_no_automatic_relaunch".into()); }
+                    if managed.is_some() && entry.managed_agent.as_ref() != managed {
+                        return Err("managed_agent_launch_changed".into());
+                    }
+                } else if managed.is_some() { return Err("managed_agent_existing_runtime_unsupported".into()); }
+            } else if shell_after.is_some() { return Err("fresh_shell_original_run_unavailable".into()); }
+            else if managed.is_some() && self.persist_dir.as_ref().is_some_and(|dir| meta_path(dir, &id).exists()) {
+                return Err("managed_agent_retained_runtime_no_automatic_relaunch".into());
+            }
+        }
         if scoped.is_none() && self.scoped_helper_target_reserved(&id) { return Err("scoped_helper_reserved".into()); }
+        if managed.is_none() && shell_after.is_none() && !self.ptys.lock().map_err(|_|"managed_agent_registry_unavailable")?.contains_key(&id) {
+            if let Some(dir)=&self.persist_dir {
+                if fs::read(meta_path(dir,&id)).ok().and_then(|bytes|serde_json::from_slice::<SessionMeta>(&bytes).ok())
+                    .is_some_and(|meta|meta.launch_profile.as_deref()==Some(MANAGED_PROFILE)) {
+                    return Err("managed_agent_retained_runtime_no_automatic_relaunch".into());
+                }
+            }
+        }
         if let Some(launch)=scoped {
             if id!=launch.target_pane_id||handoff.is_some(){return Err("admission_binding".into());}
             let registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
@@ -1217,8 +1454,11 @@ impl PtyManager {
         }
         let ended_entry = {
             let mut ptys = self.ptys.lock().unwrap();
+            if shell_after.is_some() && ptys.get(&id).is_none_or(|entry|entry.admission.pending()!=0 || entry.admission.inflight.load(Ordering::Acquire)!=0) {
+                return Err("fresh_shell_requires_exact_ended_unreserved_managed_run".into());
+            }
             match ptys.get(&id) {
-                Some(entry) if entry.ended.load(Ordering::Acquire) => ptys.remove(&id),
+                Some(entry) if entry.ended.load(Ordering::Acquire) || shell_after.is_some() => ptys.remove(&id),
                 Some(_) => {
                     if let Some(dir) = &self.persist_dir {
                         persist_sidecar_recovery(dir, &id);
@@ -1248,10 +1488,13 @@ impl PtyManager {
         // the grid (see the buffer build below) and the fresh shell reopens at the
         // saved working directory. The replay is made safe for dead full-screen
         // apps by appending RESTORE_NORMALIZE_SEQUENCE.
-        let mut persisted = if handoff.is_some()||scoped.is_some(){None}else{self
+        let mut persisted = if handoff.is_some()||scoped.is_some()||managed.is_some()||shell_after.is_some(){None}else{self
             .persist_dir
             .as_ref()
             .and_then(|dir| load_persisted(dir, &id))};
+        if persisted.as_ref().is_some_and(|entry| entry.launch_profile.as_deref() == Some(MANAGED_PROFILE)) {
+            return Err("managed_agent_ended_no_automatic_relaunch".into());
+        }
         // TC-054: a hand-started agent (not launched via the agent button) leaves no
         // AgentTerminal manifest, so it would cold-restore as a bare shell. Its live
         // per-pane sidecar knows the conversation id — enrich from it so the existing
@@ -1262,7 +1505,8 @@ impl PtyManager {
             .as_ref()
             .map(|dir| is_sidecar_recovery_allowed(read_session_disposition(dir, &id)))
             .unwrap_or(true);
-        let needs_sidecar_recovery = handoff.is_none() && scoped.is_none() && sidecar_recovery_allowed
+        let needs_sidecar_recovery = handoff.is_none() && scoped.is_none() && managed.is_none() && shell_after.is_none() && sidecar_recovery_allowed
+            && persisted.as_ref().is_none_or(|entry| entry.launch_profile.as_deref() != Some(FRESH_SHELL_PROFILE))
             && persisted.as_ref().map_or(true, |entry| {
                 entry.recovery_kind != Some(SessionRecoveryKind::AgentTerminal)
                     && entry
@@ -1320,6 +1564,7 @@ impl PtyManager {
                 .or(command)
                 .or_else(|| persisted.as_ref().and_then(|entry| entry.command.clone()))
         };
+        if managed.is_some() || shell_after.is_some() { command = None; }
         let mut resume_lock = None;
         let mut resume_blocked = false;
         if recovery_plan
@@ -1371,10 +1616,18 @@ impl PtyManager {
         // After restore resolution but before opening a PTY. Existing live
         // sessions returned above are reattached without disrupting their process.
         crate::provider_launch_policy::check_command(
-            command.as_deref(),
+            managed.map(|launch|launch.provider.as_str()).or(command.as_deref()),
             &dirs::home_dir().ok_or("provider policy home unavailable")?
                 .join(".local/share/terminal-workspace"),
         )?;
+        // Reserve the existing checkpoint before a managed effect. A failed or
+        // lost spawn never becomes permission to replay a task after restart.
+        if let Some(dir) = self.persist_dir.as_ref().filter(|_|managed.is_some() || shell_after.is_some()) {
+            let meta = SessionMeta { cwd:cwd.clone(), launch_profile:Some(if managed.is_some(){MANAGED_PROFILE}else{FRESH_SHELL_PROFILE}.into()),
+                recovery_kind:Some(SessionRecoveryKind::Shell), ..SessionMeta::default() };
+            let bytes = serde_json::to_vec(&meta).map_err(|_|"managed_checkpoint_unavailable")?;
+            atomic_write(&meta_path(dir,&id),&bytes).map_err(|_|"managed_checkpoint_unavailable")?;
+        }
         let pty_system = native_pty_system();
         // Open the PTY at the caller's measured size when known so a freshly
         // spawned shell prints its first prompt at the real terminal width. The
@@ -1410,8 +1663,8 @@ impl PtyManager {
 
         let initial_cwd = cwd.clone();
         let shell = scoped.map(|launch|launch.executable.to_string_lossy().into_owned()).unwrap_or_else(||default_shell::shell_command(command));
-        let command_label = shell.clone();
-        let mut cmd = if default_shell::is_inline_shell_command(&shell) {
+        let command_label = managed.map(|launch|launch.provider.clone()).unwrap_or_else(||shell.clone());
+        let mut cmd = if let Some(launch) = managed { launch.command() } else if default_shell::is_inline_shell_command(&shell) {
             let login_shell = default_shell::login_shell_command();
             let mut builder = CommandBuilder::new(login_shell);
             builder.arg("-lc");
@@ -1460,6 +1713,7 @@ impl PtyManager {
             }
         }
 
+        if let Some(guard)=&exclusive_guard{guard.validate_effect(self)?;}
         // Spawn the child process on the slave side
         let (child,scoped_stdout,scoped_stderr):(Box<dyn Child+Send+Sync>,_,_)=if let Some(launch)=scoped {
             let mut process=std::process::Command::new(&launch.executable);
@@ -1744,6 +1998,7 @@ impl PtyManager {
         if ptys.contains_key(&id) {
             let mut loser = PtyEntry {
                 runtime_run_id:runtime_run_id.clone(),
+                managed_agent:managed.cloned(),
                 scoped_provider_observer:scoped_provider_observer.clone(),
                 admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
@@ -1784,6 +2039,7 @@ impl PtyManager {
             id.clone(),
             PtyEntry {
                 runtime_run_id,
+                managed_agent:managed.cloned(),
                 scoped_provider_observer,
                 admission: AdmissionState::default(),
                 handoff_generation:handoff.map(|i|i.generation.clone()),
@@ -1834,6 +2090,60 @@ impl PtyManager {
         self.ensure_with_sink(DetachedPtyEventSink, id, cwd, command, cols, rows)
     }
 
+    pub fn ensure_managed_agent(&self,id:String,cwd:Option<String>,launch:ManagedAgentLaunch,cols:Option<u16>,rows:Option<u16>) -> Result<(String,bool),String> {
+        let _operation=self.ordinary_operation()?;
+        self.deny_protected_effect(&id)?;
+        self.ensure_with_sink_mode(DetachedPtyEventSink,Some(id),cwd,None,cols,rows,None,None,Some(&launch),None,None)
+    }
+
+    /// Explicit shell creation, never an agent resume or pending-frame replay.
+    pub fn shell_after_managed_exit(&self,id:String,run:String,cols:Option<u16>,rows:Option<u16>) -> Result<(String,bool),String> {
+        let _operation=self.ordinary_operation()?;
+        self.deny_protected_effect(&id)?;
+        let cwd=self.ptys.lock().map_err(|_|"managed_agent_registry_unavailable")?.get(&id)
+            .ok_or("fresh_shell_original_run_unavailable")?.initial_cwd.clone();
+        self.ensure_with_sink_mode(DetachedPtyEventSink,Some(id),cwd,None,cols,rows,None,None,None,Some(&run),None)
+    }
+
+    /// Automated agent frames cannot use the ordinary pane-addressed keyboard
+    /// path. Capture one exact writer lifetime; never look up a replacement.
+    pub fn write_agent_session(&self,input:AgentSessionInput) -> Result<(),String> {
+        let _operation=self.ordinary_operation()?;
+        if self.scoped_helper_target_reserved(&input.id) { return Err("scoped_input_denied".into()); }
+        self.deny_protected_effect(&input.id)?;
+        if input.version!=1 || input.data.is_empty() || input.data.len()>256*1024
+            || input.provider!="codex" || uuid::Uuid::parse_str(&input.session_id).is_err()
+        {return Err("agent_input_unsupported_or_invalid; no ordinary input fallback".into());}
+        let (writer,child,terminal,_lease)={
+            let mut registry=self.ptys.lock().map_err(|_|"agent_input_registry_unavailable")?;
+            let entry=registry.get_mut(&input.id).ok_or("agent_input_original_run_unavailable")?;
+            if entry.managed_agent.as_ref().is_none_or(|launch|launch.provider!=input.provider) {
+                return Err("agent_input_existing_shared_shell_unsupported; no automatic migration".into());
+            }
+            if entry.runtime_run_id!=input.runtime_run_id || entry.ended.load(Ordering::Acquire) {
+                return Err("agent_input_original_run_ended_or_changed".into());
+            }
+            let child=entry.child.clone();
+            if child.try_lock().ok().and_then(|mut child|if matches!(child.try_wait(),Ok(None)){child.process_id()}else{None})!=Some(input.pid) {
+                return Err("agent_input_original_process_ended_or_changed".into());
+            }
+            (entry.writer.clone(),child,managed_terminal_handle(entry.master.as_ref())?,entry.admission.begin_input()?)
+        };
+        // Blocking on this pane's writer never holds the fleet registry. Recheck
+        // after acquiring it: a provider may have exited while input was queued.
+        let mut writer=writer.lock().map_err(|_|"agent_input_writer_unavailable")?;
+        if child.try_lock().ok().and_then(|mut child|if matches!(child.try_wait(),Ok(None)){child.process_id()}else{None})!=Some(input.pid) {
+            return Err("agent_input_original_process_ended_or_changed".into());
+        }
+        verify_managed_codex_input(&input)?;
+        verify_agent_foreground(&terminal,input.provider_pid)?;
+        if child.try_lock().ok().and_then(|mut child|if matches!(child.try_wait(),Ok(None)){child.process_id()}else{None})!=Some(input.pid) {
+            return Err("agent_input_original_process_ended_or_changed".into());
+        }
+        writer.write_all(input.data.as_bytes()).and_then(|_|writer.flush())
+            .map_err(|_|"agent_input_write_outcome_unknown; do not retry or replay".into())
+    }
+
     /// Native pipe transport foundation. Public scoped spawn remains refused
     /// until configuration-source confinement is proven; no caller JSON argv.
     fn start_scoped_process(&self,launch:&helper_owner::ScopedProcessLaunch)->Result<HelperCreationReceipt,String>{
@@ -1869,7 +2179,7 @@ impl PtyManager {
             "state":"attempted","automaticCloseEnabled":false})).map_err(|_|"scoped_persistence_unavailable")?;
         marker.write_all(&bytes).and_then(|_|marker.sync_all()).and_then(|_|File::open(dir)?.sync_all()).map_err(|_|"scoped_persistence_unavailable")?;
         let(id,reused)=self.ensure_with_sink_mode(DetachedPtyEventSink,Some(launch.target_pane_id.clone()),Some(launch.checkout.clone()),
-            None,Some(80),Some(24),None,Some(launch))?;
+            None,Some(80),Some(24),None,Some(launch),None,None,None)?;
         let mut registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;
         if reused||registry.get(&id).is_none_or(|entry|entry.runtime_run_id!=launch.runtime_run_id){return Err("scoped_creation_unknown".into());}
         let row=registry.helper_creations.get_mut(&launch.creation_request_id).ok_or("scoped_creation_unknown")?;
@@ -1885,7 +2195,7 @@ impl PtyManager {
         // bare binaries start idle; no invented provider flags or guessed UUID.
         let idle=idle_provider_command(&intent.launch.provider)?;
         let(id,reused)=self.ensure_with_sink_mode(DetachedPtyEventSink,Some(intent.target_pane.clone()),
-            intent.launch.cwd.clone(),Some(idle.into()),Some(intent.launch.cols),Some(intent.launch.rows),Some(intent),None)?;
+            intent.launch.cwd.clone(),Some(idle.into()),Some(intent.launch.cols),Some(intent.launch.rows),Some(intent),None,None,None,None)?;
         {
             let mut ptys=self.ptys.lock().map_err(|_|"native source protection unavailable")?;
             ptys.get_mut(&intent.source_pane).ok_or("native source disappeared")?.protected_source_operation=Some(intent.operation_id.clone());
@@ -2223,6 +2533,7 @@ impl PtyManager {
                         entry.initial_cwd.clone(),
                         entry.command.clone(),
                         entry.runtime_run_id.clone(),
+                        entry.managed_agent.as_ref().map(|launch|launch.provider.clone()),
                     )
                 })
                 .collect()
@@ -2238,11 +2549,12 @@ impl PtyManager {
         handles
             .into_iter()
             .map(
-                |(id, child, output, subscribers, last_exit, initial_cwd, command, runtime_run_id)| {
+                |(id, child, output, subscribers, last_exit, initial_cwd, command, runtime_run_id, managed_agent_provider)| {
                     PtySessionSummary {
                         id,
                         pid: child.try_lock().ok().and_then(|c| c.process_id()),
                         runtime_run_id: Some(runtime_run_id),
+                        managed_agent_provider,
                         initial_cwd,
                         command,
                         scrollback_bytes: output
@@ -2267,7 +2579,7 @@ impl PtyManager {
         let Ok(_operation)=self.ordinary_operation()else{return 0};
         let mut ptys = self.ptys.lock().unwrap();
         let before = ptys.len();
-        ptys.retain(|_, entry| entry.handoff_operation_id.is_some() || entry.protected_source_operation.is_some() || !entry.ended.load(Ordering::Acquire));
+        ptys.retain(|_, entry| entry.managed_agent.is_some() || entry.handoff_operation_id.is_some() || entry.protected_source_operation.is_some() || !entry.ended.load(Ordering::Acquire));
         before.saturating_sub(ptys.len())
     }
 
@@ -3485,6 +3797,7 @@ fn persist_sidecar_recovery(dir: &Path, id: &str) {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<SessionMeta>(&bytes).ok())
         .unwrap_or_default();
+    if matches!(meta.launch_profile.as_deref(), Some(MANAGED_PROFILE | FRESH_SHELL_PROFILE)) { return; }
     // A pane's recovery binding is durable identity, not mutable status. Nested
     // Codex/Claude workers inherit TERMFLEET_PANE_ID and therefore write to the
     // same status sidecar as their parent; accepting a later session id here
@@ -3647,6 +3960,132 @@ fn discard_partial_replay_prefix(base_offset: u64, data: String) -> (u64, String
 #[cfg(test)]
 mod tests {
     #[test]
+    fn managed_launch_rejects_option_shaped_tasks_without_vendor_execution() {
+        for task in ["--help"," -c bad","\n--resume"] {
+            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,test_program:None};
+            assert!(launch.validate().is_err());
+        }
+    }
+
+    #[test]
+    #[cfg(target_os="linux")]
+    fn managed_actual_pty_new_sibling_provider_refuses_stale_single_provider_binding() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir=std::env::temp_dir().join(format!("managed-siblings-{}",uuid::Uuid::new_v4()));std::fs::create_dir_all(&dir).unwrap();
+        let session=uuid::Uuid::new_v4().to_string();
+        let header=dir.join(format!("rollout-private-{session}.jsonl"));
+        std::fs::write(&header,format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{session}\"}}}}\n")).unwrap();
+        let program=dir.join("fake-provider");
+        std::fs::write(&program,format!("#!/bin/bash\n/bin/bash -c \"exec 8<'{}'; exec -a codex /bin/sleep 120\" &\necho $! > '{}'\n/bin/bash -c 'exec -a codex /bin/sleep 120' &\necho $! > '{}'\nwait\n",header.display(),dir.join("first").display(),dir.join("second").display())).unwrap();
+        std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
+        let manager=super::PtyManager::with_persistence_dir(dir.join("sessions"));
+        manager.ensure_managed_agent("private-siblings".into(),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+        let first=loop {
+            if let (Ok(first),Ok(second))=(std::fs::read_to_string(dir.join("first")),std::fs::read_to_string(dir.join("second"))) {
+                let first=first.trim().parse::<u32>().unwrap();let second=second.trim().parse::<u32>().unwrap();
+                if [first,second].iter().all(|pid|std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|bytes|bytes.starts_with(b"codex\0"))){break first;}
+            }
+            assert!(std::time::Instant::now()<deadline);std::thread::sleep(std::time::Duration::from_millis(5));
+        };
+        let summary=manager.list_sessions().into_iter().next().unwrap();
+        let start=|pid|std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap().rsplit_once(") ").unwrap().1.split_whitespace().nth(19).unwrap().to_owned();
+        let input=super::AgentSessionInput{version:1,id:summary.id.clone(),runtime_run_id:summary.runtime_run_id.unwrap(),provider:"codex".into(),
+            session_id:session,pid:summary.pid.unwrap(),root_start_time:start(summary.pid.unwrap()),provider_pid:first,provider_start_time:start(first),data:"private inert input".into()};
+        assert!(manager.write_agent_session(input).unwrap_err().contains("ambiguous_or_changed"));
+        manager.kill(&summary.id).unwrap();std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(target_os="linux")]
+    fn managed_fixture() -> (std::sync::Arc<super::PtyManager>,std::path::PathBuf,super::AgentSessionInput) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir=std::env::temp_dir().join(format!("managed-pty-{}",uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let session=uuid::Uuid::new_v4().to_string();
+        let header=dir.join(format!("rollout-private-{session}.jsonl"));
+        std::fs::write(&header,format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{session}\"}}}}\n")).unwrap();
+        let program=dir.join("fake-provider");
+        std::fs::write(&program,format!("#!/bin/bash\nexec 8<'{}'\nexec -a codex /bin/sleep 120\n",header.display())).unwrap();
+        std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
+        let manager=std::sync::Arc::new(super::PtyManager::with_persistence_dir(dir.join("sessions")));
+        manager.ensure_managed_agent(format!("private-managed-{}",uuid::Uuid::new_v4()),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+        let summary=manager.list_sessions().into_iter().next().unwrap();
+        let pid=summary.pid.unwrap();
+        let stat=std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+        let start=stat.rsplit_once(") ").unwrap().1.split_whitespace().nth(19).unwrap().to_owned();
+        let input=super::AgentSessionInput{version:1,id:summary.id,runtime_run_id:summary.runtime_run_id.unwrap(),provider:"codex".into(),
+            session_id:session,pid,root_start_time:start.clone(),provider_pid:pid,provider_start_time:start,data:"private inert input".into()};
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+        while super::verify_managed_codex_input(&input).is_err() {
+            assert!(std::time::Instant::now()<deadline,"private provider identity did not become ready");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        (manager,dir,input)
+    }
+
+    #[test]
+    #[cfg(target_os="linux")]
+    fn managed_actual_pty_queued_input_cannot_fall_through_to_fresh_shell() {
+        let (manager,dir,mut input)=managed_fixture();
+        assert!(manager.list_sessions()[0].managed_agent_provider.as_deref()==Some("codex"));
+        manager.write_agent_session(input.clone()).unwrap();
+        let marker=dir.join("old-agent-frame-executed");
+        input.data=format!("printf unsafe > '{}'\n",marker.display());
+        let writer=manager.ptys.lock().unwrap().get(&input.id).unwrap().writer.clone();
+        let held=writer.lock().unwrap();
+        let worker_manager=manager.clone();let frame=input.clone();
+        let worker=std::thread::spawn(move||worker_manager.write_agent_session(frame));
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+        while manager.ptys.lock().unwrap().get(&input.id).unwrap().admission.inflight.load(std::sync::atomic::Ordering::Acquire)==0 {
+            assert!(std::time::Instant::now()<deadline);std::thread::yield_now();
+        }
+        unsafe { libc::kill(input.pid as i32,libc::SIGTERM); }
+        loop {
+            let child=manager.ptys.lock().unwrap().get(&input.id).unwrap().child.clone();
+            if child.lock().unwrap().try_wait().unwrap().is_some(){break;}
+            assert!(std::time::Instant::now()<deadline);std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(manager.shell_after_managed_exit(input.id.clone(),input.runtime_run_id.clone(),None,None).is_err(),"queued input must hold the old runtime");
+        drop(held);
+        assert!(worker.join().unwrap().unwrap_err().contains("ended_or_changed"));
+        assert!(manager.ensure_detached(Some(input.id.clone()),None,None,None,None).unwrap_err().contains("no_automatic_relaunch"));
+        manager.ptys.lock().unwrap().get_mut(&input.id).unwrap().admission.reserve("owed-report").unwrap();
+        assert!(manager.shell_after_managed_exit(input.id.clone(),input.runtime_run_id.clone(),None,None).is_err());
+        manager.ptys.lock().unwrap().get_mut(&input.id).unwrap().admission.reservations.clear();
+        manager.shell_after_managed_exit(input.id.clone(),input.runtime_run_id.clone(),None,None).unwrap();
+        let replacement=manager.list_sessions().into_iter().find(|s|s.id==input.id).unwrap();
+        assert_ne!(replacement.runtime_run_id.as_deref(),Some(input.runtime_run_id.as_str()));
+        assert_eq!(replacement.managed_agent_provider,None);
+        assert!(manager.write_agent_session(input.clone()).is_err(),"old frames must not reach replacement shell");
+        manager.write(&input.id,&format!("printf usable > '{}'\n",dir.join("new-shell-works").display())).unwrap();
+        let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
+        while !dir.join("new-shell-works").exists(){assert!(std::time::Instant::now()<deadline);std::thread::sleep(std::time::Duration::from_millis(5));}
+        assert!(!marker.exists());
+        manager.kill(&input.id).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    #[cfg(target_os="linux")]
+    fn managed_actual_pty_rejects_replaced_identity_unknown_session_and_cold_replay() {
+        let (manager,dir,input)=managed_fixture();
+        for field in 0..4 {
+            let mut changed=input.clone();
+            match field {0=>changed.root_start_time.push('0'),1=>changed.provider_start_time.push('0'),2=>changed.runtime_run_id.push('x'),_=>changed.session_id=uuid::Uuid::new_v4().to_string()}
+            assert!(manager.write_agent_session(changed).is_err());
+        }
+        std::fs::write(dir.join(format!("rollout-private-{}.jsonl",input.session_id)),b"{}").unwrap();
+        assert!(manager.write_agent_session(input.clone()).is_err());
+        assert!(manager.shell_after_managed_exit(input.id.clone(),input.runtime_run_id.clone(),None,None).is_err(),"live provider cannot be replaced");
+        manager.kill(&input.id).unwrap();
+        let cold=super::PtyManager::with_persistence_dir(dir.join("sessions"));
+        assert!(cold.ensure_detached(Some(input.id),None,None,None,None).is_err(),"retained managed runtime must never cold-resume");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn admission_design_keeps_large_input_parsing_outside_registry_lock() {
         let source = include_str!("pty.rs");
         let write = source.split("pub fn write(&self, id: &str, data: &str)").nth(1).unwrap()
@@ -3716,6 +4155,7 @@ mod tests {
         let pair = native_pty_system().openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 }).unwrap();
         manager.ptys.lock().unwrap().insert("terminal-fixture".into(), PtyEntry {
             runtime_run_id: "fixture-run".into(), admission: AdmissionState::default(),
+            managed_agent:None,
             scoped_provider_observer:None,
             handoff_generation: None, handoff_operation_id: None, handoff_startup: None,
             protected_source_operation: None, provider_binding: None, master: pair.master,

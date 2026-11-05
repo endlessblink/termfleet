@@ -19,6 +19,12 @@ import { performance } from 'node:perf_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { retrieveActionEvidence } from './action-evidence.mjs';
 import { issueBotCaller, resolveBotCaller, BOT_CALLER_TOKEN_ENV } from '../../scripts/lib/bot-caller.mjs';
+import { createOwnerReportDispatcher } from './owner-report-dispatcher.mjs';
+import {createOwnerCheckedReporter,createOwnerReportReceiver} from './owner-checked-report.mjs';
+import {createOwnerReportRecoveryObserver} from './owner-report-recovery.mjs';
+import {createExclusiveOwnerLauncher,exclusiveLaunchListenerReady} from './owner-exclusive-launch.mjs';
+import {ownerReportPlanPolicy,withOwnerReportPlanStore} from './plan-completion.mjs';
+import { trustDecision } from './delivery.mjs';
 import { handleBotRequirementsCommand, loadStrictRequirementsLedger } from './bot-requirements-command.mjs';
 import { interruptOwnedHelpers } from './helper-stop.mjs';
 import { createContinuationReviewObserver } from './continuation-review-observer.mjs';
@@ -28,7 +34,7 @@ import { linkObservedHelper } from './helper-link.mjs';
 import { getTokenSummary } from './token-monitor.mjs';
 import { canvasSidebarView, listPanes, reconcileLivePanes, readWorkspace, inventoryVersion } from './inventory.mjs';
 import { rolloutForStart, promptToken, completionLifecycle } from './adapters/codex.mjs';
-import { claudeTranscript } from './paths.mjs';
+import { claudeTranscript, PATHS } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
 import { ownerUser } from './accounts.mjs';
@@ -40,7 +46,7 @@ import { checkStalledBots } from './stall-wake.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
-import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice } from './send.mjs';
+import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
 import { hasVerifiedHelperClosure, recordHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
@@ -145,7 +151,7 @@ const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOStr
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../trial-control/switch.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../trial-control/switch.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -664,10 +670,12 @@ const deliveryObservationTimer = setInterval(() => {
 }, 30_000);
 deliveryObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(deliveryObservationTimer));
-const observeHelperCompletions = createHelperCompletionObserver({ automatic, bots, currentPanes,
+const observeHelperCompletions = createHelperCompletionObserver({ automatic, bots, currentPanes, workspacePath:PATHS.workspace,
   readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
   readLifecycle: completionLifecycle });
 const publishHelperCompletions = createHelperCompletionPublisher({ automatic, bots });
+const recoverOwnerReports=createOwnerReportRecoveryObserver({automatic,bots,maintenanceAdmission,
+  withStore:withOwnerReportPlanStore,report:createOwnerReportReceiver});
 const observeManualHelperReturns = createManualHelperReturnObserver({ automatic, bots, currentPanes,
   readLifecycle: completionLifecycle,
   readQuestion: async pane => {
@@ -679,6 +687,8 @@ const helperCompletionObservationTimer = setInterval(() => {
     .catch(() => console.error('[helper completion] observation unavailable'))
     .then(() => publishHelperCompletions())
     .catch(() => console.error('[helper completion] publication unavailable'))
+    .then(() => recoverOwnerReports())
+    .catch(() => console.error('[helper completion] checked report recovery unavailable'))
     .then(() => observeManualHelperReturns())
     .catch(() => console.error('[helper completion] manual return observation unavailable'));
 }, 30_000);
@@ -1089,6 +1099,52 @@ const handle = async (req, res) => {
 
   // This is an attributed agent command, not a browser owner action. Never use
   // a cookie, body-selected bot/folder, or localhost alone as write authority.
+  if(url.pathname==='/api/bot/assignment/start'&&req.method==='POST'){
+    if(!isLocalhost||!isLocalConnection)return json(res,403,{ok:false,code:'exclusive_launch_local_required',received:false});
+    let caller,body;
+    try{caller=resolveBotCaller({[BOT_CALLER_TOKEN_ENV]:req.headers['x-termfleet-bot-caller']},botCallerOptions);if(!caller)throw Error('missing caller');}
+    catch{return json(res,401,{ok:false,code:'exclusive_launch_caller_required',received:false});}
+    try{body=await readJson(req,2048);}catch{return json(res,400,{ok:false,code:'exclusive_launch_invalid',received:false});}
+    const launch=createExclusiveOwnerLauncher({bots,workspacePath:PATHS.workspace,callerOptions:botCallerOptions,
+      requestSnapshot:request=>requestDaemon(request,defaultDaemonSocket()),assertAdmission:()=>maintenanceAdmission.assertCurrent(req),
+      listenerReady:()=>exclusiveLaunchListenerReady(PATHS.workspace),
+      reportPolicyFor:words=>{try{return withOwnerReportPlanStore(db=>ownerReportPlanPolicy(db,words));}catch{return null;}}});
+    const result=await launch(caller,body);return json(res,result.ok?200:409,result);
+  }
+
+  if (url.pathname === '/api/bot/assignment/dispatch' && req.method === 'POST') {
+    if(!isLocalhost || !isLocalConnection)return json(res,403,{ok:false,code:'dispatch_local_required',message:'Local attributed bot command required.'});
+    let caller,body;
+    try{caller=resolveBotCaller({[BOT_CALLER_TOKEN_ENV]:req.headers['x-termfleet-bot-caller']},botCallerOptions);if(!caller)throw Error('missing caller');}
+    catch{return json(res,401,{ok:false,code:'dispatch_caller_required',message:'Current bot caller required.'});}
+    try{body=await readJson(req,65536);}catch{return json(res,400,{ok:false,code:'dispatch_invalid',message:'Invalid bounded assignment dispatch.'});}
+    const dispatch=createOwnerReportDispatcher({bots,currentPanes,
+      assertAdmission:()=>maintenanceAdmission.assertCurrent(req),
+      reportPolicyFor:words=>{try{return withOwnerReportPlanStore(db=>ownerReportPlanPolicy(db,words));}catch{return null;}},
+      readPrompt:async(pane,phase)=>{
+        const screen=await screenOf(pane.id,80),startup=trustDecision(screen,{cwd:pane.cwd||null});
+        const ask=pendingAsk(pane,{screen})||screenPermissionAsk(pane,screen);
+        const draft=inputBoxText(screen,'codex');
+        return {clear:!startup && !ask && typeof draft==='string',draft};
+      },
+      write:request=>requestDaemon(request,defaultDaemonSocket()),
+    });
+    const result=await dispatch(caller,body);
+    return json(res,result.ok?200:409,result);
+  }
+
+  if (url.pathname === '/api/bot/assignment/report' && req.method === 'POST') {
+    if(!isLocalhost||!isLocalConnection)return json(res,403,{ok:false,code:'report_local_required'});
+    let caller,body;
+    try{caller=resolveBotCaller({[BOT_CALLER_TOKEN_ENV]:req.headers['x-termfleet-bot-caller']},botCallerOptions);if(!caller)throw Error('missing caller');}
+    catch{return json(res,401,{ok:false,code:'report_caller_required'});}
+    try{body=await readJson(req,2048);}catch{return json(res,400,{ok:false,code:'report_invalid'});}
+    try{
+      const result=withOwnerReportPlanStore(db=>createOwnerCheckedReporter({bots,db,assertAdmission:()=>maintenanceAdmission.assertCurrent(req)})(caller,body));
+      return json(res,result.ok?200:409,result);
+    }catch{return json(res,409,{ok:false,code:'checked_report_unverified',state:'owed',message:'Canonical registered report verifier authority is unavailable.'});}
+  }
+
   if (url.pathname === '/api/bot/assignment/review' && req.method === 'POST') {
     if(!isLocalhost || !isLocalConnection)return json(res,403,{ok:false,message:'Local attributed bot command required.'});
     let caller,body;

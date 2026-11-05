@@ -84,6 +84,8 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
 export function stateOf(pane) {
   // The one place that turns pane facts into an agent state; every caller reads this.
   if (!pane) return 'closed';
+  if (!pane.sleeping && pane.providerPresence?.state === 'unknown') return 'unknown';
+  if (!pane.sleeping && ['absent', 'replaced'].includes(pane.providerPresence?.state)) return 'closed';
   if (pane.connection === 'unavailable' || pane.processState === 'unknown' || pane.alive === null) return 'unknown';
   if (pane.alive === false || pane.exited === true || pane.processState === 'exited' || pane.processState === 'absent') return 'closed';
   if (pane.turn === 'waiting') return 'waiting';

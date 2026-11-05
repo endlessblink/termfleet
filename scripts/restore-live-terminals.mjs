@@ -4,10 +4,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { defaultDataRoot, defaultDaemonSocket, requestDaemon } from "./termfleetctl.mjs";
+import {withFileMutationLock} from './lib/helper-history.mjs';
 
 const dataRoot = defaultDataRoot();
 const workspacePath = path.join(dataRoot, "workspace.json");
-const workspace = JSON.parse(fs.readFileSync(workspacePath, "utf8"));
+const workspaceBytes = fs.readFileSync(workspacePath, "utf8");
+const workspace = JSON.parse(workspaceBytes);
 const response = await requestDaemon({ type: "listSessions" }, defaultDaemonSocket());
 if (!response.ok || response.value?.type !== "listSessions") {
   throw new Error(`TermFleet daemon is unavailable: ${response.error ?? "unexpected response"}`);
@@ -134,8 +136,11 @@ for (const session of liveSessions) {
 }
 
 const backupPath = `${workspacePath}.before-live-restore-${Date.now()}`;
-fs.copyFileSync(workspacePath, backupPath);
 const tempPath = `${workspacePath}.restore-tmp-${process.pid}`;
+withFileMutationLock(workspacePath,()=>{
+if(fs.readFileSync(workspacePath,'utf8')!==workspaceBytes)throw Error('Workspace changed during maintenance; the current layout was preserved.');
+fs.copyFileSync(workspacePath, backupPath);
 fs.writeFileSync(tempPath, `${JSON.stringify({ ...workspace, tabs }, null, 2)}\n`, { mode: 0o600 });
 fs.renameSync(tempPath, workspacePath);
+});
 console.log(JSON.stringify({ restored, skipped: skipped.length, backupPath, tabs: tabs.length, terminals: tabs.reduce((total, tab) => total + (tab.terminals?.length ?? 0), 0) }));

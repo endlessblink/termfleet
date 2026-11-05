@@ -6,6 +6,8 @@ import { join } from "node:path";
 import {
   childLinkSegments,
   childStartupCommand,
+  managedChildLaunch,
+  verifyManagedChildSession,
   MAX_CHILDREN_PER_PARENT,
   requestIdOf,
   mergeEarlierSessions,
@@ -286,11 +288,28 @@ test("--help and --version never start the app, and a silent listener fails fast
   rmSync(dataHome, { recursive: true, force: true });
 });
 
-test("a helper starts its agent on the task, then stays a usable terminal", () => {
+test("legacy startup commands remain available to existing manual and native lanes", () => {
   expect(childStartupCommand("claude", "Fix the dialog")).toBe(`claude 'Fix the dialog'; exec "\${SHELL:-bash}" -l`);
   expect(childStartupCommand("codex", "it's done")).toBe(`codex 'it'\\''s done'; exec "\${SHELL:-bash}" -l`);
   expect(childStartupCommand("opencode", "x")).toBe(`opencode --prompt 'x'; exec "\${SHELL:-bash}" -l`);
   expect(childStartupCommand("shell", "echo hi")).toBe(`echo hi; exec "\${SHELL:-bash}" -l`);
+});
+
+test("new managed helpers send a typed task without a fallback shell or interpolation", () => {
+  const task="it's literal; $(touch /tmp/never-run)\nsecond line";
+  expect(managedChildLaunch("codex",task)).toEqual({version:1,provider:"codex",task});
+  expect(managedChildLaunch("claude",task,"haiku")).toEqual({version:1,provider:"claude",task,model:"haiku"});
+  expect(managedChildLaunch("opencode",task)).toEqual({version:1,provider:"opencode",task});
+  expect(managedChildLaunch("shell","echo hi")).toBeNull();
+});
+
+test("managed card admission refuses old daemon summaries and ambiguous or ended runs", () => {
+  const row={id:"pane",pid:42,runtimeRunId:"00000000-0000-4000-8000-000000000001",managedAgentProvider:"codex",lastExit:null};
+  expect(verifyManagedChildSession([row],"pane","codex")).toBe(true);
+  for(const rows of [[{...row,managedAgentProvider:undefined}],[{...row,runtimeRunId:undefined}],
+    [{...row,pid:null}],[{...row,lastExit:{code:0}}],[{...row,managedAgentProvider:"claude"}],[row,row],[]]) {
+    expect(verifyManagedChildSession(rows,"pane","codex")).toBe(false);
+  }
 });
 
 // Noam 2026-10-24: "קלוד מאבד טוקנים ... אין routing למודלים זולים", "לא רוצה הארדקודינג!!!". A Claude

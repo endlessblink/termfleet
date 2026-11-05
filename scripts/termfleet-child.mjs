@@ -3,6 +3,8 @@
 // Works from inside a TermFleet pane (becomes a child of that pane) and from
 // anywhere else (becomes a top-level instance). Never use tmux/Konsole for this.
 //
+//   Original owner: termfleet-child spawn --provider codex --project-id ID [--json]
+//   The host frames the current request; reservation is not task receipt.
 //   termfleet-child spawn --provider claude --task "Write tests for the export dialog"
 //   termfleet-child spawn --provider claude --task-file prompt.md --cwd DIR
 //   termfleet-child spawn --provider claude --dropoff HANDOFF.md [--cwd DIR]
@@ -59,7 +61,7 @@ function fail(message, code = 1) {
   process.exit(code);
 }
 
-const BOOLEAN_FLAGS = new Set(["no-start-app", "separate", "replace", "allow-thin", "allow-no-words"]);
+const BOOLEAN_FLAGS = new Set(["no-start-app", "separate", "replace", "allow-thin", "allow-no-words", "json"]);
 
 const THIN_HANDOFF_CHARS = 1500;
 /** A file missing more than this many expected parts is a briefing, not a handoff. */
@@ -373,6 +375,14 @@ async function spawnCommand(options) {
     fail(error.message, 2);
   }
   if (options['scope-reservation'] !== undefined) return spawnScopedCommand(options, cwd);
+  const ownerLaunchCaller=resolveBotCaller();
+  if (ownerLaunchCaller?.workflowScope?.kind === 'owner-request-v1') {
+    const supported=new Set(['provider','project-id','json']);
+    if(Object.keys(options).some(key=>!supported.has(key))||options.provider!=='codex'||typeof options['project-id']!=='string')
+      fail('Prospective report launch supports only: termfleet-child spawn --provider codex --project-id <project> [--json]. Task, path and advanced launch options are unsupported; no child request was published.',3);
+    const {startOwnerAssignment}=await import('./lib/owner-report-client.mjs');
+    const receipt=await startOwnerAssignment(ownerLaunchCaller.workflowScope.claimId,options['project-id']);writeSync(1,JSON.stringify(receipt)+'\n');process.exit(receipt.ok?0:3);
+  }
   const projectId=options["project-id"];
   if(projectId!==undefined && (!/^[A-Za-z0-9_-]{1,120}$/.test(projectId) || !options.cwd || options.near || options.replace || options.dropoff))fail("--project-id requires --cwd and a new task; it cannot inherit, replace or hand over a card",2);
   const caller = projectId ? {} : resolveCaller();

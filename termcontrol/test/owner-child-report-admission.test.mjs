@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+
+for (const project of [false,true]) test(`direct owner child creation refuses before publication${project?' with project selection':''}`,t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-child-report-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const loader=path.join(root,'loader.mjs');
+ fs.writeFileSync(loader,`export async function load(url,ctx,next){let code;
+ if(url.endsWith('/scripts/lib/bot-caller.mjs'))code='export const resolveBotCaller=()=>({workflowScope:{kind:"owner-request-v1",claimId:"private-claim"}});';
+ if(url.endsWith('/scripts/lib/bot-workflow-preflight.mjs'))code='export const checkBotTask=()=>null;export const botTaskContext=()=>"";';
+ return code?{format:'module',shortCircuit:true,source:code}:next(url,ctx);}`);
+ const result=spawnSync(process.execPath,['--experimental-loader',loader,
+  new URL('../../scripts/termfleet-child.mjs',import.meta.url).pathname,'spawn','--provider','codex','--cwd',root,
+  '--task','Private fixture only','--no-start-app','--timeout','1',...(project?['--project-id','private-project']:[])],
+  {encoding:'utf8',env:{...process.env,XDG_DATA_HOME:path.join(root,'data'),TC_CONFIG_DIR:path.join(root,'config')},timeout:5000});
+ assert.equal(result.status,3,result.stderr);
+ assert.match(result.stderr,/prospective.*report|report.*prospective/i);
+ assert.equal(fs.existsSync(path.join(root,'data','terminal-workspace','child-requests')),false);
+});

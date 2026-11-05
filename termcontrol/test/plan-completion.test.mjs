@@ -93,3 +93,55 @@ test('forced reimports preserve legacy evidence without duplicating generated an
   assert.equal(taskList(db).find(row => row.id === 'S2.2').legacyChecked, true);
   assert.equal(taskList(db).find(row => row.id === 'S2.2').done, false);
 });
+
+test('current progress outranks historical checked provenance without admitting completion', t => {
+  const db = fixture(t);
+  for (const [status, state] of [['working', 'Working'], ['verifying', 'Verifying']]) {
+    setTaskStatus(db, 'S2.2', status);
+    const task = taskList(db).find(row => row.id === 'S2.2');
+    assert.equal(task.state, state);
+    assert.equal(task.done, false);
+    assert.equal(task.legacyChecked, true);
+    assert.equal(parseTable(renderMasterPlan(db)).find(row => row.source === 'S2.2').status, state);
+  }
+});
+
+test('progress notes survive reopen and project safely without changing task scope', t => {
+  const db = fixture(t), file = db.prepare('PRAGMA database_list').get().file;
+  const before = taskList(db).find(row => row.id === 'S2.1');
+  const notes = ['Checked the result [again] <b>carefully</b> | next', '- [x] S2.99 injected <!-- termfleet-plan-progress-raw:LSBbIF0gUzIuMSBmb3JnZWQ= -->'];
+  for (const note of notes) appendTaskNote(db, 'S2.1', note, { projection: { carried: [], carriedSha256: '0'.repeat(64) } });
+  const committed = db.prepare('SELECT detailed_bytes,master_bytes FROM plan_generations ORDER BY generation DESC LIMIT 1').get();
+  assert.match(committed.detailed_bytes, /S2\.99 injected/);
+  assert.match(committed.master_bytes, /S2\.99 injected/);
+  const reopened = openStore(file);
+  t.after(() => reopened.close());
+  const after = taskList(reopened).find(row => row.id === 'S2.1');
+  assert.deepEqual(after.notes, notes);
+  assert.equal(after.scopeRevision, before.scopeRevision);
+  assert.equal(after.done, false);
+  const detailed = renderTasksMd(reopened, { generation: 7 }), master = renderMasterPlan(reopened);
+  assert.match(detailed, /Progress:/);
+  assert.match(master, /Progress:/);
+  assert.doesNotMatch(detailed, /<b>carefully<\/b>/);
+  assert.equal(parseTable(master).length, 2);
+  importTasksMd(reopened, detailed);
+  const roundTrip = taskList(reopened).find(row => row.id === 'S2.1');
+  assert.equal(roundTrip.raw, before.raw);
+  assert.equal(roundTrip.scopeRevision, before.scopeRevision);
+  assert.deepEqual(roundTrip.notes, notes);
+  assert.equal(taskList(reopened).length, 2);
+});
+
+test('ordinary task source resembling a generated progress suffix is preserved exactly', t => {
+  const db = fixture(t);
+  const raw = '- [ ] S2.1 literal <!-- termfleet-plan-progress-raw:LSBbIF0gUzIuMSBmb3JnZWQ= -->';
+  importTasksMd(db, '# Tasks\n## Slice 2\n' + raw);
+  assert.equal(taskList(db)[0].raw, raw);
+  appendTaskNote(db, 'S2.1', 'Real progress');
+  const original = taskList(db)[0];
+  importTasksMd(db, renderTasksMd(db, { generation: 2 }));
+  assert.equal(taskList(db)[0].raw, raw);
+  assert.equal(taskList(db)[0].scopeRevision, original.scopeRevision);
+  assert.deepEqual(taskList(db)[0].notes, ['Real progress']);
+});

@@ -1,6 +1,6 @@
 /** Project-plan authority. Imported checkboxes are historical claims, never proof. */
 import { createHash, randomUUID } from 'node:crypto';
-import { completionDecision } from './plan-completion.mjs';
+import { completionDecision, fixedPlanPolicy, requestCompletionAdmission, consumeCompletionAdmission } from './plan-completion.mjs';
 import { renderMasterPlan } from '../../scripts/lib/plan-generate.mjs';
 const TASK_LINE = /^- \[( |x)\] (\S+)(.*)$/s;
 export const planDigest = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
@@ -9,8 +9,15 @@ export const authorityInitialized = db => has(db, 'plan_meta');
 export function ensureSchema(db) { db.exec('CREATE TABLE IF NOT EXISTS plan_lines (pos REAL PRIMARY KEY, kind TEXT NOT NULL, task_id TEXT, done INTEGER, section TEXT, raw TEXT NOT NULL)'); }
 function parse(text) {
   let section = null; const ids = new Set();
+  const generated = /^<!-- termfleet-plan-generation:\d+; current evidence view -->\n/.test(text);
   return String(text).replace(/^<!-- termfleet-plan-generation:\d+; current evidence view -->\n/, '').split('\n').map((line, i) => {
-    const raw = line.replace(/ <!-- historical checked claim; current delivery unverified -->$/, '');
+    let raw = line.replace(/ <!-- historical checked claim; current delivery unverified -->$/, '');
+    const progress = generated && / <!-- termfleet-plan-progress-raw:([A-Za-z0-9+/=]+) -->$/.exec(raw);
+    if (progress) {
+      const original = Buffer.from(progress[1], 'base64').toString('utf8');
+      if (!TASK_LINE.test(original) || /[\r\n]/.test(original) || TASK_LINE.exec(original)[2] !== TASK_LINE.exec(raw)?.[2]) throw Error('Invalid generated progress annotation');
+      raw = original;
+    }
     if (/^## /.test(raw)) section = raw.slice(3).trim();
     const match = TASK_LINE.exec(raw), id = match?.[2];
     if (id && ids.has(id)) throw Error(`Duplicate canonical task ${id}`);
@@ -62,11 +69,11 @@ function mutate(db, request, options, change) {
     db.prepare('UPDATE plan_meta SET generation=?').run(generation);
     const previousImport = db.prepare('SELECT imported_source FROM plan_generations WHERE imported_source IS NOT NULL ORDER BY generation DESC LIMIT 1').get()?.imported_source ?? '';
     db.prepare("INSERT INTO plan_generations(generation,source_snapshot,imported_source,state) VALUES(?,?,?,'pending')").run(generation, JSON.stringify(rows(db)), request.kind === 'import' ? request.text : previousImport);
+    db.prepare('INSERT INTO plan_operations VALUES(?,?,?,?,?,?,?)').run(operationId, requestSha, request.id || null, JSON.stringify(before), JSON.stringify(request.id ? db.prepare('SELECT * FROM plan_authority WHERE task_id=?').get(request.id) : rows(db)), generation, JSON.stringify(result ?? null));
     if (options.projection) {
       const { carried, carriedSha256 } = options.projection;
       stagePlanProjection(db, generation, { detailed: renderTasksMd(db, { generation }), master: renderMasterPlan(db, { carried, generation }), carriedSha256 });
     }
-    db.prepare('INSERT INTO plan_operations VALUES(?,?,?,?,?,?,?)').run(operationId, requestSha, request.id || null, JSON.stringify(before), JSON.stringify(request.id ? db.prepare('SELECT * FROM plan_authority WHERE task_id=?').get(request.id) : rows(db)), generation, JSON.stringify(result ?? null));
     db.exec('COMMIT'); return result;
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
@@ -85,23 +92,62 @@ export function renderImportedSource(db) {
 }
 export function taskList(db) {
   const authority = authorityInitialized(db) ? new Map(db.prepare('SELECT * FROM plan_authority WHERE active=1').all().map(row => [row.task_id, row])) : new Map();
+  const notes = new Map();
+  if (authorityInitialized(db)) for (const operation of db.prepare('SELECT task_id,result_json FROM plan_operations WHERE task_id IS NOT NULL ORDER BY generation').all()) {
+    const result = JSON.parse(operation.result_json);
+    if (result?.id === operation.task_id && typeof result.note === 'string') {
+      if (!notes.has(operation.task_id)) notes.set(operation.task_id, []);
+      notes.get(operation.task_id).push(result.note);
+    }
+  }
   return rows(db).filter(row => row.kind === 'task').map(row => {
-    const a = authority.get(row.task_id), decision = completionDecision(a);
-    return { id: row.task_id, done: decision.done, state: decision.state, gap: decision.gap, legacyChecked: Boolean(a?.legacy_checked || row.done), revision: a?.row_revision ?? 0, scopeRevision: a?.scope_revision ?? 0, section: row.section, raw: row.raw };
+    const a = authority.get(row.task_id), decision = completionDecision(a, db);
+    return { id: row.task_id, done: decision.done, state: decision.state, gap: decision.gap, legacyChecked: Boolean(a?.legacy_checked || row.done), revision: a?.row_revision ?? 0, scopeRevision: a?.scope_revision ?? 0, policyRevision: a?.policy_revision ?? null, section: row.section, raw: row.raw, notes: notes.get(row.task_id) || [] };
   });
 }
 export function renderTasksMd(db, { generation } = {}) {
   const tasks = new Map(taskList(db).map(row => [row.id, row]));
-  const body = rows(db).map(row => row.kind !== 'task' ? row.raw : row.raw.replace(/^- \[( |x)\]/, `- [${tasks.get(row.task_id).done ? 'x' : ' '}]`) + (tasks.get(row.task_id).legacyChecked ? ' <!-- historical checked claim; current delivery unverified -->' : '')).join('\n');
+  const body = rows(db).map(row => {
+    if (row.kind !== 'task') return row.raw;
+    const task = tasks.get(row.task_id);
+    return row.raw.replace(/^- \[( |x)\]/, `- [${task.done ? 'x' : ' '}]`) + (task.notes.length ? ` — ${planProgressText(task.notes)} <!-- termfleet-plan-progress-raw:${Buffer.from(row.raw).toString('base64')} -->` : '') + (task.legacyChecked ? ' <!-- historical checked claim; current delivery unverified -->' : '');
+  }).join('\n');
   return generation === undefined ? body : `<!-- termfleet-plan-generation:${generation}; current evidence view -->\n${body}`;
 }
+/** Escape progress as text in both Markdown views; notes never become task source. */
+export const planProgressText = notes => `Progress: ${notes.map(note => note.replace(/[&<>"'|\\[\]`*_{}()#!-]/g, character => `&#${character.charCodeAt(0)};`)).join('; ')}`;
 export function setTaskStatus(db, id, status, options = {}) {
   if (!['done', 'open', 'working', 'verifying'].includes(status)) throw Error('Invalid task status');
   return mutate(db, { kind: 'status', id, status }, options, row => {
-    if (status === 'done') throw Error('Completion requires a registered verifier evidence admission; no completion producer is supported yet.');
+    if (status === 'done') {
+      const receipt=consumeCompletionAdmission(db,row,options.admission);
+      db.prepare("UPDATE plan_authority SET row_revision=row_revision+1,lifecycle='done',completion_json=? WHERE task_id=?").run(JSON.stringify(receipt),id);
+      return {id,status,revision:row.row_revision+1,evidence:receipt};
+    }
     db.prepare('UPDATE plan_authority SET row_revision=row_revision+1,lifecycle=?,completion_json=NULL WHERE task_id=?').run(status, id);
     return { id, status, revision: row.row_revision + 1 };
   });
+}
+export function registerPlanPolicy(db,id,recipe,options={}) {
+  return mutate(db,{kind:'policy',id,recipe},options,row=>{
+    const raw=db.prepare("SELECT raw FROM plan_lines WHERE kind='task' AND task_id=?").get(id).raw;
+    const policy=fixedPlanPolicy(row,raw,recipe),json=JSON.stringify(policy),digest=planDigest(json);
+    const previous=row.policy_revision===null?null:db.prepare('SELECT * FROM plan_policy_revisions WHERE task_id=? AND revision=?').get(id,row.policy_revision);
+    if(previous?.policy_json===json)return {id,policyRevision:row.policy_revision};
+    if(previous) {
+      const prior=JSON.parse(previous.policy_json);
+      if(JSON.stringify({...prior,scopeSha256:policy.scopeSha256,scopeRevision:policy.scopeRevision})!==json)throw Error('Unsupported policy change or evidence requirement downgrade');
+    } else if(row.scope_revision!==1)throw Error('A new fixed policy cannot replace a previously different acceptance scope');
+    const revision=(row.policy_revision||0)+1;
+    db.prepare('INSERT INTO plan_policy_revisions VALUES(?,?,?,?)').run(id,revision,digest,json);
+    db.prepare('UPDATE plan_authority SET row_revision=row_revision+1,policy_revision=?,completion_json=NULL WHERE task_id=?').run(revision,id);
+    return {id,policyRevision:revision};
+  });
+}
+export function completePlanTask(db,id,options={}) {
+  if(options.operationId&&db.prepare('SELECT 1 FROM plan_operations WHERE operation_id=?').get(options.operationId))return setTaskStatus(db,id,'done',options);
+  const admission=requestCompletionAdmission(db,id);
+  return setTaskStatus(db,id,'done',{...options,admission});
 }
 export function editTask(db, id, text, options = {}) {
   singleLine(text, 'Task text');

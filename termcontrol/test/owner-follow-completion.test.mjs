@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { helperEventId } from '../bridge/helper-completions.mjs';
 import { Bots } from '../bridge/bots.mjs';
-import { readOwnerFollowCompletion, validOwnerFollowAssignment, validOwnerFollowProof } from '../bridge/owner-follow-completion.mjs';
+import { readOwnerFollowCompletion, readOwnerInitialInput, validOwnerFollowAssignment, validOwnerFollowProof } from '../bridge/owner-follow-completion.mjs';
 const sha=text=>crypto.createHash('sha256').update(text).digest('hex');
 const row=(type,payload)=>JSON.stringify({type,payload,timestamp:'2026-10-30T17:00:00.000Z'})+'\n';
 const event=(type,turn_id)=>row('event_msg',{type,turn_id,last_agent_message:'untrusted result'});
@@ -25,6 +25,26 @@ test('exact follow binds its own input turn, never prior active completion; rest
  fs.appendFileSync(f.file,event('task_complete','old'));assert.equal(f.read().completion,undefined);
  fs.appendFileSync(f.file,event('task_started','new')+row('event_msg',{type:'user_message',message:f.framed})+event('task_complete','new'));
  const result=f.read();assert.equal(result.completion.turnId,'new');assert.equal(result.proof.assignmentId,f.assignment.id);assert.equal(result.proof.inputSha256,f.assignment.framedSha256);assert.deepEqual(f.read(),result);
+});
+
+test('exact follow captures the full bounded UTF-8 result separately from its compatible preview',t=>{
+ const f=fixture(t),text='שלום🙂'.repeat(900);
+ const prefix=event('task_complete','old')+event('task_started','new')+row('event_msg',{type:'user_message',message:f.framed});
+ const completionOffset=fs.statSync(f.file).size+Buffer.byteLength(prefix);
+ fs.appendFileSync(f.file,prefix+row('event_msg',{type:'task_complete',turn_id:'new',last_agent_message:text}));
+ const observed=f.read(),capture=observed.completion?.resultCapture;
+ assert.equal(capture?.text,text);
+ assert.equal(observed.completion.result,text.slice(0,2048));
+ assert.equal(capture.sha256,sha(text));assert.equal(capture.byteLength,Buffer.byteLength(text));
+ assert.equal(capture.completeness,'complete');assert.equal(capture.source,f.assignment.checkpoint.source);
+ assert.equal(capture.completionOffset,completionOffset);assert.equal(capture.completionCursor,observed.proof.completionCursor);
+ assert.equal(capture.assignmentId,f.assignment.id);assert.equal(capture.sessionId,f.pane.sessionId);assert.equal(capture.turnId,'new');
+ assert.deepEqual(f.read().completion.resultCapture,capture,'restart reads exact full evidence');
+});
+for(const [label,value,reason] of [['missing',undefined,/missing or non-text/],['non-text',{text:'fake'},/missing or non-text/],['oversized','x'.repeat(256*1024+1),/full-result bound/]])test(`exact follow refuses ${label} full result without a truncated success`,t=>{
+ const f=fixture(t);
+ fs.appendFileSync(f.file,event('task_complete','old')+event('task_started','new')+row('event_msg',{type:'user_message',message:f.framed})+row('event_msg',{type:'task_complete',turn_id:'new',last_agent_message:value}));
+ const observed=f.read();assert.equal(observed.completion,undefined);assert.match(observed.unresolved,reason);
 });
 for(const mode of ['token-only','quoted-frame','wrong-session','replacement-source','duplicate-input','unbound-input','partial-tail','foreign-parent','duplicate-turn','orphan-after-completion','unaccepted','missing-accepted'])test(`exact follow refuses ${mode}`,t=>{
  const f=fixture(t);
@@ -100,6 +120,114 @@ for(const mode of ['truncated-between-pages','partial-boundary','source-budget',
 });
 
 const realInput=text=>row('response_item',{type:'message',role:'user',content:[{type:'input_text',text}]});
+
+// Codex 0.164.0 persists the model response item before its canonical user event.
+// These are two representations of one input, not permission to deduplicate text.
+function modeFixture(t,mode){
+ const f=fixture(t);
+ fs.writeFileSync(f.file,row('session_meta',{id:f.pane.sessionId,cli_version:'0.164.0',history_mode:mode}));
+ const stat=fs.statSync(f.file);
+ f.assignment.checkpoint={source:`${stat.dev}:${stat.ino}`,cursor:stat.size,activeTurn:null};
+ f.canonical=(text=f.framed,extra={})=>mode==='paginated'
+  ?row('event_msg',{type:'item_completed',thread_id:f.pane.sessionId,turn_id:'new',item:{type:'UserMessage',id:'user-item-1',content:[{type:'text',text,text_elements:[]}]},...extra})
+  :row('event_msg',{type:'user_message',message:text,...extra});
+ return f;
+}
+function initialFixture(t,mode='legacy'){
+ const f=modeFixture(t,mode),header=fs.readFileSync(f.file);
+ f.assignment.checkpoint.activeStartedAt=null;
+ f.binding={source:f.assignment.checkpoint.source,cursor:header.length,headerSha256:sha(header),cliVersion:'0.164.0',historyMode:mode};
+ f.readInitial=()=>readOwnerInitialInput(f.helper,f.pane,{file:f.file,headerBinding:f.binding});
+ return f;
+}
+for(const mode of ['legacy','paginated']){
+ test(`initial ${mode} receipt proves the first exact input before completion and survives restart`,t=>{
+  const f=initialFixture(t,mode);
+  fs.appendFileSync(f.file,event('task_started','new')+realInput(f.framed)+f.canonical());
+  const found=f.readInitial();
+  assert.equal(found.receipt?.inputSha256,sha(f.framed),found.unresolved);
+  assert.equal(found.receipt.turnId,'new');assert.equal(found.receipt.headerCursor,f.binding.cursor);
+  assert.equal(found.receipt.headerSha256,f.binding.headerSha256);assert.equal(found.completion,undefined);
+  assert.deepEqual(f.readInitial(),found);
+  fs.appendFileSync(f.file,event('task_complete','new'));
+  assert.deepEqual(f.readInitial().receipt,found.receipt);assert.equal(f.readInitial().completion?.turnId,'new');
+ });
+ test(`initial ${mode} receipt permits attributed setup before its first turn`,t=>{
+  const f=initialFixture(t,mode),context=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:'setup'}],internal_chat_message_metadata_passthrough:{content_item_metadata:[{provenance:{type:'agents_md'}}]}});
+  fs.appendFileSync(f.file,context+event('task_started','new')+realInput(f.framed)+f.canonical());
+  assert.equal(f.readInitial().receipt?.turnId,'new',f.readInitial().unresolved);
+ });
+ for(const mutation of ['earlier-input','earlier-turn','compacted-history','duplicate-header','late-header','missing-model','duplicate','partial','wrong-header-hash','wrong-boundary','wrong-producer','missing-mode','wrong-mode','wrong-producer-binding','active-checkpoint','context-after-input'])test(`initial ${mode} receipt refuses ${mutation}`,t=>{
+  const f=initialFixture(t,mode);
+  if(mutation==='wrong-header-hash')f.binding.headerSha256='0'.repeat(64);
+  if(mutation==='wrong-boundary'){f.binding.cursor++;f.assignment.checkpoint.cursor++;}
+  if(mutation==='wrong-producer')fs.writeFileSync(f.file,row('session_meta',{id:f.pane.sessionId,cli_version:'0.999.0',history_mode:mode}));
+  if(mutation==='missing-mode')fs.writeFileSync(f.file,row('session_meta',{id:f.pane.sessionId,cli_version:'0.164.0'}));
+  if(['wrong-producer','missing-mode'].includes(mutation)){
+   const header=fs.readFileSync(f.file);f.binding.cursor=header.length;f.binding.headerSha256=sha(header);f.assignment.checkpoint.cursor=header.length;
+  }
+  if(mutation==='wrong-producer-binding')f.binding.cliVersion='0.999.0';
+  if(mutation==='wrong-mode')f.binding.historyMode=mode==='legacy'?'paginated':'legacy';
+  if(mutation==='active-checkpoint')f.assignment.checkpoint.activeTurn='old';
+  const duplicateHeader=row('session_meta',{id:f.pane.sessionId,cli_version:'0.164.0',history_mode:mode});
+  const prior=mutation==='earlier-turn'?event('task_started','old')+event('task_complete','old'):
+   mutation==='compacted-history'?row('compacted',{replacement_history:[{type:'message',role:'user',content:[{type:'input_text',text:'prior task'}]}]}):mutation==='duplicate-header'?duplicateHeader:'';
+  const earlier=mutation==='earlier-input'?realInput('different task')+f.canonical('different task'):'';
+  const body=(mutation==='missing-model'?'':realInput(f.framed))+f.canonical();
+  const tail=mutation==='duplicate'?f.canonical():mutation==='partial'?'{':mutation==='context-after-input'?realInput('later input'):mutation==='late-header'?duplicateHeader:'';
+  fs.appendFileSync(f.file,prior+event('task_started','new')+earlier+body+tail);
+  assert.equal(f.readInitial().receipt,undefined);
+ });
+}
+test('initial receipt never falls back to compatibility without a header binding',t=>{
+ const f=initialFixture(t);fs.appendFileSync(f.file,event('task_started','new')+realInput(f.framed)+f.canonical()+event('task_complete','new'));
+ for(const headerBinding of [undefined,null,false,[]])assert.equal(readOwnerInitialInput(f.helper,f.pane,{file:f.file,headerBinding}).receipt,undefined);
+});
+for(const mode of ['legacy','paginated']){
+ test(`declared ${mode} history keeps attributed setup context separate from its input receipt`,t=>{
+  const f=modeFixture(t,mode),context=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:'private setup instructions'}],
+   internal_chat_message_metadata_passthrough:{content_item_metadata:[{provenance:{type:'agents_md'}}]}});
+  fs.appendFileSync(f.file,event('task_started','new')+context+realInput(f.framed)+f.canonical()+event('task_complete','new'));
+  assert.equal(f.read().completion?.turnId,'new',f.read().unresolved);
+ });
+ test(`declared ${mode} history binds one canonical input despite its model representation`,t=>{
+  const f=modeFixture(t,mode);
+  fs.appendFileSync(f.file,event('task_started','new')+realInput(f.framed)+f.canonical()+event('task_complete','new'));
+  const observed=f.read();
+  assert.equal(observed.completion?.turnId,'new',observed.unresolved);
+  assert.equal(observed.proof.inputOffset,f.assignment.checkpoint.cursor+Buffer.byteLength(event('task_started','new')+realInput(f.framed)));
+  assert.deepEqual(f.read(),observed,'restart must preserve canonical input attribution');
+ });
+ for(const mutation of ['second-same-canonical','later-same-model','later-other-model','wrong-mode','unsupported-media','mismatched-pair','two-model-inputs','missing-canonical','context-without-real-input'])test(`declared ${mode} history refuses ${mutation}`,t=>{
+  const f=modeFixture(t,mode);
+  let tail='';
+  if(mutation==='second-same-canonical')tail=f.canonical();
+  if(mutation==='later-same-model')tail=realInput(f.framed);
+  if(mutation==='later-other-model')tail=realInput('another actual instruction');
+  if(mutation==='wrong-mode')tail=mode==='legacy'
+   ?row('event_msg',{type:'item_completed',thread_id:f.pane.sessionId,turn_id:'new',item:{type:'UserMessage',id:'other',content:[{type:'text',text:f.framed,text_elements:[]}]}})
+   :row('event_msg',{type:'user_message',message:f.framed});
+  let canonical=mutation==='unsupported-media' ? mode==='legacy'
+   ?f.canonical(f.framed,{images:['private-fixture-image']})
+   :f.canonical(f.framed,{item:{type:'UserMessage',id:'media',content:[{type:'text',text:f.framed,text_elements:[]},{type:'image',image_url:'private-fixture-image'}]}}) : f.canonical();
+  if(mutation==='missing-canonical')canonical='';
+  const supplemental=mutation==='context-without-real-input'
+   ?row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:f.framed}],internal_chat_message_metadata_passthrough:{content_item_metadata:[{provenance:{type:'agents_md'}}]}})
+   :mutation==='mismatched-pair'?realInput('different instruction'):realInput(f.framed)+(mutation==='two-model-inputs'?realInput(f.framed):'');
+  fs.appendFileSync(f.file,event('task_started','new')+supplemental+canonical+tail+event('task_complete','new'));
+  assert.equal(f.read().completion,undefined);
+ });
+}
+for(const field of ['thread_id','turn_id'])test(`paginated input refuses changed ${field}`,t=>{
+ const f=modeFixture(t,'paginated');
+ fs.appendFileSync(f.file,event('task_started','new')+realInput(f.framed)+f.canonical(f.framed,{[field]:'wrong'})+event('task_complete','new'));
+ assert.equal(f.read().completion,undefined);
+});
+test('unknown declared history mode refuses response-item-only completion',t=>{
+ const f=modeFixture(t,'future');
+ fs.appendFileSync(f.file,event('task_started','new')+realInput(f.framed)+event('task_complete','new'));
+ assert.equal(f.read().completion,undefined);
+});
 test('saved completion receipt separates exact result boundary from advancing follow scan', t => {
   const f = fixture(t), dir = path.join(path.dirname(f.file), 'bots');
   const bots = new Bots({ dir, fill: () => null });

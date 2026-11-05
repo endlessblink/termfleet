@@ -244,13 +244,13 @@ fn check_metadata(metadata: &std::fs::Metadata, directory: bool) -> Result<(), &
     }
     Ok(())
 }
-fn directory(path: &Path) -> Result<File, &'static str> {
+pub(super) fn directory(path: &Path) -> Result<File, &'static str> {
     let file = OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(path).map_err(|_| "admission_receipt")?;
     check_metadata(&file.metadata().map_err(|_| "admission_receipt")?, true)?;
     Ok(file)
 }
-fn open_at(parent: &File, name: &str, dir: bool) -> Result<File, &'static str> {
+pub(super) fn open_at(parent: &File, name: &str, dir: bool) -> Result<File, &'static str> {
     let name = std::ffi::CString::new(name).map_err(|_| "admission_receipt")?;
     // Inspect special files without blocking on an attacker-controlled FIFO.
     let flags = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK | if dir { libc::O_DIRECTORY } else { 0 };
@@ -262,7 +262,7 @@ fn open_at(parent: &File, name: &str, dir: bool) -> Result<File, &'static str> {
     check_metadata(&file.metadata().map_err(|_| "admission_receipt")?, dir)?;
     Ok(file)
 }
-fn json_at(parent: &File, name: &str, limit: u64) -> Result<serde_json::Value, &'static str> {
+pub(super) fn json_at(parent: &File, name: &str, limit: u64) -> Result<serde_json::Value, &'static str> {
     let file = open_at(parent, name, false)?;
     if file.metadata().map_err(|_| "admission_receipt")?.len() > limit { return Err("admission_receipt"); }
     let mut bytes = Vec::new();
@@ -271,6 +271,71 @@ fn json_at(parent: &File, name: &str, limit: u64) -> Result<serde_json::Value, &
     serde_json::from_slice(&bytes).map_err(|_| "admission_receipt")
 }
 impl OwnerSources {
+    // Separate from version-2 scoped attribution; first-owner launch must not
+    // broaden the existing scoped reader's authority contract.
+    pub(super) fn capture_exclusive_launch_at(&self, reference: &str, mut now: impl FnMut() -> u64) -> Result<CapturedOwner, &'static str> {
+        if !digest(reference) { return Err("admission_receipt"); }
+        let issuer=directory(&self.issuer)?;let bots=directory(&self.bots)?;
+        let filename=format!("{reference}.json");let record=json_at(&issuer,&filename,16_384)?;
+        let owner=field(&record,"id")?;
+        if owner.len()!=12 || !owner.bytes().all(|c|c.is_ascii_digit()||(b'a'..=b'f').contains(&c)) { return Err("admission_receipt"); }
+        let bot_dir=open_at(&bots,owner,true)?;
+        let mut current=json_at(&bot_dir,"bot.json",4*1024*1024)?;
+        // Same selected canonical overlay as readBotJson. Usage and other bots
+        // are deliberately outside the selected execution-authority projection.
+        let providers=json_at(&bots,"provider-state.json",4*1024*1024)?;
+        if let Some(fields)=providers["bots"][owner].as_object(){
+            for key in ["provider","active","fallback","model","effort","sessions","providerSwitch","lastProviderSwitch","handover","codexBrief"] {
+                let map=current.as_object_mut().ok_or("admission_receipt")?;
+                match fields.get(key){Some(value)=>{map.insert(key.into(),value.clone());},None=>{map.remove(key);}}
+            }
+        }
+        let captured_at_ms=now();let generation=field(&record,"generationId")?;let turn=field(&record,"issuingTurnId")?;
+        let scope=&record["workflowScope"];let claim=&current["ownerTaskReturn"];let grant=&claim["helperReturn"];let inflight=&current["inflight"];
+        let session=grant["sessionId"].as_str().ok_or("admission_session")?;
+        let expiry=record["expiresAt"].as_u64().ok_or("admission_receipt")?;
+        let grant_expiry=grant["expiresAt"].as_u64().ok_or("admission_receipt")?;
+        let safe=|n:u64|n<=9_007_199_254_740_991;
+        let ids=scope["requestIds"].as_array().ok_or("admission_scope")?;
+        if record["version"]!=4 || record["provider"]!="codex" || !canonical_uuid(generation)||!canonical_uuid(turn)||!canonical_uuid(session)
+            || record["botFolder"].as_str()!=self.bots.join(owner).to_str() || field(&record,"name")?.trim().is_empty()
+            || !safe(captured_at_ms)||!safe(expiry)||!safe(grant_expiry)||expiry<=captured_at_ms||grant_expiry<=captured_at_ms
+            || current["id"]!=owner||current["generationId"]!=generation {return Err("admission_generation");}
+        if scope.as_object().is_none_or(|v|v.len()!=4)||scope["kind"]!="owner-request-v1"
+            || !canonical_uuid(field(scope,"claimId")?)||field(scope,"originMessageId")?.is_empty()
+            || ids.is_empty()||ids.len()>100||ids.iter().any(|v|v.as_str().is_none_or(|id| !id.starts_with("R-")||id.len()<=2||!id[2..].bytes().all(|c|c.is_ascii_digit())))
+            || ids.iter().collect::<std::collections::HashSet<_>>().len()!=ids.len()
+            || inflight["issuingTurnId"]!=turn||inflight["workflowScope"]!=*scope
+            || !inflight["returnEventId"].is_null()||!inflight["ownerAssignmentId"].is_null()
+            || claim["version"]!=1||claim["taskAssignmentVersion"]!=1||claim["claimId"]!=scope["claimId"]
+            || claim["messageId"]!=scope["originMessageId"]||claim["generationId"]!=generation||claim["requestIds"]!=scope["requestIds"]
+            || claim["state"]!="executing"||grant["version"]!=1||grant["state"]!="granted"||grant["provider"]!="codex"
+            || grant["originMessageId"]!=scope["originMessageId"]||grant["generationId"]!=generation||grant["issuingTurnId"]!=turn
+            || !claim["ownerBatch"].is_null()||!claim["questionContinuation"].is_null()
+            || current["questionTaskBudgets"].as_object().is_some_and(|budgets|!budgets.is_empty()) {return Err("admission_scope");}
+        // The only receipt mutation inferred here is the same monotonic first
+        // session binding as resolveBotCaller. Never derive a return-turn grant.
+        if !record["sessionId"].is_null() && record["sessionId"]!=session {return Err("admission_session");}
+        let snapshot=&grant["providerSnapshot"];
+        if snapshot.as_object().is_none_or(|v|v.len()!=3)||!matches!(snapshot["configuredProvider"].as_str(),Some("codex"|"claude"))
+            ||snapshot["activeProvider"]!="codex"||current["provider"]!=snapshot["configuredProvider"]||current["active"]!="codex"
+            ||current["fallback"]!=snapshot["fallback"]||current["sessions"]["codex"]!=session
+            || !(snapshot["fallback"].is_null()||matches!(snapshot["fallback"].as_str(),Some("codex"|"claude"))&&snapshot["fallback"]!=snapshot["configuredProvider"])
+            || current["paused"]==true||!current["providerSwitch"].is_null() {return Err("admission_provider");}
+        let chat=open_at(&bot_dir,"chat.jsonl",false)?;
+        if chat.metadata().map_err(|_|"admission_receipt")?.len()>64*1024*1024{return Err("admission_receipt");}
+        let mut bytes=Vec::new();chat.take(64*1024*1024+1).read_to_end(&mut bytes).map_err(|_|"admission_receipt")?;
+        if bytes.len()>64*1024*1024{return Err("admission_receipt");}
+        let rows=strict_jsonl(&bytes)?;let original:Vec<_>=rows.iter().filter(|r|r["id"]==scope["originMessageId"]).collect();
+        if original.len()!=1||original[0]["role"]!="operator"||!original[0]["from"].is_null()||original[0]["deleted"]==true
+            ||rows.iter().rev().find(|r|r["role"]=="operator").is_none_or(|r|r["id"]!=scope["originMessageId"])
+            ||expiry<=now()||grant_expiry<=now(){return Err("admission_owner");}
+        // Caller holds the cooperative source locks through the eventual effect;
+        // a fresh linked read still fences receipt revocation/generation change.
+        if json_at(&issuer,&filename,16_384)?!=record
+            ||json_at(&open_at(&bots,owner,true)?,"bot.json",4*1024*1024)?["generationId"]!=generation {return Err("admission_generation");}
+        Ok(CapturedOwner{owner_id:owner.into(),generation_id:generation.into(),issuing_turn_id:turn.into(),caller_receipt_ref:reference.into(),provider:"codex".into(),session_id:session.into(),captured_at_ms})
+    }
     pub(super) fn capture_current_turn(&self, reference: &str) -> Result<CapturedOwner, &'static str> {
         let capture = self.capture(reference)?;
         let bots = directory(&self.bots)?;
@@ -568,6 +633,96 @@ mod tests {
         }
     }
     impl Drop for Fixture { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.root); } }
+
+    fn exclusive_owner_fixture(f: &Fixture) -> (serde_json::Value, serde_json::Value) {
+        let generation="11111111-1111-4111-8111-111111111111";
+        let turn="33333333-3333-4333-8333-333333333333";
+        let session="22222222-2222-4222-8222-222222222222";
+        let scope=serde_json::json!({"kind":"owner-request-v1","claimId":"44444444-4444-4444-8444-444444444444","originMessageId":"owner-message-1","requestIds":["R-1"]});
+        let provider=serde_json::json!({"configuredProvider":"claude","activeProvider":"codex","fallback":"codex"});
+        let bot=serde_json::json!({"id":"abcdef123456","generationId":generation,"provider":"claude","active":"codex","fallback":"codex","sessions":{"codex":session},
+            "inflight":{"issuingTurnId":turn,"workflowScope":scope},"ownerAuthorityRevision":0,
+            "ownerTaskReturn":{"version":1,"taskAssignmentVersion":1,"claimId":scope["claimId"],"messageId":"owner-message-1","requestIds":["R-1"],"generationId":generation,"state":"executing",
+                "helperReturn":{"version":1,"state":"granted","originMessageId":"owner-message-1","generationId":generation,"provider":"codex","providerSnapshot":provider,"sessionId":session,"issuingTurnId":turn,"expiresAt":2000}}});
+        let receipt=serde_json::json!({"version":4,"id":"abcdef123456","name":"fixture","provider":"codex","botFolder":f.sources.bots.join("abcdef123456"),
+            "sessionId":null,"generationId":generation,"issuingTurnId":turn,"expiresAt":2000,"workflowScope":scope});
+        let chat=f.sources.bots.join("abcdef123456/chat.jsonl");
+        std::fs::write(&chat,"{\"id\":\"owner-message-1\",\"role\":\"operator\",\"text\":\"Original request\"}\n").unwrap();
+        std::fs::set_permissions(chat,std::fs::Permissions::from_mode(0o600)).unwrap();
+        (bot,receipt)
+    }
+    fn write_exclusive_bot(f:&Fixture,bot:&serde_json::Value){
+        let path=f.sources.bots.join("abcdef123456/bot.json");
+        std::fs::write(&path,bot.to_string()).unwrap();
+        std::fs::set_permissions(path,std::fs::Permissions::from_mode(0o600)).unwrap();
+        let path=f.sources.bots.join("provider-state.json");
+        std::fs::write(&path,serde_json::json!({"version":1,"bots":{"abcdef123456":{"provider":bot["provider"],"active":bot["active"],"fallback":bot["fallback"],"sessions":bot["sessions"]}}}).to_string()).unwrap();
+        std::fs::set_permissions(path,std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    #[test]
+    fn exclusive_launch_v4_original_null_receipt_uses_exact_current_granted_session() {
+        let f=Fixture::new();let(bot,receipt)=exclusive_owner_fixture(&f);write_exclusive_bot(&f,&bot);f.write_receipt(receipt.clone());
+        let capture=f.sources.capture_exclusive_launch_at(&f.reference,||1000).expect("original null receipt must bind only the exact current host-granted first-owner session");
+        assert_eq!(capture.session_id,"22222222-2222-4222-8222-222222222222");
+        assert_eq!(f.sources.capture_at(&f.reference,||1000).unwrap_err(),"admission_receipt","scoped version-2 attribution stays unchanged");
+        let mut bound=receipt;bound["sessionId"]=serde_json::json!(capture.session_id);
+        f.write_receipt(bound);assert!(f.sources.capture_exclusive_launch_at(&f.reference,||1000).is_ok());
+    }
+    #[test]
+    fn exclusive_launch_v4_rejects_stale_turn_claim_session_provider_and_owner() {
+        let f=Fixture::new();let(bot,receipt)=exclusive_owner_fixture(&f);f.write_receipt(receipt.clone());
+        for pointer in ["/inflight/issuingTurnId","/ownerTaskReturn/claimId","/ownerTaskReturn/helperReturn/issuingTurnId","/ownerTaskReturn/helperReturn/state","/sessions/codex","/active"] {
+            let mut changed=bot.clone();*changed.pointer_mut(pointer).unwrap()=serde_json::json!("changed");write_exclusive_bot(&f,&changed);
+            assert!(f.sources.capture_exclusive_launch_at(&f.reference,||1000).is_err(),"stale {pointer} must refuse");
+        }
+        write_exclusive_bot(&f,&bot);
+        let mut wrong=receipt;wrong["sessionId"]=serde_json::json!("55555555-5555-4555-8555-555555555555");f.write_receipt(wrong);
+        assert!(f.sources.capture_exclusive_launch_at(&f.reference,||1000).is_err());
+        let(_,receipt)=exclusive_owner_fixture(&f);f.write_receipt(receipt);
+        std::fs::write(f.sources.bots.join("abcdef123456/chat.jsonl"),"{\"id\":\"later-owner\",\"role\":\"operator\"}\n").unwrap();
+        assert!(f.sources.capture_exclusive_launch_at(&f.reference,||1000).is_err());
+    }
+    #[test]
+    fn exclusive_launch_profile_is_selected_without_changing_scoped_v2_attribution() {
+        let f=Fixture::new();let config_path=f.root.join("config.json");
+        let raw=serde_json::json!({"helperOwnerSource":{"version":1,"kind":"termcontrol","callerReceiptsDir":f.sources.issuer,"botRecordsDir":f.sources.bots,
+            "ownerReportLaunch":{"version":1,"kind":"owner-report-exclusive-launch-v1","requirementsLedgerPath":f.root.join("ledger.jsonl"),"workspacePath":f.root.join("workspace.json"),"providerStatePath":f.sources.bots.join("provider-state.json")}}});
+        std::fs::write(&config_path,raw.to_string()).unwrap();std::fs::set_permissions(&config_path,std::fs::Permissions::from_mode(0o600)).unwrap();
+        let config=crate::user_config::load_test_daemon_owner_config(&config_path);
+        let manager=super::super::PtyManager::from_host_config(super::super::PtyManager::new(),&config);
+        assert!(manager.owner_sources.is_some(),"trusted explicit first-owner profile must not discard the existing source reader");
+        assert_eq!(manager.owner_sources.as_ref().unwrap().capture_at(&f.reference,||1000).unwrap().owner_id,"abcdef123456");
+        assert!(manager.scoped_helper_source.is_none());
+    }
+
+    #[test]
+    fn exclusive_current_sources_and_pending_card_guard_real_files_before_consumption(){
+        let f=Fixture::new();let(mut bot,mut receipt)=exclusive_owner_fixture(&f);let mut manager=f.manager();
+        let at=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        receipt["expiresAt"]=(at+60000).into();bot["ownerTaskReturn"]["helperReturn"]["expiresAt"]=(at+60000).into();f.write_receipt(receipt);
+        let ledger=f.root.join("ledger.jsonl");let workspace=f.root.join("workspace.json");
+        let raw=b"{\"e\":\"capture\",\"id\":\"R-1\",\"project\":\"project\",\"topics\":[\"topic\"]}\n";
+        std::fs::write(&ledger,raw).unwrap();std::fs::set_permissions(&ledger,std::fs::Permissions::from_mode(0o600)).unwrap();
+        manager.owner_report_launch_source=Some(crate::user_config::OwnerReportLaunchSource{requirements_ledger_path:ledger.clone(),workspace_path:workspace.clone(),provider_state_path:f.sources.bots.join("provider-state.json")});
+        let tab="77777777-7777-4777-8777-777777777777";let leaf="88888888-8888-4888-8888-888888888888";let pane=format!("terminal-{tab}-{leaf}");let request_id="66666666-6666-4666-8666-666666666666";
+        let task="Exact private work";let claim=bot["ownerTaskReturn"].clone();
+        let owner=std::fs::read(f.sources.bots.join("abcdef123456/chat.jsonl")).unwrap();
+        let value=serde_json::json!({"version":1,"kind":"owner-report-exclusive-launch-v1","authorityId":manager.admission_authority_id,"callerReceiptRef":f.reference,"botId":bot["id"],"generationId":bot["generationId"],"issuingTurnId":bot["inflight"]["issuingTurnId"],"callerSessionId":bot["sessions"]["codex"],"ownerAuthorityRevision":0,"claimId":claim["claimId"],"ownerMessageId":claim["messageId"],"requestIds":["R-1"],"requestId":request_id,"tabId":tab,"paneId":pane,"projectId":"project","checkout":f.root,"task":task,"deliveryId":"D-1234abcd","framedSha256":crate::handoff_native::sha256(task.as_bytes()),"claimJson":claim.to_string(),"helperStopJson":"null","reportStopId":null,"questionRowSha256s":[],"ownerRowSha256":crate::handoff_native::sha256(&owner[..owner.len()-1]),"requestEventSha256s":[crate::handoff_native::sha256(&raw[..raw.len()-1])],"createdAt":at,"expiresAt":at+30000});
+        let e:super::super::owner_exclusive_launch::LaunchEnvelope=serde_json::from_value(value).unwrap();let envelope=serde_json::to_string(&e).unwrap();
+        let a=serde_json::json!({"botId":e.bot_id,"claimId":e.claim_id,"generationId":e.generation_id,"issuingTurnId":e.issuing_turn_id,"ownerMessageId":e.owner_message_id,"paneId":e.pane_id,"deliveryId":e.delivery_id,"framedSha256":e.framed_sha256,"provider":"codex","requestIds":e.request_ids});
+        let core=serde_json::json!({"assignment":a,"callerSessionId":e.caller_session_id,"launchEnvelopeJson":envelope,"launchEnvelopeSha256":crate::handoff_native::sha256(envelope.as_bytes())});let core_json=core.to_string();let digest=crate::handoff_native::sha256(core_json.as_bytes());
+        bot["ownerAssignments"]=serde_json::json!({e.claim_id.clone():{"reportIntent":{"version":2,"kind":"owner-report-exclusive-launch-v2","core":core,"coreJson":core_json,"coreSha256":digest},"dispatch":{"state":"launch-attempted","attemptId":request_id}}});write_exclusive_bot(&f,&bot);
+        let w=serde_json::json!({"groups":[{"id":"project","projectRoot":f.root}],"tabs":[{"id":tab,"activePaneId":leaf,"splitLayout":{"id":leaf,"type":"terminal"},"groupId":"project","initialCwd":f.root,"projectCwd":f.root,"launchRequestId":request_id,"unstarted":true,"scopedRuntime":{"kind":"owner-exclusive-v1","state":"pending","targetPaneId":pane,"creationRequestId":request_id,"assignmentId":e.claim_id,"botId":e.bot_id,"coreSha256":digest}}]});std::fs::write(&workspace,w.to_string()).unwrap();std::fs::set_permissions(&workspace,std::fs::Permissions::from_mode(0o600)).unwrap();
+        let request=super::super::ExclusiveOwnerLaunchRequest{version:1,bot_id:e.bot_id.clone(),assignment_id:e.claim_id.clone(),caller_receipt_ref:f.reference.clone(),core_sha256:digest};
+        assert!(manager.validate_exclusive_launch(&request).is_ok(),"actual canonical files must satisfy positive guard");
+        let mut changed=w.clone();changed["tabs"][0]["scopedRuntime"]["state"]="ready".into();std::fs::write(&workspace,changed.to_string()).unwrap();assert!(manager.validate_exclusive_launch(&request).is_err());std::fs::write(&workspace,w.to_string()).unwrap();
+        std::fs::write(&ledger,[raw.as_slice(),b"{\"e\":\"status\",\"id\":\"R-1\",\"status\":\"dropped\"}\n"].concat()).unwrap();assert!(manager.validate_exclusive_launch(&request).is_err());std::fs::write(&ledger,raw).unwrap();
+        let mut changed=bot.clone();changed["ownerAuthorityRevision"]=1.into();write_exclusive_bot(&f,&changed);assert!(manager.validate_exclusive_launch(&request).is_err());write_exclusive_bot(&f,&bot);
+        let guard=manager.validate_exclusive_launch(&request).unwrap();assert!(guard.validate_effect(&manager).is_ok());
+        let mut revoked:serde_json::Value=serde_json::from_slice(&std::fs::read(f.sources.issuer.join(format!("{}.json",f.reference))).unwrap()).unwrap();revoked["expiresAt"]=1.into();f.write_receipt(revoked);
+        assert!(guard.validate_effect(&manager).is_err(),"receipt revocation/expiry after guard capture must refuse before spawn");
+        assert!(manager.list_sessions().is_empty(),"guard proves no runtime effect");
+    }
 
     fn creation_fixture(f: &Fixture) -> (super::super::PtyManager, PrepareHelperCreationRequest) {
         let mut manager = f.manager();

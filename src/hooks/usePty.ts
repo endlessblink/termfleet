@@ -12,7 +12,7 @@ import { sanitizeTerminalLatencyTraceDetails } from "../lib/terminalLatencyTrace
 import type { TerminalRuntimeStatus } from "../lib/types";
 import { statusForAttach } from "../lib/ptyAttachStatus";
 import { useWorkspaceStore } from "../stores/workspace";
-import { attachScopedRuntime, scopedRuntimeForSession } from "../lib/scopedRuntime";
+import { attachScopedRuntime, isExclusiveOwnerBinding, scopedRuntimeForSession } from "../lib/scopedRuntime";
 
 interface UsePtyOptions {
   terminal: Terminal | null;
@@ -559,7 +559,9 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
 
         let id = attachToPtyId ?? runtimeSessionId ?? crypto.randomUUID();
         const pendingWrites: string[] = [];
-        const daemonStatus = await invoke<DaemonStatus>("daemon_ensure_running").catch(() => null);
+        const ownerAttached = isExclusiveOwnerBinding(scoped) ? await attachScopedRuntime(scoped,id,invoke) : null;
+        const daemonStatus:DaemonStatus|null = ownerAttached ? {reachable:true,mode:'externalDaemon'}
+          : await invoke<DaemonStatus>("daemon_ensure_running").catch(() => null);
         const useDaemon = daemonStatus?.reachable && daemonStatus.mode === "externalDaemon";
         if (!useDaemon) {
           throw new Error(
@@ -615,13 +617,13 @@ export function usePty({ terminal, cwd, command, attachToPtyId, runtimeSessionId
             });
             activateInputListener("daemon", id);
 
-            const ensured = scoped !== undefined
+            const ensured = ownerAttached ?? (scoped !== undefined
               ? await attachScopedRuntime(scoped, id, invoke)
               : await invoke<PtyEnsureResult>("daemon_ensure_session", {
               id,
               cwd: cwd ?? null,
               command: command ?? null,
-            });
+            }));
 
             if (cancelled) {
               return;

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { defaultDataRoot, defaultDaemonSocket, requestDaemon } from "./termfleetctl.mjs";
 import { updateRuntimeRegistry } from "./termfleet-runtime-controller.mjs";
+import {withFileMutationLock} from './lib/helper-history.mjs';
 
 const root = path.resolve(new URL("..", import.meta.url).pathname);
 const dataRoot = defaultDataRoot();
@@ -47,7 +48,8 @@ function runningDesktopPids() {
 }
 
 function bindWorkspace(targets, workspacePath) {
-  const workspace = JSON.parse(fs.readFileSync(workspacePath, "utf8"));
+  const workspaceBytes = fs.readFileSync(workspacePath, "utf8");
+  const workspace = JSON.parse(workspaceBytes);
   const tabs = Array.isArray(workspace.tabs) ? workspace.tabs.map((tab) => ({ ...tab, terminals: [...(tab.terminals ?? [])] })) : [];
   for (const { project, cwd, selected: item } of targets) {
     const targetSessionId = item.providerOwner?.sessionId ?? item.paneId;
@@ -108,13 +110,16 @@ function bindWorkspace(targets, workspacePath) {
     }
   }
   const backupPath = `${workspacePath}.before-recovery-bind-${Date.now()}`;
-  fs.copyFileSync(workspacePath, backupPath);
   const tempPath = `${workspacePath}.recovery-bind-${process.pid}.tmp`;
   const restoredProviderIds = new Set(targets.map(({ selected: item }) => item.providerSessionId));
   const closedProviderSessionIds = (workspace.closedProviderSessionIds ?? [])
     .filter((providerSessionId) => !restoredProviderIds.has(providerSessionId));
-  fs.writeFileSync(tempPath, `${JSON.stringify({ ...workspace, tabs, closedProviderSessionIds }, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(tempPath, workspacePath);
+  withFileMutationLock(workspacePath,()=>{
+    if(fs.readFileSync(workspacePath,'utf8')!==workspaceBytes)throw Error('Workspace changed during maintenance; the current layout was preserved.');
+    fs.copyFileSync(workspacePath, backupPath);
+    fs.writeFileSync(tempPath, `${JSON.stringify({ ...workspace, tabs, closedProviderSessionIds }, null, 2)}\n`, { mode: 0o600 });
+    fs.renameSync(tempPath, workspacePath);
+  });
   return { backupPath, tabs: tabs.length };
 }
 

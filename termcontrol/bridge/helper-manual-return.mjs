@@ -1,4 +1,6 @@
 import { assignmentClaim } from '../../scripts/lib/owner-assignment.mjs';
+import {validAnyOwnerReportIntent} from './owner-report-intent.mjs';
+import {validReportOnlyGrant} from './owner-report-recovery.mjs';
 // An explicit intake-time workflow capability is separate from global automatic
 // admission. This observer supplies current facts, never an all-clear verdict.
 export function createManualHelperReturnObserver({ automatic, bots, currentPanes, readLifecycle, readQuestion, now = Date.now }) {
@@ -15,6 +17,8 @@ export function createManualHelperReturnObserver({ automatic, bots, currentPanes
             .map(([ownerAssignmentId])=>({ownerWorkflow:true,ownerAssignmentId,claim:assignmentClaim(initial,ownerAssignmentId)}))];
         for(const policy of policies) {
         const {claim,ownerWorkflow,ownerAssignmentId}=policy,grant=claim?.helperReturn;
+        const intent=initial?.ownerAssignments?.[ownerAssignmentId||claim?.claimId]?.reportIntent;
+    if(validAnyOwnerReportIntent(intent)&&validReportOnlyGrant(intent))continue;
         if (grant?.state !== 'granted' || claim.state !== 'produced-unverified') continue;
         const inventory = await currentPanes({ fresh: true });
         if (!inventory?.daemon || automatic.draining) continue;

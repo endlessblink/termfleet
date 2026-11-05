@@ -7,17 +7,34 @@ const status = (label, words, details) => ({
   kind: 'status', label, text: words, action: ['View details', 'הצגת פרטים'], target: null, details,
 });
 
+const reportReasons = {
+  'saved-report-unverified': ['A saved report record could not be verified. This does not establish authentic report debt or delivery permission.', 'לא ניתן לאמת רשומת תשובה שמורה. הרשומה אינה מוכיחה חובת מסירה אמיתית או הרשאת מסירה.'],
+  'checker-unsupported': ['No supported checker is reserved for this result.', 'לא נשמר בודק נתמך לתוצאה הזאת.'],
+  'receiver-not-reserved': ['Report-only delivery was not reserved before this work. Historical permission cannot be upgraded automatically.', 'מסירה בלבד לא נשמרה לפני העבודה הזאת. אי אפשר לשדרג הרשאה היסטורית אוטומטית.'],
+  'report-save-unconfirmed': ['A report save was attempted but its outcome is unconfirmed. It will not be retried automatically.', 'נעשה ניסיון לשמור תשובה, אך התוצאה לא אושרה. לא יתבצע ניסיון חוזר אוטומטי.'],
+  'report-authority-paused': ['The bot was paused, which revoked this report-only permission. Resuming does not restore it.', 'הבוט הושהה ולכן הרשאת המסירה הזאת בוטלה. חידוש הפעילות אינו משחזר אותה.'],
+  'report-authority-route-changed': ['The provider or conversation changed, which revoked this report-only permission.', 'הספק או השיחה השתנו ולכן הרשאת המסירה הזאת בוטלה.'],
+  'report-authority-unverified': ['The saved report-only permission could not be verified.', 'לא ניתן לאמת את הרשאת המסירה השמורה.'],
+  'full-result-not-captured': ['The complete result has not been captured. A preview cannot establish a checked answer.', 'התוצאה המלאה טרם נשמרה. תצוגה מקדימה אינה מוכיחה תשובה בדוקה.'],
+  'exact-result-unverified': ['A result bound to the exact original assignment has not been verified.', 'טרם אומתה תוצאה ששייכת בדיוק למשימה המקורית.'],
+  'current-admission-unverified': ['Current delivery permission and checker evidence have not been verified.', 'טרם אומתו הרשאת המסירה הנוכחית וראיות הבדיקה.'],
+};
+
 export function botDiagnostics(bot) {
   const sources = list(bot?.helperDelivery?.sources).filter(value => text(value));
   const unresolved = bot?.helperDelivery?.unresolved;
   const helperFailure = sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0);
   const authority = list(bot?.helperDelivery?.continuations).some(item => item?.authorityDiagnostic?.code === 'authority-unverified');
-  if (!helperFailure && !authority) return null;
+  const reports = list(bot?.helperDelivery?.reports).filter(item => (item?.state === 'owed' || item?.state === 'unverified' && item?.code === 'saved-report-unverified') && Object.hasOwn(reportReasons, item?.code));
+  const owed = reports.some(item => item.state === 'owed');
+  const reportLabel = owed ? ['Answer still owed', 'עדיין חסרה תשובה'] : ['Saved report unverified', 'הרשומה השמורה לא אומתה'];
+  const reportSummary = owed ? ['A checked answer is still owed in this chat.', 'עדיין חסרה תשובה בדוקה בשיחה הזאת.'] : reportReasons['saved-report-unverified'];
+  if (!helperFailure && !authority && !reports.length) return null;
   const explanation = ['Automatic continuation is unavailable because current permission and blocking conditions have not been verified.', 'המשך אוטומטי אינו זמין כי ההרשאה והחסימות הנוכחיות לא אומתו.'];
   return { ...status(
-    helperFailure ? ['Update not verified', 'העדכון לא אומת'] : ['Continuation authority unverified', 'סמכות ההמשך לא אומתה'],
-    helperFailure ? ['A helper update could not be checked. No question for you is attached.', 'לא ניתן לבדוק עדכון מסוכן עזר. לא מצורפת שאלה עבורכם.'] : explanation,
-    [...(helperFailure ? sources.length ? sources : ['The helper update has not been verified.'] : []), ...(authority ? [explanation[0]] : [])],
+    reports.length ? reportLabel : helperFailure ? ['Update not verified', 'העדכון לא אומת'] : ['Continuation authority unverified', 'סמכות ההמשך לא אומתה'],
+    reports.length ? reportSummary : helperFailure ? ['A helper update could not be checked. No question for you is attached.', 'לא ניתן לבדוק עדכון מסוכן עזר. לא מצורפת שאלה עבורכם.'] : explanation,
+    [...(owed ? [['A checked answer is still owed in this chat.', 'עדיין חסרה תשובה בדוקה בשיחה הזאת.']] : []), ...[...new Set(reports.map(item => item.code))].map(code => reportReasons[code]), ...(helperFailure ? sources.length ? sources : ['The helper update has not been verified.'] : []), ...(authority ? [explanation[0]] : [])],
   ), diagnosticOnly: true };
 }
 

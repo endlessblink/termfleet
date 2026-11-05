@@ -4,6 +4,7 @@ import path from 'node:path';
 import { requestDaemon, defaultDaemonSocket } from '../../scripts/termfleetctl.mjs';
 import { visibleScreenOf, observedScreenOf } from './screen.mjs';
 import { isSleeping, wakePane } from './sleep.mjs';
+import { agentInputRequest } from './agent-input.mjs';
 
 /**
  * Every keystroke this bridge puts into a live terminal is recorded. Without
@@ -27,12 +28,12 @@ async function ask(request) {
   let res = await requestDaemon(request, defaultDaemonSocket());
   // A lost write acknowledgement cannot prove no input reached the PTY. Only reads
   // can be retried here; retrying writes can duplicate text inside one send receipt.
-  for (let tries = 0; tries < 2 && request.type !== 'writeSession' && res?.ok !== true && /EPIPE|ECONNREFUSED/.test(String(res?.error || '')); tries++) {
+  for (let tries = 0; tries < 2 && !['writeSession','writeAgentSession'].includes(request.type) && res?.ok !== true && /EPIPE|ECONNREFUSED/.test(String(res?.error || '')); tries++) {
     await new Promise((resolve) => setTimeout(resolve, 200));
     res = await requestDaemon(request, defaultDaemonSocket());
   }
   if (!res || res.ok !== true) throw new Error(res?.error || 'the terminal service refused');
-  if(res.value?.error || (request.type==='writeSession' && res.value?.ok!==true))throw new Error(res.value?.error || 'The terminal did not acknowledge the write.');
+  if(res.value?.error || (['writeSession','writeAgentSession'].includes(request.type) && res.value?.ok!==true))throw new Error(res.value?.error || 'The terminal did not acknowledge the write.');
   return res.value;
 }
 
@@ -77,6 +78,11 @@ export async function sendToPane(pane, text, { force = false } = {}) {
   inFlight.add(pane.id);
   let writeAttempted = false;
   try {
+  const writeInput=async data=>{
+    const request=agentInputRequest(pane,data);
+    writeAttempted=true;
+    return ask(request);
+  };
 
   // A sleeping terminal is woken first (its conversation resumes), then the message goes in.
   if (isSleeping(pane.id)) {
@@ -114,12 +120,11 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     // paste. So each picture line goes in first, alone, then the words.
     const { pictures, words } = splitPictures(body);
     for (const picture of pictures) {
-      writeAttempted = true;
-      await ask({ type: 'writeSession', id: pane.id, data: `\u001b[200~${picture}\u001b[201~` });
+      await writeInput(`\u001b[200~${picture}\u001b[201~`);
       await new Promise((r) => setTimeout(r, 400));
     }
     if (pictures.length && !words.trim()) {
-      await ask({ type: 'writeSession', id: pane.id, data: '\r' });
+      await writeInput('\r');
       audit({ pane: pane.id, project: pane.project, provider: pane.provider, turn: pane.turn, bytes: body.length, ok: true, delivered: true, pictures: pictures.length });
       return { ok: true, delivered: true, sentAt: Date.now() };
     }
@@ -136,10 +141,9 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     // Text first, then Enter as its own write: agent TUIs redraw between
     // keystrokes, and a newline arriving inside the same chunk as the text is
     // routinely swallowed. The pause gives the prompt time to settle.
-    writeAttempted = true;
-    await ask({ type: 'writeSession', id: pane.id, data: wire });
+    await writeInput(wire);
     await new Promise((r) => setTimeout(r, 120));
-    await ask({ type: 'writeSession', id: pane.id, data: '\r' });
+    await writeInput('\r');
 
     // Don't claim success just because the write returned. Look at what the
     // terminal actually shows and report honestly if the text never appeared.
@@ -242,7 +246,7 @@ export function heldInInput(screen, body, provider) {
  * box still visibly holds this message.
  */
 export async function confirmSubmitted(pane, body, enterAt, deps = {}) {
-  const { screen = (since) => observedScreenOf(pane.id, { since }), write = (data) => ask({ type: 'writeSession', id: pane.id, data }),
+  const { screen = (since) => observedScreenOf(pane.id, { since }), write = (data) => ask(agentInputRequest(pane,data)),
     pause = (ms) => new Promise((r) => setTimeout(r, ms)), record = audit, deadlineMs = 15000 } = deps;
   let since = enterAt + 300, resubmits = 0;
   const started = Date.now();
@@ -296,7 +300,7 @@ export async function answerPrompt(pane, choice, approval, kind) {
   const live = await liveSessionIds();
   if (!live.has(pane.id)) return { error: 'That terminal is not running any more.', notSent: true };
   try {
-    await ask({ type: 'writeSession', id: pane.id, data: key });
+    await ask(agentInputRequest(pane,key));
     audit({ pane: pane.id, project: pane.project, choice, ok: true });
     return { ok: true, sentAt: Date.now() };
   } catch (error) {
@@ -313,7 +317,7 @@ export async function answerPrompt(pane, choice, approval, kind) {
  */
 export async function answerScreenChoice(pane, prompt, choice, {
   screen = async () => (await import('./liveness.mjs')).screenOf(pane.id),
-  write = (data) => ask({ type: 'writeSession', id: pane.id, data }),
+  write = (data) => ask(agentInputRequest(pane,data)),
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   live = liveSessionIds,
   record = audit,
@@ -353,7 +357,7 @@ export async function answerScreenChoice(pane, prompt, choice, {
 
 export async function sendCustomAnswer(pane, question, text, {
   screen = async options => visibleScreenOf(pane.id, options) || '',
-  write = data => ask({type:'writeSession',id:pane.id,data}),
+  write = data => ask(agentInputRequest(pane,data)),
   pause = ms => new Promise(resolve => setTimeout(resolve, ms)),
   record = audit,
 } = {}) {
@@ -445,7 +449,7 @@ async function waitFor(screen, pause, after, accept) {
 function multiDeps(pane, deps = {}) {
   return {
     screen: deps.screen || (async (options) => visibleScreenOf(pane.id, options) || ''),
-    write: deps.write || ((data) => ask({ type: 'writeSession', id: pane.id, data })),
+    write: deps.write || ((data) => ask(agentInputRequest(pane,data))),
     pause: deps.pause || ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
     record: deps.record || audit,
   };
@@ -589,7 +593,7 @@ export async function sendKey(pane, which) {
   const live = await liveSessionIds();
   if (!live.has(pane.id)) return { error: 'That terminal is not running any more.' };
   try {
-    await ask({ type: 'writeSession', id: pane.id, data });
+    await ask(agentInputRequest(pane,data));
     audit({ pane: pane.id, project: pane.project, key: which, ok: true });
     return { ok: true };
   } catch (error) {

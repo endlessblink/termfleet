@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 
 /**
  * D96 / S2.12: provider facts have ONE home. Before this, the same facts lived in provider-health.json, usage/claude.json,
@@ -28,6 +29,12 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
   };
   // Several processes (the bridge, agents launching Claude) write here, so a change is read-modify-write under a short lock.
   const update = (fn) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    // Every update rewrites the selected provider identity too. Coordinate with
+    // native launch even when this particular update only changes usage.
+    return withFileMutationLock(file,()=>updateLegacy(fn),{waitForWriter:true});
+  };
+  const updateLegacy = (fn) => {
     const lock = `${file}.lock`; let held = false;
     for (let i = 0; i < 200 && !held; i++) {
       try { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.mkdirSync(lock); held = true; }

@@ -7,6 +7,8 @@ import { checkAgentProvider } from "./agentProviders";
 import { checkHandoffFreshness } from "./handoffFreshness";
 import {
   childStartupCommand,
+  managedChildLaunch,
+  verifyManagedChildSession,
   HELPER_TERMINAL_COLOR,
   parseChildRequest,
   planChildLaunch,
@@ -14,7 +16,8 @@ import {
   parseRuntimePaneId,
 } from "./childTerminals";
 import { createScopedChild, parseScopedChildRequest, planScopedChildProjection, type ScopedChildRequest } from './scopedChildCreation';
-import { createDefaultTab, useWorkspaceStore } from "../stores/workspace";
+import { checkpointWorkspaceForOwnerLaunch, createDefaultTab, useWorkspaceStore } from "../stores/workspace";
+import {createExclusiveOwnerChild,parseExclusiveOwnerChild,pendingOwnerBinding,pendingOwnerProjectionMatches,planExclusiveOwnerProjection,type ExclusiveOwnerChildRequest} from './exclusiveOwnerChild';
 import type { Tab } from "./types";
 
 const POLL_INTERVAL_MS = 1_500;
@@ -39,6 +42,13 @@ async function complete(requestId: string, result: Record<string, unknown>) {
 }
 
 async function handle(raw: string) {
+  const owner = parseExclusiveOwnerChild(raw);
+  if (owner.kind !== 'legacy') {
+    if (owner.kind === 'invalid') {
+      const id=requestIdOf(raw);if(id)await complete(id,{ok:false,reason:owner.reason});
+    } else await handleExclusiveOwner(owner.request);
+    return;
+  }
   const scoped = parseScopedChildRequest(raw);
   if (scoped.kind !== 'legacy') {
     if (scoped.kind === 'invalid') {
@@ -112,6 +122,7 @@ async function handle(raw: string) {
   let draft = "";
   let earlierText: string | undefined;
   const command = childStartupCommand(request.provider, request.task, request.handoff, request.model);
+  const managedAgent = !request.handoff ? managedChildLaunch(request.provider, request.task, request.model) : null;
   // Opening a helper must not pull the operator away from what they are doing.
   const previousTabId = store.activeTabId;
   const previousTerminalId = store.activeTerminalId;
@@ -134,7 +145,7 @@ async function handle(raw: string) {
   };
   let after = store;
   let tab: Tab | undefined;
-  if(request.handoff) {
+  if(request.handoff || managedAgent) {
     // Keep the reserved target off-store: mounting a card starts an ordinary PTY.
     // Only the verified native receipt below permits publishing this exact identity.
     tab=createDefaultTab(tabOptions);
@@ -152,11 +163,11 @@ async function handle(raw: string) {
     return;
   }
   // Only the new card is placed; every card already on the map stays put.
-  if(!request.handoff)after.updateCanvasNode(`terminal-map-${tab.id}`, plan.placement, "workspace-update");
+  if(!request.handoff && !managedAgent)after.updateCanvasNode(`terminal-map-${tab.id}`, plan.placement, "workspace-update");
   // On a handover the card being watched is the one that gets replaced: the new card
   // stays selected in its place so the camera does not jump to some other card.
   if (
-    !request.handoff && previousTabId &&
+    !request.handoff && !managedAgent && previousTabId &&
     previousTabId !== predecessor?.id &&
     after.tabs.some((candidate) => candidate.id === previousTabId)
   ) {
@@ -262,9 +273,9 @@ async function handle(raw: string) {
     return;
   }
   let startError: unknown = null;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
+  for (let attempt = 0; attempt < (managedAgent ? 1 : 4); attempt += 1) {
     try {
-      await invoke("daemon_ensure_session", { id: childPaneId, cwd: cwd ?? null, command, cols, rows });
+      await invoke("daemon_ensure_session", { id: childPaneId, cwd: cwd ?? null, command: managedAgent ? null : command, managedAgent, cols, rows });
       startError = null;
       break;
     } catch (error) {
@@ -278,6 +289,28 @@ async function handle(raw: string) {
   }
   const afterStartFence = await fence();
   if(!afterStartFence.ok){await complete(request.requestId,{ok:false,reason:afterStartFence.reason});return;}
+  if(managedAgent) {
+    try {
+      const sessions=await invoke<unknown>("daemon_list_sessions",{existingOnly:true});
+      if(!verifyManagedChildSession(sessions,childPaneId,managedAgent.provider)) throw Error("Managed runtime read-back unverified; no fallback launch or retry.");
+    } catch(error) {
+      await complete(request.requestId,{ok:false,reason:"managed-runtime-unverified",detail:String(error),childPaneId,reconciliationRequired:true});
+      return;
+    }
+    try {
+      const current=useWorkspaceStore.getState();
+      if(request.version===2) {
+        const freshPlan=planChildLaunch({request,tabs:current.tabs,groups:current.groups,nodes:current.canvasState.nodes,size:DEFAULT_CHILD_SIZE});
+        if(!freshPlan.ok || freshPlan.projectId!==plan.projectId) throw Error("Project changed after managed launch; reconcile existing runtime without retry.");
+      }
+      current.addTab(tab,plan.placement,{preserveSelection:true,...(request.version===2 ? {preserveProjectOwnership:true}: {})});
+      after=useWorkspaceStore.getState();
+      after.updateCanvasNode(`terminal-map-${tab.id}`,plan.placement,"workspace-update");
+    } catch(error) {
+      await complete(request.requestId,{ok:false,reason:"managed-projection-unverified",detail:String(error),childPaneId,reconciliationRequired:true});
+      return;
+    }
+  }
   if(predecessor) after.archivePredecessor(predecessor.id,tab.id,earlierText);
   if (draft) void carryDraft(childPaneId, draft);
   await complete(request.requestId, {
@@ -288,6 +321,33 @@ async function handle(raw: string) {
     replacedTabId: predecessor?.id ?? null,
     provider: request.provider,
   });
+}
+
+async function handleExclusiveOwner(request:ExclusiveOwnerChildRequest) {
+  const workspace=()=>{const s=useWorkspaceStore.getState();return{tabs:s.tabs,groups:s.groups,nodes:s.canvasState.nodes};};
+  const plan=planExclusiveOwnerProjection(request,workspace());
+  if(!plan.ok){await complete(request.requestId,{ok:false,reason:plan.reason,reconciliationRequired:true});return;}
+  const now=Date.now();recentLaunches=recentLaunches.filter(at=>now-at<SPAWN_WINDOW_MS);
+  if(recentLaunches.length>=MAX_SPAWNS_PER_WINDOW){await complete(request.requestId,{ok:false,reason:'rate-limited'});return;}
+  recentLaunches.push(now);
+  const {invoke}=await import('@tauri-apps/api/core');
+  const result=await createExclusiveOwnerChild(request,{workspace,invoke,checkpoint:checkpointWorkspaceForOwnerLaunch,
+    publishPending:async r=>{
+      const fresh=planExclusiveOwnerProjection(r,workspace()),pane=parseRuntimePaneId(r.paneId);
+      if(!fresh.ok||!pane)throw Error('owner project or target changed');
+      useWorkspaceStore.getState().addTab({id:r.tabId,activePaneId:pane.paneId,splitLayout:{id:pane.paneId,type:'terminal'},
+        title:'Starting work on your request',emoji:'↳',color:HELPER_TERMINAL_COLOR,initialCwd:r.cwd,projectCwd:r.cwd,
+        groupId:r.projectId,launchRequestId:r.requestId,unstarted:true,scopedRuntime:pendingOwnerBinding(r)},fresh.placement,
+        {preserveProjectOwnership:true,preserveSelection:true});
+      // Give the existing visible-card projection a paint before native work.
+      await new Promise<void>(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>resolve())));
+    },
+    publishReady:async(r,binding)=>{
+      if(!pendingOwnerProjectionMatches(r,workspace()))throw Error('pending owner card changed');
+      useWorkspaceStore.getState().updateTab(r.tabId,{scopedRuntime:binding,unstarted:false,title:'Agent for your request'});
+    },
+  });
+  await complete(request.requestId,result);
 }
 
 // This lane never creates a command or calls ordinary ensure-session. The
@@ -420,7 +480,7 @@ async function tick() {
       migrateEarlyHelpers();
     }
     const { invoke } = await import("@tauri-apps/api/core");
-    const requests = await invoke<string[]>("child_requests_take",{projectLaunchVersion:2});
+    const requests = await invoke<string[]>("child_requests_take",{projectLaunchVersion:2,ownerExclusiveLaunchVersion:1});
     // One at a time: each placement must see the card the previous one added.
     for (const raw of requests) await handle(raw);
   } catch (error) {

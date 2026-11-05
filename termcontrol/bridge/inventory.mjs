@@ -353,13 +353,153 @@ export function attachOperatorGoal(pane, workspace) {
     ? {...pane,operatorGoal:{text:goal.text,source:'manual',updatedAt:goal.updatedAt}} : pane;
 }
 
+/** Bounded provider presence within this daemon process tree. Codex uses its open
+ * rollout FD and first session_meta header only; no environment or transcript body
+ * is read. Claude has no start-bound adapter here and remains unknown. This is
+ * sampled evidence, not an atomic input capability or native lifetime token. */
+export function observeProviderPresence(pane, life, { procRoot = '/proc', now = Date.now(), read = fs.readFileSync.bind(fs), budget = { deadline: Date.now() + 250, remaining: 4096 }, onBoundSource } = {}) {
+  const base = { observedAt: now, rootPid: life?.pid ?? null, runtimeRunId: life?.runtimeRunId ?? null,
+    provider: pane?.provider, sessionId: pane?.sessionId ?? null };
+  const result = (state, details = {}) => ({ ...base, state, ...details });
+  if (!['codex', 'claude'].includes(pane?.provider) || typeof pane?.sessionId !== 'string' || !pane.sessionId
+    || !Number.isSafeInteger(life?.pid) || life.pid <= 0 || !life.runtimeRunId || life.alive !== true) return result('unknown');
+  const proc = pid => path.join(procRoot, String(pid));
+  const checkBudget = () => { if (Date.now() > budget.deadline || --budget.remaining < 0) throw Error('Process observation budget exceeded'); };
+  const stat = pid => {
+    checkBudget();
+    const raw = read(path.join(proc(pid), 'stat'), 'utf8');
+    const match = raw.match(/^(\d+) \(.*\) ([\s\S]+)$/), fields = match?.[2].trim().split(/\s+/);
+    if (!match || Number(match[1]) !== pid || fields.length < 20 || !/^\d+$/.test(fields[1]) || !/^\d+$/.test(fields[19])
+      || ['Z', 'X', 'x'].includes(fields[0])) throw Error('Process identity unavailable');
+    return { ppid: Number(fields[1]), startTime: fields[19] };
+  };
+  const children = pid => {
+    const tasks = fs.readdirSync(path.join(proc(pid), 'task'));
+    if (!tasks.length || tasks.length > 512 || tasks.some(id => !/^\d+$/.test(id))) throw Error('Process tasks unavailable');
+    const ids = new Set();
+    for (const task of tasks) {
+      checkBudget();
+      const text = read(path.join(proc(pid), 'task', task, 'children'), 'utf8').trim();
+      if (text && !/^\d+(?:\s+\d+)*$/.test(text)) throw Error('Process children unavailable');
+      for (const id of text ? text.split(/\s+/).map(Number) : []) {
+        if (!Number.isSafeInteger(id) || id <= 0) throw Error('Invalid child');
+        ids.add(id);
+      }
+    }
+    return [...ids].sort((a,b)=>a-b);
+  };
+  try {
+    const nodes = new Map(), candidates = [], sources = [];
+    const boundHeader = (link, target, session, pid) => {
+      const descriptor = fs.openSync(link, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+      try {
+        const before = fs.fstatSync(descriptor);
+        if (!before.isFile() || before.uid !== process.getuid() || before.nlink !== 1) throw Error('Session source unavailable');
+        // Stop exactly at the first newline: never read later private records.
+        const byte = Buffer.alloc(1), header = [];
+        for (let offset = 0; offset < 8192; offset++) {
+          checkBudget();
+          if (fs.readSync(descriptor, byte, 0, 1, offset) !== 1) throw Error('Session header incomplete');
+          if (byte[0] === 10) {
+            const record = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(header)));
+            if (record.type !== 'session_meta' || record.payload?.id !== session) throw Error('Session header mismatch');
+            sources.push({ link, target, dev: before.dev, ino: before.ino, pid, sessionId: session,
+              source: `${before.dev}:${before.ino}`, cursor: offset + 1,
+              headerSha256: createHash('sha256').update(Buffer.from([...header, 10])).digest('hex'),
+              cliVersion: typeof record.payload.cli_version === 'string' ? record.payload.cli_version : null,
+              historyMode: typeof record.payload.history_mode === 'string' ? record.payload.history_mode : null });
+            return;
+          }
+          header.push(byte[0]);
+        }
+        throw Error('Session header exceeds bound');
+      } finally { fs.closeSync(descriptor); }
+    };
+    let unboundLauncher = false;
+    // Same known argv forms as pane_process.rs; no search through prompt args.
+    const providerName = value => {
+      const file = path.basename(value || '').trim(), base = file.split(/[. ]/, 1)[0].replace(/[\d-]+$/, '');
+      return ['codex', 'claude', 'opencode'].find(name => file === name || base === name) || null;
+    };
+    const visit = (pid, parent = null, providerAncestor = false) => {
+      if (nodes.has(pid) || nodes.size >= 256) throw Error('Ambiguous process tree');
+      const identity = stat(pid);
+      if (parent !== null && identity.ppid !== parent) throw Error('Process ancestry changed');
+      const cmd = read(path.join(proc(pid), 'cmdline'), 'utf8').split('\0');
+      if (!cmd[0]) throw Error('Process command unavailable');
+      const name = path.basename(cmd[0]);
+      const launcher = ['node', 'nodejs'].includes(name);
+      const provider = providerName(cmd[0]) || (launcher ? providerName(cmd[1]) : null);
+      if (launcher && !provider && !providerAncestor) unboundLauncher = true;
+      const childIds = children(pid);
+      nodes.set(pid, { ...identity, childIds });
+      if (provider && !providerAncestor) {
+        let sessions = [];
+        if (provider === 'codex') {
+          const fd = path.join(proc(pid), 'fd');
+          for (const file of fs.readdirSync(fd)) {
+            checkBudget();
+            const target = fs.readlinkSync(path.join(fd, file)), match = target.match(CODEX_ROLLOUT);
+            if (match) { boundHeader(path.join(fd, file), target, match[1], pid); sessions.push(match[1]); }
+          }
+          sessions = [...new Set(sessions)];
+          const resumed = cmd.findIndex(value => value === 'resume');
+          if (resumed >= 0 && /^[0-9a-f-]{36}$/i.test(cmd[resumed + 1] || '')) {
+            if (!sessions.includes(cmd[resumed + 1])) throw Error('Resumed session source unavailable');
+            sessions = [cmd[resumed + 1]];
+          }
+        }
+        candidates.push({ provider, sessions, pid, startTime: identity.startTime });
+      }
+      for (const child of childIds) visit(child, pid, providerAncestor || Boolean(provider));
+    };
+    visit(life.pid);
+    // Bound identity and tree changes across the whole observation, including
+    // PID reuse and a newly spawned child during the traversal.
+    for (const [pid, before] of nodes) {
+      const after = stat(pid);
+      if (after.startTime !== before.startTime || after.ppid !== before.ppid
+        || JSON.stringify(children(pid)) !== JSON.stringify(before.childIds)) throw Error('Process tree changed');
+    }
+    for (const source of sources) {
+      checkBudget();
+      const after = fs.statSync(source.link);
+      if (fs.readlinkSync(source.link) !== source.target || after.dev !== source.dev || after.ino !== source.ino)
+        throw Error('Session source identity changed');
+      const descriptor = fs.openSync(source.link, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+      try {
+        const current = fs.fstatSync(descriptor), header = Buffer.alloc(source.cursor);
+        if (!current.isFile() || current.dev !== source.dev || current.ino !== source.ino || current.uid !== process.getuid() || current.nlink !== 1
+          || fs.readSync(descriptor, header, 0, header.length, 0) !== header.length
+          || createHash('sha256').update(header).digest('hex') !== source.headerSha256) throw Error('Session header changed');
+      } finally { fs.closeSync(descriptor); }
+    }
+    const rootStartTime = nodes.get(life.pid).startTime;
+    if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime });
+    if (candidates.length !== 1 || candidates.some(candidate => candidate.sessions.length !== 1)) return result('unknown', { rootStartTime });
+    const exact = candidates.filter(candidate => candidate.provider === pane.provider && candidate.sessions[0] === pane.sessionId);
+    if (exact.length !== 1) return result(exact.length ? 'unknown' : 'replaced', { rootStartTime });
+    if (onBoundSource !== undefined) {
+      if (typeof onBoundSource !== 'function') throw Error('Invalid source observer');
+      const bound = sources.filter(source => source.pid === exact[0].pid && source.sessionId === pane.sessionId);
+      if (!bound.length || new Set(bound.map(source => `${source.source}:${source.target}:${source.headerSha256}`)).size !== 1)
+        throw Error('Ambiguous session source');
+      // Host-only callback: no source path or provider metadata is added to the
+      // public inventory descriptor. Every process/source sample above must pass.
+      const { link, dev, ino, ...source } = bound[0];
+      onBoundSource(Object.freeze({ ...source, rootPid: life.pid, rootStartTime, startTime: exact[0].startTime, runtimeRunId: life.runtimeRunId }));
+    }
+    return result('running', { rootStartTime, pid: exact[0].pid, startTime: exact[0].startTime });
+  } catch { return result('unknown'); }
+}
+
 /**
  * Status hooks describe agent conversations, not terminal ownership. Merge the
  * daemon's complete live set back in so ordinary shells and newly created
  * terminals cannot disappear from the phone while remaining present on the
  * desktop. The workspace supplies the same project identity and ordering.
  */
-export function reconcileLivePanes(panes, liveById, workspace = readWorkspace(), agents = agentsByPane()) {
+export function reconcileLivePanes(panes, liveById, workspace = readWorkspace(), agents = agentsByPane(), observationOptions = {}) {
   workspace = withLayoutTerminals(workspace);
   const everyone = liveById instanceof Map ? liveById : new Map();
   // Only terminals that are still running and that the desktop still owns. An
@@ -379,9 +519,10 @@ export function reconcileLivePanes(panes, liveById, workspace = readWorkspace(),
   const reconciled = dedupePanes(panes).filter((pane) => live.has(pane.id)).map((pane) => {
     const agent = agents.get(pane.id);
     const withStatus = agent?.vendorStatus && agent.provider === pane.provider ? { ...pane, vendorStatus: agent.vendorStatus } : pane;
-    return agent?.sessionId && agent.provider === pane.provider && agent.sessionId !== pane.sessionId
-      ? { ...withStatus, sessionId: agent.sessionId }
-      : withStatus;
+    // Discovery must not replace an already bound conversation. The provider
+    // observation below checks this exact session against the daemon root.
+    return !pane.sessionId && agent?.sessionId && agent.provider === pane.provider
+      ? { ...withStatus, sessionId: agent.sessionId } : withStatus;
   });
   const known = new Set(reconciled.map((pane) => pane.id));
   const { byTerminal, byProjectName } = tabDecorations(workspace);
@@ -426,9 +567,14 @@ export function reconcileLivePanes(panes, liveById, workspace = readWorkspace(),
     known.add(id);
   }
 
-  return orderPanesLikeCanvasSidebar(reconciled, workspace).map((pane) => (
-    attachOperatorGoal(lineage.has(pane.id) ? { ...pane, continues: lineage.get(pane.id) } : pane, workspace)
-  ));
+  // One cooperative budget bounds the entire existing fleet observation, not
+  // one budget per pane. Exhausted panes retain identity and become unknown.
+  const budget = observationOptions.budget || { deadline: Date.now() + 250, remaining: 4096 };
+  return orderPanesLikeCanvasSidebar(reconciled, workspace).map((pane) => {
+    const bound = ['codex', 'claude', 'opencode'].includes(pane.provider)
+      ? { ...pane, providerPresence: observeProviderPresence(pane, everyone.get(pane.id), { ...observationOptions, budget }) } : pane;
+    return attachOperatorGoal(lineage.has(pane.id) ? { ...bound, continues: lineage.get(pane.id) } : bound, workspace);
+  });
 }
 
 export function listPanes({ maxAgeMs = null, workspace = readWorkspace() } = {}) {

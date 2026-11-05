@@ -60,6 +60,8 @@ fn current_build_id() -> String {
 pub enum DaemonRequest {
     Status,
     OwnerAdmissionSnapshot(crate::pty::OwnerSnapshotRequest),
+    ExclusiveOwnerSnapshot(crate::pty::ExclusiveOwnerSnapshotRequest),
+    ExclusiveOwnerLaunch(crate::pty::ExclusiveOwnerLaunchRequest),
     ReserveOwnerWork(crate::pty::OwnerReserveRequest),
     PrepareHelperCreation(crate::pty::PrepareHelperCreationRequest),
     SpawnPreparedHelper(crate::pty::SpawnPreparedHelperRequest),
@@ -118,6 +120,9 @@ pub enum DaemonRequest {
         id: String,
         data: String,
     },
+    EnsureManagedAgentSession { id:String, cwd:Option<String>, launch:crate::pty::ManagedAgentLaunch, cols:Option<u16>, rows:Option<u16> },
+    EnsureShellAfterAgentExit { id:String, #[serde(rename="runtimeRunId")] runtime_run_id:String, cols:Option<u16>, rows:Option<u16> },
+    WriteAgentSession(crate::pty::AgentSessionInput),
     InputStream {
         id: String,
     },
@@ -166,6 +171,8 @@ pub enum DaemonRequest {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum DaemonResponse {
     OwnerAdmission { receipt: crate::pty::OwnerAdmissionReceipt },
+    ExclusiveOwnerSnapshot {snapshot:serde_json::Value},
+    ExclusiveOwnerLaunch {receipt:serde_json::Value},
     HelperCreation { receipt: crate::pty::HelperCreationReceipt },
     SessionAdmission { receipt: crate::pty::SessionAdmissionReceipt },
     HandoffLifecycle { receipt:serde_json::Value },
@@ -417,6 +424,28 @@ pub fn send_daemon_request(request: DaemonRequest) -> Result<DaemonResponse, Str
         .read_to_string(&mut response)
         .map_err(|error| error.to_string())?;
     serde_json::from_str::<DaemonResponse>(&response).map_err(|error| error.to_string())
+}
+
+/// Managed input/launch must never replace the keeper to acquire capability.
+/// A lost acknowledgement is reconciliation, not permission to repeat a task.
+pub(crate) fn send_existing_managed_request(request:DaemonRequest)->Result<DaemonResponse,String>{
+    send_existing_managed_at(&daemon_socket_path(),request)
+}
+fn send_existing_managed_at(socket_path:&std::path::Path,request:DaemonRequest)->Result<DaemonResponse,String>{
+    if !matches!(&request,DaemonRequest::EnsureManagedAgentSession{..}|DaemonRequest::EnsureShellAfterAgentExit{..}|
+        DaemonRequest::WriteAgentSession(_)|DaemonRequest::ListSessions|DaemonRequest::ExclusiveOwnerLaunch(_)|DaemonRequest::ExclusiveOwnerSnapshot(_)){return Err("managed transport rejects unrelated request".into());}
+    let mut stream=daemon_ipc::connect(socket_path).map_err(|_|"existing daemon unavailable; managed effect not initiated")?;
+    stream.set_read_timeout(Some(Duration::from_secs(3))).map_err(|e|e.to_string())?;
+    stream.set_write_timeout(Some(Duration::from_secs(3))).map_err(|e|e.to_string())?;
+    let frame=serde_json::to_vec(&request).map_err(|e|e.to_string())?;
+    if frame.len()>MAX_REQUEST_BYTES{return Err("managed request exceeds native frame limit".into());}
+    stream.write_all(&frame).and_then(|_|stream.shutdown(Shutdown::Write))
+        .map_err(|_|"managed outcome unverified; reconcile without retry")?;
+    let mut response=Vec::new();
+    stream.take((MAX_REQUEST_BYTES+1) as u64).read_to_end(&mut response)
+        .map_err(|_|"managed outcome unverified; reconcile without retry")?;
+    if response.len()>MAX_REQUEST_BYTES{return Err("managed reply oversized; reconcile without retry".into());}
+    serde_json::from_slice(&response).map_err(|_|"managed reply unverified; reconcile without retry".into())
 }
 
 /// Handoff transport cannot start/recycle a daemon or retry an unknown outcome.
@@ -1003,6 +1032,8 @@ fn handle_daemon_request(
     request: DaemonRequest,
 ) -> Result<(), String> {
     let response = match request {
+        DaemonRequest::ExclusiveOwnerSnapshot(request)=>match pty_manager.exclusive_owner_snapshot(request){Ok(snapshot)=>DaemonResponse::ExclusiveOwnerSnapshot{snapshot},Err(message)=>DaemonResponse::Error{message}},
+        DaemonRequest::ExclusiveOwnerLaunch(request)=>match pty_manager.exclusive_owner_launch(request){Ok(receipt)=>DaemonResponse::ExclusiveOwnerLaunch{receipt},Err(message)=>DaemonResponse::Error{message}},
         DaemonRequest::OwnerAdmissionSnapshot(request) => owner_admission_response(
             pty_manager.owner_admission_snapshot(request)),
         DaemonRequest::ReserveOwnerWork(request) => owner_admission_response(
@@ -1069,6 +1100,20 @@ fn handle_daemon_request(
                 cols: live_cols,
                 rows: live_rows,
             }
+        }
+        DaemonRequest::EnsureManagedAgentSession { id,cwd,launch,cols,rows } => {
+            let (id,reused)=pty_manager.ensure_managed_agent(id,cwd,launch,cols,rows)?;
+            let size=pty_manager.session_size(&id);
+            DaemonResponse::EnsureSession{id,reused,cols:size.map(|s|s.0),rows:size.map(|s|s.1)}
+        }
+        DaemonRequest::EnsureShellAfterAgentExit { id,runtime_run_id,cols,rows } => {
+            let (id,reused)=pty_manager.shell_after_managed_exit(id,runtime_run_id,cols,rows)?;
+            let size=pty_manager.session_size(&id);
+            DaemonResponse::EnsureSession{id,reused,cols:size.map(|s|s.0),rows:size.map(|s|s.1)}
+        }
+        DaemonRequest::WriteAgentSession(input) => {
+            pty_manager.write_agent_session(input)?;
+            DaemonResponse::WriteSession{ok:true}
         }
         DaemonRequest::WriteSession { id, data } => {
             trace_pty(
@@ -1255,6 +1300,30 @@ fn write_daemon_response(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn managed_transport_old_keeper_refuses_without_retry_or_legacy_launch() {
+        use std::io::{Read,Write};
+        let dir=std::env::temp_dir().join(format!("tf-managed-ipc-{}",uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();let path=dir.join("keeper.sock");
+        let listener=crate::daemon_ipc::bind(&path).unwrap();
+        let server=std::thread::spawn(move||{
+            let (mut stream,_)=listener.accept().unwrap();let mut frame=String::new();stream.read_to_string(&mut frame).unwrap();
+            let frame:serde_json::Value=serde_json::from_str(&frame).unwrap();
+            assert_eq!(frame["type"],"ensureManagedAgentSession");assert!(frame.get("command").is_none());
+            stream.write_all(br#"{"type":"error","message":"unknown variant ensureManagedAgentSession"}"#).unwrap();
+            drop(stream);listener.set_nonblocking(true).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            assert!(listener.accept().is_err(),"old keeper refusal must never trigger legacy fallback or replay");
+        });
+        let launch=serde_json::from_value(serde_json::json!({"version":1,"provider":"codex","task":"private inert fixture"})).unwrap();
+        let request=super::DaemonRequest::EnsureManagedAgentSession{id:"private".into(),cwd:None,launch,cols:None,rows:None};
+        let response=super::send_existing_managed_at(&path,request).unwrap();
+        assert!(matches!(response,super::DaemonResponse::Error{..}));server.join().unwrap();
+        assert!(super::send_existing_managed_at(&dir.join("missing.sock"),super::DaemonRequest::ListSessions).is_err());
+        assert!(!dir.join("missing.sock").exists(),"transport must not create a keeper");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn helper_creation_wire_and_private_socket_refuse_forged_or_unavailable_spawn() {
         use std::io::{BufRead, Write};
@@ -1701,6 +1770,23 @@ mod tests {
         let parsed_response =
             serde_json::from_str::<DaemonResponse>(&serialized_response).expect("parse response");
         assert_eq!(parsed_response, response);
+    }
+
+    #[test]
+    fn daemon_protocol_checked_agent_input_is_exact_and_fail_closed() {
+        let value=serde_json::json!({"type":"writeAgentSession","version":1,"id":"pane","runtimeRunId":"run",
+            "provider":"codex","sessionId":"00000000-0000-4000-8000-000000000001","pid":42,
+            "rootStartTime":"123","providerPid":43,"providerStartTime":"124","data":"inert"});
+        let parsed=serde_json::from_value::<DaemonRequest>(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(),value);
+        for key in ["rootStartTime","providerStartTime","runtimeRunId"] {
+            let mut missing=value.clone();missing.as_object_mut().unwrap().remove(key);
+            assert!(serde_json::from_value::<DaemonRequest>(missing).is_err());
+        }
+        let mut unexpected=value;unexpected["fallback"]=serde_json::json!(true);
+        assert!(serde_json::from_value::<DaemonRequest>(unexpected).is_err());
+        let bad_launch=serde_json::json!({"version":1,"provider":"codex","task":"inert","command":"bash"});
+        assert!(serde_json::from_value::<crate::pty::ManagedAgentLaunch>(bad_launch).is_err());
     }
 
     #[test]

@@ -37,7 +37,7 @@ test('an actual read-only ledger directory is not misreported as contention', (t
   let clock = 20000;
   t.mock.method(Date, 'now', () => clock += 6000);
   assert.throws(() => record([], { dir }), error =>
-    error.code === 'EACCES' && error.path === path.join(dir, '.lock'));
+    error.code === 'EACCES' && error.syscall === 'open' && error.path === path.join(dir, 'ledger.jsonl.mutation.lock'));
 });
 
 test('storage failure preserves the actual filesystem code and ledger contents', (t) => {

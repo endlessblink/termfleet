@@ -17,6 +17,20 @@ pub(crate) struct HelperOwnerSource {
     caller_receipts_dir: PathBuf,
     bot_records_dir: PathBuf,
     scoped_spawn: Option<ScopedHelperSource>,
+    owner_report_launch: Option<OwnerReportLaunchSource>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct OwnerReportLaunchSource {
+    pub(crate) requirements_ledger_path: PathBuf,
+    pub(crate) workspace_path: PathBuf,
+    pub(crate) provider_state_path: PathBuf,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct OwnerReportLaunchConfig {
+    version:u32,kind:String,requirements_ledger_path:String,workspace_path:String,provider_state_path:String,
 }
 
 /// Selected host paths only. Their presence does not prove launcher isolation.
@@ -37,6 +51,7 @@ struct ScopedSpawnConfig {
 }
 
 impl HelperOwnerSource {
+    pub(crate) fn owner_report_launch(&self) -> Option<&OwnerReportLaunchSource> { self.owner_report_launch.as_ref() }
     pub(crate) fn scoped_spawn(&self) -> Option<&ScopedHelperSource> { self.scoped_spawn.as_ref() }
     pub(crate) fn caller_receipts_dir(&self) -> &std::path::Path {
         &self.caller_receipts_dir
@@ -56,6 +71,8 @@ struct OwnerSourceConfig {
     bot_records_dir: String,
     #[serde(default)]
     scoped_spawn: Option<serde_json::Value>,
+    #[serde(default)]
+    owner_report_launch: Option<serde_json::Value>,
 }
 
 fn literal_absolute_path(raw: &str) -> Option<PathBuf> {
@@ -110,10 +127,22 @@ fn read_owner_source(path: &std::path::Path) -> Option<HelperOwnerSource> {
             requirements_ledger_path: match profile.requirements_ledger_path {Some(raw) => Some(literal_absolute_path(&raw)?),None => None},
         })
     });
+    // A malformed prospective launch profile disables that lane only. It never
+    // changes the existing version-2 scoped attribution source or its guards.
+    let owner_report_launch=source.owner_report_launch.and_then(|raw|{
+        let profile:OwnerReportLaunchConfig=serde_json::from_value(raw).ok()?;
+        if profile.version!=1||profile.kind!="owner-report-exclusive-launch-v1" {return None;}
+        Some(OwnerReportLaunchSource{
+            requirements_ledger_path:literal_absolute_path(&profile.requirements_ledger_path)?,
+            workspace_path:literal_absolute_path(&profile.workspace_path)?,
+            provider_state_path:literal_absolute_path(&profile.provider_state_path)?,
+        })
+    });
     Some(HelperOwnerSource {
         caller_receipts_dir: literal_absolute_path(&source.caller_receipts_dir)?,
         bot_records_dir: literal_absolute_path(&source.bot_records_dir)?,
         scoped_spawn,
+        owner_report_launch,
     })
 }
 

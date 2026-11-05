@@ -24,7 +24,7 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
   const uncertain = write(path.join(cfg, 'automatic-operations', 'original.pending.json'), publish ? JSON.stringify({version:1,id:'original',label:'bot-events',reference:null,at:1}) : '{"state":"uncertain","id":"original","text":"must not replay"}\n');
   const pause = publish ? write(path.join(cfg,'automatic-operations','held.pending.json'), JSON.stringify({version:1,id:'held',label:'held-delivery',reference:null,at:1})) : write(path.join(cfg, 'automatic-actions.paused'), 'fixture pause\n');
   const originalBot = JSON.parse(fs.readFileSync(bot, 'utf8'));
-  write(path.join(cfg, 'bots', botId, 'helpers.json'), JSON.stringify([{paneId,at:1,provider:'codex',sessionId,task:'Synthetic passive result',completionEnrollment:{source:'unused',cursor:0}}]));
+  write(path.join(cfg, 'bots', botId, 'helpers.json'), JSON.stringify([{paneId,at:1,provider:'codex',sessionId,cwd:root,task:'Synthetic passive result',completionEnrollment:{source:'unused',cursor:0}}]));
   const originalChat=fs.readFileSync(chat,'utf8');
   const retained = [ledger, uncertain, pause].map(file => [file, fs.readFileSync(file)]);
   write(path.join(cfg, 'users.json'), JSON.stringify({ users: [{ id: 'fixture-owner', email: 'fixture@example.test' }] }));
@@ -59,11 +59,30 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
   const portProbe = net.createServer(); await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
   const port = portProbe.address().port; await new Promise(resolve => portProbe.close(resolve));
   const effects = path.join(root, 'effects.jsonl');
+  const locks = path.join(root, 'lock-calls.jsonl'), guardChecks = path.join(root, 'guard-checks.jsonl');
   const serverEntry = process.env.TC_TEST_SERVER_ENTRY || path.resolve('termcontrol/bridge/start.mjs');
   const pathsModule = pathToFileURL(path.join(path.dirname(serverEntry), 'paths.mjs')).href;
+  // Durable bot writes share an inherited-FD flock; admit that exact fixture
+  // lock while denying provider launches and every other subprocess shape.
   const guard = write(path.join(root, 'guard.mjs'), `import {PATHS} from ${JSON.stringify(pathsModule)};import fs from 'node:fs';import cp from 'node:child_process';import net from 'node:net';import {syncBuiltinESMExports} from 'node:module';
-const log=fs.appendFileSync.bind(fs),deny=name=>(...args)=>{log(${JSON.stringify(effects)},JSON.stringify({name,stack:new Error().stack.split('\\n').slice(2,7)})+'\\n');throw Error('fixture forbidden effect: '+name);};
+ let probing=false;const log=fs.appendFileSync.bind(fs),deny=name=>(...args)=>{log(probing?${JSON.stringify(guardChecks)}:${JSON.stringify(effects)},JSON.stringify({name,stack:new Error().stack.split('\\n').slice(2,7)})+'\\n');throw Error('fixture forbidden effect: '+name);};
+ const execFileSync=cp.execFileSync.bind(cp);
 for(const name of ['spawn','spawnSync','exec','execSync','execFile','execFileSync','fork'])cp[name]=deny(name);
+ cp.execFileSync=(file,args,options)=>{
+   let exact=false;try{const fd=options?.stdio?.[3],argv=JSON.stringify(args);
+     const paths=argv==='["-n","3"]'?${JSON.stringify([path.join(cfg,'bots',botId+'.bot-write.mutation.lock'),path.join(cfg,'bots',botId,'chat.jsonl.mutation.lock')])}
+       :argv==='["-w","2","3"]'?${JSON.stringify([ledger+'.mutation.lock',path.join(cfg,'bots','provider-state.json.mutation.lock')])}:[];
+     const stat=Number.isInteger(fd)&&fd>2?fs.fstatSync(fd):null;
+     exact=file==='/usr/bin/flock'
+     &&JSON.stringify(Object.keys(options).sort())==='["env","stdio","timeout"]'&&options.timeout===5000
+     &&JSON.stringify(options.env)==='{"PATH":"/usr/bin:/bin","LANG":"C"}'
+     &&Array.isArray(options.stdio)&&options.stdio.length===4&&JSON.stringify(options.stdio.slice(0,3))==='["ignore","pipe","pipe"]'
+     &&stat?.isFile()&&stat.uid===process.getuid()&&stat.nlink===1&&(stat.mode&0o777)===0o600
+     &&paths.includes(fs.readlinkSync('/proc/self/fd/'+fd));}catch{}
+   if(!exact)return deny('execFileSync')();
+   log(${JSON.stringify(locks)},JSON.stringify({file,args})+'\\n');return execFileSync(file,args,options);
+ };
+ probing=true;try{for(const args of [['/usr/bin/flock',['-n','4'],{}],['/usr/bin/flock',['-n','3'],{stdio:['ignore','pipe','pipe',99999],env:{PATH:'/usr/bin:/bin',LANG:'C'},timeout:5000}],['/usr/bin/flock',['-w','3','3'],{}],['/usr/bin/flock',['-w','2','4'],{}],['/bin/sh',['-c','true'],{}]]){let refused=false;try{cp.execFileSync(...args);}catch(error){refused=error.message==='fixture forbidden effect: execFileSync';}if(!refused)throw Error('Fixture subprocess guard admitted a negative control.');}}finally{probing=false;}
 const privateRoots=${JSON.stringify([path.join(os.homedir(), '.codex'), path.join(os.homedir(), '.claude'), path.join(os.homedir(), '.local/share/terminal-workspace')])};
 const isPrivate=value=>{const file=value instanceof URL?value.pathname:String(value);return privateRoots.some(root=>file===root || file.startsWith(root+'/'));};
 for(const name of ['readFileSync','readFile','createReadStream','readdirSync','readdir','openSync','open']){const original=fs[name];fs[name]=function(...args){if(isPrivate(args[0]))return deny('host private read')();return original.apply(this,args);};}
@@ -89,7 +108,14 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
   assert.match(output, /TermControl bridge on/);
   const inventory = await (await fetch(`http://127.0.0.1:${port}/api/panes`, { headers: { cookie: `tc_session=${cookie}` } })).json();
   assert.equal(inventory.daemon, true, JSON.stringify({ inventory, calls, effects: fs.existsSync(effects) ? fs.readFileSync(effects, 'utf8') : '', output }));
-  assert.ok(inventory.panes.some(pane => pane.id === paneId && pane.sessionId === sessionId && pane.alive === true), JSON.stringify(inventory));
+  const listed=inventory.panes.find(pane=>pane.id===paneId && pane.sessionId===sessionId);
+  assert.ok(listed,JSON.stringify(inventory));
+  // This fixture supplies no root PID or run identity. Inventory availability
+  // must not claim a living provider, and passive receipt capture needs no wake.
+  assert.equal(listed.alive,null);
+  assert.equal(listed.turn,'unknown');
+  assert.equal(listed.providerPresence.state,'unknown');
+  assert.equal(listed.observedProviderState.turn,'idle');
   const before = await read(); assert.deepEqual(before.events.map(event => event.state), ['queued']);
   fs.appendFileSync(transcript, ['task_started','task_complete'].map(type=>JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type,turn_id:'passive-turn',last_agent_message:'Exact synthetic result'}})).join('\n')+'\n');
   let saved;
@@ -120,5 +146,7 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
   assert.deepEqual(daemonObservations.filter(row=>['invalid-request','refused'].includes(row.kind)),[], 'every unexpected daemon request is observed and refused');
   assert.ok(daemonObservations.filter(row=>row.kind==='connection-error').every(row=>['EPIPE','ECONNRESET'].includes(row.code)&&row.requestType==='listSessions'),JSON.stringify(daemonObservations));
   assert.equal(fs.existsSync(effects), false, `no provider/subprocess or unexpected socket was attempted: ${fs.existsSync(effects) ? fs.readFileSync(effects, 'utf8') : ''}`);
+  assert.equal(fs.readFileSync(guardChecks,'utf8').trim().split('\n').map(JSON.parse).filter(row=>row.name==='execFileSync').length,5,'wrong argv, wait duration, wait FD, foreign FD and unrelated executable are all refused');
+  assert.ok(fs.readFileSync(locks,'utf8').trim().split('\n').map(JSON.parse).every(row=>row.file==='/usr/bin/flock'&&['["-n","3"]','["-w","2","3"]'].includes(JSON.stringify(row.args))),'only exact durable-write locks may invoke a subprocess');
   for (const [file, bytes] of retained) assert.deepEqual(fs.readFileSync(file), bytes, `retained bytes changed: ${path.basename(file)}`);
 });

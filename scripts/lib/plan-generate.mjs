@@ -1,5 +1,5 @@
 // MASTER_PLAN.md as a generated view (S2.34): a clean task table from the task database plus the reviewed carried entries. The old journal is kept whole in docs/plan-review/archive.
-import { taskList, planDigest } from '../../termcontrol/bridge/task-door.mjs';
+import { taskList, planDigest, planProgressText } from '../../termcontrol/bridge/task-door.mjs';
 const COLUMNS = '| ID | Lane | Task | Status | Priority | Deps | Source |';
 
 /** The text of a task line without its id and without leading "(...)" progress notes, cut at the first sentence. */
@@ -37,7 +37,7 @@ export function renderMasterPlan(db, { carried = [], now = new Date().toISOStrin
   for (const t of tasks) {
     const open = !t.done;
     const hot = /^S[12]\./.test(t.id);
-    rows.push([boardId(t.id), lane(t.section), titleOf(t.raw) || t.id, t.state, open && hot ? 'P1' : 'P2', '-', t.id]);
+    rows.push([boardId(t.id), lane(t.section), `${titleOf(t.raw) || t.id}${t.notes.length ? ` — ${planProgressText(t.notes)}` : ''}`, t.state, open && hot ? 'P1' : 'P2', '-', t.id]);
   }
   carried.filter(c => !c.archived).forEach(c => rows.push([`CARRIED-${BigInt(`0x${planDigest({id:c.id,title:c.title ?? null,what:c.what ?? null}).slice(0,14)}`).toString()}`, 'Carried from the old plan', String(c.title || c.reason || c.id).replace(/[\r\n|]/g, '/').slice(0, 150), c.state === 'Working' ? 'Working' : 'Review', 'P2', '-', c.id.replace(/[\r\n|]/g, '/') ]));
   const seen = new Set();

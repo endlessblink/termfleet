@@ -9,7 +9,7 @@
 //! Later stages replace the JSON snapshot with a binary dirty-diff pushed to the
 //! canvas renderer; the grid ownership established here is the foundation.
 
-use crate::daemon::{daemon_ensure_running, daemon_socket_path, DaemonRequest, DaemonResponse};
+use crate::daemon::{daemon_socket_path, DaemonRequest, DaemonResponse};
 use crate::daemon_ipc;
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
@@ -18,7 +18,7 @@ use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{ClipboardType, Config, Osc52, Term, TermMode};
 use alacritty_terminal::vte::ansi::{Color, NamedColor, Processor, Rgb};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::net::Shutdown;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,9 +92,6 @@ const GRID_FEED_THREAD_STACK_BYTES: usize = 256 * 1024;
 // retries with exponential backoff instead of dying on the first read error.
 const GRID_FEED_RECONNECT_BASE: Duration = Duration::from_millis(150);
 const GRID_FEED_RECONNECT_MAX: Duration = Duration::from_millis(2000);
-// Stop after this many *consecutive* failed reconnects (a feed that streamed for
-// a while resets the counter), so a permanently dead daemon can't spin forever.
-const GRID_FEED_MAX_RECONNECTS: u32 = 40;
 // A feed that ran at least this long counts as a healthy session and resets the
 // consecutive-failure counter on the next loop.
 const GRID_FEED_HEALTHY_MIN: Duration = Duration::from_secs(2);
@@ -145,6 +142,29 @@ struct TermState {
     /// seen with OpenCode, which wraps every full repaint in `?2026h … ?2026l`.
     /// `None` means no block is open.
     sync_output_since: Option<Instant>,
+    feed_id: String,
+    feed_sequence: u64,
+    feed_state: GridFeedState,
+}
+
+const MAX_FEED_SEQUENCE: u64 = 9_007_199_254_740_991;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum GridFeedState {
+    AwaitingSnapshot,
+    Connected,
+    Disconnected,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GridFeedStatus {
+    version: u8,
+    id: String,
+    feed_id: String,
+    sequence: u64,
+    state: GridFeedState,
 }
 
 /// How long a synchronized-output block may hold publication before the emitter
@@ -173,6 +193,19 @@ fn should_publish_frame(
 }
 
 impl TermState {
+    fn set_feed_state(&mut self, next: GridFeedState) -> Result<(), String> {
+        if self.feed_state == next {
+            return Ok(());
+        }
+        if self.feed_sequence >= MAX_FEED_SEQUENCE - 1 {
+            self.feed_sequence = MAX_FEED_SEQUENCE;
+            return Err("grid feed sequence exhausted".into());
+        }
+        self.feed_sequence += 1;
+        self.feed_state = next;
+        Ok(())
+    }
+
     fn new(cols: usize, rows: usize) -> Self {
         let dims = GridDims { cols, rows };
         let clipboard_copy = Arc::new(Mutex::new(None));
@@ -199,6 +232,9 @@ impl TermState {
             dirty: true,
             revision: 1,
             sync_output_since: None,
+            feed_id: uuid::Uuid::new_v4().to_string(),
+            feed_sequence: 0,
+            feed_state: GridFeedState::AwaitingSnapshot,
         }
     }
 
@@ -370,6 +406,7 @@ struct Session {
     emit: Arc<Mutex<EmitState>>,
     stop: Arc<AtomicBool>,
     attach_token: Mutex<Option<String>>,
+    active_attach_tokens: Mutex<HashSet<String>>,
 }
 
 /// Owns one headless grid per terminal session id.
@@ -413,6 +450,13 @@ impl GridManager {
     ) -> Result<(Arc<Session>, bool), String> {
         let mut sessions = self.sessions.lock().map_err(|_| "grid lock poisoned")?;
         if let Some(existing) = sessions.get(id) {
+            if let Some(token) = attach_token.as_ref() {
+                existing
+                    .active_attach_tokens
+                    .lock()
+                    .map_err(|_| "grid attachments poisoned")?
+                    .insert(token.clone());
+            }
             existing
                 .state
                 .write()
@@ -433,11 +477,13 @@ impl GridManager {
             *state.read().map_err(|_| "grid state poisoned")?
                 .clipboard_copy.lock().map_err(|_| "clipboard channel poisoned")? = Some(channel);
         }
+        let active_attach_tokens = attach_token.iter().cloned().collect();
         let session = Arc::new(Session {
             state,
             emit: Arc::new(Mutex::new(EmitState::default())),
             stop: Arc::new(AtomicBool::new(false)),
             attach_token: Mutex::new(attach_token),
+            active_attach_tokens: Mutex::new(active_attach_tokens),
         });
         sessions.insert(id.to_string(), Arc::clone(&session));
         Ok((session, true))
@@ -513,6 +559,32 @@ impl GridManager {
             .ok_or_else(|| format!("no grid attached for session {id}"))?;
         let state = session.state.read().map_err(|_| "grid state poisoned")?;
         Ok(state.revision)
+    }
+
+    /// Output-connection truth for this live attachment, independent of provider activity.
+    pub fn feed_status(&self, id: &str, attach_token: &str) -> Result<GridFeedStatus, String> {
+        let sessions = self.sessions.lock().map_err(|_| "grid lock poisoned")?;
+        let session = sessions.get(id).ok_or("grid attachment unavailable")?;
+        if !session
+            .active_attach_tokens
+            .lock()
+            .map_err(|_| "grid attachments poisoned")?
+            .contains(attach_token)
+            || session.stop.load(Ordering::Relaxed)
+        {
+            return Err("grid attachment unavailable".into());
+        }
+        let state = session.state.read().map_err(|_| "grid state poisoned")?;
+        if state.feed_sequence >= MAX_FEED_SEQUENCE {
+            return Err("grid feed sequence exhausted".into());
+        }
+        Ok(GridFeedStatus {
+            version: 1,
+            id: id.into(),
+            feed_id: state.feed_id.clone(),
+            sequence: state.feed_sequence,
+            state: state.feed_state,
+        })
     }
 
     pub fn selection_text(
@@ -621,6 +693,13 @@ impl GridManager {
     /// Detach a session: stop its threads and drop its state.
     pub fn detach(&self, id: &str, attach_token: Option<&str>) {
         if let Ok(mut sessions) = self.sessions.lock() {
+            if let Some(token) = attach_token {
+                if let Some(session) = sessions.get(id) {
+                    if let Ok(mut active) = session.active_attach_tokens.lock() {
+                        active.remove(token);
+                    }
+                }
+            }
             let should_detach = sessions
                 .get(id)
                 .and_then(|session| {
@@ -713,35 +792,45 @@ fn sleep_unless_stopped(dur: Duration, stop: &AtomicBool) -> bool {
 /// is recoverable: each re-subscribe begins with a fresh snapshot (applied via
 /// `TermState::reset` + feed) so reconnection neither blanks nor duplicates the grid.
 fn run_feed_with_reconnect(id: &str, state: &Arc<RwLock<TermState>>, stop: &AtomicBool) {
+    run_feed_with_reconnect_using(
+        id,
+        stop,
+        || feed_grid_from_daemon(id, state, stop),
+        sleep_unless_stopped,
+    );
+}
+
+fn run_feed_with_reconnect_using(
+    id: &str,
+    stop: &AtomicBool,
+    mut feed: impl FnMut() -> Result<(), String>,
+    mut sleep: impl FnMut(Duration, &AtomicBool) -> bool,
+) {
     let mut consecutive_failures: u32 = 0;
     loop {
         if stop.load(Ordering::Relaxed) {
             return;
         }
         let started = std::time::Instant::now();
-        let result = feed_grid_from_daemon(id, state, stop);
+        let result = feed();
         if stop.load(Ordering::Relaxed) {
             return;
         }
         // A feed that streamed for a meaningful time was a healthy connection;
-        // only count rapid back-to-back failures toward the give-up cap.
+        // only rapid back-to-back failures increase the capped backoff.
         let was_healthy = result.is_ok() || started.elapsed() >= GRID_FEED_HEALTHY_MIN;
         if was_healthy {
             consecutive_failures = 0;
         } else {
-            consecutive_failures += 1;
+            consecutive_failures = consecutive_failures.saturating_add(1);
         }
         if let Err(error) = &result {
             eprintln!("vt-grid reader for {id} dropped (attempt {consecutive_failures}): {error}");
         }
-        if consecutive_failures > GRID_FEED_MAX_RECONNECTS {
-            eprintln!(
-                "vt-grid reader for {id} giving up after {consecutive_failures} consecutive reconnect failures"
-            );
-            return;
-        }
+        // Keep this read-only subscription recoverable until detach. A late
+        // reachable daemon must not leave an attached grid permanently stale.
         let backoff = grid_feed_reconnect_backoff(consecutive_failures.max(1));
-        if !sleep_unless_stopped(backoff, stop) {
+        if !sleep(backoff, stop) {
             return;
         }
     }
@@ -841,20 +930,35 @@ fn feed_grid_from_daemon(
     stop: &AtomicBool,
 ) -> Result<(), String> {
     let socket_path = daemon_socket_path();
-    let mut stream = match daemon_ipc::connect(&socket_path) {
-        Ok(stream) => stream,
-        Err(initial_error) => {
-            let status = daemon_ensure_running();
-            if !status.reachable {
-                return Err(status.message);
+    feed_grid_from_socket(&socket_path, id, state, stop)
+}
+
+fn feed_grid_from_socket(
+    socket_path: &std::path::Path,
+    id: &str,
+    state: &Arc<RwLock<TermState>>,
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    let result = read_grid_from_socket(socket_path, id, state, stop);
+    if !stop.load(Ordering::Relaxed) {
+        if let Ok(mut state) = state.write() {
+            if !stop.load(Ordering::Relaxed) {
+                state.set_feed_state(GridFeedState::Disconnected)?;
             }
-            daemon_ipc::connect(&socket_path).map_err(|retry_error| {
-                format!(
-                    "terminal daemon became reachable but grid stream connect still failed: {retry_error} (initial: {initial_error})"
-                )
-            })?
         }
-    };
+    }
+    result
+}
+
+fn read_grid_from_socket(
+    socket_path: &std::path::Path,
+    id: &str,
+    state: &Arc<RwLock<TermState>>,
+    stop: &AtomicBool,
+) -> Result<(), String> {
+    // Initial attachment admits daemon startup. Reconnecting this read model
+    // must only subscribe; it must never start a keeper or recreate a session.
+    let mut stream = daemon_ipc::connect(socket_path).map_err(|error| error.to_string())?;
     let request = serde_json::to_vec(&DaemonRequest::SubscribeSession {
         id: id.to_string(),
         subscriber_id: format!("vt-grid-{}-{id}", std::process::id()),
@@ -870,13 +974,20 @@ fn feed_grid_from_daemon(
 
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
+    let mut snapshot_seen = false;
     loop {
         if stop.load(Ordering::Relaxed) {
             return Ok(());
         }
         line.clear();
         match reader.read_line(&mut line) {
-            Ok(0) => break,
+            Ok(0) => {
+                return if stop.load(Ordering::Relaxed) {
+                    Ok(())
+                } else {
+                    Err("terminal output stream disconnected".into())
+                };
+            }
             Ok(_) => {}
             Err(error) if matches!(error.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
                 continue;
@@ -896,8 +1007,15 @@ fn feed_grid_from_daemon(
                 let mut state = state.write().map_err(|_| "grid state poisoned")?;
                 state.reset();
                 state.feed_history(data.as_bytes());
+                if !stop.load(Ordering::Relaxed) {
+                    state.set_feed_state(GridFeedState::Connected)?;
+                }
+                snapshot_seen = true;
             }
             DaemonResponse::SessionData { data } => {
+                if !snapshot_seen {
+                    return Err("terminal output stream did not begin with a snapshot".into());
+                }
                 let mut state = state.write().map_err(|_| "grid state poisoned")?;
                 state.feed(data.as_bytes());
             }
@@ -905,8 +1023,6 @@ fn feed_grid_from_daemon(
             _ => {}
         }
     }
-
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -1882,6 +1998,268 @@ mod tests {
             state.revision > after_feed,
             "a real resize must advance the revision"
         );
+    }
+
+    #[test]
+    fn grid_feed_status_tracks_snapshot_drop_and_replacement_without_provider_state() {
+        use std::os::unix::net::UnixListener;
+        let state = Arc::new(RwLock::new(TermState::new(DEFAULT_COLS, DEFAULT_ROWS)));
+        let feed_id = state.read().unwrap().feed_id.clone();
+        assert_eq!(state.read().unwrap().feed_state, GridFeedState::AwaitingSnapshot);
+        for (round, text) in ["old-output\r\n", "replacement-output\r\n"].iter().enumerate() {
+            let socket = std::env::temp_dir().join(format!("tf-grid-status-{}.sock", uuid::Uuid::new_v4()));
+            let listener = UnixListener::bind(&socket).unwrap();
+            let (close, wait) = std::sync::mpsc::channel();
+            let text = text.to_string();
+            let server = std::thread::spawn(move || {
+                let (stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream);
+                let mut request = String::new();
+                reader.read_line(&mut request).unwrap();
+                let mut stream = reader.into_inner();
+                serde_json::to_writer(&mut stream, &DaemonResponse::SnapshotSession { data: text }).unwrap();
+                stream.write_all(b"\n").unwrap();
+                wait.recv_timeout(Duration::from_secs(3)).unwrap();
+            });
+            let feed_state = Arc::clone(&state);
+            let feed_socket = socket.clone();
+            let worker = std::thread::spawn(move || feed_grid_from_socket(&feed_socket, "private-status", &feed_state, &AtomicBool::new(false)));
+            let deadline = Instant::now() + Duration::from_secs(2);
+            loop {
+                let current = state.read().unwrap();
+                if current.feed_sequence == (round as u64 * 2 + 1) && current.feed_state == GridFeedState::Connected {
+                    assert_eq!(current.feed_id, feed_id);
+                    break;
+                }
+                drop(current);
+                assert!(Instant::now() < deadline, "snapshot was not applied to the connected feed");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            close.send(()).unwrap();
+            server.join().unwrap();
+            assert!(worker.join().unwrap().is_err());
+            std::fs::remove_file(socket).unwrap();
+            let current = state.read().unwrap();
+            assert_eq!(current.feed_state, GridFeedState::Disconnected);
+            assert_eq!(current.feed_sequence, round as u64 * 2 + 2);
+            assert_eq!(current.feed_id, feed_id);
+        }
+        let current = state.read().unwrap();
+        let grid = GridSnapshot::capture(&current.term);
+        let text = (0..grid.rows).map(|row| text_at(&grid, row)).collect::<Vec<_>>().join("\n");
+        assert!(text.contains("replacement-output"));
+        assert!(!text.contains("old-output"));
+    }
+
+    #[test]
+    fn grid_feed_status_supports_overlapping_attachments_and_rejects_detached_tokens() {
+        let grids = GridManager::new();
+        grids.upsert_session("private-members", 80, 24, Some("older".into()), None).unwrap();
+        grids.upsert_session("private-members", 80, 24, Some("newer".into()), None).unwrap();
+        let original = grids.feed_status("private-members", "older").unwrap();
+        assert_eq!(original.feed_id, grids.feed_status("private-members", "newer").unwrap().feed_id);
+        grids.detach("private-members", Some("older"));
+        assert!(grids.feed_status("private-members", "older").is_err());
+        assert!(grids.feed_status("private-members", "newer").is_ok());
+        grids.detach("private-members", Some("newer"));
+        assert!(grids.feed_status("private-members", "newer").is_err());
+        grids.upsert_session("private-members", 80, 24, Some("replacement".into()), None).unwrap();
+        assert_ne!(original.feed_id, grids.feed_status("private-members", "replacement").unwrap().feed_id);
+        assert!(grids.feed_status("private-members", "older").is_err());
+        let current = grids.get("private-members").unwrap();
+        let mut state = current.state.write().unwrap();
+        state.feed_sequence = MAX_FEED_SEQUENCE - 1;
+        assert!(state.set_feed_state(GridFeedState::Connected).is_err());
+        drop(state);
+        assert!(grids.feed_status("private-members", "replacement").is_err());
+        grids.detach("private-members", Some("replacement"));
+    }
+
+    #[test]
+    fn grid_feed_rejects_data_without_snapshot() {
+        use std::os::unix::net::UnixListener;
+        let socket = std::env::temp_dir().join(format!("tf-grid-no-snapshot-{}.sock", uuid::Uuid::new_v4()));
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            let mut stream = reader.into_inner();
+            serde_json::to_writer(&mut stream, &DaemonResponse::SessionData { data: "unframed-delta".into() }).unwrap();
+            stream.write_all(b"\n").unwrap();
+        });
+        let state = Arc::new(RwLock::new(TermState::new(DEFAULT_COLS, DEFAULT_ROWS)));
+        let result = feed_grid_from_socket(&socket, "private-no-snapshot", &state, &AtomicBool::new(false));
+        server.join().unwrap();
+        std::fs::remove_file(socket).unwrap();
+        assert!(result.unwrap_err().contains("did not begin with a snapshot"));
+        let current = state.read().unwrap();
+        assert_eq!(current.feed_state, GridFeedState::Disconnected);
+        let grid = GridSnapshot::capture(&current.term);
+        assert!(!(0..grid.rows).any(|row| text_at(&grid, row).contains("unframed-delta")));
+    }
+
+    #[test]
+    fn grid_feed_repeated_empty_eof_increases_reconnect_backoff() {
+        use std::os::unix::net::UnixListener;
+        let socket = std::env::temp_dir().join(format!("tf-grid-empty-{}.sock", uuid::Uuid::new_v4()));
+        let listener = UnixListener::bind(&socket).unwrap();
+        let state = Arc::new(RwLock::new(TermState::new(DEFAULT_COLS, DEFAULT_ROWS)));
+        let stop = AtomicBool::new(false);
+        let mut delays = Vec::new();
+        run_feed_with_reconnect_using("private-empty", &stop, || {
+            let listener = listener.try_clone().unwrap();
+            let server = std::thread::spawn(move || {
+                let (stream, _) = listener.accept().unwrap();
+                let mut reader = BufReader::new(stream);
+                reader.read_line(&mut String::new()).unwrap();
+            });
+            let result = feed_grid_from_socket(&socket, "private-empty", &state, &stop);
+            server.join().unwrap();
+            result
+        }, |delay, stop| {
+            delays.push(delay);
+            if delays.len() == 3 { stop.store(true, Ordering::Relaxed); return false; }
+            true
+        });
+        drop(listener);
+        std::fs::remove_file(socket).unwrap();
+        assert_eq!(delays, vec![Duration::from_millis(150), Duration::from_millis(300), Duration::from_millis(600)]);
+        assert_eq!(state.read().unwrap().feed_state, GridFeedState::Disconnected);
+    }
+
+    #[test]
+    fn grid_feed_unexpected_eof_is_disconnected() {
+        use std::os::unix::net::UnixListener;
+        let socket = std::env::temp_dir().join(format!("tf-grid-eof-{}.sock", uuid::Uuid::new_v4()));
+        let listener = UnixListener::bind(&socket).unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+        });
+        let state = Arc::new(RwLock::new(TermState::new(DEFAULT_COLS, DEFAULT_ROWS)));
+        let stop = AtomicBool::new(false);
+        let result = feed_grid_from_socket(&socket, "private-eof", &state, &stop);
+        server.join().unwrap();
+        std::fs::remove_file(socket).unwrap();
+        assert!(result.is_err(), "unexpected output EOF must not count as a healthy feed");
+    }
+
+    #[test]
+    fn reconnect_continues_after_long_transport_outage() {
+        use std::os::unix::net::UnixListener;
+        use std::sync::atomic::AtomicUsize;
+
+        let socket_path =
+            std::env::temp_dir().join(format!("tf-grid-reconnect-{}.sock", uuid::Uuid::new_v4()));
+        let listener = UnixListener::bind(&socket_path).unwrap();
+        let state = Arc::new(RwLock::new(TermState::new(DEFAULT_COLS, DEFAULT_ROWS)));
+        state.write().unwrap().feed(b"stale-frame\r\n");
+        let stop = AtomicBool::new(false);
+        let attempts = AtomicUsize::new(0);
+        let mut delays = Vec::new();
+
+        run_feed_with_reconnect_using(
+            "private-reconnect",
+            &stop,
+            || {
+                let attempt = attempts.fetch_add(1, Ordering::Relaxed) + 1;
+                let acceptor = listener.try_clone().unwrap();
+                let server = std::thread::spawn(move || {
+                    let (stream, _) = acceptor.accept().unwrap();
+                    let mut reader = BufReader::new(stream);
+                    let mut request = String::new();
+                    reader.read_line(&mut request).unwrap();
+                    assert!(matches!(
+                        serde_json::from_str::<DaemonRequest>(&request).unwrap(),
+                        DaemonRequest::SubscribeSession { id, .. } if id == "private-reconnect"
+                    ));
+                    let mut stream = reader.into_inner();
+                    let responses = if attempt <= 41 {
+                        vec![DaemonResponse::Error {
+                            message: "private transport unavailable".into(),
+                        }]
+                    } else {
+                        vec![
+                            DaemonResponse::SnapshotSession {
+                                data: "unique-line\r\n".into(),
+                            },
+                            DaemonResponse::SnapshotSession {
+                                data: "unique-line\r\n".into(),
+                            },
+                            DaemonResponse::SessionData {
+                                data: "after-outage".into(),
+                            },
+                        ]
+                    };
+                    for response in responses {
+                        serde_json::to_writer(&mut stream, &response).unwrap();
+                        stream.write_all(b"\n").unwrap();
+                    }
+                });
+                let result =
+                    feed_grid_from_socket(&socket_path, "private-reconnect", &state, &stop);
+                server.join().unwrap();
+                result
+            },
+            |delay, stop| {
+                delays.push(delay);
+                if attempts.load(Ordering::Relaxed) >= 42 {
+                    stop.store(true, Ordering::Relaxed);
+                    return false;
+                }
+                true
+            },
+        );
+        drop(listener);
+        std::fs::remove_file(socket_path).unwrap();
+        assert_eq!(
+            attempts.load(Ordering::Relaxed),
+            42,
+            "a late reachable feed must reconnect"
+        );
+        assert_eq!(delays.len(), 42);
+        assert_eq!(delays[0], GRID_FEED_RECONNECT_BASE);
+        assert!(delays[4..41]
+            .iter()
+            .all(|delay| *delay == GRID_FEED_RECONNECT_MAX));
+        assert_eq!(delays[41], GRID_FEED_RECONNECT_MAX,
+            "a rapid snapshot then EOF must retain capped reconnect backoff");
+        let grid = GridSnapshot::capture(&state.read().unwrap().term);
+        let text = (0..grid.rows)
+            .map(|row| text_at(&grid, row))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(!text.contains("stale-frame"));
+        assert_eq!(text.matches("unique-line").count(), 1);
+        assert!(text.contains("after-outage"));
+    }
+
+    #[test]
+    fn reconnect_stops_when_detached_during_backoff() {
+        let stop = AtomicBool::new(false);
+        let mut attempts = 0;
+        let mut sleeps = 0;
+        run_feed_with_reconnect_using(
+            "private-detached",
+            &stop,
+            || {
+                attempts += 1;
+                Err("private disconnected feed".into())
+            },
+            |delay, stop| {
+                sleeps += 1;
+                assert_eq!(delay, GRID_FEED_RECONNECT_BASE);
+                stop.store(true, Ordering::Relaxed);
+                true
+            },
+        );
+        assert_eq!(attempts, 1, "detach must prevent a further subscription");
+        assert_eq!(sleeps, 1);
+        assert!(!sleep_unless_stopped(GRID_FEED_RECONNECT_MAX, &stop));
     }
 
     #[test]

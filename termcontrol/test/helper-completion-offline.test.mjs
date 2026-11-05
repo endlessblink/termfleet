@@ -47,25 +47,28 @@ function fixture(t) {
     get bots() { return bots; } };
 }
 
-for (const mode of ['absent', 'exited', 'unavailable', 'inventory-error']) test(`exact enrolled result survives ${mode} without dispatch or retirement`, async t => {
+for (const mode of ['absent', 'exited', 'unknown-provider', 'unavailable', 'inventory-error']) test(`exact enrolled result survives ${mode} without dispatch or retirement`, async t => {
   const f = fixture(t);
   if (mode === 'exited') f.setInventory({ daemon: true, panes: [{ id: f.helper.paneId, provider: 'codex', sessionId: f.helper.sessionId, alive: false, exited: true }] });
+  if (mode === 'unknown-provider') f.setInventory({ daemon: true, panes: [{ id: f.helper.paneId, provider: 'codex', sessionId: f.helper.sessionId,
+    alive: null, turn: 'unknown', providerPresence: { state: 'unknown', reason: 'Private daemon root identity is unavailable.' } }] });
   if (mode === 'unavailable') f.setInventory({ daemon: false, panes: [] });
   if (mode === 'inventory-error') f.setInventory(Error('Private inventory is unavailable.'));
+  const options=mode==='unknown-provider' ? {readLifecycle:()=>{throw Error('Unknown provider must use the exact persisted-source reader.');}} : {};
   f.complete();
-  await f.observe();
+  await f.observe(options);
   assert.equal(f.events().length, 1, 'persist the exact terminal result despite missing live inventory');
   assert.equal(f.events()[0].state, 'observed');
   assert.equal(f.events()[0].identity.sessionId, f.helper.sessionId);
   assert.match(f.events()[0].text, /Exact private result/);
   assert.equal(f.bots.queues.get(f.bot.id), undefined);
   assert.equal(f.bots.read(f.bot.id).queued, undefined);
-  f.restart(); await f.observe();
+  f.restart(); await f.observe(options);
   assert.equal(f.events().length, 1, 'restart cannot duplicate the source result');
   assert.deepEqual(f.forbidden, [], 'receipt observation has no execution or retirement capability');
 });
 
-for (const mode of ['session-conflict', 'provider-conflict', 'duplicate-pane', 'missing-session', 'missing-provider', 'missing-checkpoint', 'duplicate-original']) test(`offline observation refuses ${mode}`, async t => {
+for (const mode of ['session-conflict', 'provider-conflict', 'duplicate-pane', 'missing-session', 'missing-provider', 'missing-cwd', 'missing-checkpoint', 'duplicate-original']) test(`offline observation refuses ${mode}`, async t => {
   const f = fixture(t); f.complete();
   const pane = { id: f.helper.paneId, provider: 'codex', sessionId: f.helper.sessionId, alive: false };
   if (mode === 'session-conflict') f.setInventory({ daemon: false, panes: [{ ...pane, sessionId: 'foreign-session' }] });
@@ -73,6 +76,10 @@ for (const mode of ['session-conflict', 'provider-conflict', 'duplicate-pane', '
   if (mode === 'duplicate-pane') f.setInventory({ daemon: true, panes: [pane, { ...pane }] });
   if (mode === 'missing-session') delete f.helper.sessionId;
   if (mode === 'missing-provider') delete f.helper.provider;
+  if (mode === 'missing-cwd') {
+    delete f.helper.cwd;
+    f.setInventory({ daemon: true, panes: [{ ...pane, alive: null, cwd: '/must-not-substitute-for-recorded-enrollment' }] });
+  }
   if (mode === 'missing-checkpoint') delete f.helper.completionEnrollment;
   if (mode === 'duplicate-original') f.setHelpers([f.helper, { ...f.helper }]);
   await f.observe(); assert.equal(f.events().length, 0);

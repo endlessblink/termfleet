@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, mkdirSync, cpSync, rmSync, write
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { botClosePlan, removeBot } from '../bridge/bot-close.mjs';
-import { TRIAL_BOT_ID } from './switch.mjs';
+import { TRIAL_BOT_ID, RESTORED_AUTHORITY_FIELDS, applyRestoredAuthority } from './switch.mjs';
 
 function syncTree(directory, expected = directory) {
   const entries = readdirSync(directory, { withFileTypes: true });
@@ -144,9 +144,13 @@ export function legacyAdapter({ botId: id = TRIAL_BOT_ID, botName = 'health-coac
       // Restore is a new incarnation. Settings may return, but pre-removal
       // callbacks must never regain their old generation's write authority.
       if (typeof bot.generationId !== 'string' || !bot.generationId) throw Error('Restored bot incarnation missing');
-      const restored = { ...structuredClone(saved.bot), generationId: bot.generationId };
+      const authority=current=>({version:1,values:Object.fromEntries(RESTORED_AUTHORITY_FIELDS.filter(key=>Object.hasOwn(current,key)).map(key=>[key,structuredClone(current[key])])),
+        missing:RESTORED_AUTHORITY_FIELDS.filter(key=>!Object.hasOwn(current,key))});
+      const restored = applyRestoredAuthority(saved.bot,authority(bot));
       if (bots.write(restored, { previousGeneration: bot.generationId }) !== true) throw Error('Restored bot settings were not admitted');
-      return { ok: true, restoredGeneration: bot.generationId };
+      const admitted=original.read(id);
+      if(!admitted || admitted.generationId!==bot.generationId)throw Error('Restored bot readback identity changed');
+      return { ok: true, restoredGeneration: admitted.generationId, restoredAuthority:authority(admitted) };
     }),
   };
 }

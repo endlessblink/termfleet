@@ -162,7 +162,7 @@ export interface SplitNode {
 
 export interface Tab {
   /** Exact native scoped run; restores attach only and never recreate a shell. */
-  scopedRuntime?: import("./scopedRuntime").ScopedRuntimeBinding;
+  scopedRuntime?: import("./scopedRuntime").ScopedRuntimeBinding | import("./scopedRuntime").ExclusiveOwnerRuntimeBinding;
   id: string;
   title: string;
   /** Operator-set topic, independent of status and automatic project titles. */
@@ -202,6 +202,12 @@ export interface EarlierSession {
 
 export type WorkstreamKind = "terminal" | "agent";
 export type AgentProvider = "codex" | "claude" | "opencode" | "shell";
+export interface ManagedAgentLaunch {
+  version: 1;
+  provider: Exclude<AgentProvider, "shell">;
+  task: string;
+  model?: string;
+}
 export type WorkstreamStatus =
   | "ready"
   | "running"

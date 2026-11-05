@@ -14,14 +14,15 @@ function fixture(t) {
  const loader=path.join(root,'loader.mjs'),preload=path.join(root,'preload.mjs'),trace=path.join(root,'trace.jsonl');
  fs.writeFileSync(loader,`export async function load(url,context,next){let code;
  if(url.endsWith('/scripts/termfleet-child.mjs'))code='export * from '+JSON.stringify(url+'?fixture')+';export const resolveCaller=()=>({kind:"terminal",paneId:null});';
- if(url.endsWith('/scripts/lib/bot-caller.mjs'))code='export * from '+JSON.stringify(url+'?fixture')+';export const resolveBotCaller=()=>process.env.FIXTURE_BOT_FOLDER?{botFolder:process.env.FIXTURE_BOT_FOLDER,generationId:process.env.FIXTURE_GENERATION,issuingTurnId:"00000000-0000-4000-8000-000000000002"}:null;';
+ if(url.endsWith('/scripts/lib/bot-caller.mjs'))code='export * from '+JSON.stringify(url+'?fixture')+';export const resolveBotCaller=()=>process.env.FIXTURE_BOT_FOLDER?{botFolder:process.env.FIXTURE_BOT_FOLDER,generationId:process.env.FIXTURE_GENERATION,issuingTurnId:"00000000-0000-4000-8000-000000000002",workflowScope:process.env.FIXTURE_OWNER_WORKFLOW==="1"?{kind:"owner-request-v1",claimId:"fixture-claim"}:undefined}:null;';
  if(url.endsWith('/termcontrol/bridge/orchestrate.mjs'))code='export * from '+JSON.stringify(url+'?fixture')+';export const fleetPanes=async()=>[];';
  if(url.endsWith('/scripts/lib/provider-launch-policy.mjs'))code='export const assertProviderLaunch=()=>{};';
+  if(url.endsWith('/termcontrol/bridge/delivery.mjs')&&process.env.FIXTURE_STARTED==='1')code='export * from '+JSON.stringify(url+'?fixture')+';export const confirmStarted=async()=>({started:true,notes:[]});';
  return code?{format:'module',shortCircuit:true,source:code}:next(url,context);}`);
  fs.writeFileSync(preload,`import fs from 'node:fs';import cp from 'node:child_process';import {syncBuiltinESMExports} from 'node:module';
  const mkdir=fs.mkdirSync;fs.mkdirSync=(file,...args)=>{if(String(file).includes('/.cache/termfleet/tasks')||(process.env.FIXTURE_STAGE_FAIL==='1'&&String(file).endsWith('/child-tasks')))throw Object.assign(Error('Injected read-only task staging'),{code:'EROFS'});return mkdir(file,...args);};
   cp.spawnSync=(bin,args,options)=>{const at=args.indexOf('--task-file'),file=at<0?null:args[at+1];fs.appendFileSync(process.env.FIXTURE_TRACE,JSON.stringify({bin,args,file,task:file?fs.readFileSync(file,'utf8'):null})+'\\n');if(process.env.FIXTURE_UNCERTAIN==='1')return {status:3,stdout:JSON.stringify({childPaneId:'fixture-child'})+'\\n'};return {status:0,stdout:JSON.stringify({ok:process.env.FIXTURE_RECEIPT_OK!=='false',provider:process.env.FIXTURE_RECEIPT_PROVIDER==='missing'?undefined:process.env.FIXTURE_RECEIPT_PROVIDER||'codex',childPaneId:'fixture-child'})+'\\n'};};syncBuiltinESMExports();`);
-  return {root,trace,run(extra={},taskArgs=['--task','Perform the isolated fixture check.'],providerArgs=['--provider','codex']){return spawnSync(process.execPath,['--import',preload,'--experimental-loader',loader,script,'start',...providerArgs,'--cwd',root,...taskArgs,'--no-req','An isolated staging fixture.','--no-wait'],{encoding:'utf8',env:{...process.env,XDG_DATA_HOME:path.join(root,'data'),TC_CONFIG_DIR:path.join(root,'config'),TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_BOT_ID:'',TERMFLEET_BOT_NAME:'',TERMFLEET_BOT_CALLER_TOKEN:'',TERMFLEET_PANE_ID:'',FIXTURE_TRACE:trace,...extra}});}};
+  return {root,trace,run(extra={},taskArgs=['--task','Perform the isolated fixture check.'],providerArgs=['--provider','codex']){return spawnSync(process.execPath,['--import',preload,'--experimental-loader',loader,script,'start',...providerArgs,'--cwd',root,...taskArgs,'--no-req','An isolated staging fixture.',...(extra.FIXTURE_STARTED==='1'?[]:['--no-wait'])],{encoding:'utf8',env:{...process.env,XDG_DATA_HOME:path.join(root,'data'),TC_CONFIG_DIR:path.join(root,'config'),TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_BOT_ID:'',TERMFLEET_BOT_NAME:'',TERMFLEET_BOT_CALLER_TOKEN:'',TERMFLEET_PANE_ID:'',FIXTURE_TRACE:trace,...extra}});}};
 }
 
 test('default launch identity survives repeated follows and restart into exact passive completion',async t=>{
@@ -43,7 +44,7 @@ test('default launch identity survives repeated follows and restart into exact p
  const forbidden=()=>{throw Error('Passive observation must not execute or retire work');};
  restarted.drain=forbidden;restarted.wake=forbidden;restarted.endFollow=forbidden;
  const completion={turnId:'fixture-completed-turn',cursor:20,source:'private-fixture:10',result:'Private checked result',
-   startedAt:new Date(registeredAt+1000).toISOString(),completedAt:new Date(registeredAt+2000).toISOString()};
+   startedAt:new Date(original.completionEnrollment.registeredAt+1000).toISOString(),completedAt:new Date(original.completionEnrollment.registeredAt+2000).toISOString()};
  const source=path.join(f.root,'private-lifecycle.jsonl');
  fs.writeFileSync(source,[{type:'event_msg',timestamp:completion.startedAt,payload:{type:'task_started',turn_id:completion.turnId}},
    {type:'event_msg',timestamp:completion.completedAt,payload:{type:'task_complete',turn_id:completion.turnId,last_agent_message:completion.result}}].map(JSON.stringify).join('\n')+'\n');
@@ -80,6 +81,21 @@ test('ordinary team start stages on the existing allowed child transport before 
 });
 test('staging failure happens before child creation and cannot leave an orphan',t=>{
  const f=fixture(t),result=f.run({FIXTURE_STAGE_FAIL:'1'});assert.notEqual(result.status,0);assert.equal(fs.existsSync(f.trace),false);
+});
+test('owner workflow refuses newborn helpers before staging or creation without prospective report admission',t=>{
+ const f=fixture(t),folder=path.join(f.root,'private-parent');fs.mkdirSync(folder);
+ const result=f.run({FIXTURE_BOT_FOLDER:folder,FIXTURE_OWNER_WORKFLOW:'1'});
+ assert.equal(result.status,3,result.stdout);
+ assert.match(result.stderr,/prospective.*report|report.*prospective/i);
+ assert.equal(fs.existsSync(f.trace),false);
+ assert.equal(fs.existsSync(path.join(f.root,'data','terminal-workspace','child-tasks')),false);
+});
+test('pictures are refused when a created agent has no current exact pane',t=>{
+ const f=fixture(t),picture=path.join(f.root,'fixture.png');fs.writeFileSync(picture,'private fixture');
+ const result=f.run({FIXTURE_STARTED:'1'},['--task','Check the private fixture.','--image',picture]);
+ assert.equal(result.status,3,result.stderr+result.stdout);
+ assert.match(result.stderr,/pictures were NOT sent.*connection was not confirmed/);
+ assert.equal(fs.readFileSync(f.trace,'utf8').trim().split('\n').length,1,'no repeated child creation');
 });
 test('post-creation uncertainty returns failure without automatically creating another child',t=>{
  const f=fixture(t),result=f.run({FIXTURE_UNCERTAIN:'1'});assert.equal(result.status,3,result.stderr);
