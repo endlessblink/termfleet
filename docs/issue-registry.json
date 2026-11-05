@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T07:10:31.278Z",
+  "updatedAt": "2026-11-05T08:03:23.594Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19169,8 +19169,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T07:10:31.277Z",
-          "note": "Rust native canonical workspace/result writers: private umask002 and temporary-link causal regressions; commands23/23 plus2 isolated subprocess checks, zero ignored. /tmp/tf-native-writer-closure-green.log SHA256 7f0464591328d1eacaef41c3084269271e78c1e8dfb2df2471f6739bf8b18228. Owned0775parent accepted with0600file; existing0664file refuses unchanged and remains installed preparation gate. Source/private only; no live write or activation."
+          "at": "2026-11-05T08:03:23.594Z",
+          "note": "Exact b14 actual private Tauri/native proof passed five functional cases: host spool, durable visible card/native launch, exclusive PTY/task, owned provider first-input/completion, and genuine admitted checker original-chat exact-once append. Synthetic provider/direct host ingress only. Map capture confirms rendering, not visual worker activity. Native not installed; approved chat-only release is live. Evidence: /tmp/tf-structural-release-zhLkeY/exclusive-launch-desktop-e2e-maprole/verified.json; production scope in docs/reliability-execution-2026-11-04.md."
         }
       ],
       "owner": "termfleet",
@@ -19286,6 +19286,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Rust native canonical workspace/result writers: private umask002 and temporary-link causal regressions; commands23/23 plus2 isolated subprocess checks, zero ignored. /tmp/tf-native-writer-closure-green.log SHA256 7f0464591328d1eacaef41c3084269271e78c1e8dfb2df2471f6739bf8b18228. Owned0775parent accepted with0600file; existing0664file refuses unchanged and remains installed preparation gate. Source/private only; no live write or activation."
+        },
+        {
+          "at": "2026-11-05T08:03:23.594Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact b14 actual private Tauri/native proof passed five functional cases: host spool, durable visible card/native launch, exclusive PTY/task, owned provider first-input/completion, and genuine admitted checker original-chat exact-once append. Synthetic provider/direct host ingress only. Map capture confirms rendering, not visual worker activity. Native not installed; approved chat-only release is live. Evidence: /tmp/tf-structural-release-zhLkeY/exclusive-launch-desktop-e2e-maprole/verified.json; production scope in docs/reliability-execution-2026-11-04.md."
         }
       ]
     }
