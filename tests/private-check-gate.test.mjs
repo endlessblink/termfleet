@@ -18,6 +18,8 @@ const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: 
 
 test('structural continuity families cannot be omitted from canonical release admission', () => {
   const required=[
+    'termcontrol/test/carried-writers.test.mjs',
+    'termcontrol/test/proof-sweep-concurrency.test.mjs',
     'tests/terminal-owner-browser.test.mjs',
     'termcontrol/test/owner-exclusive-cli.test.mjs',
     'termcontrol/test/owner-exclusive-launch-http.test.mjs',

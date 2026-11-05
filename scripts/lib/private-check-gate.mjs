@@ -60,7 +60,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'Duplicate IDs, arbitrary proof paths, malformed scorecards and stale installed provenance are negative controls.',
     sunset:'Replaces regex proof-link acceptance and first-match item selection; retains the single canonical carried list.',
-    tests:['termcontrol/test/proven-items.test.mjs','tests/proven-signals.test.mjs','tests/proven-status-observer.test.mjs','termcontrol/test/pane-sidecar-readers.test.mjs']},
+    tests:['termcontrol/test/proven-items.test.mjs','tests/proven-signals.test.mjs','tests/proven-status-observer.test.mjs','termcontrol/test/pane-sidecar-readers.test.mjs','termcontrol/test/carried-writers.test.mjs','termcontrol/test/proof-sweep-concurrency.test.mjs']},
   {id:'delivery-settlement',step:'Recognizing already saved deliveries',scope:'Exact bot-chat receiver, generation, source occurrence and durable send identity only.',
     fault:'Absent or ambiguous receipt remains unknown; terminal and legacy pending deliveries are never replayed or inferred absent.',
     authority:'Reads only the targeted receiver record; acceptance proves saved chat input, never model execution.',

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T09:19:04.541Z",
+  "updatedAt": "2026-11-05T10:18:07.471Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19084,18 +19084,18 @@
       "guard": "One guarded project completion boundary with task policy and candidate bound verifier evidence; separate owner acceptance when required",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-05T09:10:20.653Z",
-          "note": "Genuine unchanged b14 task-purpose collector passed 10 private supported CLI operations with admitted immutable b14 archive: unsupported Done refused, exact bounded child complete persisted across reopen/check, note retained Done, scope edit revoked Done, parent S2.38 stayed unverified. Proof /tmp/tf-positive-plan-proof-qz7MTl/verified.json, proof SHA e8b2dde346aa9eaa2b72fa2651445f389a606c085e021d27dca2d9926789aa0f. No loader/mock admission, live task write, desktop activation or real-use proof. Actual app view/reload remains pending; issue stays verifying."
-        },
-        {
           "kind": "source",
           "at": "2026-11-05T09:19:04.541Z",
           "note": "Added one shared stable kernel-lock writer for both carried-record archive and sweep. Fresh read inside lock, archive expected-byte CAS before one-use admission consumption, bounded regular file reads, unique durable atomic write and read-back prevent supported writers losing acknowledged evidence. Exact standalone causal test fails c880 original with before versus concurrent; all four focused private families pass 24/24. Cross-version old archive writers use a different lock and must not overlap a future deployment; new source is not part of approved b14/dee artifacts. Positive bounded completion and actual-app/real-use requirements remain separate; issue stays verifying."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-05T10:18:07.258Z",
+          "note": "Fresh canonical omission regression failed for missing carried writer family, then existing gate and both writer families passed 9/9 zero skips in physical private boundary. Durable RED/GREEN /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-carried-red-20261105.log and tf-admission-carried-green-20261105.log. Reboot removed historical /tmp receipts/candidate; fresh admission and actual generated-plan app proof required, no rebuilt bytes approved or activated."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Verify generated migrated-plan and genuine bounded completion views in the private app, preserve competing carried-record writes, then perform exact approved desktop activation and installed read-back only after its pending button; full parent acceptance and real-use proof remain open",
+      "nextAction": "After reboot, rebuild and canonically admit exact retained source in durable low-pressure scratch; prove generated migrated-plan and genuine bounded completion app views, then obtain approval for actual reviewable rebuilt desktop bytes and verify installed behavior. Prior temporary candidate is lost; full parent acceptance and real-use proof remain open",
       "history": [
         {
           "at": "2026-11-04T20:13:48.529Z",
@@ -19184,6 +19184,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "Added one shared stable kernel-lock writer for both carried-record archive and sweep. Fresh read inside lock, archive expected-byte CAS before one-use admission consumption, bounded regular file reads, unique durable atomic write and read-back prevent supported writers losing acknowledged evidence. Exact standalone causal test fails c880 original with before versus concurrent; all four focused private families pass 24/24. Cross-version old archive writers use a different lock and must not overlap a future deployment; new source is not part of approved b14/dee artifacts. Positive bounded completion and actual-app/real-use requirements remain separate; issue stays verifying."
+        },
+        {
+          "at": "2026-11-05T10:18:07.258Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh canonical omission regression failed for missing carried writer family, then existing gate and both writer families passed 9/9 zero skips in physical private boundary. Durable RED/GREEN /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-carried-red-20261105.log and tf-admission-carried-green-20261105.log. Reboot removed historical /tmp receipts/candidate; fresh admission and actual generated-plan app proof required, no rebuilt bytes approved or activated."
         }
       ]
     },
@@ -19199,18 +19205,18 @@
       "guard": "Identity-bound durable assignment and owed-report lifecycle with safe disconnect reconciliation and receiver-confirmed checked results",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-04T23:26:11.666Z",
-          "note": "Independent continuation review keeps ordinary first-worker creation and persistent feed-disconnected display open. Native reconnect no longer gives up after the private 41-failure causal case; no keeper startup/replay is admitted. Prospective report-only receiver has checked ended-parent private HTTP proof, but fixed semantic family only; historical pc-helper/Desk reports remain owed and unsupported. Canonical test recipe extended without issuing full admission. Found two ignored local maintenance tools in a new test; removing that tracked-snapshot dependency before admission."
+          "kind": "focused-test",
+          "at": "2026-11-05T09:24:18.916Z",
+          "note": "Normal private ingress now passes one independently reviewed frozen trial: actual b14 setup/authenticated owner send, real provider adapter-issued caller, supported CLI and HTTP start/report, actual dee keeper/Tauri, server inventory and passive result observer. Cookie-only start 401, unsupported CLI 3, repeat start retained without replay, early report owed, one checked original synthetic-chat row, repeated same message ID, genuine eight-check admission. Proof /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-cli-http/proof.json SHA81fd7b91dec277e45da7533257ef0d0620a1453ad0c58cb8ae5a66e55158724b; independent source/hash audit clear and all four children exited. No new visual map capture, production activation, dee host admission, vendor or real-use proof; old live keeper capability remains absent."
         },
         {
-          "kind": "focused-test",
-          "at": "2026-11-05T08:47:58.746Z",
-          "note": "Exact dee desktop against copied live-old-keeper bytes passes3/3 private feed cases: actual disconnected notice, six subscriptions, replacement snapshot then notice clear after2206ms, stable keeper/PTY PID+start/session, one input, no ensure/restore/spawn after fault; owned cleanup complete. /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json SHAf7fbd3ff7cc648833ecefffa6cc33e77fa0bd1d1ce55162e558d103b14c21d7a. Separate b14-host/dee-native private5/5 proves spool/card/freshPTY/providerFD-firstinput/fullcompletion/genuine checker exact-once synthetic original-chat report; /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json. Independent hash audit and /tmp/tf-structural-release-DIxcHZ/private-visual-review.md confirm disconnect/recovery; map detailed task remains unproven, Active0. Next gate authorized installed readback then natural pc-helper/Desk real-chat proof; live old keeper lacks new protected launch, historical debts remain owed. No replay, Desk resume, keeper stop, new dee chat admission or live delivery claimed."
+          "kind": "source",
+          "at": "2026-11-05T10:18:07.471Z",
+          "note": "Post-reboot owned user-bus audit confirms b14 chat service PID2110; no desktop/keeper process or daemon socket observed. Durable /media/endlessblink/data/.dev-tmp/endlessblink/tf-postreboot-runtime-audit-20261105.json. Previous /tmp private candidates and receipts are lost and cannot authorize admission or activation of rebuilt bytes. Full source retained; fresh low-pressure build/admission and installed/natural-use proof remain required. No keeper stop, Desk resume, replay or activation performed."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Prove supported CLI and authenticated HTTP ingress through the real private native launch and checked report path; retain the live old-keeper capability gap until separately authorized recovery, then establish natural original-chat delivery without incident replay or Desk resume",
+      "nextAction": "Recover fresh durable native and admission artifacts after reboot; repeat supported CLI/authenticated ingress composition where lost receipts are needed, obtain exact rebuilt activation authority and verify loaded capability before natural original-chat delivery. No current keeper was observed; do not infer restoration, replay incidents or resume Desk",
       "history": [
         {
           "at": "2026-11-04T20:30:53.745Z",
@@ -19334,6 +19340,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact dee desktop against copied live-old-keeper bytes passes3/3 private feed cases: actual disconnected notice, six subscriptions, replacement snapshot then notice clear after2206ms, stable keeper/PTY PID+start/session, one input, no ensure/restore/spawn after fault; owned cleanup complete. /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json SHAf7fbd3ff7cc648833ecefffa6cc33e77fa0bd1d1ce55162e558d103b14c21d7a. Separate b14-host/dee-native private5/5 proves spool/card/freshPTY/providerFD-firstinput/fullcompletion/genuine checker exact-once synthetic original-chat report; /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json. Independent hash audit and /tmp/tf-structural-release-DIxcHZ/private-visual-review.md confirm disconnect/recovery; map detailed task remains unproven, Active0. Next gate authorized installed readback then natural pc-helper/Desk real-chat proof; live old keeper lacks new protected launch, historical debts remain owed. No replay, Desk resume, keeper stop, new dee chat admission or live delivery claimed."
+        },
+        {
+          "at": "2026-11-05T09:24:18.917Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Normal private ingress now passes one independently reviewed frozen trial: actual b14 setup/authenticated owner send, real provider adapter-issued caller, supported CLI and HTTP start/report, actual dee keeper/Tauri, server inventory and passive result observer. Cookie-only start 401, unsupported CLI 3, repeat start retained without replay, early report owed, one checked original synthetic-chat row, repeated same message ID, genuine eight-check admission. Proof /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-cli-http/proof.json SHA81fd7b91dec277e45da7533257ef0d0620a1453ad0c58cb8ae5a66e55158724b; independent source/hash audit clear and all four children exited. No new visual map capture, production activation, dee host admission, vendor or real-use proof; old live keeper capability remains absent."
+        },
+        {
+          "at": "2026-11-05T10:18:07.471Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Post-reboot owned user-bus audit confirms b14 chat service PID2110; no desktop/keeper process or daemon socket observed. Durable /media/endlessblink/data/.dev-tmp/endlessblink/tf-postreboot-runtime-audit-20261105.json. Previous /tmp private candidates and receipts are lost and cannot authorize admission or activation of rebuilt bytes. Full source retained; fresh low-pressure build/admission and installed/natural-use proof remain required. No keeper stop, Desk resume, replay or activation performed."
         }
       ]
     }
