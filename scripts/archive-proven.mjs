@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {archiveItem,carriedItemSha,verifyArchiveItem,archiveRecipes} from './lib/proven-items.mjs';
+import {mutateCarried} from './lib/carried-store.mjs';
 
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const file=path.join(repo,'docs/plan-review/carried.json'),args=process.argv.slice(2),id=args.shift();
@@ -27,16 +28,10 @@ try{
     if(!decision.allow){console.error(JSON.stringify(decision));process.exitCode=2;}
     else if(flags['--check'])console.log(JSON.stringify({state:'verified',archived:false}));
     else{
-      const lock=`${file}.archive-lock`,fd=fs.openSync(lock,'wx',0o600);
-      try{
-        if(fs.readFileSync(file,'utf8')!==bytes)throw Error('Carried items changed during verification; no archive written.');
-        archiveItem(carried,id,decision.admission,{itemSha:flags['--item-sha']});
-        const next=JSON.stringify(carried,null,2)+'\n',temporary=`${file}.archive-${process.pid}`;
-        const out=fs.openSync(temporary,'wx',0o600);
-        try{fs.writeFileSync(out,next);fs.fsyncSync(out);}finally{fs.closeSync(out);}
-        fs.renameSync(temporary,file);
-        const directory=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(directory);}finally{fs.closeSync(directory);}
-      }finally{fs.closeSync(fd);fs.unlinkSync(lock);}
+      mutateCarried(file,current=>{
+        archiveItem(current,id,decision.admission,{itemSha:flags['--item-sha']});
+        return {changed:true};
+      },{expectedBytes:bytes});
       execFileSync(process.execPath,[path.join(repo,'scripts/plan-door.mjs'),'render'],{stdio:'inherit'});
       console.log(`${id} archived after fresh per-item machine verification.`);
     }

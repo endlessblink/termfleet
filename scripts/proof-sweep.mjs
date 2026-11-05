@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { assessProofSignals, proofWindowDays } from './lib/proven-signals.mjs';
+import {mutateCarried} from './lib/carried-store.mjs';
 const apply = process.argv.includes('--apply');
 let days;
 try { days = proofWindowDays(process.argv.slice(2)); } catch (error) { console.error(error.message); process.exit(2); }
@@ -36,8 +37,10 @@ try {
 if (apply) {
   const { reopenFailing } = await import('./lib/proven-items.mjs');
   const file = new URL('../docs/plan-review/carried.json', import.meta.url).pathname;
-  const carried = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const back = reopenFailing(carried, failing);
-  if (back.length) { fs.writeFileSync(file, JSON.stringify(carried, null, 2)); execFileSync('node', [new URL('./plan-door.mjs', import.meta.url).pathname, 'render'], { stdio: 'inherit' }); }
+  const back = mutateCarried(file,carried=>{
+    const reopened=reopenFailing(carried,failing);
+    return {changed:reopened.length>0,value:reopened};
+  });
+  if (back.length) execFileSync('node', [new URL('./plan-door.mjs', import.meta.url).pathname, 'render'], { stdio: 'inherit' });
   console.log(back.length ? `Brought back: ${back.map((c) => c.id).join(' ')}` : 'Nothing to bring back.');
 }
