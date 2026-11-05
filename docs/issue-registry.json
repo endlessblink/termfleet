@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T08:27:51.948Z",
+  "updatedAt": "2026-11-05T08:47:58.746Z",
   "issues": [
     {
       "id": "TF-001",
@@ -1445,8 +1445,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T08:27:51.948Z",
-          "note": "Exact-byte promotion candidate: explicit --promote-built retains clean full source/binary/frontend/resource selectors, default frontend-before-Cargo embedding, prior-release eligibility, immutable resources and rollback. Actual isolated installer RED unsupported mode then34/34 installed-release tests and25/25 pressure tests pass; source/staged mutation and pointer-boundary refusal covered. Independent review clear. One separate build-pressure static assertion fails identically on original HEAD and remains untouched. No new native build, admission or live installation yet. Logs /tmp/tf-promote-built-red.log and /tmp/tf-promote-built-full-green.log."
+          "at": "2026-11-05T08:47:58.684Z",
+          "note": "Fresh clean dee7505 canonical private native build and exact-byte private promotion pass. Desktop bed9662f71bfa08798ca07d5c1f85af1836edb247e6bfccd509e07ab94877c83; build receipt /tmp/tf-structural-release-DIxcHZ/native-candidate/build-receipt.json. /tmp/tf-checked-desktop-promotion-vcyECt/result.json matches source/binary/frontend/resources and explicitly reports no production mutation, desktop execution or keeper operation. Exact dee private old-keeper compatibility passes3/3 with completed independent disconnect/recovery visual review; /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json. Next gate: specifically authorized exact-byte desktop activation and actual installed executable/readback without keeper stop, then natural real-use evidence. No live native adoption or issue resolution claimed; live chat host remains b14."
         }
       ],
       "owner": "termfleet",
@@ -1797,6 +1797,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact-byte promotion candidate: explicit --promote-built retains clean full source/binary/frontend/resource selectors, default frontend-before-Cargo embedding, prior-release eligibility, immutable resources and rollback. Actual isolated installer RED unsupported mode then34/34 installed-release tests and25/25 pressure tests pass; source/staged mutation and pointer-boundary refusal covered. Independent review clear. One separate build-pressure static assertion fails identically on original HEAD and remains untouched. No new native build, admission or live installation yet. Logs /tmp/tf-promote-built-red.log and /tmp/tf-promote-built-full-green.log."
+        },
+        {
+          "at": "2026-11-05T08:47:58.684Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh clean dee7505 canonical private native build and exact-byte private promotion pass. Desktop bed9662f71bfa08798ca07d5c1f85af1836edb247e6bfccd509e07ab94877c83; build receipt /tmp/tf-structural-release-DIxcHZ/native-candidate/build-receipt.json. /tmp/tf-checked-desktop-promotion-vcyECt/result.json matches source/binary/frontend/resources and explicitly reports no production mutation, desktop execution or keeper operation. Exact dee private old-keeper compatibility passes3/3 with completed independent disconnect/recovery visual review; /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json. Next gate: specifically authorized exact-byte desktop activation and actual installed executable/readback without keeper stop, then natural real-use evidence. No live native adoption or issue resolution claimed; live chat host remains b14."
         }
       ]
     },
@@ -19084,8 +19090,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T08:21:08.235Z",
-          "note": "Disposable migration and 13 guarded CLI operations passed, then supported live migrate/check passed at 2026-11-05T08:19:44Z with fresh backup and sole project-plan writer. Preserved116 raw rows/77IDs/16historical claims/78carried records and prior request-ledger prefix/identities; generation1 exported1, zero currentDone. Proof /tmp/tf-plan-live-migration-PvLkuR/verified.json. Installed plan view and full acceptance remain unverified; issue remains open."
+          "at": "2026-11-05T08:47:58.714Z",
+          "note": "Fresh dee native canonical build and exact-byte private promotion pass; unchanged live chat host remains b14. Private mixed b14-host/dee-desktop+keeper actual Tauri composition passes5/5 including fresh fixed-family eight-check admission and exact-once synthetic original-chat checked row with repeat same ID. Genuine b14 archive/admission hashes verified independently, never renamed dee: /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json, proof SHA36bb00193866ad192113af797cd5903093d62d2b6ec3f286df88a97da916cbf2. No new dee chat admission, vendor/authenticated ingress/live delivery/full map visibility established. Next gate: authorized installed desktop readback and real-use scorecard; live old-keeper protected capability still unavailable. Existing plan authority and unresolved state retained."
         }
       ],
       "owner": "termfleet",
@@ -19160,6 +19166,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Disposable migration and 13 guarded CLI operations passed, then supported live migrate/check passed at 2026-11-05T08:19:44Z with fresh backup and sole project-plan writer. Preserved116 raw rows/77IDs/16historical claims/78carried records and prior request-ledger prefix/identities; generation1 exported1, zero currentDone. Proof /tmp/tf-plan-live-migration-PvLkuR/verified.json. Installed plan view and full acceptance remain unverified; issue remains open."
+        },
+        {
+          "at": "2026-11-05T08:47:58.714Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh dee native canonical build and exact-byte private promotion pass; unchanged live chat host remains b14. Private mixed b14-host/dee-desktop+keeper actual Tauri composition passes5/5 including fresh fixed-family eight-check admission and exact-once synthetic original-chat checked row with repeat same ID. Genuine b14 archive/admission hashes verified independently, never renamed dee: /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json, proof SHA36bb00193866ad192113af797cd5903093d62d2b6ec3f286df88a97da916cbf2. No new dee chat admission, vendor/authenticated ingress/live delivery/full map visibility established. Next gate: authorized installed desktop readback and real-use scorecard; live old-keeper protected capability still unavailable. Existing plan authority and unresolved state retained."
         }
       ]
     },
@@ -19181,8 +19193,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T08:03:23.594Z",
-          "note": "Exact b14 actual private Tauri/native proof passed five functional cases: host spool, durable visible card/native launch, exclusive PTY/task, owned provider first-input/completion, and genuine admitted checker original-chat exact-once append. Synthetic provider/direct host ingress only. Map capture confirms rendering, not visual worker activity. Native not installed; approved chat-only release is live. Evidence: /tmp/tf-structural-release-zhLkeY/exclusive-launch-desktop-e2e-maprole/verified.json; production scope in docs/reliability-execution-2026-11-04.md."
+          "at": "2026-11-05T08:47:58.746Z",
+          "note": "Exact dee desktop against copied live-old-keeper bytes passes3/3 private feed cases: actual disconnected notice, six subscriptions, replacement snapshot then notice clear after2206ms, stable keeper/PTY PID+start/session, one input, no ensure/restore/spawn after fault; owned cleanup complete. /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json SHAf7fbd3ff7cc648833ecefffa6cc33e77fa0bd1d1ce55162e558d103b14c21d7a. Separate b14-host/dee-native private5/5 proves spool/card/freshPTY/providerFD-firstinput/fullcompletion/genuine checker exact-once synthetic original-chat report; /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json. Independent hash audit and /tmp/tf-structural-release-DIxcHZ/private-visual-review.md confirm disconnect/recovery; map detailed task remains unproven, Active0. Next gate authorized installed readback then natural pc-helper/Desk real-chat proof; live old keeper lacks new protected launch, historical debts remain owed. No replay, Desk resume, keeper stop, new dee chat admission or live delivery claimed."
         }
       ],
       "owner": "termfleet",
@@ -19304,6 +19316,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact b14 actual private Tauri/native proof passed five functional cases: host spool, durable visible card/native launch, exclusive PTY/task, owned provider first-input/completion, and genuine admitted checker original-chat exact-once append. Synthetic provider/direct host ingress only. Map capture confirms rendering, not visual worker activity. Native not installed; approved chat-only release is live. Evidence: /tmp/tf-structural-release-zhLkeY/exclusive-launch-desktop-e2e-maprole/verified.json; production scope in docs/reliability-execution-2026-11-04.md."
+        },
+        {
+          "at": "2026-11-05T08:47:58.746Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact dee desktop against copied live-old-keeper bytes passes3/3 private feed cases: actual disconnected notice, six subscriptions, replacement snapshot then notice clear after2206ms, stable keeper/PTY PID+start/session, one input, no ensure/restore/spawn after fault; owned cleanup complete. /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json SHAf7fbd3ff7cc648833ecefffa6cc33e77fa0bd1d1ce55162e558d103b14c21d7a. Separate b14-host/dee-native private5/5 proves spool/card/freshPTY/providerFD-firstinput/fullcompletion/genuine checker exact-once synthetic original-chat report; /tmp/tf-structural-release-DIxcHZ/exclusive-launch-desktop-e2e-split-identity/verified.json. Independent hash audit and /tmp/tf-structural-release-DIxcHZ/private-visual-review.md confirm disconnect/recovery; map detailed task remains unproven, Active0. Next gate authorized installed readback then natural pc-helper/Desk real-chat proof; live old keeper lacks new protected launch, historical debts remain owed. No replay, Desk resume, keeper stop, new dee chat admission or live delivery claimed."
         }
       ]
     }
