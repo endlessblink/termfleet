@@ -191,8 +191,9 @@ setTimeout(() => {
     try { execFileSync('pkill', ['-KILL', '-f', fake]); } catch { /* already gone */ }   // what systemd does to leftovers
     s = start({ FAKE_MS: '200' }); await up(s.port);
     for (let i = 0; i < 100 && !chat(id).some((m) => m.text === 'Reply number 4'); i++) await wait(100);
-    const tail = chat(id).filter(m => m.role !== 'activity').slice(-3).map((m) => [m.role, m.text]);
-    assert.deepEqual(tail, [['operator', 'a long job'], ['system', 'Restart throwaway was cut off by a restart and is picking up where it was.'], ['bot', 'Reply number 4']]);
+    const tail = chat(id).filter(m => m.role !== 'activity').slice(-4).map((m) => [m.role, m.text]);
+    assert.deepEqual(tail, [['operator', 'a long job'], ['note', 'ההודעה התקבלה.'], ['system', 'Restart throwaway was cut off by a restart and is picking up where it was.'], ['bot', 'Reply number 4']]);
+    assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'a long job').length, 1, 'restart retains the original exactly once alongside its intake receipt');
     assert.equal(chat(id).some((m) => m.role === 'error'), false);
     assert.ok(daemonRequests.every(type => ['status', 'listSessions'].includes(type)), 'private daemon receives read-only observations only');
     s.child.kill('SIGTERM'); await s.child.exited;

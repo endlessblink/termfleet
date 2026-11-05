@@ -23,6 +23,7 @@ function fixture(t) {
 
 test('partial latest assignment blocks once and leaves a durable content-free obligation on repeated Stop', (t) => {
   const f = fixture(t);
+  const lockFile=path.join(f.dir,'ledger.jsonl.mutation.lock'),initialLock=fs.lstatSync(lockFile);
   assert.equal(f.stop()?.decision, 'block');
   assert.equal(f.stop(true), null, 'the one-reminder anti-loop escape remains');
   assert.equal(f.stop(true), null);
@@ -35,7 +36,12 @@ test('partial latest assignment blocks once and leaves a durable content-free ob
   assert.doesNotMatch(JSON.stringify(obligation), /private|follow is set|approval was closed/);
   const persisted = fs.readFileSync(path.join(f.dir, 'ledger.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(persisted.filter((e) => e.e === 'unfinished-stop'), [obligation], 'the obligation is appended durably, not only cached');
-  assert.deepEqual(fs.readdirSync(f.dir), ['ledger.jsonl'], 'no notification, delivery or operation queue is created');
+  assert.deepEqual(fs.readdirSync(f.dir).sort(), ['ledger.jsonl','ledger.jsonl.mutation.lock'], 'only the ledger and its durable source lock exist; no notification, delivery or operation queue is created');
+  const lock=fs.lstatSync(lockFile);
+  assert.equal(lock.isFile()&&!lock.isSymbolicLink(),true,'the source lock is a regular inode');
+  assert.equal(lock.uid,process.getuid());assert.equal(lock.nlink,1);assert.equal(lock.mode&0o777,0o600);
+  assert.equal(lock.size,0,'the lock carries no queue or private message content');
+  assert.deepEqual([lock.dev,lock.ino],[initialLock.dev,initialLock.ino],'repeated Stop never replaces the lock inode');
   assert.equal(loadLedger({ dir: f.dir }).items.get(f.item.id).status, 'partial');
 });
 

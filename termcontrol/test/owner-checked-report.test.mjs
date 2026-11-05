@@ -18,8 +18,18 @@ test('full result and a registered prospective policy alone cannot claim checked
  const record=f.bots.read(f.id).ownerAssignments[f.body.assignmentId];
  assert.deepEqual(record.reportIntent.core.checkPolicy,policy,'checker policy must precede all terminal effects');
  assert.equal(record.reportObservation.resultCapture.text,assertion);
+ // A clean private release HOME has no installed command. Independently prove
+ // that exact missing host source instead of accepting arbitrary ENOENT errors.
+ let missingInstalledSource=null;
+ try{fs.realpathSync(path.join(os.homedir(),'.local/bin/termfleet-team'));}
+ catch(error){assert.equal(error.code,'ENOENT');missingInstalledSource=error.message;}
  const report=createOwnerCheckedReporter({bots:f.bots,db}),result=report(f.caller,{assignmentId:f.body.assignmentId});
- assert.equal(result.ok,false);assert.match(result.message,/committed|candidate|canonical|release|dirty/i);
+ assert.equal(result.ok,false);
+ if(result.message.startsWith('ENOENT:')){
+  assert.notEqual(missingInstalledSource,null,'the fixed installed command must independently be absent');
+  assert.equal(result.message,missingInstalledSource,'missing fixed installed source cannot establish checked delivery');
+ }
+ else assert.match(result.message,/committed|candidate|canonical|release|dirty/i);
  assert.equal(f.bots.read(f.id).ownerAssignments[f.body.assignmentId].report.state,'owed');
  assert.equal(f.bots.strictTaskChat(f.id).filter(row=>row.checkedOwnerReport).length,0);
  const bot=f.bots.read(f.id);bot.ownerAssignments[f.body.assignmentId].report={version:1,state:'delivered',checked:true};f.bots.writeHelperState(bot);
