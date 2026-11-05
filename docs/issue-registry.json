@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T11:31:49.020Z",
+  "updatedAt": "2026-11-05T11:50:13.416Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19090,8 +19090,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T11:31:49.020Z",
-          "note": "Fresh exact008 candidate passed genuine957-check private admission and packaged smoke; actual receipts under /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/private-checks and package-smoke.log. Earlier native generated-plan attempts failed fixture navigation/action guards before completing five cases and are retained; no passing native plan claim. Current bounded trial follows exact observed ShowDone check action and independent guard review. Parent completion, installed plan observation and real-use proof remain open; state stays verifying."
+          "at": "2026-11-05T11:50:13.416Z",
+          "note": "Fresh exact008 native trial007 remains FAILED: migrated board baseline observed; actual progress CLI preserved scope and rejected unsupported Done; separate bounded child collector completed. UI continuation stopped at offscreen Choose project control before refresh/note/restart proof. Failure proof SHA256 c7e739399932ea6f9b27306c1c2a55de2fd407a7e9d1974416eaee89489d6970; details and retained artifacts in docs/reliability-execution-2026-11-04.md. Private processes exited; no production acceptance or full-goal completion claim."
         }
       ],
       "owner": "termfleet",
@@ -19196,6 +19196,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Fresh exact008 candidate passed genuine957-check private admission and packaged smoke; actual receipts under /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/private-checks and package-smoke.log. Earlier native generated-plan attempts failed fixture navigation/action guards before completing five cases and are retained; no passing native plan claim. Current bounded trial follows exact observed ShowDone check action and independent guard review. Parent completion, installed plan observation and real-use proof remain open; state stays verifying."
+        },
+        {
+          "at": "2026-11-05T11:50:13.416Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh exact008 native trial007 remains FAILED: migrated board baseline observed; actual progress CLI preserved scope and rejected unsupported Done; separate bounded child collector completed. UI continuation stopped at offscreen Choose project control before refresh/note/restart proof. Failure proof SHA256 c7e739399932ea6f9b27306c1c2a55de2fd407a7e9d1974416eaee89489d6970; details and retained artifacts in docs/reliability-execution-2026-11-04.md. Private processes exited; no production acceptance or full-goal completion claim."
         }
       ]
     },
