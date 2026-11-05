@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T11:50:13.416Z",
+  "updatedAt": "2026-11-05T12:06:24.265Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19090,8 +19090,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-05T11:50:13.416Z",
-          "note": "Fresh exact008 native trial007 remains FAILED: migrated board baseline observed; actual progress CLI preserved scope and rejected unsupported Done; separate bounded child collector completed. UI continuation stopped at offscreen Choose project control before refresh/note/restart proof. Failure proof SHA256 c7e739399932ea6f9b27306c1c2a55de2fd407a7e9d1974416eaee89489d6970; details and retained artifacts in docs/reliability-execution-2026-11-04.md. Private processes exited; no production acceptance or full-goal completion claim."
+          "at": "2026-11-05T12:06:24.265Z",
+          "note": "Independent review cleared exact008 trial010 five-case private native proof; disposable screenshots confirm S2.38 Working and exact full note plus separate bounded child Done before/after restart. Proof c51b7d151bf14e22b486cc921a73e88b88ff3cc201e2be6df595807e4977e42c. Retained clipping/count/breadcrumb limits in reliability audit; no production, parent completion or original-chat success claim."
         }
       ],
       "owner": "termfleet",
@@ -19202,6 +19202,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Fresh exact008 native trial007 remains FAILED: migrated board baseline observed; actual progress CLI preserved scope and rejected unsupported Done; separate bounded child collector completed. UI continuation stopped at offscreen Choose project control before refresh/note/restart proof. Failure proof SHA256 c7e739399932ea6f9b27306c1c2a55de2fd407a7e9d1974416eaee89489d6970; details and retained artifacts in docs/reliability-execution-2026-11-04.md. Private processes exited; no production acceptance or full-goal completion claim."
+        },
+        {
+          "at": "2026-11-05T12:02:03.178Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh exact008 actual private native trial010 passed all five baseline/progress/genuine bounded-child/restart cases; parent S2.38 remains Working. Proof SHA256 c51b7d151bf14e22b486cc921a73e88b88ff3cc201e2be6df595807e4977e42c; outer SHA256 35248c798a8ab3f2ce90730e6c5b81a0a41894f2d4761e4db6f0f5c5f73ddca9. Exact host process/workspace/carried before-after sentinels preserved; private cleanup passed. Independent receipts and screenshot review pending; no installed UI, real-chat or parent-completion claim."
+        },
+        {
+          "at": "2026-11-05T12:06:24.265Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Independent review cleared exact008 trial010 five-case private native proof; disposable screenshots confirm S2.38 Working and exact full note plus separate bounded child Done before/after restart. Proof c51b7d151bf14e22b486cc921a73e88b88ff3cc201e2be6df595807e4977e42c. Retained clipping/count/breadcrumb limits in reliability audit; no production, parent completion or original-chat success claim."
         }
       ]
     },
