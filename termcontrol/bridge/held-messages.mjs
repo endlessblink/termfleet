@@ -86,9 +86,31 @@ function sameTarget(pane,rows) {
     rows.length>0&&rows.every(r=>r.pane===pane.id&&r.provider===pane.provider&&r.sessionId===pane.sessionId);
 }
 
+// framedMessage appends this send's marker last. Quoted earlier markers are not receipts.
+const deliveryMarker=row=>/\[delivery (D-[0-9a-f]{8})\]\s*$/.exec(String(row?.text||''))?.[1]||null;
+
+/** S2.35: start-up settler for held-terminal deliveries. Returns a receipt string only when EVERY row's marker is in the
+ * receiver's own session record; anything else is unknown (never "absent", never replayed). */
+export function createHeldDeliveryResolver({scan=scanDeliveryReceipt,transcriptPath=pane=>adapterFor(pane)?.transcriptPath(pane),now=Date.now}={}) {
+  return pending=>{
+    const ref=pending?.reference;
+    if(pending?.kind!=='delivery'||ref?.kind!=='held'||!Array.isArray(ref.deliveries)||!ref.deliveries.length)return null;
+    if(typeof ref.pane_id!=='string'||!['codex','claude','opencode'].includes(ref.provider)||typeof ref.session_id!=='string'||!ref.session_id)return null;
+    try {
+      const pane={id:ref.pane_id,provider:ref.provider,sessionId:ref.session_id};
+      const file=transcriptPath(pane);
+      if(!file)return null;
+      for(const d of ref.deliveries){
+        if(!/^D-[0-9a-f]{8}$/.test(d?.marker||'')||!Number.isFinite(Number(d.at)))return null;
+        if(!scan({file,provider:ref.provider,sessionId:ref.session_id,delivery:d.marker,since:Number(d.at),now:now()}))return null;
+      }
+      return `held-receipt:${ref.session_id}:${ref.deliveries.map(d=>d.marker).join(',')}`;
+    } catch { return null; }
+  };
+}
+
 function receiptOf(pane,row) {
-  // framedMessage appends this send's marker last. Quoted earlier markers are not receipts.
-  const delivery=/\[delivery (D-[0-9a-f]{8})\]\s*$/.exec(String(row.text||''))?.[1];
+  const delivery=deliveryMarker(row);
   if(!delivery)return false;
   let file;try{file=adapterFor(pane)?.transcriptPath(pane);}catch{return false;}
   return !!scanDeliveryReceipt({file,provider:pane.provider,sessionId:pane.sessionId,delivery,since:row.at});
@@ -151,6 +173,8 @@ export async function deliverHeldTo(pane,{send,dir=heldDir(),resolveTarget=async
     return {held:true,notSent:true,blocked:true,error:'Target changed before held dispatch; batch retained.'};
   }
   return await account({kind:'held',source_id:rows.map(r=>r.id).join(':'),row_ids:rows.map(r=>r.id),
+    // S2.35: the markers let a restart prove an interrupted batch from the receiver's own record (heldDeliveryResolver).
+    deliveries:rows.map(r=>({marker:deliveryMarker(r),at:r.at})),
     pane_id:fresh.id,provider:fresh.provider,session_id:fresh.sessionId},async()=>{
   let outcome;
   try{outcome=await send(fresh,bundle(rows.map(r=>r.text)));}
