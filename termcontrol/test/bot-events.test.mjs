@@ -231,3 +231,22 @@ test('"finished, close it" is sent once per job, then only once more when closin
   await tick({ turn: 'idle', producing: true }); await tick({ turn: 'idle' });
   assert.equal(woke.length, 4);
 });
+
+// S2.25 proof: the bridge dies after the finish row is saved and before the wake. A fresh process (empty memory) still sends the wake, once.
+test('kill between the finish row and the wake: a restarted sweep still wakes the follower, exactly once', async () => {
+  const { bots, bot, woke } = setup();
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-n', task: 'paper bot fix', followed: true, at: Date.now() }]));
+  const sweep = (seen, turn) => checkBotEvents({ bots, seen, now: Date.now(), panes: [{ id: 'terminal-n', turn }], readAsk: async () => null, answer: async () => ({}) });
+  const wake = bots.wake;
+  bots.wake = () => { throw new Error('bridge killed before the wake'); };
+  await sweep(new Map(), 'working');
+  await sweep(new Map(), 'idle').catch(() => {});
+  assert.ok(bots.messages(bot.id).some(m => m.role === 'event' && m.system === 'finished' && m.pane === 'terminal-n'), 'the finish row was saved before the kill');
+  assert.equal(woke.length, 0);
+  bots.wake = wake;
+  await sweep(new Map(), 'idle'); // restart: no memory of the earlier look
+  assert.equal(woke.length, 1, 'the wake arrives after restart');
+  assert.match(woke[0], /has finished its turn, and the follow has now ended/);
+  await sweep(new Map(), 'idle');
+  assert.equal(woke.length, 1, 'and only once');
+});
