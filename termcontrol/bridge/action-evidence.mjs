@@ -54,6 +54,15 @@ export function createActionEvidence(db, { now = Date.now } = {}) {
       clauses.push('e.id IN (SELECT evidence_id FROM action_evidence_requests WHERE request_id=?)');
       values.push(identifier(filters.request_id, true));
     }
+    // S2.24: narrow filters let a caller ask "how many deliveries since X" without the newest 100 rows of other kinds crowding the answer out.
+    for (const key of ['kind', 'state', 'result_code']) {
+      if (filters[key] != null) { clauses.push(`e.${key} = ?`); values.push(identifier(filters[key], true)); }
+    }
+    if (filters.since != null) {
+      const at = Number(filters.since);
+      if (!Number.isFinite(at)) throw new TypeError('Invalid evidence time');
+      clauses.push('e.created_at >= ?'); values.push(new Date(at).toISOString());
+    }
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(filters.limit) || 20)));
     const links = db.prepare('SELECT request_id FROM action_evidence_requests WHERE evidence_id=? ORDER BY request_id');
     return db.prepare(`SELECT e.* FROM action_evidence e WHERE ${clauses.join(' AND ')} ORDER BY e.id DESC LIMIT ?`).all(...values, limit)

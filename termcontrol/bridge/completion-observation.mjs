@@ -37,9 +37,13 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
       let denials = unknown('Durable denied-tool coverage is unavailable.'), deliveries = unknown('Durable delivery coverage is unavailable.');
       const store = bots.actionEvidence;
       if (store?.queryActionEvidence) {
-        const rows = store.queryActionEvidence({ bot_id: botId, limit: EVIDENCE_WINDOW });
-        const since = rows.filter(row => Date.parse(row.created_at) >= ownerAt);
-        const complete = rows.length < EVIDENCE_WINDOW || since.length < rows.length; // the page reaches back before the owner's message
+        // S2.24: two narrow questions instead of the newest 100 rows of every kind. A busy bot (100 of 100 rows newer than the owner's
+        // message) used to make coverage "unknown" for ever and hold its helper results. A truncated narrow answer is still unknown.
+        const deliveryRows = store.queryActionEvidence({ bot_id: botId, kind: 'delivery', since: ownerAt, limit: EVIDENCE_WINDOW });
+        const toolRows = store.queryActionEvidence({ bot_id: botId, kind: 'tool', result_code: 'tool_permission_declined', since: ownerAt, limit: EVIDENCE_WINDOW });
+        const mine = rows => rows.filter(row => Date.parse(row.created_at) >= ownerAt);
+        const since = [...mine(deliveryRows).filter(row => row.kind === 'delivery'), ...mine(toolRows).filter(row => row.kind === 'tool')];
+        const complete = deliveryRows.length < EVIDENCE_WINDOW && toolRows.length < EVIDENCE_WINDOW;
         if (complete) {
           const declined = since.filter(row => row.kind === 'tool' && row.result_code === 'tool_permission_declined').map(row => `tool:${row.action_id}`);
           // An action that needs Noam's approval and has none is also a blocker.
