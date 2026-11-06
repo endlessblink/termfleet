@@ -170,3 +170,21 @@ test('stopping to wait for a go on safe work is refused once; real reasons still
     'The checker runs in the background and will wake me when it finishes.',
   ]) assert.equal(needlessWait(msg), null, msg);
 });
+
+// S2.40: what this terminal was handed and has not finished comes back from the record after a compaction, not from the agent's summary.
+test('after a compaction the items assigned to this terminal and still open come back verbatim from the record', async () => {
+  const { captureMessage, record } = await import('../bridge/requirements.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-compact-'));
+  const [open, finished, other] = captureMessage({ text: 'Fix the header jump on Running\n\nAdd the phone view\n\nRename the tab', project: 'termfleet', source: 'test', askN: 1 }, { dir });
+  record([{ e: 'assign', id: open.id, pane: 'terminal-mine', delivery: 'D-00000001' }, { e: 'assign', id: finished.id, pane: 'terminal-mine', delivery: 'D-00000002' },
+    { e: 'status', id: finished.id, status: 'done', evidence: 'x' }, { e: 'assign', id: other.id, pane: 'terminal-other', delivery: 'D-00000003' }], { dir });
+  const env = { TERMFLEET_REQ_DIR: dir, TERMFLEET_PANE_ID: 'terminal-mine' };
+  const compact = hook({ transcript_path: '/t.jsonl', hook_event_name: 'SessionStart', source: 'compact' }, { readLines: () => [user('hello there friend')], env });
+  const text = compact.hookSpecificOutput.additionalContext;
+  assert.match(text, /Assigned to this terminal and still open \(from the record, not from your summary\)/);
+  assert.match(text, new RegExp(`${open.id} \\(.*\\): "Fix the header jump on Running"`));
+  assert.ok(!text.includes(finished.id + ' ('), 'a finished item is not re-injected');
+  assert.ok(!text.includes('Rename the tab'), 'another terminal\'s item is not re-injected');
+  const startup = hook({ transcript_path: '/t.jsonl', hook_event_name: 'SessionStart', source: 'startup' }, { readLines: () => [], env });
+  assert.equal(startup, null, 'only compaction re-injects');
+});

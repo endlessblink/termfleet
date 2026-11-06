@@ -366,6 +366,14 @@ export function accountPartialStop({ pane, session }, { dir = ledgerDir() } = {}
   });
 }
 
+/** S2.40: the items last assigned to this terminal that are not closed, straight from the durable ledger. */
+export function assignedOpenFor(pane, { dir = ledgerDir() } = {}) {
+  if (!pane) return [];
+  const { items } = loadLedger({ dir });
+  return [...items.values()].filter((it) => it.assigned.at(-1)?.pane === pane && !['done', 'dropped', 'context', 'answered'].includes(it.status))
+    .map((it) => ({ id: it.id, status: it.status, words: String(it.words || '').slice(0, 600) }));
+}
+
 export const projectOf = (cwd) => {
   let dir = path.resolve(cwd || process.cwd());
   for (let d = dir; d && d !== path.dirname(d); d = path.dirname(d)) if (fs.existsSync(path.join(d, '.git'))) { dir = d; break; }

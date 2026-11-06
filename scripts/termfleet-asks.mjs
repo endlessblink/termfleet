@@ -32,7 +32,7 @@ import { stripOpenRequestReminder } from '../termcontrol/bridge/bot-request-pane
 import { testingHandoffProblem, readyThisTurn } from '../termcontrol/bridge/bot-testing.mjs';
 import {
   captureMessage, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
-  markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, accountPartialStop, clip as clipItem,
+  markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, accountPartialStop, assignedOpenFor, clip as clipItem,
 } from '../termcontrol/bridge/requirements.mjs';
 import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-docs.mjs';
 import { findOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
@@ -494,7 +494,16 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
     // A resume keeps the conversation, so the list is not needed again (it was re-sent on every bot turn).
     if (/resume/.test(source) || (!/compact|clear/.test(source) && asks.length === 0)) return null;
     const text = ledgerText(asks, { limit: 5 });
-    return text ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `After ${source || 'a restart'}: ${text}` } } : null;
+    // S2.40: what this terminal was handed and has not finished comes back from the record, never from the agent's own summary.
+    let assigned = '';
+    if (/compact/.test(source) && env.TERMFLEET_PANE_ID) {
+      try {
+        assigned = assignedOpenFor(env.TERMFLEET_PANE_ID, { dir: reqDir(env) })
+          .map((it) => `- ${it.id} (${it.status}): "${it.words}"`).join('\n');
+      } catch { /* a missing record never blocks the session */ }
+    }
+    const full = [text, assigned ? `Assigned to this terminal and still open (from the record, not from your summary):\n${assigned}` : ''].filter(Boolean).join('\n\n');
+    return full ? { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `After ${source || 'a restart'}: ${full}` } } : null;
   }
   if (/^Stop$/i.test(event) || event === 'stop') {
     const last = String(payload.last_assistant_message || '') || lastAssistantText(lines);
