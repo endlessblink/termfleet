@@ -21,15 +21,15 @@ import { createAgentWorkstream, createAgentWorkstreamRunId, currentAgentWorkstre
 import { promptWorkstreamIsolation, promptWorkstreamLaunchProfile, resolveWorkstreamOpsContext } from "../lib/workstreamOpsContext";
 
 const styles = {
-  shell: { height: "100%", display: "flex", flexDirection: "column" as const, minWidth: 0, background: "var(--surface-rail)" },
-  toolbar: { display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 12, alignItems: "center", padding: "16px 18px 12px", borderBottom: "1px solid var(--border-subtle)" },
-  controls: { display: "flex", gap: 8, alignItems: "center", padding: "0 18px 12px", flexWrap: "wrap" as const },
-  input: { flex: 1, minWidth: 220, height: 34, border: "none", borderRadius: 6, background: "var(--surface-sunken)", color: "var(--text-primary)", padding: "0 10px", boxShadow: "inset 0 0 0 1px var(--border-subtle)" },
-  select: { height: 34, border: "none", borderRadius: 6, background: "var(--surface-sunken)", color: "var(--text-primary)", padding: "0 8px" },
-  button: { height: 34, display: "inline-flex", alignItems: "center", gap: 6, border: "none", borderRadius: 6, background: "var(--surface-raised)", color: "var(--text-primary)", padding: "0 10px", cursor: "pointer" },
+  shell: { height: "100%", display: "flex", flexDirection: "column" as const, minWidth: 0, background: "var(--surface-base)" },
+  toolbar: { display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 12, alignItems: "center", padding: "12px 18px", borderBottom: "1px solid var(--border-default)" },
+  controls: { display: "flex", gap: 8, alignItems: "center", padding: "12px 18px", flexWrap: "wrap" as const },
+  input: { flex: 1, minWidth: 220, height: 32, border: "none", borderRadius: 8, background: "transparent", color: "var(--text-primary)", padding: "0 10px", boxShadow: "none" },
+  select: { height: 32, border: "1px solid var(--border-default)", borderRadius: 8, background: "transparent", color: "var(--text-primary)", padding: "0 8px" },
+  button: { height: 32, display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid var(--border-default)", borderRadius: 8, background: "transparent", color: "var(--text-primary)", padding: "0 10px", cursor: "pointer" },
   board: { flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "repeat(6, minmax(170px, 1fr))", gap: 8, padding: "4px 18px 18px", overflow: "auto" },
-  column: { minWidth: 170, display: "flex", flexDirection: "column" as const, gap: 7, padding: "9px 7px", background: "var(--surface-sunken)" },
-  card: { display: "grid", gap: 8, padding: "11px 10px", border: "none", borderRadius: 7, background: "var(--surface-raised)", color: "var(--text-primary)", cursor: "pointer", textAlign: "start" as const },
+  column: { minWidth: 170, display: "flex", flexDirection: "column" as const, gap: 0, padding: "9px 4px", background: "transparent" },
+  card: { display: "grid", gap: 8, padding: "12px 4px", border: "none", borderBottom: "1px solid var(--border-default)", borderRadius: 0, background: "transparent", color: "var(--text-primary)", cursor: "pointer", textAlign: "start" as const },
 };
 
 function displayStatus(status: CanonicalTaskStatus): string {
@@ -93,9 +93,9 @@ function TaskDetail({ task, runs, onClose, onStatus, onRefresh, onLaunch }: { ta
       <label style={{ display: "grid", gap: 5, fontSize: 11, color: "var(--text-secondary)" }}>Status
         <select aria-label="Task status" style={styles.select} value={task.status} onChange={(event) => onStatus(event.target.value as CanonicalTaskStatus)}>{BOARD_STATUSES.map((status) => <option key={status} value={status}>{displayStatus(status)}</option>)}</select>
       </label>
-      {task.status !== "DONE" && <button type="button" style={{ ...styles.button, justifyContent: "center", background: "var(--accent-live)", color: "var(--surface-rail)" }} onClick={onLaunch}><Play size={14} weight="fill" /> Launch agent</button>}
+      {task.status !== "DONE" && <button type="button" style={{ ...styles.button, justifyContent: "center", border: "none", background: "var(--accent-fill)", color: "var(--surface-base)" }} onClick={onLaunch}><Play size={14} weight="fill" /> Launch agent</button>}
     </div>
-    {run && <section className="canonical-session-summary" aria-label="Live session progress" style={{ display: "grid", gap: 7, padding: 10, marginBottom: 14, background: "var(--surface-sunken)" }}><strong><Play size={12} weight="fill" /> Execution</strong><span>{taskRunLabel(health)} · {run.agent}</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" style={styles.button} onClick={() => { void navigator.clipboard?.writeText(run.runId); }}>Copy ID</button><button type="button" style={styles.button} onClick={onRefresh}>Refresh</button>{["running-and-progressing", "running-but-idle", "waiting-for-input"].includes(health) && <button type="button" style={{ ...styles.button, color: "var(--accent-danger)" }} onClick={stop}>Stop</button>}</div></section>}
+    {run && <section className="canonical-session-summary" aria-label="Live session progress" style={{ display: "grid", gap: 7, padding: "10px 0", marginBottom: 14, background: "transparent", borderTop: "1px solid var(--border-default)", borderBottom: "1px solid var(--border-default)" }}><strong><Play size={12} weight="fill" /> Execution</strong><span>{taskRunLabel(health)} · {run.agent}</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" style={styles.button} onClick={() => { void navigator.clipboard?.writeText(run.runId); }}>Copy ID</button><button type="button" style={styles.button} onClick={onRefresh}>Refresh</button>{["running-and-progressing", "running-but-idle", "waiting-for-input"].includes(health) && <button type="button" style={{ ...styles.button, color: "var(--accent-danger)" }} onClick={stop}>Stop</button>}</div></section>}
     {!run && <p style={{ color: "var(--text-secondary)", fontSize: 12 }}>No linked run evidence. This task is not presented as currently running.</p>}
     <p style={{ margin: "0 0 18px", lineHeight: 1.45, color: "var(--text-primary)" }}>{taskDescriptionSummary(task.description)}</p>
     <details>

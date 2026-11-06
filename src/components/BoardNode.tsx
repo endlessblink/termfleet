@@ -422,9 +422,9 @@ const styles: Record<string, React.CSSProperties> = {
     width: "100%",
     height: "100%",
     padding: 12,
-    background: "var(--surface-raised, rgba(20,22,28,0.9))",
+    background: "transparent",
     border: "none",
-    borderRadius: 8,
+    borderRadius: 0,
     cursor: "pointer",
     overflow: "hidden",
   },
@@ -436,11 +436,11 @@ const styles: Record<string, React.CSSProperties> = {
   },
   previewEmpty: {
     fontSize: 13,
-    opacity: 0.6,
+    color: "var(--text-secondary)",
   },
   previewHint: {
-    fontSize: 11,
-    opacity: 0.4,
+    fontSize: 12,
+    color: "var(--text-muted)",
   },
   liveShell: {
     position: "absolute",

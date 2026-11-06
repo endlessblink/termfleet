@@ -461,10 +461,10 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    gap: 8,
-    padding: "12px 4px",
+    gap: 4,
+    padding: "12px 0",
     borderRight: "1px solid var(--border-default)",
-    background: "var(--surface-chrome)",
+    background: "var(--surface-rail)",
   },
   railButton: {
     width: 32,
@@ -520,7 +520,7 @@ const styles: Record<string, CSSProperties> = {
     gap: 1,
   },
   titleName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: 500,
     letterSpacing: 0,
     overflow: "hidden",
@@ -568,11 +568,12 @@ const styles: Record<string, CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "0 7px",
+    padding: "0 4px",
     border: "1px solid transparent",
     borderRadius: "var(--radius-sm)",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
+    background: "transparent",
+    color: "var(--text-tertiary)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
   },
   iconButton: {
@@ -645,10 +646,10 @@ const styles: Record<string, CSSProperties> = {
     background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 500,
     textAlign: "left",
-    textTransform: "uppercase",
+    textTransform: "none",
     cursor: "pointer",
   },
   projectBrowserContent: {
@@ -664,20 +665,22 @@ const styles: Record<string, CSSProperties> = {
     gap: 8,
     margin: "2px 2px 7px",
     color: "var(--text-secondary)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 500,
     letterSpacing: 0,
-    textTransform: "uppercase",
+    textTransform: "none",
   },
   reconnectAgentsButton: {
-    minHeight: 24,
+    width: 24,
+    height: 24,
     display: "inline-flex",
     alignItems: "center",
-    gap: 5,
-    padding: "3px 7px",
+    justifyContent: "center",
+    gap: 0,
+    padding: 0,
     border: "1px solid transparent",
     borderRadius: "var(--radius-sm)",
-    background: "var(--surface-rail)",
+    background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
     fontSize: 11,
@@ -763,10 +766,10 @@ const styles: Record<string, CSSProperties> = {
     gap: 8,
     margin: "8px 6px 4px",
     color: "var(--text-secondary)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 500,
-    letterSpacing: "var(--label-caps-tracking)",
-    textTransform: "uppercase",
+    letterSpacing: 0,
+    textTransform: "none",
   },
   projectRailRow: {
     minWidth: 0,
@@ -951,8 +954,8 @@ const styles: Record<string, CSSProperties> = {
     color: "var(--text-tertiary)",
     fontWeight: 500,
     fontSize: 11,
-    letterSpacing: "var(--label-caps-tracking)",
-    textTransform: "uppercase",
+    letterSpacing: 0,
+    textTransform: "none",
     whiteSpace: "nowrap",
   },
   // Two fixed lines keep the fleet stable without reducing ordinary task names to
@@ -1261,16 +1264,16 @@ const styles: Record<string, CSSProperties> = {
       "background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast)",
   },
   headerNewTerminalButton: {
-    width: 30,
+    width: 28,
     height: 28,
     border: "1px solid transparent",
     borderRadius: "var(--radius-md)",
-    background: "rgba(255, 255, 255, 0.06)",
-    color: "var(--accent-live)",
+    background: "transparent",
+    color: "var(--text-secondary)",
     display: "grid",
     placeItems: "center",
     cursor: "pointer",
-    boxShadow: "inset 0 0 0 1px rgba(217, 154, 69, 0.08)",
+    boxShadow: "none",
     transition:
       "background var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast)",
   },
@@ -1494,9 +1497,9 @@ function PanelButton({ panel }: { panel: OperationsPanel }) {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
       }}
       title={title}
       aria-label={label}
@@ -1527,9 +1530,9 @@ function FileTreeButton() {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
       }}
       title={active ? "Hide files panel" : "Show files panel"}
       aria-label="Files"
@@ -1576,9 +1579,9 @@ function PreviewButton() {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent-live)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
         cursor: hasPreviewUrl ? "pointer" : "not-allowed",
         opacity: hasPreviewUrl ? 1 : 0.44,
       }}
@@ -1622,9 +1625,9 @@ function DrawingBoardButton() {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
       }}
       title={
         existingBoardId ? "Show the drawing board" : "Open a drawing board"
@@ -1685,6 +1688,9 @@ function SidebarRail({ collapsed }: { collapsed: boolean }) {
       }}
       aria-label="Operations rail"
     >
+      <span className="workspace-rail-mark" role="img" aria-label="TermFleet" title="TermFleet">
+        tf<span className="workspace-rail-mark-cursor" aria-hidden="true" />
+      </span>
       <FileTreeButton />
       <div style={styles.railSeparator} aria-hidden="true" />
       <PanelButton panel="sessions" />
@@ -1723,9 +1729,9 @@ function AgentsButton() {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
       }}
       title="Agents"
       aria-label="Agents"
@@ -1751,9 +1757,9 @@ function GitMonitorButton() {
       data-active={active ? "true" : "false"}
       style={{
         ...styles.railButton,
-        background: active ? "var(--surface-selected)" : "transparent",
+        background: "transparent",
         borderColor: "transparent",
-        color: active ? "var(--accent)" : "var(--text-secondary)",
+        color: active ? "var(--text-primary)" : "var(--text-secondary)",
       }}
       title="Git work monitor"
       aria-label="Git work monitor"
@@ -2514,6 +2520,7 @@ function SessionsPanel({
   const [projectPath, setProjectPath] = useState(projectRoot ?? "");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [projectBrowserOpen, setProjectBrowserOpen] = useState(false);
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [projectSearchOpen, setProjectSearchOpen] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
   const [reconnectingAgents, setReconnectingAgents] = useState(false);
@@ -3263,11 +3270,10 @@ function SessionsPanel({
             onClick={() => void reconnectAgentPanes()}
           >
             <ArrowsClockwise
-              size={12}
-              weight="duotone"
+              size={15}
               aria-hidden="true"
             />
-            <span>
+            <span className="sr-only">
               {reconnectingAgents ? "Reconnecting…" : "Reconnect agents"}
             </span>
           </button>
@@ -3285,24 +3291,36 @@ function SessionsPanel({
         {recoverySessionsForDisplay.length > 0 && (
           <div
             data-testid="sidebar-recovery-list"
+            data-open={recoveryOpen ? "true" : "false"}
             style={{
-              margin: "4px 10px 10px",
-              padding: "8px 9px",
-              border: "1px solid color-mix(in srgb, var(--text-tertiary) 20%, transparent)",
-              borderRadius: 8,
-              background: "color-mix(in srgb, var(--surface-2) 72%, transparent)",
-              maxHeight: 260,
-              overflowY: "auto",
+              display: "grid",
+              gap: 1,
+              margin: "0 0 8px",
+              maxHeight: recoveryOpen ? 260 : undefined,
+              overflowY: recoveryOpen ? "auto" : undefined,
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div style={{ ...styles.sectionLabel, margin: 0, fontSize: 11 }}>
-                Recovery review
-              </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+              <button
+                type="button"
+                data-testid="sidebar-recovery-toggle"
+                style={styles.projectSectionToggle}
+                aria-expanded={recoveryOpen}
+                title="Recovery review: closed-by-you sessions stay listed for clarity and cannot be restored."
+                onClick={() => setRecoveryOpen((open) => !open)}
+              >
+                {recoveryOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {recoverySessionsForDisplay.length === 1
+                    ? "1 closed session"
+                    : `${recoverySessionsForDisplay.length} closed sessions`}
+                </span>
+                <span aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 onClick={() => dismissRecoverySessions(recoverySessionsForDisplay.map(recoverySessionReviewKey))}
-                style={{ ...styles.agentLaneIconButton, width: 23, height: 23 }}
+                style={styles.projectHeaderButton}
                 title="Clear all recovery review entries"
                 aria-label="Clear all recovery review entries"
                 data-testid="sidebar-recovery-clear-all"
@@ -3310,54 +3328,70 @@ function SessionsPanel({
                 <Trash size={13} />
               </button>
             </div>
-            <div style={{ ...styles.rowMeta, margin: "4px 0 7px" }}>
-              Closed-by-you sessions stay listed for clarity and cannot be restored.
-            </div>
-            {recoverySessionsForDisplay.map((session) => {
-              const title = session.cwd?.split("/").filter(Boolean).pop() ?? "Unknown folder";
-              const canRestore = session.lifecycle !== "intentional-kill";
-              return (
-                <div
-                  key={session.id}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    padding: "5px 0",
-                    borderTop: "1px solid color-mix(in srgb, var(--text-tertiary) 12%, transparent)",
-                  }}
-                  title={`${session.id}${session.providerSessionId ? ` · conversation ${session.providerSessionId}` : ""}`}
-                >
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11 }}>
+            {recoveryOpen &&
+              recoverySessionsForDisplay.map((session) => {
+                const title = session.cwd?.split("/").filter(Boolean).pop() ?? "Unknown folder";
+                const canRestore = session.lifecycle !== "intentional-kill";
+                return (
+                  <div
+                    key={session.id}
+                    style={{
+                      minWidth: 0,
+                      height: 28,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
+                      padding: "0 0 0 27px",
+                    }}
+                    title={`${recoverySessionLabel(session)} · ${session.id}${session.providerSessionId ? ` · conversation ${session.providerSessionId}` : ""}`}
+                  >
+                    <span
+                      style={{
+                        minWidth: 0,
+                        flex: 1,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        color: "var(--text-secondary)",
+                        fontSize: 12,
+                      }}
+                    >
                       {title}
-                    </div>
-                    <div style={{ ...styles.rowMeta, marginTop: 2 }}>
-                      {recoverySessionLabel(session)}
-                    </div>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!canRestore || !hasTauriRuntime}
+                      onClick={() => void restoreRecoverySession(session.id)}
+                      style={{
+                        height: 22,
+                        padding: "0 6px",
+                        border: "none",
+                        borderRadius: "var(--radius-sm)",
+                        background: "transparent",
+                        color: "var(--text-secondary)",
+                        fontFamily: "var(--font-ui)",
+                        fontSize: 11,
+                        fontWeight: 500,
+                        cursor: canRestore && hasTauriRuntime ? "pointer" : "default",
+                        opacity: canRestore && hasTauriRuntime ? 1 : 0.45,
+                      }}
+                      title={canRestore ? "Restore this exact session by its durable id" : "Closed by you; restoration is disabled"}
+                    >
+                      {canRestore ? "Review" : "Closed"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissRecoverySessions([recoverySessionReviewKey(session)])}
+                      style={{ ...styles.projectHeaderButton, flexShrink: 0 }}
+                      title={`Clear recovery entry for ${title}`}
+                      aria-label={`Clear recovery entry for ${title}`}
+                      data-testid="sidebar-recovery-clear-entry"
+                    >
+                      <X size={13} />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    disabled={!canRestore || !hasTauriRuntime}
-                    onClick={() => void restoreRecoverySession(session.id)}
-                    style={{ ...styles.reconnectAgentsButton, opacity: canRestore && hasTauriRuntime ? 1 : 0.45 }}
-                    title={canRestore ? "Restore this exact session by its durable id" : "Closed by you; restoration is disabled"}
-                  >
-                    {canRestore ? "Review" : "Closed"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => dismissRecoverySessions([recoverySessionReviewKey(session)])}
-                    style={{ ...styles.agentLaneIconButton, width: 24, height: 24, flexShrink: 0 }}
-                    title={`Clear recovery entry for ${title}`}
-                    aria-label={`Clear recovery entry for ${title}`}
-                    data-testid="sidebar-recovery-clear-entry"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              );
-            })}
+                );
+              })}
           </div>
         )}
         {SHOW_AGENT_RUN_COUNTERS && agentLane.total > 0 && (

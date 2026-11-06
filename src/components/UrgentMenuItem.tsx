@@ -38,6 +38,7 @@ export function UrgentMenuItem({ paneId, onDone }: { paneId: string | null; onDo
         data-testid="canvas-terminal-urgent"
         aria-pressed={urgent}
         disabled={loading}
+        title={error ?? text.hint}
         style={{
           width: "100%",
           display: "flex",
@@ -45,8 +46,9 @@ export function UrgentMenuItem({ paneId, onDone }: { paneId: string | null; onDo
           gap: 9,
           padding: "9px",
           border: "none",
-          borderRadius: "var(--radius-md)",
-          background: urgent ? "color-mix(in srgb, var(--accent-warning) 16%, transparent)" : "transparent",
+          borderRadius: 0,
+          background: urgent ? "var(--surface-selected)" : "transparent",
+          boxShadow: urgent ? "inset 2px 0 0 var(--accent-fill)" : "none",
           color: "var(--text-primary)",
           fontFamily: "var(--font-ui)",
           fontSize: 13,
@@ -67,10 +69,10 @@ export function UrgentMenuItem({ paneId, onDone }: { paneId: string | null; onDo
           });
         }}
       >
-        <Zap size={15} strokeWidth={1.8} color={urgent ? "var(--accent-warning)" : undefined} />
+        <Zap size={15} strokeWidth={1.8} color={urgent ? "var(--accent-fill)" : undefined} />
         <span style={{ display: "grid", gap: 2 }}>
           <span>{text.title}</span>
-          <span style={{ color: error ? "var(--accent-danger)" : "var(--text-tertiary)", fontSize: 11 }}>
+          <span className={error ? undefined : "sr-only"} style={{ color: error ? "var(--accent-danger)" : "var(--text-tertiary)", fontSize: 11 }}>
             {error ?? text.hint}
           </span>
         </span>
@@ -90,10 +92,11 @@ export function UrgentMenuItem({ paneId, onDone }: { paneId: string | null; onDo
               type="button"
               aria-pressed={chosen}
               style={{
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "var(--radius-sm)",
+                border: "none",
+                borderRadius: 0,
                 padding: "2px 7px",
-                background: chosen ? "color-mix(in srgb, var(--accent-info) 18%, transparent)" : "transparent",
+                background: "transparent",
+                boxShadow: chosen ? "inset 0 -2px 0 var(--accent-fill)" : "none",
                 color: chosen ? "var(--text-primary)" : "var(--text-secondary)",
                 fontFamily: "var(--font-ui)",
                 fontSize: 11,

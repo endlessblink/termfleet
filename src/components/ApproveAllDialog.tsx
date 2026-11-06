@@ -7,31 +7,32 @@ import { approveAll, approvalRisk, isApprovable, type ApproveResult } from "../l
 // "Always ask first": every waiting request is listed with what it will do, risky ones
 // are marked, and a single click approves the ticked ones (TF-044 follow-up).
 const styles: Record<string, CSSProperties> = {
-  list: { overflowY: "auto", padding: "0 12px", display: "flex", flexDirection: "column", gap: 6 },
+  list: { overflowY: "auto", padding: "0 16px", display: "flex", flexDirection: "column", gap: 0 },
   row: {
     display: "grid",
     gridTemplateColumns: "18px 1fr",
-    gap: 8,
+    gap: 10,
     alignItems: "start",
-    padding: "8px 10px",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-sidebar)",
-    fontSize: 12,
+    padding: "10px 2px",
+    borderRadius: 0,
+    borderBottom: "1px solid var(--border-default)",
+    background: "transparent",
+    fontSize: 13,
     fontWeight: 400,
   },
   project: { fontWeight: 500 },
-  detail: { color: "var(--text-secondary)", fontSize: 11, marginTop: 2, wordBreak: "break-word" },
+  detail: { color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", fontSize: 11, marginTop: 4, wordBreak: "break-word" },
   risk: {
     display: "inline-flex",
     alignItems: "center",
     gap: 4,
     marginTop: 4,
     color: "var(--state-waiting)",
-    fontSize: 11,
-    fontWeight: 500,
+    fontSize: 12,
+    fontWeight: 400,
   },
-  muted: { color: "var(--text-secondary)", fontSize: 11, marginTop: 2 },
-  note: { color: "var(--text-secondary)", fontSize: 11 },
+  muted: { color: "var(--text-tertiary)", fontSize: 12, marginTop: 2 },
+  note: { color: "var(--text-tertiary)", fontSize: 12 },
 };
 
 export function ApproveAllDialog({

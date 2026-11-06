@@ -20,7 +20,7 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     padding: "8px 10px",
-    background: "linear-gradient(180deg, rgba(212, 164, 79, 0.07) 0%, transparent 100%)",
+    background: "transparent",
     borderBottom: "1px solid var(--border-subtle)",
     userSelect: "none",
   },
@@ -42,15 +42,15 @@ const styles: Record<string, CSSProperties> = {
     height: 7,
     borderRadius: "50%",
     background: "var(--accent-warning)",
-    boxShadow: "0 0 6px rgba(212, 164, 79, 0.65)",
+    boxShadow: "none",
     flexShrink: 0,
   },
   title: {
     color: "var(--text-primary)",
     fontFamily: "var(--font-ui)",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 500,
-    textTransform: "uppercase",
+    textTransform: "none",
     letterSpacing: 0,
   },
   badge: {
@@ -317,16 +317,17 @@ export function PendingApprovalsSection({
             style={{
               ...styles.beacon,
               background: hasApprovals ? "var(--accent-warning)" : "var(--accent-success)",
-              boxShadow: hasApprovals ? "0 0 6px rgba(212, 164, 79, 0.65)" : "none",
+              boxShadow: "none",
               opacity: hasApprovals ? 1 : 0.7,
             }}
             aria-hidden="true"
           />
-          <span style={styles.title}>Pending Approval</span>
+          <span style={styles.title}>Pending approval</span>
           <span
             style={{
               ...styles.badge,
-              background: hasApprovals ? "rgba(212, 164, 79, 0.16)" : "var(--surface-raised)",
+              background: "transparent",
+              fontFamily: "var(--font-mono)",
               color: hasApprovals ? "var(--accent-warning)" : "var(--text-tertiary)",
             }}
             data-testid="map-pending-approvals-count"

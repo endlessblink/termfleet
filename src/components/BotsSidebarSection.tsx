@@ -76,31 +76,38 @@ export function BotsSidebarSection() {
         <div data-testid="sidebar-waiting" style={{ display: "grid", gap: 2, marginBottom: 8 }}>
           <div style={{ height: 28, display: "flex", alignItems: "center", gap: 6, padding: "0 6px", color: "var(--text-primary)", fontSize: 12, fontWeight: 500 }}>
             <span style={{ flex: 1 }}>Waiting for you</span>
-            <span style={{ minWidth: 18, height: 18, padding: "0 6px", borderRadius: 9, background: "#d97757", color: "#141312", fontSize: 11, fontWeight: 500, display: "inline-grid", placeItems: "center" }}>{waiting.length}</span>
+            <span style={{ color: "var(--accent-fill)", fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 500 }}>{waiting.length}</span>
           </div>
           {waiting.map((item) => (
             <button
               key={item.key}
               type="button"
               data-testid="sidebar-waiting-row"
-              title={`${item.who}: ${item.what}\n${item.kind === "try" ? "Try: " : ""}${item.todo}`}
+              title={`${WAITING_TAG[item.kind]} · ${item.who}: ${item.what}\n${item.kind === "try" ? "Try: " : ""}${item.todo}`}
               onClick={() => goTo(item)}
-              style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", columnGap: 8, alignItems: "start", textAlign: "start", padding: "6px 8px", border: "none", borderRadius: 6, background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 12, cursor: "pointer" }}
+              style={{ display: "grid", gridTemplateColumns: "6px minmax(0,1fr)", columnGap: 10, alignItems: "center", textAlign: "start", padding: "5px 8px 5px 10px", border: "none", borderRadius: 6, background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 13, cursor: "pointer" }}
             >
-              <span style={{ marginTop: 1, padding: "1px 6px", borderRadius: 6, background: WAITING_COLOUR[item.kind], color: "#141312", fontSize: 10.5, fontWeight: 500 }}>{WAITING_TAG[item.kind]}</span>
-              <span style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 1, lineHeight: 1.35 }}>
-                <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.who}</span>
-                <span dir="auto" style={{ color: "var(--text-tertiary)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.what}</span>
-                <span dir="auto" style={{ color: "var(--text-secondary)", fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.kind === "try" ? `Try: ${item.todo}` : item.todo}</span>
-              </span>
+              {/* One line per item (quiet look): the kind is a small dot; who/what/todo live in the tooltip. */}
+              <span role="img" aria-label={WAITING_TAG[item.kind]} style={{ width: 6, height: 6, borderRadius: "50%", background: WAITING_COLOUR[item.kind] }} />
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.who}</span>
             </button>
           ))}
         </div>
       )}
-      <div style={{ height: 28, display: "flex", alignItems: "center", gap: 6, padding: "0 6px", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500 }}>
+      <div style={{ height: 28, display: "flex", alignItems: "center", gap: 6, padding: "0 0 0 6px", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500 }}>
         <Robot size={13} />
         <span style={{ flex: 1 }}>Bots</span>
-        <span style={{ color: "var(--text-tertiary)", fontSize: 11, fontWeight: 400 }}>{bots.length}</span>
+        <span style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 400 }}>{bots.length}</span>
+        <button
+          type="button"
+          data-testid="sidebar-new-bot"
+          onClick={() => open(null)}
+          title={bots.length ? "New bot" : "Make your first bot"}
+          style={{ width: 24, height: 24, display: "grid", placeItems: "center", padding: 0, border: "none", borderRadius: "var(--radius-sm)", background: "transparent", color: "var(--text-secondary)", cursor: "pointer" }}
+        >
+          <Plus size={13} aria-hidden="true" />
+          <span className="sr-only">{bots.length ? "New bot" : "Make your first bot"}</span>
+        </button>
       </div>
       {bots.map((bot) => (
         <button
@@ -115,14 +122,6 @@ export function BotsSidebarSection() {
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bot.name}</span>
         </button>
       ))}
-      <button
-        type="button"
-        data-testid="sidebar-new-bot"
-        onClick={() => open(null)}
-        style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 8px 5px 26px", border: "none", borderRadius: 6, background: "transparent", color: "var(--text-secondary)", font: "inherit", fontSize: 12, cursor: "pointer" }}
-      >
-        <Plus size={12} /> {bots.length ? "New bot" : "Make your first bot"}
-      </button>
     </section>
   );
 }

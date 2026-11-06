@@ -1661,3 +1661,226 @@ button:active {
   white-space: nowrap;
   border: 0;
 }
+
+/* Quiet look (2026-11-06): top bar, command menu, status bar. */
+.workbench-header .workbench-command-search {
+  margin-left: auto;
+  margin-right: auto;
+}
+.workbench-command-prompt {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--accent-fill);
+}
+.workbench-icon-button.workbench-copy-pane-details {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+.workbench-icon-button.workbench-copy-pane-details:hover {
+  background: transparent;
+  color: var(--text-primary);
+}
+.workbench-icon-button:focus-visible,
+.gamification-quest-pill:focus-visible,
+.status-bar-quiet button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+.workbench-copy-status {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.gamification-quest-pill:hover,
+.gamification-quest-pill:hover span {
+  color: var(--text-primary) !important;
+}
+.workbench-command-result:last-of-type > div {
+  border-bottom-color: transparent !important;
+}
+.workbench-command-result[data-active="false"] > div:hover {
+  color: var(--text-primary) !important;
+}
+.workbench-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.status-bar-quiet button {
+  background: transparent;
+}
+.status-bar-quiet button:hover svg {
+  color: var(--text-primary);
+  stroke: var(--text-primary);
+}
+/* Pressure only shows itself when it is high; "elevated" stays readable by screen readers. */
+.status-bar-quiet [data-testid="statusbar-system-pressure"][data-severity="elevated"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* ---- Quiet look: left rail + side list (2026-11-06) ----------------------
+   Rail = icons only on the floor colour; the active place gets a 2px orange
+   underline. Session rows are ONE line: provider mark + name + status dot; the
+   task and status words stay in the DOM (tooltip, screen readers, tests). */
+.workspace-rail-mark {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 14px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.workspace-rail-mark-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 13px;
+  border-radius: 1px;
+  background: var(--accent-fill);
+}
+
+.workspace-rail-button {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+}
+
+.workspace-rail-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.workspace-rail-button:hover,
+.workspace-rail-button[data-active="true"]:hover {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+}
+
+.workspace-rail-button[data-active="true"] {
+  color: var(--text-primary) !important;
+}
+
+.workspace-rail-button[data-active="true"]::before {
+  left: 50%;
+  top: auto;
+  bottom: 3px;
+  width: 12px;
+  height: 2px;
+  margin-left: -6px;
+  border-radius: 1px;
+}
+
+.session-sidebar-row.workspace-sidebar-row {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 6px !important;
+}
+
+/* Inactive rows sit on the floor colour (no tile); hover is barely there. */
+.session-sidebar-row.workspace-sidebar-row[data-active="false"] {
+  background: var(--surface-rail) !important;
+}
+
+.session-sidebar-row.workspace-sidebar-row[data-active="false"]:hover,
+.session-sidebar-row.workspace-sidebar-row[data-active="false"]:focus-within {
+  background: var(--surface-hover) !important;
+}
+
+/* The emoji tile gives way to the provider mark. */
+.session-sidebar-row > :first-child {
+  display: none !important;
+}
+
+.session-sidebar-row .session-sidebar-content,
+.session-sidebar-row [data-testid="sidebar-session-summary"] {
+  display: contents !important;
+}
+
+.session-sidebar-row [data-testid="sidebar-session-agent-provider"],
+.session-sidebar-row [data-testid="sidebar-session-regular-signifier"] {
+  order: -1;
+  flex: none;
+  width: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0;
+  color: var(--text-secondary);
+}
+
+.session-sidebar-row [data-testid="sidebar-session-agent-provider"] svg,
+.session-sidebar-row [data-testid="sidebar-session-regular-signifier"] svg {
+  width: 15px;
+  height: 15px;
+}
+
+.session-sidebar-row [data-testid="sidebar-session-title"] {
+  order: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+}
+
+.session-sidebar-row[data-active="true"] [data-testid="sidebar-session-title"] {
+  font-weight: 500 !important;
+}
+
+.session-sidebar-row [data-testid="sidebar-session-attention"] {
+  order: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0;
+}
+
+.session-sidebar-row [data-testid="sidebar-session-summary"] > span[aria-hidden="true"],
+.session-sidebar-row [data-testid="sidebar-session-topic"],
+.session-sidebar-row [data-testid="sidebar-session-goal"] {
+  display: none !important;
+}
+
+/* Hover actions overlay the row end on the row's own colour. */
+.session-sidebar-row .workspace-sidebar-actions {
+  padding-left: 6px;
+  border-radius: 6px;
+  background: inherit;
+}
+
+/* Quiet look: the side list's "new terminal" is a plain icon button (no wash, no glow). */
+.workspace-header-create-button::after {
+  display: none;
+}
+
+.workspace-header-create-button:hover,
+.workspace-header-create-button[data-menu-open="true"] {
+  background: var(--surface-hover) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}

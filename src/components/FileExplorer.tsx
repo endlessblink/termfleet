@@ -150,7 +150,7 @@ const styles: Record<string, CSSProperties> = {
     minWidth: 0,
     height: "var(--explorer-input-height)",
     background: "var(--explorer-input-bg)",
-    border: "1px solid var(--border-control)",
+    border: "1px solid var(--border-default)",
     borderRadius: "var(--explorer-radius-md)",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-mono)",
@@ -171,7 +171,7 @@ const styles: Record<string, CSSProperties> = {
     gap: 5,
     margin: "0 var(--explorer-row-margin-x)",
     paddingRight: 7,
-    borderRadius: "var(--explorer-radius-md)",
+    borderRadius: 0,
     color: "var(--explorer-fg)",
     fontSize: "var(--explorer-row-font-size)",
     lineHeight: 1.15,
@@ -181,7 +181,7 @@ const styles: Record<string, CSSProperties> = {
     transition: "background var(--motion-fast), color var(--motion-fast), box-shadow var(--motion-fast)",
   },
   rootRow: {
-    background: "var(--surface-hover)",
+    background: "transparent",
     color: "var(--explorer-root-fg)",
     fontWeight: "var(--explorer-root-row-weight)",
     boxShadow: "none",
@@ -240,15 +240,17 @@ const styles: Record<string, CSSProperties> = {
     minWidth: 0,
     display: "flex",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
+    paddingLeft: 6,
     color: "var(--explorer-muted)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
   },
   footerCount: {
     height: 18,
     display: "inline-flex",
     alignItems: "center",
-    padding: "0 6px",
+    padding: 0,
     border: "1px solid transparent",
     borderRadius: "var(--radius-sm)",
     background: "transparent",
@@ -647,8 +649,8 @@ function TreeRow({
   const selected = selectedPath === entry.path;
   const selectedStyle: CSSProperties = selected
     ? {
-        background: "linear-gradient(90deg, rgba(217, 154, 69, 0.16), rgba(217, 154, 69, 0.05))",
-        boxShadow: "var(--shadow-selected-row)",
+        background: "var(--surface-selected)",
+        boxShadow: "inset 2px 0 0 var(--accent-fill)",
       }
     : {};
 
@@ -1048,8 +1050,9 @@ export function FileExplorer({ openFolderRequest = 0 }: { openFolderRequest?: nu
             ...styles.rootRow,
             paddingLeft: 4,
             background: selectedPath === resolvedRoot
-              ? "linear-gradient(90deg, rgba(217, 154, 69, 0.16), rgba(217, 154, 69, 0.05))"
+              ? "var(--surface-selected)"
               : String(styles.rootRow.background),
+            boxShadow: selectedPath === resolvedRoot ? "inset 2px 0 0 var(--accent-fill)" : "none",
           }}
           title={resolvedRoot}
           tabIndex={0}
@@ -1079,19 +1082,6 @@ export function FileExplorer({ openFolderRequest = 0 }: { openFolderRequest?: nu
       </div>
 
       <div style={styles.footer}>
-        <div
-          className="workspace-explorer-footer-tab"
-          style={{
-            ...styles.footerTab,
-            padding: "0 10px",
-            background: "rgba(217, 154, 69, 0.12)",
-            borderColor: "rgba(217, 154, 69, 0.38)",
-            color: "var(--accent-live)",
-          }}
-        >
-          <ExplorerIcon type="workspace" open />
-          Files
-        </div>
         <div style={styles.footerStatus} title={`${folderCount} folders, ${fileCount} files at root`}>
           <span style={styles.footerCount}>{rootEntries.length}</span>
           <span>{folderCount} dirs</span>

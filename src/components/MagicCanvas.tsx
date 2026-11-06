@@ -20,11 +20,11 @@ import {
   Ban,
   Bot,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   ClipboardCopy,
   Columns3,
   FileText,
+  Folder,
   Globe,
   LocateFixed,
   Layers3,
@@ -333,50 +333,51 @@ const styles: Record<string, CSSProperties> = {
   },
   toolbar: {
     position: "absolute",
-    top: 14,
-    right: 14,
+    left: "50%",
+    bottom: 22,
     zIndex: 22,
+    transform: "translateX(-50%)",
     display: "flex",
     alignItems: "center",
     gap: 2,
     padding: 4,
-    // Translucent + blurred so the map grid and any node text underneath stay
-    // legible instead of being hidden behind an opaque slab. `.magic-canvas-glass`
-    // supplies the blur (with a more-opaque @supports fallback).
-    background: "color-mix(in srgb, var(--surface-raised) 70%, transparent)",
-    border: "1px solid transparent",
-    borderRadius: "var(--radius-lg)",
-    boxShadow: "none",
-    animation: "workbench-popover-in var(--motion-med)",
+    // Quiet look: one floating icon bar on the floor colour, a hairline edge,
+    // no glass blur (blur repaints slowly under software drawing, TF-015).
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 14,
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+    backdropFilter: "none",
+    WebkitBackdropFilter: "none",
     transition: "opacity var(--motion-med)",
   },
   projectStrip: {
     position: "absolute",
     top: 14,
-    left: 14,
+    left: 16,
     zIndex: 22,
     display: "flex",
     alignItems: "center",
     gap: 2,
-    padding: 4,
+    padding: 3,
     // Show a handful of projects; the rest are a side-scroll away.
-    maxWidth: "min(640px, calc(100% - 560px))",
+    maxWidth: "min(640px, calc(100% - 120px))",
     minWidth: 0,
     overflowX: "auto",
     overscrollBehaviorX: "contain",
     scrollSnapType: "x proximity",
     scrollbarWidth: "none",
     maskImage:
-      "linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%)",
-    background: "color-mix(in srgb, var(--surface-raised) 70%, transparent)",
-    border: "1px solid transparent",
-    borderRadius: 13,
-    boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 12px 34px rgba(0, 0, 0, 0.42)",
-    animation: "workbench-popover-in var(--motion-med)",
+      "linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 18px), transparent 100%)",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
+    boxShadow: "none",
+    backdropFilter: "none",
+    WebkitBackdropFilter: "none",
   },
   projectChip: {
-    height: 28,
+    height: 30,
     flex: "0 0 auto",
     display: "inline-flex",
     alignItems: "center",
@@ -384,7 +385,7 @@ const styles: Record<string, CSSProperties> = {
     padding: "0 10px",
     scrollSnapAlign: "start",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 9,
     background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
@@ -395,6 +396,7 @@ const styles: Record<string, CSSProperties> = {
   },
   projectChipCount: {
     color: "var(--text-muted)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
   },
   toolbarCollapsed: {
@@ -407,14 +409,14 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 2,
-    padding: 4,
+    padding: 3,
     transform: "translate(-50%, -100%)",
-    background: "color-mix(in srgb, var(--surface-raised) 70%, transparent)",
-    border: "1px solid transparent",
-    borderRadius: 13,
-    boxShadow:
-      "inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 12px 34px rgba(0, 0, 0, 0.42)",
-    animation: "workbench-popover-in var(--motion-fast)",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+    backdropFilter: "none",
+    WebkitBackdropFilter: "none",
     pointerEvents: "auto",
   },
   selectionCount: {
@@ -423,42 +425,41 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     padding: "0 8px",
     marginRight: 2,
-    borderRadius: "var(--radius-sm)",
-    background: "var(--accent-tint)",
-    color: "var(--accent)",
+    color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
-    fontSize: 11,
+    fontSize: 12,
     whiteSpace: "nowrap",
   },
   mapChip: {
-    height: 28,
+    width: 36,
+    height: 36,
     display: "inline-flex",
     alignItems: "center",
-    gap: 6,
-    padding: "0 7px 0 8px",
+    justifyContent: "center",
+    gap: 2,
+    padding: 0,
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 9,
     background: "transparent",
-    color: "var(--accent-live)",
+    color: "var(--text-muted)",
     fontFamily: "var(--font-ui)",
-    fontSize: 11,
-    letterSpacing: 0,
-    textTransform: "uppercase",
+    fontSize: 12,
     cursor: "pointer",
     transition: "background var(--motion-fast), color var(--motion-fast)",
   },
   toolButton: {
-    height: 28,
+    width: 36,
+    height: 36,
     display: "inline-flex",
     alignItems: "center",
-    gap: 7,
+    justifyContent: "center",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 9,
     background: "transparent",
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
     fontFamily: "var(--font-ui)",
     fontSize: 12,
-    padding: "0 10px 0 8px",
+    padding: 0,
     whiteSpace: "nowrap",
     cursor: "pointer",
     pointerEvents: "auto",
@@ -466,15 +467,15 @@ const styles: Record<string, CSSProperties> = {
       "background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast)",
   },
   iconButton: {
-    height: 28,
+    height: 30,
     width: 30,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 8,
     background: "transparent",
-    color: "var(--text-secondary)",
+    color: "var(--text-muted)",
     cursor: "pointer",
     pointerEvents: "auto",
     transition:
@@ -482,31 +483,33 @@ const styles: Record<string, CSSProperties> = {
   },
   tidyMenu: {
     position: "absolute",
-    top: "calc(100% + 7px)",
-    right: 0,
+    bottom: "calc(100% + 10px)",
+    left: "50%",
+    transform: "translateX(-50%)",
     zIndex: 30,
-    minWidth: 214,
+    minWidth: 230,
     display: "grid",
     gap: 2,
     padding: 4,
-    background: "color-mix(in srgb, var(--surface-raised) 82%, transparent)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-md)",
-    boxShadow: "var(--elev-menu)",
-    animation: "workbench-popover-in var(--motion-fast)",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
+    backdropFilter: "none",
+    WebkitBackdropFilter: "none",
   },
   tidyMenuItem: {
     display: "flex",
     alignItems: "center",
     gap: 9,
-    height: 30,
-    padding: "0 9px",
+    height: 32,
+    padding: "0 10px",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 8,
     background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
-    fontSize: 12,
+    fontSize: 13,
     textAlign: "left",
     whiteSpace: "nowrap",
     cursor: "pointer",
@@ -514,20 +517,19 @@ const styles: Record<string, CSSProperties> = {
   },
   agentLaneOverlay: {
     position: "absolute",
-    left: 14,
-    bottom: 14,
+    left: 16,
+    bottom: 22,
     zIndex: 20,
     minWidth: 286,
     maxWidth: 420,
     maxHeight: 280,
     display: "grid",
     gap: 8,
-    padding: "9px 10px",
-    background: "color-mix(in srgb, var(--surface-raised) 94%, transparent)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-md)",
-    boxShadow: "var(--elev-menu)",
-    animation: "workbench-popover-in var(--motion-med)",
+    padding: "10px 12px",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
+    boxShadow: "none",
     overflowY: "auto",
   },
   agentLaneHeader: {
@@ -550,7 +552,8 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     padding: "0 6px",
     borderRadius: "var(--radius-sm)",
-    background: "var(--surface-rail)",
+    border: "1px solid var(--border-default)",
+    background: "transparent",
     color: "var(--text-secondary)",
     fontSize: 11,
   },
@@ -577,42 +580,46 @@ const styles: Record<string, CSSProperties> = {
   },
   toolbarDivider: {
     width: 1,
-    height: 18,
-    background: "var(--border-subtle)",
-    margin: "0 4px",
+    height: 20,
+    background: "var(--border-default)",
+    margin: "0 3px",
     flex: "0 0 auto",
   },
   viewportControls: {
     position: "absolute",
-    right: 12,
-    bottom: 12,
+    right: 18,
+    bottom: 22,
     zIndex: 20,
     display: "flex",
     alignItems: "center",
-    gap: 4,
-    padding: 5,
-    background: "color-mix(in srgb, var(--surface-raised) 94%, transparent)",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-md)",
-    boxShadow: "var(--elev-menu)",
-    animation: "workbench-popover-in var(--motion-med)",
+    gap: 2,
+    padding: 3,
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
+    boxShadow: "none",
   },
   zoomReadout: {
-    minWidth: 54,
+    minWidth: 44,
     textAlign: "center",
     color: "var(--text-secondary)",
     fontSize: 12,
-    fontFamily: "var(--font-ui)",
+    fontFamily: "var(--font-mono)",
+    fontVariantNumeric: "tabular-nums",
   },
   button: {
-    height: 28,
+    height: 32,
+    minWidth: 32,
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-rail)",
-    color: "var(--text-secondary)",
+    borderRadius: 9,
+    background: "transparent",
+    color: "var(--text-muted)",
     fontFamily: "var(--font-ui)",
     fontSize: 12,
-    padding: "0 10px",
+    padding: "0 6px",
     cursor: "pointer",
     pointerEvents: "auto",
     transition:
@@ -651,7 +658,7 @@ const styles: Record<string, CSSProperties> = {
     flexDirection: "column",
     background: "var(--surface-panel)",
     border: "1px solid var(--border-default)",
-    borderRadius: "var(--radius-lg)",
+    borderRadius: 10,
     boxShadow: "none",
     overflow: "visible",
     transition:
@@ -662,10 +669,12 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 8,
-    padding: "0 9px 0 11px",
-    borderBottom: "1px solid var(--border-default)",
+    padding: "0 10px 0 12px",
+    borderBottom: "1px solid var(--border-subtle)",
     background:
-      "var(--surface-panel)" /* TF-015: solid, gradients repaint slowly in software */,
+      "transparent" /* TF-015: solid, gradients repaint slowly in software */,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     cursor: "grab",
     userSelect: "none",
   },
@@ -1128,12 +1137,11 @@ const styles: Record<string, CSSProperties> = {
     height: 18,
     display: "flex",
     alignItems: "center",
-    padding: "0 6px",
-    borderRadius: "var(--radius-sm)",
-    background: "rgba(217, 154, 69, 0.12)",
-    color: "var(--accent-live)",
+    padding: 0,
+    borderRadius: 0,
+    background: "transparent",
+    color: "var(--text-muted)",
     fontSize: 11,
-    textTransform: "uppercase",
     letterSpacing: 0,
   },
   projectEmojiBadge: {
@@ -1144,10 +1152,9 @@ const styles: Record<string, CSSProperties> = {
     placeItems: "center",
     border: "1px solid transparent",
     borderRadius: "var(--radius-sm)",
-    background: "color-mix(in srgb, var(--surface-rail) 86%, transparent)",
+    background: "transparent",
     fontSize: 14,
     lineHeight: 1,
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.04)",
   },
   projectEmojiZoomBadge: {
     position: "absolute",
@@ -1158,14 +1165,12 @@ const styles: Record<string, CSSProperties> = {
     height: 34,
     display: "grid",
     placeItems: "center",
-    border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "color-mix(in srgb, var(--surface-raised) 94%, transparent)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 9,
+    background: "var(--surface-base)",
     fontSize: 21,
     lineHeight: 1,
     pointerEvents: "none",
-    boxShadow:
-      "0 10px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.05)",
   },
   taskBadge: {
     height: 22,
@@ -2068,14 +2073,14 @@ const styles: Record<string, CSSProperties> = {
   },
   headerButton: {
     border: "1px solid transparent",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
+    background: "transparent",
+    color: "var(--text-muted)",
     cursor: "pointer",
     fontFamily: "var(--font-ui)",
     fontSize: 12,
     height: 24,
     minWidth: 24,
-    borderRadius: "var(--radius-md)",
+    borderRadius: 7,
     padding: "0 5px",
     transition:
       "background var(--motion-fast), border-color var(--motion-fast), color var(--motion-fast)",
@@ -2085,11 +2090,11 @@ const styles: Record<string, CSSProperties> = {
     zIndex: 8,
   },
   cornerHandle: {
-    width: 14,
-    height: 14,
+    width: 12,
+    height: 12,
     border: "1px solid transparent",
     borderRadius: 3,
-    background: "var(--surface-rail)",
+    background: "var(--border-default)",
   },
   edgeHandle: {
     background: "transparent",
@@ -2101,11 +2106,53 @@ const styles: Record<string, CSSProperties> = {
     zIndex: 7,
     padding: "2px 6px",
     borderRadius: 4,
-    background: "color-mix(in srgb, var(--surface-sunken) 90%, transparent)",
-    border: "1px solid transparent",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
     color: "var(--text-secondary)",
     fontSize: 11,
+    fontFamily: "var(--font-mono)",
+    pointerEvents: "none",
+  },
+  srOnly: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    margin: -1,
+    padding: 0,
+    overflow: "hidden",
+    clip: "rect(0 0 0 0)",
+    whiteSpace: "nowrap",
+    border: 0,
+  },
+  projectZone: {
+    position: "absolute",
+    border: "1px solid var(--border-default)",
+    borderRadius: 16,
+    pointerEvents: "none",
+  },
+  projectZoneLabel: {
+    position: "absolute",
+    top: -26,
+    left: 4,
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
+    fontSize: 12,
+    whiteSpace: "nowrap",
+  },
+  minimap: {
+    position: "absolute",
+    right: 18,
+    bottom: 70,
+    zIndex: 20,
+    width: 180,
+    height: 110,
+    overflow: "hidden",
+    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 12,
     pointerEvents: "none",
   },
   empty: {
@@ -7718,7 +7765,7 @@ export function MagicCanvas() {
       aria-label="Operations map"
       style={{
         ...styles.shell,
-        backgroundSize: `${128 * canvasState.viewport.zoom}px ${128 * canvasState.viewport.zoom}px, ${128 * canvasState.viewport.zoom}px ${128 * canvasState.viewport.zoom}px, auto`,
+        backgroundSize: `${Math.max(16, 24 * canvasState.viewport.zoom)}px ${Math.max(16, 24 * canvasState.viewport.zoom)}px, auto`,
         backgroundPosition: `${canvasState.viewport.x}px ${canvasState.viewport.y}px`,
       }}
       onMouseDown={onCanvasMouseDown}
@@ -7772,8 +7819,8 @@ export function MagicCanvas() {
           aria-expanded={toolbarOpen}
           onClick={() => setToolbarOpen((open) => !open)}
         >
-          <Layers3 size={13} strokeWidth={1.8} />
-          Map
+          <Layers3 size={16} strokeWidth={1.8} />
+          <span style={styles.srOnly}>Map</span>
           <ChevronRight
             size={12}
             strokeWidth={2}
@@ -7790,12 +7837,12 @@ export function MagicCanvas() {
             <button
               className="magic-canvas-button"
               style={styles.toolButton}
-              title="Add a drawing board to the map"
-              aria-label="Add drawing board"
-              onClick={addBoard}
+              title="Add a terminal to the map"
+              aria-label="Add terminal"
+              onClick={addTerminal}
             >
-              <PenLine size={14} strokeWidth={1.8} />
-              Board
+              <TerminalSquare size={17} strokeWidth={1.7} />
+              <span style={styles.srOnly}>Terminal</span>
             </button>
             <button
               className="magic-canvas-button"
@@ -7804,18 +7851,18 @@ export function MagicCanvas() {
               aria-label="Add note"
               onClick={addNote}
             >
-              <NotebookText size={14} strokeWidth={1.8} />
-              Note
+              <NotebookText size={17} strokeWidth={1.7} />
+              <span style={styles.srOnly}>Note</span>
             </button>
             <button
               className="magic-canvas-button"
               style={styles.toolButton}
-              title="Add a terminal to the map"
-              aria-label="Add terminal"
-              onClick={addTerminal}
+              title="Add a drawing board to the map"
+              aria-label="Add drawing board"
+              onClick={addBoard}
             >
-              <TerminalSquare size={14} strokeWidth={1.8} />
-              Terminal
+              <PenLine size={17} strokeWidth={1.7} />
+              <span style={styles.srOnly}>Board</span>
             </button>
             <button
               className="magic-canvas-button"
@@ -7824,8 +7871,8 @@ export function MagicCanvas() {
               aria-label="Add file"
               onClick={addFile}
             >
-              <FileText size={14} strokeWidth={1.8} />
-              File
+              <FileText size={17} strokeWidth={1.7} />
+              <span style={styles.srOnly}>File</span>
             </button>
             <span style={styles.toolbarDivider} aria-hidden="true" />
             <div style={{ position: "relative" }}>
@@ -7842,13 +7889,8 @@ export function MagicCanvas() {
                 disabled={!canTidyCanvas}
                 onClick={() => setTidyMenuOpen((open) => !open)}
               >
-                <Wand2 size={14} strokeWidth={1.8} />
-                Tidy
-                <ChevronDown
-                  size={11}
-                  strokeWidth={2}
-                  style={{ opacity: 0.5 }}
-                />
+                <Wand2 size={17} strokeWidth={1.7} />
+                <span style={styles.srOnly}>Tidy</span>
               </button>
               {tidyMenuOpen && (
                 <div
@@ -7906,8 +7948,8 @@ export function MagicCanvas() {
                 useWorkspaceStore.getState().setWorkspaceMode("agents");
               }}
             >
-              <Eraser size={14} strokeWidth={1.8} />
-              Clean up
+              <Eraser size={17} strokeWidth={1.7} />
+              <span style={styles.srOnly}>Clean up</span>
             </button>
           </>
         )}
@@ -10140,6 +10182,25 @@ export function MagicCanvas() {
         onMouseDown={onCanvasMouseDown}
         onContextMenu={openCanvasMenu}
       >
+        {mapProjects.map((project) => (
+          <div
+            key={`zone-${project.id}`}
+            data-testid="map-project-zone"
+            aria-hidden="true"
+            style={{
+              ...styles.projectZone,
+              left: project.minX - 24,
+              top: project.minY - 24,
+              width: project.maxX - project.minX + 48,
+              height: project.maxY - project.minY + 48,
+            }}
+          >
+            <span style={styles.projectZoneLabel}>
+              <Folder size={13} strokeWidth={1.7} />
+              {project.label}
+            </span>
+          </div>
+        ))}
         {childLinks.map((link) => {
           // One small SVG per link, sized to the link itself: a single
           // map-wide SVG made every drag frame repaint far more than the line.
@@ -10199,6 +10260,66 @@ export function MagicCanvas() {
         data-testid="canvas-terminal-overlay-layer"
         style={styles.terminalOverlayLayer}
       />
+
+      {canvasState.nodes.length > 0 && containerSize.width > 0 && (() => {
+        const { x: vx, y: vy, zoom: vz } = canvasState.viewport;
+        const view = {
+          minX: -vx / vz,
+          minY: -vy / vz,
+          maxX: (containerSize.width - vx) / vz,
+          maxY: (containerSize.height - vy) / vz,
+        };
+        let minX = view.minX;
+        let minY = view.minY;
+        let maxX = view.maxX;
+        let maxY = view.maxY;
+        for (const node of canvasState.nodes) {
+          minX = Math.min(minX, node.x);
+          minY = Math.min(minY, node.y);
+          maxX = Math.max(maxX, node.x + node.width);
+          maxY = Math.max(maxY, node.y + node.height);
+        }
+        const pad = 10;
+        const scale = Math.min(
+          (180 - pad * 2) / Math.max(1, maxX - minX),
+          (110 - pad * 2) / Math.max(1, maxY - minY),
+        );
+        const ox = pad + ((180 - pad * 2) - (maxX - minX) * scale) / 2;
+        const oy = pad + ((110 - pad * 2) - (maxY - minY) * scale) / 2;
+        const box = (x: number, y: number, w: number, h: number) => ({
+          left: ox + (x - minX) * scale,
+          top: oy + (y - minY) * scale,
+          width: Math.max(2, w * scale),
+          height: Math.max(2, h * scale),
+        });
+        return (
+          <div
+            style={styles.minimap}
+            data-testid="map-minimap"
+            aria-hidden="true"
+          >
+            {canvasState.nodes.map((node) => (
+              <span
+                key={node.id}
+                style={{
+                  position: "absolute",
+                  ...box(node.x, node.y, node.width, node.height),
+                  border: "1px dashed var(--border-strong)",
+                  borderRadius: 3,
+                }}
+              />
+            ))}
+            <span
+              style={{
+                position: "absolute",
+                ...box(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY),
+                border: "1.5px solid var(--text-muted)",
+                borderRadius: 5,
+              }}
+            />
+          </div>
+        );
+      })()}
 
       <div style={styles.viewportControls}>
         <button

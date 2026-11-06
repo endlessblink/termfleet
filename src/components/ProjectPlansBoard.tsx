@@ -68,8 +68,8 @@ function FocusCard({ task }: { task: ProjectTask }) {
   const [expanded, setExpanded] = useState(false);
   return <article className="watchpost-task-card pb-card" data-status={task.status} data-expanded={expanded}>
     <button type="button" className="pb-card-head" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>
-      <span className="pb-card-top"><StatusDot state={STATUS_STATE[task.status]} /><span className="pb-id">{task.id}</span><Meta task={task} /></span>
       <strong className="pb-card-title">{task.title}</strong>
+      <span className="pb-card-top"><StatusDot state={STATUS_STATE[task.status]} /><span className="pb-id">{task.id}</span><Meta task={task} /></span>
     </button>
     {expanded && <TaskDetail task={task} />}
   </article>;
@@ -245,28 +245,36 @@ export function ProjectPlansBoard() {
       </div>
       {discoveryFailed && <p role="status" className="project-board-notice">The project list could not be refreshed. Projects open in your workspace are still here.</p>}
       {loading ? <div className="project-board-loading" role="status">Reading the project plan…</div> :
-        !tasks.length ? <div className="project-board-empty-state"><AlertCircle size={22} /><h2>No tasks in this project’s plan yet</h2><p>Pick another project, or ask an agent to add tasks to this project’s plan.</p><button type="button" onClick={() => setPickerOpen(true)}>Choose a project</button></div> :
+        !tasks.length ? <div className="project-board-empty-state"><AlertCircle size={18} aria-hidden="true" /><h2>No tasks in this project’s plan yet</h2><p>Pick another project, or ask an agent to add tasks to this project’s plan.</p><button type="button" onClick={() => setPickerOpen(true)}>Choose a project</button></div> :
         <div className="pb-sections">
+          <div className="pb-col pb-col--now">
           <section className="pb-section pb-section--now" aria-label="In Progress">
-            <h2><StatusDot state="running" /><span>Working on now</span><span className="pb-count">{moving.length}</span></h2>
+            <h2 title="Working on now"><StatusDot state="running" /><span>Now</span><span className="pb-count">{moving.length}</span></h2>
             {moving.length ? <div className="pb-cards">{moving.map((task) => <FocusCard key={task.id} task={task} />)}</div> : emptyLine("Nothing is in progress. Pick something from Up next.")}
           </section>
           {(stuck.length > 0 || count("blocked") > 0) && <section className="pb-section pb-section--stuck" aria-label="Blocked">
-            <h2><StatusDot state="waiting" /><span>Stuck — needs a decision</span><span className="pb-count">{stuck.length}</span></h2>
+            <h2 title="Stuck — needs a decision"><StatusDot state="waiting" /><span>Stuck</span><span className="pb-count">{stuck.length}</span></h2>
             {stuck.length ? <div className="pb-cards">{stuck.map((task) => <FocusCard key={task.id} task={task} />)}</div> : emptyLine("")}
           </section>}
+          </div>
+          <div className="pb-col pb-col--next">
           <section className="pb-section" aria-label="To Do">
-            <h2><StatusDot state="idle" /><span>Up next</span><span className="pb-count">{next.length}</span><small>most urgent first</small></h2>
+            <h2 title="Up next, most urgent first"><StatusDot state="idle" /><span>Next</span><span className="pb-count">{next.length}</span></h2>
             {next.length ? <PriorityGroups tasks={next} /> : emptyLine("Nothing waiting. The plan is clear.")}
           </section>
           {unsorted.length > 0 && <section className="pb-section pb-section--quiet" aria-label="Unsorted">
-            <h2><StatusDot state="idle" /><span>No status in the plan</span><span className="pb-count">{unsorted.length}</span><small>the plan doesn’t say where these stand</small></h2>
+            <h2 title="The plan doesn’t say where these stand"><StatusDot state="idle" /><span>No status in the plan</span><span className="pb-count">{unsorted.length}</span></h2>
             <ul className="pb-rows">{unsorted.map((task) => <TaskRow key={task.id} task={task} />)}</ul>
           </section>}
-          {showDone && <section className="pb-section pb-section--quiet" aria-label="Done">
+          </div>
+          <div className="pb-col pb-col--done">
+          {showDone ? <section className="pb-section pb-section--quiet" aria-label="Done">
             <h2><StatusDot state="done" /><span>Done</span><span className="pb-count">{finished.length}</span></h2>
             {finished.length ? <ul className="pb-rows">{finished.map((task) => <TaskRow key={task.id} task={task} />)}</ul> : emptyLine("Nothing finished yet.")}
-          </section>}
+          </section> : <div className="pb-section pb-section--quiet pb-section--folded">
+            <h2 title="Turn on Show Done to list finished tasks"><StatusDot state="done" /><span>Done</span><span className="pb-count">{done}</span></h2>
+          </div>}
+          </div>
         </div>}
     </main>
   </section>;

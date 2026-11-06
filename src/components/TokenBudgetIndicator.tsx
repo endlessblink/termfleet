@@ -141,25 +141,22 @@ export function TokenBudgetIndicator({
           display: "inline-flex",
           alignItems: "center",
           gap: 5,
-          padding: "0 7px",
+          padding: "0 6px",
           borderRadius: 5,
-          border: `1px solid color-mix(in srgb, ${color} ${signal.level === "normal" ? 28 : 58}%, transparent)`,
-          background:
-            signal.level === "normal"
-              ? "var(--surface-rail)"
-              : `color-mix(in srgb, ${color} ${signal.level === "critical" ? 22 : 14}%, var(--surface-rail))`,
+          border: signal.level === "normal" ? "1px solid transparent" : "1px solid var(--border-default)",
+          background: "transparent",
           boxShadow:
-            signal.level === "critical" ? `inset 3px 0 0 ${color}` : "none",
-          color,
-          fontFamily: "var(--font-ui)",
+            signal.level === "critical" ? `inset 2px 0 0 ${color}` : "none",
+          color: signal.level === "normal" ? "var(--text-tertiary)" : color,
+          fontFamily: "var(--font-mono)",
           fontSize: 11,
-          fontWeight: 500,
+          fontWeight: 400,
           whiteSpace: "nowrap",
           cursor: "pointer",
         }}
       >
         <Gauge size={12} strokeWidth={2} />
-        {signal.level !== "normal" && <span>Token budget</span>}
+        {signal.level !== "normal" && <span style={{ fontFamily: "var(--font-ui)" }}>Token budget</span>}
         <span>{signal.modelLabel}</span>
         {signal.reasoningLabel && <span>{signal.reasoningLabel}</span>}
         <span>{signal.contextPercent}%</span>
@@ -185,8 +182,8 @@ export function TokenBudgetIndicator({
               display: "grid",
               gap: 7,
               padding: "10px 12px",
-              border: `1px solid color-mix(in srgb, ${color} 46%, transparent)`,
-              borderRadius: 7,
+              border: "1px solid var(--border-strong)",
+              borderRadius: 10,
               background: "var(--surface-raised)",
               boxShadow:
                 "0 10px 24px color-mix(in srgb, var(--surface-rail) 70%, transparent)",
@@ -241,9 +238,9 @@ export function TokenBudgetIndicator({
                 justifySelf: "start",
                 minHeight: 28,
                 padding: "0 10px",
-                border: `1px solid color-mix(in srgb, ${color} 52%, transparent)`,
+                border: "1px solid var(--border-strong)",
                 borderRadius: 5,
-                background: `color-mix(in srgb, ${color} 14%, var(--surface-rail))`,
+                background: "transparent",
                 color,
                 fontFamily: "var(--font-ui)",
                 fontSize: 11,

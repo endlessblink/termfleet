@@ -22,12 +22,13 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     gap: 8,
     padding: "0 10px",
-    borderBottom: "1px solid var(--border-default)",
-    background: "var(--surface-panel)",
+    borderBottom: "1px solid var(--border-subtle)",
+    background: "transparent",
   },
   statusDot: {
-    width: 8,
-    height: 8,
+    flex: "0 0 auto",
+    width: 7,
+    height: 7,
     borderRadius: "50%",
     background: "var(--state-running)",
   },
@@ -49,9 +50,9 @@ const styles: Record<string, CSSProperties> = {
     flex: 1,
     minWidth: 0,
     height: 28,
-    border: "1px solid var(--border-control)",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-base)",
+    border: "1px solid var(--border-default)",
+    borderRadius: 8,
+    background: "transparent",
     color: "var(--text-primary)",
     fontFamily: "var(--font-mono)",
     fontSize: 12,
@@ -63,17 +64,18 @@ const styles: Record<string, CSSProperties> = {
     display: "grid",
     placeItems: "center",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
+    borderRadius: 7,
+    background: "transparent",
+    color: "var(--text-muted)",
     cursor: "pointer",
   },
   quickButton: {
     height: 28,
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
+    borderRadius: 7,
+    background: "transparent",
+    color: "var(--text-muted)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
     padding: "0 8px",
     cursor: "pointer",
@@ -199,11 +201,6 @@ export function LocalhostPreview({
           style={{
             ...styles.statusDot,
             background: reachability === "offline" ? "var(--accent-danger)" : reachability === "checking" ? "var(--accent-warning)" : "var(--accent-success)",
-            boxShadow: reachability === "offline"
-              ? "0 0 0 3px rgba(234, 88, 88, 0.14)"
-              : reachability === "checking"
-                ? "0 0 0 3px rgba(226, 181, 83, 0.14)"
-                : "0 0 0 3px rgba(127, 198, 129, 0.12)",
           }}
           aria-hidden="true"
           title="Some apps may block iframe embedding with CSP or X-Frame-Options."

@@ -205,7 +205,7 @@ export function LinksView() {
     <div ref={containerRef} style={styles.canvas}>
       <svg style={styles.edgeLayer} aria-hidden="true">
         {edges.map((edge) => (
-          <path key={edge.key} d={edge.d} fill="none" stroke={edge.color} strokeWidth={2} strokeOpacity={0.9} />
+          <path key={edge.key} d={edge.d} fill="none" stroke={edge.color} strokeWidth={1.5} strokeOpacity={0.7} />
         ))}
       </svg>
 
@@ -314,11 +314,11 @@ const cardBase: CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 10,
-  padding: "10px 12px",
-  borderRadius: "var(--radius-lg, 10px)",
-    border: "1px solid transparent",
-  background: "var(--surface-raised)",
-  boxShadow: "var(--shadow-card)",
+  padding: "9px 12px",
+  borderRadius: 10,
+  border: "1px solid var(--border-default)",
+  background: "var(--surface-base)",
+  boxShadow: "none",
   minWidth: 0,
 };
 
@@ -329,9 +329,7 @@ const styles: Record<string, CSSProperties> = {
     height: "100%",
     overflow: "auto",
     padding: "28px 32px",
-    background:
-      "linear-gradient(var(--canvas-grid-soft, rgba(255,255,255,0.02)) 1px, transparent 1px), linear-gradient(90deg, var(--canvas-grid-soft, rgba(255,255,255,0.02)) 1px, transparent 1px), var(--surface-sunken)",
-    backgroundSize: "56px 56px",
+    background: "var(--surface-base)",
   },
   edgeLayer: {
     position: "absolute",
@@ -357,19 +355,17 @@ const styles: Record<string, CSSProperties> = {
     minWidth: 0,
   },
   columnLabel: {
-    fontSize: 11,
-    fontWeight: 500,
+    fontSize: 12,
+    fontWeight: 400,
     letterSpacing: 0,
-    textTransform: "uppercase",
-    color: "var(--text-tertiary, #8a8f93)",
+    color: "var(--text-tertiary)",
     marginBottom: 2,
   },
   subLabel: {
-    fontSize: 11,
-    fontWeight: 500,
+    fontSize: 12,
+    fontWeight: 400,
     letterSpacing: 0,
-    textTransform: "uppercase",
-    color: "var(--text-tertiary, #8a8f93)",
+    color: "var(--text-tertiary)",
     marginTop: 8,
   },
   projectCard: { ...cardBase },
@@ -387,8 +383,8 @@ const styles: Record<string, CSSProperties> = {
     color: "var(--text-primary)",
   },
   sessionCardActive: {
-    border: "1px solid transparent",
-    boxShadow: "0 0 0 1px var(--accent-primary), var(--shadow-card)",
+    background: "var(--surface-selected)",
+    boxShadow: "inset 2px 0 0 var(--accent-fill)",
   },
   sessionEmoji: {
     fontSize: 16,
@@ -409,8 +405,9 @@ const styles: Record<string, CSSProperties> = {
     gap: 6,
   },
   cardSub: {
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
-    color: "var(--text-secondary)",
+    color: "var(--text-tertiary)",
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -435,12 +432,12 @@ const styles: Record<string, CSSProperties> = {
     width: 6,
     height: 6,
     borderRadius: "50%",
-    background: "var(--accent-warning)",
+    background: "var(--state-waiting)",
     flexShrink: 0,
   },
   filesEmpty: {
     fontSize: 12,
-    color: "var(--text-tertiary, #8a8f93)",
+    color: "var(--text-tertiary)",
     padding: "8px 4px",
   },
   empty: {
@@ -450,7 +447,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    background: "var(--surface-sunken)",
+    background: "var(--surface-base)",
     padding: 24,
     textAlign: "center",
   },
@@ -461,7 +458,7 @@ const styles: Record<string, CSSProperties> = {
   },
   emptyBody: {
     fontSize: 12,
-    color: "var(--text-secondary)",
+    color: "var(--text-tertiary)",
     maxWidth: 360,
     lineHeight: 1.5,
   },

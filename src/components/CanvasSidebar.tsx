@@ -56,8 +56,8 @@ const styles: Record<string, CSSProperties> = {
   sectionLabel: {
     padding: "8px 10px 6px",
     color: "var(--text-secondary)",
-    fontSize: 11,
-    textTransform: "uppercase",
+    fontSize: 12,
+    textTransform: "none",
     letterSpacing: 0,
     fontWeight: 500,
   },

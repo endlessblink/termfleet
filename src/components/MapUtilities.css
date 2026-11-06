@@ -7,3 +7,8 @@
   .map-utility-content .map-service-row { grid-template-columns:minmax(0,1fr) !important; }
   .map-service-row > .map-service-actions { justify-self:start !important; }
 }
+
+/* Quiet look: rows answer the pointer with a barely-there fill, no boxes. */
+.map-service-row { cursor: pointer; border-radius: 8px; transition: background var(--motion-fast); }
+.map-service-row:hover { background: var(--surface-hover) !important; }
+.map-utility-meta { font-variant-numeric: tabular-nums; }

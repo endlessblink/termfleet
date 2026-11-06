@@ -6,7 +6,6 @@ import {
   AtSign,
   Bot,
   CirclePlay,
-  Command,
   Copy,
   FileText,
   FolderTree,
@@ -18,6 +17,7 @@ import {
   Maximize2,
   PanelBottom,
   PanelRight,
+  Plus,
   Rocket,
   RotateCcw,
   Search,
@@ -53,22 +53,23 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
-    gap: 10,
-    padding: "0 18px",
+    gap: 4,
+    padding: "0 12px",
     background: "var(--surface-chrome)",
     borderBottom: "1px solid var(--border-default)",
     position: "relative",
   },
   contextCrumb: {
     position: "absolute",
-    left: 18,
+    left: 12,
     display: "flex",
     alignItems: "center",
-    gap: 7,
+    gap: 8,
+    padding: "0 10px",
     maxWidth: "min(280px, calc(50vw - 340px))",
     minWidth: 0,
     overflow: "hidden",
-    fontSize: 12,
+    fontSize: 13,
     color: "var(--text-secondary)",
     whiteSpace: "nowrap",
   },
@@ -85,22 +86,22 @@ const styles: Record<string, CSSProperties> = {
     opacity: 0.8,
   },
   search: {
-    width: "min(620px, 100%)",
+    width: "min(440px, 100%)",
     minWidth: 0,
     height: 32,
     display: "flex",
     alignItems: "center",
-    gap: 8,
-    padding: "0 12px",
-    border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
-    fontSize: 12,
+    gap: 10,
+    padding: "0 8px 0 12px",
+    border: "1px solid var(--border-default)",
+    borderRadius: 10,
+    background: "transparent",
+    color: "var(--text-tertiary)",
+    fontSize: 13,
     transition: "background var(--motion-fast), border-color var(--motion-fast)",
   },
   searchActive: {
-    borderColor: "var(--accent-fill)",
+    borderColor: "var(--border-strong)",
   },
   projectTabs: {
     width: "100%",
@@ -247,9 +248,9 @@ const styles: Record<string, CSSProperties> = {
     height: 18,
     display: "flex",
     alignItems: "center",
-    padding: "0 5px",
+    padding: "0 6px",
     border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-xs)",
+    borderRadius: 5,
     background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-mono)",
@@ -258,50 +259,49 @@ const styles: Record<string, CSSProperties> = {
   scopeRow: {
     display: "flex",
     alignItems: "center",
-    gap: 5,
-    padding: "4px 4px 6px",
-    marginBottom: 4,
+    gap: 4,
+    padding: "4px 8px 0",
+    marginBottom: 2,
     borderBottom: "1px solid var(--border-subtle)",
   },
   contextRow: {
     display: "flex",
     alignItems: "center",
-    gap: 5,
-    padding: "0 4px 6px",
-    marginBottom: 4,
-    borderBottom: "1px solid var(--border-subtle)",
+    gap: 14,
+    padding: "6px 12px 6px",
+    marginBottom: 2,
     overflow: "hidden",
   },
   contextChip: {
-    height: 20,
-    maxWidth: 150,
+    height: 18,
+    maxWidth: 160,
     display: "inline-flex",
     alignItems: "center",
     gap: 5,
-    padding: "0 7px",
+    padding: 0,
     border: "none",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-base)",
-    color: "var(--text-secondary)",
-    fontSize: 11,
+    borderRadius: 0,
+    background: "transparent",
+    color: "var(--text-tertiary)",
+    fontSize: 12,
     whiteSpace: "nowrap",
     overflow: "hidden",
     textOverflow: "ellipsis",
     flexShrink: 1,
   },
   scopeButton: {
-    height: 22,
+    height: 30,
     display: "flex",
     alignItems: "center",
-    padding: "0 9px",
-    border: "1px solid var(--border-default)",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-base)",
+    padding: "0 10px",
+    border: "none",
+    borderRadius: 0,
+    background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-ui)",
-    fontSize: 11,
+    fontSize: 12,
     cursor: "pointer",
-    transition: "background var(--motion-fast), color var(--motion-fast)",
+    transition: "box-shadow var(--motion-fast), color var(--motion-fast)",
   },
   menuScopeTag: {
     height: 18,
@@ -309,7 +309,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     padding: "0 6px",
     border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-xs)",
+    borderRadius: 5,
     color: "var(--text-secondary)",
     fontFamily: "var(--font-mono)",
     fontSize: 11,
@@ -323,11 +323,11 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    padding: "6px 6px 2px",
+    padding: "8px 12px 4px",
     marginTop: 4,
     borderTop: "1px solid var(--border-subtle)",
     color: "var(--text-tertiary)",
-    fontSize: 11,
+    fontSize: 12,
   },
   keyHints: {
     display: "flex",
@@ -342,9 +342,9 @@ const styles: Record<string, CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "0 5px",
+    padding: "0 6px",
     border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-xs)",
+    borderRadius: 5,
     background: "transparent",
     color: "var(--text-secondary)",
     fontFamily: "var(--font-mono)",
@@ -353,7 +353,9 @@ const styles: Record<string, CSSProperties> = {
   },
   resultCount: {
     flexShrink: 0,
-    color: "var(--text-secondary)",
+    color: "var(--text-tertiary)",
+    fontFamily: "var(--font-mono)",
+    fontSize: 11,
   },
   menu: {
     position: "absolute",
@@ -366,25 +368,26 @@ const styles: Record<string, CSSProperties> = {
     maxHeight: "min(520px, calc(100vh - 60px))",
     overflowY: "auto",
     overflowX: "hidden",
-    padding: 5,
+    padding: "4px 0",
     border: "1px solid var(--border-strong)",
-    borderRadius: "var(--radius-md)",
-    background: "var(--surface-raised)",
+    borderRadius: 12,
+    background: "var(--surface-panel)",
     boxShadow: "var(--elev-menu)",
     zIndex: "var(--z-menu)",
     boxSizing: "border-box",
     animation: "workbench-popover-in var(--motion-med)",
   },
   menuRow: {
-    minHeight: 44,
+    minHeight: 40,
     display: "grid",
-    gridTemplateColumns: "28px minmax(0, 1fr) auto",
+    gridTemplateColumns: "24px minmax(0, 1fr) auto",
     alignItems: "center",
-    gap: 10,
-    padding: "0 10px",
+    gap: 12,
+    padding: "0 14px",
     border: "none",
-    borderRadius: "var(--radius-md)",
-    color: "var(--text-primary)",
+    borderBottom: "1px solid var(--border-subtle)",
+    borderRadius: 0,
+    color: "var(--text-secondary)",
     cursor: "pointer",
     boxShadow: "none",
     transition: "background var(--motion-fast)",
@@ -392,6 +395,7 @@ const styles: Record<string, CSSProperties> = {
   menuRowActive: {
     background: "var(--surface-selected)",
     boxShadow: "inset 2px 0 0 var(--accent-fill)",
+    color: "var(--text-primary)",
   },
   emptyResult: {
     minHeight: 86,
@@ -403,12 +407,12 @@ const styles: Record<string, CSSProperties> = {
     textAlign: "center",
   },
   menuIcon: {
-    width: 26,
-    height: 26,
+    width: 24,
+    height: 24,
     display: "grid",
     placeItems: "center",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-base)",
+    borderRadius: 0,
+    background: "transparent",
     color: "var(--text-secondary)",
   },
   menuLabel: {
@@ -416,7 +420,7 @@ const styles: Record<string, CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     fontSize: 13,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   menuDetail: {
     marginTop: 2,
@@ -1068,10 +1072,10 @@ export function WorkbenchHeader() {
         style={styles.contextCrumb}
         title={crumbRoot ?? "No project selected"}
       >
-        <FolderTree size={13} strokeWidth={1.8} color="var(--text-secondary)" />
+        <FolderTree size={15} strokeWidth={1.8} color="var(--text-secondary)" />
         <span style={styles.contextCrumbName}>{projectLabel}</span>
         {crumbRoot && (
-          <span style={styles.contextCrumbPath}>{pathTail(crumbRoot)}</span>
+          <span className="sr-only" style={styles.contextCrumbPath}>{pathTail(crumbRoot)}</span>
         )}
       </span>
       <div
@@ -1081,14 +1085,18 @@ export function WorkbenchHeader() {
           commandIntentUntilRef.current = Date.now() + 800;
         }}
       >
-        <span style={styles.searchIcon}>
-          <Command size={13} strokeWidth={1.8} />
+        <span style={styles.searchIcon} aria-hidden="true">
+          {commandOpen ? (
+            <span className="workbench-command-prompt">›</span>
+          ) : (
+            <Search size={15} strokeWidth={1.8} />
+          )}
         </span>
         <input
           ref={inputRef}
           style={styles.commandInput}
           value={commandValue}
-          placeholder={commandStatus || "Command, session, file, or workspace action"}
+          placeholder={commandStatus || "Search or run anything"}
           aria-label="Workspace command"
           onFocus={(event) => {
             if (Date.now() > commandIntentUntilRef.current) {
@@ -1139,23 +1147,23 @@ export function WorkbenchHeader() {
       </div>
       <button
         type="button"
-        className="workbench-copy-pane-details workbench-new-agent"
-        title="Start an agent in a new or existing project (Ctrl Alt N)"
+        className="workbench-copy-pane-details workbench-new-agent workbench-icon-button"
+        title="New agent (Ctrl Alt N)"
         aria-label="New agent"
         onClick={() => setNewAgentOpen(true)}
       >
-        <Bot size={13} strokeWidth={1.8} />
-        New agent
+        <Plus size={18} strokeWidth={1.7} />
       </button>
       <button
         type="button"
-        className="workbench-copy-pane-details"
-        title="Copy details from every visible pane"
+        className="workbench-copy-pane-details workbench-icon-button"
+        title={copyStatus || "Copy panes: details from every visible pane"}
         aria-label="Copy details from every visible pane"
+        data-copy-status={copyStatus ? "shown" : undefined}
         onClick={() => void copyPaneDetails()}
       >
-        <Copy size={13} strokeWidth={1.8} />
-        {copyStatus || "Copy panes"}
+        <Copy size={16} strokeWidth={1.7} />
+        {copyStatus && <span className="workbench-copy-status" aria-live="polite">{copyStatus}</span>}
       </button>
       {workstreamQuestEnabled && <GamificationPanel />}
       {commandOpen && (
@@ -1169,9 +1177,8 @@ export function WorkbenchHeader() {
                   type="button"
                   style={{
                     ...styles.scopeButton,
-                    borderColor: active ? "var(--accent-fill)" : "var(--border-default)",
-                    color: active ? "var(--accent)" : "var(--text-secondary)",
-                    background: active ? "var(--accent-tint)" : "var(--surface-base)",
+                    boxShadow: active ? "inset 0 -2px 0 var(--accent-fill)" : "none",
+                    color: active ? "var(--text-primary)" : "var(--text-secondary)",
                   }}
                   onMouseDown={(event) => {
                     event.preventDefault();
@@ -1194,11 +1201,11 @@ export function WorkbenchHeader() {
             </span>
             <span style={styles.contextChip} title="Active pane count">
               <PanelRight size={11} strokeWidth={1.8} />
-              {activePaneCount} panes
+              <span className="workbench-mono">{activePaneCount}</span> panes
             </span>
             <span style={styles.contextChip} title="Open file context">
               <AtSign size={11} strokeWidth={1.8} />
-              {openFiles.length} files
+              <span className="workbench-mono">{openFiles.length}</span> files
             </span>
           </div>
           {visibleActions.length === 0 && (
@@ -1226,13 +1233,14 @@ export function WorkbenchHeader() {
                     executeAction(action);
                   }}
                   onMouseEnter={() => setSelectedIndex(index)}
+                  title={action.detail}
                 >
-                  <span style={{ ...styles.menuIcon, ...(active ? { color: "var(--accent)" } : null) }}>
-                    <Icon size={13} strokeWidth={1.8} />
+                  <span style={{ ...styles.menuIcon, ...(active ? { color: "var(--text-primary)" } : null) }}>
+                    <Icon size={16} strokeWidth={1.8} />
                   </span>
                   <span style={{ minWidth: 0 }}>
-                    <div style={styles.menuLabel}>{action.label}</div>
-                    <div style={styles.menuDetail}>{action.detail}</div>
+                    <div style={{ ...styles.menuLabel, ...(active ? { fontWeight: 500 } : null) }}>{action.label}</div>
+                    <div className="sr-only">{action.detail}</div>
                   </span>
                   <span style={styles.menuScopeTag}>{action.shortcut ?? action.scope}</span>
                 </div>
@@ -1241,12 +1249,12 @@ export function WorkbenchHeader() {
           })}
           <div style={styles.menuFooter}>
             <div style={styles.keyHints}>
-              <span style={styles.keyHint}>↑↓</span>
-              <span>navigate</span>
-              <span style={styles.keyHint}>Enter</span>
-              <span>run</span>
-              <span style={styles.keyHint}>Esc</span>
-              <span>close</span>
+              <span style={styles.keyHint} title="Move up and down">↑↓</span>
+              <span className="sr-only">navigate</span>
+              <span style={styles.keyHint} title="Run the selected entry">Enter</span>
+              <span className="sr-only">run</span>
+              <span style={styles.keyHint} title="Close">Esc</span>
+              <span className="sr-only">close</span>
             </div>
             <span style={styles.resultCount}>
               {visibleActions.length === 0 ? "0 results" : `${selectedIndex + 1}/${visibleActions.length}`}

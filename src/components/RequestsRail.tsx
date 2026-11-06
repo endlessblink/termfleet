@@ -83,7 +83,7 @@ export function RequestsRail({ sessionId }: { sessionId: string }) {
       onPointerDownCapture={(event) => event.stopPropagation()}
     >
       <button type="button" className="requests-rail__toggle" aria-expanded={!folded} onClick={toggle}>
-        <span>{open ? `${open} open \u00b7 ${done} done` : `All ${rows.length} done`}</span>
+        <span className="requests-rail__count">{open ? `${open} open \u00b7 ${done} done` : `All ${rows.length} done`}</span>
         <span aria-hidden="true">{folded ? "\u25b8" : "\u25be"}</span>
       </button>
       {!folded && (
@@ -96,7 +96,7 @@ export function RequestsRail({ sessionId }: { sessionId: string }) {
           }}
         >
           {rows.map((row) => (
-            <li key={row.n} className={`requests-rail__row requests-rail__row--${row.tone}`}>
+            <li key={row.n} className={`requests-rail__row requests-rail__row--${row.tone}`} title={row.sub}>
               <span className="requests-rail__text" dir="auto">{row.tone === "working" && row.main !== row.text ? <i className="requests-rail__dot" aria-hidden="true" /> : null}{row.main}</span>
               <span className="requests-rail__word" dir="auto">{row.sub}</span>
             </li>

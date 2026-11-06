@@ -78,7 +78,7 @@ const styles: Record<string, CSSProperties> = {
     padding: "0 8px",
     borderRadius: 10,
     border: "none",
-    background: "var(--surface-raised)",
+    background: "transparent",
     color: "var(--text-secondary)",
     font: "inherit",
     fontSize: 11,
@@ -110,7 +110,7 @@ const styles: Record<string, CSSProperties> = {
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
-  rowMeta: { fontSize: 11, fontWeight: 300, color: "var(--text-muted)" },
+  rowMeta: { fontSize: 11, fontWeight: 400, color: "var(--text-muted)" },
   clear: {
     border: "none",
     borderRadius: 6,

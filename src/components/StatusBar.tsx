@@ -1,7 +1,7 @@
 import {authoritativeSessionView} from "../lib/sessionStateAdapter";
 import { CSSProperties, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Activity, Bot, CirclePlay, Folder, Gauge, Layers3, Server, TerminalSquare } from "lucide-react";
+import { Activity, Bot, CirclePlay, Gauge } from "lucide-react";
 import { OPEN_WORKSTREAM_QUEST_EVENT } from "./GamificationPanel";
 import {
   agentConnectResultText,
@@ -22,12 +22,12 @@ const styles: Record<string, CSSProperties> = {
     height: "var(--statusbar-height)",
     background: "var(--surface-chrome)",
     color: "var(--text-secondary)",
-    borderTop: "1px solid var(--border-subtle)",
+    borderTop: "1px solid var(--border-default)",
     display: "flex",
     alignItems: "center",
     paddingLeft: 12,
     paddingRight: 12,
-    fontSize: 12,
+    fontSize: 11,
     fontFamily: "var(--font-ui)",
     gap: 8,
     userSelect: "none",
@@ -43,7 +43,7 @@ const styles: Record<string, CSSProperties> = {
   right: {
     display: "flex",
     alignItems: "center",
-    gap: 6,
+    gap: 12,
     flexShrink: 0,
   },
   chip: {
@@ -51,7 +51,7 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     alignItems: "center",
     gap: 5,
-    padding: "0 7px",
+    padding: "0 2px",
     border: "1px solid transparent",
     borderRadius: "var(--radius-sm)",
     background: "transparent",
@@ -84,6 +84,12 @@ const styles: Record<string, CSSProperties> = {
   },
   muted: {
     color: "var(--text-secondary)",
+  },
+  mono: {
+    fontFamily: "var(--font-mono)",
+    fontSize: 11,
+    color: "var(--text-tertiary)",
+    fontVariantNumeric: "tabular-nums",
   },
   icon: {
     flexShrink: 0,
@@ -202,77 +208,84 @@ export function StatusBar() {
     };
   }, []);
 
-  return (
-    <div style={styles.bar}>
-      <div style={styles.left}>
-        {activeTab && (
-          <span style={{ ...styles.chip, ...styles.chipActive }} title={activeTab.initialCwd ?? activeTab.title}>
-            <TerminalSquare size={12} strokeWidth={1.8} color="var(--accent)" style={styles.icon} />
-            <span style={styles.value}>
-              <span style={{ ...styles.text, maxWidth: 180 }}>{activeTab.title}</span>
-            </span>
-          </span>
-        )}
+  const lifecycleText = activeSession
+    ? activeSession.lifecycle === "finished"
+      ? "Completed"
+      : activeSession.lifecycle === "unknown"
+        ? "Status unavailable"
+        : activeSession.lifecycle
+    : "";
+  const ptyText = activeStatus === "idle" ? "pty idle" : `pty ${activeStatus}`;
+  const sessionsTitle = [
+    `${selectedProjectCount} of ${tabCount} sessions in ${selectedProjectName}`,
+    selectedProjectRoot ? pathTail(selectedProjectRoot) : null,
+    groupCount > 0 ? `${groupCount} ${groupCount === 1 ? "group" : "groups"}` : null,
+    activeTab ? `Active: ${activeTab.title}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-        <span style={styles.chip} title={selectedProjectRoot ?? undefined}>
-            <Folder size={12} strokeWidth={1.8} color="var(--text-secondary)" style={styles.icon} />
-            <span style={{ ...styles.text, maxWidth: 220 }}>
-              {selectedProjectName} · {pathTail(selectedProjectRoot)}
-            </span>
-          </span>
+  return (
+    <div style={styles.bar} className="status-bar-quiet">
+      <div style={styles.left} aria-hidden={activeTab ? undefined : true}>
+        {activeTab && <span className="sr-only">{activeTab.title}</span>}
       </div>
 
       <div style={styles.right}>
-        {activeSession && <span style={styles.chip} title={activeSession.reason} data-testid="session-authority-status">
-          {activeSession.lifecycle==='finished' ? 'Completed' : activeSession.lifecycle==='unknown' ? 'Status unavailable' : activeSession.lifecycle}
+        {activeSession && <span style={styles.chip} title={activeSession.reason ? `${lifecycleText}: ${activeSession.reason}` : lifecycleText} data-testid="session-authority-status">
+          <span style={{ ...styles.dot, boxShadow: "inset 0 0 0 1px var(--text-tertiary)" }} aria-hidden="true" />
+          <span className="sr-only">{lifecycleText}</span>
         </span>}
-        <span style={styles.chip} title={activeTerminal?.lastError ?? `PTY ${activeStatus}`}>
+        {recoveryTotal > 0 && (
           <span
-            style={{
-              ...styles.dot,
-              background: statusColor,
-                          }}
-            aria-hidden="true"
-          />
-          <Server size={12} strokeWidth={1.8} color={statusColor} style={styles.icon} />
-          <span style={styles.muted}>
-            {activeStatus === "idle" ? "pty idle" : `pty ${activeStatus}`}
+            style={styles.chip}
+            title={`Recovery states: ${recoveryText}`}
+            data-testid="statusbar-recovery-summary"
+          >
+            <Activity size={12} strokeWidth={1.8} color={recoveryCounts.failed > 0 ? "var(--state-failed)" : "var(--text-tertiary)"} style={styles.icon} />
+            <span className="sr-only">{recoveryText}</span>
           </span>
-        </span>
-        <span style={styles.chip} title={`${terminalCount} terminal runtime records`}>
-          <Activity size={12} strokeWidth={1.8} color="var(--text-secondary)" style={styles.icon} />
-          <span style={styles.muted}>
-            {terminalCount} {terminalCount === 1 ? "pty" : "ptys"}
+        )}
+        {systemPressure && (
+          <span
+            style={styles.chip}
+            title={systemPressure.title}
+            data-testid="statusbar-system-pressure"
+            data-severity={systemPressure.severity}
+          >
+            <Gauge
+              size={12}
+              strokeWidth={1.8}
+              color={systemPressure.severity === "high" ? "var(--state-failed)" : "var(--text-tertiary)"}
+              style={styles.icon}
+            />
+            <span className="sr-only">{systemPressure.label}</span>
           </span>
-        </span>
-        {workstreamQuestEnabled && <button
-          type="button"
-          data-testid="gamification-status-trigger"
-          aria-label="Open Workstream Quest"
-          title="Open Workstream Quest"
-          style={{ ...styles.chip, border: 0, cursor: "pointer", fontFamily: "var(--font-ui)" }}
-          onClick={() => window.dispatchEvent(new Event(OPEN_WORKSTREAM_QUEST_EVENT))}
-        >
-          <CirclePlay size={12} strokeWidth={1.8} color="var(--accent-live)" style={styles.icon} />
-          <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>Workstream quest</span>
-        </button>}
+        )}
         {(agentsToConnect.length > 0 || agentConnectMessage) && (
           <button
             type="button"
             data-testid="connect-agents-trigger"
+            aria-label={
+              agentConnectBusy
+                ? "Connecting agents…"
+                : agentsToConnect.length > 0
+                  ? "Connect agents"
+                  : "Agents connected"
+            }
             title={
               agentConnectMessage ||
-              "Let Claude Code, Codex, and OpenCode report their task and Running/Waiting/Idle state"
+              "Connect agents: let Claude Code, Codex, and OpenCode report their task and Running/Waiting/Idle state"
             }
-            style={{ ...styles.chip, border: 0, cursor: "pointer", fontFamily: "var(--font-ui)" }}
+            style={{ ...styles.chip, position: "relative", border: 0, cursor: "pointer", fontFamily: "var(--font-ui)" }}
             disabled={agentConnectBusy}
             onClick={() => {
               if (agentsToConnect.length > 0) window.dispatchEvent(new Event(CONNECT_AGENTS_EVENT));
               else setAgentConnectMessage("");
             }}
           >
-            <Bot size={12} strokeWidth={1.8} color="var(--accent-live)" style={styles.icon} />
-            <span style={{ color: "var(--text-primary)", fontWeight: 500 }}>
+            <Bot size={13} strokeWidth={1.8} color={agentsToConnect.length > 0 ? "var(--accent-fill)" : "var(--text-tertiary)"} style={styles.icon} />
+            <span className="sr-only">
               {agentConnectBusy
                 ? "Connecting agents…"
                 : agentsToConnect.length > 0
@@ -281,40 +294,36 @@ export function StatusBar() {
             </span>
           </button>
         )}
-        {recoveryTotal > 0 && (
+        {workstreamQuestEnabled && <button
+          type="button"
+          data-testid="gamification-status-trigger"
+          aria-label="Open Workstream Quest"
+          title="Workstream quest"
+          style={{ ...styles.chip, border: 0, cursor: "pointer", fontFamily: "var(--font-ui)" }}
+          onClick={() => window.dispatchEvent(new Event(OPEN_WORKSTREAM_QUEST_EVENT))}
+        >
+          <CirclePlay size={13} strokeWidth={1.8} color="var(--text-tertiary)" style={styles.icon} />
+          <span className="sr-only">Workstream quest</span>
+        </button>}
+        <span style={styles.chip} title={`${activeTerminal?.lastError ?? `PTY ${activeStatus}`} · ${terminalCount} live terminal ${terminalCount === 1 ? "process" : "processes"}`}>
           <span
-            style={styles.chip}
-            title={`Recovery states: ${recoveryText}`}
-            data-testid="statusbar-recovery-summary"
-          >
-            <Activity size={12} strokeWidth={1.8} color={recoveryCounts.failed > 0 ? "var(--state-failed)" : "var(--text-secondary)"} style={styles.icon} />
-            <span style={styles.muted}>{recoveryText}</span>
+            style={{
+              ...styles.dot,
+              background: statusColor,
+            }}
+            aria-hidden="true"
+          />
+          <span className="sr-only">{ptyText}</span>
+          <span style={styles.mono}>
+            {terminalCount}
+            <span className="sr-only"> {terminalCount === 1 ? "pty" : "ptys"}</span>
           </span>
-        )}
-        {systemPressure && (
-          <span
-            style={styles.chip}
-            title={systemPressure.title}
-            data-testid="statusbar-system-pressure"
-          >
-            <Gauge
-              size={12}
-              strokeWidth={1.8}
-              color={systemPressure.severity === "high" ? "var(--state-failed)" : "var(--text-secondary)"}
-              style={styles.icon}
-            />
-            <span style={styles.muted}>{systemPressure.label}</span>
+        </span>
+        <span style={styles.chip} title={sessionsTitle}>
+          <span style={styles.mono}>
+            {selectedProjectCount}/{tabCount}
+            <span className="sr-only"> sessions</span>
           </span>
-        )}
-        {groupCount > 0 && (
-          <span style={styles.chip}>
-            <Layers3 size={12} strokeWidth={1.8} color="var(--text-secondary)" style={styles.icon} />
-            {groupCount} {groupCount === 1 ? "group" : "groups"}
-          </span>
-        )}
-        <span style={styles.chip}>
-          <TerminalSquare size={12} strokeWidth={1.8} color="var(--text-secondary)" style={styles.icon} />
-          {selectedProjectCount}/{tabCount} sessions
         </span>
       </div>
     </div>
