@@ -771,6 +771,27 @@ export function closeUnownedDelivery(event, now) {
   return true;
 }
 
+/**
+ * A completion of the exact pane/session/turn that a fixed report-only receiver
+ * reports (or may still report) is owned by that receiver. Waking the parent
+ * model for it would start a second model run and a second report of one result.
+ * The event stays observed, so an explicit manual return can still read it; a
+ * revoked receiver or a different turn falls back to the ordinary wake.
+ */
+export function reportReceiverOwnsCompletion(bot, identity) {
+  if (identity?.kind !== 'completion') return false;
+  return Object.values(bot?.ownerAssignments || {}).some(record => {
+    const intent = record?.reportIntent;
+    if (!validAnyOwnerReportIntent(intent) || !validReportOnlyGrant(intent) || record.receiverRevocation) return false;
+    const a = ownerReportProjection(record)?.assignment || intent.core?.assignment;
+    if (!a || a.botId !== identity.botId || a.paneId !== identity.paneId || (a.provider && a.provider !== identity.provider)
+      || (a.sessionId && a.sessionId !== identity.sessionId)) return false;
+    const observed = record.reportObservation?.state === 'observed' ? record.reportObservation.identity : null;
+    if (observed) return observed.sessionId === identity.sessionId && observed.turnId === identity.turnId;
+    return record.report?.state === 'owed';
+  });
+}
+
 let codeVersionCache = null;
 /** Identifies the handover code that is running (hash of the files that decide whether a handover works). */
 export function codeVersion() {
@@ -2023,6 +2044,7 @@ export class Bots {
         || parent.provider !== (bot.active || bot.provider) || this.closing
         || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
         || !['observed', 'pending'].includes(event.state)) return false;
+      if (reportReceiverOwnsCompletion(bot, event.identity)) return false;
       const chat = this.strictTaskChat(id);
       if (chat.findLast(row => row.role === 'operator')?.id !== parent.ownerMessageId || pendingChatQuestions(chat).length) return false;
       const observed = this.completionObservation(id, event);

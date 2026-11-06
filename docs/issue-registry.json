@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-05T12:26:48.078Z",
+  "updatedAt": "2026-11-06T21:08:19.482Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19388,6 +19388,85 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
+        }
+      ]
+    },
+    {
+      "id": "TF-180",
+      "title": "Checked report receiver still lets a finished worker wake the parent model",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Release gate private-check fails 1/957: plan-progress-completion 'receiver never starts another model' (expected 1 parent run, got 2); timing-dependent, fails under the gate's load, passes alone",
+      "rootCause": "",
+      "guard": "focused test: owner-report-http-fixture ended-receiver case waits for both completion observers and asserts no parent wake is queued",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-06T21:08:19.330Z",
+          "note": "Root cause: one finished worker turn is recorded by both completion observers (owner-follow, incarnation=assignment id; ordinary helper sweep, incarnation=helper start). completionEventPermitted let both reach pending and resume the parent codex model, although the fixed report-only receiver already owns and delivers that exact pane/session/turn. Fix: reportReceiverOwnsCompletion() in bots.mjs refuses the automatic wake for a completion owned by a valid, unrevoked report-only grant (matching turn once observed, or while the report is still owed); the event stays observed for manual return; revoked receivers and other turns keep the ordinary wake."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-06T21:08:19.446Z",
+          "note": "Strengthened test RED on unfixed code (no-parent-wake assertion), GREEN with the fix: plan-progress-completion.test.mjs 3/3 on 90f2aa7b + fix, private sandbox, fake AI only."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Ship TermControl, then confirm with the real-use scorecard",
+      "history": [
+        {
+          "at": "2026-11-06T21:08:19.221Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-06T21:08:19.257Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Blocks every TermControl ship (D97). Pre-existing since 952a882c, not caused by the quiet look."
+        },
+        {
+          "at": "2026-11-06T21:08:19.292Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Reproduced alone (1/1 fail then 4/4 pass): the second parent run happens in every run, only its timing vs the assertion varies."
+        },
+        {
+          "at": "2026-11-06T21:08:19.330Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Root cause: one finished worker turn is recorded by both completion observers (owner-follow, incarnation=assignment id; ordinary helper sweep, incarnation=helper start). completionEventPermitted let both reach pending and resume the parent codex model, although the fixed report-only receiver already owns and delivers that exact pane/session/turn. Fix: reportReceiverOwnsCompletion() in bots.mjs refuses the automatic wake for a completion owned by a valid, unrevoked report-only grant (matching turn once observed, or while the report is still owed); the event stays observed for manual return; revoked receivers and other turns keep the ordinary wake."
+        },
+        {
+          "at": "2026-11-06T21:08:19.364Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Fixture now waits for both completion events and asserts they stay observed; fails deterministically without the fix."
+        },
+        {
+          "at": "2026-11-06T21:08:19.412Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-11-06T21:08:19.446Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Strengthened test RED on unfixed code (no-parent-wake assertion), GREEN with the fix: plan-progress-completion.test.mjs 3/3 on 90f2aa7b + fix, private sandbox, fake AI only."
+        },
+        {
+          "at": "2026-11-06T21:08:19.482Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Awaiting private-check, ship and real-use scorecard."
         }
       ]
     }
