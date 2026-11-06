@@ -83,6 +83,24 @@ function botFolder(env = process.env, callerOptions = {}) {
   const dir = caller.botFolder;
   return existsSync(dir) ? dir : null;
 }
+/** S2.39: settle this send's own reservation row ('promote' = it becomes a normal follow; anything else ends it with that reason). */
+export function settleOwnReservation(delivery, mode, env = process.env) {
+  const dir = botFolder(env);
+  if (!dir) return false;
+  try {
+    return mutateHelperHistory(join(dir, 'helpers.json'), (list) => {
+      let count = 0;
+      const now = Date.now();
+      const next = list.map((h) => {
+        if (h?.reserved?.delivery !== delivery || h.ended) return h;
+        count++;
+        if (mode === 'promote') { const { reserved, ...rest } = h; return { ...rest, promoted: now }; }
+        return { ...h, ended: now, endedReason: mode };
+      });
+      return { next: count ? next : null, value: count };
+    }) > 0;
+  } catch { return false; }
+}
 export function recordInBot(entry, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
   if (!dir) return false;
@@ -515,10 +533,17 @@ async function main(argv) {
     const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
       ? prepareOwnerFollowAssignment({caller:followCaller,bot:readBotJson(followCaller.botFolder),pane,
         requestIds:reqs.ids,framed:framedMessage(text,from,{ownerWords,requirements,delivery}),checkpoint:captureOwnerFollowCheckpoint(pane)}) : null;
+    // S2.39: an ask waits for the answer. The follow that wakes this bot is reserved BEFORE any input is sent, so a kill while waiting
+    // cannot leave a working agent that nobody follows. The reservation is inactive until promoted (below) or proven by the receiver's record.
+    const reservation = command === 'ask' && !flags.observe && !followAssignment && botFolder()
+      ? { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } : null;
+    if (reservation && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: reservation }))
+      fail('The follow could not be saved before sending, so nothing was sent.', 3);
     const since = Date.now();
     const wasBusy = pane.turn === 'working' || pane.producing === true;
     const sent = await delegate(pane, text, { from, ownerWords, requirements, delivery });
     if (sent.error) {
+      if (reservation) settleOwnReservation(delivery, 'not-delivered');
       recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: 'failed' });
       fail(sent.message || sent.error);
     }
@@ -531,13 +556,14 @@ async function main(argv) {
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
     const name = agentLabel(pane.profile?.name || pane.project);
     if (!receipt.received && !receipt.queued) {
+      if (reservation) settleOwnReservation(delivery, 'not-delivered');
       recordInBot({ role: 'handoff', pane: pane.id, to: name, text: `NOT delivered: ${receipt.message}`.slice(0, 600) });
       fail(`NOT delivered to ${name} (${pane.id}). ${receipt.message}`, 3);
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
     recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
-    if (!followAssignment && receipt.queued && !flags.observe && botFolder() && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true })) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+    if (!followAssignment && receipt.queued && !flags.observe && botFolder() && !(reservation ? settleOwnReservation(delivery, 'promote') : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
@@ -549,8 +575,9 @@ async function main(argv) {
     const inBot = Boolean(botFolder());
     const limit = inBot ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
+    if (reservation && !(inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`))) settleOwnReservation(delivery, 'answered');
     if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      if(!followAssignment && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true })) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+      if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
     if (json) return out(JSON.stringify(result.error ? result : { state: result.state, reply: result.reply, note: result.note || null }, null, 2));

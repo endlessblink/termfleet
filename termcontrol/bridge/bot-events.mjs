@@ -7,7 +7,8 @@ import { dueQuestionNags } from './question-nag.mjs';
 import path from 'node:path';
 import { followActive } from './follows.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
-import { readFeed } from './feed.mjs';
+import { readFeed, adapterFor } from './feed.mjs';
+import { scanDeliveryReceipt } from './delivery-reconciliation.mjs';
 import { screenPromptAsk } from './asks.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { completionLifecycle } from './adapters/codex.mjs';
@@ -222,6 +223,21 @@ function waitingForAssignedWork(bots, botId, pane) {
   } catch { return false; }
 }
 
+
+/** S2.39: did the receiver's own session record take the message a stale reservation was written for? true / false / null (cannot tell). */
+export function reservationDelivered(panes, { scan = scanDeliveryReceipt, transcriptPath = (pane) => adapterFor(pane)?.transcriptPath(pane), now = Date.now() } = {}) {
+  return (h) => {
+    const r = h?.reserved, pane = (panes || []).find((p) => p?.id === h?.paneId);
+    if (!r || !/^D-[0-9a-f]{8}$/.test(r.delivery || '')) return null;
+    if (!pane) return false;
+    const sessionId = r.sessionId || pane.sessionId, provider = r.provider || pane.provider;
+    if (!sessionId || !['codex', 'claude'].includes(provider)) return null;
+    let file; try { file = transcriptPath({ ...pane, sessionId, provider }); } catch { return null; }
+    if (!file) return null;
+    return Boolean(scan({ file, provider, sessionId, delivery: r.delivery, since: Number(r.at) || 0, now }));
+  };
+}
+
 export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
   const round = beginPromptObservation(bots);
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
@@ -230,6 +246,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     bots.reconcileHelperEvents?.(b.id);
     try { bots.kick?.(b.id); } catch { /* a kick never blocks the sweep */ }   // queued work must never wait for a new event (Noam 2 Nov)
     // One entry per terminal: a bot that followed the same agent twice is woken once.
+    // S2.39: a reservation written before a send whose sender died is promoted (message arrived) or ended (it did not) from the receiver's own record.
+    if (available) { try { bots.settleReservations?.(b.id, { delivered: reservationDelivered(panes, { now }) }); } catch { /* never blocks the sweep */ } }
     const live = new Map();
     for (const h of b.helpers || []) if (h?.paneId && followActive(h)) live.set(h.paneId, h);
     for (const key of [...seen.keys()]) if (key.startsWith(`${b.id}|`) && !live.has(key.slice(b.id.length + 1))) seen.delete(key);

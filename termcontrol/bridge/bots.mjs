@@ -47,7 +47,7 @@ import { parseQuestion, recoverProgressQuestion, recoverProgressQuestions, findM
 import { parseChecklist, CHECKLIST_RULE, carryCard, checklistAnswer } from './bot-checklist.mjs';
 import { projectInteractiveQuestions, validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
-import { endFollows } from './follows.mjs';
+import { endFollows, settleReserved } from './follows.mjs';
 import { recordOwnerWords, findOwnerWords } from './owner-words.mjs';
 import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements, messageProblem } from './requirements.mjs';
 import { testingHandoffProblem, readyThisTurn, saveTestingHandoff, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
@@ -1388,6 +1388,15 @@ export class Bots {
   available(provider) {
     const h = this.health()[provider];
     return !h || !h.limitedUntil || h.limitedUntil <= this.now();
+  }
+
+  /** S2.39: promote or end reservations written before a send whose sender may have died. Evidence only; nothing is sent. */
+  settleReservations(id, options = {}) {
+    const file = path.join(this.folder(id), 'helpers.json');
+    try { return mutateHelperHistory(file, list => {
+      const { list: next, count } = settleReserved(list, { now: this.now(), ...options });
+      return { next: count ? next : null, value: count };
+    }); } catch (error) { if (error.helperHistoryReadFailed) return 0; throw error; }
   }
 
   /** End this bot's follow of one terminal (it finished the job it was followed for). */
