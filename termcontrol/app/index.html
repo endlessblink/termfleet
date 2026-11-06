@@ -1461,6 +1461,15 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .search-hits:empty{display:none}
 @media(max-width:999px){.fleetbar .new-folder{display:none}}   /* the labelled New folder button sits right above */
 @media (prefers-reduced-motion:reduce){.usage-chev{transition:none}}
+/* Quiet look (Noam 2026-11-06, approved on the TermFleet redesign canvas): the grey preview line under
+   each bot "creates noise" — one line per bot; status stays in the dot and the unread count. Bot replies
+   read as plain text, not boxed cards; panels split by hairlines. Remove this block to undo. */
+:root{--bg:#131312;--line:#262623}
+.bot-row .room-copy{display:flex;align-items:center;gap:10px}
+.bot-row .bot-top{flex:1;min-width:0}
+.bot-row .room-last{flex:none}
+.bot-row .rs-words,.bot-row .rs-detail{display:none}
+.msg.assistant>.bubble{background:transparent;padding:2px 2px}
 </style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TermFleet · Git work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#ebe9e1;-webkit-font-smoothing:antialiased}
+.ib{all:unset;box-sizing:border-box;width:36px;height:36px;display:grid;place-items:center;border-radius:9px;color:#8f8e88;cursor:pointer}
+.ib{position:relative}.ib:hover,.ib.on{color:#ebe9e1}.ib.on::after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-6px;width:12px;height:2px;border-radius:1px;background:#d97757}
+.ib:focus-visible,.gr:focus-visible{outline:2px solid #d97757;outline-offset:1px}
+.badge{position:absolute;top:9px;right:9px;width:6px;height:6px;border-radius:50%;background:#d97757;font-size:0;overflow:hidden}
+.mono{font-family:'JetBrains Mono',monospace}
+.gr{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:36px minmax(0,1.4fr) minmax(0,1fr) 120px 40px;column-gap:16px;align-items:center;padding:14px 16px;border-bottom:1px solid #22221f;cursor:pointer}
+.gr:hover{background:transparent}
+</style>
+</helmet>
+<div class="app" style="width: 1440px; height: 900px; display: flex; background: #131312; overflow: hidden">
+  <nav aria-label="Places" style="width: 56px; flex: none; background: #131312; border-right: 1px solid #22221f; display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 4px; box-sizing: border-box">
+    <span class="mono" aria-label="TermFleet" style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 500; color: #ebe9e1; margin-bottom: 22px; display: flex; align-items: center; gap: 2px">tf<span style="display: inline-block; width: 7px; height: 14px; background: #d97757; border-radius: 1px"></span></span>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+      <button class="ib {{n.cls}}" aria-label="{{n.label}}" title="{{n.label}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg></button>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <div style="position: relative">
+      <button class="ib" aria-label="Waiting for you, 3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.bell}}"></path></svg></button>
+      <span class="badge">3</span>
+    </div>
+    <button class="ib" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.sliders}}"></path></svg></button>
+    <span title="Everything running" style="width: 8px; height: 8px; border-radius: 50%; background: #7fbf8e; margin: 12px 0 4px"></span>
+  </nav>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 64px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 28px; border-bottom: 1px solid #22221f">
+      <span style="font-size: 17px; font-weight: 500">Git work</span>
+      <div style="display: flex; gap: 6px; margin-left: 12px">
+        <sc-for list="{{legend}}" as="l" hint-placeholder-count="4">
+          <span title="{{l.label}}" style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 15px; background: transparent; font-size: 13px; color: #c9c7bf">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{l.c}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{l.label}}"><path d="{{l.d}}"></path></svg>{{l.n}}
+          </span>
+        </sc-for>
+      </div>
+      <div style="flex: 1"></div>
+      <span class="mono" style="font-size: 12px; color: #8a8983">checked 1 min ago</span>
+      <button class="ib" aria-label="Check again"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.refresh}}"></path></svg></button>
+    </header>
+
+    <div style="padding: 12px 28px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <button class="gr">
+          <span style="width: 36px; height: 36px; border-radius: 10px; background: {{r.bg}}; display: grid; place-items: center">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="{{r.c}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{{r.state}}"><path d="{{r.d}}"></path></svg>
+          </span>
+          <span style="display: grid; gap: 2px; min-width: 0">
+            <span style="font-size: 14px; font-weight: 500">{{r.name}}</span>
+            <sc-if value="{{r.loud}}" hint-placeholder-val="{{false}}"><span style="font-size: 12.5px; color: #e8a283">{{r.state}}</span></sc-if>
+          </span>
+          <span class="mono" style="font-size: 12px; color: #9a9993; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.git}}"></path></svg>{{r.branch}}
+          </span>
+          <span class="mono" style="font-size: 12px; display: flex; gap: 10px"><span style="color: #7fbf8e">{{r.add}}</span><span style="color: #e0a07e">{{r.del}}</span><span style="color: #8a8983">{{r.files}}</span></span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a8983" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.chevr}}"></path></svg>
+        </button>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const I = {
+  term: "M4 17l6-6-6-6M12 19h8",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
+  bot: "M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2",
+  tasks: "M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8",
+  git: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
+  bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
+  chevr: "M9 18l6-6-6-6",
+  ok: "M20 6L9 17l-5-5",
+  save: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  loader: "M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.2 16.2l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.2 7.8l2.8-2.8"
+};
+const K = {
+  ok: { d: I.ok, c: "#7fbf8e", bg: "transparent", label: "Nothing to do" },
+  save: { d: I.save, c: "#8fb3f0", bg: "transparent", label: "Ready to save" },
+  alert: { d: I.alert, c: "#e8a283", bg: "transparent", label: "Needs your decision" },
+  loader: { d: I.loader, c: "#9a9993", bg: "transparent", label: "Checking" }
+};
+class Component extends DCLogic {
+  renderVals() {
+    const nav = [["term", "Terminals"], ["map", "Map"], ["bot", "Bots"], ["tasks", "Tasks"], ["git", "Git work", true]]
+      .map(([k, label, on]) => ({ d: I[k], label, cls: on ? "on" : "" }));
+    const r = (k, name, state, branch, add, del, files) => ({ ...K[k], name, state, branch, add, del, files, loud: k === "alert" });
+    return {
+      i: I, nav,
+      legend: [
+        { ...K.alert, n: 1 }, { ...K.save, n: 2 }, { ...K.loader, n: 1 }, { ...K.ok, n: 3 }
+      ],
+      rows: [
+        r("alert", "termfleet", "Two agents changed the same file", "main", "+412", "−88", "14 files"),
+        r("save", "freelance-desk", "Finished and checked, ready to save", "digest-fix", "+63", "−12", "3 files"),
+        r("save", "rough-cut", "Finished and checked, ready to save", "timeline-zoom", "+120", "−40", "6 files"),
+        r("loader", "agent-ops", "Checking", "main", "+8", "−2", "1 file"),
+        r("ok", "health-coach", "Nothing to do", "main", "", "", ""),
+        r("ok", "life-boat", "Nothing to do", "main", "", "", ""),
+        r("ok", "botson", "Nothing to do", "main", "", "", "")
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

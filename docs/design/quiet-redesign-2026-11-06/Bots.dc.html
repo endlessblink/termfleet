@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TermFleet · Bots</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#f0eee6;-webkit-font-smoothing:antialiased}
+.ib{all:unset;box-sizing:border-box;width:36px;height:36px;display:grid;place-items:center;border-radius:9px;color:#8f8e88;cursor:pointer}
+.ib:hover,.ib.on{background:#232320;color:#f0eee6}
+.ib:focus-visible,.brow:focus-visible,.seg:focus-visible{outline:2px solid #d97757;outline-offset:1px}
+.ib.sm{width:30px;height:30px;border-radius:8px}
+.badge{position:absolute;top:2px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#d97757;color:#141312;font-size:10px;font-weight:500;display:grid;place-items:center;box-sizing:border-box}
+.seg{all:unset;box-sizing:border-box;flex:1;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;color:#8f8e88;font-size:12px;cursor:pointer}
+.seg.on{background:#2a2a27;color:#f0eee6}
+.brow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:7px 10px;border-radius:12px;cursor:pointer}
+.brow:hover{background:#1f1f1d}
+.brow.on{background:#262624;box-shadow:inset 0 0 0 1px #3a3a36}
+.mono{font-family:'JetBrains Mono',monospace}
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:14px;background:#1f1f1d;border:1px solid #2a2a27;color:#a8a69e;font-size:12px}
+</style>
+</helmet>
+<div class="app" style="width: 1440px; height: 900px; display: flex; background: #141413; overflow: hidden">
+
+  <nav aria-label="Places" style="width: 56px; flex: none; background: #10100f; border-right: 1px solid #222220; display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 4px; box-sizing: border-box">
+    <div style="width: 30px; height: 30px; border-radius: 9px; background: #d97757; display: grid; place-items: center; margin-bottom: 16px">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#141413" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h9M5 17h12"></path></svg>
+    </div>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+      <button class="ib {{n.cls}}" aria-label="{{n.label}}" title="{{n.label}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg></button>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <div style="position: relative">
+      <button class="ib" aria-label="Waiting for you, 3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.bell}}"></path></svg></button>
+      <span class="badge">3</span>
+    </div>
+    <button class="ib" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.sliders}}"></path></svg></button>
+    <span title="Everything running" style="width: 8px; height: 8px; border-radius: 50%; background: #7fbf8e; margin: 12px 0 4px"></span>
+  </nav>
+
+  <aside aria-label="Bots" style="width: 340px; flex: none; background: #171716; border-right: 1px solid #222220; display: flex; flex-direction: column; padding: 14px 10px; box-sizing: border-box; gap: 10px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+      <span style="font-size: 17px; font-weight: 500; flex: 1">Bots</span>
+      <span title="Claude used this week" style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9a9993">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{i.spark}}"></path></svg>
+        <span style="width: 36px; height: 4px; border-radius: 2px; background: #2a2a27; overflow: hidden; display: block"><span style="display: block; width: 62%; height: 100%; background: #d97757"></span></span>
+      </span>
+      <span title="GPT used this week" style="display: flex; align-items: center; gap: 6px; font-size: 11px; color: #9a9993">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8fb3f0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.codex}}"></path></svg>
+        <span style="width: 36px; height: 4px; border-radius: 2px; background: #2a2a27; overflow: hidden; display: block"><span style="display: block; width: 8%; height: 100%; background: #8fb3f0"></span></span>
+      </span>
+    </div>
+
+    <div role="tablist" style="display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: #1e1e1c">
+      <button class="seg on" role="tab" aria-selected="true" aria-label="Bots, 8, 4 unread">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.bot}}"></path></svg>8
+        <span style="width: 6px; height: 6px; border-radius: 50%; background: #d97757"></span>
+      </button>
+      <button class="seg" role="tab" aria-selected="false" aria-label="Terminals, 3">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.term}}"></path></svg>3
+      </button>
+      <button class="seg" role="tab" aria-selected="false" aria-label="Health">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.pulse}}"></path></svg>
+      </button>
+    </div>
+
+    <div style="display: flex; gap: 6px; align-items: center">
+      <label style="flex: 1; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 9px; background: #1e1e1c; color: #8a8983">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.search}}"></path></svg>
+        <input placeholder="Find a bot" aria-label="Find a bot" style="all: unset; flex: 1; font-size: 13px; color: #f0eee6">
+      </label>
+      <button class="ib sm" aria-label="New folder" title="New folder"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.folderPlus}}"></path></svg></button>
+      <button class="ib sm" aria-label="Select bots" title="Select bots"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.select}}"></path></svg></button>
+      <button class="ib sm" aria-label="New bot" title="New bot" style="background: #2a2a27; color: #f0eee6"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.plus}}"></path></svg></button>
+    </div>
+
+    <div style="display: grid; gap: 2px; margin-top: 2px">
+      <sc-for list="{{bots}}" as="b" hint-placeholder-count="8">
+        <button class="brow {{b.cls}}">
+          <span style="position: relative; width: 40px; height: 40px; display: block">
+            <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="{{b.shape}}" fill="{{b.color}}"></path><text x="20" y="25" text-anchor="middle" font-family="Rubik" font-size="14" font-weight="500" fill="#ffffff">{{b.letter}}</text></svg>
+            <span style="position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: {{b.dot}}; border: 2px solid #171716"></span>
+          </span>
+          <span title="{{b.line}}" style="font-size: 14px; font-weight: {{b.weight}}; color: {{b.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.name}}</span>
+          <span style="display: flex; align-items: center; gap: 8px">
+            <sc-if value="{{b.ask}}" hint-placeholder-val="{{false}}">
+              <span role="img" aria-label="{{b.askLabel}}" style="width: 22px; height: 22px; border-radius: 7px; background: #3a2219; display: grid; place-items: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e8a283" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{b.ask}}"></path></svg></span>
+            </sc-if>
+            <sc-if value="{{b.unread}}" hint-placeholder-val="{{false}}">
+              <span aria-label="unread" style="min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #2e2e2b; color: #f0eee6; font-size: 11px; font-weight: 500; display: grid; place-items: center; box-sizing: border-box">{{b.unread}}</span>
+            </sc-if>
+            <span style="font-size: 11px; color: #8a8983; min-width: 26px; text-align: end">{{b.when}}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 60px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 24px; border-bottom: 1px solid #222220">
+      <svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><path d="{{star}}" fill="#c046c9"></path><text x="20" y="25" text-anchor="middle" font-family="Rubik" font-size="14" font-weight="500" fill="#ffffff">H</text></svg>
+      <span style="display: grid; gap: 1px; flex: 1">
+        <span style="font-size: 15px; font-weight: 500">health-coach</span>
+        <span style="font-size: 12px; color: #9a9993; display: flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="{{i.spark}}"></path></svg>Claude · working</span>
+      </span>
+      <button class="ib" aria-label="Search this chat"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.search}}"></path></svg></button>
+      <button class="ib" aria-label="Schedule"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.clock}}"></path></svg></button>
+      <button class="ib" aria-label="Hide side panel"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.panel}}"></path></svg></button>
+      <button class="ib" aria-label="More"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="{{i.more}}"></path></svg></button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; justify-content: center; padding: 28px 32px 0">
+      <div style="width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 18px">
+
+        <div style="align-self: flex-end; max-width: 72%; padding: 12px 16px; border-radius: 18px 18px 6px 18px; background: #2a2a27; font-size: 14.5px; line-height: 1.5">Can you add a 20-minute kettlebell workout to my plan?</div>
+
+        <button style="all: unset; align-self: flex-start; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px 0 8px; border-radius: 17px; background: #1b1b19; border: 1px solid #262624; color: #a8a69e; font-size: 12.5px; cursor: pointer" aria-label="Show 5 steps">
+          <span style="display: flex">
+            <span style="width: 22px; height: 22px; border-radius: 50%; background: #262624; display: grid; place-items: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#a8a69e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.file}}"></path></svg></span>
+            <span style="width: 22px; height: 22px; border-radius: 50%; background: #262624; display: grid; place-items: center; margin-left: -6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#a8a69e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.term}}"></path></svg></span>
+            <span style="width: 22px; height: 22px; border-radius: 50%; background: #262624; display: grid; place-items: center; margin-left: -6px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#7fbf8e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.check}}"></path></svg></span>
+          </span>
+          5 steps · 2m 14s
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.chev}}"></path></svg>
+        </button>
+
+        <article dir="rtl" style="max-width: 88%; align-self: flex-start; padding: 16px 18px; border-radius: 18px 18px 18px 6px; background: #1d1d1b; border: 1px solid #262624; font-size: 14.5px; line-height: 1.65; display: grid; gap: 12px">
+          <p style="margin: 0">הוספתי אימון קטלבל של 20 דקות ליום שלישי, ובדקתי שהוא לא מתנגש עם הריצה של יום רביעי.</p>
+          <div style="display: grid; gap: 6px">
+            <span style="font-weight: 500">מה עכשיו</span>
+            <span style="display: flex; gap: 8px; align-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8fb3f0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.flask}}"></path></svg>לנסות: לפתוח את האימון ולחוץ ״התחלה״</span>
+          </div>
+          <div dir="ltr" style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; border-radius: 10px; background: #161615; border: 1px solid #262624">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9a9993" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.link}}"></path></svg>
+            <a href="#" class="mono" style="flex: 1; font-size: 12.5px; color: #e8a283; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">coach/#/workout/kb-20</a>
+            <button class="ib sm" aria-label="Copy link"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.copy}}"></path></svg></button>
+          </div>
+        </article>
+        <span style="font-size: 11px; color: #8a8983; margin-top: -10px">2 min ago</span>
+
+        <button style="all: unset; align-self: center; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 14px; color: #8a8983; font-size: 12px; cursor: pointer" aria-label="Show 3 background events">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.clock}}"></path></svg>
+          3 background events
+        </button>
+      </div>
+    </div>
+
+    <div style="padding: 12px 32px 24px; display: flex; justify-content: center">
+      <div style="width: 100%; max-width: 680px; display: grid; gap: 8px">
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #c9c7bf">
+          <span style="width: 7px; height: 7px; border-radius: 50%; background: #e0b45c"></span>
+          Working · 2m 14s · checked 3 files
+        </div>
+        <div style="border-radius: 18px; background: #1d1d1b; border: 1px solid #2e2e2b; padding: 14px 14px 10px 18px; display: grid; gap: 10px">
+          <textarea aria-label="Message health-coach" placeholder="Message health-coach" style="all: unset; height: 24px; font-size: 14.5px; color: #f0eee6; font-family: Rubik"></textarea>
+          <div style="display: flex; align-items: center; gap: 2px">
+            <button class="ib sm" aria-label="Attach file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.clip}}"></path></svg></button>
+            <button class="ib sm" aria-label="Skills"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.slash}}"></path></svg></button>
+            <button class="ib sm" aria-label="Voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.mic}}"></path></svg></button>
+            <div style="flex: 1"></div>
+            <button aria-label="Stop" style="all: unset; width: 36px; height: 36px; border-radius: 50%; background: #2e2e2b; display: grid; place-items: center; cursor: pointer"><span style="width: 11px; height: 11px; border-radius: 2px; background: #f0eee6"></span></button>
+            <button aria-label="Send" style="all: unset; width: 36px; height: 36px; border-radius: 50%; background: #d97757; color: #141312; display: grid; place-items: center; cursor: pointer; margin-left: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.up}}"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <aside aria-label="Snapshot" dir="rtl" style="width: 300px; flex: none; border-left: 1px solid #222220; background: #171716; padding: 18px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="font-size: 15px; font-weight: 500; flex: 1">תמונת מצב</span>
+      <span class="mono" style="font-size: 11px; color: #8a8983">13:09</span>
+      <button class="ib sm" aria-label="Refresh"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.refresh}}"></path></svg></button>
+    </div>
+
+    <section style="display: grid; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px; color: #a8a69e; font-size: 12.5px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.inbox}}"></path></svg>
+        <span style="flex: 1">בקשות פתוחות</span><span class="mono">2</span>
+      </div>
+      <sc-for list="{{asks}}" as="a" hint-placeholder-count="2">
+        <div style="padding: 12px; border-radius: 12px; background: #1d1d1b; border: 1px solid #262624; display: grid; gap: 8px">
+          <span style="font-size: 13px; line-height: 1.45">{{a.text}}</span>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #9a9993">
+            <span style="width: 6px; height: 6px; border-radius: 50%; background: {{a.dot}}"></span>{{a.state}}
+            <span style="flex: 1"></span>
+            <button class="ib sm" aria-label="Open" style="width: 26px; height: 26px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.chevl}}"></path></svg></button>
+          </span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: grid; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 8px; color: #a8a69e; font-size: 12.5px">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.term}}"></path></svg>
+        <span style="flex: 1">טרמינלים פעילים</span><span class="mono">2</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #d97757"></span><span style="flex: 1" dir="ltr">termfleet</span><span style="font-size: 11.5px; color: #e8a283">מחכה לך</span></div>
+      <div style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; font-size: 13px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #7fbf8e"></span><span style="flex: 1" dir="ltr">freelance-desk</span><span style="font-size: 11.5px; color: #9a9993">עובד</span></div>
+    </section>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const I = {
+  term: "M4 17l6-6-6-6M12 19h8",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
+  bot: "M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2",
+  tasks: "M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8",
+  git: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
+  bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+  plus: "M12 5v14M5 12h14",
+  pulse: "M22 12h-4l-3 9L9 3l-3 9H2",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4",
+  folderPlus: "M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2zM12 10v6M9 13h6",
+  select: "M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",
+  spark: "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9",
+  codex: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM9 10l3 2-3 2M13 15h3",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  panel: "M4 4h16v16H4zM15 4v16",
+  file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  check: "M20 6L9 17l-5-5",
+  chev: "M6 9l6 6 6-6",
+  chevl: "M15 18l-6-6 6-6",
+  flask: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+  copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+  clip: "M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5",
+  slash: "M15 4L9 20",
+  mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3",
+  up: "M12 19V5M5 12l7-7 7 7",
+  refresh: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5",
+  inbox: "M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"
+};
+const S = {
+  hex: "M20 2l15.6 9v18L20 38 4.4 29V11z",
+  star: "M20 2l4.6 9.8L35 10.5l-5.6 9.5L35 29.5l-10.4-1.3L20 38l-4.6-9.8L5 29.5l5.6-9.5L5 10.5l10.4 1.3z",
+  flower: "M20 3a7 7 0 0 1 6.5 4.4A7 7 0 0 1 33 14a7 7 0 0 1 0 12 7 7 0 0 1-6.5 6.6A7 7 0 0 1 20 37a7 7 0 0 1-6.5-4.4A7 7 0 0 1 7 26a7 7 0 0 1 0-12 7 7 0 0 1 6.5-6.6A7 7 0 0 1 20 3z",
+  diamond: "M20 2l18 18-18 18L2 20z",
+  burst: "M20 2l3 12 12-6-6 12 12 3-12 3 6 12-12-6-3 12-3-12-12 6 6-12-12-3 12-3-6-12 12 6z"
+};
+const G = "#7fbf8e", A = "#d97757", Y = "#e0b45c", N = "#5a5954", B = "#8fb3f0";
+class Component extends DCLogic {
+  renderVals() {
+    const nav = [["term", "Terminals"], ["map", "Map"], ["bot", "Bots", true], ["tasks", "Tasks"], ["git", "Git work"]]
+      .map(([k, label, on]) => ({ d: I[k], label, cls: on ? "on" : "" }));
+    const bot = (shape, color, letter, name, line, when, dot, unread, on) => ({
+      shape: S[shape], color, letter, name, line, when, dot, unread, cls: on ? "on" : "",
+      ask: dot === A ? I.shield : null, askLabel: "Needs your OK",
+      weight: unread || on || dot === A ? 500 : 400,
+      nameColor: unread || on || dot === A || dot === G || dot === Y ? "#f0eee6" : "#a8a69e"
+    });
+    return {
+      i: I,
+      nav,
+      star: S.star,
+      bots: [
+        bot("star", "#c046c9", "H", "health-coach", "Added a 20-min kettlebell day", "now", Y, 0, true),
+        bot("star", "#c046c9", "F", "freelance-desk", "3 new leads scored, 1 strong", "3h", G, 3),
+        bot("flower", "#1fa3a3", "F", "fine-tuned", "Back on Claude, limit has reset", "9h", N, 0),
+        bot("hex", "#c046c9", "P", "pc-helper", "Wants your OK on a folder", "9h", A, 1),
+        bot("hex", "#c046c9", "R", "rough-cut", "הבקשה סומנה כממתינה להשלמה", "18h", N, 0),
+        bot("diamond", "#5b6ee1", "A", "agent-manager", "Checked at 00:32, all calm", "Sat", N, 0),
+        bot("burst", "#5b6ee1", "N", "story-time", "עדכון מסירה בלבד", "Wed", N, 0),
+        bot("flower", "#2b9fe0", "B", "blich", "השוואה בין שתי בקשות", "Wed", N, 0)
+      ],
+      asks: [
+        { text: "אולי גם להוסיף אפשרות לדבר עם הצאט על מנה מוצעת?", state: "מחכה לבדיקה", dot: Y },
+        { text: "בירור על הבקשה מהבוקר", state: "בעבודה", dot: G }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

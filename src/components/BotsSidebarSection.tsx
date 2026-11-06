@@ -111,8 +111,8 @@ export function BotsSidebarSection() {
           onClick={() => open(bot.id)}
           style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", textAlign: "start", padding: "5px 8px 5px 26px", border: "none", borderRadius: 6, background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 13, cursor: "pointer" }}
         >
+          {/* One line per bot (quiet look, Noam 2026-11-06: the preview line "creates noise"); the job stays in the tooltip. */}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{bot.name}</span>
-          {bot.job && <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "var(--text-tertiary)", fontSize: 11 }}>{bot.job}</span>}
         </button>
       ))}
       <button

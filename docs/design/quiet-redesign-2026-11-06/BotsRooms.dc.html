@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TermFleet · Bot rooms</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#f0eee6;-webkit-font-smoothing:antialiased}
+.ib{all:unset;box-sizing:border-box;width:40px;height:40px;display:grid;place-items:center;color:#8f8e88;cursor:pointer;position:relative}
+.ib:hover{color:#f0eee6}
+.ib:focus-visible,.brow:focus-visible,.fb:focus-visible{outline:2px solid #d97757;outline-offset:1px;border-radius:8px}
+.sm{all:unset;box-sizing:border-box;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:#9a9993;cursor:pointer}
+.sm:hover{background:#262624;color:#f0eee6}
+.brow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:7px 10px;border-radius:10px;cursor:pointer}
+.brow:hover{background:#1f1f1d}
+.fb{all:unset;cursor:pointer;display:grid;place-items:center}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div class="app" style="width: 1440px; height: 900px; display: flex; background: #121211; overflow: hidden">
+
+  <nav aria-label="Places" style="width: 64px; flex: none; display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; box-sizing: border-box">
+    <svg width="34" height="34" viewBox="0 0 40 40" role="img" aria-label="TermFleet" style="margin-bottom: 18px"><path d="{{hex}}" fill="#d97757"></path><path d="M13 15h14M13 20h9M13 25h12" stroke="#141413" stroke-width="2.6" stroke-linecap="round" fill="none"></path></svg>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+      <button class="ib" aria-label="{{n.label}}" title="{{n.label}}" style="color: {{n.fg}}">
+        <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="position: absolute; inset: 0"><path d="{{hex}}" fill="{{n.bg}}"></path></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position: relative"><path d="{{n.d}}"></path></svg>
+      </button>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <button class="ib" aria-label="Waiting for you, 3" title="Waiting for you">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="position: absolute; inset: 0"><path d="{{hex}}" fill="#3a2219"></path></svg>
+      <span class="mono" style="position: relative; color: #f0b49a; font-size: 14px; font-weight: 500">3</span>
+    </button>
+    <button class="ib" aria-label="Settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.sliders}}"></path></svg></button>
+  </nav>
+
+  <aside aria-label="Bots" style="width: 300px; flex: none; margin: 10px 0 10px; border-radius: 18px; background: #191918; display: flex; flex-direction: column; padding: 18px 10px 12px; box-sizing: border-box; gap: 14px">
+    <div style="display: flex; align-items: baseline; gap: 10px; padding: 0 8px">
+      <span style="font-size: 26px; font-weight: 500; letter-spacing: -0.02em; flex: 1">Bots</span>
+      <button class="sm" aria-label="Find a bot"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.search}}"></path></svg></button>
+      <button class="sm" aria-label="New bot"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.plus}}"></path></svg></button>
+    </div>
+
+    <div aria-label="Whole fleet at a glance" style="display: flex; gap: 6px; padding: 10px 8px 12px; border-bottom: 1px solid #262624">
+      <sc-for list="{{bots}}" as="b" hint-placeholder-count="8">
+        <button class="fb" aria-label="{{b.name}}" title="{{b.name}}" style="opacity: {{b.op}}">
+          <svg width="26" height="26" viewBox="0 0 40 40" aria-hidden="true"><path d="{{b.shape}}" fill="{{b.color}}"></path><path d="{{b.shape}}" fill="none" stroke="{{b.ring}}" stroke-width="3"></path></svg>
+        </button>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; gap: 1px">
+      <sc-for list="{{bots}}" as="b" hint-placeholder-count="8">
+        <button class="brow" style="background: {{b.rowBg}}">
+          <svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><path d="{{b.shape}}" fill="{{b.color}}"></path><text x="20" y="25" text-anchor="middle" font-family="Rubik" font-size="14" font-weight="500" fill="#ffffff">{{b.letter}}</text></svg>
+          <span title="{{b.line}}" style="font-size: 14px; font-weight: {{b.weight}}; color: {{b.nameColor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.name}}</span>
+          <span style="display: flex; align-items: center; gap: 8px">
+            <sc-if value="{{b.ask}}" hint-placeholder-val="{{false}}">
+              <svg width="20" height="20" viewBox="0 0 40 40" role="img" aria-label="Needs you"><path d="{{hex}}" fill="#d97757"></path><path d="M20 12v10M20 27v.5" stroke="#141413" stroke-width="3.4" stroke-linecap="round"></path></svg>
+            </sc-if>
+            <sc-if value="{{b.unread}}" hint-placeholder-val="{{false}}">
+              <span class="mono" aria-label="unread" style="font-size: 12px; color: #f0eee6; font-weight: 500">{{b.unread}}</span>
+            </sc-if>
+            <span class="mono" style="font-size: 11px; color: #77766f; min-width: 26px; text-align: end">{{b.when}}</span>
+          </span>
+        </button>
+      </sc-for>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; margin: 10px 10px 10px 10px; border-radius: 18px; background: #1b161b; display: flex; flex-direction: column; overflow: hidden">
+    <header style="flex: none; display: flex; align-items: center; gap: 16px; padding: 22px 18px 18px 28px">
+      <span style="position: relative; width: 52px; height: 52px; display: block">
+        <svg width="52" height="52" viewBox="0 0 40 40" aria-hidden="true"><path d="{{star}}" fill="#c046c9"></path><text x="20" y="25" text-anchor="middle" font-family="Rubik" font-size="13" font-weight="500" fill="#ffffff">H</text></svg>
+      </span>
+      <span style="display: grid; gap: 4px; flex: 1">
+        <span style="font-size: 24px; font-weight: 500; letter-spacing: -0.02em">health-coach</span>
+        <span style="font-size: 13px; color: #c9a6cc; display: flex; align-items: center; gap: 8px">
+          <span style="display: flex; gap: 3px" aria-hidden="true"><span style="width: 4px; height: 12px; border-radius: 2px; background: #d98cdd"></span><span style="width: 4px; height: 8px; border-radius: 2px; background: #d98cdd; align-self: end"></span><span style="width: 4px; height: 14px; border-radius: 2px; background: #d98cdd"></span></span>
+          Working · <span class="mono">2:14</span>
+        </span>
+      </span>
+      <button class="sm" aria-label="Search this chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.search}}"></path></svg></button>
+      <button class="sm" aria-label="Schedule"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.clock}}"></path></svg></button>
+      <button class="sm" aria-label="More"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="{{i.more}}"></path></svg></button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; display: flex; justify-content: center; padding: 18px 40px 0">
+      <div style="width: 100%; max-width: 680px; display: flex; flex-direction: column; gap: 22px">
+        <div style="align-self: flex-end; max-width: 72%; padding: 12px 16px; border-radius: 18px 18px 6px 18px; background: #2e262e; font-size: 15px; line-height: 1.5">Can you add a 20-minute kettlebell workout to my plan?</div>
+
+        <div aria-label="5 steps done" style="display: flex; align-items: center; gap: 4px">
+          <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+            <span title="{{s.t}}" style="width: 26px; height: 26px; border-radius: 8px; background: #2a222a; display: grid; place-items: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#c9a6cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg></span>
+          </sc-for>
+          <span class="mono" style="font-size: 11px; color: #8f7f90; margin-left: 6px">2:14</span>
+        </div>
+
+        <article dir="rtl" style="display: grid; grid-template-columns: minmax(0, 1fr) 18px; column-gap: 14px; font-size: 16px; line-height: 1.7">
+          <div style="display: grid; gap: 14px">
+            <p style="margin: 0">הוספתי אימון קטלבל של 20 דקות ליום שלישי, ובדקתי שהוא לא מתנגש עם הריצה של יום רביעי.</p>
+            <a href="#" dir="ltr" style="justify-self: end; display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; background: #c046c9; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 500">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.play}}"></path></svg>Open the workout
+            </a>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 40 40" aria-hidden="true" style="margin-top: 6px"><path d="{{star}}" fill="#c046c9"></path></svg>
+        </article>
+      </div>
+    </div>
+
+    <div style="padding: 12px 40px 26px; display: flex; justify-content: center">
+      <div style="width: 100%; max-width: 680px; border-radius: 26px; background: #261f26; padding: 8px 8px 8px 8px; display: flex; align-items: center; gap: 2px">
+        <button class="sm" aria-label="Attach file" style="border-radius: 50%; width: 40px; height: 40px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.clip}}"></path></svg></button>
+        <input aria-label="Message health-coach" placeholder="Message health-coach" style="all: unset; flex: 1; font-size: 15px; color: #f0eee6; padding: 0 6px">
+        <button class="sm" aria-label="Skills" style="border-radius: 50%; width: 40px; height: 40px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4L9 20"></path></svg></button>
+        <button class="sm" aria-label="Voice" style="border-radius: 50%; width: 40px; height: 40px"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.mic}}"></path></svg></button>
+        <button aria-label="Send" style="all: unset; width: 42px; height: 42px; border-radius: 50%; background: #c046c9; color: #ffffff; display: grid; place-items: center; cursor: pointer"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.up}}"></path></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <aside aria-label="Snapshot" dir="rtl" style="width: 280px; flex: none; margin: 10px 10px 10px 0; border-radius: 18px; background: #191918; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+    <span style="font-size: 18px; font-weight: 500; letter-spacing: -0.01em">תמונת מצב</span>
+    <sc-for list="{{asks}}" as="a" hint-placeholder-count="2">
+      <div style="display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 10px; align-items: start">
+        <svg width="22" height="22" viewBox="0 0 40 40" aria-hidden="true"><path d="{{hex}}" fill="{{a.c}}"></path></svg>
+        <span style="font-size: 13.5px; line-height: 1.5">{{a.text}}</span>
+      </div>
+    </sc-for>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const I = {
+  term: "M4 17l6-6-6-6M12 19h8",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
+  bot: "M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2",
+  tasks: "M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8",
+  git: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+  plus: "M12 5v14M5 12h14",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  check: "M20 6L9 17l-5-5",
+  cal: "M3 6h18v15H3zM3 10h18M8 3v4M16 3v4",
+  play: "M7 4l13 8-13 8z",
+  clip: "M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5",
+  mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3",
+  up: "M12 19V5M5 12l7-7 7 7"
+};
+const S = {
+  hex: "M20 2l15.6 9v18L20 38 4.4 29V11z",
+  star: "M20 2l4.6 9.8L35 10.5l-5.6 9.5L35 29.5l-10.4-1.3L20 38l-4.6-9.8L5 29.5l5.6-9.5L5 10.5l10.4 1.3z",
+  flower: "M20 3a7 7 0 0 1 6.5 4.4A7 7 0 0 1 33 14a7 7 0 0 1 0 12 7 7 0 0 1-6.5 6.6A7 7 0 0 1 20 37a7 7 0 0 1-6.5-4.4A7 7 0 0 1 7 26a7 7 0 0 1 0-12 7 7 0 0 1 6.5-6.6A7 7 0 0 1 20 3z",
+  diamond: "M20 2l18 18-18 18L2 20z",
+  burst: "M20 2l3 12 12-6-6 12 12 3-12 3 6 12-12-6-3 12-3-12-12 6 6-12-12-3 12-3-6-12 12 6z"
+};
+class Component extends DCLogic {
+  renderVals() {
+    const nav = [["term", "Terminals"], ["map", "Map"], ["bot", "Bots", true], ["tasks", "Tasks"], ["git", "Git work"]]
+      .map(([k, label, on]) => ({ d: I[k], label, bg: on ? "#2c2c29" : "transparent", fg: on ? "#f0eee6" : "#8f8e88" }));
+    // state: "work" | "ask" | "idle"
+    const bot = (shape, color, tint, letter, name, line, when, state, unread, on) => ({
+      shape: S[shape], color, letter, name, line, when, unread,
+      ask: state === "ask",
+      op: state === "idle" ? 0.38 : 1,
+      ring: state === "ask" ? "#d97757" : "transparent",
+      rowBg: on ? tint : "transparent",
+      weight: on || unread || state === "ask" ? 500 : 400,
+      nameColor: state === "idle" && !on ? "#8f8e88" : "#f0eee6"
+    });
+    return {
+      i: I, nav, hex: S.hex, star: S.star,
+      bots: [
+        bot("star", "#c046c9", "#2c1d2d", "H", "health-coach", "Added a 20-min kettlebell day", "now", "work", 0, true),
+        bot("star", "#a05ad9", "#241d2d", "F", "freelance-desk", "3 new leads scored", "3h", "work", 3),
+        bot("flower", "#1fa3a3", "#16282a", "F", "fine-tuned", "Limit has reset", "9h", "idle", 0),
+        bot("hex", "#d4508a", "#2d1c24", "P", "pc-helper", "Wants your OK on a folder", "9h", "ask", 1),
+        bot("hex", "#c046c9", "#2c1d2d", "R", "rough-cut", "", "18h", "idle", 0),
+        bot("diamond", "#5b6ee1", "#1d2033", "A", "agent-manager", "", "Sat", "idle", 0),
+        bot("burst", "#4f7be8", "#1d2033", "N", "story-time", "", "Wed", "idle", 0),
+        bot("flower", "#2b9fe0", "#18242f", "B", "blich", "", "Wed", "idle", 0)
+      ],
+      steps: [{ d: I.file, t: "Read the plan" }, { d: I.file, t: "Read last week" }, { d: I.cal, t: "Checked the calendar" }, { d: I.term, t: "Ran the planner" }, { d: I.check, t: "Saved" }],
+      asks: [
+        { text: "אולי גם להוסיף אפשרות לדבר עם הצאט על מנה מוצעת?", c: "#e0b45c" },
+        { text: "בירור על הבקשה מהבוקר", c: "#7fbf8e" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

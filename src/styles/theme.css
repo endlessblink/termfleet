@@ -9,35 +9,37 @@
   color-scheme: dark;
 
   /* ---- Surfaces (neutral ladder, identical for A/B/C) ---- */
-  --surface-base:     #0a0a0b; /* app floor AND terminal background (no seam) */
-  --surface-chrome:   #0d0d0e; /* header, rail, status bar */
-  --surface-sidebar:  #101012; /* sidebars, git-monitor cards, input wells */
-  --surface-panel:    #131315; /* pane frame, map node, task card, git page */
-  --surface-raised:   #1a1a1d; /* chips, fields, buttons, menus, dialogs */
-  --surface-hover:    #202023; /* hover row / hover control */
-  --surface-selected: #28282c; /* selected row (+ 2px accent edge) */
+  /* Quiet look (2026-11-06, approved on the redesign canvas): one warm near-black floor,
+     panels separated by hairlines instead of fills. */
+  --surface-base:     #131312; /* app floor */
+  --surface-chrome:   #131312; /* header, rail, status bar: same floor, split by hairlines */
+  --surface-sidebar:  #131312; /* sidebars sit on the floor, hairline edge */
+  --surface-panel:    #161615; /* pane frame, map node, task card, git page */
+  --surface-raised:   #1c1c1a; /* chips, fields, buttons, menus, dialogs */
+  --surface-hover:    #1f1f1d; /* hover row / hover control */
+  --surface-selected: #20201e; /* selected row: barely-there fill + 2px orange cursor edge */
   --scrim:            rgba(0, 0, 0, 0.62); /* behind dialogs (mock .scrim) */
 
   /* ---- Borders ---- */
-  --border-default: #2a2a2e; /* hairline, decorative only (1.38:1 vs base) */
-  --border-strong:  #46464b; /* kbd, menus, dialogs, open card (2.11:1) */
-  --border-control: #74747b; /* fields, outlined buttons, unselected indicators (4.27:1 vs base) */
+  --border-default: #262623; /* hairline, decorative only */
+  --border-strong:  #3a3a36; /* kbd, menus, dialogs, open card */
+  --border-control: #76756f; /* fields, outlined buttons, unselected indicators (≥4.2:1 vs base) */
 
   /* ---- Text tiers ---- */
-  --text-1:        #ececee; /* primary */
-  --text-2:        #a1a1a8; /* secondary */
-  --text-3:        #8a8a91; /* tertiary — inside selected rows rebind to --text-2 (4.28:1 < 4.5) */
-  --text-disabled: #5d5d63; /* never carries information */
+  --text-1:        #ebe9e1; /* primary */
+  --text-2:        #a8a69e; /* secondary */
+  --text-3:        #8f8e88; /* tertiary — inside selected rows rebind to --text-2 */
+  --text-disabled: #5e5d58; /* never carries information */
 
-  /* ---- Accent: variant A (slate) is the default ---- */
-  --accent:      #85a1c5; /* text, links, caret, active icon */
-  --accent-hi:   #9db7d8; /* link hover / pressed */
-  --accent-fill: #7188a6; /* focus ring, selected edge, active indicator, active pane border */
-  --accent-tint: #1e2127; /* selection wash / active chip background */
+  /* ---- Accent: the orange cursor. Marks "you are here" (focus, selected edge, active place) ---- */
+  --accent:      #e8a283; /* text, links, caret, active icon */
+  --accent-hi:   #f0b49a; /* link hover / pressed */
+  --accent-fill: #d97757; /* focus ring, selected edge, active indicator, active pane border */
+  --accent-tint: #261d19; /* selection wash / active chip background */
 
   /* ---- Agent state (shared by A/B/C). Always pair with glyph + label, never colour alone ---- */
   --state-running: #93bda1; /* filled circle  — "Running" */
-  --state-waiting: #dcb875; /* diamond        — "Waiting for you" (the ONLY amber in the app) */
+  --state-waiting: #e0a07e; /* diamond        — "Waiting for you": orange means "needs you" */
   --state-idle:    #8a8a91; /* hollow ring    — "Idle" */
   --state-failed:  #d88383; /* triangle       — "Failed" */
   --state-done:    #81b6b8; /* check          — "Done" */
@@ -127,7 +129,7 @@
 }
 
 /* ---- Accent variants. Default (no attribute) = A. Switch with <html data-accent="B"> ---- */
-:root[data-accent="A"] { --accent:#85a1c5; --accent-hi:#9db7d8; --accent-fill:#7188a6; --accent-tint:#1e2127; }
+:root[data-accent="A"] { --accent:#e8a283; --accent-hi:#f0b49a; --accent-fill:#d97757; --accent-tint:#261d19; }
 :root[data-accent="B"] { --accent:#a496c1; --accent-hi:#baacd5; --accent-fill:#8b7fa3; --accent-tint:#222027; }
 :root[data-accent="C"] { --accent:#bb967b; --accent-hi:#cead94; --accent-fill:#9d7f69; --accent-tint:#25201f; }
 /* ===========================================================================
@@ -181,7 +183,7 @@
   --canvas-file-icon: var(--text-2);
   --canvas-note-icon: var(--text-2);
   --canvas-grid: rgba(255, 255, 255, 0.04);
-  --canvas-dot: #26262a; /* map dot grid (mock value: radial dot, 1px, every 24px) */    /* (derived) the mock grid is radial dots #26262a 1px / 24px — see Map checklist */
+  --canvas-dot: #262623; /* map dot grid (mock value: radial dot, 1px, every 24px) */    /* (derived) the mock grid is radial dots #26262a 1px / 24px — see Map checklist */
   --statusbar-bg: var(--surface-chrome);
   --statusbar-fg: var(--text-2);
   --command-chip-active-bg: var(--accent-tint);

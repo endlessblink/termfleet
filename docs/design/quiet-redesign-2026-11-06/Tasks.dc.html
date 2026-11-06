@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TermFleet · Tasks</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#ebe9e1;-webkit-font-smoothing:antialiased}
+.ib{all:unset;box-sizing:border-box;width:36px;height:36px;display:grid;place-items:center;border-radius:9px;color:#8f8e88;cursor:pointer}
+.ib{position:relative}.ib:hover,.ib.on{color:#ebe9e1}.ib.on::after{content:"";position:absolute;bottom:3px;left:50%;margin-left:-6px;width:12px;height:2px;border-radius:1px;background:#d97757}
+.ib:focus-visible,.tc:focus-visible{outline:2px solid #d97757;outline-offset:1px}
+.badge{position:absolute;top:9px;right:9px;width:6px;height:6px;border-radius:50%;background:#d97757;font-size:0;overflow:hidden}
+.mono{font-family:'JetBrains Mono',monospace}
+.tc{all:unset;box-sizing:border-box;width:100%;display:grid;gap:8px;padding:14px 4px;border-bottom:1px solid #22221f;cursor:pointer}
+.tc:hover{border-color:#3a3a36}.tc:hover span{color:#ebe9e1}.tc:hover span{color:#ebe9e1}
+</style>
+</helmet>
+<div class="app" style="width: 1440px; height: 900px; display: flex; background: #131312; overflow: hidden">
+  <nav aria-label="Places" style="width: 56px; flex: none; background: #131312; border-right: 1px solid #22221f; display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 4px; box-sizing: border-box">
+    <span class="mono" aria-label="TermFleet" style="font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 500; color: #ebe9e1; margin-bottom: 22px; display: flex; align-items: center; gap: 2px">tf<span style="display: inline-block; width: 7px; height: 14px; background: #d97757; border-radius: 1px"></span></span>
+    <sc-for list="{{nav}}" as="n" hint-placeholder-count="5">
+      <button class="ib {{n.cls}}" aria-label="{{n.label}}" title="{{n.label}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg></button>
+    </sc-for>
+    <div style="flex: 1"></div>
+    <div style="position: relative">
+      <button class="ib" aria-label="Waiting for you, 3"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.bell}}"></path></svg></button>
+      <span class="badge">3</span>
+    </div>
+    <button class="ib" aria-label="Settings"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.sliders}}"></path></svg></button>
+    <span title="Everything running" style="width: 8px; height: 8px; border-radius: 50%; background: #7fbf8e; margin: 12px 0 4px"></span>
+  </nav>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <header style="height: 64px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 24px; border-bottom: 1px solid #22221f">
+      <button class="ib" style="width: auto; padding: 0 10px; gap: 8px; display: flex; font-size: 17px; font-weight: 500; color: #ebe9e1" aria-label="Switch project">
+        termfleet
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a8983" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.chev}}"></path></svg>
+      </button>
+      <span class="mono" style="font-size: 12px; color: #8a8983">12 open · 31 done</span>
+      <div style="flex: 1"></div>
+      <label style="width: 260px; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 9px; background: transparent; border: 1px solid #2a2a27; color: #8a8983">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.search}}"></path></svg>
+        <input placeholder="Find a task" aria-label="Find a task" style="all: unset; flex: 1; font-size: 13px; color: #ebe9e1">
+      </label>
+      <button class="ib" aria-label="Filter"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.filter}}"></path></svg></button>
+      <button class="ib" aria-label="New task" style="background: transparent; color: #ebe9e1"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{i.plus}}"></path></svg></button>
+    </header>
+
+    <div style="flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 20px 24px">
+      <sc-for list="{{cols}}" as="c" hint-placeholder-count="3">
+        <section style="display: flex; flex-direction: column; gap: 10px; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 0 4px 4px; font-size: 13px; color: #c9c7bf">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{c.color}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.icon}}"></path></svg>
+            <span style="font-weight: 500">{{c.name}}</span>
+            <span class="mono" style="color: #8a8983; font-size: 12px">{{c.count}}</span>
+          </div>
+          <sc-for list="{{c.items}}" as="t" hint-placeholder-count="4">
+            <button class="tc" style="opacity: {{t.op}}">
+              <span style="font-size: 14px; line-height: 1.4">{{t.title}}</span>
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9a9993">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{t.pc}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.p}}"></path></svg>
+                <span style="flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.who}}</span>
+                <span class="mono" style="color: #8a8983">{{t.id}}</span>
+              </span>
+            </button>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const I = {
+  term: "M4 17l6-6-6-6M12 19h8",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
+  bot: "M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2",
+  tasks: "M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8",
+  git: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9",
+  bell: "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0",
+  sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+  plus: "M12 5v14M5 12h14",
+  chev: "M6 9l6 6 6-6",
+  filter: "M22 3H2l8 9.5V19l4 2v-8.5z",
+  spark: "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9",
+  codex: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM9 10l3 2-3 2M13 15h3",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  play: "M7 4l13 8-13 8z",
+  next: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z",
+  done: "M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4L12 14l-3-3"
+};
+class Component extends DCLogic {
+  renderVals() {
+    const nav = [["term", "Terminals"], ["map", "Map"], ["bot", "Bots"], ["tasks", "Tasks", true], ["git", "Git work"]]
+      .map(([k, label, on]) => ({ d: I[k], label, cls: on ? "on" : "" }));
+    const t = (p, title, who, id, done) => ({ p: I[p], pc: p === "spark" ? "#d97757" : p === "codex" ? "#8fb3f0" : "#9a9993", title, who, id, op: done ? 0.6 : 1 });
+    return {
+      i: I, nav,
+      cols: [
+        { name: "Now", count: 3, icon: I.play, color: "#7fbf8e", items: [
+          t("spark", "Redesign mockups for every screen", "Cockpit redesign", "TF-120"),
+          t("codex", "Publish version 0.4.2 to the dock", "Release build · wants your OK", "TF-118"),
+          t("spark", "Prove terminals come back after a reboot", "Restore after reboot", "TF-104")
+        ] },
+        { name: "Next", count: 9, icon: I.next, color: "#9a9993", items: [
+          t("user", "Hebrew marks in the terminal", "Not started", "TC-018"),
+          t("user", "One-tap approve from the phone", "Not started", "TF-121"),
+          t("spark", "Quieter scrollback after restore", "Waiting on TF-104", "TF-109"),
+          t("user", "Drag files straight into a bot chat", "Not started", "TF-097")
+        ] },
+        { name: "Done", count: 31, icon: I.done, color: "#8fb3f0", items: [
+          t("codex", "Shared question card for chat and phone", "Done yesterday", "TF-103", true),
+          t("spark", "Waiting list stops jumping", "Done Mon", "TF-099", true),
+          t("spark", "One chat, one terminal", "Done Sun", "TF-056", true)
+        ] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

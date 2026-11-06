@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Command bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#ebe9e1;-webkit-font-smoothing:antialiased}
+.it{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer}
+.it{border-bottom:1px solid #1d1d1b;border-radius:0}
+.it:hover{background:transparent}.it:hover span{color:#ebe9e1}
+.it.on{background:transparent;box-shadow:inset 3px 0 0 #d97757}.it.on span{color:#ebe9e1;font-weight:500}
+.it:focus-visible{outline:2px solid #d97757;outline-offset:1px}
+.kbd{font-family:'JetBrains Mono',monospace;font-size:11px;color:#9a9993;border:1px solid #33332f;border-radius:5px;padding:1px 6px}
+</style>
+</helmet>
+<div class="app" style="width: 720px; height: 520px; background: #161615; border: 1px solid #2a2a27; border-radius: 16px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden">
+  <label style="height: 60px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid #22221f">
+    <span style="font-family: 'JetBrains Mono', monospace; font-size: 16px; color: #d97757">›</span>
+    <span style="display: flex; align-items: center; flex: 1; gap: 1px">
+      <input value="rel" size="3" aria-label="Search or run anything" style="all: unset; font-size: 17px; color: #ebe9e1; width: 30px">
+      <span aria-hidden="true" style="display: inline-block; width: 8px; height: 18px; background: #d97757; border-radius: 1px"></span>
+    </span>
+    <span class="kbd">Esc</span>
+  </label>
+  <div style="display: flex; gap: 4px; padding: 10px 14px 4px">
+    <sc-for list="{{scopes}}" as="s" hint-placeholder-count="5">
+      <button aria-label="{{s.label}}" title="{{s.label}}" style="all: unset; height: 30px; padding: 0 10px; box-shadow: inset 0 -2px 0 {{s.bg}}; color: {{s.fg}}; display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.d}}"></path></svg>{{s.n}}
+      </button>
+    </sc-for>
+  </div>
+  <div style="flex: 1; padding: 6px 10px; display: grid; gap: 2px; align-content: start">
+    <sc-for list="{{items}}" as="t" hint-placeholder-count="6">
+      <button class="it {{t.cls}}">
+        <span style="width: 32px; height: 32px; border-radius: 9px; background: transparent; display: grid; place-items: center">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.c}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </span>
+        <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.label}}</span>
+        <span style="display: flex; align-items: center; gap: 8px">
+          <sc-if value="{{t.dot}}" hint-placeholder-val="{{false}}"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{t.dot}}"></span></sc-if>
+          <sc-if value="{{t.k}}" hint-placeholder-val="{{false}}"><span class="kbd">{{t.k}}</span></sc-if>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+  <footer style="height: 40px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 18px; border-top: 1px solid #22221f; font-size: 12px; color: #9a9993">
+    <span style="display: flex; gap: 6px; align-items: center"><span class="kbd">↑↓</span></span>
+    <span style="display: flex; gap: 6px; align-items: center"><span class="kbd">Enter</span></span>
+    <span style="flex: 1"></span>
+    <span class="kbd">Tab</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":520}}'>
+const I = {
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
+  all: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
+  term: "M4 17l6-6-6-6M12 19h8",
+  bot: "M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2",
+  file: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6",
+  zap: "M13 2L3 14h9l-1 8 10-12h-9z",
+  codex: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM9 10l3 2-3 2M13 15h3",
+  rocket: "M5 19l3-3M14 4l6 6-8 8-6-6zM14 4c3 0 6 0 6 0s0 3 0 6M9 13l-4 1-2 4 4-2 1-4",
+  restore: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  task: "M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8"
+};
+class Component extends DCLogic {
+  renderVals() {
+    const sc = (k, label, n, on) => ({ d: I[k], label, n, bg: on ? "#d97757" : "transparent", fg: on ? "#ebe9e1" : "#9a9993" });
+    return {
+      i: I,
+      scopes: [sc("all", "Everything", "6", true), sc("term", "Terminals", "2"), sc("bot", "Bots", "1"), sc("file", "Files", "1"), sc("zap", "Actions", "2")],
+      items: [
+        { d: I.codex, c: "#8fb3f0", label: "Release build", dot: "#d97757", cls: "on" },
+        { d: I.rocket, c: "#d6d4cc", label: "Build and publish a release", k: "Ctrl R" },
+        { d: I.restore, c: "#d6d4cc", label: "Restore after reboot", dot: "#7fbf8e" },
+        { d: I.bot, c: "#d6d4cc", label: "release-notes bot" },
+        { d: I.file, c: "#d6d4cc", label: "docs/release.md" },
+        { d: I.task, c: "#d6d4cc", label: "TF-118 Publish 0.4.2 to the dock" }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

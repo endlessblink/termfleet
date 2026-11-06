@@ -63,7 +63,7 @@ test("theme.css defines the full token block and all three accent variants", () 
   for (const k of ["A", "B", "C"]) {
     for (const t of ["accent", "accent-hi", "accent-fill", "accent-tint"]) expect(variants[k][t], `${k} ${t}`).toBeTruthy();
   }
-  expect(root["surface-base"]).toBe("#0a0a0b");
+  expect(root["surface-base"]).toBe("#131312");
   expect(Object.keys(variants.A).length).toBe(4);
 });
 
