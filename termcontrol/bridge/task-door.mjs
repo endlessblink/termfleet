@@ -1,3 +1,4 @@
+import { refuseRealPlanWriteInTests } from './task-store.mjs';
 /** Project-plan authority. Imported checkboxes are historical claims, never proof. */
 import { createHash, randomUUID } from 'node:crypto';
 import { completionDecision, fixedPlanPolicy, requestCompletionAdmission, consumeCompletionAdmission } from './plan-completion.mjs';
@@ -35,6 +36,7 @@ function putAuthority(db, row, previous) {
 }
 /** Explicit migration boundary. Readers never create or migrate authority. */
 export function initializePlanAuthority(db, { legacyViews } = {}) {
+  refuseRealPlanWriteInTests(db);
   if (authorityInitialized(db)) return;
   ensureSchema(db); const legacy = rows(db); parse(legacy.map(row => row.raw).join('\n'));
   db.exec('PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
@@ -55,7 +57,7 @@ export function initializePlanAuthority(db, { legacyViews } = {}) {
 function requireAuthority(db) { if (!authorityInitialized(db)) throw Error('Plan authority migration required; use explicit plan-door migrate or import on a verified copy first.'); }
 function singleLine(value, name) { if (typeof value !== 'string' || !value.trim() || /[\r\n]/.test(value)) throw Error(`${name} must be one non-empty line`); }
 function mutate(db, request, options, change) {
-  requireAuthority(db); const operationId = options.operationId || randomUUID(), requestSha = planDigest(request);
+  refuseRealPlanWriteInTests(db); requireAuthority(db); const operationId = options.operationId || randomUUID(), requestSha = planDigest(request);
   db.exec('PRAGMA busy_timeout=3000; BEGIN IMMEDIATE');
   try {
     const prior = db.prepare('SELECT * FROM plan_operations WHERE operation_id=?').get(operationId);

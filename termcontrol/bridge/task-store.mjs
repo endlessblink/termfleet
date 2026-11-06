@@ -16,12 +16,17 @@ function sqlite() {
   process.emitWarning = (warning, ...rest) => (/SQLite/i.test(String(warning?.message || warning)) ? undefined : emit.call(process, warning, ...rest));
   try { return require('node:sqlite'); } finally { process.emitWarning = emit; }
 }
-/** The real plan database. A test run (node --test sets NODE_TEST_CONTEXT, and its child processes inherit it) must never open it: on 6 Nov a full-suite run imported a one-task fixture into it three times and wiped the live plan until it was restored from its own generation snapshot. */
-const REAL_PLAN_DB = path.join(os.homedir(), '.local/share/termfleet/plan-tasks.db');
+/** The real plan database. Reading it from a test is harmless, but a test run (node --test sets NODE_TEST_CONTEXT, and its child processes inherit it) must never WRITE it: on 6 Nov a full-suite run imported a one-task fixture into it three times and wiped the live plan until it was restored from its own generation snapshot. The guard sits on the plan write paths (see refuseRealPlanWriteInTests). */
+// The account's own home, not $HOME: the private checks run the suite under a throwaway HOME on purpose, and a plain `node --test` run does not.
+// TF_PLAN_DB_PROTECTED lets a test name a throwaway file as the protected one.
+const REAL_PLAN_DB = process.env.TF_PLAN_DB_PROTECTED ? path.resolve(process.env.TF_PLAN_DB_PROTECTED) : path.join(os.userInfo().homedir, '.local/share/termfleet/plan-tasks.db');
+export function refuseRealPlanWriteInTests(db) {
+  if (process.env.NODE_TEST_CONTEXT && db?.planFile === REAL_PLAN_DB) throw Error('refusing to write the real plan database inside a test run; use a temporary database');
+}
 export function openStore(file) {
-  if (process.env.NODE_TEST_CONTEXT && path.resolve(String(file)) === REAL_PLAN_DB) throw Error('refusing to open the real plan database inside a test run; use a temporary database');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new (sqlite().DatabaseSync)(file);
+  Object.defineProperty(db, 'planFile', { value: path.resolve(String(file)), enumerable: false });
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');
   db.exec(`CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, at INTEGER, e TEXT, item_id TEXT, json TEXT NOT NULL);
            CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, status TEXT, topics TEXT, json TEXT NOT NULL);`);

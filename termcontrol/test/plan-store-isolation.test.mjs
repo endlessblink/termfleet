@@ -1,20 +1,31 @@
-// A test run must never open the real plan database (6 Nov: a full-suite run wiped the live plan three times).
+// A test run must never WRITE the real plan database (6 Nov: a full-suite run imported a fixture into it three times and wiped the live plan).
+// Reading it stays allowed (two private checks read it on purpose). To keep this test itself harmless it points HOME at a temp folder, so the
+// protected database is a throwaway file (TF_PLAN_DB_PROTECTED), and loads fresh copies of the modules that read it at load time.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { openStore } from '../bridge/task-store.mjs';
-test('openStore refuses the real plan database while tests run, and still opens temporary ones', () => {
+
+test('writes to the real plan database are refused inside a test run, reads and temporary databases are not', async () => {
   assert.ok(process.env.NODE_TEST_CONTEXT, 'this file runs under node --test');
-  assert.throws(() => openStore(path.join(os.homedir(), '.local/share/termfleet/plan-tasks.db')), /refusing to open the real plan database/);
-  const db = openStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tf-iso-')), 'ok.db'));
-  assert.ok(db);
-  db.close();
-});
-test('the plan tool, started from inside a test with the real default path, is refused too', () => {
-  const run = spawnSync(process.execPath, [new URL('../../scripts/plan-door.mjs', import.meta.url).pathname, 'check'], { encoding: 'utf8', env: { ...process.env, PLAN_DOOR_DB: '' } });
-  assert.notEqual(run.status, 0);
-  assert.match(String(run.stderr) + String(run.stdout), /refusing to open the real plan database/);
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-iso-home-'));
+  const realFile = path.join(fakeHome, '.local/share/termfleet/plan-tasks.db');
+  const oldProtected = process.env.TF_PLAN_DB_PROTECTED;
+  process.env.TF_PLAN_DB_PROTECTED = realFile;
+  try {
+    const nonce = `?iso=${Date.now()}`;
+    const store = await import(new URL(`../bridge/task-store.mjs${nonce}`, import.meta.url));
+    const door = await import(new URL(`../bridge/task-door.mjs${nonce}`, import.meta.url));
+    const real = store.openStore(realFile);                       // opening (reading) is allowed
+    assert.ok(real.prepare('SELECT 1 AS ok').get().ok);
+    assert.throws(() => door.importTasksMd(real, '# Tasks\n## Slice 2\n- [ ] S2.40 fixture\n'), /refusing to write the real plan database/);
+    assert.throws(() => door.initializePlanAuthority(real, {}), /refusing to write the real plan database/);
+    const temp = store.openStore(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tf-iso-')), 'ok.db'));
+    door.importTasksMd(temp, '# Tasks\n## Slice 2\n- [ ] S2.40 fixture\n');
+    assert.equal(temp.prepare("SELECT count(*) AS n FROM plan_lines WHERE kind='task'").get().n, 1);
+    real.close(); temp.close();
+  } finally {
+    if (oldProtected === undefined) delete process.env.TF_PLAN_DB_PROTECTED; else process.env.TF_PLAN_DB_PROTECTED = oldProtected;
+  }
 });
