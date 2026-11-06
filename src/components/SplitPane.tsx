@@ -1864,7 +1864,7 @@ export function SplitPaneLayout({ tab, sessionLabel }: SplitPaneLayoutProps) {
                 {!isPreviewPane ? (
                   <>
                     <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,minWidth:0}}>
-                      {!paneTopic.inferred && paneTopic.source!=='missing' && <span data-testid="split-terminal-topic" data-topic-source={paneTopic.source} title={terminalTopicDetails(paneTopic)} dir="auto" style={{fontSize:18,fontWeight:500,color:"var(--text-primary)",overflowWrap:"anywhere",flex:"1 1 160px",minWidth:0}}>{paneTopic.text}</span>}
+                      {!paneTopic.inferred && paneTopic.source!=='missing' && <span data-testid="split-terminal-topic" data-topic-source={paneTopic.source} title={terminalTopicDetails(paneTopic)} dir="auto" style={{fontSize:15,fontWeight:500,color:"var(--text-primary)",overflowWrap:"anywhere",flex:"1 1 160px",minWidth:0}}>{paneTopic.text}</span>}
                       <TerminalSignifier provider={paneTerminal?.agentProvider ?? agentStatusSummary?.provider ?? "shell"} />
                       <span data-testid="split-attention" data-attention-state={splitAttentionState} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:15,fontWeight:500,minHeight:28,color:splitAttention.color}}>
                         <StatusDot state={attentionToAgentState(splitAttentionState)} />{splitAttention.label}
@@ -1872,8 +1872,8 @@ export function SplitPaneLayout({ tab, sessionLabel }: SplitPaneLayoutProps) {
                       {budgetSignal && <TokenBudgetIndicator signal={budgetSignal} detailsAlign="left" onOpenModelPicker={()=>openCodexModelPicker(`terminal-${tab.id}-${paneId}`,paneTerminal?.id)} />}
                       <PaneToolbar paneId={paneId} tabId={tab.id} canClose={multiplePanes} visible={showActions} />
                     </div>
-                    <PaneContextPanel goal={panelGoal} task={presentPaneTask(paneTerminal?.statusSummary ?? preferredPaneStatusSummary, isAgentPane?visibleAgentTaskLabel:shellTaskLabel ?? "Task not yet known")} now={panelNow} prefix="split-pane" compact />
-                    <div dir="auto" title={agentStatusSummary?.path ?? shellHeaderPath ?? paneCwd} style={{fontSize:12,color:"var(--text-secondary)",overflowWrap:"anywhere",minWidth:0}}>{agentStatusSummary?.path ?? shellHeaderPath ?? paneCwd}</div>
+                    <PaneContextPanel goal={panelGoal} task={presentPaneTask(paneTerminal?.statusSummary ?? preferredPaneStatusSummary, isAgentPane?visibleAgentTaskLabel:shellTaskLabel ?? "Task not yet known")} now={panelNow} prefix="split-pane" compact title={paneTopic.text} />
+                    <div className="split-pane-path" dir="auto" title={agentStatusSummary?.path ?? shellHeaderPath ?? paneCwd} style={{fontSize:12,color:"var(--text-secondary)",overflowWrap:"anywhere",minWidth:0}}>{agentStatusSummary?.path ?? shellHeaderPath ?? paneCwd}</div>
                     {latestMissionControlInput && <details data-testid="split-agent-pane-ask"><summary style={{fontSize:12,color:"var(--text-secondary)"}}>Ask · {latestMissionControlInput.sentAt?"sent":"queued"}</summary><p dir="auto">{latestMissionControlInput.text}</p></details>}
                     {paneOutput && <details data-testid="split-agent-pane-output"><summary style={{fontSize:12,color:"var(--text-secondary)"}}>Latest output</summary><p dir="auto" style={{overflowWrap:"anywhere"}}>{paneOutput}</p></details>}
                   </>

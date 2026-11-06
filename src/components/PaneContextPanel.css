@@ -25,3 +25,19 @@
 
 .pane-context-compact { padding:6px 0 4px; }
 .pane-context-compact .pane-context-details summary > span { min-height:22px; -webkit-line-clamp:1; }
+
+/* Quiet look (Noam 2026-11-06, approved redesign): the split header is one quiet line — no small-caps
+   labels, no column dividers; task and current activity read as one secondary line; the goal hides when
+   the title above already says it. Fixed line box keeps the header height steady (no jiggle). */
+.pane-context-compact { flex-wrap:nowrap; column-gap:14px; row-gap:0; padding:0; }
+.pane-context-compact .pane-context-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.pane-context-compact .pane-context-row { flex:0 1 auto; padding-inline:0; box-shadow:none; gap:0; }
+.pane-context-compact .pane-context-row + .pane-context-row::before { content:none; }
+.pane-context-compact .pane-context-goal-dup { display:none; }
+.pane-context-compact .pane-context-value,
+.pane-context-compact .pane-context-goal .pane-context-value,
+.pane-context-two.pane-context-compact .pane-context-goal .pane-context-value { font-size:13px; line-height:20px; font-weight:400; color:var(--text-secondary); }
+.pane-context-compact .pane-context-goal .pane-context-value { color:var(--text-primary); }
+.pane-context-compact .pane-context-details summary > span { min-height:20px; -webkit-line-clamp:1; }
+.pane-context-compact .pane-context-now .pane-context-value { color:var(--text-tertiary); }
+.split-pane-path { display:none; }

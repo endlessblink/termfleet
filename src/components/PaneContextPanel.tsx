@@ -16,7 +16,7 @@ const sameText=(a:string,b:string)=>{
 
 // Design B (owner choice, 2026-10-10): Goal → Task → Now read left to right in one band,
 // small caps labels, thin dividers. A Task that only repeats the Goal is not shown twice.
-export function PaneContextPanel({goal,task,now,prefix="canvas-terminal-node",compact=false}: {goal:PresentedGoal;task:string;now:string;prefix?:string;compact?:boolean}) {
+export function PaneContextPanel({goal,task,now,prefix="canvas-terminal-node",compact=false,title}: {goal:PresentedGoal;task:string;now:string;prefix?:string;compact?:boolean;title?:string}) {
   const hebrew = /[֐-׿]/.test(goal.text || task);
   const translated:Record<string,string> = {'Current activity not yet known':'הפעילות הנוכחית עדיין לא ידועה','No active agent turn':'אין כרגע פעילות של הסוכן','Waiting for your answer':'ממתין לתשובה שלך','Working — current step not yet known':'עובד — השלב הנוכחי עדיין לא ידוע','Task not yet known':'המשימה עדיין לא ידועה','Task not captured':'המשימה עדיין לא ידועה','No task declared':'עדיין לא הוגדרה משימה','No task yet':'עדיין אין משימה','Waiting for you':'ממתין לך','Finished — waiting for your next message':'סיים — ממתין להודעה הבאה שלך','Working':'עובד'};
   const localText=(text:string)=>hebrew ? translated[text] ?? text : text;
@@ -26,9 +26,11 @@ export function PaneContextPanel({goal,task,now,prefix="canvas-terminal-node",co
     `${goal.kind==='inferred'?(hebrew?'מטרה משוערת · ':'Inferred goal · '):''}${sourceNames[goal.source] ?? goal.source}${seen ? ` · ${goal.stale ? (hebrew?'מידע קודם':'Earlier context') : (hebrew?'עודכן':'Updated')} ${seen}` : ` · ${hebrew?'זמן המקור אינו ידוע':'Source time unknown'}`}`;
   const goalText = goal.text || (hebrew?'עדיין אין מטרה':'No goal yet');
   const showTask = !sameText(task,goalText);
+  // Quiet look (2026-11-06): in the one-line split header the goal is not repeated when the title already says it.
+  const goalDup = Boolean(title) && sameText(goalText, title ?? '');
   const stop = (event:{stopPropagation:()=>void}) => event.stopPropagation();
   const row = (label:string,value:string,testId:string,kind:'goal'|'task'|'now',hint?:string) => (
-    <div className={`pane-context-row pane-context-${kind}`} data-testid={testId} data-goal-state={kind==='goal'?goal.kind:undefined}>
+    <div className={`pane-context-row pane-context-${kind}${kind==='goal'&&goalDup?' pane-context-goal-dup':''}`} data-testid={testId} data-goal-state={kind==='goal'?goal.kind:undefined}>
       <span className="pane-context-label" title={hint}>{label}</span>
       <div className="pane-context-value">
         <details className="pane-context-details" onClick={stop} onMouseDown={stop}>
