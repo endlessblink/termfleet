@@ -50,6 +50,7 @@ import {
   createTerminalTab,
   currentAgentWorkstreamCwd,
   liveTerminalTabs,
+  MAP_IS_HOME,
   recoverySessionReviewKey,
   recoverySessionsForReview,
   type RecoverySessionRecord,
@@ -1506,7 +1507,8 @@ function PanelButton({ panel }: { panel: OperationsPanel }) {
       aria-pressed={active}
       onClick={() => {
         if (panel === "map") setWorkspaceMode("canvas");
-        if (panel === "sessions") setWorkspaceMode("split");
+        // Map is home: the sessions list sits beside the map; opening a session focuses it full-window.
+        if (panel === "sessions") setWorkspaceMode(MAP_IS_HOME ? "canvas" : "split");
         if (panel === "tasks") setWorkspaceMode("tasks");
         updateUi({
           primarySidebarCollapsed: panel === "tasks",

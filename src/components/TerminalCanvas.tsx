@@ -2388,7 +2388,30 @@ export function TerminalCanvas({
           imageRendering: terminalCanvasImageRendering(mapProjection),
         }}
       />
-      {attachError || feedNotice ? (
+      {attachError ? (
+        // Quiet look (Noam 2026-11-06): a terminal that cannot load is a calm card with a way forward,
+        // not a red line. "Back to map" leaves focus; the map card offers Start / Connect terminal.
+        <div
+          className="terminal-canvas-error terminal-canvas-unreachable"
+          role="status"
+          title={attachError}
+          style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "var(--surface-base)", fontFamily: "var(--font-ui)" }}
+        >
+          <div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 360, textAlign: "center" }}>
+            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--state-waiting)" }} />
+            <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>This terminal is not running</span>
+            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>Start it again from its card on the map.</span>
+            <button
+              type="button"
+              data-testid="terminal-unreachable-back-to-map"
+              onClick={() => { useWorkspaceStore.getState().exitImmersiveTerminal(); useWorkspaceStore.getState().setWorkspaceMode("canvas"); }}
+              style={{ height: 32, padding: "0 14px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 13, cursor: "pointer" }}
+            >
+              Back to map
+            </button>
+          </div>
+        </div>
+      ) : feedNotice ? (
         <div
           className="terminal-canvas-error"
           data-testid={attachError ? undefined : "terminal-feed-status"}
@@ -2412,7 +2435,7 @@ export function TerminalCanvas({
             whiteSpace: "pre-wrap",
           }}
         >
-          {attachError ? "Can't reach this terminal right now. Reopen it or reconnect to try again." : feedNotice}
+          {feedNotice}
         </div>
       ) : null}
       <textarea

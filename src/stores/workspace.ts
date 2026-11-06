@@ -112,6 +112,10 @@ const FORCED_WORKSPACE_MODE = configuredWorkspaceMode();
 const FORCE_WORKSPACE_RESET_STATE = configuredWorkspaceResetState();
 const TERMINAL_HEADER_VERIFIER_FIXTURE = configuredTerminalHeaderVerifierFixture();
 const TERMINAL_100_SOAK = configuredTerminal100Soak();
+// Map is home (Noam 2026-11-06, "Map only, focus mode"): the old split view is gone from normal use.
+// Showing a terminal opens it full-window (immersive focus); leaving focus returns to the map.
+// Verifier runs that force a mode or reset state keep the old split behaviour.
+export const MAP_IS_HOME = !FORCED_WORKSPACE_MODE && !FORCE_WORKSPACE_RESET_STATE;
 
 // Reset/verify runs (VITE_WORKSPACE_RESET_STATE=1) clear and re-persist the
 // workspace on load. They run on the SAME origin as the real app, so if they
@@ -170,7 +174,7 @@ export function createAgentWorkstreamRunId(provider: AgentProvider, createdAt: n
 }
 
 const DEFAULT_UI_STATE: WorkspaceUiState = {
-  workspaceMode: FORCED_WORKSPACE_MODE ?? "split",
+  workspaceMode: FORCED_WORKSPACE_MODE ?? (MAP_IS_HOME ? "canvas" : "split"),
   terminalRendererMode: FORCED_TERMINAL_RENDERER_MODE ?? "auto",
   immersiveTerminal: {
     enabled: false,
@@ -708,7 +712,8 @@ function normalizeWorkspaceUiState(uiState: Partial<WorkspaceUiState> | undefine
     ...uiState,
     workspaceMode:
       FORCED_WORKSPACE_MODE ??
-      (uiState?.workspaceMode === "split" ||
+      (MAP_IS_HOME && uiState?.workspaceMode === "split" ? "canvas" :
+      uiState?.workspaceMode === "split" ||
       uiState?.workspaceMode === "canvas" ||
       uiState?.workspaceMode === "graph" ||
       uiState?.workspaceMode === "tasks" ||
@@ -4695,10 +4700,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set((state) => {
       const canvasState = normalizeCanvasState(state.canvasState, state.tabs);
       const projects = reconcileProjectGroups(state.tabs, state.groups, canvasState, state.liveCwds, state.liveGitRoots);
+      // Map is home: "show the terminal" opens the active one full-window instead of the old split view.
+      const focusTab = MAP_IS_HOME && mode === "split" ? state.tabs.find((tab) => tab.id === state.activeTabId) : undefined;
+      const focus = focusTab?.activePaneId ? { enabled: true, tabId: focusTab.id, paneId: focusTab.activePaneId } : null;
       return {
         workspaceUiState: {
           ...state.workspaceUiState,
-          workspaceMode: mode,
+          workspaceMode: MAP_IS_HOME && mode === "split" && !focus ? "canvas" : mode,
+          ...(focus ? { immersiveTerminal: focus } : {}),
         },
         tabs: projects.tabs,
         groups: projects.groups,
@@ -4767,6 +4776,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     set((state) => ({
       workspaceUiState: {
         ...state.workspaceUiState,
+        ...(MAP_IS_HOME ? { workspaceMode: "canvas" as WorkspaceMode } : {}),
         immersiveTerminal: DEFAULT_UI_STATE.immersiveTerminal,
       },
     }));
@@ -4782,7 +4792,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       return {
         workspaceUiState: {
           ...state.workspaceUiState,
-          workspaceMode: isTarget ? state.workspaceUiState.workspaceMode : "split",
+          workspaceMode: isTarget ? (MAP_IS_HOME ? "canvas" : state.workspaceUiState.workspaceMode) : "split",
           immersiveTerminal: isTarget
             ? DEFAULT_UI_STATE.immersiveTerminal
             : { enabled: true, tabId, paneId },

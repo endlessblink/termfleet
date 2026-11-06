@@ -4998,7 +4998,7 @@ function CanvasNodeViewImpl({
                 </span>
               )}
             </div>
-            <PaneContextPanel goal={terminalPanelGoal} task={presentPaneTask(terminalStatusSummary, agentCardTask)} now={terminalPanelNow} prefix="canvas-agent-node" />
+            <PaneContextPanel goal={terminalPanelGoal} task={presentPaneTask(terminalStatusSummary, agentCardTask)} now={terminalPanelNow} prefix="canvas-agent-node" compact />
             <div style={{fontSize:12,color:"var(--text-secondary)",overflowWrap:"anywhere"}} dir="auto">{agentStatusSummary.path}</div>
           </div>
         ) : node.type === "terminal" && (!isAgentTerminal || !agentStatusSummary) ? (
@@ -5159,6 +5159,7 @@ function CanvasNodeViewImpl({
               goal={terminalPanelGoal}
               task={presentPaneTask(terminalStatusSummary, stabilizedTerminalHeaderTask)}
               now={terminalPanelNow}
+              compact
             />
               {(
                 <CockpitSnapshotProbe
@@ -10182,7 +10183,8 @@ export function MagicCanvas() {
         onMouseDown={onCanvasMouseDown}
         onContextMenu={openCanvasMenu}
       >
-        {mapProjects.map((project) => (
+        {/* Project outlines removed (Noam 2026-11-06: "thin white lines that are not needed"). */}
+        {false && mapProjects.map((project) => (
           <div
             key={`zone-${project.id}`}
             data-testid="map-project-zone"

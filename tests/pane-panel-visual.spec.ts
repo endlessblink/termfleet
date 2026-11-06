@@ -36,7 +36,7 @@ test('TF-091: an agent that stated no goal shows No goal yet, never a guess from
   await expect(page.getByTestId('pane-goal-provenance')).toContainText('The agent has not stated a goal yet');
   await expect(page.getByTestId('canvas-terminal-node-now-row')).toContainText('Working');
   await expect(page.getByTestId('canvas-terminal-node-now-row')).not.toContainText('Marking the plan task done');
-  expect(await card.locator('.pane-context-goal .pane-context-value').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  expect(await card.locator('.pane-context-goal .pane-context-value').evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(13); // quiet one-line card header (Noam 2026-11-06)
   await expect(page.getByTestId('sidebar-map-node-goal-row').first()).toHaveText('No goal yet');
   await card.screenshot({path:`${screenshots}/map-panel-dark-inferred.png`});
 });
