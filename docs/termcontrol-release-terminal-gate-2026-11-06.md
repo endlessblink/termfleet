@@ -1,6 +1,9 @@
 # TermControl release and terminal attachment continuation
 
-State: in_progress. Owner requests: R-24798, R-24830, R-24847, R-24850.
+State: manual_action_required for the current installed-card inspection.
+Action: approve the pending app-button request for read-only window capture;
+then inspect the exact attachment failure and original live cards.
+Owner requests: R-24798, R-24830, R-24847, R-24850.
 Registry reference: `termcontrol`; validated registry SHA256
 `db3697ccf2a79c4bff48d40aaf679a30bc183f90bfe0a41e7bd23b8181213834`.
 
@@ -23,8 +26,9 @@ This continuation performed no deployment, service restart, provider launch,
 terminal input, or daemon restart.
 
 Equal scorecard windows23:16:51–23:21:51 and23:21:51–23:26:51IST returned no chat
-activity and no observed failures, both with the default configuration and the
-registered shared data path. Empty windows do not establish natural-use success.
+activity and no observed failures in the default configuration, which contains
+10 bot records and10 chat files. The additional shared-data-path probe contains
+no bot records and supplies no chat coverage. Empty windows do not establish natural-use success.
 TF-180 remains verifying: shipped, not yet proven in real chats.
 
 ## Structural issue TF-181: unreachable cards
