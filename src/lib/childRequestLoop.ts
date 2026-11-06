@@ -471,8 +471,22 @@ function migrateEarlyHelpers() {
   }
 }
 
+/** Tell the backend what this window is doing, from the moment it runs, so a missing listener signal can be told apart from a window that is still loading. */
+async function reportWindowState(state: "loading" | "polling" | "failed", reason?: string) {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("child_requests_window_state", { state, reason: reason ?? null });
+  } catch {
+    /* the signal is advisory; never break the poll for it */
+  }
+}
+
 async function tick() {
-  if (ticking || useWorkspaceStore.getState().hydrating) return;
+  if (ticking) return;
+  if (useWorkspaceStore.getState().hydrating) {
+    void reportWindowState("loading");
+    return;
+  }
   ticking = true;
   try {
     if (!migrated) {
@@ -483,8 +497,10 @@ async function tick() {
     const requests = await invoke<string[]>("child_requests_take",{projectLaunchVersion:2,ownerExclusiveLaunchVersion:1});
     // One at a time: each placement must see the card the previous one added.
     for (const raw of requests) await handle(raw);
+    void reportWindowState("polling");
   } catch (error) {
     console.warn("[child-terminals] poll failed:", error);
+    void reportWindowState("failed", String((error as { message?: unknown })?.message ?? error));
   } finally {
     ticking = false;
   }

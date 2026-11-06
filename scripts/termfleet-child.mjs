@@ -130,6 +130,24 @@ function startApp() {
   return true;
 }
 
+/** The window's own state (written from the moment it runs): { state: "loading"|"polling"|"failed", ageMs } or null for an older build or a closed window. */
+export function windowState(dir) {
+  try {
+    const row = JSON.parse(readFileSync(join(dir, ".window-state"), "utf8"));
+    const ageMs = Date.now() - Number(row.updatedAt);
+    return ["loading", "polling", "failed"].includes(row.state) && Number.isFinite(ageMs) ? { state: row.state, ageMs, reason: typeof row.reason === "string" ? row.reason : null } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Name the layer that is down instead of one vague "not listening". */
+export function listenerVerdict(age, ws) {
+  if (age < LISTENER_FRESH_MS) return "polling";
+  if (ws && ws.ageMs < LISTENER_FRESH_MS) return ws.state === "loading" ? "window-loading" : ws.state === "failed" ? "poll-failing" : "window-alive-not-polling";
+  return ws ? "window-gone" : "window-silent";
+}
+
 async function waitForListener(dir, seconds) {
   const deadline = Date.now() + seconds * 1000;
   while (Date.now() < deadline) {
@@ -149,8 +167,15 @@ async function ensureListener(dir, allowStart) {
     if (await waitForListener(dir, 45)) return;
     fail("started TermFleet but its agent-request listener did not come up within 45s (open its window; board may still be loading)", 3);
   }
-  // Running but silent: give one poll cycle, then explain instead of hanging.
+  // Running but silent: give one poll cycle, then say which layer is down instead of hanging or guessing.
   if (await waitForListener(dir, 4)) return;
+  const verdict = listenerVerdict(listenerAgeMs(dir), windowState(dir));
+  if (verdict === "window-loading") {
+    writeSync(2, "termfleet-child: the TermFleet window is alive but still loading its workspace; waiting up to 120s for it to start polling...\n");
+    if (await waitForListener(dir, 120)) return;
+    fail("the TermFleet window stayed in 'loading' for 120s: it is alive but its workspace never finished loading, so no request was taken", 3);
+  }
+  if (verdict === "poll-failing") fail(`the TermFleet window is alive but its request poll is failing: ${windowState(dir)?.reason ?? "reason not reported"}; no request was sent`, 3);
   fail(
     "TermFleet is running but is not listening for agent requests. Either this installed build is older than agent-spawn support " +
       "(it needs a rebuilt release and an app relaunch), or the workspace is still loading, or the feature was switched off " +
@@ -508,7 +533,7 @@ function statusCommand() {
   const running = appProcessRunning();
   const listening = age < LISTENER_FRESH_MS;
   writeSync(1,
-    `${JSON.stringify({ appRunning: running, listening, listenerAgeMs: Number.isFinite(age) ? age : null, insidePane: Boolean(process.env.TERMFLEET_PANE_ID) })}\n`,
+    `${JSON.stringify({ appRunning: running, listening, listenerAgeMs: Number.isFinite(age) ? age : null, layer: listenerVerdict(age, windowState(dir)), insidePane: Boolean(process.env.TERMFLEET_PANE_ID) })}\n`,
   );
   process.exit(listening ? 0 : 3);
 }

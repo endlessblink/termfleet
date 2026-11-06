@@ -726,6 +726,20 @@ pub fn run_daemon_forever() -> Result<(), String> {
     // ordinary sessions continue. No UID/cookie/JSON/env grants this authority.
     crate::handoff_native_bridge::register_daemon_bridge()?;
     let _protected_host_available=crate::handoff_native_host::initialize_daemon_host(pty_manager.clone())?;
+    // Agent terminals that were live when the previous service stopped come back from here, with no window involved.
+    let revival_manager = pty_manager.clone();
+    std::thread::Builder::new()
+        .name("agent-revival".to_string())
+        .spawn(move || {
+            let outcomes = revival_manager.revive_live_agents(8, Duration::from_secs(1));
+            for (id, outcome) in outcomes {
+                match outcome {
+                    Ok(reused) => eprintln!("terminal-workspace-daemon: agent {id} revived (already live: {reused})"),
+                    Err(error) => eprintln!("terminal-workspace-daemon: agent {id} could not be revived: {error}"),
+                }
+            }
+        })
+        .map_err(|error| format!("could not start agent revival: {error}"))?;
     let reaper_manager = pty_manager.clone();
     std::thread::Builder::new()
         .name("pty-session-reaper".to_string())
@@ -952,7 +966,13 @@ fn handle_daemon_client(
                 );
             }
         };
-        return handle_daemon_request(stream, socket_path, pty_manager, request);
+        // Every failed request is answered with the reason before the connection closes. Arms that fail with a plain error used to be
+        // only logged here, so the caller read an empty reply and could not tell a refusal from an unknown outcome.
+        let outcome = handle_daemon_request(stream, socket_path, pty_manager, request);
+        if let Err(message) = &outcome {
+            let _ = write_daemon_response(stream, &DaemonResponse::Error { message: message.clone() });
+        }
+        return outcome;
     }
 
     write_daemon_response(

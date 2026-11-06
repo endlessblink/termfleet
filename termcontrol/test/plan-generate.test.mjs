@@ -30,3 +30,34 @@ test('every id on the board is shaped LETTERS-NUMBER so the board can read it, a
   assert.ok(rows.every((r) => /^[A-Z][A-Z0-9]*-\d+$/.test(r.id)), rows.map((r) => r.id).join(','));
   assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
 });
+test('task order: a DEPENDS ON note becomes the Deps cell in board ids, unknown ids are dropped, no note means "-"', async () => {
+  const { depsOf } = await import('../../scripts/lib/plan-generate.mjs');
+  const known = new Set(['S2-25', 'S2-35', 'S2-31']);
+  assert.equal(depsOf(['DEPENDS ON S2.35, S2.31'], known), 'S2-35, S2-31');
+  assert.equal(depsOf(['DEPENDS ON S2.35, S9.99, S2.35'], known), 'S2-35');
+  assert.equal(depsOf(['RELIABILITY PATH 2/6: durable event log'], known), '-');
+  assert.equal(depsOf([], known), '-');
+});
+test('lane: a LANE note moves a task to its own lane; without one the section lane stays', async () => {
+  const { laneOf } = await import('../../scripts/lib/plan-generate.mjs');
+  assert.equal(laneOf(['LANE Reliability path'], 'Slice 2'), 'Reliability path');
+  assert.equal(laneOf(['RELIABILITY PATH 1/6: x'], 'Slice 2'), 'Slice 2');
+  assert.equal(laneOf([], 'Slice 2'), 'Slice 2');
+});
+test('delivery lines: a LANE-note lane becomes a block Watchpost reads, ordered by its DEPENDS ON chain; no named lane means no block', async () => {
+  const { deliveryLinesBlock } = await import('../../scripts/lib/plan-generate.mjs');
+  const e = (id, deps) => ({ id, lane: 'Reliability path', named: true, deps });
+  const text = deliveryLinesBlock([e('S2-25', ['S2-35', 'S2-31']), e('S2-35', []), e('S2-31', []), { id: 'S2-1', lane: '', named: false, deps: [] }]).join('\n');
+  assert.match(text, /### Delivery Lines/);
+  assert.match(text, /1\. \*\*LINE A - Reliability path\*\*/);
+  assert.match(text, /Sequence: S2-35, S2-31, S2-25/);
+  assert.doesNotMatch(text, /S2-1\b/);
+  assert.deepEqual(deliveryLinesBlock([{ id: 'S2-1', lane: '', named: false, deps: [] }]), []);
+});
+test('notes are corrected by later notes: the last DEPENDS ON replaces earlier ones ("-" clears) and the last LANE wins', async () => {
+  const { depsOf, laneOf } = await import('../../scripts/lib/plan-generate.mjs');
+  const known = new Set(['S2-35', 'S2-31']);
+  assert.equal(depsOf(['DEPENDS ON S2.35', 'DEPENDS ON -'], known), '-');
+  assert.equal(depsOf(['DEPENDS ON S2.35', 'DEPENDS ON S2.31'], known), 'S2-31');
+  assert.equal(laneOf(['LANE Old', 'LANE New'], 'Slice 2'), 'New');
+});

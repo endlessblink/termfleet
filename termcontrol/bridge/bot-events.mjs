@@ -1,3 +1,4 @@
+import { reportOwed } from './owed-reports.mjs';
 import fs from 'node:fs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 import { agentLabel } from '../app/housekeeping.mjs';
@@ -281,15 +282,14 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
       // The system itself tells Noam, without any model turn (R-21941): one plain row when the agent ends its turn.
       // A followed agent that is idle with no finish record since it was started is OWED a report, whatever this process saw (restart-proof: the chat record, not memory, decides; R-21941).
-      const rowSince = (bots.messages?.(b.id) || []).some((m) => m.pane === h.paneId && m.system && Number(m.at) > Number(h.at));
-      const owed = state === 'idle' && h.followed && Number(h.at) > 0 && !rowSince && before.state !== 'working';
+      const { rowSince, rowOwed: owed } = reportOwed({ rows: bots.messages?.(b.id) || [], paneId: h.paneId, follow: h, state, beforeState: before.state });
       if ((before.state === 'working' || owed) && state === 'idle' && !rowSince) {
         const says = agentSays(pane);
         const block = blockedLine(says);
         bots.append(b.id, { role: 'event', system: block ? 'blocked' : 'finished', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${block ? 'blocked' : 'finished'}${says ? ` · ${says}` : ''}` });
       }
       // S2.25: the row is saved before the wake. A kill between the two left a followed agent with its row and no wake, for good. The follow only ends AFTER the wake, so a followed idle agent with a finish row is still owed its wake (chat record decides, no new store).
-      const wakeOwed = viaScreen && state === 'idle' && h.followed && before.state !== 'working' && (bots.messages?.(b.id) || []).some((m) => m.pane === h.paneId && ['finished', 'blocked'].includes(m.system) && Number(m.at) > Number(h.at));
+      const wakeOwed = viaScreen && reportOwed({ rows: bots.messages?.(b.id) || [], paneId: h.paneId, follow: h, state, beforeState: before.state }).wakeOwed;
       if (viaScreen && state === 'idle' && (before.state === 'working' || wakeOwed)) {
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {

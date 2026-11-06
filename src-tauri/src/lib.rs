@@ -171,6 +171,7 @@ pub fn run() {
             commands::workspace_persisted_sessions,
             commands::agent_status_list_sidecars,
             commands::child_requests_take,
+            commands::child_requests_window_state,
             commands::child_request_complete,
             native_terminal::native_terminal_capabilities,
             native_terminal::native_terminal_create,

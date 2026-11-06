@@ -1791,6 +1791,9 @@ impl PtyManager {
             // created. Preserve explicit-close and backup-only tombstones.
             mark_session_recoverable_if_unknown(dir, &id);
             if let Some(plan) = recovery_plan.as_ref() {
+                if !resume_blocked {
+                    write_live_marker(dir, &id);
+                }
                 write_agent_restore_status(
                     dir,
                     &id,
@@ -1930,6 +1933,8 @@ impl PtyManager {
                                 dir,
                                 &reader_event_id,
                             );
+                            // The agent is gone while this service lives: nothing to revive later.
+                            remove_live_marker(dir, &reader_event_id);
                         }
                         subscribers_reader.lock().unwrap().clear();
                         ended_reader.store(true, Ordering::Release);
@@ -2341,6 +2346,53 @@ impl PtyManager {
 
     pub fn kill(&self, id: &str) -> Result<(), String> {
         self.kill_with_disposition(id, true)
+    }
+
+    /// The service, not the window, brings back agent terminals that were live when the previous service stopped. Bounded and
+    /// spaced; the resume lock and the live-writer check inside `ensure_detached` still refuse a second writer of one conversation.
+    /// Every outcome is written to the lifecycle log so a failed revival is visible.
+    pub fn revive_live_agents(&self, max: usize, spacing: std::time::Duration) -> Vec<(String, Result<bool, String>)> {
+        let Some(dir) = self.persist_dir.clone() else {
+            return Vec::new();
+        };
+        seed_live_markers_from_saved_status_once(&dir);
+        let mut ids: Vec<String> = fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.path();
+                if path.extension().and_then(|ext| ext.to_str()) != Some("live") {
+                    return None;
+                }
+                decode_session_file_stem(path.file_stem()?.to_str()?)
+            })
+            .collect();
+        ids.sort();
+        let skipped = ids.len().saturating_sub(max);
+        let mut outcomes = Vec::new();
+        for id in ids.into_iter().take(max) {
+            if matches!(read_session_disposition(&dir, &id), SessionLifecycle::IntentionalKill) {
+                remove_live_marker(&dir, &id);
+                continue;
+            }
+            let result = self
+                .ensure_detached(Some(id.clone()), None, None, None, None)
+                .map(|(_, reused)| reused);
+            let mut event = PtySessionEvent::new(&id, if result.is_ok() { "agent-revived" } else { "agent-revive-failed" });
+            if let Err(error) = &result {
+                event.reason = Some(error.clone());
+            }
+            append_lifecycle_event(&dir, &event);
+            outcomes.push((id, result));
+            std::thread::sleep(spacing);
+        }
+        if skipped > 0 {
+            let mut event = PtySessionEvent::new("service", "agent-revive-skipped");
+            event.reason = Some(format!("{skipped} more live marker(s) beyond the cap of {max}"));
+            append_lifecycle_event(&dir, &event);
+        }
+        outcomes
     }
 
     pub fn kill_with_disposition(&self, id: &str, user_requested: bool) -> Result<(), String> {
@@ -3692,6 +3744,53 @@ fn history_path(dir: &Path, id: &str) -> PathBuf {
 
 fn lifecycle_path(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{}.lifecycle.json", encode_id(id)))
+}
+
+/// An agent terminal that is running under this service has a `<id>.live` marker. The service has no shutdown hook, so a
+/// marker that is still there when a service starts means "this agent was live when the last service stopped or died".
+fn live_marker_path(dir: &Path, id: &str) -> PathBuf {
+    dir.join(format!("{}.live", encode_id(id)))
+}
+
+fn write_live_marker(dir: &Path, id: &str) {
+    let _ = atomic_write(&live_marker_path(dir, id), b"1");
+}
+
+fn remove_live_marker(dir: &Path, id: &str) {
+    let _ = fs::remove_file(live_marker_path(dir, id));
+}
+
+/// One-time bridge for the service that first carries live markers: agent terminals the previous service left saved as
+/// "live-attached" within the last day get a marker, so the revival pass brings them back. Runs once per persistence folder.
+fn seed_live_markers_from_saved_status_once(dir: &Path) {
+    let flag = dir.join(".live-markers-seeded");
+    if flag.exists() {
+        return;
+    }
+    let cutoff = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 60 * 60);
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else { continue };
+        let Some(stem) = name.strip_suffix(".meta.json") else { continue };
+        let Some(id) = decode_session_file_stem(stem) else { continue };
+        let recent = entry.metadata().and_then(|meta| meta.modified()).map(|time| time >= cutoff).unwrap_or(false);
+        let meta = fs::read(&path).ok().and_then(|raw| serde_json::from_slice::<SessionMeta>(&raw).ok());
+        let was_live_agent = meta.as_ref().is_some_and(|meta| {
+            meta.recovery_kind == Some(SessionRecoveryKind::AgentTerminal) && meta.restore_status == Some(AgentRestoreStatus::LiveAttached)
+        });
+        if recent && was_live_agent && matches!(read_session_disposition(dir, &id), SessionLifecycle::Recoverable) {
+            write_live_marker(dir, &id);
+        }
+    }
+    let _ = atomic_write(&flag, b"1");
+}
+
+fn decode_session_file_stem(stem: &str) -> Option<String> {
+    let bytes = (0..stem.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(stem.get(i..i + 2)?, 16).ok())
+        .collect::<Option<Vec<u8>>>()?;
+    String::from_utf8(bytes).ok()
 }
 
 fn read_session_disposition(dir: &Path, id: &str) -> SessionLifecycle {
@@ -6018,6 +6117,119 @@ mod tests {
             manager.kill(&id).expect("kill restored session");
         }
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn seed_live_agent(dir: &std::path::Path, id: &str, resume_command: &str) {
+        let cwd = dir.join("agent-workspace");
+        std::fs::create_dir_all(&cwd).expect("create agent cwd");
+        let mut scrollback = Vec::new();
+        scrollback.extend_from_slice(&0_u64.to_le_bytes());
+        scrollback.extend_from_slice(b"previous agent transcript\n");
+        super::atomic_write(&super::scrollback_path(dir, id), &scrollback).expect("seed scrollback");
+        super::write_session_disposition(dir, id, super::SessionLifecycle::Recoverable);
+        let meta = SessionMeta {
+            cwd: Some(cwd.to_string_lossy().to_string()),
+            command: Some("bash".to_string()),
+            cols: Some(100),
+            rows: Some(30),
+            recovery_kind: Some(SessionRecoveryKind::AgentTerminal),
+            provider: Some("codex".to_string()),
+            original_command: Some("codex".to_string()),
+            sanitized_resume_command: Some(resume_command.to_string()),
+            launched_as_regular_terminal: Some(true),
+            last_healthy_ms: Some(1),
+            ..SessionMeta::default()
+        };
+        super::atomic_write(&super::meta_path(dir, id), &serde_json::to_vec(&meta).expect("encode meta")).expect("seed meta");
+    }
+
+    fn fresh_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("tw-{name}-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create persistence dir");
+        dir
+    }
+
+    #[test]
+    fn service_start_revives_an_agent_that_was_live_and_leaves_everything_else_alone() {
+        let dir = fresh_dir("revive-live");
+        seed_live_agent(&dir, "agent-was-live", "printf 'AGENT_REVIVED\\n'; sleep 5");
+        seed_live_agent(&dir, "agent-never-live", "printf 'SHOULD_NOT_RUN\\n'; sleep 5");
+        super::write_live_marker(&dir, "agent-was-live");
+        let manager = super::PtyManager::with_persistence_dir(dir.clone());
+        let outcomes = manager.revive_live_agents(8, std::time::Duration::from_millis(0));
+        assert_eq!(outcomes.len(), 1, "only the agent with a live marker is revived");
+        assert_eq!(outcomes[0].0, "agent-was-live");
+        assert!(matches!(outcomes[0].1, Ok(false)), "a fresh PTY was started: {:?}", outcomes[0].1);
+        wait_for_snapshot_containing(&manager, "agent-was-live", "AGENT_REVIVED");
+        assert!(manager.session_size("agent-never-live").is_none(), "an old agent without a live marker stays asleep");
+        assert!(super::live_marker_path(&dir, "agent-was-live").exists(), "the revived agent is marked live again");
+        let _ = manager.kill_with_disposition("agent-was-live", false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_first_service_with_markers_adopts_agents_the_old_service_left_saved_as_live() {
+        let dir = fresh_dir("revive-seed");
+        seed_live_agent(&dir, "agent-left-live", "printf 'ADOPTED\\n'; sleep 5");
+        seed_live_agent(&dir, "agent-plain", "printf 'SHOULD_NOT_RUN\\n'; sleep 5");
+        super::write_agent_restore_status(&dir, "agent-left-live", super::AgentRestoreStatus::LiveAttached, None);
+        let manager = super::PtyManager::with_persistence_dir(dir.clone());
+        let outcomes = manager.revive_live_agents(8, std::time::Duration::from_millis(0));
+        assert_eq!(outcomes.len(), 1);
+        assert_eq!(outcomes[0].0, "agent-left-live");
+        wait_for_snapshot_containing(&manager, "agent-left-live", "ADOPTED");
+        assert!(manager.session_size("agent-plain").is_none());
+        assert!(dir.join(".live-markers-seeded").exists(), "the adoption runs once per folder");
+        let _ = manager.kill_with_disposition("agent-left-live", false);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_deliberately_closed_agent_is_not_revived_and_its_marker_is_cleared() {
+        let dir = fresh_dir("revive-closed");
+        seed_live_agent(&dir, "agent-closed", "printf 'SHOULD_NOT_RUN\\n'; sleep 5");
+        super::write_session_disposition(&dir, "agent-closed", super::SessionLifecycle::IntentionalKill);
+        super::write_live_marker(&dir, "agent-closed");
+        let manager = super::PtyManager::with_persistence_dir(dir.clone());
+        assert!(manager.revive_live_agents(8, std::time::Duration::from_millis(0)).is_empty());
+        assert!(manager.session_size("agent-closed").is_none());
+        assert!(!super::live_marker_path(&dir, "agent-closed").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn revival_is_capped_and_the_overflow_is_logged() {
+        let dir = fresh_dir("revive-cap");
+        for n in 0..3 {
+            let id = format!("agent-cap-{n}");
+            seed_live_agent(&dir, &id, "sleep 5");
+            super::write_live_marker(&dir, &id);
+        }
+        let manager = super::PtyManager::with_persistence_dir(dir.clone());
+        assert_eq!(manager.revive_live_agents(2, std::time::Duration::from_millis(0)).len(), 2);
+        let log = std::fs::read_to_string(dir.join("terminal-lifecycle.jsonl")).unwrap_or_default();
+        assert!(log.contains("agent-revive-skipped"), "the agent left over by the cap is named in the log");
+        for n in 0..3 {
+            let _ = manager.kill_with_disposition(&format!("agent-cap-{n}"), false);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_agent_that_quits_on_its_own_loses_its_live_marker() {
+        let dir = fresh_dir("revive-quit");
+        seed_live_agent(&dir, "agent-quits", "printf 'BYE\\n'");
+        let manager = super::PtyManager::with_persistence_dir(dir.clone());
+        manager.ensure_detached(Some("agent-quits".to_string()), None, None, None, None).expect("start agent");
+        for _ in 0..100 {
+            if !super::live_marker_path(&dir, "agent-quits").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(!super::live_marker_path(&dir, "agent-quits").exists(), "a finished agent must not be revived later");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

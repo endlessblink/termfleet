@@ -30,14 +30,53 @@ export function boardId(id) {
 }
 const lane = (s) => String(s || 'Plan').replace(/\s*[—-].*$/, '').replace(/\|/g, '/').trim() || 'Plan';
 
+/** Grouping: a note "LANE Reliability path" puts that task in its own lane in the table (Watchpost reads the Lane column as is); otherwise the section's lane. */
+export function laneOf(notes, fallback) {
+  let lane = fallback;
+  for (const note of notes || []) {
+    const m = /^LANE\s+([^|\n]{1,40})$/i.exec(String(note).trim());
+    if (m) lane = m[1].trim();   // the last LANE note wins, so a wrong one can be corrected
+  }
+  return lane;
+}
+
+/** Watchpost's Lanes screen draws "### Delivery Lines" blocks, not the table's Lane column: one line per LANE-note lane, tasks ordered by their DEPENDS ON chain. */
+export function deliveryLinesBlock(entries) {
+  const lanes = new Map();
+  for (const e of entries) if (e.named) { if (!lanes.has(e.lane)) lanes.set(e.lane, []); lanes.get(e.lane).push(e); }
+  if (!lanes.size) return [];
+  const out = ['### Delivery Lines', ''];
+  let n = 0;
+  for (const [name, list] of lanes) {
+    const ids = new Set(list.map(e => e.id)), depth = new Map();
+    const dep = (e, seen = new Set()) => { if (depth.has(e.id)) return depth.get(e.id); if (seen.has(e.id)) return 0; seen.add(e.id); const d = e.deps.filter(x => ids.has(x)).reduce((m, x) => Math.max(m, 1 + dep(list.find(y => y.id === x), seen)), 0); depth.set(e.id, d); return d; };
+    const ordered = list.map((e, i) => ({ e, i, d: dep(e) })).sort((a, b) => a.d - b.d || a.i - b.i).map(x => x.e.id);
+    out.push(`${++n}. **LINE ${String.fromCharCode(64 + n)} - ${name}**`, `   Sequence: ${ordered.join(', ')}`, '');
+  }
+  return out;
+}
+
+/** Order between tasks: a note "DEPENDS ON S2.35, S2.31" on a task becomes its Deps cell (board ids; unknown ids are dropped). */
+export function depsOf(notes, known) {
+  let out = [];
+  for (const note of notes || []) {
+    const m = /^DEPENDS ON\s+([A-Za-z0-9.,\s-]+)$/i.exec(String(note).trim());
+    if (!m) continue;
+    out = [];   // the last DEPENDS ON note replaces earlier ones ("DEPENDS ON -" clears), so a wrong one can be corrected
+    for (const raw of m[1].split(',')) { const id = boardId(raw.trim()); if (known.has(id) && !out.includes(id)) out.push(id); }
+  }
+  return out.length ? out.join(', ') : '-';
+}
+
 export function renderMasterPlan(db, { carried = [], now = new Date().toISOString().slice(0, 10), generation } = {}) {
   if (!Array.isArray(carried) || carried.some(c => !c || typeof c !== 'object' || Array.isArray(c) || typeof c.id !== 'string')) throw Error('Invalid canonical carried entries');
   const tasks = taskList(db);
   const rows = [];
+  const known = new Set(tasks.map(t => boardId(t.id)));
   for (const t of tasks) {
     const open = !t.done;
     const hot = /^S[12]\./.test(t.id);
-    rows.push([boardId(t.id), lane(t.section), `${titleOf(t.raw) || t.id}${t.notes.length ? ` — ${planProgressText(t.notes)}` : ''}`, t.state, open && hot ? 'P1' : 'P2', '-', t.id]);
+    rows.push([boardId(t.id), laneOf(t.notes, lane(t.section)),`${titleOf(t.raw) || t.id}${t.notes.length ? ` — ${planProgressText(t.notes)}` : ''}`, t.state, open && hot ? 'P1' : 'P2', depsOf(t.notes, known), t.id]);
   }
   carried.filter(c => !c.archived).forEach(c => rows.push([`CARRIED-${BigInt(`0x${planDigest({id:c.id,title:c.title ?? null,what:c.what ?? null}).slice(0,14)}`).toString()}`, 'Carried from the old plan', String(c.title || c.reason || c.id).replace(/[\r\n|]/g, '/').slice(0, 150), c.state === 'Working' ? 'Working' : 'Review', 'P2', '-', c.id.replace(/[\r\n|]/g, '/') ]));
   const seen = new Set();
@@ -56,6 +95,7 @@ export function renderMasterPlan(db, { carried = [], now = new Date().toISOStrin
     '|----|------|------|--------|----------|------|--------|',
     ...rows.map((r) => `| ${r.join(' | ')} |`),
     '',
+    ...deliveryLinesBlock(tasks.map(t => ({ id: boardId(t.id), lane: laneOf(t.notes, ''), named: laneOf(t.notes, '') !== '', deps: depsOf(t.notes, known).split(', ').filter(x => x !== '-') }))),
   ].join('\n');
 }
 

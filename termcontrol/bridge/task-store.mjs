@@ -16,7 +16,10 @@ function sqlite() {
   process.emitWarning = (warning, ...rest) => (/SQLite/i.test(String(warning?.message || warning)) ? undefined : emit.call(process, warning, ...rest));
   try { return require('node:sqlite'); } finally { process.emitWarning = emit; }
 }
+/** The real plan database. A test run (node --test sets NODE_TEST_CONTEXT, and its child processes inherit it) must never open it: on 6 Nov a full-suite run imported a one-task fixture into it three times and wiped the live plan until it was restored from its own generation snapshot. */
+const REAL_PLAN_DB = path.join(os.homedir(), '.local/share/termfleet/plan-tasks.db');
 export function openStore(file) {
+  if (process.env.NODE_TEST_CONTEXT && path.resolve(String(file)) === REAL_PLAN_DB) throw Error('refusing to open the real plan database inside a test run; use a temporary database');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new (sqlite().DatabaseSync)(file);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;');

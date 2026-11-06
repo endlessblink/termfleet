@@ -1,5 +1,6 @@
 use std::fs;
 use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -7,6 +8,9 @@ use terminal_workspace_lib::daemon::{
     daemon_ensure_running, daemon_socket_path, send_daemon_request, DaemonRequest, DaemonResponse,
     DAEMON_ARG,
 };
+
+/// These tests set process-wide XDG variables to point at their private daemon, so they must not overlap.
+static ENV_LOCK: Mutex<()> = Mutex::new(());
 
 fn unique_temp_dir(name: &str) -> std::path::PathBuf {
     let nonce = SystemTime::now()
@@ -60,6 +64,7 @@ fn list_session_pid(id: &str) -> u32 {
 
 #[test]
 fn ensure_running_preserves_live_daemon_processes_across_build_id_mismatch() {
+    let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let temp = unique_temp_dir("tw-daemon-survival");
     let run_dir = temp.join("run");
     let data_dir = temp.join("data");
@@ -101,6 +106,48 @@ fn ensure_running_preserves_live_daemon_processes_across_build_id_mismatch() {
 
         let socket_path = daemon_socket_path();
         assert!(socket_path.starts_with(&run_dir));
+    });
+
+    let _ = daemon.kill();
+    let _ = daemon.wait();
+    let _ = fs::remove_dir_all(&temp);
+
+    if let Err(error) = result {
+        std::panic::resume_unwind(error);
+    }
+}
+
+/// 6 Nov: a refused managed launch (the standing Claude owner-approval rule) used to drop the connection without any reply,
+/// so the caller could only say "managed reply unverified; reconcile without retry" and the real reason was lost. Every
+/// failed request must come back as a readable error from the service.
+#[test]
+fn a_refused_managed_launch_comes_back_as_a_readable_error_not_a_dropped_connection() {
+    let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let temp = unique_temp_dir("tw-managed-refusal");
+    let run_dir = temp.join("run");
+    let data_dir = temp.join("data");
+    fs::create_dir_all(&run_dir).expect("create run dir");
+    fs::create_dir_all(&data_dir).expect("create data dir");
+
+    std::env::set_var("XDG_RUNTIME_DIR", &run_dir);
+    std::env::set_var("XDG_DATA_HOME", &data_dir);
+    std::env::remove_var("TERMINAL_WORKSPACE_FRESH_DAEMON");
+
+    let mut daemon = start_private_daemon(&run_dir, &data_dir);
+    let result = std::panic::catch_unwind(|| {
+        wait_for_daemon();
+        let request: DaemonRequest = serde_json::from_value(serde_json::json!({
+            "type": "ensureManagedAgentSession",
+            "id": "refused-claude-launch",
+            "launch": { "version": 1, "provider": "claude", "task": "private refusal fixture" }
+        }))
+        .expect("build managed launch request");
+        match send_daemon_request(request) {
+            Ok(DaemonResponse::Error { message }) => {
+                assert!(message.contains("Claude launch denied"), "the real reason must reach the caller: {message}");
+            }
+            other => panic!("a refused launch must come back as a readable error response, got {other:?}"),
+        }
     });
 
     let _ = daemon.kill();

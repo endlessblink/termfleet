@@ -4389,7 +4389,7 @@ fn child_launch_capability(owner_version:Option<u32>,updated_at:u128)->String{
 
 fn publish_child_launch_heartbeat(dir:&std::path::Path,owner_version:Option<u32>,at:u128)->Result<(),String>{publish_child_heartbeat_files(dir,Some(owner_version),at)}
 fn publish_child_heartbeat_files(dir:&std::path::Path,project:Option<Option<u32>>,at:u128)->Result<(),String>{
- use std::os::unix::fs::{DirBuilderExt,MetadataExt,OpenOptionsExt};use std::io::Write;
+ use std::os::unix::fs::{DirBuilderExt,MetadataExt};
  if !dir.exists(){std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(|e|e.to_string())?;}
  let metadata=std::fs::symlink_metadata(dir).map_err(|e|e.to_string())?;
  if !metadata.is_dir()||metadata.uid()!=unsafe{libc::geteuid()}||metadata.mode()&0o022!=0||std::fs::canonicalize(dir).ok().as_deref()!=Some(dir){return Err("child_listener_directory_untrusted".into());}
@@ -4397,16 +4397,65 @@ fn publish_child_heartbeat_files(dir:&std::path::Path,project:Option<Option<u32>
  // listener's still-fresh authority advertisement.
  let capability=match project{Some(owner_version)=>child_launch_capability(owner_version,at),None=>format!("{{\"version\":0,\"updatedAt\":{at}}}")};
  let files=vec![(".listener",at.to_string()),(".project-launch",capability)];
- for(name,bytes)in files{
-  let target=dir.join(name);match std::fs::symlink_metadata(&target){Ok(meta)=>if !meta.is_file()||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1||meta.mode()&0o022!=0{return Err("child_listener_target_untrusted".into());},Err(e)if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())}
-  let temp=dir.join(format!(".{name}-{}.tmp",uuid::Uuid::new_v4()));
-  let result=(||{let mut file=std::fs::OpenOptions::new().create_new(true).write(true).mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&temp).map_err(|e|e.to_string())?;file.write_all(bytes.as_bytes()).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;std::fs::rename(&temp,&target).map_err(|e|e.to_string())?;std::fs::File::open(dir).and_then(|file|file.sync_all()).map_err(|e|e.to_string())})();
-  if result.is_err(){let _=std::fs::remove_file(&temp);}result?;
- }
+ for(name,bytes)in files{write_child_file(dir,name,&bytes)?;}
  Ok(())
+}
+/// One hardened write into the child-requests folder (0600, no symlinks, one link, atomic rename).
+fn write_child_file(dir:&std::path::Path,name:&str,bytes:&str)->Result<(),String>{
+ use std::os::unix::fs::{MetadataExt,OpenOptionsExt};use std::io::Write;
+ let target=dir.join(name);match std::fs::symlink_metadata(&target){Ok(meta)=>if !meta.is_file()||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1{return Err("child_listener_target_untrusted".into());},Err(e)if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())}
+ // The trust boundary is the private folder (checked by the caller: ours, not group/other-writable). An existing file of ours with one link is replaced by the atomic rename below whatever mode an older build left on it (a 0664 file from a umask-002 build once made every poll fail); symlinks, other owners and hard links are still refused.
+ let temp=dir.join(format!(".{name}-{}.tmp",uuid::Uuid::new_v4()));
+ let result=(||{let mut file=std::fs::OpenOptions::new().create_new(true).write(true).mode(0o600).custom_flags(libc::O_NOFOLLOW|libc::O_CLOEXEC).open(&temp).map_err(|e|e.to_string())?;file.write_all(bytes.as_bytes()).and_then(|_|file.sync_all()).map_err(|e|e.to_string())?;std::fs::rename(&temp,&target).map_err(|e|e.to_string())?;std::fs::File::open(dir).and_then(|file|file.sync_all()).map_err(|e|e.to_string())})();
+ if result.is_err(){let _=std::fs::remove_file(&temp);}result
+}
+/// The window's own state, written from the moment the window runs (even while the workspace is still loading), so a missing `.listener` can be told apart from a window that is alive but not yet polling.
+fn publish_child_window_state(dir:&std::path::Path,state:&str,reason:Option<&str>,at:u128)->Result<(),String>{
+ use std::os::unix::fs::{DirBuilderExt,MetadataExt};
+ if !matches!(state,"loading"|"polling"|"failed"){return Err("child_window_state_invalid".into());}
+ if !dir.exists(){std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(|e|e.to_string())?;}
+ let metadata=std::fs::symlink_metadata(dir).map_err(|e|e.to_string())?;
+ if !metadata.is_dir()||metadata.uid()!=unsafe{libc::geteuid()}||metadata.mode()&0o022!=0||std::fs::canonicalize(dir).ok().as_deref()!=Some(dir){return Err("child_listener_directory_untrusted".into());}
+ let reason=reason.map(|r|serde_json::to_string(&r.chars().take(300).collect::<String>()).unwrap_or_else(|_|"null".into())).unwrap_or_else(||"null".into());
+ write_child_file(dir,".window-state",&format!("{{\"state\":\"{state}\",\"updatedAt\":{at},\"reason\":{reason}}}"))
+}
+#[tauri::command(async)]
+pub fn child_requests_window_state(state:String,reason:Option<String>)->Result<(),String>{
+ let at=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d|d.as_millis()).unwrap_or(0);
+ publish_child_window_state(&child_requests_dir(),&state,reason.as_deref(),at)
 }
 #[cfg(test)]mod exclusive_heartbeat_tests{
  use std::os::unix::fs::{PermissionsExt,MetadataExt};
+ #[test]fn legacy_group_writable_listener_files_are_replaced_with_private_ones_but_symlinks_are_refused(){
+  use std::os::unix::fs::symlink;
+  let dir=std::env::temp_dir().join(format!("tf-legacy-mode-{}",uuid::Uuid::new_v4()));
+  super::publish_child_heartbeat_files(&dir,None,1).unwrap();
+  for name in [".listener",".project-launch"]{std::fs::set_permissions(dir.join(name),std::fs::Permissions::from_mode(0o664)).unwrap();}
+  super::publish_child_heartbeat_files(&dir,None,2).expect("a legacy 0664 file of ours must be replaced, not rejected");
+  for name in [".listener",".project-launch"]{assert_eq!(std::fs::metadata(dir.join(name)).unwrap().mode()&0o777,0o600);}
+  assert_eq!(std::fs::read_to_string(dir.join(".listener")).unwrap(),"2");
+  std::fs::remove_file(dir.join(".listener")).unwrap();symlink("/etc/hostname",dir.join(".listener")).unwrap();
+  assert!(super::publish_child_heartbeat_files(&dir,None,3).is_err(),"a symlink target stays refused");
+  std::fs::remove_dir_all(dir).unwrap();
+ }
+ #[test]fn window_state_carries_the_poll_error_reason(){
+  let dir=std::env::temp_dir().join(format!("tf-window-reason-{}",uuid::Uuid::new_v4()));
+  super::publish_child_window_state(&dir,"failed",Some("child_listener_target_untrusted \"x\""),9).unwrap();
+  let text=std::fs::read_to_string(dir.join(".window-state")).unwrap();
+  assert!(text.contains("\"state\":\"failed\"")&&text.contains("child_listener_target_untrusted"));
+  assert!(serde_json::from_str::<serde_json::Value>(&text).is_ok(),"state file must stay valid JSON");
+  std::fs::remove_dir_all(dir).unwrap();
+ }
+ #[test]fn window_state_is_written_while_loading_and_rejects_unknown_states(){
+  let dir=std::env::temp_dir().join(format!("tf-window-state-{}",uuid::Uuid::new_v4()));
+  super::publish_child_window_state(&dir,"loading",None,7).unwrap();
+  let text=std::fs::read_to_string(dir.join(".window-state")).unwrap();
+  assert!(text.contains("\"state\":\"loading\"")&&text.contains("\"updatedAt\":7"));
+  assert_eq!(std::fs::metadata(dir.join(".window-state")).unwrap().mode()&0o777,0o600);
+  assert!(super::publish_child_window_state(&dir,"anything",None,8).is_err());
+  assert!(!dir.join(".listener").exists(),"window state must not pretend the poller is listening");
+  std::fs::remove_dir_all(dir).unwrap();
+ }
  #[test]fn exclusive_legacy_poll_clears_previous_project_capability(){
   let dir=std::env::temp_dir().join(format!("tf-legacy-heartbeat-{}",uuid::Uuid::new_v4()));
   super::publish_child_launch_heartbeat(&dir,Some(1),100).unwrap();
