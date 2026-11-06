@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-06T21:08:19.482Z",
+  "updatedAt": "2026-11-06T21:29:34.893Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19403,14 +19403,14 @@
       "guard": "focused test: owner-report-http-fixture ended-receiver case waits for both completion observers and asserts no parent wake is queued",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-06T21:08:19.330Z",
-          "note": "Root cause: one finished worker turn is recorded by both completion observers (owner-follow, incarnation=assignment id; ordinary helper sweep, incarnation=helper start). completionEventPermitted let both reach pending and resume the parent codex model, although the fixed report-only receiver already owns and delivers that exact pane/session/turn. Fix: reportReceiverOwnsCompletion() in bots.mjs refuses the automatic wake for a completion owned by a valid, unrevoked report-only grant (matching turn once observed, or while the report is still owed); the event stays observed for manual return; revoked receivers and other turns keep the ordinary wake."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-06T21:08:19.446Z",
           "note": "Strengthened test RED on unfixed code (no-parent-wake assertion), GREEN with the fix: plan-progress-completion.test.mjs 3/3 on 90f2aa7b + fix, private sandbox, fake AI only."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-06T21:26:54.681Z",
+          "note": "Live readback 2026-11-06 23:24-23:26 IST: service PID1180195 runs immutable unify-83175a65ff containing 3af6d6b6. Exact release receipt validates: 957/957 unit tests, 107 files, two synthetic moves exit0; revision-bound reserved-follow regression proof validates against c6da2480. No restart by this continuation. Equal five-minute scorecards show zero chat activity in both windows; natural-use proof remains absent."
         }
       ],
       "owner": "termfleet",
@@ -19467,6 +19467,52 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Awaiting private-check, ship and real-use scorecard."
+        },
+        {
+          "at": "2026-11-06T21:26:54.681Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Live readback 2026-11-06 23:24-23:26 IST: service PID1180195 runs immutable unify-83175a65ff containing 3af6d6b6. Exact release receipt validates: 957/957 unit tests, 107 files, two synthetic moves exit0; revision-bound reserved-follow regression proof validates against c6da2480. No restart by this continuation. Equal five-minute scorecards show zero chat activity in both windows; natural-use proof remains absent."
+        }
+      ]
+    },
+    {
+      "id": "TF-181",
+      "title": "Live terminal cards report unreachable while the daemon still answers",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "R-24847: every terminal card shows Cannot reach this terminal; Failed 2 and Waiting for current activity. Live daemon answers with three surviving sessions, while the rendered snapshot is empty and pane health marks two missing.",
+      "rootCause": "",
+      "guard": "Focused attachment and identity regression, then installed desktop readback with existing PTY identities preserved",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-06T21:29:34.893Z",
+          "note": "Read-only diagnosis recorded in docs/termcontrol-release-terminal-gate-2026-11-06.md. Three live PTY PIDs preserved; no scoped binding or saved lastError in two saved descriptors; current cockpit snapshot has zero entries. Existing overlay merges ensure/resize/grid/subscription/snapshot/diff failures. Historical parse errors concern a different pane. No root cause or repair candidate established. Read-only live capture blocked by termfleet-screen-gate; app-button approval pending. No trials or restarts."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Read exact attach failure and separate renderer attachment, scoped identity, and missing snapshot without restarting the terminal daemon",
+      "history": [
+        {
+          "at": "2026-11-06T21:26:24.282Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-06T21:26:24.496Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Fresh read-only diagnosis: daemon PID 50339 reachable with 3 live sessions; desktop PID 1049755 on 90f2aa7b; cockpit snapshot has no terminal entries. Historical vt-grid parse errors concern a different pane and are not established as this root cause."
+        },
+        {
+          "at": "2026-11-06T21:29:34.893Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Read-only diagnosis recorded in docs/termcontrol-release-terminal-gate-2026-11-06.md. Three live PTY PIDs preserved; no scoped binding or saved lastError in two saved descriptors; current cockpit snapshot has zero entries. Existing overlay merges ensure/resize/grid/subscription/snapshot/diff failures. Historical parse errors concern a different pane. No root cause or repair candidate established. Read-only live capture blocked by termfleet-screen-gate; app-button approval pending. No trials or restarts."
         }
       ]
     }
