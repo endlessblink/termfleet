@@ -56,7 +56,7 @@ import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, pro
 import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
-import { deliverHeld, sweepStranded, strandedText, recordHeldQuarantineStatus, createHeldDeliveryResolver } from './held-messages.mjs';
+import { deliverHeld, sweepStranded, strandedText, recordHeldQuarantineStatus } from './held-messages.mjs';
 import { agentsByPane } from './inventory.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
 import { adapterFor } from './feed.mjs';
@@ -139,8 +139,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const automaticConfig = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config/termcontrol');
 const automatic = createAutomaticActionBarrier({file:path.join(automaticConfig,'automatic-actions.paused'),
   operationsDir:path.join(automaticConfig,'automatic-operations'),
-  settleDelivery:(() => { const bot = createAutomaticBotDeliveryResolver({botsDir:path.join(automaticConfig,'bots')}), held = createHeldDeliveryResolver();
-    return pending => bot(pending) ?? held(pending); })()});
+  settleDelivery:createAutomaticBotDeliveryResolver({botsDir:path.join(automaticConfig,'bots')})});
 const automaticInterval = (action, ms, label) => automatic.schedule(action, {ms,label,
   onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,label,once:true,

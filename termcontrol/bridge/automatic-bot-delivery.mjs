@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { createHeldDeliveryResolver } from './held-messages.mjs';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
 const validSource = reference => ['routine', 'room'].includes(reference?.kind)
@@ -24,8 +25,10 @@ export function prepareAutomaticBotDelivery(pane, text, reference, bot) {
 }
 
 /** Read only the named receiver. Missing evidence is UNKNOWN, never permission to replay. */
-export function createAutomaticBotDeliveryResolver({ botsDir }) {
-  return pending => {
+export function createAutomaticBotDeliveryResolver({ botsDir, held = createHeldDeliveryResolver() }) {
+  // S2.35: a held-terminal delivery is proven from the receiver's own session record; bot-chat deliveries from the chat.
+  return pending => pending?.reference?.kind === 'held' ? held(pending) : botDelivery(pending);
+  function botDelivery(pending) {
     const reference = pending?.reference, receiver = reference?.bot_delivery;
     if (pending?.kind !== 'delivery' || !validSource(reference) || receiver?.version !== 1
       || !validId(receiver.bot_id) || reference.pane_id !== `bot:${receiver.bot_id}`
@@ -49,7 +52,7 @@ export function createAutomaticBotDeliveryResolver({ botsDir }) {
         || digest(row.text) !== receiver.text_sha256 || !current()) return null;
       return `bot-message:${row.id}`;
     } catch { return null; }
-  };
+  }
 }
 
 export function automaticBotDeliveryReceipt(result, reference, botsDir) {
