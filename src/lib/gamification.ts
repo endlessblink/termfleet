@@ -4,7 +4,7 @@ import { paneBadgeAttention } from "./sessionStatus";
 const GAMIFICATION_RELEASE_ID = import.meta.env?.VITE_TERMFLEET_RELEASE_ID ?? "dev";
 export const GAMIFICATION_STORAGE_KEY = "termfleet.gamification.v6";
 
-export const WORKSTREAM_QUEST_ENABLED_KEY = "termfleet.workstreamQuest.enabled";
+export const WORKSTREAM_QUEST_ENABLED_KEY = "termfleet.workstreamQuest.enabled.v2";
 
 /**
  * Workstream Quest is opt-in for the public preview. The first read decides once
@@ -16,9 +16,9 @@ export function workstreamQuestEnabledPreference() {
     const stored = window.localStorage.getItem(WORKSTREAM_QUEST_ENABLED_KEY);
     if (stored === "1") return true;
     if (stored === "0") return false;
-    const enabled = window.localStorage.getItem(GAMIFICATION_STORAGE_KEY) !== null;
-    window.localStorage.setItem(WORKSTREAM_QUEST_ENABLED_KEY, enabled ? "1" : "0");
-    return enabled;
+    // 7 Nov (Noam R-25096): quests are off for everyone until he turns them on again; progress is kept.
+    window.localStorage.setItem(WORKSTREAM_QUEST_ENABLED_KEY, "0");
+    return false;
   } catch {
     return false;
   }
