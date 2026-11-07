@@ -1,0 +1,17 @@
+{
+ "at": 1794032866937,
+ "bot": "92e6640f5c55",
+ "since": 1794032400000,
+ "expects": [
+  "turn ended; result unverified"
+ ],
+ "passed": true,
+ "matched": [
+  {
+   "expect": "turn ended; result unverified",
+   "at": 1794032816682
+  }
+ ],
+ "missing": [],
+ "replied": true
+}
