@@ -66,4 +66,5 @@ if (!command || command === 'list') {
   const result = setActive(command);
   if (!result.ok) { process.stderr.write(result.error + '\n'); process.exit(1); }
   out(`Working on ${command}: ${result.task.text}`);
+  try { const { assignInWatchpost } = await import('./lib/watchpost-assign.mjs'); await assignInWatchpost({ taskId: command }); } catch { /* Watchpost is optional */ }
 }
