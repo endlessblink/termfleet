@@ -42,6 +42,11 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
 
       await p.click('.new-bot');
       await p.waitForSelector('dialog.room-dialog[open]');
+      // Reach the folder part on either version: the steps (Next twice) or the old folded folder box.
+      await p.fill('dialog.room-dialog input[name=name]', 'fit-check');
+      for (let i = 0; i < 2; i++) { const next = p.locator('dialog.room-dialog .room-next:visible'); if (await next.count()) { await next.click(); await wait(200); } }
+      const fold = p.locator('dialog.room-dialog details.folder-pick:not([open]) > summary');
+      if (await fold.count()) { await fold.click(); await wait(600); }
       const f = await p.evaluate(() => { const d = document.querySelector('dialog.room-dialog[open]'), r = d.getBoundingClientRect(); return { right: r.right, vw: document.documentElement.clientWidth, scrolls: d.scrollHeight > d.clientHeight + 1 }; });
       assert.ok(f.right <= f.vw + 0.5, `sheet inside the window (${f.right} > ${f.vw})`);
       assert.equal(f.scrolls, false, 'the sheet as a whole does not scroll');
