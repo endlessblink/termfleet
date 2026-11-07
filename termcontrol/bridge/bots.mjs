@@ -3010,7 +3010,7 @@ export class Bots {
       if(caller.provider!=='codex'||caller.workflowScope?.kind!=='owner-request-v1'||!workflowScopeCurrent(caller,bot,chat,{ownerWordsBase:this.ownerWordsBase})
         ||claim?.taskAssignmentVersion!==1||claim.state!=='executing'||assignmentId!==claim.claimId||claim.ownerBatch||claim.questionContinuation||Object.keys(bot.questionTaskBudgets||{}).length
         ||grant?.state!=='granted'||grant.expiresAt<=this.now()||!this.ownerReturnScope(id,claim)||caller.issuingTurnId!==slot?.turnId
-        ||slot.cancelled||slot.agentTask||slot.coordination||slot.returnBlocked||slot.evidenceFailed||slot.pendingTools?.size
+        ||slot.cancelled||slot.agentTask||slot.coordination||slot.returnBlocked||slot.evidenceFailed||(slot.pendingTools?.size&&!(slot.pendingTools.size===1&&failedToolKind(slot.toolCommands?.get([...slot.pendingTools][0]))==='start'))
         ||this.closing||bot.paused===true||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
         ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
         ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length))return null;

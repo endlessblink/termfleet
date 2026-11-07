@@ -127,3 +127,15 @@ test('actual open source first pair binds a new launch and replacement or unsupp
  const replacingObserve=(p,l,options)=>{const result=observe(p,l,options);if(++reads===1){fs.renameSync(file,file+'.replaced');fs.writeFileSync(file,header+start+pair);}return result;};
  assert.equal(exclusive.observeExclusiveLaunch(unbound,pane,{workspacePath:path.join(f.root,'workspace.json'),observe:replacingObserve,now}).launchObservation.sessionBinding,null);
 });
+
+// 7 Nov (Income-Zen bot): a real launch is requested BY the running "termfleet-team start" command, which is itself the one tool in flight.
+// The check used to refuse whenever any tool was in flight, so no real launch could ever pass ("original owner assignment no longer available").
+const inFlight=command=>({bots,caller})=>{const slot=bots.running.get(caller.id);(slot.pendingTools ||= new Set()).add('cmd-1');(slot.toolCommands ||= new Map()).set('cmd-1',command);};
+test('the launch passes while its own start command is the only tool in flight',async t=>{
+ const f=await launchFixture(t,inFlight("/bin/bash -lc 'termfleet-team start --provider codex --project-id private-project --json'"));
+ assert.equal(f.result?.ok,true,JSON.stringify(f.result));assert.equal(f.result.received,false);
+});
+test('the launch is still refused while any other tool is in flight',async t=>{
+ const f=await launchFixture(t,inFlight('rg -n something /tmp'));
+ assert.equal(f.result?.ok,false);assert.equal(f.result.code,'exclusive_launch_owner_refused');
+});
