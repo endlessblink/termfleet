@@ -1,3 +1,4 @@
+import { buildTerminalProgress } from './terminal-progress.mjs';
 import { reportOwed } from './owed-reports.mjs';
 import fs from 'node:fs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
@@ -65,7 +66,7 @@ export function leftOpen(bots, botId, paneId, recordedAt = Date.now()) {
  */
 export function helperState(bot, panes, now = Date.now(), { bots } = {}) {
   const ids = new Set((bot.helpers || []).filter((h) => h?.paneId && followActive(h) && now - Number(h.at || 0) < 12 * 3600_000).map((h) => h.paneId));
-  let waitingOn = 0, helpersAsking = 0, helperNow = '', helperSince = 0;
+  let waitingOn = 0, helpersAsking = 0, helperNow = '', helperSince = 0, helperProgress = null;
   const startOf = (id) => Math.max(0, ...(bot.helpers || []).filter((h) => h?.paneId === id).map((h) => Number(h.at) || 0));
   for (const id of ids) {
     const pane = panes.find((p) => p.id === id);
@@ -76,10 +77,10 @@ export function helperState(bot, panes, now = Date.now(), { bots } = {}) {
       waitingOn++;
       // What that agent is doing, so "Waiting on 1 agent" is not the whole story (#24).
       const now = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '') : '';
-      if (!helperNow) { helperNow = String(now || pane.task || pane.title || '').replace(/\s+/g, ' ').trim().slice(0, 80); helperSince = startOf(id); }
+      if (!helperNow) { helperNow = String(now || pane.task || pane.title || '').replace(/\s+/g, ' ').trim().slice(0, 80); helperSince = startOf(id); const touched = Number(pane.updatedAt) || Date.parse(pane.updatedAt) || null; helperProgress = buildTerminalProgress({ turn: pane.turn, todos: pane.todos, now: String(now || ''), updatedAt: touched, turnEventAt: touched }, { startedAt: helperSince, alive: pane.alive !== false }); }
     }
   }
-  return { waitingOn, helpersAsking, helperNow, helperSince };
+  return { waitingOn, helpersAsking, helperNow, helperSince, helperProgress };
 }
 
 /**
