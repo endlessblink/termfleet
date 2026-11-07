@@ -24,6 +24,7 @@ import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpda
 import { languageOf } from './reply-language.mjs';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
+import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
@@ -4717,10 +4718,12 @@ export class Bots {
         onEvent: (ev) => {
           if (current?.agentTask && !this.agentTaskCurrent(id, current)) { current.stop(); return; }
           if (ev.action) { try { this.recordAction(id, ev.action); } catch { /* the log never stops a reply */ } return; }
-          if (ev.outcome) { const use = ev.outcome; if (current?.agentTask || current?.ownerReturnClaimId || current?.trackOwnerAssignmentReview) { current.pendingTools?.delete(use.id); current.pendingAssignmentReviews?.delete(use.id); if (!use.id || !use.ok || use.denied === true) current.returnBlocked = true; } if (use.id) this.recordEvidence(id, { action_id: use.id, source_id: `${turnId}:${use.id}:result`, kind: 'tool', state: use.ok ? 'succeeded' : 'failed', tool: String(use.name || 'tool').replace(/[^\p{L}\p{N}_.:@/-]/gu, '_').slice(0, 200), result_code: use.denied === true ? 'tool_permission_declined' : use.ok ? 'tool_returned_success' : 'tool_failed' }); return; }
+          if (ev.outcome) { const use = ev.outcome; if (current?.agentTask || current?.ownerReturnClaimId || current?.trackOwnerAssignmentReview) { current.pendingTools?.delete(use.id); current.pendingAssignmentReviews?.delete(use.id); if (!use.id || use.denied === true) current.returnBlocked = true;
+            // S2.56: a failed command used to block the whole return, so one failed search or one refused start killed every retry. Only a failure that could have left an effect blocks it.
+            else if (!use.ok) { const kind = failedToolKind(current.toolCommands?.get(use.id)); if (kind === 'readonly' || (kind === 'start' && !this.read(id)?.ownerAssignments?.[current.ownerReturnClaimId]?.reportIntent)) { /* nothing was changed or launched */ } else current.returnBlocked = true; } } if (use.id) this.recordEvidence(id, { action_id: use.id, source_id: `${turnId}:${use.id}:result`, kind: 'tool', state: use.ok ? 'succeeded' : 'failed', tool: String(use.name || 'tool').replace(/[^\p{L}\p{N}_.:@/-]/gu, '_').slice(0, 200), result_code: use.denied === true ? 'tool_permission_declined' : use.ok ? 'tool_returned_success' : 'tool_failed' }); return; }
           if (ev.step) { const use = ev.step; if (current?.agentTask || current?.ownerReturnClaimId || current?.trackOwnerAssignmentReview) { if (use.id) { current.pendingTools ||= new Set(); if(current.pendingTools.has(use.id))current.returnBlocked=true; current.pendingTools.add(use.id);
             // Admission may overlap its own supported command; settlement still requires every tool to finish.
-            const rawCommand=use.input?.command || '', wrapped=/^\/bin\/bash -lc (['"])([^\r\n]*)\1$/.exec(rawCommand), reviewCommand=wrapped?wrapped[2]:rawCommand;
+            const rawCommand=use.input?.command || ''; if (use.id) (current.toolCommands ||= new Map()).set(use.id, rawCommand); const wrapped=/^\/bin\/bash -lc (['"])([^\r\n]*)\1$/.exec(rawCommand), reviewCommand=wrapped?wrapped[2]:rawCommand;
             const review=use.name==='command_execution' && /^termfleet-team[ \t]+review-assignment[ \t]+([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:[ \t]+--json)?$/.exec(reviewCommand);
             if(review){current.pendingAssignmentReviews ||= new Map();current.pendingAssignmentReviews.set(use.id,review[1]);} } else current.returnBlocked=true; } if (use.id) this.recordEvidence(id, { action_id: use.id, source_id: `${turnId}:${use.id}:start`, kind: 'tool', state: 'started', tool: String(use.name || 'tool').replace(/[^\p{L}\p{N}_.:@/-]/gu, '_').slice(0, 200) }); const liveStep = this.running.get(id); if (liveStep?.steps) { liveStep.steps.push({ at: this.now(), text: stepLine(ev.step) }); if (liveStep.steps.length > 60) liveStep.steps.splice(0, liveStep.steps.length - 60); } return; }
           if (ev.said) {
