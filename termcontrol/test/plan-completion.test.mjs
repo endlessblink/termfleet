@@ -171,3 +171,13 @@ test('the restart-wake recipe is registered with its own bounded scope and canno
   assert.throws(() => registerPlanPolicy(db, 'S2.25', RESTART_WAKE_RECIPE), /bounded task scope|parent/i);
   assert.throws(() => registerPlanPolicy(db, 'S2.53', RESTART_WAKE_RECIPE), /bounded task scope/i, 'another recipe\'s task cannot use this checker');
 });
+
+import { FOLLOW_RESERVATION_RECIPE, FOLLOW_RESERVATION_SCOPE } from '../../scripts/lib/follow-reservation-recipe.mjs';
+test('the follow-reservation recipe is registered with its own bounded scope and refuses the parent S2.39', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-recipes3-'));
+  const db = openStore(path.join(dir, 'plan.db'));
+  t.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  importTasksMd(db, `# Tasks\n\n## Slice 2\n- [ ] S2.39 Broad parent\n- [ ] S2.53 ${FOLLOW_RESERVATION_SCOPE}\n`);
+  assert.equal(registerPlanPolicy(db, 'S2.53', FOLLOW_RESERVATION_RECIPE).policyRevision, 1);
+  assert.throws(() => registerPlanPolicy(db, 'S2.39', FOLLOW_RESERVATION_RECIPE), /bounded task scope|parent/i);
+});
