@@ -8,7 +8,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * An interrupted/unknown operation is retained, never reclaimed or replayed here.
  */
 // Labels of polls that only read state or write their own notes; an interrupted one is safe to forget.
-export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move']);
+// 7 Nov: 'bot-events' and 'held-delivery' (and every tick made by schedule(), marked `scheduled`) are in here too. A bridge restart on 4 Nov 16:36
+// interrupted one tick of each; they were kept as unknown work and refused ALL automatic work for 2.5 days (no finished rows, no wakes, held results never delivered).
+// A scheduled tick fires again by itself, and a delivery made inside a tick is tracked by its own delivery record, so the interrupted wrapper owes nothing.
+export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move', 'bot-events', 'held-delivery']);
 export function createAutomaticActionBarrier({ file, env = process.env, stat = fs.lstatSync,
   operationsDir, now = Date.now, settleDelivery = null } = {}) {
   let draining = false, storageBlocked = false;
@@ -48,7 +51,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
           }
           // 1 Nov: a restart in the middle of a read-only poll (terminal-health, 18:08 on 31 Oct) left a marker that froze EVERY automatic
           // action until someone cleaned it by hand. Polls that only look, never send, settle themselves; deliveries and anything else are still retained.
-          if (row.kind !== 'delivery' && SELF_SETTLING.has(String(row.label))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
+          if (row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
           if (row.kind === 'delivery') {
             // S2.35: ask the receiver's own record whether the delivery landed (token string = yes, false = no). Never replay it.
             let found = null;
@@ -102,7 +105,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
       try { cancel(); timers.delete(cancel); } catch { storageBlocked = true; }
     }
   };
-  const execute = (action, { label = 'automatic operation', reference = null, kind, receipt } = {}) => {
+  const execute = (action, { label = 'automatic operation', reference = null, kind, receipt, scheduled = false } = {}) => {
     // An already admitted callback may finish its own delivery during drain.
     // A detached callback cannot acquire this exception after its parent returns.
     const admitted = kind === 'delivery' && active.has(context.getStore());
@@ -110,7 +113,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     // S2.35: an unsettled delivery blocks only a new delivery of the SAME item, never unrelated automation.
     if (kind === 'delivery' && reference && [...retained.values()].some(r => r.delivery && r.reference?.source_id === reference.source_id && r.reference?.pane_id === reference.pane_id))
       return { error: 'An earlier delivery of this item is still unsettled; it is not replayed.', notSent: true, ok: false };
-    const row = { version: 1, id: randomUUID(), label, reference, at: now(), ...(kind ? {kind,state:'pending'} : {}) };
+    const row = { version: 1, id: randomUUID(), label, reference, at: now(), ...(scheduled ? { scheduled: true } : {}), ...(kind ? {kind,state:'pending'} : {}) };
     const pending = operationsDir && path.join(operationsDir, row.id + '.pending.json');
     if (pending) {
       try {
@@ -216,7 +219,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
       const tick = () => {
         if (once) unregister();
         try {
-          const value = execute(action, { label });
+          const value = execute(action, { label, scheduled: true });
           return value && typeof value.then === 'function' ? value.catch(error => { onError(error); }) : value;
         } catch (error) { onError(error); }
       };
