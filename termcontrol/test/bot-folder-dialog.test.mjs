@@ -1,4 +1,5 @@
 // Noam 2026-10-22: the New bot window gets a project folder choice, folded away until tapped;
+// since 2026-11-07 the New bot window is three steps and the folder is the open third step;
 // inside it he browses the PC, makes a new empty folder, opens it and picks it, without leaving
 // the window. The Edit bot window can change the folder later. Runs on a phone and a PC size.
 import test from 'node:test';
@@ -34,14 +35,14 @@ for (const [label, context] of [['phone', { ...devices['Pixel 7'] }], ['pc', { v
       await p.waitForSelector('.new-bot', { timeout: 15000 });
       await p.click('.new-bot');
       await p.waitForSelector('dialog.room-dialog[open]');
-      // Folded away by default.
-      const folded = await p.evaluate(() => ({ open: document.querySelector('.folder-pick').open, shown: document.querySelector('.folder-body').checkVisibility() }));
-      assert.equal(folded.open, false);
-      assert.equal(folded.shown, false, 'nothing of the folder picker shows until tapped');
+      // Step 1 shows only the name; the folder picker waits for step 3.
+      const folded = await p.evaluate(() => ({ shown: document.querySelector('.folder-body').checkVisibility() }));
+      assert.equal(folded.shown, false, 'nothing of the folder picker shows on the first step');
       if (shots) await p.screenshot({ path: path.join(shots, `${label}-1-folded.png`) });
 
       await p.fill('input[name=name]', 'Folder test');
-      await p.click('.folder-pick > summary');
+      await p.click('.room-next');
+      await p.click('.room-next');
       await p.waitForSelector('.folder-recent button');
       const recent = await p.$$eval('.folder-recent button', (bs) => bs.map((b) => b.textContent));
       assert.deepEqual(recent, ['known-app']);

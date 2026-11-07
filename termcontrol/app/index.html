@@ -1017,6 +1017,77 @@ body main .message-menu-panel .copy-status{margin:0 12px;font-size:13px;color:va
 .room-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
 .room-actions button{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font:inherit}
 .room-actions .room-create{background:var(--accent);border-color:var(--accent);color:#fff}
+/* Bot sheets (new bot in three steps, edit and model): head and foot stay put, only the body
+   scrolls, and the sheet is never taller or wider than the window (Noam 2026-11-07). */
+dialog.room-dialog.bot-sheet{box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:min(720px,calc(100dvh - 24px));margin:auto;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--text);box-shadow:0 18px 48px rgba(0,0,0,.45);overflow:hidden}
+dialog.room-dialog.bot-sheet[open]{display:flex;flex-direction:column}
+dialog.room-dialog.bot-sheet form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;min-width:0;gap:0}
+dialog.room-dialog.bot-sheet .sheet-head{flex:none;display:grid;gap:14px;padding:20px 22px 0}
+dialog.room-dialog.bot-sheet:not(.bot-steps) .sheet-head{padding-bottom:14px;border-bottom:1px solid var(--line)}
+dialog.room-dialog.bot-sheet .bot-sheet-title{display:flex;align-items:center;gap:10px;min-width:0}
+dialog.room-dialog.bot-sheet h2{flex:1;min-width:0;margin:0;padding:0;font-size:18px;font-weight:500;line-height:1.3}
+dialog.room-dialog.bot-sheet .room-close{flex:none;display:grid;place-items:center;width:36px;height:36px;margin:-6px -8px -6px 0;padding:0;border:0;border-radius:10px;background:none;color:var(--dim);cursor:pointer}
+dialog.room-dialog.bot-sheet .room-close:hover{color:var(--text)}
+dialog.room-dialog.bot-sheet .sheet-steps{display:flex;gap:18px;font-size:13px;border-bottom:1px solid var(--line);overflow:hidden}
+dialog.room-dialog.bot-sheet .sheet-step{display:inline-flex;align-items:baseline;gap:7px;padding-bottom:10px;color:var(--dim);white-space:nowrap}
+dialog.room-dialog.bot-sheet .sheet-step-mark{font-family:var(--mono);font-size:12px}
+dialog.room-dialog.bot-sheet .sheet-step[data-state=done]{color:var(--muted)}
+dialog.room-dialog.bot-sheet .sheet-step[data-state=now]{color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+dialog.room-dialog.bot-sheet .sheet-step[data-state=now] .sheet-step-mark{color:var(--accent)}
+dialog.room-dialog.bot-sheet .sheet-body{flex:1 1 auto;min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:22px;display:grid;gap:24px;align-content:start}
+dialog.room-dialog.bot-sheet .room-step{display:grid;gap:24px;min-width:0}
+dialog.room-dialog.bot-sheet .room-step[hidden]{display:none}
+dialog.room-dialog.bot-sheet .room-field{display:block;margin:0;padding:0}
+dialog.room-dialog.bot-sheet .room-field[hidden]{display:none}
+dialog.room-dialog.bot-sheet .room-field>span,dialog.room-dialog.bot-sheet legend{display:block;margin:0 0 8px;padding:0;font-size:12.5px;font-weight:400;color:var(--muted)}
+dialog.room-dialog.bot-sheet .room-field input,dialog.room-dialog.bot-sheet .room-field textarea,dialog.room-dialog.bot-sheet .model-field select{box-sizing:border-box;width:100%;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font:inherit;font-size:16px}
+dialog.room-dialog.bot-sheet .room-field textarea{padding:10px 14px;resize:vertical}
+dialog.room-dialog.bot-sheet .model-field select{background:var(--bg)}
+dialog.room-dialog.bot-sheet :is(input,textarea,select):is(:focus,:focus-visible){outline:none;box-shadow:none;border-color:var(--muted)}
+dialog.room-dialog.bot-sheet .rooms-empty{margin:0;padding:0;font-size:13.5px;line-height:1.6;color:var(--muted)}
+dialog.room-dialog.bot-sheet fieldset{margin:0;padding:0;border:0;min-width:0;max-height:none;overflow:visible;display:block}
+dialog.room-dialog.bot-sheet .brain-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr));gap:8px}
+dialog.room-dialog.bot-sheet .brain-card{min-height:52px;padding:0 14px;border:1px solid var(--line);border-radius:10px;gap:10px;justify-content:center;background:transparent}
+dialog.room-dialog.bot-sheet .brain-card:has(input:checked){border-color:var(--accent);background:transparent}
+dialog.room-dialog.bot-sheet .brain-mark{width:auto;height:auto;background:none;font-size:16px}
+dialog.room-dialog.bot-sheet .brain-text small{display:none}
+dialog.room-dialog.bot-sheet .brain-text b{font-weight:400;font-size:14.5px}
+dialog.room-dialog.bot-sheet .backup-pills{display:flex;flex-wrap:wrap;overflow:visible;gap:8px}
+dialog.room-dialog.bot-sheet .backup-pill{flex:1 1 auto;min-width:0}
+dialog.room-dialog.bot-sheet .backup-pill span{box-sizing:border-box;width:100%;justify-content:center;min-height:40px;padding:0 12px;border-radius:10px;color:var(--muted);background:transparent}
+dialog.room-dialog.bot-sheet .backup-pill:has(input:checked) span{border-color:var(--accent);color:var(--text);background:transparent}
+dialog.room-dialog.bot-sheet .folder-pick{margin:0;min-width:0}
+dialog.room-dialog.bot-steps .folder-pick{border:0}
+dialog.room-dialog.bot-steps .folder-pick>summary,dialog.room-dialog.bot-steps .folder-hint{display:none}
+dialog.room-dialog.bot-steps .folder-body{padding:0;gap:18px}
+dialog.room-dialog.bot-sheet .folder-body{min-width:0}
+dialog.room-dialog.bot-sheet .folder-body button{background:transparent}
+dialog.room-dialog.bot-sheet .folder-own{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:10px;color:var(--muted);text-align:start}
+dialog.room-dialog.bot-sheet .folder-own span{flex:1;min-width:0}
+dialog.room-dialog.bot-sheet .folder-own small{font-size:12px;color:var(--dim)}
+dialog.room-dialog.bot-sheet .folder-own[aria-pressed=true]{border-color:var(--accent);color:var(--text)}
+dialog.room-dialog.bot-sheet .folder-chosen input{font-family:var(--mono);font-size:13px;background:transparent}
+dialog.room-dialog.bot-sheet .folder-label{font-size:12.5px;margin:0 0 -10px}
+dialog.room-dialog.bot-sheet .folder-recent{gap:8px}
+dialog.room-dialog.bot-sheet .folder-recent button{min-height:34px;max-width:100%;padding:6px 12px;border-radius:17px;font-size:13.5px;line-height:1.35;white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:start}
+dialog.room-dialog.bot-sheet .folder-browser{border-top:0;padding-top:0;gap:0;min-width:0}
+dialog.room-dialog.bot-sheet .folder-browser .folder-label{margin:0 0 8px}
+dialog.room-dialog.bot-sheet .folder-path{padding:4px 0 8px;border-bottom:1px solid var(--line)}
+dialog.room-dialog.bot-sheet .folder-up{min-height:32px;border-radius:16px}
+dialog.room-dialog.bot-sheet .folder-here{font-family:var(--mono);font-size:12px;color:var(--dim)}
+dialog.room-dialog.bot-sheet .folder-list{max-height:none;overflow:visible;border:0;border-radius:0}
+dialog.room-dialog.bot-sheet .folder-list button{min-height:40px;padding:0 4px;border-bottom:1px solid var(--line);color:var(--text);font-size:14px}
+dialog.room-dialog.bot-sheet .folder-list button:last-child{border-bottom:1px solid var(--line)}
+dialog.room-dialog.bot-sheet .folder-list button span{color:var(--dim)}
+dialog.room-dialog.bot-sheet .folder-actions{margin-top:12px}
+dialog.room-dialog.bot-sheet .folder-actions button,dialog.room-dialog.bot-sheet .folder-actions .folder-use{min-height:34px;border-radius:17px;border-color:var(--line);color:var(--text)}
+dialog.room-dialog.bot-sheet .folder-new{margin-top:10px}
+dialog.room-dialog.bot-sheet .room-error{margin:0;padding:0}
+dialog.room-dialog.bot-sheet .room-actions{flex:none;display:flex;gap:10px;margin:0;padding:14px 22px 20px;border-top:1px solid var(--line);background:transparent}
+dialog.room-dialog.bot-sheet .room-actions button{flex:1;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:400;cursor:pointer}
+dialog.room-dialog.bot-sheet .room-actions :is(.room-next,.room-create){border-color:var(--accent);background:var(--accent);color:#141312;font-weight:500}
+dialog.room-dialog.bot-sheet .room-actions button[hidden]{display:none}
+@media (max-width:480px){dialog.room-dialog.bot-sheet .sheet-head{padding:16px 16px 0}dialog.room-dialog.bot-sheet:not(.bot-steps) .sheet-head{padding-bottom:12px}dialog.room-dialog.bot-sheet .sheet-body{padding:18px 16px;gap:20px}dialog.room-dialog.bot-sheet .room-actions{padding:12px 16px 16px}dialog.room-dialog.bot-sheet .sheet-steps{gap:14px}}
 .pane.stalled .state{color:var(--waiting)}
 .stallnote{display:block;color:var(--waiting);font-size:13px;margin-bottom:4px}
 .memfill{display:inline-block;color:var(--muted);font-size:12px;margin-inline-start:8px}
@@ -3911,26 +3982,35 @@ let botModels=null;
 const loadBotModels=async()=>{if(botModels)return botModels;try{const r=await fetch('/api/bots',{signal:AbortSignal.timeout(8000)});botModels=(await r.json()).models || {};}catch{botModels=null;}return botModels;};
 function botDialog(existing,data,{only=null}={}){
   document.querySelector('.room-dialog')?.remove();
-  const dialog=document.createElement('dialog');dialog.className='room-dialog';
+  // A new bot is made in three short steps (Bot, Brain, Folder) so the sheet always fits the
+  // window (Noam 2026-11-07: "getting cut off"); the edit sheets stay one page that fits.
+  const steps=!existing && !only;
+  const dialog=document.createElement('dialog');dialog.className='room-dialog bot-sheet'+(steps?' bot-steps':'');
   const providers=(data?.providers || ['claude','codex']);
-  dialog.innerHTML=`<form><h2>${only==='model'?ui('Model and plan','מודל ותוכנית'):existing?ui('Name, job and rules','שם, תפקיד וכללים'):ui('New bot','בוט חדש')}</h2>
+  const stepNames=[ui('Bot','בוט'),ui('Brain','מוח'),ui('Folder','תיקייה')];
+  dialog.innerHTML=`<form><div class="sheet-head"><div class="bot-sheet-title"><h2>${only==='model'?ui('Model and plan','מודל ותוכנית'):existing?ui('Name, job and rules','שם, תפקיד וכללים'):ui('New bot','בוט חדש')}</h2><button type="button" class="room-close" aria-label="${ui('Close','סגירה')}" title="${ui('Close','סגירה')}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    ${steps?`<nav class="sheet-steps" aria-label="${ui('Steps','שלבים')}">${stepNames.map((n,i)=>`<span class="sheet-step" data-step="${i+1}"><span class="sheet-step-mark" aria-hidden="true">${i+1}</span>${n}</span>`).join('')}</nav>`:''}</div>
+    <div class="sheet-body"><section class="room-step" data-step="1">
     <label class="room-field"><span>${ui('Name','שם')}</span><input name="name" dir="auto" maxlength="40" required placeholder="${ui('e.g. Quill','למשל: קוויל')}"></label>
     ${existing?`<label class="room-field"><span>${ui('Job, in a few words','תפקיד, בכמה מילים')}</span><input name="job" dir="auto" maxlength="80"></label>
     <label class="room-field"><span>${ui('Standing rules','כללים קבועים')}</span><textarea name="rules" rows="3" dir="auto" maxlength="4000"></textarea></label>`:`<p class="rooms-empty">${ui('Just give it a name and start talking. From your first chat the bot suggests its own job and rules, and you approve them.','רק תנו שם והתחילו לדבר. מהשיחה הראשונה הבוט יציע את התפקיד והכללים שלו, ואתם תאשרו.')}</p>`}
-    <fieldset class="brain-pick"><legend>${ui('Thinks with','חושב עם')}</legend><div class="brain-cards">${providers.map(p=>`<label class="brain-card"><input type="radio" name="provider" value="${esc(p)}"><span class="brain-mark brain-${esc(p)}" aria-hidden="true">${p==='claude'?'✳':'◎'}</span><span class="brain-text"><b>${p==='claude'?'Claude':'Codex'}</b><small>${p==='claude'?ui('Your Claude plan','תוכנית Claude שלך'):ui('Your ChatGPT plan','תוכנית ChatGPT שלך')}</small></span></label>`).join('')}</div></fieldset>
+    </section><section class="room-step" data-step="2">
+    <fieldset class="brain-pick"><legend>${ui('Thinks with','חושב עם')}</legend><div class="brain-cards">${providers.map(p=>`<label class="brain-card" title="${p==='claude'?ui('Your Claude plan','תוכנית Claude שלך'):ui('Your ChatGPT plan','תוכנית ChatGPT שלך')}"><input type="radio" name="provider" value="${esc(p)}"><span class="brain-mark brain-${esc(p)}" aria-hidden="true">${p==='claude'?'✳':'◎'}</span><span class="brain-text"><b>${p==='claude'?'Claude':'Codex'}</b><small>${p==='claude'?ui('Your Claude plan','תוכנית Claude שלך'):ui('Your ChatGPT plan','תוכנית ChatGPT שלך')}</small></span></label>`).join('')}</div></fieldset>
     <label class="room-field model-field"><span>${ui('Model','מודל')}</span><select name="model"></select></label>
     <fieldset class="brain-pick"><legend>${ui('If it runs out of credits, switch to','כשנגמר הקרדיט, לעבור אל')}</legend><div class="backup-pills">${providers.map(p=>`<label class="backup-pill"><input type="radio" name="fallback" value="${esc(p)}"><span>${p==='claude'?'Claude':'Codex'}</span></label>`).join('')}<label class="backup-pill"><input type="radio" name="fallback" value="none"><span>${ui('Just wait','רק לחכות')}</span></label></div></fieldset>
-    <details class="folder-pick"><summary><span>${ui('Project folder (optional)','תיקיית פרויקט (לא חובה)')}</span><bdi class="folder-now" dir="auto"></bdi></summary><div class="folder-body">
+    </section><section class="room-step" data-step="3">
+    <details class="folder-pick"${steps?' open':''}><summary><span>${ui('Project folder (optional)','תיקיית פרויקט (לא חובה)')}</span><bdi class="folder-now" dir="auto"></bdi></summary><div class="folder-body">
+      ${steps?`<button type="button" class="folder-own" aria-pressed="true" title="${ui('Leave it empty and the bot gets its own new, empty folder.','השאירו ריק והבוט יקבל תיקייה חדשה וריקה משלו.')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2zM12 10v6M9 13h6"/></svg><span>${ui('Its own new folder','תיקייה חדשה משלו')}</span><small>${ui('default','ברירת מחדל')}</small></button>`:''}
       <p class="folder-hint">${existing?ui('Leave it empty to keep the bot in its own folder. Changing it starts a fresh conversation there; your open requests and latest messages carry over.','השאירו ריק כדי שהבוט יישאר בתיקייה משלו. שינוי פותח שיחה חדשה שם; הבקשות הפתוחות וההודעות האחרונות עוברות איתו.'):ui('Leave it empty and the bot gets its own new, empty folder.','השאירו ריק והבוט יקבל תיקייה חדשה וריקה משלו.')}</p>
-      <div class="folder-chosen"><input name="cwd" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${ui('Its own new folder','תיקייה חדשה משלו')}"><button type="button" class="folder-clear">${ui('Clear','ניקוי')}</button></div>
+      <div class="folder-chosen"><input name="cwd" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${steps?ui('Or type a folder path','או הקלידו נתיב תיקייה'):ui('Its own new folder','תיקייה חדשה משלו')}"><button type="button" class="folder-clear">${ui('Clear','ניקוי')}</button></div>
       <p class="folder-label folder-recent-label" hidden>${ui('Recent projects','פרויקטים אחרונים')}</p><div class="folder-recent"></div>
       <div class="folder-browser"><p class="folder-label">${ui('Browse the PC','עיון במחשב')}</p><div class="folder-path"><button type="button" class="folder-up" aria-label="${ui('Up one folder','תיקייה אחת למעלה')}">↑ ${ui('Up','למעלה')}</button><span class="folder-here" dir="ltr"></span></div><div class="folder-list"></div>
         <div class="folder-actions"><button type="button" class="folder-use">${ui('Use this folder','להשתמש בתיקייה הזו')}</button><button type="button" class="folder-new-open">${ui('New folder here','תיקייה חדשה כאן')}</button></div>
         <div class="folder-new" hidden><input name="newfolder" dir="auto" maxlength="120" autocomplete="off" placeholder="${ui('New folder name','שם התיקייה החדשה')}"><button type="button" class="folder-make">${ui('Make it','יצירה')}</button></div></div>
       <p class="folder-error" role="alert"></p></div></details>
-
-    <p class="room-error" role="alert"></p>
-    <div class="room-actions"><button type="button" class="room-cancel">${ui('Cancel','ביטול')}</button><button type="submit" class="room-create">${existing?ui('Save','שמירה'):ui('Create bot','יצירת בוט')}</button></div></form>`;
+    </section>
+    <p class="room-error" role="alert"></p></div>
+    <div class="room-actions"><button type="button" class="room-cancel">${ui('Cancel','ביטול')}</button>${steps?`<button type="button" class="room-back">${ui('Back','חזרה')}</button><button type="button" class="room-next">${ui('Next','הבא')}</button>`:''}<button type="submit" class="room-create">${existing?ui('Save','שמירה'):ui('Create bot','יצירת בוט')}</button></div></form>`;
   document.body.append(dialog);
   const form=dialog.querySelector('form'),error=dialog.querySelector('.room-error');
   // "Model and plan" shows only the plan, model and backup; name, job and rules stay as they are.
@@ -3951,7 +4031,9 @@ function botDialog(existing,data,{only=null}={}){
   const folderBox=form.querySelector('.folder-pick'),cwdInput=form.elements.cwd,folderErr=folderBox.querySelector('.folder-error');
   const startCwd=existing && !existing.ownFolder?existing.cwd || '':'';cwdInput.value=startCwd;
   if(only==='model')folderBox.hidden=true;
-  const showChosen=()=>{const v=cwdInput.value.trim();folderBox.querySelector('.folder-now').textContent=v?v.replace(/\/+$/,'').split('/').pop() || v:'';};
+  const ownButton=folderBox.querySelector('.folder-own');
+  const showChosen=()=>{const v=cwdInput.value.trim();folderBox.querySelector('.folder-now').textContent=v?v.replace(/\/+$/,'').split('/').pop() || v:'';ownButton?.setAttribute('aria-pressed',String(!v));};
+  if(ownButton)ownButton.onclick=()=>{cwdInput.value='';showChosen();};
   let browsing=null;
   const folderCall=async(url,options)=>{const r=await fetch(url,{...options,signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error || ui('That did not work.','זה לא עבד.'));return d;};
   const showFolder=view=>{
@@ -3965,8 +4047,8 @@ function botDialog(existing,data,{only=null}={}){
   const openFolder=async under=>{try{showFolder(await folderCall('/api/bot/folders?under='+encodeURIComponent(under)));}catch(e){folderErr.textContent=e.message;}};
   const pickFolder=cwd=>{cwdInput.value=cwd;showChosen();openFolder(cwd);};
   let folderLoaded=false;
-  folderBox.addEventListener('toggle',async()=>{
-    if(!folderBox.open || folderLoaded)return;folderLoaded=true;
+  const loadFolders=async()=>{
+    if(folderLoaded)return;folderLoaded=true;
     try{
       const data=await folderCall('/api/bot/folders');
       const recent=folderBox.querySelector('.folder-recent');
@@ -3975,7 +4057,8 @@ function botDialog(existing,data,{only=null}={}){
       recent.querySelectorAll('button').forEach(b=>{b.onclick=()=>pickFolder(b.dataset.cwd);});
       if(startCwd)await openFolder(startCwd);else showFolder(data);
     }catch(e){folderErr.textContent=e.message;folderLoaded=false;}
-  });
+  };
+  folderBox.addEventListener('toggle',()=>{if(folderBox.open)loadFolders();});
   cwdInput.oninput=showChosen;
   folderBox.querySelector('.folder-clear').onclick=()=>{cwdInput.value='';showChosen();};
   folderBox.querySelector('.folder-up').onclick=()=>{if(browsing?.parent)openFolder(browsing.parent);};
@@ -3991,9 +4074,35 @@ function botDialog(existing,data,{only=null}={}){
   form.elements.newfolder.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();makeNew();}});
   cwdInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(cwdInput.value.trim())openFolder(cwdInput.value.trim());}});
   showChosen();
-  dialog.querySelector('.room-cancel').onclick=()=>{dialog.close();dialog.remove();};
+  const closeSheet=()=>{dialog.close();dialog.remove();};
+  dialog.querySelector('.room-cancel').onclick=closeSheet;
+  dialog.querySelector('.room-close').onclick=closeSheet;
+  // Esc closes the native dialog; take it out of the page too.
+  dialog.addEventListener('close',()=>dialog.remove());
+  // Steps: only the current step shows; Next checks that step (the name) before moving on.
+  let step=steps?1:0;
+  const setStep=n=>{
+    step=n;
+    form.querySelectorAll('.room-step').forEach(s=>{s.hidden=Number(s.dataset.step)!==n;});
+    form.querySelectorAll('.sheet-step').forEach(s=>{const k=Number(s.dataset.step);s.dataset.state=k<n?'done':k===n?'now':'next';if(k===n)s.setAttribute('aria-current','step');else s.removeAttribute('aria-current');s.querySelector('.sheet-step-mark').textContent=k<n?'✓':String(k);});
+    form.querySelector('.room-cancel').hidden=n>1;form.querySelector('.room-back').hidden=n===1;
+    form.querySelector('.room-next').hidden=n===3;form.querySelector('.room-create').hidden=n!==3;
+    form.querySelector('.sheet-body').scrollTop=0;error.textContent='';
+    if(n===3)loadFolders();
+    const first=n===1?form.elements.name:n===2?form.querySelector('input[name=provider]:checked'):ownButton;
+    first?.focus({preventScroll:true});
+  };
+  const advance=()=>{if(step===1 && !form.elements.name.reportValidity())return;if(step && step<3)setStep(step+1);};
+  if(steps){
+    form.querySelector('.room-next').onclick=advance;
+    form.querySelector('.room-back').onclick=()=>{if(step>1)setStep(step-1);};
+    // Enter moves to the next step; on the last step it creates the bot.
+    form.addEventListener('keydown',e=>{if(step===3 || e.key!=='Enter' || e.isComposing || e.defaultPrevented || ['TEXTAREA','BUTTON','SELECT'].includes(e.target.tagName))return;e.preventDefault();advance();});
+    setStep(1);
+  }
   form.onsubmit=async event=>{
     event.preventDefault();
+    if(steps && step<3){advance();return;}
     const button=form.querySelector('.room-create');button.disabled=true;error.textContent='';
     const body={name:form.elements.name.value,provider:value('provider') || 'claude',fallback:value('fallback') || 'none',model:form.elements.model.value};
     if(!existing)body.cwd=cwdInput.value.trim();
