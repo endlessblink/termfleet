@@ -5692,7 +5692,7 @@ async function chat(id,{motion=null,initialFeed=null}={}) {
 
     lastSignature = html;
     const disclosureState=new Map([...main.querySelectorAll('details[data-detail-key]')].map(el=>[el.dataset.detailKey,el.open]));
-    main.innerHTML = html;
+    main.innerHTML = `<div class="bot-feed">${html}</div>`;
     main.querySelectorAll('details[data-detail-key]').forEach(el=>{if(disclosureState.has(el.dataset.detailKey))el.open=disclosureState.get(el.dataset.detailKey);});
     presentAsk();
 

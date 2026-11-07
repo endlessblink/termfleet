@@ -32,3 +32,9 @@ test('the app uses the quiet floor and the orange cursor accent', () => {
   assert.match(theme, /--surface-base:\s+#131312;/);
   assert.match(theme, /--accent-fill: #d97757;/);
 });
+
+// Noam 2026-11-07 (R-25065): "the design here in the terminals section is not updated" — a terminal agent's chat drew the old filled bubbles
+// because its messages were not inside the quiet transcript container the bot chats use.
+test('a terminal agent chat is drawn inside the same quiet transcript as a bot chat', () => {
+  assert.match(html, /main\.innerHTML = `<div class="bot-feed">\$\{html\}<\/div>`;/);
+});
