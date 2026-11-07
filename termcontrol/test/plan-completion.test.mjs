@@ -181,3 +181,13 @@ test('the follow-reservation recipe is registered with its own bounded scope and
   assert.equal(registerPlanPolicy(db, 'S2.53', FOLLOW_RESERVATION_RECIPE).policyRevision, 1);
   assert.throws(() => registerPlanPolicy(db, 'S2.39', FOLLOW_RESERVATION_RECIPE), /bounded task scope|parent/i);
 });
+
+import { COMPACTION_REINJECT_RECIPE, COMPACTION_REINJECT_SCOPE } from '../../scripts/lib/compaction-reinject-recipe.mjs';
+test('the compaction-reinject recipe is registered with its own bounded scope and refuses the parent S2.40', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-recipes4-'));
+  const db = openStore(path.join(dir, 'plan.db'));
+  t.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  importTasksMd(db, `# Tasks\n\n## Slice 2\n- [ ] S2.40 Broad parent\n- [ ] S2.54 ${COMPACTION_REINJECT_SCOPE}\n`);
+  assert.equal(registerPlanPolicy(db, 'S2.54', COMPACTION_REINJECT_RECIPE).policyRevision, 1);
+  assert.throws(() => registerPlanPolicy(db, 'S2.40', COMPACTION_REINJECT_RECIPE), /bounded task scope|parent/i);
+});

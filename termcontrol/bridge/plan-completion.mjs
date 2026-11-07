@@ -3,6 +3,7 @@ import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE,PLAN_PROGRESS_POLICY,planProofD
 import {AUTOMATION_PAUSE_RECIPE,AUTOMATION_PAUSE_SCOPE,AUTOMATION_PAUSE_POLICY,collectAutomationPause,inspectAutomationPause} from '../../scripts/lib/automation-pause-recipe.mjs';
 import {RESTART_WAKE_RECIPE,RESTART_WAKE_SCOPE,RESTART_WAKE_POLICY,collectRestartWake,inspectRestartWake} from '../../scripts/lib/restart-wake-recipe.mjs';
 import {FOLLOW_RESERVATION_RECIPE,FOLLOW_RESERVATION_SCOPE,FOLLOW_RESERVATION_POLICY,collectFollowReservation,inspectFollowReservation} from '../../scripts/lib/follow-reservation-recipe.mjs';
+import {COMPACTION_REINJECT_RECIPE,COMPACTION_REINJECT_SCOPE,COMPACTION_REINJECT_POLICY,collectCompactionReinject,inspectCompactionReinject} from '../../scripts/lib/compaction-reinject-recipe.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +21,9 @@ const RECIPES=new Map([[PLAN_PROGRESS_RECIPE,Object.freeze({scope:PLAN_PROGRESS_
   [RESTART_WAKE_RECIPE,Object.freeze({scope:RESTART_WAKE_SCOPE,policy:RESTART_WAKE_POLICY,excluded:Object.freeze(['S2.25']),
   collect:collectRestartWake,inspect:inspectRestartWake})],
   [FOLLOW_RESERVATION_RECIPE,Object.freeze({scope:FOLLOW_RESERVATION_SCOPE,policy:FOLLOW_RESERVATION_POLICY,excluded:Object.freeze(['S2.39']),
-  collect:collectFollowReservation,inspect:inspectFollowReservation})]]);
+  collect:collectFollowReservation,inspect:inspectFollowReservation})],
+  [COMPACTION_REINJECT_RECIPE,Object.freeze({scope:COMPACTION_REINJECT_SCOPE,policy:COMPACTION_REINJECT_POLICY,excluded:Object.freeze(['S2.40']),
+  collect:collectCompactionReinject,inspect:inspectCompactionReinject})]]);
 const recipeEntry=id=>{const entry=RECIPES.get(id);need(entry,'No registered verifier supports this policy');return entry;};
 const recipeOfPolicy=row=>{let id;try{id=JSON.parse(row.policy_json).recipe;}catch{id=null;}return recipeEntry(id);};
 /** Fixed host read-only canonical authority; never creates or migrates a plan. */
