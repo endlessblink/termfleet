@@ -1,0 +1,6 @@
+7 Nov 2026 ~15:55 - bot-started helper launch switched on (S2.56)
+config: ~/.config/termfleet/config.json now has helperOwnerSource (backup config.json.bak-20261107-154617)
+keeper probe BEFORE: {"type":"error","message":"exclusive_source_unconfigured"}
+keeper probe AFTER:  SWITCHED_ON: the keeper now has the launch source and checks receipts (answer: admission_receipt)
+app: termfleet-child status => {"appRunning":true,"listening":true,"layer":"polling"}; keeper reachable, build 1:1794036500515
+live release unify-da673dd0c8 contains the honest-refusal code (exclusive_launch_not_configured)
