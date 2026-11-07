@@ -1903,7 +1903,7 @@ let botOrder=[],openBotId=null,fleetLanding=null;
 function freezeBotOrder(id){
   const rows=[...document.querySelectorAll('.fleet-content .bots-list .bot-row[data-bot]')];
   if(rows.length){botOrder=rows.map(el=>({id:el.dataset.bot,name:el.querySelector('.room-name')?.textContent || '',kind:'bot'}));if(botOrder.some(b=>b.id===id))return;}
-  botOrder=[];fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(d=>{if(openBotId===id && !botOrder.length)botOrder=(d.bots || []).filter(b=>!b.hidden).map(b=>({id:b.id,name:b.name,kind:'bot'}));}).catch(()=>{});
+  botOrder=[];fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(r=>r.json()).then(d=>{if(openBotId===id && !botOrder.length)botOrder=(d.bots || []).filter(b=>!b.hidden).map(b=>({id:b.id,name:b.name,kind:'bot',trial:b.trial || undefined}));}).catch(()=>{});
 }
 function chatNeighbor(step){
   if(otherView==='bot'){const at=botOrder.findIndex(b=>b.id===openBotId);return at<0?null:botOrder[at+step]||null;}
@@ -4205,7 +4205,9 @@ async function openModelSheet(id){
   document.body.append(wrap);
 }
 async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={}){
-  if((botOrder.find(b=>b.id===id) || (lastFleetData?.bots?.bots || []).find(b=>b.id===id))?.trial){location.assign('/app/trial/?bot='+encodeURIComponent(id));return;}   // the new chat base runs this bot (D90)
+  // the new chat base runs this bot (D90). Ask every copy: the frozen swipe order is built from list rows and has no
+  // trial flag, so trusting its entry first sent a tap on a moved bot to the old screen once any bot had been opened.
+  if([...botOrder,...(lastFleetData?.bots?.bots || [])].some(b=>b.id===id && b.trial)){location.assign('/app/trial/?bot='+encodeURIComponent(id));return;}
   releaseWorkDashboard?.();
   loadBotModels();paintOpenBot();clearSideAsks();
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));
@@ -6552,8 +6554,7 @@ const syncQuestionOnScreen=()=>{const view=main.getBoundingClientRect(),seen=el=
 // him most (else the most recent one) instead of an empty "Select an agent" pane. Only once, only with no address.
 let ownerActed=false;addEventListener('pointerdown',()=>{ownerActed=true;},{capture:true,once:true});addEventListener('keydown',()=>{ownerActed=true;},{capture:true,once:true});
 // Auto-open never fights the owner: it stops once he taps or types, and never picks a bot that lives on another screen (trial).
-// Parked 2026-11-07: still races the bot-list tap under load (new-base-bot-in-list 1280px); off until the race is fixed.
-const AUTO_OPEN_ON=false;
+const AUTO_OPEN_ON=true;
 const autoOpenTopBot=(tries=0)=>{try{if(!AUTO_OPEN_ON || ownerActed || location.hash || history.state?.bot || !matchMedia('(min-width:1000px)').matches)return;const list=(lastFleetData?.bots?.bots || []).filter(b=>!b.hidden && !b.trial);if(!lastFleetData){if(tries<20)setTimeout(()=>autoOpenTopBot(tries+1),300);return;}if(!list.length || fleetTab(list.length)!=='bots')return;const need=b=>b.state==='needs-you' || b.helpersAsking || b.state==='failed'?1:0;const top=[...list].sort((a,b)=>need(b)-need(a) || Number(new Date(b.lastAt || 0))-Number(new Date(a.lastAt || 0)))[0];history.replaceState({bot:top.id},'','#bot:'+top.id);openBot(top.id);}catch{}};
 // The PC map's "Clean up idle terminals" opens this page at #cleanup.
 const cleanupOnOpen=location.hash.startsWith('#cleanup');if(cleanupOnOpen)history.replaceState({},'',location.pathname);
