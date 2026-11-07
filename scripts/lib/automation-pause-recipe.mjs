@@ -6,5 +6,6 @@ export const AUTOMATION_PAUSE_SCOPE='An interrupted scheduled sweep never pauses
 export const AUTOMATION_PAUSE_CHECKS=5;
 export const AUTOMATION_PAUSE_POLICY=Object.freeze({version:1,recipe:AUTOMATION_PAUSE_RECIPE,scope:AUTOMATION_PAUSE_SCOPE,parent:'S2.35',
   required:['committed-source-test-config-dependency-closure','canonical-release-admission','fresh-installed-cli-private-copy-observation'],ownerAcceptance:false});
-export const collectAutomationPause=taskId=>collectInstalledEvidence({recipe:AUTOMATION_PAUSE_RECIPE,scenario:'scripts/lib/automation-pause-scenario.mjs',checks:AUTOMATION_PAUSE_CHECKS,taskId});
-export const inspectAutomationPause=receipt=>inspectInstalledEvidence(receipt,AUTOMATION_PAUSE_RECIPE);
+export const AUTOMATION_PAUSE_ENTRIES=Object.freeze(['scripts/lib/automation-pause-scenario.mjs','scripts/lib/automation-pause-recipe.mjs']);
+export const collectAutomationPause=taskId=>collectInstalledEvidence({recipe:AUTOMATION_PAUSE_RECIPE,scenario:'scripts/lib/automation-pause-scenario.mjs',checks:AUTOMATION_PAUSE_CHECKS,taskId,entries:AUTOMATION_PAUSE_ENTRIES});
+export const inspectAutomationPause=receipt=>inspectInstalledEvidence(receipt,AUTOMATION_PAUSE_RECIPE,AUTOMATION_PAUSE_ENTRIES);

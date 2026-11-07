@@ -6,5 +6,6 @@ export const RESTART_WAKE_SCOPE='A bridge killed after saving a finished row and
 export const RESTART_WAKE_CHECKS=5;
 export const RESTART_WAKE_POLICY=Object.freeze({version:1,recipe:RESTART_WAKE_RECIPE,scope:RESTART_WAKE_SCOPE,parent:'S2.25',
   required:['committed-source-test-config-dependency-closure','canonical-release-admission','fresh-installed-cli-private-copy-observation'],ownerAcceptance:false});
-export const collectRestartWake=taskId=>collectInstalledEvidence({recipe:RESTART_WAKE_RECIPE,scenario:'scripts/lib/restart-wake-scenario.mjs',checks:RESTART_WAKE_CHECKS,taskId});
-export const inspectRestartWake=receipt=>inspectInstalledEvidence(receipt,RESTART_WAKE_RECIPE);
+export const RESTART_WAKE_ENTRIES=Object.freeze(['scripts/lib/restart-wake-scenario.mjs','scripts/lib/restart-wake-recipe.mjs']);
+export const collectRestartWake=taskId=>collectInstalledEvidence({recipe:RESTART_WAKE_RECIPE,scenario:'scripts/lib/restart-wake-scenario.mjs',checks:RESTART_WAKE_CHECKS,taskId,entries:RESTART_WAKE_ENTRIES});
+export const inspectRestartWake=receipt=>inspectInstalledEvidence(receipt,RESTART_WAKE_RECIPE,RESTART_WAKE_ENTRIES);
