@@ -24,21 +24,17 @@ export function plainOldUpdate(text) {
 
 export function taskCardHtml(message, { ui, when = '' }) {
   const { task, preview } = parseHelperEvent(message.text);
-  // One plain line; the agent's own words (codes, links, long text) are only behind the fold. The task text is its prompt, so it sits there too (D72).
-  const name = ui('An agent finished', 'סוכן סיים');
-  return `<div class="task-card" dir="auto"><div class="task-head"><span class="task-dot" aria-hidden="true"></span><b>${esc(name)}</b>${when ? `<span class="task-who">${esc(when)}</span>` : ''}</div><details class="internal-message task-more" data-detail-key="${esc(message.id || '')}"><summary>${esc(ui("The agent's own report", 'הדיווח של הסוכן עצמו'))}</summary>${task ? `<p>${esc(task)}</p>` : ''}${preview ? `<p>${esc(preview)}</p>` : ''}</details></div>`;
+  // Quiet reply (Noam's approved mockup, R-25060): who and when, the agent's own answer in plain view, the task it was given only behind the dots.
+  const name = ui('Agent finished', 'סוכן סיים');
+  const answer = preview || ui('The agent finished. Its result has not been checked yet.', 'הסוכן סיים. התוצאה עוד לא נבדקה.');
+  return `<div class="task-card" dir="auto"><div class="task-who"><span>${esc(name)}</span>${when ? `<span>${esc(when)}</span>` : ''}</div><p class="task-line">${esc(answer)}</p>${task ? `<details class="internal-message task-more" data-detail-key="${esc(message.id || '')}"><summary aria-label="${esc(ui('The task it was given', 'המשימה שניתנה לו'))}">\u22EF</summary><p>${esc(task)}</p></details>` : ''}</div>`;
 }
 
 export const taskCardCss = `
-.task-card{border:1px solid var(--line);border-radius:18px;background:var(--surface,#1d1c20);padding:14px 16px;margin:10px 0;max-width:72ch}
-.task-head{display:flex;gap:10px;align-items:center}.task-head b{font-weight:500}.task-who{margin-inline-start:auto;font-size:12.5px;color:var(--muted,#8a8993)}
-.task-dot{width:8px;height:8px;border-radius:50%;background:#7fb89a;flex:none}
-.task-steps{list-style:none;margin:12px 4px 0;padding:0;border-inline-start:2px solid var(--line)}
-.task-steps li{position:relative;padding:3px 16px;font-size:13.5px;color:var(--muted,#b4b3bc)}
-.task-steps li::before{content:"";position:absolute;inset-inline-start:-6px;top:11px;width:8px;height:8px;border-radius:50%;background:#7fb89a}
-.task-steps .t{margin-inline-start:8px;font-size:12px;opacity:.7}
-.task-more{margin-top:10px;font-size:12.5px;color:var(--muted,#8a8993)}.task-more summary{cursor:pointer}.task-quote{margin:12px 0 0;padding:0;font-size:13.5px;color:var(--muted,#b4b3bc)}
-.task-card .task-more>summary{min-height:0;min-width:0;padding:4px 0}
-.task-line{margin:10px 0 0;font-size:14.5px;color:var(--text,#ececf0)}
-.task-verdict{margin-top:12px;padding:8px 12px;border-radius:12px;background:#2a2628;color:#cfc3c8;font-size:13.5px}
+.task-card{margin:14px 0;max-width:72ch;display:flex;flex-direction:column;gap:6px}
+.task-who{display:flex;gap:10px;font-size:12.5px;color:var(--muted,#8d8b82)}
+.task-line{margin:0;font-size:14.5px;color:var(--text,#e8e6df)}
+.task-more{font-size:12.5px;color:var(--muted,#8d8b82)}.task-more summary{cursor:pointer;list-style:none;letter-spacing:.1em;width:max-content}.task-more summary::-webkit-details-marker{display:none}
+.task-more p{margin:6px 0 0}
+.task-card .task-more>summary{min-height:0;min-width:0;padding:2px 0}
 `;

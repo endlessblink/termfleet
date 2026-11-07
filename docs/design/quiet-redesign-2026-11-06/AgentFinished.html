@@ -1,0 +1,58 @@
+<title>Agent Finished Reply</title>
+<style>
+/* Layout: before/after pair of chat excerpts on the quiet floor; the agent's answer is a normal reply in the thread. */
+:root{--bg:#131312;--fg:#e8e6df;--mute:#8d8b82;--line:#262623;--orange:#d97757;--ok:#7fb89a}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f6f4ee;--fg:#22211e;--mute:#7a776d;--line:#dcd8cc}}
+body{background:var(--bg);color:var(--fg);font:400 15px/1.55 Rubik,system-ui,sans-serif;margin:0}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 16px 48px}
+h1{font-weight:500;font-size:20px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 28px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px}
+.col{min-width:0}.tag{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-bottom:12px}
+.tag.new{color:var(--orange)}
+.chat{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:22px}
+.bot{color:var(--mute);font-size:13px;display:flex;gap:8px;align-items:center;margin-bottom:4px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.old{border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.old .h{display:flex;justify-content:space-between}.old .box{border:1px solid var(--orange);border-radius:12px;padding:8px 12px;margin-top:10px;color:var(--mute);font-size:13px;text-align:right}
+.reply{border-inline-start:1px solid var(--line);padding-inline-start:14px}
+.verdict{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-bottom:6px}
+.verdict svg{width:14px;height:14px;stroke:var(--ok);fill:none;stroke-width:2}
+.need{margin-top:10px;display:flex;gap:10px;align-items:stretch}
+.need i{width:2px;background:var(--orange);border-radius:1px;flex:none}
+.need b{font-weight:500;color:var(--orange);display:block;font-size:13px}
+.acts{display:flex;gap:18px;margin-top:12px;font-size:13px;flex-wrap:wrap}.acts span{color:var(--mute);border-bottom:1px solid var(--line);padding-bottom:1px}
+.acts span.main{color:var(--fg);border-color:var(--orange)}
+.fold{margin-top:8px;font-size:12.5px;color:var(--mute)}
+.note{color:var(--mute);font-size:13px;margin-top:28px;border-top:1px solid var(--line);padding-top:14px}
+.calm{gap:28px}.r{display:flex;flex-direction:column;gap:6px}
+.who{display:flex;gap:10px;color:var(--mute);font-size:12.5px}
+.ask{display:flex;align-items:center;gap:8px;font-size:13px;min-height:18px}
+.pip{width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.ask a{color:var(--fg);border-bottom:1px solid var(--line)}
+.sp{flex:1}.more{color:var(--mute);letter-spacing:.1em}
+</style>
+<div class="wrap">
+<h1>When an agent finishes</h1>
+<p class="sub">The agent's answer is a normal reply in the chat. No separate card, no hidden report.</p>
+<div class="pair">
+<div class="col"><div class="tag">Now</div><div class="chat">
+<div class="old"><div class="h"><b style="font-weight:500">An agent finished</b><span style="color:var(--mute);font-size:13px">6m ago</span></div>
+<div class="box">The agent's own report</div></div>
+<div dir="rtl" style="color:var(--mute);font-size:13px">הסקירה נשארה פתוחה, והפעולה הנדרשת תועדה ואומתה… (הטקסט המלא מוסתר)</div>
+</div></div>
+<div class="col"><div class="tag new">Proposed</div><div class="chat calm">
+<div class="r">
+<div class="who"><span class="mono">income-zen</span><span>6m</span></div>
+<div dir="rtl">הסקירה נשארה פתוחה. כדי להמשיך צריך מפתח חדש ב-RiseUp, שמור ב-Doppler ולא בצ׳אט.</div>
+<div class="ask"><span class="pip"></span><a>Open RiseUp</a><span class="sp"></span><span class="more" title="Full report">⋯</span></div>
+</div>
+<div class="r">
+<div class="who"><span class="mono">income-zen</span><span>2h</span></div>
+<div>Both files updated and checked. Nothing for you to do.</div>
+<div class="ask"><span class="sp"></span><span class="more" title="Full report">⋯</span></div>
+</div>
+</div></div>
+</div>
+<p class="note">One quiet line of who and when, then the answer. The only mark of colour is a small dot beside the one thing that needs you, with one link. The full report sits behind the three dots.</p>
+</div>
