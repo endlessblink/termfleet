@@ -51,7 +51,8 @@ test('bot rows are names only; the three dots open a floating menu that moves no
   const lanes = () => page.evaluate(() => ['.fleet-tabs', '.fleet-tools', '.bots-list'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(' '); }));
   const before = await lanes();
   await page.locator('.fleet-more:visible').first().click();
-  await page.waitForSelector('.fleet-menu');
+  await page.waitForTimeout(400);
+  assert.equal(await page.locator('.fleet-menu').count(), 1, 'the dots open a floating menu');
   assert.deepEqual(await lanes(), before, 'opening the menu leaves both lanes and the list where they were');
   const labels = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
   assert.ok(labels.includes('Select bots') && labels.includes('Removed bots'), `menu has the bot actions, got ${labels}`);
@@ -64,7 +65,8 @@ test('bot rows are names only; the three dots open a floating menu that moves no
 
 test('the agent screen header has New and Manage with the same actions', { timeout: 60000 }, () => harness(async (page) => {
   await page.locator('.bots-home .bot-row').first().click();
-  await page.waitForSelector('.head-new', { timeout: 15000 });
+  await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.head-new').count(), 1, 'the header has a New button');
   await page.click('.head-new');
   const create = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
   assert.deepEqual(create, ['New bot', 'New group', 'New agent', 'New folder', 'New room']);
