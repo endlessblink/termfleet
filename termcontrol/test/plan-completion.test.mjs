@@ -191,3 +191,13 @@ test('the compaction-reinject recipe is registered with its own bounded scope an
   assert.equal(registerPlanPolicy(db, 'S2.54', COMPACTION_REINJECT_RECIPE).policyRevision, 1);
   assert.throws(() => registerPlanPolicy(db, 'S2.40', COMPACTION_REINJECT_RECIPE), /bounded task scope|parent/i);
 });
+
+import { BUSY_BOT_RECIPE, BUSY_BOT_SCOPE } from '../../scripts/lib/busy-bot-evidence-recipe.mjs';
+test('the busy-bot evidence recipe is registered with its own bounded scope and refuses the parent S2.24', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-recipes5-'));
+  const db = openStore(path.join(dir, 'plan.db'));
+  t.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  importTasksMd(db, `# Tasks\n\n## Slice 2\n- [ ] S2.24 Broad parent\n- [ ] S2.55 ${BUSY_BOT_SCOPE}\n`);
+  assert.equal(registerPlanPolicy(db, 'S2.55', BUSY_BOT_RECIPE).policyRevision, 1);
+  assert.throws(() => registerPlanPolicy(db, 'S2.24', BUSY_BOT_RECIPE), /bounded task scope|parent/i);
+});
