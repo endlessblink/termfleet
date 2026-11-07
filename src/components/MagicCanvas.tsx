@@ -3627,6 +3627,17 @@ function CanvasNodeViewImpl({
   const terminalHeaderTaskLine = linkedTerminal
     ? linkedTerminal.taskLine
     : workstream?.taskLine;
+  const terminalProgressTotal = terminalHeaderTaskLineup?.length ?? 0;
+  const terminalProgressPercent: number | null = terminalProgressTotal
+    ? Math.min(
+        95,
+        Math.round(
+          ((terminalHeaderTaskLineup ?? []).filter((item) => item.status === "completed").length /
+            terminalProgressTotal) *
+            100,
+        ),
+      )
+    : null;
   const terminalHeader = buildTerminalHeaderState({
     sessionStateV2:linkedTerminal?.sessionStateV2,
     paneId: terminalPaneId,
@@ -4898,6 +4909,23 @@ function CanvasNodeViewImpl({
           }
         }}
       >
+        {node.type === "terminal" && !agentStatusSummary && terminalActivityLive && (
+          // S2.64: a hairline, absolutely placed, so the header never changes height. Real width from the agent's own task list; a dim full line when there is no list.
+          <span
+            aria-hidden="true"
+            data-testid="terminal-progress-hairline"
+            style={{
+              position: "absolute",
+              left: 0,
+              bottom: 0,
+              height: 2,
+              pointerEvents: "none",
+              background: "var(--accent-fill)",
+              width: `${terminalProgressPercent ?? 100}%`,
+              opacity: terminalProgressPercent === null ? 0.25 : 0.9,
+            }}
+          />
+        )}
         <span
           style={{
             ...styles.nodeKind,
