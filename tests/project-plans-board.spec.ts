@@ -76,9 +76,8 @@ test("selected project shows cards and its own totals while filters keep working
   await expect(board.getByText("Prove food flow", { exact: true })).toBeVisible();
   await expect(board.getByText("Session export", { exact: true })).toBeVisible();
   await expect(board.getByText("Other task", { exact: true })).toHaveCount(0);
-  await expect(board.getByText("Streaming responses", { exact: true })).toHaveCount(0);
-  await board.getByLabel("Show Done").check();
-  await expect(board.getByText("Streaming responses", { exact: true })).toBeVisible();
+  // The Done column shows the most recent finished cards by default ("Show all" appears only past ten).
+  await expect(board.getByRole("region", { name: "Done" }).getByText("Streaming responses", { exact: true })).toBeVisible();
   await board.getByLabel("Search project plan tasks").fill("food");
   await expect(board.getByText("Session export", { exact: true })).toHaveCount(0);
   await expect(board.getByLabel("Project totals").getByText("3", { exact: true })).toBeVisible();
@@ -107,13 +106,15 @@ for (const width of [1800, 600]) {
     const mainRect = await main.boundingBox();
     expect(mainRect).not.toBeNull();
     expect(mainRect!.y + mainRect!.height).toBeLessThanOrEqual(801);
-    expect(await main.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-    await main.hover({ position: { x: 30, y: 30 } });
+    // Wide boards are a kanban whose columns scroll on their own; narrow ones stack and scroll as one page.
+    const scroller = width >= 1000 ? board.getByRole("region", { name: "To Do" }).locator(".pb-col-body") : main;
+    expect(await scroller.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+    await scroller.hover({ position: { x: 30, y: 30 } });
     await page.mouse.wheel(0, 20000);
-    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await expect(board.getByText("Scroll task 080", { exact: true })).toBeInViewport();
     await page.mouse.wheel(0, -20000);
-    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBe(0);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
     await expect(board.getByRole("heading", { name: "claude-and-conquer", exact: true })).toBeInViewport();
     expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(0);
     expect(await board.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -186,7 +187,7 @@ test("plan rows read as short headlines with their priority, size and real statu
   ]);
 });
 
-test("board leads with what is moving and groups the rest by urgency", async ({ page }) => {
+test("board leads with what is moving and sorts the rest by urgency", async ({ page }) => {
   await page.setViewportSize({ width: 1500, height: 950 });
   const board = await mountBoard(page, `
 | ID | Title | Priority | Status |
@@ -199,8 +200,8 @@ test("board leads with what is moving and groups the rest by urgency", async ({ 
   await expect(board.getByRole("region", { name: "In Progress" }).getByText("Ship the board")).toBeVisible();
   await expect(board.getByRole("region", { name: "Blocked" }).getByText("Waiting on legal")).toBeVisible();
   const upNext = board.getByRole("region", { name: "To Do" });
-  const groups = await upNext.locator(".pb-group > h3 > span:first-child").allTextContents();
-  expect(groups).toEqual(["P0 · Urgent", "P3 · Low"]);
+  const order = await upNext.locator(".pb-card-title").allTextContents();
+  expect(order).toEqual(["Urgent thing", "Low thing"]);
   await board.getByRole("group", { name: "Filter by priority" }).getByRole("button", { name: "P3" }).click();
   await expect(upNext.getByText("Urgent thing")).toHaveCount(0);
   await expect(upNext.getByText("Low thing")).toBeVisible();
