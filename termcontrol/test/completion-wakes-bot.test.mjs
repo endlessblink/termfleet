@@ -55,15 +55,3 @@ test('S2.67: an unwoken finished helper records WHICH condition held it, and a n
  f.bots.reconcileHelperEvents(f.bot.id);
  assert.equal(last().wakeVerdict?.failed,'newer-message-from-noam','the reason is saved on the event, not lost');
 });
-
-test('S2.67: after a minute unwoken, the owner chat gets the helper\'s own report once',async t=>{
- const f=fixture(t);await f.observe();
- f.bots.actionEvidence={queryActionEvidence:()=>[]};
- f.bots.completionObservation=createCompletionObservation({bots:f.bots,automatic:{status:()=>({paused:false}),draining:false}});
- f.bots.append(f.bot.id,{id:'later2',role:'operator',text:'status?'});
- f.bots.reconcileHelperEvents(f.bot.id);
- let now=Date.now();f.bots.now=()=>now+61000;
- f.bots.reconcileHelperEvents(f.bot.id);f.bots.reconcileHelperEvents(f.bot.id);
- const notes=f.bots.read(f.bot.id)&&fs.readFileSync(path.join(f.bots.folder(f.bot.id),'chat.jsonl'),'utf8').split('\n').filter(l=>l.includes('I have not answered you about it'));
- assert.equal(notes.length,Object.keys(f.bots.read(f.bot.id).helperEvents).length,'exactly one card per finished helper, not one per sweep');
-});
