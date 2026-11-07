@@ -15,3 +15,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-11: Restore a responsive chat after a failed consent popup (Noam R-23424)
 - E-12: Making reliability structural across agents and preserving complete replies (Noam R-23616)
 - E-13: Loosen spacing of the bot list in the chat app (rows, footer links) (Noam R-25117)
+- E-14: Three quieter mockups of the bot list and its top bar for Noam to choose from (Noam R-25156)

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-06T21:29:34.893Z",
+  "updatedAt": "2026-11-07T10:05:32.021Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19392,6 +19392,34 @@
       ]
     },
     {
+      "id": "TF-179",
+      "title": "Helper-terminal listener silently dead: heartbeat refuses to replace a legacy group-writable file",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "termfleet-child status: appRunning true, listening false for 26h+; .listener last written 5 Nov 13:15 (mode 0664), right before release 952a882c added target-mode checks",
+      "rootCause": "",
+      "guard": "cargo test child heartbeat tests; termcontrol test for CLI named reason; live: termfleet-child status listening true after relaunch",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Fix replacement rule, record listener failure/loading state, CLI names the down layer",
+      "history": [
+        {
+          "at": "2026-11-06T19:26:31.003Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-06T19:28:21.181Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Root cause proven from file modes/mtimes; owned by session 'DeepSeek super agent framework research' (S2.41), finding handed over"
+        }
+      ]
+    },
+    {
       "id": "TF-180",
       "title": "Checked report receiver still lets a finished worker wake the parent model",
       "state": "verifying",
@@ -19513,6 +19541,45 @@
           "type": "evidence",
           "kind": "source",
           "note": "Read-only diagnosis recorded in docs/termcontrol-release-terminal-gate-2026-11-06.md. Three live PTY PIDs preserved; no scoped binding or saved lastError in two saved descriptors; current cockpit snapshot has zero entries. Existing overlay merges ensure/resize/grid/subscription/snapshot/diff failures. Historical parse errors concern a different pane. No root cause or repair candidate established. Read-only live capture blocked by termfleet-screen-gate; app-button approval pending. No trials or restarts."
+        }
+      ]
+    },
+    {
+      "id": "TF-182",
+      "title": "Bot question cannot be cleared: shown three times, two copies only jump",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Owner: cant clear the question. The open question shows as the card, a Needs you notice and an Unanswered questions row; tapping the two extra copies changes nothing",
+      "rootCause": "",
+      "guard": "node --test termcontrol/test/question-once.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-07T10:05:32.021Z",
+          "note": "Final rule: while an open card is on screen the Needs-you notice hides; the Unanswered list stays as one slim line because it is where old questions are removed (bot-question-dismiss needs it). question-once 2/2 now, 0/2 on c61aff40; bot-question-dismiss, bot-question-refresh-latency, bot-unanswered-navigation, bot-attention-ui pass."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Ship index.html with the question-once rule, then confirm on the live chat that the question shows once and Already answered clears it",
+      "history": [
+        {
+          "at": "2026-11-07T09:37:54.012Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-07T09:37:54.743Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Root cause: clearing itself works (card buttons post and settle on HEAD c61aff40 and pre-redesign 01da510793, proven with a real private bridge on a copy of the owner's bot record 3227127c7b85: 200 /api/bot/question/resolve, question-resolution row written). The owner's chat has no resolution or answer row; his two logged taps were unnamed buttons, i.e. the duplicate Needs-you 'Open question' / 'Unanswered questions' copies, which only jump to the card. Fix: while an open card is on screen the two copies hide (index.html syncQuestionOnScreen + CSS). Guard question-once.test.mjs fails on c61aff40 (2/2) and passes now (2/2)."
+        },
+        {
+          "at": "2026-11-07T10:05:32.021Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final rule: while an open card is on screen the Needs-you notice hides; the Unanswered list stays as one slim line because it is where old questions are removed (bot-question-dismiss needs it). question-once 2/2 now, 0/2 on c61aff40; bot-question-dismiss, bot-question-refresh-latency, bot-unanswered-navigation, bot-attention-ui pass."
         }
       ]
     }
