@@ -1720,6 +1720,27 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .bots-home .bot-row:not([data-state=idle]) .room-name,.bots-home .bot-row.unread .room-name{grid-row:1;align-self:end}
 .bots-home .bot-row:not([data-state=idle]) .room-last,.bots-home .bot-row.unread .room-last{grid-row:2}
 .bots-home .bots-actions{padding:24px 20px 4px}
+/* Noam 2026-11-07: "this small text shouldnt appear there" - the hover age ("8h ago") landed on top of the message text; the age now lives in the message's tooltip. */
+#main .bot-feed .msg>.msg-time{display:none}
+/* Waiting popup, quieter (Noam 2026-11-07: "still feels noisy and messy"): a small dot, the name, the question - the tag word and the action line stay out; a tap does the action. */
+.waiting-list .waiting-row{align-items:center;gap:12px;padding:12px 10px}
+.waiting-list .waiting-tag{flex:none;min-width:0;width:7px;height:7px;margin:0;border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
+.waiting-list .waiting-try .waiting-tag{background:var(--ready)}
+.waiting-list .waiting-copy{gap:2px}
+.waiting-list .waiting-who{font-size:14.5px;font-weight:400}
+.waiting-list .waiting-what{font-size:13px;color:var(--q-mid)}
+.waiting-list .waiting-todo{display:none}
+/* Top icons (Noam 2026-11-07: "the icons at the top feel messy"): one 40px cell per icon, no gaps, numbers become
+   small corner dots, so the row reads as one even line like the reference's. */
+.fleet-content>.fleet-tabs{gap:0;padding:0 0 0 8px}
+.fleet-tabs button,.fleet-tabs [data-tab=health]{width:40px;min-width:40px;justify-content:center;padding:0}
+.fleet-tabs .tab-count{display:none}
+.fleet-tabs button[aria-selected=true]::after{inset-inline:0;margin-inline:auto;width:15px}
+.fleet-tabs .tab-need,.fleet-tabs .tab-need-term{inset-inline-start:25px}
+.fleet-content :is(.fleet-search-open,.new-folder-row,.waiting-panel>summary,.usage-line>summary){width:40px;min-width:40px;padding:0}
+.fleet-content>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=bots]>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=health]>.fleet-tools>.fleet-search-open{justify-content:center;padding:0;min-width:40px}
+.waiting-panel>summary{position:relative;gap:0}
+.waiting-panel .waiting-count{position:absolute;top:9px;inset-inline-start:25px;width:7px;height:7px;padding:0;box-sizing:content-box;border:2px solid var(--bg);border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
 
 /* -- Selecting bots: one compact sticky bar under the top row; count, then icon actions with tooltips -- */
 .fleet-content>.bots-home>.bot-selection:has([data-bot-select][aria-pressed=true]){order:0;grid-row:2;grid-column:1/-1;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0;height:44px;padding:0 8px 0 16px;background:var(--bg);box-shadow:inset 0 -1px 0 var(--q-line)}
@@ -2723,6 +2744,10 @@ document.addEventListener('contextmenu',event=>{const msg=event.target.closest?.
 document.addEventListener('touchstart',event=>{swallow=false;const msg=event.target.closest?.('.msg.user[data-mid]');if(!msg || event.touches.length>1 || event.target.closest('button,a,input,textarea,label,video,.message-menu,.bot-media-cell'))return;const t=event.touches[0];ownAt={x:t.clientX,y:t.clientY};clearTimeout(ownTimer);ownTimer=setTimeout(()=>{if(openOwnMessageMenu(msg)){swallow=true;navigator.vibrate?.(12);}},520);},{passive:true});
 // The tap that ends a long press must not close the menu it just opened.
 document.addEventListener('click',event=>{if(swallow){swallow=false;event.preventDefault();event.stopPropagation();}},true);
+// Noam 2026-11-07: "I can't click out of popups" - the bell, plan-usage and sort popups close on a press outside them, or Escape.
+{const POPS='.waiting-panel[open],.usage-line[open],.list-prefs[open]';const closePops=keep=>{document.querySelectorAll(POPS).forEach(d=>{if(d===keep)return;d.open=false;if(d.classList.contains('waiting-panel')){try{localStorage.setItem('termcontrol-waiting-open','closed');sessionStorage.setItem('termcontrol-waiting-open','closed');}catch{}}});};
+document.addEventListener('pointerdown',e=>closePops(e.target.closest?.('.waiting-panel,.usage-line,.list-prefs')),true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops(null);});}
 document.addEventListener('touchmove',event=>{const t=event.touches[0];if(ownAt && t && Math.hypot(t.clientX-ownAt.x,t.clientY-ownAt.y)>10)clearTimeout(ownTimer);},{passive:true});
 for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,()=>clearTimeout(ownTimer),{passive:true});}
 function botListHtml(m,messages){
@@ -2846,7 +2871,7 @@ function messageHtml(kind, text, who, when='', extra='', delivery='', details=''
   const source=String(text || ''),content=readableText(reply.renderText ?? text);
   const confirmed=delivery===ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.');
   const awaiting=delivery===ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.');
-  return `<article class="msg ${kind}${extra}" aria-label="${esc(who)}"${reply.mid?` data-mid="${esc(reply.mid)}"`:''}>
+  return `<article class="msg ${kind}${extra}" aria-label="${esc(who)}"${when&&!extra.includes('pendingmsg')?` title="${esc(when)}"`:''}${reply.mid?` data-mid="${esc(reply.mid)}"`:''}>
     ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source).replace(/\r/g,'&#13;')}">${richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}</time>`:''}
     ${extra.includes('pendingmsg') && when?`<div class="pending-delivery" role="status" dir="auto">${esc(when)}</div>`:''}
     ${delivery?`<details class="delivery-details" data-detail-key="delivery:${esc(source)}"><summary dir="auto">${esc(confirmed?ui('Confirmed by the agent','אושר אצל הסוכן'):awaiting?ui('Awaiting agent confirmation','ממתין לאישור הסוכן'):delivery)}</summary><p dir="auto">${esc(delivery)}</p></details>`:''}
