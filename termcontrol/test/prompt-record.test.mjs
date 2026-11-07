@@ -27,4 +27,18 @@ test('a real bot turn records exactly the text it sent to the model', async () =
   const rows = readPrompts(bots.folder(bot.id));
   assert.equal(rows.length, 1);
   assert.equal(rows[0].text, sent[0]);
+  // S2.22: the recorded section offsets cut the prompt back into its named pieces, which rebuild the exact text; the memory card and handover are kept beside it.
+  const { sections, extras } = rows[0];
+  assert.ok(Array.isArray(sections) && sections[0].name === 'message' && sections[0].from === 0, 'a turn records its section starts');
+  assert.ok(sections.every((x, i) => i === 0 || x.from >= sections[i - 1].from), 'section starts never go backwards');
+  const pieces = sections.map((x, i) => rows[0].text.slice(x.from, sections[i + 1]?.from ?? rows[0].text.length));
+  assert.equal(pieces.join(''), rows[0].text);
+  assert.ok(extras && 'card' in extras && 'handover' in extras, 'the separately sent inputs are recorded');
+});
+test('rows recorded before sections existed still read back, and a recorded row carries sections only when given', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-pr2-'));
+  recordPrompt(dir, { turnId: 'old', text: 'plain' });
+  recordPrompt(dir, { turnId: 'new', text: 'ab', sections: [{ name: 'message', from: 0 }], extras: { card: 'c', handover: 'h' } });
+  const [old, fresh] = readPrompts(dir);
+  assert.equal('sections' in old, false); assert.deepEqual(fresh.sections, [{ name: 'message', from: 0 }]); assert.deepEqual(fresh.extras, { card: 'c', handover: 'h' });
 });

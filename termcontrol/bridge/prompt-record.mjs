@@ -4,10 +4,12 @@ import crypto from 'node:crypto';
 const KEEP = 200;
 const file = (dir) => path.join(dir, 'prompts.jsonl');
 /** Every prompt sent to a bot's model, newest 200 per bot (structural plan step 2: proves a prompt-builder rewrite identical on real turns). Never blocks a turn. */
-export function recordPrompt(dir, { turnId, text, at = Date.now() }) {
+export function recordPrompt(dir, { turnId, text, at = Date.now(), sections = undefined, extras = undefined }) {
   try {
     const rows = readPrompts(dir);
-    rows.push({ at, turnId, sha256: crypto.createHash('sha256').update(String(text)).digest('hex'), text: String(text) });
+    rows.push({ at, turnId, sha256: crypto.createHash('sha256').update(String(text)).digest('hex'), text: String(text),
+      // S2.22: where each named section starts in `text`, and the separately sent memory card and handover, so a rewritten builder can be replayed on the same inputs.
+      ...(Array.isArray(sections) ? { sections } : {}), ...(extras ? { extras } : {}) });
     const tmp = `${file(dir)}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, rows.slice(-KEEP).map((r) => JSON.stringify(r)).join('\n') + '\n', { mode: 0o600 });
     fs.renameSync(tmp, file(dir));
