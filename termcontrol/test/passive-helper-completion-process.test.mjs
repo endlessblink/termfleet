@@ -21,8 +21,8 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
     helperEvents: { retained: { state: 'uncertain', receipt: 'original' } } }));
   const chat = write(path.join(cfg, 'bots', botId, 'chat.jsonl'), (publish ? JSON.stringify({ id:'exact-owner',role:'operator',text:'Check and report the result.' })+'\n' : '') + JSON.stringify({ role: 'bot', text: '', question: { text: 'Retained real question?', options: ['One', 'Two'] } }) + '\n');
   const ledger = write(path.join(cfg, 'requirements', 'ledger.jsonl'), JSON.stringify({ type: 'fixture_retained', id: 'R-1', status: 'assigned' }) + '\n');
-  const uncertain = write(path.join(cfg, 'automatic-operations', 'original.pending.json'), publish ? JSON.stringify({version:1,id:'original',label:'bot-events',reference:null,at:1}) : '{"state":"uncertain","id":"original","text":"must not replay"}\n');
-  const pause = publish ? write(path.join(cfg,'automatic-operations','held.pending.json'), JSON.stringify({version:1,id:'held',label:'held-delivery',reference:null,at:1})) : write(path.join(cfg, 'automatic-actions.paused'), 'fixture pause\n');
+  const uncertain = write(path.join(cfg, 'automatic-operations', 'original.pending.json'), publish ? JSON.stringify({version:1,id:'original',label:'unknown-interrupted-operation',reference:null,at:1}) : '{"state":"uncertain","id":"original","text":"must not replay"}\n');
+  const pause = publish ? write(path.join(cfg,'automatic-operations','held.pending.json'), JSON.stringify({version:1,id:'held',label:'unknown-interrupted-operation-2',reference:null,at:1})) : write(path.join(cfg, 'automatic-actions.paused'), 'fixture pause\n');
   const originalBot = JSON.parse(fs.readFileSync(bot, 'utf8'));
   write(path.join(cfg, 'bots', botId, 'helpers.json'), JSON.stringify([{paneId,at:1,provider:'codex',sessionId,cwd:root,task:'Synthetic passive result',completionEnrollment:{source:'unused',cursor:0}}]));
   const originalChat=fs.readFileSync(chat,'utf8');

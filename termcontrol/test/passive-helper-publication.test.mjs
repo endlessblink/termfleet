@@ -12,7 +12,7 @@ function fixture(t) {
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const operationsDir=path.join(dir,'operations');fs.mkdirSync(operationsDir);
   const pending=path.join(operationsDir,'old.pending.json');
-  const bytes=JSON.stringify({version:1,id:'old',label:'bot-events',at:1});fs.writeFileSync(pending,bytes);
+  const bytes=JSON.stringify({version:1,id:'old',label:'unknown-interrupted-operation',at:1});fs.writeFileSync(pending,bytes);
   const automatic=createAutomaticActionBarrier({operationsDir,env:{}});
   let bots;
   const open=()=>{
