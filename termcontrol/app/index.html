@@ -1355,8 +1355,8 @@ body.bot-view #work-dashboard.expanded:not([hidden]){display:block;position:fixe
 @keyframes work-pulse{0%,100%{box-shadow:0 0 0 0 rgba(122,162,160,.55)}70%{box-shadow:0 0 0 6px rgba(122,162,160,0)}}@media(prefers-reduced-motion:reduce){.working>.work-dot{animation:none}}
 #work-dashboard section+section{margin-top:28px}#work-dashboard h3{font-size:15px;font-weight:500;margin:0 0 8px}#work-dashboard ul{list-style:none;padding:0;margin:0}#work-dashboard li{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}#work-dashboard li p{font-size:14px;line-height:1.65;margin:4px 0 8px;white-space:pre-wrap}#work-dashboard a{display:block;min-height:32px;align-content:center;font-size:14px;color:var(--text);text-underline-offset:4px}
 #work-dashboard [data-work]{max-height:30dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-inline-end:8px}#work-dashboard [data-work]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}#work-dashboard details{font-size:13px;line-height:1.6;margin-top:8px;color:var(--muted)}#work-dashboard summary{cursor:pointer;min-height:44px;align-content:center}
-@media(min-width:1000px) and (max-width:1439px){body.bot-view #work-dashboard.expanded:not([hidden]){width:calc(100% - 360px)}}
-@media(min-width:1440px){body.chat.bot-view{grid-template-columns:360px minmax(0,1fr) 320px}body.bot-view #work-dashboard:not([hidden]),body.bot-view #work-dashboard.expanded:not([hidden]){display:block;position:static;grid-column:3;grid-row:1/-1;width:auto;z-index:auto}.work-toggle,.work-heading button{display:none}}
+@media(min-width:1000px) and (max-width:1599px){body.bot-view #work-dashboard.expanded:not([hidden]){width:calc(100% - 360px)}}
+@media(min-width:1600px){body.chat.bot-view{grid-template-columns:360px minmax(0,1fr) 320px}body.bot-view #work-dashboard:not([hidden]),body.bot-view #work-dashboard.expanded:not([hidden]){display:block;position:static;grid-column:3;grid-row:1/-1;width:auto;z-index:auto}.work-toggle,.work-heading button{display:none}}
 @media(max-width:390px){.work-toggle{font-size:12px;padding-inline:4px}}
 </style>
 <div class="blank-pane"><div><h2>TermControl</h2><p>Select an agent to open the conversation.</p></div></div>
@@ -1472,96 +1472,184 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 :root[data-theme="light"]{--q-line:var(--line);--q-name:#3a3631;--q-mid:#6b645b;--q-faint:#776f65;--q-work:#a87512;--q-ok:#3f8a53;--q-off:#b9b2a8;--q-hover:rgba(38,34,30,.04)}
 .tab-label,.fleet-tools .new-folder-row .new-folder-label,.terminal-health-status{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* -- Layout: a narrower list (300px), transcript centred at 640px, a 272px snapshot column -- */
+/* -- Layout: the chat is the star. Narrow list (288px), transcript centred at 640px; the snapshot column only from 1600px -- */
 @media(min-width:1000px){
- body{grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(68px,auto) minmax(0,1fr) auto}
- .side-heading{height:68px}
+ body{grid-template-columns:288px minmax(0,1fr);grid-template-rows:minmax(68px,auto) minmax(0,1fr) auto}
+ body:not(.chat)>header{display:none}
+ body:not(.chat) main{grid-row:1/3}
  body.chat #fleet-side{border-inline-end:1px solid var(--q-line)}
- .sendstate{left:324px}
+ .sendstate{left:312px}
  body.bot-view main{max-width:none;padding:40px 48px 16px}
  body.bot-view main>.bot-feed{max-width:640px;margin-inline:auto}
  #main .bot-feed .msg>.msg-time{position:absolute;inset-inline-start:0;top:24px;width:64px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
  body.bot-view>header,body.bot-view header{min-height:68px!important;height:68px;padding:0 20px 0 40px!important;border-bottom:1px solid var(--q-line)}
 }
-@media(min-width:1000px) and (max-width:1439px){body.bot-view #work-dashboard.expanded:not([hidden]){width:calc(100% - 300px);inset-block-start:68px}}
-@media(min-width:1440px){body.chat.bot-view{grid-template-columns:300px minmax(0,1fr) 272px}}
+@media(min-width:1000px) and (max-width:1599px){body.bot-view #work-dashboard.expanded:not([hidden]){width:calc(100% - 288px);inset-block-start:68px}}
+@media(min-width:1600px){body.chat.bot-view{grid-template-columns:288px minmax(0,1fr) 272px}}
 
-/* -- The list column: heading, usage as tiny bars, icon tabs, quiet tools -- */
-#fleet-side .side-heading{padding:0 12px 0 24px;border-bottom:0;font-size:15px;font-weight:500}
-#fleet-side .side-count{font:11px var(--mono);color:var(--q-faint);margin-inline-end:6px}
+/* -- The list column. One 16px gutter for every row; one slim 44px row of icon tabs and icon actions on top --
+   Owner 2026-11-07: "too much space is being taken instead of making the agents chats the main stars". */
+#fleet-side .side-heading{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #fleet-side .side-content{padding:0 0 16px}
-main .fleet-content{padding-inline:0}
-.fleet-content>.usage-line{margin:0 12px 6px 14px;border-radius:0}
-.usage-line>summary{gap:16px;min-height:44px;padding:0 10px;border-radius:8px;font:11px var(--mono);color:var(--q-faint)}
-.usage-line>summary:hover,.usage-line>summary:focus-visible{background:var(--q-hover)}
-.usage-line .usage-brief{align-items:center;gap:6px}
-.usage-line .usage-name{font:11px var(--mono);color:var(--q-mid)}
-.usage-line .usage-brief>i{display:none}
-.usage-line .usage-brief>b{display:inline-block;width:26px;height:3px;border-radius:2px;font-size:0;line-height:0;color:transparent;background:linear-gradient(to right,var(--q-mid) calc(var(--p,0) * 1%),var(--line) 0)}
-.usage-line .usage-brief>b.low{background:linear-gradient(to right,var(--accent) calc(var(--p,0) * 1%),var(--line) 0)}
-.usage-line .usage-chev{color:var(--q-faint)}
-.fleet-content>.fleet-tabs{display:flex;gap:2px;margin:0 0 4px;padding:0 12px 0 14px;border:0;border-bottom:1px solid var(--q-line);border-radius:0;background:none}
-.fleet-tabs button,.fleet-tabs [data-tab=health]{position:relative;flex:none;gap:6px;min-width:44px;min-height:44px;padding:0 10px;border-radius:0;background:none;color:var(--q-mid);font:11px var(--mono)}
+.fleet-content,main .fleet-content,.side-content .fleet-content{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;padding:0}
+.fleet-content>*,.fleet-content>.bots-home>*{grid-column:1/-1;min-width:0}
+.fleet-content::before{content:"";grid-row:1;grid-column:1/-1;align-self:end;height:1px;background:var(--q-line)}
+.fleet-content>.bots-home{display:contents}
+.fleet-content>.fleet-tabs{grid-row:1;grid-column:1;justify-self:start}
+.fleet-content>.fleet-tools{grid-row:1;grid-column:2}
+.fleet-content>.fleetbar{grid-row:1;grid-column:3}
+.fleet-content>.waiting-panel{grid-row:1;grid-column:4}
+.fleet-content>.usage-line{grid-row:1;grid-column:5;margin-inline-end:8px}
+.fleet-content[data-tab=terminals]>.fleet-tools{grid-row:2;grid-column:1/3;padding-inline-start:16px}
+.fleet-content[data-tab=terminals]>.fleetbar{grid-row:2;grid-column:3/-1;margin-inline-end:8px}
+.fleet-content[data-tab=terminals]::after{content:"";grid-row:2;grid-column:1/-1;align-self:end;height:1px;background:var(--q-line)}
+.fleet-content>.search-hits:not(:empty){padding:8px 16px}
+/* Icon controls share one size: 44px tall, 32px wide on a mouse, 44px on touch. */
+.fleet-content :is(.fleet-search-open,.new-folder-row,.fleetbar>button,.list-prefs>summary,.waiting-panel>summary,.usage-line>summary){display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:32px;width:auto;height:44px;min-height:44px;margin:0;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--q-mid);font:11px var(--mono);cursor:pointer;list-style:none}
+.fleet-content :is(.fleet-search-open,.new-folder-row,.fleetbar>button,.list-prefs>summary,.waiting-panel>summary,.usage-line>summary):hover{background:var(--q-hover);color:var(--text)}
+.fleet-content :is(.fleet-search-open,.new-folder-row,.fleetbar>button,.list-prefs>summary,.waiting-panel>summary,.usage-line>summary,.fleet-tabs button):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fleet-content :is(.list-prefs,.waiting-panel,.usage-line)>summary::-webkit-details-marker{display:none}
+.fleet-content :is(.fleet-search-open,.fleetbar>button,.list-prefs>summary) svg,.fleet-tools .new-folder-row .folder-icon{width:17px;height:17px}
+@media(pointer:coarse){.fleet-content :is(.fleet-search-open,.new-folder-row,.fleetbar>button,.list-prefs>summary,.waiting-panel>summary,.usage-line>summary){min-width:44px}}
+/* Tabs: icon, then one mono count 6px away; something waiting is a small dot on the icon, not a second number. */
+.fleet-content>.fleet-tabs{display:flex;gap:12px;margin:0;padding:0 0 0 16px;border:0;border-radius:0;background:none}
+.fleet-tabs button,.fleet-tabs [data-tab=health]{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:44px;padding:0 4px 0 0;border:0;border-radius:0;background:none;color:var(--q-mid);font:11px var(--mono)}
 .fleet-tabs button:hover{color:var(--text);background:none}
 .fleet-tabs button[aria-selected=true]{background:none;color:var(--text)}
-.fleet-tabs button[aria-selected=true]::after{content:"";position:absolute;inset-inline:calc(50% - 6px);bottom:-1px;height:2px;border-radius:1px;background:var(--accent)}
+.fleet-tabs button[aria-selected=true]::after{content:"";position:absolute;inset-inline-start:2px;width:15px;bottom:0;height:2px;border-radius:1px;background:var(--accent)}
 .fleet-tabs .tab-icon{width:19px;height:19px;flex:none}
-.fleet-tabs .tab-count{font:11px var(--mono);color:var(--q-faint);opacity:1}
-.fleet-tabs .tab-need,.fleet-tabs .tab-need-term{min-width:0;height:auto;padding:0;border-radius:0;background:none;font:500 11px var(--mono);color:var(--accent)}
-.fleet-tabs .tab-need-term{color:var(--terminals)}
-.fleet-tabs button:focus-visible,.fleet-search-open:focus-visible,.fleet-tools .new-folder-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
-.fleet-tools{gap:2px;margin:2px 0 6px;padding:0 12px 0 14px}
-.fleet-search-open{width:44px;height:44px;border:0;border-radius:8px;color:var(--q-mid)}
-.fleet-search-open:hover,.fleet-search-open:focus-visible{background:var(--q-hover);color:var(--text)}
-.fleet-tools .fleet-search{height:44px;border:0;border-bottom:1px solid var(--q-line);border-radius:0;background:transparent}
-.fleet-tools .new-folder-row,.fleet-tools.searching .new-folder-row{min-width:44px;min-height:44px;padding:0 10px;gap:4px;border:0;border-radius:8px;background:none;color:var(--q-mid);justify-content:center}
-.fleet-tools .new-folder-row:hover{background:var(--q-hover);color:var(--text)}
-.fleet-tools .new-folder-plus{font-size:15px}
+.fleet-tabs .tab-count{font:11px var(--mono);color:var(--q-faint);opacity:1;font-variant-numeric:tabular-nums}
+.fleet-tabs button[aria-selected=true] .tab-count{color:var(--q-mid)}
+.fleet-tabs .tab-need,.fleet-tabs .tab-need-term{position:absolute;top:9px;inset-inline-start:15px;min-width:0;width:7px;height:7px;padding:0;border:2px solid var(--bg);border-radius:50%;box-sizing:content-box;background:var(--accent);font-size:0;line-height:0;color:transparent}
+.fleet-tabs .tab-need-term{background:var(--terminals)}
+@media(pointer:coarse){.fleet-tabs button{min-width:44px}}
+/* Search opens inline across the row. */
+.fleet-content>.fleet-tools{display:flex;align-items:center;gap:0;margin:0;padding:0}
+.fleet-tools .fleet-search{height:36px;margin:0 8px 0 0;padding:0 10px;border:1px solid var(--q-line);border-radius:8px;background:transparent;font-size:13px}
+.fleet-content>.fleet-tools.searching{grid-row:2;grid-column:1/-1;padding:6px 8px 6px 16px}
+.fleet-content[data-tab=terminals]>.fleet-tools.searching{grid-column:1/3}
+.fleet-tools .new-folder-row,.fleet-tools.searching .new-folder-row{gap:2px;margin:0}
+.fleet-tools .new-folder-plus{font-size:14px}
+/* Waiting for you: a bell with an orange count; the list opens as a popover, never a permanent row. */
+.fleet-content>.waiting-panel{position:static;margin:0;padding:0;border:0;background:none}
+.waiting-panel>summary{gap:3px}
+.waiting-panel>summary::after{display:none!important}
+.waiting-list .waiting-tag{padding:0;border-radius:0;background:none;font:11px var(--mono);color:var(--accent)}
+.waiting-panel>summary::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:var(--q-bell) center/contain no-repeat;mask:var(--q-bell) center/contain no-repeat}
+.waiting-panel .waiting-title{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.waiting-panel .waiting-count{min-width:0;height:auto;padding:0;background:none;border-radius:0;font:500 11px var(--mono);color:var(--accent)}
+.waiting-panel:not([open]) .open-inbox{display:none}
+.waiting-panel[open] .open-inbox{position:absolute;z-index:31;top:52px;inset-inline-end:16px;min-height:32px;padding:0 10px;border:1px solid var(--q-line);border-radius:8px;background:var(--menu-surface,var(--bg));color:var(--text);font:12px var(--ui)}
+:is(.waiting-panel,.usage-line,.list-prefs)[open]>:not(summary){position:absolute;z-index:30;top:44px;inset-inline:8px;max-height:min(60vh,520px);overflow:auto;margin:4px 0 0;padding:8px;border:1px solid var(--q-line);border-radius:10px;background:var(--menu-surface,var(--bg));box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.waiting-panel[open]:has(.open-inbox)>.waiting-list{padding-top:48px}
+.waiting-list .waiting-row{border:0;border-radius:8px;background:none}
+.waiting-list .waiting-row:hover{background:var(--q-hover)}
+/* Plan usage: a tiny meter (one hairline bar per window); the numbers and reset times open from it. */
+.fleet-content>.usage-line{position:static;margin:0 8px 0 0;border:0;border-radius:0;background:none}
+.usage-line>summary{flex-direction:row;align-items:center;justify-content:center;gap:2px;width:auto;padding:0 6px;overflow:visible}
+.usage-line>summary .usage-brief{display:flex;flex-direction:row;gap:2px;align-items:flex-end;height:14px;flex:none}
+.usage-line>summary .usage-brief+.usage-brief{margin-inline-start:3px}
+.usage-line>summary .usage-name,.usage-line>summary .usage-unknown{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.usage-line>summary .usage-brief>i,.usage-line>summary .usage-chev{display:none}
+.usage-line>summary .usage-brief>b{display:block;width:3px;height:14px;border-radius:1px;font-size:0;line-height:0;color:transparent;background:linear-gradient(to top,var(--q-mid) calc(var(--p,0) * 1%),var(--q-off) 0)}
+.usage-line>summary .usage-brief>b.low{background:linear-gradient(to top,var(--accent) calc(var(--p,0) * 1%),var(--q-off) 0)}
+.usage-line[open]>.usagebar{font:12px var(--ui);color:var(--q-mid)}
+/* Terminals: sort and filter live behind one sliders icon as plain rows; the selected one has an orange dot. */
+.fleet-content>.fleetbar{display:flex;align-items:center;gap:0;margin:0;padding:0;border:0}
+.fleetbar>.new-folder{display:none}
+.fleetbar .sr-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fleetbar>.global-new-agent{font:300 20px var(--ui)}
+.fleetbar .list-prefs{position:static}
+.list-prefs-panel{display:grid;gap:10px;inset-inline:8px}
+.list-prefs-panel label{display:grid;gap:4px;font:11px var(--mono);color:var(--q-faint)}
+.list-prefs-panel select{width:100%;min-height:0;height:auto;margin:0;padding:0;border:0;background:none;color:var(--text);font:13px var(--ui);overflow:hidden;scrollbar-width:none;outline:none}
+.list-prefs-panel option{min-height:36px;padding:9px 10px 9px 24px;border-radius:6px;background:none;color:var(--q-name)}
+.list-prefs-panel option:checked{color:var(--text);background:radial-gradient(circle at 10px 50%,var(--accent) 3px,transparent 3.5px)}
+.list-prefs-panel option:hover{background-color:var(--q-hover)}
+.fleet-content>.cleanup-idle{display:none}
 
-/* -- One line per bot: mark · filled shape with its status dot · name · (needs you) · unread · time -- */
-.bots-home{gap:14px;margin:0 0 24px}
-.bots-home .bots-list{gap:0}
-.bots-home .bot-row{display:grid;grid-template-columns:10px 28px minmax(0,1fr) auto auto auto;column-gap:0;align-items:center;min-height:46px;padding:9px 16px 9px 4px;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;text-align:start}
-.bots-home .bot-row::before{content:"";grid-row:1;grid-column:1;justify-self:center;width:3px;height:16px;border-radius:1px;background:transparent}
-.bots-home .bot-row.open-chat{box-shadow:none;border-radius:0;background:var(--q-hover)}
-.bots-home .bot-row.open-chat::before{background:var(--accent)}
-.bots-home .bot-row:hover,.bots-home .bot-row:focus-visible{background:var(--q-hover)}
+/* -- Rows, in both lists: a 40px shape, the name (wraps, never cut), time on the right; one status word below.
+   Owner 2026-11-07: "I prefer this design for the agents too - just not having this cut off, and having all the
+   unneeded descriptions" — the description lives only in the row's tooltip. -- */
+.bots-home .bots-list{display:grid;gap:0}
+.bots-home .bot-row{display:grid;grid-template-columns:40px minmax(0,1fr) 36px;column-gap:12px;row-gap:2px;align-items:center;min-height:60px;margin:0;padding:10px 16px;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;text-align:start}
+.bots-home .bot-row.open-chat{box-shadow:inset 2px 0 0 var(--accent);border-radius:0;background:var(--q-hover)}
+:root:dir(rtl) .bots-home .bot-row.open-chat{box-shadow:inset -2px 0 0 var(--accent)}
+.bots-home .bot-row:hover{background:var(--q-hover)}
 .bots-home .bot-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.bots-home .bot-row>.bot-avatar,.bots-home .bot-row>.group-faces{grid-row:1;grid-column:2;position:relative;width:28px;height:28px;box-shadow:none;animation:none;border-radius:0}
-.bots-home .bot-row>.bot-avatar svg{width:28px;height:28px}
+.bots-home .bot-row>.bot-avatar,.bots-home .bot-row>.group-faces{grid-row:1/3;grid-column:1;width:40px;height:40px;box-shadow:none;animation:none;border-radius:0}
+.bots-home .bot-row>.bot-avatar svg{width:40px;height:40px}
 .bots-home .bot-row .room-copy,.bots-home .bot-row .bot-top{display:contents}
-.bots-home .bot-row .room-name{grid-row:1;grid-column:3;min-width:0;margin:0 0 0 10px;font-size:14px;font-weight:400;color:var(--q-name);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-:root:dir(rtl) .bots-home .bot-row .room-name{text-align:right;margin:0 10px 0 0}
-.bots-home .bot-row[data-state=idle] .room-name,.bots-home .bot-row[data-state=""] .room-name{color:var(--q-mid)}
-.bots-home .bot-row.unread .room-name,.bots-home .bot-row[data-state=needs-you] .room-name,.bots-home .bot-row[data-state=pending] .room-name,.bots-home .bot-row:hover .room-name{color:var(--text)}
-.bots-home .bot-row.open-chat .room-name{color:var(--text);font-weight:500}
-.bots-home .bot-row .bot-when{grid-row:1;grid-column:6;min-width:24px;margin-inline-start:10px;text-align:end;font:11px var(--mono);color:var(--q-faint)}
+.bots-home .bot-row .room-name{grid-row:1;grid-column:2;align-self:end;min-width:0;margin:0;font-size:14.5px;font-weight:500;line-height:1.3;color:var(--text);white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;text-align:left}
+:root:dir(rtl) .bots-home .bot-row .room-name{text-align:right}
+.bots-home .bot-row[data-state=idle]:not(.unread):not(.open-chat) .room-name{font-weight:400;color:var(--q-name)}
+.bots-home .bot-row .bot-when{grid-row:1;grid-column:3;align-self:end;justify-self:end;min-width:0;margin:0;text-align:end;font:11px/1.6 var(--mono);color:var(--q-faint);font-variant-numeric:tabular-nums;white-space:nowrap}
 .bots-home .bot-row.unread .bot-when{color:var(--q-faint)}
-.bots-home .bot-row>.bot-unread{grid-row:1;grid-column:5;min-width:0;height:auto;margin-inline-start:10px;padding:0;border-radius:0;background:none;font:500 11.5px var(--mono);color:var(--text)}
-.bots-home .bot-row[data-state=needs-you]::after,.bots-home .bot-row[data-state=pending]::after{content:"";grid-row:1;grid-column:4;width:6px;height:6px;margin-inline-start:10px;border-radius:50%;background:var(--accent)}
-/* The state is the dot on the shape's corner; the old chip and red mark are folded into it (words stay in the row's label). */
-.bots-home .bot-row .room-last{grid-row:1;grid-column:2;justify-self:end;align-self:end;position:relative;z-index:1;display:block;width:9px;height:9px;margin:0 -2px -2px 0;border:2px solid var(--bg);border-radius:50%;box-sizing:content-box;overflow:hidden;background:var(--q-off);font-size:0}
-.bots-home .bot-row .room-last>*{display:none}
-.bots-home .bot-row[data-state=working] .room-last,.bots-home .bot-row[data-state=agents] .room-last{background:var(--q-work)}
-.bots-home .bot-row[data-state=needs-you] .room-last,.bots-home .bot-row[data-state=pending] .room-last{background:var(--accent)}
-.bots-home .bot-row[data-state=done] .room-last{background:var(--q-ok)}
-.bots-home .bot-row.open-chat .room-last,.bots-home .bot-row:hover .room-last{border-color:var(--bg)}
-.bots-home .bot-row[aria-pressed]{grid-template-columns:30px 28px minmax(0,1fr) auto auto auto}
-.bots-home .bot-row[aria-pressed]::before{display:none}
-.bots-home .bot-row>.bot-select-mark{grid-row:1;grid-column:1;width:20px;height:20px;border-radius:5px}
-/* Group rows: two small faces, the name, the time — the last message moves to the label. */
-.bots-home .group-row>.group-faces{display:flex;width:auto;min-width:28px}
-.bots-home .group-row>.group-faces .bot-avatar,.bots-home .group-row>.group-faces .bot-avatar svg{width:20px;height:20px}
+.bots-home .bot-row>.bot-unread{grid-row:2;grid-column:3;justify-self:end;align-self:start;min-width:0;height:auto;margin:0;padding:0;border-radius:0;background:none;font:500 11px/1.6 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
+.bots-home .bot-row .room-last{grid-row:2;grid-column:2;align-self:start;display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;line-height:1.6;color:var(--q-mid);overflow:hidden;white-space:nowrap}
+.bots-home .bot-row .row-state{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.bots-home .bot-row .rs-words{display:inline;color:var(--q-mid)}
+.bots-home .bot-row .rs-detail{display:none}
+.bots-home .bot-row .rs-redicon{display:inline-flex;align-items:center;gap:6px;width:auto;height:auto;margin:0;background:none;border-radius:0;color:var(--accent)}
+.bots-home .bot-row .rs-redicon::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.bots-home .bot-row .rs-redicon::after{content:attr(title)}
+.bots-home .bot-row[aria-pressed]{grid-template-columns:24px 40px minmax(0,1fr) 36px}
+.bots-home .bot-row[aria-pressed]>.bot-select-mark{grid-row:1/3;grid-column:1;width:20px;height:20px;border-radius:5px}
+.bots-home .bot-row[aria-pressed]>.bot-avatar{grid-column:2}
+.bots-home .bot-row[aria-pressed] .room-name,.bots-home .bot-row[aria-pressed] .room-last{grid-column:3}
+.bots-home .bot-row[aria-pressed] .bot-when,.bots-home .bot-row[aria-pressed]>.bot-unread{grid-column:4}
+/* Terminal rows use the same rhythm, with the description folded into the tooltip. */
+.fleet-content .pane .row2 .task{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.fleet-content .pane .project{white-space:normal;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.fleet-content .pane .when{font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--q-faint)}
+.fleet-content .pane .row2 .provider{font-size:12px;color:var(--q-faint)}
+/* One left edge: group headings, terminal rows and the first icon of each tool row start at the 16px gutter. */
+.fleet-content .projgroup>summary{padding-inline:16px 8px}
+.fleet-content .pane{padding-inline:16px;border-radius:0}
+.fleet-content .pane .project{-webkit-line-clamp:3}
+.fleet-content>.fleet-tools>.fleet-search-open{justify-content:flex-start;min-width:28px;padding-inline:0 8px}
+.fleet-content[data-tab=bots]>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=health]>.fleet-tools>.fleet-search-open{justify-content:center;padding-inline:6px}
+/* Groups: two small faces, the name, the time. */
+.bots-home .group-row>.group-faces{display:flex;width:40px}
+.bots-home .group-row>.group-faces .bot-avatar,.bots-home .group-row>.group-faces .bot-avatar svg{width:24px;height:24px}
 .bots-home .group-row .room-last{display:none}
+.bots-home .group-row .room-name{grid-row:1/3;align-self:center}
 .bots-home .chat-group-entry{display:flex;align-items:center}
 .bots-home .chat-group-entry>.group-row{flex:1;min-width:0}
-.bots-home .bots-groups h3{margin:6px 0 2px;padding:0 24px;font-size:12px;font-weight:400;color:var(--q-faint)}
-.bots-home .bots-actions{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;padding:0 12px 0 14px;gap:2px}
+.bots-home .bots-groups h3{margin:12px 0 4px;padding:0 16px;font-size:12px;font-weight:400;color:var(--q-faint)}
+.bots-home>.bots-actions,.bots-home>.bot-selection,.bots-home>.bots-quiet-list{order:1}
+.bots-home>.hidden-bots,.bots-home>.removed-bots{order:2}
+.bots-home .bots-actions{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:8px;padding:8px 16px 0}
 .bots-home .bots-actions button{width:auto;flex:none;justify-content:flex-start;text-align:start}
-.bots-home .bots-quiet-list{display:flex;flex-direction:column;align-items:flex-start;padding:0 12px 0 14px}
-.bots-home .bots-actions button,.bots-home .bots-quiet{min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--q-mid);font:inherit;font-size:13px;font-weight:400}
-.bots-home .bots-actions button:hover,.bots-home .bots-quiet:hover{background:var(--q-hover);color:var(--text)}
+.bots-home .bots-quiet-list{display:flex;flex-direction:column;align-items:flex-start;padding:0 16px}
+.bots-home .bots-actions button,.bots-home .bots-quiet{min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--q-mid);font:inherit;font-size:13px;font-weight:400}
+.bots-home .bots-actions button:hover,.bots-home .bots-quiet:hover{color:var(--text)}
 @media(prefers-reduced-motion:no-preference){.bots-home .bot-row{transition:background-color .15s cubic-bezier(.16,1,.3,1)}}
+
+/* -- Selecting bots: one compact sticky bar under the top row; count, then icon actions with tooltips -- */
+.fleet-content>.bots-home>.bot-selection:has([data-bot-select][aria-pressed=true]){order:0;grid-row:2;grid-column:1/-1;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0;height:44px;padding:0 8px 0 16px;background:var(--bg);box-shadow:inset 0 -1px 0 var(--q-line)}
+.bot-selection:has([data-bot-select][aria-pressed=true])>.bots-actions{display:contents}
+.bot-selection [data-bot-selected-count]{order:-1;margin-inline-end:auto;font:11px var(--mono);color:var(--text);white-space:nowrap}
+.bot-selection:has([data-bot-select][aria-pressed=true]) :is(button,label){display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;min-width:32px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid);font-size:0;cursor:pointer}
+.bot-selection:has([data-bot-select][aria-pressed=true]) :is(button,label):hover{background:var(--q-hover);color:var(--text)}
+.bot-selection:has([data-bot-select][aria-pressed=true]) button::before,.bot-selection:has([data-bot-select][aria-pressed=true]) label::before{content:"";width:17px;height:17px;background:currentColor;-webkit-mask:var(--q-ico) center/contain no-repeat;mask:var(--q-ico) center/contain no-repeat}
+.bot-selection:has([data-bot-select][aria-pressed=true]) label{position:relative}
+.bot-selection:has([data-bot-select][aria-pressed=true]) label select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.bot-selection [data-bot-select]{--q-ico:var(--q-i-done)}
+.bot-selection label{--q-ico:var(--q-i-group)}
+.bot-selection [data-bot-select-all]{--q-ico:var(--q-i-all)}
+.bot-selection [data-bot-selection-clear]{--q-ico:var(--q-i-clear)}
+.bot-selection [data-bot-batch=close]{--q-ico:var(--q-i-close)}
+.bot-selection [data-bot-batch=remove]{--q-ico:var(--q-i-remove);color:var(--q-mid)}
+.bot-selection button:disabled{opacity:.35;cursor:default}
+@media(pointer:coarse){.bot-selection:has([data-bot-select][aria-pressed=true]) :is(button,label){width:40px;min-width:40px}}
+:root{--q-bell:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0'/%3E%3C/svg%3E");
+ --q-i-done:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E");
+ --q-i-group:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7h7l2 2h9v10H3z'/%3E%3C/svg%3E");
+ --q-i-all:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8'/%3E%3C/svg%3E");
+ --q-i-clear:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='3'/%3E%3C/svg%3E");
+ --q-i-close:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v4H3zM5 9v10h14V9M10 13h4'/%3E%3C/svg%3E");
+ --q-i-remove:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E")}
 
 /* -- Chat header: shape · name · model in mono (amber dot while it works) · icon actions -- */
 body.bot-view header #title{display:flex;align-items:center;gap:14px;font-size:16px;font-weight:500}
@@ -1590,6 +1678,7 @@ body.bot-view header .back:hover,.work-toggle:hover,.work-toggle[aria-expanded=t
 #main .bot-feed .msg-link{color:var(--text);text-decoration-color:var(--q-off);text-decoration-thickness:1px;text-underline-offset:4px}
 #main .bot-feed .msg-link::after{content:"\2197";margin-inline-start:6px;font-size:12px;color:var(--q-mid);text-decoration:none;display:inline-block}
 #main .bot-feed .link-copy{color:var(--q-faint)}
+@media(hover:hover) and (pointer:fine){#main .bot-feed .link-copy{width:24px;min-width:24px;height:1.4em;min-height:0;vertical-align:baseline}#main .bot-feed .link-copy::after{inset:-6px}}
 /* Steps the bot took: one quiet mono line, aligned with the words. */
 #main .bot-feed>.housekeeping{margin:0 0 30px;padding:0 44px 0 80px;border:0;border-radius:0;background:none;font:12px/1.9 var(--mono);color:var(--q-mid)}
 #main .bot-feed>.housekeeping>summary{display:flex;align-items:center;padding:0;min-height:44px}
@@ -1653,7 +1742,7 @@ body .bot-composer .bot-mic.rec{color:#e5484d;background:transparent}
 @media(max-width:999px){#work-dashboard .wp-acts button,#work-dashboard .wp-bar button{min-height:44px}}
 
 /* -- Health: a dot per terminal, the words in its tooltip; plain sections, no cards -- */
-.health-page{gap:12px;padding:16px 24px;border:0;border-top:1px solid var(--q-line);border-radius:0;background:none}
+.health-page{gap:12px;padding:16px;border:0;border-top:1px solid var(--q-line);border-radius:0;background:none}
 .health-page h2{font-size:15px}
 .health-page .health-note{font-size:12.5px;color:var(--q-mid)}
 .terminal-health-list{list-style:none;margin:0;padding:0}
@@ -1684,12 +1773,60 @@ body .bot-composer .bot-mic.rec{color:#e5484d;background:transparent}
  body .bot-composer .stack .send{order:1}
  body .bot-composer .bot-model-pill{order:2;margin-inline-end:auto}
  body .bot-composer .stack textarea{flex-basis:calc(100% - 90px)}
- .bots-home .bot-row{padding-inline-end:20px}
 }
 @media(max-width:360px){body .bot-composer .bot-model-pill{max-width:96px}}
-@media(max-width:999px){#main .bots-home{padding-bottom:35dvh}}
+@media(max-width:999px){main .fleet-content[data-tab=bots]{padding-bottom:35dvh}}
 @media(max-width:430px){body.bot-view header .bot-names .bot-brain{font-size:0;gap:0}}
-</style>
+
+/* -- A question is shown once. Owner 2026-11-07: "the question is pointed to twice". While its card is on screen the
+   "Needs you" notice above the composer steps aside; the unanswered list stays as one slim line, since it is where old questions are removed. -- */
+body.question-on-screen .bot-composer .bot-attention{display:none!important}
+.bot-composer .bot-attention{padding:8px 2px;border:0;border-bottom:1px solid var(--q-line);font-size:13px;color:var(--q-mid)}
+.bot-composer .bot-attention button{color:var(--text);text-decoration:underline;text-decoration-color:var(--q-off);text-underline-offset:4px}
+.bot-composer .bot-unanswered{border:0;border-bottom:1px solid var(--q-line);font-size:12.5px}
+.bot-composer .bot-unanswered>summary{min-height:36px;padding:0 2px;color:var(--q-mid)}
+.bot-composer .bot-unanswered>summary bdi{font:500 11px var(--mono);color:var(--accent)}
+/* The card itself: a hairline, the question, options as plain rows; the recommended one carries a small orange dot. */
+#main .bot-feed .bot-question{margin:0 0 30px;padding:14px 16px 6px;border:1px solid var(--q-line);border-radius:10px;background:none;box-shadow:none;gap:8px}
+#main .bot-feed .msg .bot-question{grid-column:2;margin:12px 0 0}
+#main .bot-feed .bot-question>p{font-size:15px;font-weight:500;line-height:1.55;color:var(--text)}
+#main .bot-feed .bot-q-opts{gap:0;border-top:1px solid var(--q-line)}
+#main .bot-feed .bot-q-row{border-bottom:1px solid var(--q-line)}
+#main .bot-feed .bot-q-opts button{position:relative;width:100%;min-height:44px;padding:10px 8px 10px 20px;border:0;border-radius:0;background:none;color:var(--text);font:14px/1.45 var(--ui);justify-content:flex-start}
+#main .bot-feed .bot-q-opts button:hover:not(:disabled){background:var(--q-hover)}
+#main .bot-feed .bot-q-opts button.recommended{border:0}
+#main .bot-feed .bot-q-opts button.recommended::before{content:"";position:absolute;inset-inline-start:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+#main .bot-feed .bot-q-opts button small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#main .bot-feed .bot-q-opts button[aria-pressed=true]{background:var(--q-hover);color:var(--text)}
+#main .bot-feed .bot-question .bot-q-own{min-height:44px;padding:0 14px 0 0;color:var(--q-mid);font-size:13px;text-decoration:none}
+#main .bot-feed .bot-question .bot-q-own:hover{color:var(--text)}
+#main .bot-feed .bot-question{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}
+#main .bot-feed .bot-question>:not(.bot-q-own){flex:1 1 100%}
+#main .bot-feed .bot-question .bot-q-write textarea{border-color:var(--q-line)}
+#main .bot-feed .bot-question.answered,#main .bot-feed .bot-question.dismissed{opacity:.6}
+#main .bot-feed .bot-question .bot-q-gone,#main .bot-feed .bot-question .bot-q-mine{font-size:12.5px;color:var(--q-mid)}
+
+/* -- Replies with reading structure: a comfortable measure, real paragraph space, each written line its own row -- */
+#main .bot-feed .msg>.bubble{max-width:68ch}
+#main .bot-feed .msg>.bubble :is(p,ul,ol,pre,blockquote,.tablewrap){margin:0 0 .9em}
+#main .bot-feed .msg>.bubble>:last-child{margin-bottom:0}
+#main .bot-feed .msg>.bubble .text-line{display:block;margin:0 0 .45em}
+#main .bot-feed .msg>.bubble .text-line:last-child{margin-bottom:0}
+#main .bot-feed .msg>.bubble :is(ul,ol){padding-inline-start:1.3em}
+#main .bot-feed .msg>.bubble li{margin:0 0 .4em;padding-inline-start:.2em}
+#main .bot-feed .msg>.bubble :is(h1,h2,h3,h4,h5){margin:1.3em 0 .45em;font-size:15px;font-weight:500;line-height:1.4}
+#main .bot-feed .msg>.bubble>:is(h1,h2,h3,h4,h5):first-child{margin-top:0}
+#main .bot-feed .msg>.bubble strong,#main .bot-feed .msg>.bubble b{font-weight:500}
+#main .bot-feed .msg>.bubble code{font:13px var(--mono);padding:1px 4px;border-radius:4px;background:var(--q-hover)}
+#main .bot-feed .msg>.bubble pre{padding:12px 14px;border:1px solid var(--q-line);border-radius:8px;background:none;overflow:auto}
+#main .bot-feed .msg>.bubble pre code{padding:0;background:none}
+#main .bot-feed .msg-link{display:inline-block;max-width:100%;min-height:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;line-height:inherit}
+/* Details and machine notes are quiet mono meta lines. */
+#main .bot-feed :is(.reply-details,.internal-message)>summary{min-height:32px;padding:0;font:11.5px/1.6 var(--mono);color:var(--q-faint);list-style:none;cursor:pointer}
+#main .bot-feed :is(.reply-details,.internal-message)>summary::-webkit-details-marker{display:none}
+#main .bot-feed :is(.reply-details,.internal-message)>summary:hover{color:var(--text)}
+#main .bot-feed :is(.reply-details,.internal-message){margin:4px 0 0;border:0;background:none;padding:0}
+#main .bot-feed .internal-message{margin:0 0 18px;padding-inline-start:80px}</style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
@@ -3109,7 +3246,7 @@ async function fleet(background=false,{fromCache=false}={}) {
     </details>` : '';
 
   const options=(current,list)=>list.map(([value,en,he])=>`<option value="${value}"${current===value?' selected':''}>${ui(en,he)}</option>`).join('');
-  const bar=`<div class="fleetbar" data-key="controls"><label><span>${ui('Sort','מיון')}</span><select data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button></div><button type="button" class="cleanup-idle" data-key="cleanup">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</button>`;
+  const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button></div>`;
   const hidden = everything.length - panes.length;
   const none = panes.length ? '' : '<div class="empty">Nothing was live in this period.</div>';
   const footer = hidden > 0 ? `<div class="empty" style="padding:8px 0 24px">${hidden} older terminal${hidden === 1 ? '' : 's'} hidden</div>` : '';
@@ -3700,7 +3837,7 @@ function botsHomeHtml(data){
     // Noam 2 Nov: "a small red icon is enough": a bot that needs him shows one red dot, not the question text.
     const line=kind==='needs-you'?`<span class="rs-redicon" role="img" aria-label="${esc(words)}" title="${esc(words)}"></span>`:(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
     const at=Number(new Date(b.lastAt || 0));
-    return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span></span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
+    return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${detail?` title="${detail}"`:''}${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span></span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
   };
   const shown=bots.filter(b=>!b.hidden),hidden=bots.filter(b=>b.hidden);
   const actions=`<div class="bots-actions"><button type="button" class="new-room new-bot">${ui('+ New bot','+ בוט חדש')}</button>${bots.length?`<button type="button" class="new-group">${ui('+ New group','+ קבוצה חדשה')}</button>`:''}</div>`;
@@ -3708,7 +3845,7 @@ function botsHomeHtml(data){
   const groups=data?.groups || [],byId=new Map(bots.map(b=>[b.id,b]));
   if(botSelectionScope!=='all' && !groups.some(g=>g.id===botSelectionScope))botSelectionScope='all';
   for(const id of botSelection)if(!byId.has(id))botSelection.delete(id);
-  const bulk=data?.botBatch===true && bots.length?`<div class="bot-selection" data-key="bot-selection"><div class="bots-actions"><button type="button" data-bot-select aria-pressed="${botSelectionMode}">${botSelectionMode?ui('Done selecting','סיום בחירה'):ui('Select bots','בחירת בוטים')}</button>${botSelectionMode?`<label>${ui('Group','קבוצה')} <select data-bot-scope aria-label="${ui('Bot group','קבוצת בוטים')}"><option value="all">${ui('All bots','כל הבוטים')}</option>${groups.map(g=>`<option value="${esc(g.id)}"${g.id===botSelectionScope?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>`:''}</div>${botSelectionMode?`<div class="bots-actions"><button type="button" data-bot-select-all>${ui('Select all shown','בחירת כל המוצגים')}</button><button type="button" data-bot-selection-clear>${ui('Clear selection','ניקוי הבחירה')}</button><span data-bot-selected-count role="status" aria-live="polite"></span></div><div class="bots-actions"><button type="button" data-bot-batch="close">${ui('Close selected…','סגירת הנבחרים…')}</button><button type="button" data-bot-batch="remove">${ui('Remove selected…','הסרת הנבחרים…')}</button></div>`:''}</div>`:'';
+  const bulk=data?.botBatch===true && bots.length?`<div class="bot-selection" data-key="bot-selection"><div class="bots-actions"><button type="button" data-bot-select aria-pressed="${botSelectionMode}" title="${botSelectionMode?ui('Done selecting','סיום בחירה'):ui('Select bots','בחירת בוטים')}">${botSelectionMode?ui('Done selecting','סיום בחירה'):ui('Select bots','בחירת בוטים')}</button>${botSelectionMode?`<label>${ui('Group','קבוצה')} <select data-bot-scope aria-label="${ui('Bot group','קבוצת בוטים')}" title="${ui('Bot group','קבוצת בוטים')}"><option value="all">${ui('All bots','כל הבוטים')}</option>${groups.map(g=>`<option value="${esc(g.id)}"${g.id===botSelectionScope?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label>`:''}</div>${botSelectionMode?`<div class="bots-actions"><button type="button" data-bot-select-all title="${ui('Select all shown','בחירת כל המוצגים')}">${ui('Select all shown','בחירת כל המוצגים')}</button><button type="button" data-bot-selection-clear title="${ui('Clear selection','ניקוי הבחירה')}">${ui('Clear selection','ניקוי הבחירה')}</button><span data-bot-selected-count role="status" aria-live="polite"></span></div><div class="bots-actions"><button type="button" data-bot-batch="close" title="${ui('Close selected…','סגירת הנבחרים…')}">${ui('Close selected…','סגירת הנבחרים…')}</button><button type="button" data-bot-batch="remove" title="${ui('Remove selected…','הסרת הנבחרים…')}">${ui('Remove selected…','הסרת הנבחרים…')}</button></div>`:''}</div>`:'';
   const closedGroups=new Set(closedChatGroups(localStorage));
   const groupRow=g=>{const members=g.members.map(id=>byId.get(id)).filter(Boolean),at=Number(g.lastAt || 0),said=g.last?`${g.last.who?esc(g.last.who)+': ':g.last.role==='operator'?ui('You: ','אתה: '):''}${esc(g.last.text)}`:esc(members.map(b=>b.name).join(', '));
     return `<div class="chat-group-entry" data-key="group:${esc(g.id)}"><button type="button" class="room-row bot-row group-row" data-group="${esc(g.id)}"${closedGroups.has(g.id)?' data-chat-closed="1"':''} aria-haspopup="menu" aria-label="${esc(ui(`Group ${g.name}`,`קבוצה ${g.name}`))}">${groupFaces(members)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${esc(g.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last"><span dir="auto">${said}</span></span></span></button><button type="button" class="list-more" data-group-more="${esc(g.id)}" aria-haspopup="menu" aria-label="${esc(ui(`Options for group ${g.name}`,`אפשרויות לקבוצה ${g.name}`))}">⋯</button></div>`;};
@@ -5001,7 +5138,7 @@ function card(p) {
   const kind=stalled?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
   const words=state==='exited'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
   const memory=p.contextPercent>=60?`<span class="memfill${p.contextPercent>=80?' high':''}">${ui(`memory ${p.contextPercent}%`,`זיכרון ${p.contextPercent}%`)}</span>`:'';
-  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}" aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}${detail?'':`<span class="provider">${esc(p.provider)}</span>`}${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
+  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
 }
 
 // Closing a terminal: right-click or the ⋯ mark on a row (computer), a long press (phone),
@@ -6402,6 +6539,18 @@ window.addEventListener('hashchange', () => {
   if(id){if(id!==focusedPane)recordVisit(id);chat(id);}else fleet();
 });
 
+// Owner 2026-11-07: "too much noise... the question is pointed to twice" — while an open question card is on screen,
+// the card is the only place it shows: the "Needs you" notice steps aside (the unanswered list stays one slim line: it is
+// where old questions are removed).
+const syncQuestionOnScreen=()=>{const view=main.getBoundingClientRect(),seen=el=>{if(!el)return false;const r=el.getBoundingClientRect();return r.height>0 && r.bottom>view.top+24 && r.top<view.bottom-24;};
+  const on=[...main.querySelectorAll('.bot-feed .bot-question:not(.answered):not(.dismissed):not(.withdrawn)')].some(seen);
+  const jumps=[...document.querySelectorAll('.bot-unanswered [data-question-jump]')].map(b=>b.dataset.questionJump);
+  const all=on && jumps.length===1 && jumps.every(id=>seen(main.querySelector(`[data-qid="${CSS.escape(id)}"],[data-term-ask="${CSS.escape(id)}"]`)));
+  document.body.classList.toggle('question-on-screen',on);document.body.classList.toggle('questions-all-on-screen',all);};
+{let queued=false;const later=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;syncQuestionOnScreen();});};main.addEventListener('scroll',later,{passive:true});new MutationObserver(later).observe(main,{childList:true,subtree:true});addEventListener('resize',later);}
+// Owner 2026-11-07: "make the agents chats the main stars" — on a wide screen the first view opens the bot that needs
+// him most (else the most recent one) instead of an empty "Select an agent" pane. Only once, only with no address.
+const autoOpenTopBot=(tries=0)=>{try{if(location.hash || history.state?.bot || !matchMedia('(min-width:1000px)').matches)return;const list=(lastFleetData?.bots?.bots || []).filter(b=>!b.hidden);if(!lastFleetData){if(tries<20)setTimeout(()=>autoOpenTopBot(tries+1),300);return;}if(!list.length || fleetTab(list.length)!=='bots')return;const need=b=>b.state==='needs-you' || b.helpersAsking || b.state==='failed'?1:0;const top=[...list].sort((a,b)=>need(b)-need(a) || Number(new Date(b.lastAt || 0))-Number(new Date(a.lastAt || 0)))[0];history.replaceState({bot:top.id},'','#bot:'+top.id);openBot(top.id);}catch{}};
 // The PC map's "Clean up idle terminals" opens this page at #cleanup.
 const cleanupOnOpen=location.hash.startsWith('#cleanup');if(cleanupOnOpen)history.replaceState({},'',location.pathname);
 const opening = location.hash.startsWith('#room:') || location.hash.startsWith('#bot:') || location.hash.startsWith('#group:') || location.hash==='#inbox' ? '' : location.hash.slice(1);
@@ -6411,7 +6560,7 @@ else if(location.hash.startsWith('#bot:')){history.replaceState({bot:location.ha
 else if(location.hash.startsWith('#group:')){history.replaceState({group:location.hash.slice(7)},'',location.hash);openGroup(location.hash.slice(7));}
 else if(opening && performance.getEntriesByType('navigation')[0]?.type==='navigate')recordVisit(opening);
 if (opening) { history.replaceState({ pane: opening }, '', location.hash); chat(opening); }
-else if(!location.hash.startsWith('#room:') && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#group:') && location.hash!=='#inbox') fleet();
+else if(!location.hash.startsWith('#room:') && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#group:') && location.hash!=='#inbox') fleet().then(()=>{if(!cleanupOnOpen)autoOpenTopBot();});
 if(cleanupOnOpen)openCleanup();
 </script>
 <script type="module" src="/browser-consent.js">

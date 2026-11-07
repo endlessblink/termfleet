@@ -8,12 +8,14 @@ const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf
 const sidebar = fs.readFileSync(new URL('../../src/components/BotsSidebarSection.tsx', import.meta.url), 'utf8');
 const theme = fs.readFileSync(new URL('../../src/styles/theme.css', import.meta.url), 'utf8');
 
-test('bot rows in the chat show one line: no preview words, the status lives in a dot on the shape', () => {
-  assert.match(html, /\.bots-home \.bot-row\{display:grid;grid-template-columns:10px 28px minmax\(0,1fr\) auto auto auto;/);
-  assert.match(html, /\.bots-home \.bot-row \.room-copy,\.bots-home \.bot-row \.bot-top\{display:contents\}/);
-  assert.match(html, /\.bots-home \.bot-row \.room-last>\*\{display:none\}/, 'the grey preview line and chip words are gone');
-  assert.match(html, /\.bots-home \.bot-row\[data-state=working\] \.room-last,[^{]*\{background:var\(--q-work\)\}/, 'the state still shows, as a dot');
-  assert.match(html, /\.bots-home \.bot-row\[data-state=needs-you\] \.room-last,[^{]*\{background:var\(--accent\)\}/);
+// Owner 2026-11-07: "I prefer this design for the agents too - just not having this cut off, and having all the unneeded
+// descriptions": a bot row is the shape, the full name, the time, and one short status word — the description is a tooltip.
+test('bot rows show the name uncut and one status word; the description is only a tooltip', () => {
+  assert.match(html, /\.bots-home \.bot-row\{display:grid;grid-template-columns:40px minmax\(0,1fr\) 36px;/);
+  assert.match(html, /\.bots-home \.bot-row \.room-name\{[^}]*white-space:normal;[^}]*-webkit-line-clamp:2/, 'long names wrap instead of being cut');
+  assert.match(html, /\.bots-home \.bot-row \.rs-words\{display:inline/, 'one status word stays');
+  assert.match(html, /\.bots-home \.bot-row \.rs-detail\{display:none\}/, 'the grey description line is gone');
+  assert.match(html, /data-key="bot:\$\{esc\(b\.id\)\}"\$\{detail\?` title="\$\{detail\}"`:''\}/, 'the description is still reachable as the row tooltip');
 });
 
 test('bot replies are plain text in a transcript, not boxed cards', () => {
