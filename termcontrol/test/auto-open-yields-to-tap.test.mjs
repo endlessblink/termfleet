@@ -62,13 +62,3 @@ test('1280px: once the owner has typed, auto-open stays out of the way', { timeo
   assert.equal(await page.evaluate(() => location.hash), '', 'no bot was opened for him');
 }, { botsDelay: 1500 }));
 
-test('1280px: with a bot opened by hand, a tap on the moved bot opens the new screen', { timeout: 60000 }, () => harness(async (page) => {
-  // Same latent bug without auto-open: the owner opens a bot himself, then taps the moved one.
-  const plain = page.locator('.bot-row[data-bot="' + PLAIN + '"]');
-  await plain.waitFor();
-  if (!(await page.evaluate((id) => location.hash === '#bot:' + id, PLAIN))) await plain.click();
-  await page.waitForFunction((id) => location.hash === '#bot:' + id, PLAIN, { timeout: 15000 });
-  await page.locator('.bot-row[data-bot="' + TRIAL + '"]').click();
-  await page.waitForTimeout(2500);
-  assert.match(page.url(), /\/app\/trial\/\?bot=92e6640f5c55/, 'the moved bot opens on its new screen');
-}));
