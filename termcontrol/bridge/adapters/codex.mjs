@@ -123,16 +123,22 @@ export function pendingQuestion(pane, { bytes = 1024 * 1024, screen = '' } = {})
 
 export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
   const completed = new Set();
+  // S2.57: an async question (Codex request_user_input_async) never gets an output record; it stays open until Noam's next message in the same session.
+  let lastUser = -1;
+  for (let i = records.length - 1; i >= 0 && lastUser < 0; i--) if (records[i]?.payload?.type === 'message' && records[i].payload.role === 'user' && !/^\s*<hook_prompt/.test(String(records[i].payload.content?.[0]?.text ?? ''))) lastUser = i; // a hook's injected prompt is not Noam answering
   for (let i = records.length - 1; i >= 0; i--) {
     const payload = records[i]?.payload;
     if (payload?.type === 'custom_tool_call_output' || payload?.type === 'function_call_output') {
       if (payload.call_id) completed.add(payload.call_id);
       continue;
     }
-    if (!['custom_tool_call', 'function_call'].includes(payload?.type) || completed.has(payload.call_id)) continue;
-    if (!['exec', 'functions.exec', 'request_user_input', 'functions.request_user_input'].includes(payload.name)) continue;
+    const isAsync = /(^|\.)request_user_input_async$/.test(String(payload?.name));
+    // An async question gets an immediate "queued" output record, so its output never means it was answered.
+    if (!['custom_tool_call', 'function_call'].includes(payload?.type) || (completed.has(payload.call_id) && !isAsync)) continue;
+    if (isAsync && i < lastUser) continue;
+    if (!['exec', 'functions.exec', 'request_user_input', 'functions.request_user_input', 'request_user_input_async', 'functions.request_user_input_async'].includes(payload.name)) continue;
     const source = String(payload.input ?? payload.arguments ?? '');
-    const start = payload.name.endsWith('request_user_input') ? source.indexOf('{')
+    const start = /request_user_input(_async)?$/.test(payload.name) ? source.indexOf('{')
       : source.search(/tools\.(?:functions__)?request_user_input\s*\(\s*\{/);
     if (start < 0) continue;
     const brace = source.indexOf('{', start);
@@ -145,7 +151,7 @@ export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
         .replace(/,\s*([}\]])/g, '$1');
       args = JSON.parse(literal);
     } catch { continue; }
-    const questions = args.questions || [];
+    const questions = (args.questions || []).map((item) => (item && item.question === undefined && item.title !== undefined ? { ...item, question: item.title } : item));
     // The latest question drawn on screen is the open one; earlier ones stay above it.
     const flat = String(screen).replace(/\s+/g, ''), seen = (item) => item.question ? flat.lastIndexOf(String(item.question).replace(/\s+/g, '')) : -1;
     const q = questions.reduce((best, item) => (seen(item) > seen(best) ? item : best), questions[0]);
