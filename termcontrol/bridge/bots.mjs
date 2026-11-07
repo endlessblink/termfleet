@@ -2073,18 +2073,6 @@ export class Bots {
     let closed = false;
     for (const event of Object.values(bot?.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
     if (closed) { this.writeHelperState(bot); }
-    // S2.24: an observed result whose helper record no longer exists can never be proven or delivered. Say so in the chat (once, keeping the result), then stop
-    // counting it as stuck. Nothing is deleted or replayed; events that still have their record, young events and other states are untouched.
-    const orphans = Object.entries(bot?.helperEvents || {}).filter(([, event]) => event?.state === 'observed' && event.enrollmentKey
-      && !bot.helperEnrollments?.[event.enrollmentKey] && this.now() - Number(event.at || 0) > 30 * 60_000);
-    if (orphans.length) {
-      const said = new Set(this.messages(id).map(row => row.orphanOf).filter(Boolean));
-      for (const [key, event] of orphans) {
-        if (!said.has(key)) this.append(id, { role: 'event', orphanOf: key, text: `A helper finished, but its result could not be delivered automatically because the record linking it to this chat no longer exists. The result is kept: "${String(event.text || '').replace(/\s+/g, ' ').slice(0, 300)}"` });
-        event.state = 'orphaned'; event.orphanedAt = this.now();
-      }
-      this.writeHelperState(bot);
-    }
     const eligible = Object.values(bot?.helperEvents || {}).filter(event =>
       ['observed', 'pending'].includes(event.state) && this.completionEventPermitted(id, event));
     if (!eligible.length) return;

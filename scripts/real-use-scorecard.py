@@ -90,6 +90,9 @@ def score(bot_dir, start, end, now):
             s['slow'] += 1
     for event in bot.get('helperEvents', {}).values():
         at = event.get('at', 0)
+        # 7 Nov: a 'closeability' event is a notice ("this terminal became closeable"); it owes Noam no result and stays observed by design.
+        if event.get('identity', {}).get('kind', 'completion') != 'completion':
+            continue
         if start <= at < end and event.get('state') == 'observed' and (now - at) / 60000 > STUCK_RESULT_MIN:
             s['stuck_results'] += 1
     return s
