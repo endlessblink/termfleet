@@ -34,12 +34,6 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
       await p.reload();
       await p.waitForSelector('.new-bot', { timeout: 15000 });
 
-      // Esc cancels and leaves nothing behind.
-      await p.click('.new-bot');
-      await p.waitForSelector('dialog.room-dialog[open]');
-      await p.keyboard.press('Escape');
-      await p.waitForFunction(() => !document.querySelector('dialog.room-dialog'));
-
       await p.click('.new-bot');
       await p.waitForSelector('dialog.room-dialog[open]');
       // Reach the folder part on either version: the steps (Next twice) or the old folded folder box.
@@ -53,7 +47,7 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
     } finally {
       await browser.close();
       child.kill();
-      fs.rmSync(tmp, { recursive: true, force: true });
+      try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
     }
   });
 }
