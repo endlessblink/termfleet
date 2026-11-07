@@ -1,0 +1,22 @@
+installed release: 5192e9ccc2; bridge restarted on it: yes
+LIVE                             scripts/lib/automation-pause-recipe.mjs
+LIVE                             scripts/lib/busy-bot-evidence-recipe.mjs
+LIVE                             scripts/lib/busy-bot-evidence-scenario.mjs
+LIVE                             scripts/lib/compaction-reinject-recipe.mjs
+LIVE                             scripts/lib/compaction-reinject-scenario.mjs
+LIVE                             scripts/lib/follow-reservation-recipe.mjs
+LIVE                             scripts/lib/follow-reservation-scenario.mjs
+LIVE                             scripts/lib/live-status.mjs
+LIVE                             scripts/lib/plan-progress-recipe.mjs
+LIVE                             scripts/lib/restart-wake-recipe.mjs
+LIVE                             scripts/live-status.mjs
+LIVE                             scripts/real-use-scorecard.py
+LIVE                             scripts/termfleet-live-gate.mjs
+LIVE                             termcontrol/app/index.html
+LIVE                             termcontrol/bridge/bots.mjs
+LIVE                             termcontrol/bridge/owner-exclusive-launch.mjs
+LIVE                             termcontrol/bridge/plan-completion.mjs
+LIVE                             termcontrol/bridge/prompt-record.mjs
+LIVE                             termcontrol/bridge/tool-failure.mjs
+Live version: LIVE — all 19 changed file(s) are in the installed release and the bridge was restarted on it.
+service: PASS  TermControl answers on its port: HTTP 401 (alive, sign-in required)
