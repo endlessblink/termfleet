@@ -2043,30 +2043,44 @@ export class Bots {
     return true;
   }
 
-  completionEventPermitted(id, event) {
+  // S2.67: the same checks in the same order, but the first one that fails is named, so an unwoken finished helper is never a silent mystery.
+  completionWakeVerdict(id, event) {
     try {
       const bot = this.read(id), parent = event?.parentIdentity;
       const durable = bot?.helperEvents?.[helperEventId(event?.identity || {})];
       if (!durable || durable.state !== event.state || durable.queueText !== event.queueText
-        || JSON.stringify(durable.parentIdentity) !== JSON.stringify(parent)) return false;
-      if (!bot || !parent || !parent.ownerMessageId || parent.generationId !== bot.generationId || event.executionCancelled
-        || (parent.stopId ?? null) !== (bot.coordinationReportStopId ?? null)
-        || parent.provider !== (bot.active || bot.provider) || this.closing
-        || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
-        || !['observed', 'pending'].includes(event.state)) return false;
-      if (reportReceiverOwnsCompletion(bot, event.identity)) return false;
+        || JSON.stringify(durable.parentIdentity) !== JSON.stringify(parent)) return 'event-record-changed';
+      if (!bot || !parent || !parent.ownerMessageId) return 'no-owner-request';
+      if (parent.generationId !== bot.generationId) return 'bot-generation-changed';
+      if (event.executionCancelled) return 'execution-cancelled';
+      if ((parent.stopId ?? null) !== (bot.coordinationReportStopId ?? null)) return 'stop-changed';
+      if (parent.provider !== (bot.active || bot.provider)) return 'provider-changed';
+      if (this.closing) return 'bridge-closing';
+      if (bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return 'bot-blocked-or-switching';
+      if (!['observed', 'pending'].includes(event.state)) return 'event-state-' + event.state;
+      if (reportReceiverOwnsCompletion(bot, event.identity)) return 'receiver-owns-completion';
       const chat = this.strictTaskChat(id);
-      if (chat.findLast(row => row.role === 'operator')?.id !== parent.ownerMessageId || pendingChatQuestions(chat).length) return false;
+      if (chat.findLast(row => row.role === 'operator')?.id !== parent.ownerMessageId) return 'newer-message-from-noam';
+      if (pendingChatQuestions(chat).length) return 'question-waiting';
       const observed = this.completionObservation(id, event);
-      if (!observed || observed.paused !== false || observed.draining !== false || observed.cancelled !== false
-        || observed.botGeneration !== parent.generationId || observed.ownerMessageId !== parent.ownerMessageId
-        || observed.activeTurn !== null || typeof observed.sourceRevision !== 'string' || !observed.sourceRevision
-        || !Number.isSafeInteger(observed.observedAt) || observed.observedAt > this.now() || this.now() - observed.observedAt > 1000
-        || JSON.stringify(observed.identity) !== JSON.stringify(event.identity)) return false;
-      return ['questions', 'denials', 'deliveries'].every(kind => observed.executionBlockers?.[kind]?.state === 'clear'
-        && Array.isArray(observed.executionBlockers[kind].refs) && observed.executionBlockers[kind].refs.length === 0);
-    } catch { return false; }
+      if (!observed) return 'no-observation';
+      if (observed.paused !== false) return 'automation-paused';
+      if (observed.draining !== false) return 'automation-draining';
+      if (observed.cancelled !== false) return 'owner-request-cancelled';
+      if (observed.botGeneration !== parent.generationId || observed.ownerMessageId !== parent.ownerMessageId) return 'observation-other-request';
+      if (observed.activeTurn !== null) return 'helper-turn-active';
+      if (typeof observed.sourceRevision !== 'string' || !observed.sourceRevision) return 'observation-no-revision';
+      if (!Number.isSafeInteger(observed.observedAt) || observed.observedAt > this.now() || this.now() - observed.observedAt > 1000) return 'observation-stale';
+      if (JSON.stringify(observed.identity) !== JSON.stringify(event.identity)) return 'observation-other-event';
+      for (const kind of ['questions', 'denials', 'deliveries']) {
+        const blocker = observed.executionBlockers?.[kind];
+        if (blocker?.state !== 'clear' || !Array.isArray(blocker.refs) || blocker.refs.length) return `blocker-${kind}-${blocker?.state || 'missing'}`;
+      }
+      return null;
+    } catch (error) { return 'check-threw'; }
   }
+
+  completionEventPermitted(id, event) { return this.completionWakeVerdict(id, event) === null; }
 
   reconcileHelperEvents(id) {
     const bot = this.read(id);
@@ -2074,8 +2088,25 @@ export class Bots {
     let closed = false;
     for (const event of Object.values(bot?.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
     if (closed) { this.writeHelperState(bot); }
-    const eligible = Object.values(bot?.helperEvents || {}).filter(event =>
-      ['observed', 'pending'].includes(event.state) && this.completionEventPermitted(id, event));
+    const eligible = [];
+    let verdictChanged = false;
+    for (const event of Object.values(bot?.helperEvents || {})) {
+      if (!['observed', 'pending'].includes(event.state)) continue;
+      const failed = this.completionWakeVerdict(id, event);
+      if (failed === null) { eligible.push(event); continue; }
+      if (event.wakeVerdict?.failed !== failed) { event.wakeVerdict = { failed, since: this.now() }; verdictChanged = true; }
+    }
+    // S2.67 (2): a finished helper still unwoken after a minute is shown to Noam with the helper's own words; no bot turn is needed.
+    for (const event of Object.values(bot?.helperEvents || {})) {
+      if (event.wakeVerdict && !event.wakeVerdict.shownAt && ['observed', 'pending'].includes(event.state) && this.now() - event.wakeVerdict.since >= 60000) {
+        const report = String(event.text || '').split(/Result preview[^\n]*\n/)[1]?.split('\nDo not close this terminal')[0]?.trim();
+        try {
+          this.append(id, { role: 'note', helperEventId: event.identity ? helperEventId(event.identity) : undefined, text: `An agent finished its work, but I have not answered you about it yet (${event.wakeVerdict.failed}). Its own report:\n${report || 'The agent ended its turn without a readable report.'}` });
+          event.wakeVerdict.shownAt = this.now(); verdictChanged = true;
+        } catch { /* shown on the next sweep */ }
+      }
+    }
+    if (verdictChanged && !eligible.length) this.writeHelperState(bot);
     if (!eligible.length) return;
     for (const event of eligible) {
       event.state = 'pending';
