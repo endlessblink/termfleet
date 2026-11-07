@@ -1730,6 +1730,28 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .waiting-list .waiting-who{font-size:14.5px;font-weight:400}
 .waiting-list .waiting-what{font-size:13px;color:var(--q-mid)}
 .waiting-list .waiting-todo{display:none}
+/* Design A, names only (Noam 2026-11-07: "lets go with A"): bots and terminals icons, search, three dots. Everything else
+   (activity, new folder, bell, plan usage, New bot/group, Select bots, hidden/removed bots) shows only after the three dots. */
+.fleet-tabs [data-tab=health],.fleet-content>.fleet-tools>.new-folder-row,.fleet-content>.waiting-panel,.fleet-content>.usage-line,.bots-home .bots-actions,.bots-home .bots-quiet-list,.bots-home .hidden-bots,.bots-home .removed-bots{display:none!important}
+body.fleet-more-open .fleet-tabs [data-tab=health],body.fleet-more-open .fleet-content>.fleet-tools>.new-folder-row{display:inline-flex!important}
+body.fleet-more-open .fleet-content>.waiting-panel,body.fleet-more-open .fleet-content>.usage-line,body.fleet-more-open .bots-home .hidden-bots,body.fleet-more-open .bots-home .removed-bots{display:block!important}
+body.fleet-more-open .bots-home .bots-actions{display:flex!important}
+body.fleet-more-open .bots-home .bots-quiet-list{display:flex!important}
+.fleet-more{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid);cursor:pointer}
+.fleet-more svg{width:18px;height:18px}
+.fleet-more:hover,body.fleet-more-open .fleet-more{background:var(--q-hover);color:var(--text)}
+.fleet-more:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fleet-tools.searching .fleet-more{display:none}
+.bots-home .bot-row{grid-template-columns:30px minmax(0,1fr) auto;column-gap:12px;min-height:52px;padding:0 12px}
+.bots-home .bot-row>.bot-avatar,.bots-home .bot-row>.bot-avatar svg{width:30px;height:30px}
+.bots-home .bot-row .room-last,.bots-home .bot-row>.bot-unread{display:none!important}
+.bots-home .bot-row .room-name{grid-row:1/3!important;align-self:center!important;font-size:15px}
+.bots-home .bot-row .bot-when{grid-row:1/3;align-self:center;opacity:0}
+.bots-home .bot-row:hover .bot-when{opacity:1}
+.bots-home .bot-row:is([data-state=needs-you],[data-state=pending],[data-state=working],[data-state=agents]) .bot-when{display:none}
+.bots-home .bot-row::after{content:"";display:none;grid-row:1/3;grid-column:3;justify-self:end;align-self:center;width:7px;height:7px;border-radius:50%}
+.bots-home .bot-row:is([data-state=needs-you],[data-state=pending])::after{display:block;background:var(--accent)}
+.bots-home .bot-row:is([data-state=working],[data-state=agents])::after{display:block;background:var(--ready,#7fb88c)}
 /* Top icons (Noam 2026-11-07: "the icons at the top feel messy"): one 40px cell per icon, no gaps, numbers become
    small corner dots, so the row reads as one even line like the reference's. */
 .fleet-content>.fleet-tabs{gap:0;padding:0 0 0 8px}
@@ -2748,6 +2770,10 @@ document.addEventListener('click',event=>{if(swallow){swallow=false;event.preven
 {const POPS='.waiting-panel[open],.usage-line[open],.list-prefs[open]';const closePops=keep=>{document.querySelectorAll(POPS).forEach(d=>{if(d===keep)return;d.open=false;if(d.classList.contains('waiting-panel')){try{localStorage.setItem('termcontrol-waiting-open','closed');sessionStorage.setItem('termcontrol-waiting-open','closed');}catch{}}});};
 document.addEventListener('pointerdown',e=>closePops(e.target.closest?.('.waiting-panel,.usage-line,.list-prefs')),true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops(null);});}
+// Design A (Noam 2026-11-07: "lets go with A"): the three-dots button shows or hides the rarely used controls; a press outside or Escape hides them again.
+document.addEventListener('click',e=>{if(e.target.closest?.('.fleet-more'))document.body.classList.toggle('fleet-more-open');});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.fleet-more,.fleet-tools,.fleet-tabs,.waiting-panel,.usage-line,.bots-actions,.bots-quiet-list,.hidden-bots,.removed-bots,.bot-selection'))document.body.classList.remove('fleet-more-open');},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('fleet-more-open');});
 document.addEventListener('touchmove',event=>{const t=event.touches[0];if(ownAt && t && Math.hypot(t.clientX-ownAt.x,t.clientY-ownAt.y)>10)clearTimeout(ownTimer);},{passive:true});
 for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,()=>clearTimeout(ownTimer),{passive:true});}
 function botListHtml(m,messages){
@@ -3408,7 +3434,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
   const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
-  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}">${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
+  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><button type="button" class="fleet-more" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   const botList=botsData?.bots || [],tab=fleetTab(botList.length);
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
   const botsNeed=botList.filter(b=>!b.hidden).reduce((n,b)=>n+(Number(b.unread)||0),0),termsNeed=panes.filter(p=>p.attention).length;   // same counts as the dock icon

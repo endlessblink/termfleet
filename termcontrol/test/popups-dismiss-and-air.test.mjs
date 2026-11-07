@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 // Owner 2026-11-07: "I can't click out of popups" and "everything feels too squashed together, no air to breathe".
-// The bell popup must close on a press outside it or on Escape, and the bot list rows must have room (>= 70px tall).
+// Design A ("lets go with A"): names only, extras behind the three dots. The bell popup (behind the dots) must close on a press outside it or on Escape, and the dots menu too.
 async function harness(run) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-popups-'));
   const config = path.join(tmp, 'config'), home = path.join(tmp, 'home');
@@ -32,16 +32,24 @@ async function harness(run) {
 }
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
+  await page.click('.fleet-more');
   await page.click('.waiting-panel>summary');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
   await page.mouse.click(700, 500);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'outside press closes it');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('fleet-more-open')), false, 'and hides the extras');
+  await page.click('.fleet-more');
   await page.click('.waiting-panel>summary');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'Escape closes it');
 }));
 
-test('bot list rows have room to breathe', { timeout: 60000 }, () => harness(async (page) => {
-  const heights = await page.evaluate(() => [...document.querySelectorAll('.bots-home .bot-row')].map(e => e.getBoundingClientRect().height));
-  assert.ok(heights.length >= 3 && heights.every(h => h >= 70), `rows are at least 70px tall, got ${heights}`);
+test('bot rows are names only; the extras stay behind the three dots', { timeout: 60000 }, () => harness(async (page) => {
+  const shown = await page.evaluate(() => {
+    const vis = (sel) => [...document.querySelectorAll(sel)].some(e => e.getClientRects().length > 0);
+    return { status: vis('.bots-home .bot-row .room-last'), bell: vis('.fleet-content>.waiting-panel'), usage: vis('.fleet-content>.usage-line'), folder: vis('.fleet-tools .new-folder-row'), links: vis('.bots-home .bots-actions'), more: vis('.fleet-more') };
+  });
+  assert.deepEqual(shown, { status: false, bell: false, usage: false, folder: false, links: false, more: true });
+  await page.click('.fleet-more');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.fleet-content>.waiting-panel')).display), 'block', 'the dots bring the bell back');
 }));
