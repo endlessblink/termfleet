@@ -135,6 +135,9 @@ def main():
     total['k_per_turn'] = round(total['k_tokens'] / total['turns']) if total['turns'] else 0
     total['share_pct'] = 100 if total['k_tokens'] else 0
     print('TOTAL'.ljust(20) + ''.join(str(total[c]).rjust(14) for c in cols))
+    # S2.5 (D70): the measure for smaller turns is tokens per day, so the window's total is also shown per 24 hours.
+    hours = max((end - start) / 3600000, 1 / 60)
+    print(f"\nTokens: {total['k_tokens']}k in {hours:.1f} h = {round(total['k_tokens'] * 24 / hours)}k per day, {total['k_per_turn']}k per turn")
     bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
           f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, errors {total['errors']})")
