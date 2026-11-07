@@ -1,6 +1,7 @@
 /** Fixed, behavior-specific completion authority. Serialized receipts are audit only. */
 import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE,PLAN_PROGRESS_POLICY,planProofDigest,collectInstalledPlanProgress,inspectPlanProgressEvidence} from '../../scripts/lib/plan-progress-recipe.mjs';
 import {AUTOMATION_PAUSE_RECIPE,AUTOMATION_PAUSE_SCOPE,AUTOMATION_PAUSE_POLICY,collectAutomationPause,inspectAutomationPause} from '../../scripts/lib/automation-pause-recipe.mjs';
+import {RESTART_WAKE_RECIPE,RESTART_WAKE_SCOPE,RESTART_WAKE_POLICY,collectRestartWake,inspectRestartWake} from '../../scripts/lib/restart-wake-recipe.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,7 +15,9 @@ const need=(condition,message)=>{if(!condition)throw Error(message);};
 const RECIPES=new Map([[PLAN_PROGRESS_RECIPE,Object.freeze({scope:PLAN_PROGRESS_SCOPE,policy:PLAN_PROGRESS_POLICY,excluded:Object.freeze(['S2.38','S2.39']),
   collect:collectInstalledPlanProgress,inspect:inspectPlanProgressEvidence})],
   [AUTOMATION_PAUSE_RECIPE,Object.freeze({scope:AUTOMATION_PAUSE_SCOPE,policy:AUTOMATION_PAUSE_POLICY,excluded:Object.freeze(['S2.35']),
-  collect:collectAutomationPause,inspect:inspectAutomationPause})]]);
+  collect:collectAutomationPause,inspect:inspectAutomationPause})],
+  [RESTART_WAKE_RECIPE,Object.freeze({scope:RESTART_WAKE_SCOPE,policy:RESTART_WAKE_POLICY,excluded:Object.freeze(['S2.25']),
+  collect:collectRestartWake,inspect:inspectRestartWake})]]);
 const recipeEntry=id=>{const entry=RECIPES.get(id);need(entry,'No registered verifier supports this policy');return entry;};
 const recipeOfPolicy=row=>{let id;try{id=JSON.parse(row.policy_json).recipe;}catch{id=null;}return recipeEntry(id);};
 /** Fixed host read-only canonical authority; never creates or migrates a plan. */
