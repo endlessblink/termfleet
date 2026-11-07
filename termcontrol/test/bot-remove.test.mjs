@@ -111,6 +111,7 @@ test('Remove bot… from the row menu: confirm sheet, gone from list, Bring back
       await p.locator('.close-sheet [data-confirm]').click();
       await p.waitForFunction(() => !document.querySelector('.close-sheet'), null, { timeout: 10000 });
       await row.waitFor({ state: 'detached', timeout: 10000 });
+      await p.locator('.fleet-more').click(); // design A: the removed-bots list sits behind the three dots
       await p.locator('.removed-bots summary').click();
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-removed-list-${width}.png` });
       await p.locator(`[data-restore="${ids['Remove test']}"]`).click();
