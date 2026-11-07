@@ -51,9 +51,14 @@ export function processesHtml(processes, now = Date.now()) {
   const card = (p) => {
     const ran = Math.max(1, Math.round((now - Number(p.startedAt || now)) / 60_000));
     const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
-    const pct = usual ? Math.min(95, Math.round((ran / usual) * 100)) : 0;
-    const eta = !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
-    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.now ? `<p class="wp-now" dir="auto">${esc(p.now)}</p>` : ''}${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${usual ? `<div class="wp-bar5"><i style="width:${pct}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+    const g = p.progress || null;
+    // S2.64: the bar shows the agent's REAL progress. Steps known = real percent; otherwise a moving "working, no estimate" bar, never a time guess.
+    const steps = g?.steps && g.steps.total > 0 ? g.steps : null;
+    const pct = steps ? Math.min(steps.done >= steps.total ? 100 : 95, Math.round((steps.done / steps.total) * 100)) : 0;
+    const quietMin = g?.silentMs ? Math.max(1, Math.round(g.silentMs / 60_000)) : 0;
+    const label = g?.state === 'waiting-on-noam' ? 'ממתין לך' : g?.state === 'quiet' ? `שקט כבר ${quietMin} דקות` : steps ? `שלב ${Math.min(steps.total, steps.done + 1)} מתוך ${steps.total}` : g?.overdue ? 'לוקח יותר מהרגיל' : g ? 'עובד, אין הערכת זמן' : null;
+    const eta = label ? label : !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.now ? `<p class="wp-now" dir="auto">${esc(p.now)}</p>` : ''}${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${g ? `<div class="wp-bar5 wp-${esc(g.state)}"><i${steps ? ` style="width:${pct}%"` : ' class="wp-indet"'}></i></div>` : usual ? `<div class="wp-bar5"><i style="width:${Math.min(95, Math.round((ran / usual) * 100))}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
   };
   return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
 }
