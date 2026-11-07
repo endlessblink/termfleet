@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { buildTerminalProgress } from './terminal-progress.mjs';
 import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
@@ -1300,7 +1301,10 @@ const handle = async (req, res) => {
       const orderCheck = String(bots.read(botId)?.workOrder?.checks?.find((c) => !c.met)?.text || '').replace(/\s+/g, ' ').trim();
       const headline = isPlainPurpose(purpose, agent) ? purpose : (isPlainPurpose(orderCheck, agent) ? orderCheck : '');
       const nowLine = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
-      return { name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0 };
+      const touched = Number(pane.updatedAt) || Date.parse(pane.updatedAt) || null;
+      const progress = buildTerminalProgress({ turn: pane.turn, todos: pane.todos, now: nowLine, updatedAt: touched, turnEventAt: touched },
+        { startedAt: Number(h.at), durations, waitingOnNoam: stateOf(pane) === 'needs-you' ? 'The agent is waiting for Noam' : null, alive: pane.alive !== false });
+      return { name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
     }).filter(Boolean);
     return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
   }
