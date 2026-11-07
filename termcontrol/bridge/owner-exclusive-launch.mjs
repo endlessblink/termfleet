@@ -195,6 +195,10 @@ export function createExclusiveOwnerLauncher({bots,workspacePath,callerOptions={
    assertAdmission();
    const profile=buildOwnerLaunchSourceProfile({bots,callerOptions,workspacePath});
    const response=await requestSnapshot({type:'exclusiveOwnerSnapshot',version:1,callerReceiptRef:caller?.callerReceiptRef});assertAdmission();
+   // 7 Nov: the keeper answers exclusive_source_unconfigured when this install never gave it the trusted launch source (config helperOwnerSource). That is a
+   // different problem from a snapshot that does not match, and the bot must be able to say so instead of "could not verify" with the request left open.
+   if(response?.ok===true&&response.value?.type==='error'&&response.value.message==='exclusive_source_unconfigured')
+    return refused('exclusive_launch_not_configured','Starting a helper for an owner request is not switched on in this install: the keeper has no trusted launch source configured. Nothing was started. Do not retry; tell Noam the helper could not be started and why.');
    const snapshot=response?.ok===true&&response.value?.type==='exclusiveOwnerSnapshot'?response.value.snapshot:null,capture=snapshot?.capture;
    if(snapshot?.version!==1||!uuid(snapshot.authorityId)||!isDeepStrictEqual(snapshot.profile,profile)||capture?.ownerId!==caller?.id||capture.generationId!==caller.generationId
     ||capture.issuingTurnId!==caller.issuingTurnId||capture.callerReceiptRef!==caller.callerReceiptRef||capture.provider!=='codex'||capture.sessionId!==caller.sessionId
