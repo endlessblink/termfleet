@@ -30,6 +30,21 @@ function App() {
   const hydrating = useWorkspaceStore((state) => state.hydrating);
   const workspaceMode = useWorkspaceStore((state) => state.workspaceUiState.workspaceMode);
 
+  // Map is home (2026-11-06): the top bar that owns Ctrl+Shift+F is hidden in full-window focus,
+  // so the same key could never leave it. Listen here (always mounted, capture phase) while focused.
+  useEffect(() => {
+    if (!immersiveTerminal.enabled) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        event.stopPropagation();
+        useWorkspaceStore.getState().exitImmersiveTerminal();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [immersiveTerminal.enabled]);
+
   useEffect(() => {
     // Restore and reconnect the durable pane graph once. Late daemon sessions
     // need only the cheap live-session reconciliation; repeating full hydration
