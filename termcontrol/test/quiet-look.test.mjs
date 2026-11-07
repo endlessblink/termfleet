@@ -8,14 +8,17 @@ const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf
 const sidebar = fs.readFileSync(new URL('../../src/components/BotsSidebarSection.tsx', import.meta.url), 'utf8');
 const theme = fs.readFileSync(new URL('../../src/styles/theme.css', import.meta.url), 'utf8');
 
-test('bot rows in the chat show one line: the preview words are hidden, the status mark stays', () => {
-  assert.match(html, /\.bot-row \.rs-words,\.bot-row \.rs-detail\{display:none\}/);
-  assert.match(html, /\.bot-row \.room-copy\{display:flex;align-items:center;gap:10px\}/);
-  assert.doesNotMatch(html, /\.bot-row \.rs-mark\{display:none/);
+test('bot rows in the chat show one line: no preview words, the status lives in a dot on the shape', () => {
+  assert.match(html, /\.bots-home \.bot-row\{display:grid;grid-template-columns:10px 28px minmax\(0,1fr\) auto auto auto;/);
+  assert.match(html, /\.bots-home \.bot-row \.room-copy,\.bots-home \.bot-row \.bot-top\{display:contents\}/);
+  assert.match(html, /\.bots-home \.bot-row \.room-last>\*\{display:none\}/, 'the grey preview line and chip words are gone');
+  assert.match(html, /\.bots-home \.bot-row\[data-state=working\] \.room-last,[^{]*\{background:var\(--q-work\)\}/, 'the state still shows, as a dot');
+  assert.match(html, /\.bots-home \.bot-row\[data-state=needs-you\] \.room-last,[^{]*\{background:var\(--accent\)\}/);
 });
 
-test('bot replies are plain text, not boxed cards', () => {
-  assert.match(html, /\.msg\.assistant>\.bubble\{background:transparent;padding:2px 2px\}/);
+test('bot replies are plain text in a transcript, not boxed cards', () => {
+  assert.match(html, /#main \.bot-feed \.msg\.assistant>\.bubble\{grid-row:1;grid-column:2;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;/);
+  assert.match(html, /#main \.bot-feed \.msg::before\{content:attr\(aria-label\)/, 'who said it is a quiet label, not a bubble side');
 });
 
 test("the app's side list shows each bot on one line, its job only as a tooltip", () => {

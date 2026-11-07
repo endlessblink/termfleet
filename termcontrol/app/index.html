@@ -1461,15 +1461,234 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .search-hits:empty{display:none}
 @media(max-width:999px){.fleetbar .new-folder{display:none}}   /* the labelled New folder button sits right above */
 @media (prefers-reduced-motion:reduce){.usage-chev{transition:none}}
-/* Quiet look (Noam 2026-11-06, approved on the TermFleet redesign canvas): the grey preview line under
-   each bot "creates noise" — one line per bot; status stays in the dot and the unread count. Bot replies
-   read as plain text, not boxed cards; panels split by hairlines. Remove this block to undo. */
-:root{--bg:#131312;--line:#262623}
-.bot-row .room-copy{display:flex;align-items:center;gap:10px}
-.bot-row .bot-top{flex:1;min-width:0}
-.bot-row .room-last{flex:none}
-.bot-row .rs-words,.bot-row .rs-detail{display:none}
-.msg.assistant>.bubble{background:transparent;padding:2px 2px}
+/* ==== Quiet look (Noam 2026-11-06, R-24771) ============================================================
+   Spec: docs/design/quiet-redesign-2026-11-06/BotsQuiet.dc.html (desktop) and BotsPhone.dc.html (phone).
+   "super noisey, agents names are aligned to the center for no reason and the agent panel is too wide".
+   One floor colour, hairlines instead of boxes, one line per bot (filled shape + status dot + name + mono
+   time), icons instead of words (words stay as tooltips / accessible names), the chat as a transcript
+   (who · what, left-aligned), and the orange cursor mark only for "you are here" and "needs you".
+   Everything here is presentation; every control, testid and label is still in the DOM. Remove to undo. */
+:root{--bg:#131312;--line:#262623;--q-line:#22221f;--q-name:#c9c7bf;--q-mid:#86857f;--q-faint:#6f6e68;--q-work:#e0b45c;--q-ok:#7fbf8e;--q-off:#4a4945;--q-hover:rgba(235,233,225,.035)}
+:root[data-theme="light"]{--q-line:var(--line);--q-name:#3a3631;--q-mid:#6b645b;--q-faint:#776f65;--q-work:#a87512;--q-ok:#3f8a53;--q-off:#b9b2a8;--q-hover:rgba(38,34,30,.04)}
+.tab-label,.fleet-tools .new-folder-row .new-folder-label,.terminal-health-status{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* -- Layout: a narrower list (300px), transcript centred at 640px, a 272px snapshot column -- */
+@media(min-width:1000px){
+ body{grid-template-columns:300px minmax(0,1fr);grid-template-rows:minmax(68px,auto) minmax(0,1fr) auto}
+ .side-heading{height:68px}
+ body.chat #fleet-side{border-inline-end:1px solid var(--q-line)}
+ .sendstate{left:324px}
+ body.bot-view main{max-width:none;padding:40px 48px 16px}
+ body.bot-view main>.bot-feed{max-width:640px;margin-inline:auto}
+ #main .bot-feed .msg>.msg-time{position:absolute;inset-inline-start:0;top:24px;width:64px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ body.bot-view>header,body.bot-view header{min-height:68px!important;height:68px;padding:0 20px 0 40px!important;border-bottom:1px solid var(--q-line)}
+}
+@media(min-width:1000px) and (max-width:1439px){body.bot-view #work-dashboard.expanded:not([hidden]){width:calc(100% - 300px);inset-block-start:68px}}
+@media(min-width:1440px){body.chat.bot-view{grid-template-columns:300px minmax(0,1fr) 272px}}
+
+/* -- The list column: heading, usage as tiny bars, icon tabs, quiet tools -- */
+#fleet-side .side-heading{padding:0 12px 0 24px;border-bottom:0;font-size:15px;font-weight:500}
+#fleet-side .side-count{font:11px var(--mono);color:var(--q-faint);margin-inline-end:6px}
+#fleet-side .side-content{padding:0 0 16px}
+main .fleet-content{padding-inline:0}
+.fleet-content>.usage-line{margin:0 12px 6px 14px;border-radius:0}
+.usage-line>summary{gap:16px;min-height:44px;padding:0 10px;border-radius:8px;font:11px var(--mono);color:var(--q-faint)}
+.usage-line>summary:hover,.usage-line>summary:focus-visible{background:var(--q-hover)}
+.usage-line .usage-brief{align-items:center;gap:6px}
+.usage-line .usage-name{font:11px var(--mono);color:var(--q-mid)}
+.usage-line .usage-brief>i{display:none}
+.usage-line .usage-brief>b{display:inline-block;width:26px;height:3px;border-radius:2px;font-size:0;line-height:0;color:transparent;background:linear-gradient(to right,var(--q-mid) calc(var(--p,0) * 1%),var(--line) 0)}
+.usage-line .usage-brief>b.low{background:linear-gradient(to right,var(--accent) calc(var(--p,0) * 1%),var(--line) 0)}
+.usage-line .usage-chev{color:var(--q-faint)}
+.fleet-content>.fleet-tabs{display:flex;gap:2px;margin:0 0 4px;padding:0 12px 0 14px;border:0;border-bottom:1px solid var(--q-line);border-radius:0;background:none}
+.fleet-tabs button,.fleet-tabs [data-tab=health]{position:relative;flex:none;gap:6px;min-width:44px;min-height:44px;padding:0 10px;border-radius:0;background:none;color:var(--q-mid);font:11px var(--mono)}
+.fleet-tabs button:hover{color:var(--text);background:none}
+.fleet-tabs button[aria-selected=true]{background:none;color:var(--text)}
+.fleet-tabs button[aria-selected=true]::after{content:"";position:absolute;inset-inline:calc(50% - 6px);bottom:-1px;height:2px;border-radius:1px;background:var(--accent)}
+.fleet-tabs .tab-icon{width:19px;height:19px;flex:none}
+.fleet-tabs .tab-count{font:11px var(--mono);color:var(--q-faint);opacity:1}
+.fleet-tabs .tab-need,.fleet-tabs .tab-need-term{min-width:0;height:auto;padding:0;border-radius:0;background:none;font:500 11px var(--mono);color:var(--accent)}
+.fleet-tabs .tab-need-term{color:var(--terminals)}
+.fleet-tabs button:focus-visible,.fleet-search-open:focus-visible,.fleet-tools .new-folder-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
+.fleet-tools{gap:2px;margin:2px 0 6px;padding:0 12px 0 14px}
+.fleet-search-open{width:44px;height:44px;border:0;border-radius:8px;color:var(--q-mid)}
+.fleet-search-open:hover,.fleet-search-open:focus-visible{background:var(--q-hover);color:var(--text)}
+.fleet-tools .fleet-search{height:44px;border:0;border-bottom:1px solid var(--q-line);border-radius:0;background:transparent}
+.fleet-tools .new-folder-row,.fleet-tools.searching .new-folder-row{min-width:44px;min-height:44px;padding:0 10px;gap:4px;border:0;border-radius:8px;background:none;color:var(--q-mid);justify-content:center}
+.fleet-tools .new-folder-row:hover{background:var(--q-hover);color:var(--text)}
+.fleet-tools .new-folder-plus{font-size:15px}
+
+/* -- One line per bot: mark · filled shape with its status dot · name · (needs you) · unread · time -- */
+.bots-home{gap:14px;margin:0 0 24px}
+.bots-home .bots-list{gap:0}
+.bots-home .bot-row{display:grid;grid-template-columns:10px 28px minmax(0,1fr) auto auto auto;column-gap:0;align-items:center;min-height:46px;padding:9px 16px 9px 4px;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;text-align:start}
+.bots-home .bot-row::before{content:"";grid-row:1;grid-column:1;justify-self:center;width:3px;height:16px;border-radius:1px;background:transparent}
+.bots-home .bot-row.open-chat{box-shadow:none;border-radius:0;background:var(--q-hover)}
+.bots-home .bot-row.open-chat::before{background:var(--accent)}
+.bots-home .bot-row:hover,.bots-home .bot-row:focus-visible{background:var(--q-hover)}
+.bots-home .bot-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bots-home .bot-row>.bot-avatar,.bots-home .bot-row>.group-faces{grid-row:1;grid-column:2;position:relative;width:28px;height:28px;box-shadow:none;animation:none;border-radius:0}
+.bots-home .bot-row>.bot-avatar svg{width:28px;height:28px}
+.bots-home .bot-row .room-copy,.bots-home .bot-row .bot-top{display:contents}
+.bots-home .bot-row .room-name{grid-row:1;grid-column:3;min-width:0;margin:0 0 0 10px;font-size:14px;font-weight:400;color:var(--q-name);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+:root:dir(rtl) .bots-home .bot-row .room-name{text-align:right;margin:0 10px 0 0}
+.bots-home .bot-row[data-state=idle] .room-name,.bots-home .bot-row[data-state=""] .room-name{color:var(--q-mid)}
+.bots-home .bot-row.unread .room-name,.bots-home .bot-row[data-state=needs-you] .room-name,.bots-home .bot-row[data-state=pending] .room-name,.bots-home .bot-row:hover .room-name{color:var(--text)}
+.bots-home .bot-row.open-chat .room-name{color:var(--text);font-weight:500}
+.bots-home .bot-row .bot-when{grid-row:1;grid-column:6;min-width:24px;margin-inline-start:10px;text-align:end;font:11px var(--mono);color:var(--q-faint)}
+.bots-home .bot-row.unread .bot-when{color:var(--q-faint)}
+.bots-home .bot-row>.bot-unread{grid-row:1;grid-column:5;min-width:0;height:auto;margin-inline-start:10px;padding:0;border-radius:0;background:none;font:500 11.5px var(--mono);color:var(--text)}
+.bots-home .bot-row[data-state=needs-you]::after,.bots-home .bot-row[data-state=pending]::after{content:"";grid-row:1;grid-column:4;width:6px;height:6px;margin-inline-start:10px;border-radius:50%;background:var(--accent)}
+/* The state is the dot on the shape's corner; the old chip and red mark are folded into it (words stay in the row's label). */
+.bots-home .bot-row .room-last{grid-row:1;grid-column:2;justify-self:end;align-self:end;position:relative;z-index:1;display:block;width:9px;height:9px;margin:0 -2px -2px 0;border:2px solid var(--bg);border-radius:50%;box-sizing:content-box;overflow:hidden;background:var(--q-off);font-size:0}
+.bots-home .bot-row .room-last>*{display:none}
+.bots-home .bot-row[data-state=working] .room-last,.bots-home .bot-row[data-state=agents] .room-last{background:var(--q-work)}
+.bots-home .bot-row[data-state=needs-you] .room-last,.bots-home .bot-row[data-state=pending] .room-last{background:var(--accent)}
+.bots-home .bot-row[data-state=done] .room-last{background:var(--q-ok)}
+.bots-home .bot-row.open-chat .room-last,.bots-home .bot-row:hover .room-last{border-color:var(--bg)}
+.bots-home .bot-row[aria-pressed]{grid-template-columns:30px 28px minmax(0,1fr) auto auto auto}
+.bots-home .bot-row[aria-pressed]::before{display:none}
+.bots-home .bot-row>.bot-select-mark{grid-row:1;grid-column:1;width:20px;height:20px;border-radius:5px}
+/* Group rows: two small faces, the name, the time — the last message moves to the label. */
+.bots-home .group-row>.group-faces{display:flex;width:auto;min-width:28px}
+.bots-home .group-row>.group-faces .bot-avatar,.bots-home .group-row>.group-faces .bot-avatar svg{width:20px;height:20px}
+.bots-home .group-row .room-last{display:none}
+.bots-home .chat-group-entry{display:flex;align-items:center}
+.bots-home .chat-group-entry>.group-row{flex:1;min-width:0}
+.bots-home .bots-groups h3{margin:6px 0 2px;padding:0 24px;font-size:12px;font-weight:400;color:var(--q-faint)}
+.bots-home .bots-actions{display:flex;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;padding:0 12px 0 14px;gap:2px}
+.bots-home .bots-actions button{width:auto;flex:none;justify-content:flex-start;text-align:start}
+.bots-home .bots-quiet-list{display:flex;flex-direction:column;align-items:flex-start;padding:0 12px 0 14px}
+.bots-home .bots-actions button,.bots-home .bots-quiet{min-height:44px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--q-mid);font:inherit;font-size:13px;font-weight:400}
+.bots-home .bots-actions button:hover,.bots-home .bots-quiet:hover{background:var(--q-hover);color:var(--text)}
+@media(prefers-reduced-motion:no-preference){.bots-home .bot-row{transition:background-color .15s cubic-bezier(.16,1,.3,1)}}
+
+/* -- Chat header: shape · name · model in mono (amber dot while it works) · icon actions -- */
+body.bot-view header #title{display:flex;align-items:center;gap:14px;font-size:16px;font-weight:500}
+body.bot-view header .bot-names{display:flex;align-items:baseline;gap:14px;min-width:0}
+body.bot-view header .bot-names bdi{font-weight:500;white-space:nowrap}
+body.bot-view header .bot-names .bot-brain{display:inline-flex;align-items:center;gap:8px;font:400 12px var(--mono);color:var(--q-mid);white-space:nowrap}
+body.bot-view header #title:has(.bot-avatar.head.working) .bot-brain::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--q-work)}
+body.bot-view header .back,.work-toggle,.bot-menu-button{width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--q-mid)}
+body.bot-view header .back:hover,.work-toggle:hover,.work-toggle[aria-expanded=true],.bot-menu-button:hover{background:var(--q-hover);color:var(--text)}
+.work-toggle svg{width:18px;height:18px}
+.bot-menu-button svg{width:18px;height:18px;transform:rotate(90deg)}
+
+/* -- The conversation as a transcript: a mono "who" column, then the words; nothing boxed -- */
+#main .bot-feed{gap:0}
+#main .bot-feed .msg,#main .bot-feed .msg.user,#main .bot-feed .msg:not(.user){display:grid;grid-template-columns:64px minmax(0,1fr) 44px;column-gap:16px;row-gap:2px;margin:0 0 30px;min-width:0}
+#main .bot-feed .msg::before{content:attr(aria-label);grid-row:1;grid-column:1;padding-top:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:lowercase;font:11px/1.6 var(--mono);color:var(--q-mid)}
+#main .bot-feed .msg.user::before{color:var(--q-faint)}
+#main .bot-feed .msg>.bubble,#main .bot-feed .msg.user>.bubble,#main .bot-feed .msg.assistant>.bubble{grid-row:1;grid-column:2;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--text);font-size:15px;line-height:1.6}
+#main .bot-feed .msg.assistant>.bubble{font-size:15.5px;line-height:1.75}
+#main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.msg-time,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:2;margin:0;text-align:start}
+#main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from{grid-row:1;align-self:start;margin-top:-22px;font-size:12px;color:var(--q-faint)}
+#main .bot-feed .msg>.msg-time{font:11px var(--mono);color:var(--q-faint);opacity:1}
+#main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:3;color:var(--q-faint)}
+#main .bot-feed .msg>.message-menu[open]{grid-column:1/-1}
+@media(hover:hover) and (pointer:fine){#main .bot-feed .msg>.msg-time{opacity:0;transition:opacity .15s}#main .bot-feed .msg:is(:hover,:focus-within)>.msg-time{opacity:1}#main .bot-feed .msg>.message-menu:not([open])>summary{opacity:0;transition:opacity .15s}#main .bot-feed .msg:hover>.message-menu>summary,#main .bot-feed .msg>.message-menu>summary:focus-visible{opacity:1}}
+#main .bot-feed .msg-link{color:var(--text);text-decoration-color:var(--q-off);text-decoration-thickness:1px;text-underline-offset:4px}
+#main .bot-feed .msg-link::after{content:"\2197";margin-inline-start:6px;font-size:12px;color:var(--q-mid);text-decoration:none;display:inline-block}
+#main .bot-feed .link-copy{color:var(--q-faint)}
+/* Steps the bot took: one quiet mono line, aligned with the words. */
+#main .bot-feed>.housekeeping{margin:0 0 30px;padding:0 44px 0 80px;border:0;border-radius:0;background:none;font:12px/1.9 var(--mono);color:var(--q-mid)}
+#main .bot-feed>.housekeeping>summary{display:flex;align-items:center;padding:0;min-height:44px}
+#main .bot-feed>.housekeeping li{padding:0}
+#main .bot-feed .bot-activity,#main .bot-feed .bot-note{margin:0 0 18px;padding-inline-start:80px;font:12px/1.8 var(--mono);color:var(--q-mid)}
+#main .bot-feed .busyline{max-width:none;margin:0 0 24px;padding:0 0 0 80px;gap:8px;font:12px var(--mono);color:var(--q-mid)}
+#main .bot-feed .busyline .busyorb{width:6px;height:6px;flex:none;border-radius:50%;background:var(--q-work)}
+#main .bot-feed .busyline .busyorb i{display:none}
+#main .bot-feed .busyline .busytext{font:12px var(--mono);color:var(--q-mid);background:none;animation:none}
+
+/* -- Composer: a hairline, the orange prompt and cursor, the words, icon actions -- */
+body .composer.bot-composer{max-width:640px;width:calc(100% - 40px);margin:0 auto calc(20px + env(safe-area-inset-bottom));padding:14px 0 0;border:0;border-top:1px solid var(--q-line);border-radius:0;background:transparent;box-shadow:none}
+body .bot-composer .stack{flex-wrap:nowrap;gap:2px;align-items:center}
+body .bot-composer .stack::before{content:"\203A";order:-1;flex:none;align-self:center;padding:0 8px 0 2px;font:14px var(--mono);color:var(--accent)}
+body .bot-composer .stack:has(textarea:placeholder-shown:not(:focus))::before{padding-inline-end:16px;background:linear-gradient(var(--accent),var(--accent)) right 1px center/7px 15px no-repeat}
+:root:dir(rtl) body .bot-composer .stack::before{content:"\2039"}
+:root:dir(rtl) body .bot-composer .stack:has(textarea:placeholder-shown:not(:focus))::before{padding:0 2px 0 16px;background-position:left 1px center}
+body .bot-composer .stack textarea{order:0;flex:1 1 0;min-width:0;min-height:44px;padding:11px 2px;border:0;background:transparent;color:var(--text);font-size:15px;caret-color:var(--accent)}
+body .bot-composer .stack textarea::placeholder{color:var(--q-faint)}
+body .bot-composer .bot-model-pill{order:1;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:none;font:11px var(--mono);color:var(--q-faint);max-width:150px;overflow:hidden;text-overflow:ellipsis}
+body .bot-composer .bot-model-pill:hover{background:var(--q-hover);color:var(--text)}
+body .bot-composer .bot-attach{order:2}body .bot-composer .bot-paste{order:3}body .bot-composer .bot-mic{order:4}body .bot-composer .bot-stop{order:5}body .bot-composer .stack .send{order:6;margin-inline-start:0}
+body .bot-composer .bot-attach,body .bot-composer .bot-paste,body .bot-composer .bot-mic,body .bot-composer .bot-stop,body .bot-composer .stack .send{flex:none;width:44px;height:44px;min-width:44px;border:0;border-radius:8px;background:transparent;color:var(--q-mid);box-shadow:none}
+body .bot-composer .bot-attach svg,body .bot-composer .bot-paste svg,body .bot-composer .bot-mic svg,body .bot-composer .bot-stop svg,body .bot-composer .stack .send svg{width:18px;height:18px}
+body .bot-composer .stack .send{color:var(--text)}
+body .bot-composer .stack .send.stopping,body .bot-composer .bot-stop{color:var(--text);background:transparent}
+body .bot-composer :is(.bot-attach,.bot-paste,.bot-mic,.bot-stop,.send):hover{background:var(--q-hover);color:var(--text)}
+body .bot-composer :is(.bot-attach,.bot-paste,.bot-mic,.bot-stop,.send,.bot-model-pill):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+body .bot-composer .bot-mic.rec{color:#e5484d;background:transparent}
+
+/* -- Snapshot column: a heading, then dots and words; no cards -- */
+#work-dashboard{padding:22px;border:0;border-left:1px solid var(--q-line);background:var(--bg)}
+:root:dir(rtl) #work-dashboard{border-left:0;border-right:1px solid var(--q-line)}
+#work-dashboard .work-heading h2{font-size:15px;font-weight:500}
+#work-dashboard .work-fresh{margin:2px 0 18px;font:11px var(--mono);color:var(--q-faint)}
+#work-dashboard section+section{margin-top:22px}
+#work-dashboard h3{margin:0 0 10px;font-size:12px;font-weight:400;color:var(--q-faint)}
+#work-dashboard .work-category,#work-dashboard .work-empty{font-size:13px;color:var(--q-mid)}
+#work-dashboard .wp-lane-title{margin:0 0 6px;font:11px var(--mono);color:var(--q-faint)}
+#work-dashboard .wp-lane.need .wp-lane-title{color:var(--q-faint)}
+#work-dashboard .wp-req,#work-dashboard .wp-wait{display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:12px;align-items:baseline;margin:0;padding:8px 0;border-radius:0;background:none}
+#work-dashboard .wp-req p{font-size:13.5px;line-height:1.55;color:var(--q-name)}
+#work-dashboard .wp-dot{width:6px;height:6px;margin:0;align-self:baseline;transform:translateY(-1px);background:var(--q-off)}
+#work-dashboard .wp-wait .wp-dot{background:var(--accent)}
+#work-dashboard .wp-work .wp-dot{background:var(--q-work)}
+#work-dashboard .wp-ok .wp-dot{background:var(--q-ok)}
+#work-dashboard .wp-when,#work-dashboard .wp-state{font:11px/1.7 var(--mono);color:var(--q-faint)}
+#work-dashboard .wp-acts{gap:2px;margin-top:4px}
+#work-dashboard .wp-acts button,#work-dashboard .wp-bar button{min-height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--q-mid);font-size:12.5px}
+#work-dashboard .wp-acts button:hover,#work-dashboard .wp-bar button:hover{background:var(--q-hover);color:var(--text)}
+#work-dashboard .wp-proc,#work-dashboard .wp-agent{margin:0;padding:8px 0;border:0;border-radius:0;background:none}
+#work-dashboard .wp-proc b{gap:12px;font-size:13.5px;font-weight:400;color:var(--q-name)}
+#work-dashboard .wp-proc p,#work-dashboard .wp-meta{padding-inline-start:18px;font-size:12.5px;color:var(--q-mid)}
+#work-dashboard .wp-bar5{height:2px;margin:8px 0 4px 0;margin-inline-start:18px;background:var(--line)}
+#work-dashboard .wp-bar5 i{background:var(--q-work)}
+#work-dashboard .wp-eta{padding-inline-start:18px;font:11px var(--mono);color:var(--q-faint)}
+#work-dashboard .wp-old{margin:4px 0 0;padding:0;border:0;border-top:1px solid var(--q-line);border-radius:0}
+#work-dashboard .wp-old>summary{min-height:44px;align-items:center;font-size:12.5px;color:var(--q-mid)}
+#work-dashboard .work-status{padding:0;background:none;font:11px var(--mono)}
+#work-dashboard .wp-actions a{padding:0;background:none;color:var(--text);text-decoration:underline;text-decoration-color:var(--q-off);text-underline-offset:4px}
+@media(max-width:999px){#work-dashboard .wp-acts button,#work-dashboard .wp-bar button{min-height:44px}}
+
+/* -- Health: a dot per terminal, the words in its tooltip; plain sections, no cards -- */
+.health-page{gap:12px;padding:16px 24px;border:0;border-top:1px solid var(--q-line);border-radius:0;background:none}
+.health-page h2{font-size:15px}
+.health-page .health-note{font-size:12.5px;color:var(--q-mid)}
+.terminal-health-list{list-style:none;margin:0;padding:0}
+.terminal-health-list>li{position:relative;display:grid;grid-template-columns:8px minmax(0,1fr);column-gap:12px;align-items:baseline;padding:8px 0;border:0;background:none}
+.terminal-health-list>li::before{content:"";grid-row:1;grid-column:1;width:7px;height:7px;border-radius:50%;background:var(--q-off);transform:translateY(-1px)}
+.terminal-health-list>li>*{grid-column:2;margin:0}
+.terminal-health-list>li[data-health=alive]::before{background:var(--q-ok)}
+.terminal-health-list>li[data-health=sleeping]::before{background:var(--q-mid)}
+.terminal-health-list>li:is([data-health=stuck],[data-health=checking],[data-health=recovering])::before{background:var(--q-work)}
+.terminal-health-list>li:is([data-health=dead],[data-health=blocked])::before{background:#e5484d}
+.terminal-health-list .terminal-health-name{font-size:14px;color:var(--text)}
+.terminal-health-list p,.terminal-health-list small{display:block;font-size:12.5px;color:var(--q-mid)}
+
+/* -- Phone (BotsPhone.dc.html): label above the words, full-bleed rows, 44px targets -- */
+@media(max-width:999px){
+ body.bot-view main{padding:26px 20px 12px}
+ body.bot-view header{border-bottom:1px solid var(--q-line)}
+ #main .bot-feed .msg,#main .bot-feed .msg.user,#main .bot-feed .msg:not(.user){grid-template-columns:minmax(0,1fr) 44px;column-gap:4px;margin-bottom:24px}
+ #main .bot-feed .msg::before{grid-row:1;grid-column:1;padding-top:0}
+ #main .bot-feed .msg>.bubble,#main .bot-feed .msg.user>.bubble,#main .bot-feed .msg.assistant>.bubble{grid-row:2;grid-column:1;font-size:15.5px}
+ #main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.msg-time,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:1}
+ #main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from{grid-row:auto;margin-top:0}
+ #main .bot-feed .msg>.message-menu:not([open]){grid-row:1/span 2;grid-column:2;align-self:start}
+ #main .bot-feed>.housekeeping,#main .bot-feed .bot-activity,#main .bot-feed .bot-note,#main .bot-feed .busyline{padding-inline:0}
+ body .composer.bot-composer{width:100%;max-width:none;margin:0;padding:6px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--q-line)}
+ body .bot-composer .stack{flex-wrap:wrap}
+ body .bot-composer .stack textarea{flex:1 1 calc(100% - 40px)}
+ body .bot-composer .stack .send{order:1}
+ body .bot-composer .bot-model-pill{order:2;margin-inline-end:auto}
+ body .bot-composer .stack textarea{flex-basis:calc(100% - 90px)}
+ .bots-home .bot-row{padding-inline-end:20px}
+}
+@media(max-width:360px){body .bot-composer .bot-model-pill{max-width:96px}}
+@media(max-width:999px){#main .bots-home{padding-bottom:35dvh}}
+@media(max-width:430px){body.bot-view header .bot-names .bot-brain{font-size:0;gap:0}}
 </style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
@@ -1999,7 +2218,7 @@ function limitCard(){
 }
 document.addEventListener('click',event=>{const b=event.target.closest?.('.claude-approval-btn');if(b){event.preventDefault();event.stopPropagation();void claudeApprovalCall(Number(b.dataset.claudeHours));}},true);
 void claudeApprovalCall();setInterval(()=>void claudeApprovalCall(),60000);
-const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) || !list.length)return '';const brief=p=>`<span class="usage-brief"><span class="usage-name">${esc(p.label)}</span>${p.known && p.windows.length?p.windows.map(w=>`<b class="${w.remainingPercent<=20?'low':''}">${w.remainingPercent}%</b>`).join('<i aria-hidden="true">·</i>'):`<span class="usage-unknown">${ui('unknown','לא ידוע')}</span>`}</span>`;const open=sessionStorage.getItem('termcontrol-usage-open')==='open';return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left: 5 hours, then week. Tap for reset times','כמה נשאר מהמנוי: 5 שעות, ואז שבוע. הקשה לזמני האיפוס')}">${list.map(brief).join('')}<svg class="usage-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(p=>`<div class="usage-row" title="${p.observedAt?ui(`Read from this computer, updated ${new Date(p.observedAt).toLocaleString(usageLocale())}`,`נקרא מהמחשב, עודכן ${new Date(p.observedAt).toLocaleString(usageLocale())}`):ui('Nothing recorded on this computer yet','עוד לא נרשם במחשב')}"><span class="usage-name">${esc(p.label)}</span><span class="usage-windows">${p.known?p.windows.map(usageWindow).join(''):`<span class="usage-window">${ui('unknown','לא ידוע')}</span>`}</span></div>`).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
+const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) || !list.length)return '';const brief=p=>`<span class="usage-brief"><span class="usage-name">${esc(p.label)}</span>${p.known && p.windows.length?p.windows.map(w=>`<b class="${w.remainingPercent<=20?'low':''}" style="--p:${Math.max(0,Math.min(100,Number(w.remainingPercent)||0))}" title="${esc(p.label)} ${w.remainingPercent}%">${w.remainingPercent}%</b>`).join('<i aria-hidden="true">·</i>'):`<span class="usage-unknown">${ui('unknown','לא ידוע')}</span>`}</span>`;const open=sessionStorage.getItem('termcontrol-usage-open')==='open';return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left: 5 hours, then week. Tap for reset times','כמה נשאר מהמנוי: 5 שעות, ואז שבוע. הקשה לזמני האיפוס')}">${list.map(brief).join('')}<svg class="usage-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(p=>`<div class="usage-row" title="${p.observedAt?ui(`Read from this computer, updated ${new Date(p.observedAt).toLocaleString(usageLocale())}`,`נקרא מהמחשב, עודכן ${new Date(p.observedAt).toLocaleString(usageLocale())}`):ui('Nothing recorded on this computer yet','עוד לא נרשם במחשב')}"><span class="usage-name">${esc(p.label)}</span><span class="usage-windows">${p.known?p.windows.map(usageWindow).join(''):`<span class="usage-window">${ui('unknown','לא ידוע')}</span>`}</span></div>`).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
 const stallAge = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
 const statusHtml = (pane) => {
   const unknown = avatarState(pane)==='unknown';
@@ -2937,7 +3156,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
   const botsNeed=botList.filter(b=>!b.hidden).reduce((n,b)=>n+(Number(b.unread)||0),0),termsNeed=panes.filter(p=>p.attention).length;   // same counts as the dock icon
   const need=(n,kind='')=>n?`<span class="tab-need${kind?' tab-need-'+kind:''}" aria-label="${kind==='term'?ui(`${n} waiting for you`,`${n} ממתינים לך`):ui(`${n} unread`,`${n} שלא נקראו`)}">${n>99?'99+':n}</span>`:'';
-  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}">${ui('Bots','בוטים')}<span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}">${ui('Terminals','מסופים')}<span class="tab-count">${panes.length}</span>${need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}">${ui('Health','מצב')}</button></div>`;
+  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
   patchFleet(container,waitingHtml(waitingItems)+usageHtml(r.usage)+tabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'?searchBox(botsFolderRow)+botsHomeHtml(botsData):searchBox(folderRow)+bar+roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)));
@@ -3525,7 +3744,7 @@ async function loadTerminalHealth(){
 function terminalHealthHtml(h){
   if(!h)return '';
   const words={alive:ui('Alive','חי'),stuck:ui('Stuck · still alive','תקוע · עדיין חי'),sleeping:ui('Sleeping','ישן'),unknown:ui('Cannot verify','לא ניתן לאמת'),checking:ui('Checking before recovery','בודק לפני שחזור'),dead:ui('Dead','מת'),recovering:ui('Restoring conversation','משחזר שיחה'),retired:ui('Closed · task finished','נסגר · המשימה הסתיימה'),blocked:ui('Recovery needs attention','השחזור דורש בדיקה')};
-  const rows=h.terminals.map(p=>{const status=Object.hasOwn(words,p.status)?p.status:'unknown';return `<li data-health="${status}" data-key="health-${esc(p.id)}"><span class="terminal-health-name" dir="auto">${esc(p.project || ui('Terminal','מסוף'))}</span><span class="terminal-health-status">${words[status]}</span>${p.task?`<p dir="auto">${esc(p.task)}</p>`:''}${p.reason?`<p dir="auto">${esc(p.reason)}</p>`:''}${p.bot?.name?`<small dir="auto">${ui('Assigned bot','בוט אחראי')}: ${esc(p.bot.name)}</small>`:''}${p.lastActivityAt?`<small>${ui('Last recorded activity','פעילות אחרונה שנרשמה')}: ${esc(ago(p.lastActivityAt))}</small>`:''}${p.commits?.length?`<small>${ui(`${p.commits.length} recent commits preserved`,`${p.commits.length} שמירות עבודה אחרונות נשמרו`)}</small>`:''}</li>`;}).join('');
+  const rows=h.terminals.map(p=>{const status=Object.hasOwn(words,p.status)?p.status:'unknown';return `<li data-health="${status}" data-key="health-${esc(p.id)}" title="${words[status]}"><span class="terminal-health-name" dir="auto">${esc(p.project || ui('Terminal','מסוף'))}</span><span class="terminal-health-status">${words[status]}</span>${p.task?`<p dir="auto">${esc(p.task)}</p>`:''}${p.reason?`<p dir="auto">${esc(p.reason)}</p>`:''}${p.bot?.name?`<small dir="auto">${ui('Assigned bot','בוט אחראי')}: ${esc(p.bot.name)}</small>`:''}${p.lastActivityAt?`<small>${ui('Last recorded activity','פעילות אחרונה שנרשמה')}: ${esc(ago(p.lastActivityAt))}</small>`:''}${p.commits?.length?`<small>${ui(`${p.commits.length} recent commits preserved`,`${p.commits.length} שמירות עבודה אחרונות נשמרו`)}</small>`:''}</li>`;}).join('');
   return `<section class="health-page terminal-health" data-key="terminal-health" aria-label="${ui('Terminal health','מצב המסופים')}"><h2>${ui('Terminal health','מצב המסופים')}</h2>${h.canary?`<p class="health-note" data-key="canary">${h.canary.ok?ui('Self-test passed','בדיקה עצמית עברה')+' · '+new Date(h.canary.checkedAt||h.canary.at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}):ui('Self-test failed: ','בדיקה עצמית נכשלה: ')+esc(h.canary.error||'')}</p>`:''}<p class="health-note">${ui('Recovery requires both a missing process and more than five minutes without recorded activity. A live but stuck terminal is kept open.','שחזור מחייב גם תהליך שאינו קיים וגם יותר מחמש דקות ללא פעילות רשומה. מסוף תקוע שעדיין חי נשאר פתוח.')}</p>${terminalHealthUnavailable?`<p class="health-note" role="status">${ui('The latest check is unavailable. These are the last recorded results.','הבדיקה העדכנית לא זמינה. אלה התוצאות האחרונות שנרשמו.')}</p>`:''}${!h.daemon?`<p class="health-note">${ui('The terminal service is unreachable. Automatic recovery is paused.','שירות המסופים לא זמין. השחזור האוטומטי מושהה.')}</p>`:''}<ul class="terminal-health-list">${rows || `<li><p>${ui('No terminals to check.','אין מסופים לבדיקה.')}</p></li>`}</ul>${h.checkedAt?`<p class="health-note">${ui('Last checked','נבדק לאחרונה')}: ${esc(ago(h.checkedAt))}</p>`:''}</section>`;
 }
 function healthCardHtml(h,asPage=false){
@@ -3868,7 +4087,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   const headActions=document.createElement('div');headActions.className='bot-head-actions';
   headActions.innerHTML=`<button type="button" class="bot-menu-button" aria-haspopup="dialog" aria-label="${ui('Bot menu','תפריט הבוט')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button>`;
   document.querySelector('header[role=banner]').append(headActions);
-  const workButton=document.createElement('button');workButton.type='button';workButton.className='work-toggle';workButton.textContent='תמונת מצב';workButton.setAttribute('aria-controls','work-dashboard');workButton.setAttribute('aria-expanded','false');headActions.prepend(workButton);
+  const workButton=document.createElement('button');workButton.type='button';workButton.className='work-toggle';workButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM15 4v16"/></svg>';workButton.setAttribute('aria-label','תמונת מצב');workButton.title='תמונת מצב';workButton.setAttribute('aria-controls','work-dashboard');workButton.setAttribute('aria-expanded','false');headActions.prepend(workButton);
   releaseWorkDashboard=mountWorkDashboard({host:document.getElementById('work-dashboard'),button:workButton,botId:id,isCurrent:()=>mine===view && otherView==='bot'});
   const headState={asks:[],helpers:[],schedules:[]};
   headActions.querySelector('.bot-menu-button').onclick=()=>botMenu(id,current,headState);
