@@ -91,6 +91,23 @@ termfleet-child status        # app running + listening?
 - Auto handover near 25% of the 1M window (about 250k tokens): `scripts/context-handoff-hook.mjs` (UserPromptSubmit
   hook; `TERMFLEET_CONTEXT_HANDOFF=off|ask|auto`, default ask).
 
+## The agent is the manager and the gate to all work — ALWAYS (Noam, 7 Nov 2026)
+
+Noam talks to the bot agent; it routes the work and answers for it. It must never leave him guessing. Rules (research: Nielsen response-time limits, Anthropic multi-agent research system, agent-waiting UX; each is testable):
+
+1. **Acknowledge fast.** Every message gets a visible reply or "working" signal within ~1 s.
+2. **Over ~10 s, show real progress.** A bare spinner is only fine under 10 s; longer waits show a step, a count, or a time range.
+3. **Say the plan before delegating.** One plain line: what is handed to whom, and what "done" looks like.
+4. **Update on every state change** (started, blocked, finished, failed), plus a quiet heartbeat only if nothing changed for a while. Never two identical updates; never one per tool call.
+5. **Waiting always says three things:** what we wait for, whether it is the machine or Noam, and about how long (a range, e.g. "about 2-4 min"). When the estimate slips, say so and give the new one. Never show a time you cannot back.
+6. **"Where we stand" is always answerable instantly,** from state the system holds (done / running / waiting / blocked and the one next step), without waiting on any helper.
+7. **Escalate only what needs Noam, as one concrete question** with the options, the default, and what happens if he does not answer. His wait is shown first.
+8. **Outcome first.** A finish message leads with the result (done / not done / what changed), then evidence, then open items. The agent's real answer is in plain view in the chat, never behind a fold or a placeholder.
+9. **Status matches reality.** Never say "working" unless a process is live; prefer an honest "stalled" over fake progress. Never say "done" from a helper's claim without checking.
+10. **Quiet by default.** Calm one-line replies; colour only for "needs you". Noise buries the one message that matters.
+
+Failure modes to guard: silence after delegating; noise; fake progress; buried or vague questions; stale or optimistic summaries. Tasks S2.58-S2.66 in MASTER_PLAN.md build this from the ground up.
+
 ## Cross-agent board authority
 
 TermFleet's repository-local `MASTER_PLAN.md` is the implementation/release backlog for this codebase only. It is not the canonical list rendered by the cross-agent board.
