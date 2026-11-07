@@ -2400,7 +2400,23 @@ export function TerminalCanvas({
           <div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 360, textAlign: "center" }}>
             <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--state-waiting)" }} />
             <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>This terminal is not running</span>
-            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>Start it again from its card on the map.</span>
+            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>Try again here, or start it from its card on the map.</span>
+            <button
+              type="button"
+              data-testid="terminal-unreachable-try-again"
+              onClick={() => {
+                // Leaving and re-entering focus remounts the terminal, which reattaches it.
+                const store = useWorkspaceStore.getState();
+                const focus = store.workspaceUiState.immersiveTerminal;
+                if (!focus.enabled || !focus.tabId || !focus.paneId) { store.setWorkspaceMode("canvas"); return; }
+                const { tabId: focusTab, paneId: focusPane } = focus;
+                store.exitImmersiveTerminal();
+                window.setTimeout(() => useWorkspaceStore.getState().enterImmersiveTerminal(focusTab, focusPane), 0);
+              }}
+              style={{ height: 32, padding: "0 14px", border: 0, borderRadius: 8, background: "var(--accent-fill)", color: "var(--surface-base)", font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
+            >
+              Try again
+            </button>
             <button
               type="button"
               data-testid="terminal-unreachable-back-to-map"
