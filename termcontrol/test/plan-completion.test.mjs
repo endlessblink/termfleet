@@ -145,3 +145,18 @@ test('ordinary task source resembling a generated progress suffix is preserved e
   assert.equal(taskList(db)[0].scopeRevision, original.scopeRevision);
   assert.deepEqual(taskList(db)[0].notes, ['Real progress']);
 });
+
+// S2.37: more than one registered checker.
+import { registerPlanPolicy } from '../bridge/task-door.mjs';
+import { AUTOMATION_PAUSE_RECIPE, AUTOMATION_PAUSE_SCOPE } from '../../scripts/lib/automation-pause-recipe.mjs';
+test('a second registered recipe accepts only its exact bounded scope, never the parent contract, and unknown recipes stay unsupported', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-recipes-'));
+  const db = openStore(path.join(dir, 'plan.db'));
+  t.after(() => { db.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  importTasksMd(db, `# Tasks\n\n## Slice 2\n- [ ] S2.35 Broad parent contract text\n- [ ] S2.51 ${AUTOMATION_PAUSE_SCOPE}\n- [ ] S2.52 Some other broad task\n`);
+  assert.deepEqual(registerPlanPolicy(db, 'S2.51', AUTOMATION_PAUSE_RECIPE).policyRevision, 1);
+  assert.throws(() => registerPlanPolicy(db, 'S2.52', AUTOMATION_PAUSE_RECIPE), /bounded task scope/i, 'a task with another scope cannot borrow the checker');
+  assert.throws(() => registerPlanPolicy(db, 'S2.35', AUTOMATION_PAUSE_RECIPE), /bounded task scope|parent/i, 'the parent contract cannot carry it');
+  assert.throws(() => registerPlanPolicy(db, 'S2.51', 'no-such-recipe'), /No registered verifier/i);
+  assert.throws(() => setTaskStatus(db, 'S2.51', 'done'), /evidence|admission|verifier/i, 'no proof, no Done');
+});

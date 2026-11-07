@@ -1,5 +1,6 @@
 /** Fixed, behavior-specific completion authority. Serialized receipts are audit only. */
 import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE,PLAN_PROGRESS_POLICY,planProofDigest,collectInstalledPlanProgress,inspectPlanProgressEvidence} from '../../scripts/lib/plan-progress-recipe.mjs';
+import {AUTOMATION_PAUSE_RECIPE,AUTOMATION_PAUSE_SCOPE,AUTOMATION_PAUSE_POLICY,collectAutomationPause,inspectAutomationPause} from '../../scripts/lib/automation-pause-recipe.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -11,7 +12,9 @@ const need=(condition,message)=>{if(!condition)throw Error(message);};
 // S2.37: every behavior-specific checker is one entry here. A task can carry a policy only for a registered recipe, and its evidence
 // is collected and inspected by that recipe alone. `excluded` are parent contracts that may never carry a bounded policy.
 const RECIPES=new Map([[PLAN_PROGRESS_RECIPE,Object.freeze({scope:PLAN_PROGRESS_SCOPE,policy:PLAN_PROGRESS_POLICY,excluded:Object.freeze(['S2.38','S2.39']),
-  collect:collectInstalledPlanProgress,inspect:inspectPlanProgressEvidence})]]);
+  collect:collectInstalledPlanProgress,inspect:inspectPlanProgressEvidence})],
+  [AUTOMATION_PAUSE_RECIPE,Object.freeze({scope:AUTOMATION_PAUSE_SCOPE,policy:AUTOMATION_PAUSE_POLICY,excluded:Object.freeze(['S2.35']),
+  collect:collectAutomationPause,inspect:inspectAutomationPause})]]);
 const recipeEntry=id=>{const entry=RECIPES.get(id);need(entry,'No registered verifier supports this policy');return entry;};
 const recipeOfPolicy=row=>{let id;try{id=JSON.parse(row.policy_json).recipe;}catch{id=null;}return recipeEntry(id);};
 /** Fixed host read-only canonical authority; never creates or migrates a plan. */

@@ -50,15 +50,15 @@ function installedArtifact(candidate) {
   return {releaseDir,revision,entry,entrySha256:planProofDigest(fs.readFileSync(entry)),artifactSha256:planProofDigest(artifact)};
 }
 /** Rechecks persisted audit applicability; persisted JSON never issues an admission. */
-export function inspectPlanProgressEvidence(receipt) {
+export function inspectInstalledEvidence(receipt,recipe) {
   const candidate=currentPlanCandidate(),artifact=installedArtifact(candidate),admission=canonicalAdmission({...candidate,revision:artifact.revision});
-  need(receipt?.version===1&&receipt.recipe===PLAN_PROGRESS_RECIPE,'Unsupported completion receipt');
+  need(receipt?.version===1&&receipt.recipe===recipe,'Unsupported completion receipt');
   need(receipt.candidate?.sourceSha256===candidate.sourceSha256&&receipt.candidate?.nodeSha256===candidate.nodeSha256,'Current recipe/source candidate differs from observed evidence');
   need(JSON.stringify(receipt.artifact)===JSON.stringify(artifact)&&JSON.stringify(receipt.releaseAdmission)===JSON.stringify(admission),'Installed tool or canonical admission differs from the observed evidence');
   return {candidate,artifact,releaseAdmission:admission};
 }
 /** Fixed production collector. No producer injection, arbitrary command or test override. */
-export function collectInstalledPlanProgress(taskId) {
+export function collectInstalledEvidence({recipe,scenario,checks,taskId}) {
   need(/^S2\.\d+$/.test(taskId),'An exact canonical Slice 2 task is required');
   const candidate=currentPlanCandidate(),artifact=installedArtifact(candidate),releaseAdmission=canonicalAdmission({...candidate,revision:artifact.revision});
   const root=fs.mkdtempSync('/tmp/tf-plan-progress-observation-');
@@ -66,15 +66,22 @@ export function collectInstalledPlanProgress(taskId) {
     const bin=path.join(root,'bin');fs.mkdirSync(bin);
     for(const name of ['claude','codex','opencode'])fs.writeFileSync(path.join(bin,name),'#!/bin/sh\nexit 97\n',{mode:0o700});
     const env=privateProcessEnvironment(root);env.PATH=bin+':'+env.PATH;
-    const spec=privateProcessSpec(process.execPath,[path.join(artifact.releaseDir,'scripts/lib/plan-progress-scenario.mjs'),root,taskId],{root,env,cwd:artifact.releaseDir});
+    const spec=privateProcessSpec(process.execPath,[path.join(artifact.releaseDir,scenario),root,taskId],{root,env,cwd:artifact.releaseDir});
     // Expose only this verified immutable archive inside the otherwise private home.
     spec.args.splice(spec.args.indexOf('--chdir'),0,'--ro-bind',artifact.releaseDir,artifact.releaseDir);
     const result=spawnSync(spec.command,spec.args,{...spec.options,stdio:'pipe',encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
     need(result.status===0&&!result.error&&!result.signal,`Installed planning scenario did not complete: ${(result.stderr||result.error?.message||'').slice(-700)}`);
     const observation=JSON.parse(result.stdout);
-    need(observation.recipe===PLAN_PROGRESS_RECIPE&&observation.taskId===taskId&&observation.checks===8&&/^[a-f0-9]{64}$/.test(observation.projectionSha256),'Installed planning observation is incomplete');
-    const receipt={version:1,recipe:PLAN_PROGRESS_RECIPE,candidate,artifact,releaseAdmission,observation,observedAt:Date.now()};
-    inspectPlanProgressEvidence(receipt);
+    need(observation.recipe===recipe&&observation.taskId===taskId&&observation.checks===checks&&/^[a-f0-9]{64}$/.test(observation.projectionSha256),'Installed planning observation is incomplete');
+    const receipt={version:1,recipe,candidate,artifact,releaseAdmission,observation,observedAt:Date.now()};
+    inspectInstalledEvidence(receipt,recipe);
     return receipt;
   } finally {fs.rmSync(root,{recursive:true,force:true});}
 }
+
+// S2.37: the first recipe is now one instance of the generic collector and inspector above; behavior is unchanged.
+export const inspectPlanProgressEvidence=receipt=>inspectInstalledEvidence(receipt,PLAN_PROGRESS_RECIPE);
+export const collectInstalledPlanProgress=taskId=>{
+  need(/^S2\.\d+$/.test(taskId),'An exact canonical Slice 2 task is required');
+  return collectInstalledEvidence({recipe:PLAN_PROGRESS_RECIPE,scenario:'scripts/lib/plan-progress-scenario.mjs',checks:8,taskId});
+};
