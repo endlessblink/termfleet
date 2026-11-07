@@ -8,6 +8,12 @@ import {createRequire} from 'node:module';
 const admissions=new WeakMap();
 const lifespan=5000;
 const need=(condition,message)=>{if(!condition)throw Error(message);};
+// S2.37: every behavior-specific checker is one entry here. A task can carry a policy only for a registered recipe, and its evidence
+// is collected and inspected by that recipe alone. `excluded` are parent contracts that may never carry a bounded policy.
+const RECIPES=new Map([[PLAN_PROGRESS_RECIPE,Object.freeze({scope:PLAN_PROGRESS_SCOPE,policy:PLAN_PROGRESS_POLICY,excluded:Object.freeze(['S2.38','S2.39']),
+  collect:collectInstalledPlanProgress,inspect:inspectPlanProgressEvidence})]]);
+const recipeEntry=id=>{const entry=RECIPES.get(id);need(entry,'No registered verifier supports this policy');return entry;};
+const recipeOfPolicy=row=>{let id;try{id=JSON.parse(row.policy_json).recipe;}catch{id=null;}return recipeEntry(id);};
 /** Fixed host read-only canonical authority; never creates or migrates a plan. */
 export function withOwnerReportPlanStore(action) {
   const file=path.join(os.homedir(),'.local/share/termfleet/plan-tasks.db');
@@ -19,15 +25,15 @@ export function withOwnerReportPlanStore(action) {
   try{return action(db);}finally{db.close();}
 }
 export function fixedPlanPolicy(authority,raw,recipe) {
-  need(recipe===PLAN_PROGRESS_RECIPE,'No registered verifier supports this policy');
-  need(/^S2\.\d+$/.test(authority.task_id)&&!['S2.38','S2.39'].includes(authority.task_id)&&raw.replace(/^- \[( |x)\] \S+\s*/,'')===PLAN_PROGRESS_SCOPE,'Fixed policy only supports its exact bounded task scope, never the parent contract');
-  return {...PLAN_PROGRESS_POLICY,taskId:authority.task_id,scopeSha256:authority.scope_sha256,scopeRevision:authority.scope_revision};
+  const entry=recipeEntry(recipe);
+  need(/^S2\.\d+$/.test(authority.task_id)&&!entry.excluded.includes(authority.task_id)&&raw.replace(/^- \[( |x)\] \S+\s*/,'')===entry.scope,'Fixed policy only supports its exact bounded task scope, never the parent contract');
+  return {...entry.policy,taskId:authority.task_id,scopeSha256:authority.scope_sha256,scopeRevision:authority.scope_revision};
 }
 function policyFor(db,authority) {
   const row=db?.prepare('SELECT * FROM plan_policy_revisions WHERE task_id=? AND revision=?').get(authority.task_id,authority.policy_revision);
   need(row,'No registered task policy revision');
   const raw=db.prepare("SELECT raw FROM plan_lines WHERE kind='task' AND task_id=?").get(authority.task_id)?.raw;
-  const expected=fixedPlanPolicy(authority,raw||'',PLAN_PROGRESS_RECIPE);
+  const expected=fixedPlanPolicy(authority,raw||'',JSON.parse(row.policy_json).recipe);
   need(row.digest===planProofDigest(expected)&&row.policy_json===JSON.stringify(expected),'Policy or scope differs from the registered fixed contract');
   return row;
 }
@@ -35,7 +41,7 @@ const binding=(authority,policy)=>({taskId:authority.task_id,rowRevision:authori
 export function requestCompletionAdmission(db,id) {
   const authority=db.prepare('SELECT * FROM plan_authority WHERE task_id=? AND active=1').get(id);
   need(authority,'Unknown active task');
-  const policy=policyFor(db,authority),receipt={...collectInstalledPlanProgress(id),...binding(authority,policy)};
+  const policy=policyFor(db,authority),receipt={...recipeOfPolicy(policy).collect(id),...binding(authority,policy)};
   const admission=Object.freeze({});
   admissions.set(admission,{db,at:performance.now(),receipt,purpose:'plan-completion'});
   return admission;
@@ -46,7 +52,7 @@ export function consumeCompletionAdmission(db,authority,admission) {
   need(grant&&grant.purpose==='plan-completion'&&grant.db===db&&performance.now()-grant.at<=lifespan,'Completion requires fresh one-use registered verifier evidence admission for its exact purpose');
   const policy=policyFor(db,authority);
   need(Object.entries(binding(authority,policy)).every(([key,value])=>grant.receipt[key]===value),'Task, scope or policy changed during evidence observation');
-  inspectPlanProgressEvidence(grant.receipt);
+  recipeOfPolicy(policy).inspect(grant.receipt);
   return grant.receipt;
 }
 
@@ -88,7 +94,7 @@ export function consumeOwnerReportAdmission(db,policy,result,admission) {
   const authority=db.prepare('SELECT * FROM plan_authority WHERE task_id=? AND active=1').get(policy.taskId);
   need(authority,'Unknown active task');const current=policyFor(db,authority);
   need(Object.entries(binding(authority,current)).every(([key,value])=>grant.receipt[key]===value),'Task, scope or policy changed during evidence observation');
-  inspectPlanProgressEvidence(grant.receipt);
+  recipeOfPolicy(current).inspect(grant.receipt);
   return grant.receipt;
 }
 export function completionDecision(authority,db) {
@@ -97,7 +103,7 @@ export function completionDecision(authority,db) {
     try {
       const policy=policyFor(db,authority),receipt=JSON.parse(authority.completion_json);
       need(receipt.taskId===authority.task_id&&receipt.scopeRevision===authority.scope_revision&&receipt.scopeSha256===authority.scope_sha256&&receipt.policyRevision===authority.policy_revision&&receipt.policyDigest===policy.digest,'Current task/policy differs from delivered evidence');
-      inspectPlanProgressEvidence(receipt);
+      recipeOfPolicy(policy).inspect(receipt);
       return {done:true,state:'Done',gap:null};
     } catch(error) {return {done:false,state:'Verifying',gap:error.message};}
   }
