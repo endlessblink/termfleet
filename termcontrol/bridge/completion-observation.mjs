@@ -24,7 +24,12 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
       if (!enrollment || enrollment.initializing || enrollment.unresolved || enrollment.activeTurn
         || enrollment.lastResult?.turnId !== identity.turnId) return null; // `lastResult.blocked` only says the terminal may not be CLOSED; reading the result does not need it
       const chat = bots.strictTaskChat(botId);
-      const owner = chat.findLast(row => row.role === 'operator');
+      // S2.68: the result belongs to the owner message that started the helper; a LATER message from Noam must not orphan it.
+      const operators = chat.filter(row => row.role === 'operator');
+      const started = operators.find(row => row.id === event?.parentIdentity?.ownerMessageId);
+      const owner = started || operators.at(-1);
+      const nextOperator = started ? operators[operators.indexOf(started) + 1] : null;
+      const ownerEnd = nextOperator ? Number(nextOperator.at) || Infinity : Infinity;
       if (!owner?.id) return null;
       const ownerAt = Number(owner.at) || 0;
       const status = automatic.status?.() || {};
@@ -41,7 +46,7 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
         // message) used to make coverage "unknown" for ever and hold its helper results. A truncated narrow answer is still unknown.
         const deliveryRows = store.queryActionEvidence({ bot_id: botId, kind: 'delivery', since: ownerAt, limit: EVIDENCE_WINDOW });
         const toolRows = store.queryActionEvidence({ bot_id: botId, kind: 'tool', result_code: 'tool_permission_declined', since: ownerAt, limit: EVIDENCE_WINDOW });
-        const mine = rows => rows.filter(row => Date.parse(row.created_at) >= ownerAt);
+        const mine = rows => rows.filter(row => Date.parse(row.created_at) >= ownerAt && Date.parse(row.created_at) <= ownerEnd);
         const since = [...mine(deliveryRows).filter(row => row.kind === 'delivery'), ...mine(toolRows).filter(row => row.kind === 'tool')];
         const complete = deliveryRows.length < EVIDENCE_WINDOW && toolRows.length < EVIDENCE_WINDOW;
         if (complete) {

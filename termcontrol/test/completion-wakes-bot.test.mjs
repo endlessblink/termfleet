@@ -41,7 +41,7 @@ test('D102: a finished helper is followed up on RECORDED evidence, and a refused
  assert.equal(f.bots.completionEventPermitted(f.bot.id,last),false,'no evidence store means unknown, never clear');
 });
 
-test('S2.67: an unwoken finished helper records WHICH condition held it, and a newer message from Noam is named',async t=>{
+test('S2.67: an unwoken finished helper records WHICH condition held it',async t=>{
  const f=fixture(t);await f.observe();
  let rows=[];f.bots.actionEvidence={queryActionEvidence:()=>rows};
  f.bots.completionObservation=createCompletionObservation({bots:f.bots,automatic:{status:()=>({paused:false}),draining:false}});
@@ -50,8 +50,8 @@ test('S2.67: an unwoken finished helper records WHICH condition held it, and a n
  rows=[{created_at:new Date().toISOString(),kind:'tool',state:'failed',action_id:'x',result_code:'tool_permission_declined'}];
  assert.equal(f.bots.completionWakeVerdict(f.bot.id,last()),'blocker-denials-blocked');
  rows=[];
- f.bots.append(f.bot.id,{id:'later',role:'operator',text:'where does this stand?'});
- assert.equal(f.bots.completionWakeVerdict(f.bot.id,last()),'newer-message-from-noam');
+ f.bots.completionObservation=()=>null;
+ assert.equal(f.bots.completionWakeVerdict(f.bot.id,last()),'no-observation');
  f.bots.reconcileHelperEvents(f.bot.id);
- assert.equal(last().wakeVerdict?.failed,'newer-message-from-noam','the reason is saved on the event, not lost');
+ assert.equal(last().wakeVerdict?.failed,'no-observation','the reason is saved on the event, not lost');
 });

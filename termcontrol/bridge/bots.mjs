@@ -2060,7 +2060,7 @@ export class Bots {
       if (!['observed', 'pending'].includes(event.state)) return 'event-state-' + event.state;
       if (reportReceiverOwnsCompletion(bot, event.identity)) return 'receiver-owns-completion';
       const chat = this.strictTaskChat(id);
-      if (chat.findLast(row => row.role === 'operator')?.id !== parent.ownerMessageId) return 'newer-message-from-noam';
+      if (!chat.some(row => row.role === 'operator' && row.id === parent.ownerMessageId)) return 'owner-request-gone';
       if (pendingChatQuestions(chat).length) return 'question-waiting';
       const observed = this.completionObservation(id, event);
       if (!observed) return 'no-observation';
