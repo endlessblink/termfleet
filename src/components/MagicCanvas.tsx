@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
   Ban,
   Bot,
+  SendHorizontal,
   CheckCircle2,
   ChevronRight,
   ClipboardCopy,
@@ -679,21 +680,32 @@ const styles: Record<string, CSSProperties> = {
     userSelect: "none",
   },
   terminalNodeHeader: {
-    minHeight: 118,
+    // Quiet look (Map.dc.html): ONE 38px identity row (provider mark, name, status
+    // dot) over one quiet task line. Fixed row boxes, so live status never resizes
+    // the terminal underneath. Icon actions sit in column 2 and open on hover.
+    minHeight: 66,
+    position: "relative",
     display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr) auto",
-    columnGap: 10,
-    rowGap: 7,
-    alignItems: "start",
-    padding: "10px 12px 11px",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gridTemplateRows: "38px auto",
+    columnGap: 8,
+    rowGap: 0,
+    alignItems: "center",
+    padding: "0 12px 6px",
   },
   agentNodeHeader: {
-    minHeight: 132,
+    // Quiet look (Map.dc.html): ONE 38px identity row (provider mark, name, status
+    // dot) over one quiet task line. Fixed row boxes, so live status never resizes
+    // the terminal underneath. Icon actions sit in column 2 and open on hover.
+    minHeight: 66,
+    position: "relative",
     display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr) auto",
-    alignItems: "start",
-    gap: 8,
-    padding: "9px 10px 10px 11px",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gridTemplateRows: "38px auto",
+    columnGap: 8,
+    rowGap: 0,
+    alignItems: "center",
+    padding: "0 12px 6px",
   },
   agentHeaderMetaRow: {
     minWidth: 0,
@@ -702,11 +714,18 @@ const styles: Record<string, CSSProperties> = {
     gap: 6,
   },
   agentHeaderActions: {
+    // Icon-only card actions: column 2 of the identity row, invisible at rest and
+    // shown on hover / keyboard focus (global.css .map-card-actions). In flow, so
+    // they never cover Connect, the dot or the budget.
+    gridRow: 1,
+    gridColumn: 2,
+    alignSelf: "center",
+    height: 26,
     display: "flex",
-    flexWrap: "wrap",
+    flexWrap: "nowrap",
     justifyContent: "flex-end",
     alignItems: "center",
-    gap: 5,
+    gap: 0,
   },
   nodeTitle: {
     flex: 1,
@@ -744,19 +763,19 @@ const styles: Record<string, CSSProperties> = {
   },
   terminalStatusBlock: {
     minWidth: 0,
-    gridColumn: "1 / -1",
+    gridColumn: "1",
+    gridRow: "1 / span 2",
     display: "grid",
-    gap: 6,
+    gridTemplateRows: "38px auto",
+    gap: 0,
+    alignItems: "center",
     alignContent: "start",
-    padding: "10px 11px 11px",
+    padding: 0,
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "color-mix(in srgb, var(--surface-rail) 72%, transparent)",
-    // Reserve the tallest header layout (kicker + task row + big title row) so
-    // the block keeps ONE height no matter which rows the live status renders.
-    // A header that grows or drops a line resizes the terminal underneath it,
-    // and every such resize reflows/clips the PTY grid - that is the map card
-    // "jumping" while its text "jiggles".
+    borderWidth: 0,
+    background: "transparent",
+    // Fixed row boxes (38px row + one-line band) keep ONE height whatever the live
+    // status says, so the terminal beneath never jumps.
     minHeight: TERMINAL_STATUS_BLOCK_MIN_HEIGHT,
   },
   terminalStatusLayout: {
@@ -773,25 +792,32 @@ const styles: Record<string, CSSProperties> = {
     alignContent: "start",
   },
   terminalStatusKicker: {
-    display: "inline-flex",
+    display: "flex",
     alignItems: "center",
-    gap: 5,
-    color: "color-mix(in srgb, var(--text-secondary) 78%, transparent)",
+    gap: 8,
+    minWidth: 0,
+    height: 38,
+    flexWrap: "nowrap",
+    overflow: "hidden",
+    color: "var(--text-secondary)",
     fontSize: 13,
     fontWeight: 500,
     letterSpacing: 0,
   },
   terminalConnectAction: {
+    order: 1,
+    flex: "none",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
     gap: 5,
-    height: 24,
-    padding: "0 8px",
+    height: 26,
+    minWidth: 26,
+    padding: "0 5px",
     border: "1px solid transparent",
-    borderRadius: "var(--radius-md)",
-    background: "color-mix(in srgb, var(--accent-live) 12%, var(--surface-raised))",
-    color: "var(--text-primary)",
+    borderRadius: 7,
+    background: "transparent",
+    color: "var(--text-secondary)",
     cursor: "pointer",
     fontFamily: "var(--font-ui)",
     fontSize: 12,
@@ -799,21 +825,26 @@ const styles: Record<string, CSSProperties> = {
     whiteSpace: "nowrap",
   },
   attentionBadge: {
+    // Status = a small dot; the words live in the tooltip (orange only = needs you).
+    order: 2,
+    flex: "none",
+    width: 16,
+    height: 16,
     display: "inline-flex",
     alignItems: "center",
-    gap: 5,
-    minHeight: 28,
-    padding: "2px 10px",
-    borderRadius: "var(--radius-sm)",
+    justifyContent: "center",
+    padding: 0,
     border: "1px solid transparent",
-    fontSize: 15,
-    fontWeight: 500,
-    letterSpacing: 0,
-    whiteSpace: "normal",
+    borderWidth: 0,
+    background: "transparent",
+    fontSize: 0,
+    lineHeight: 0,
+    overflow: "hidden",
+    whiteSpace: "nowrap",
   },
   attentionDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: "50%",
     flexShrink: 0,
   },
@@ -881,18 +912,19 @@ const styles: Record<string, CSSProperties> = {
     borderTop: "1px solid var(--border-subtle)",
   },
   workspacePill: {
+    // The card's name (Map.dc.html header title): plain text, no pill. It takes
+    // the free space, so the status dot always lands at the row's right end.
     minWidth: 0,
-    maxWidth: 200,
-    height: 20,
-    display: "inline-flex",
-    alignItems: "center",
-    padding: "0 6px",
+    flex: "1 1 auto",
+    display: "block",
+    padding: 0,
     border: "1px solid transparent",
-    borderRadius: "var(--radius-sm)",
-    background: "color-mix(in srgb, var(--surface-rail) 82%, transparent)",
+    borderWidth: 0,
+    background: "transparent",
     color: "var(--text-primary)",
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: 500,
+    lineHeight: "20px",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -998,8 +1030,11 @@ const styles: Record<string, CSSProperties> = {
   },
   agentStatusBlock: {
     minWidth: 0,
-    gridColumn: "1 / -1",
+    gridColumn: "1",
+    gridRow: "1 / span 2",
     display: "grid",
+    gridTemplateRows: "38px auto",
+    alignItems: "center",
     gap: 0,
   },
   agentWorkingLine: {
@@ -1064,19 +1099,25 @@ const styles: Record<string, CSSProperties> = {
     flexWrap: "wrap",
   },
   agentStatusChip: {
-    maxWidth: 220,
-    height: 18,
+    // Provider mark only (Claude spark / Codex / shell prompt); the word stays in
+    // the DOM for screen readers and the tooltip.
+    order: -1,
+    flex: "none",
+    width: 16,
+    height: 16,
     display: "inline-flex",
     alignItems: "center",
-    padding: "0 6px",
+    justifyContent: "center",
+    padding: 0,
     border: "1px solid transparent",
-    borderRadius: "var(--radius-sm)",
-    background: "color-mix(in srgb, var(--surface-rail) 82%, transparent)",
-    color: "var(--text-secondary)",
-    fontSize: 11,
+    borderWidth: 0,
+    background: "transparent",
+    color: "var(--text-tertiary)",
+    fontSize: 0,
+    lineHeight: 0,
     overflow: "hidden",
-    textOverflow: "ellipsis",
     whiteSpace: "nowrap",
+    zoom: 1.15,
   },
   agentTaskPanel: {
     minWidth: 0,
@@ -1157,9 +1198,11 @@ const styles: Record<string, CSSProperties> = {
     lineHeight: 1,
   },
   projectEmojiZoomBadge: {
+    // Far-zoom project identity: sits in the terminal area's corner, clear of
+    // the name row and task line.
     position: "absolute",
     left: 10,
-    top: 42,
+    top: 74,
     zIndex: 5,
     width: 34,
     height: 34,
@@ -1526,37 +1569,38 @@ const styles: Record<string, CSSProperties> = {
     padding: "12px 6px",
     border: "none",
     borderLeft: "1px solid var(--border-subtle)",
-    background: "var(--surface-rail)",
-    color: "var(--text-secondary)",
+    background: "transparent",
+    color: "var(--text-tertiary)",
     fontFamily: "var(--font-ui)",
     cursor: "pointer",
     overflow: "hidden",
   },
   terminalBodyTaskRailText: {
-    writingMode: "vertical-rl",
-    textTransform: "uppercase",
-    color: "var(--text-primary)",
-    fontSize: 11,
-    fontWeight: 500,
-    letterSpacing: 0,
+    // Quiet toggle: the word stays for assistive tech, the strip shows the icon only.
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clip: "rect(0 0 0 0)",
+    whiteSpace: "nowrap",
   },
   terminalBodyTaskRailCount: {
-    minWidth: 22,
-    height: 22,
+    minWidth: 16,
+    height: 16,
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 6,
-    background: "var(--accent-tint)",
-    color: "var(--text-primary)",
+    color: "var(--text-tertiary)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
-    fontWeight: 500,
+    fontWeight: 400,
   },
   terminalBodyTaskRailMeta: {
-    writingMode: "vertical-rl",
-    color: "var(--text-tertiary)",
-    fontSize: 11,
-    lineHeight: 1,
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clip: "rect(0 0 0 0)",
     whiteSpace: "nowrap",
   },
   iconButtonSm: {
@@ -1631,71 +1675,89 @@ const styles: Record<string, CSSProperties> = {
     background: "var(--surface-sunken)",
   },
   agentMissionPanel: {
+    // Quiet look: the card shows the terminal; the workstream is one quiet line,
+    // one hairline prompt row and a Details disclosure (plain label: value rows).
     position: "relative",
     zIndex: 2,
     flex: "0 0 auto",
     display: "grid",
-    gap: 7,
-    padding: "8px 10px",
+    gap: 6,
+    padding: "8px 12px",
     borderBottom: "1px solid var(--border-subtle)",
-    background: "color-mix(in srgb, var(--surface-raised) 88%, #10161a)",
+    background: "var(--surface-panel)",
   },
   agentMissionHeader: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    alignItems: "start",
+    display: "flex",
+    alignItems: "center",
     gap: 8,
+    minWidth: 0,
+    height: 20,
   },
   agentMissionLabel: {
-    color: "var(--text-secondary)",
-    fontSize: 11,
-    letterSpacing: 0,
-    textTransform: "uppercase",
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clip: "rect(0 0 0 0)",
+    whiteSpace: "nowrap",
   },
   agentMissionText: {
-    marginTop: 2,
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     color: "var(--text-primary)",
-    fontSize: 12,
-    fontWeight: 500,
+    fontSize: 13,
+    fontWeight: 400,
+    lineHeight: "20px",
   },
   agentProviderGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-    gap: 6,
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: 0,
   },
   agentDecisionRow: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-    gap: 6,
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: 0,
   },
   agentComposer: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto auto",
-    alignItems: "stretch",
-    gap: 6,
+    display: "flex",
+    alignItems: "center",
+    gap: 2,
+    minWidth: 0,
+    height: 32,
+    padding: "0 2px 0 0",
+    border: "1px solid var(--border-default)",
+    borderRadius: "var(--radius-md)",
+    background: "transparent",
   },
   agentComposerInput: {
+    flex: 1,
     minWidth: 0,
+    height: 30,
     minHeight: 30,
-    maxHeight: 58,
-    resize: "vertical",
-    padding: "7px 8px",
-    borderRadius: "var(--radius-md)",
+    maxHeight: 30,
+    resize: "none",
+    padding: "6px 10px",
     border: "1px solid transparent",
-    background: "var(--surface-rail)",
+    borderWidth: 0,
+    borderRadius: "var(--radius-md)",
+    background: "transparent",
     color: "var(--text-primary)",
     font: "inherit",
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: "18px",
+    overflow: "hidden",
   },
   agentComposerButton: {
-    width: 34,
-    borderRadius: "var(--radius-md)",
+    flex: "none",
+    width: 26,
+    height: 26,
+    padding: 0,
+    borderRadius: 7,
     border: "1px solid transparent",
-    background: "var(--accent-fill)",
-    color: "var(--surface-base)",
+    background: "transparent",
+    color: "var(--text-secondary)",
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
@@ -1703,79 +1765,83 @@ const styles: Record<string, CSSProperties> = {
   },
   agentInputStrip: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) 96px",
-    gap: 6,
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: 0,
   },
   agentDetails: {
     display: "grid",
-    gap: 7,
-    paddingTop: 2,
+    gap: 4,
     color: "var(--text-secondary)",
-    fontSize: 11,
+    fontSize: 12,
   },
   agentDetailsSummary: {
+    width: "fit-content",
     cursor: "pointer",
-    color: "var(--text-secondary)",
-    fontSize: 11,
-    textTransform: "uppercase",
+    color: "var(--text-tertiary)",
+    fontSize: 12,
     userSelect: "none",
   },
   agentDetailsBody: {
     display: "grid",
-    gap: 6,
-    paddingTop: 6,
+    gap: 0,
+    paddingTop: 4,
+    maxHeight: 220,
+    overflowY: "auto",
   },
   agentRunRecordRow: {
     display: "grid",
-    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-    gap: 6,
+    gridTemplateColumns: "minmax(0, 1fr)",
+    gap: 0,
   },
   agentDecisionCell: {
     minWidth: 0,
     display: "grid",
-    gap: 2,
-    padding: "6px 7px",
-    borderRadius: "var(--radius-md)",
+    gridTemplateColumns: "92px minmax(0, 1fr)",
+    alignItems: "baseline",
+    gap: 8,
+    padding: "2px 0",
     border: "1px solid transparent",
-    background: "color-mix(in srgb, var(--surface-rail) 86%, transparent)",
+    borderWidth: 0,
+    background: "transparent",
   },
   agentProviderCell: {
     minWidth: 0,
     display: "grid",
-    gap: 2,
-    padding: "6px 7px",
-    borderRadius: "var(--radius-md)",
+    gridTemplateColumns: "92px minmax(0, 1fr)",
+    alignItems: "baseline",
+    gap: 8,
+    padding: "2px 0",
     border: "1px solid transparent",
-    background: "color-mix(in srgb, var(--surface-rail) 88%, transparent)",
+    borderWidth: 0,
+    background: "transparent",
   },
   agentProviderCellLabel: {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    color: "var(--text-secondary)",
-    fontSize: 11,
-    textTransform: "uppercase",
+    color: "var(--text-tertiary)",
+    fontSize: 12,
   },
   agentProviderCellValue: {
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
-    color: "var(--text-primary)",
-    fontSize: 11,
+    color: "var(--text-secondary)",
+    fontSize: 12,
   },
   agentStatusPill: {
-    minWidth: 72,
-    height: 22,
+    // Status word, quiet mono (no pill, no uppercase).
+    flex: "none",
     display: "inline-flex",
     alignItems: "center",
-    justifyContent: "center",
-    padding: "0 8px",
-    borderRadius: "var(--radius-md)",
+    gap: 6,
+    padding: 0,
     border: "1px solid transparent",
-    background: "var(--surface-rail)",
-    color: "var(--accent-live)",
+    borderWidth: 0,
+    background: "transparent",
+    color: "var(--text-tertiary)",
+    fontFamily: "var(--font-mono)",
     fontSize: 11,
-    textTransform: "uppercase",
   },
   agentTimeline: {
     display: "grid",
@@ -1988,23 +2054,21 @@ const styles: Record<string, CSSProperties> = {
     fontSize: 11,
   },
   terminalMapPreview: {
+    // Zoomed-out card body (quiet look): just the terminal text on the terminal
+    // floor. Name, status and folder already sit in the card header above.
     height: "100%",
     display: "grid",
     gridTemplateRows: "auto 1fr auto",
-    gap: 9,
-    padding: 10,
+    gap: 0,
+    padding: "8px 12px",
     overflow: "hidden",
-    background: "#12171a",
+    background: "var(--terminal-bg)",
     color: "var(--terminal-fg)",
     cursor: "pointer",
     userSelect: "none",
   },
   terminalMapPreviewHeader: {
-    minWidth: 0,
-    display: "grid",
-    gridTemplateColumns: "1fr auto",
-    gap: 10,
-    alignItems: "start",
+    display: "none",
   },
   terminalMapPreviewTitle: {
     minWidth: 0,
@@ -2035,10 +2099,8 @@ const styles: Record<string, CSSProperties> = {
   terminalMapPreviewBody: {
     minHeight: 0,
     display: "block",
-    padding: "6px 7px",
-    borderRadius: "var(--radius-md)",
-    background: "#101416",
-  border: "1px solid transparent",
+    padding: 0,
+    background: "transparent",
     overflow: "hidden",
   },
   terminalMapPreviewRow: {
@@ -2055,13 +2117,7 @@ const styles: Record<string, CSSProperties> = {
     display: "inline",
   },
   terminalMapPreviewFooter: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
-    color: "var(--text-secondary)",
-    fontFamily: "var(--font-ui)",
-    fontSize: 11,
+    display: "none",
   },
   closeButton: {
     border: "none",
@@ -2837,11 +2893,9 @@ function CanvasNodeViewImpl({
   const labelColor = node.type === "terminal" ? node.labelColor : undefined;
   const labelStatusBlockStyle: CSSProperties | undefined = labelColor
     ? {
-        padding: "8px 10px",
-        border: `1px solid color-mix(in srgb, ${labelColor} 30%, var(--border-subtle))`,
-        borderRadius: "var(--radius-md)",
-        background: `linear-gradient(90deg, color-mix(in srgb, ${labelColor} 15%, transparent), color-mix(in srgb, ${labelColor} 4%, transparent))`,
-        boxShadow: "inset 0 1px 0 color-mix(in srgb, #ffffff 5%, transparent)",
+        // Quiet look: the label colour is a 2px edge on the name row, not a tinted box.
+        paddingLeft: 8,
+        backgroundImage: `linear-gradient(90deg, color-mix(in srgb, ${labelColor} 100%, transparent) 0 2px, transparent 2px)`,
       }
     : undefined;
   // Below readable zoom, show the cheap character preview. At readable zoom,
@@ -4738,6 +4792,7 @@ function CanvasNodeViewImpl({
         node.type === "terminal" ? "canvas-terminal-node" : "canvas-node"
       }
       data-node-id={node.id}
+      className={node.type === "terminal" ? "map-terminal-card" : undefined}
       style={{
         ...styles.node,
         left: node.x,
@@ -4752,7 +4807,9 @@ function CanvasNodeViewImpl({
               : 1,
         border: selected
           ? "1px solid var(--accent-fill)"
-          : styles.node.border,
+          : node.type === "terminal" && terminalHeaderAttention.state === "waiting"
+            ? "1px solid color-mix(in srgb, var(--state-waiting) 45%, var(--border-default))"
+            : styles.node.border,
         boxShadow: "none",
       }}
       onMouseDown={(event) => {
@@ -4821,7 +4878,7 @@ function CanvasNodeViewImpl({
             : null),
           ...(agentStatusSummary ? styles.agentNodeHeader : null),
           // Identity colour is a 7% solid wash on the header (not an edge, not a gradient).
-          ...(panelColor
+          ...(panelColor && node.type !== "terminal"
             ? {
                 background: `color-mix(in srgb, ${panelColor} var(--identity-wash-pct), var(--surface-panel))`,
               }
@@ -4845,13 +4902,14 @@ function CanvasNodeViewImpl({
           style={{
             ...styles.nodeKind,
             color: panelColor ?? styles.nodeKind.color,
+            ...(node.type === "terminal" ? { display: "none" } : null),
           }}
         >
           {nodeKind}
         </span>
         {node.type === "terminal" && projectEmoji && (
           <span
-            style={styles.projectEmojiBadge}
+            style={{ ...styles.projectEmojiBadge, display: "none" }}
             data-testid="canvas-terminal-project-emoji"
             title={workspaceLabel}
             aria-label={`${workspaceLabel} project emoji`}
@@ -4919,22 +4977,32 @@ function CanvasNodeViewImpl({
             data-testid="canvas-agent-status-block"
             dir="auto"
             title={`${workspaceLabel} · ${agentCardTask} · ${agentStatusSummary.path} · ${terminalPanelNow}`}
-            onMouseDown={onMouseDown}
+            onMouseDown={(event) => {
+              // The name row now fills the header, so it must keep middle-drag panning.
+              if (event.button === 1) {
+                event.stopPropagation();
+                onPanStart(event);
+                return;
+              }
+              onMouseDown(event);
+            }}
             onDoubleClick={onRename}
           >
-            <div style={{...styles.terminalStatusKicker,flexWrap:"wrap"}}>
+            <div style={styles.terminalStatusKicker}>
               <span
                 style={{
-                  display: "inline-flex",
+                  display: "flex",
+                  flex: 1,
                   alignItems: "center",
                   gap: 8,
                   minWidth: 0,
-                  flexWrap: "wrap",
+                  flexWrap: "nowrap",
+                  overflow: "hidden",
                 }}
               >
-                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:18,color:'var(--text-primary)',fontWeight:500}} dir="auto">{topic.text}</span>}
+                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,flex:'1 1 auto',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>}
                 <span
-                  style={styles.workspacePill}
+                  style={{...styles.workspacePill, ...(!topic.inferred && topic.source!=='missing' ? {display:"none"} : null)}}
                   data-testid="canvas-agent-node-workspace"
                   title={workspaceLabel}
                 >
@@ -4943,7 +5011,8 @@ function CanvasNodeViewImpl({
               </span>
               {terminalAgentLabel ? (
                 <span
-                  style={styles.agentStatusChip}
+                  style={{ ...styles.agentStatusChip, ...(terminalAgentProvider === "codex" ? { color: "var(--provider-codex)" } : null) }}
+                  title={`${terminalAgentLabel} agent`}
                   data-testid="canvas-terminal-agent-provider"
                 >
                   <AgentProviderIdentity provider={terminalAgentProvider} />
@@ -4957,8 +5026,8 @@ function CanvasNodeViewImpl({
                   <TerminalSignifier provider={terminalAgentProvider} />
                 </span>
               )}
-              <span style={{...styles.attentionBadge,color:terminalHeaderAttention.color}} data-testid="canvas-terminal-node-attention" data-attention-state={terminalHeaderAttention.state}>
-                <span aria-hidden="true" style={{width:8,height:8,borderRadius:"50%",background:terminalHeaderAttention.color}} />{terminalHeaderAttention.label}
+              <span style={{...styles.attentionBadge,color:terminalHeaderAttention.color}} data-testid="canvas-terminal-node-attention" data-attention-state={terminalHeaderAttention.state} title={terminalHeaderAttention.label}>
+                <span aria-hidden="true" style={{...styles.attentionDot,background:terminalHeaderAttention.color}} />{terminalHeaderAttention.label}
               </span>
               {linkedTab && (
                 <button
@@ -4975,7 +5044,7 @@ function CanvasNodeViewImpl({
                   }}
                 >
                   <TerminalSquare size={13} strokeWidth={1.8} />
-                  <span>{tabUnstarted ? "Start terminal" : "Connect terminal"}</span>
+                  <span style={tabUnstarted ? undefined : styles.srOnly}>{tabUnstarted ? "Start terminal" : "Connect terminal"}</span>
                 </button>
               )}
               {canvasNotice && (
@@ -4999,7 +5068,7 @@ function CanvasNodeViewImpl({
               )}
             </div>
             <PaneContextPanel goal={terminalPanelGoal} task={presentPaneTask(terminalStatusSummary, agentCardTask)} now={terminalPanelNow} prefix="canvas-agent-node" compact />
-            <div style={{fontSize:12,color:"var(--text-secondary)",overflowWrap:"anywhere"}} dir="auto">{agentStatusSummary.path}</div>
+            <div style={{display:"none"}} dir="auto">{agentStatusSummary.path}</div>
           </div>
         ) : node.type === "terminal" && (!isAgentTerminal || !agentStatusSummary) ? (
           <div
@@ -5018,29 +5087,37 @@ function CanvasNodeViewImpl({
             data-header-now-source={terminalHeader.sources.activity}
             dir="auto"
             title={`${workspaceLabel} · ${terminalHeaderTaskDescription} · ${terminalHeaderTitle} · ${terminalHeaderPath}`}
-            onMouseDown={onMouseDown}
+            onMouseDown={(event) => {
+              // The name row now fills the header, so it must keep middle-drag panning.
+              if (event.button === 1) {
+                event.stopPropagation();
+                onPanStart(event);
+                return;
+              }
+              onMouseDown(event);
+            }}
             onDoubleClick={onRename}
           >
             {renaming && renameEditor}
             <div
               style={{
                 ...styles.terminalStatusKicker,
-                flexWrap: "wrap",
-                justifyContent: "space-between",
               }}
             >
               <span
                 style={{
-                  display: "inline-flex",
+                  display: "flex",
+                  flex: 1,
                   alignItems: "center",
                   gap: 8,
                   minWidth: 0,
-                  flexWrap: "wrap",
+                  flexWrap: "nowrap",
+                  overflow: "hidden",
                 }}
               >
-                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:18,color:'var(--text-primary)',fontWeight:500}} dir="auto">{topic.text}</span>}
+                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,flex:'1 1 auto',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>}
                 <span
-                  style={styles.workspacePill}
+                  style={{...styles.workspacePill, ...(!topic.inferred && topic.source!=='missing' ? {display:"none"} : null)}}
                   data-testid="canvas-terminal-node-workspace"
                   title={workspaceLabel}
                 >
@@ -5048,7 +5125,7 @@ function CanvasNodeViewImpl({
                 </span>
                 {linkedTab?.childOf && (
                   <span
-                    style={{ ...styles.workspacePill, color: HELPER_TERMINAL_COLOR, borderColor: HELPER_TERMINAL_COLOR }}
+                    style={{ ...styles.workspacePill, flex: "none", fontSize: 12, fontWeight: 400, color: HELPER_TERMINAL_COLOR }}
                     data-testid="canvas-terminal-node-helper"
                     title="Opened by the terminal the dashed line leads to"
                   >
@@ -5060,7 +5137,7 @@ function CanvasNodeViewImpl({
                 )}
                 {terminalBranch && (
                   <span
-                    style={styles.workspacePill}
+                    style={{ ...styles.workspacePill, flex: "0 2 auto", fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 400, color: "var(--text-tertiary)" }}
                     data-testid="canvas-terminal-node-branch"
                     title={`Branch: ${terminalBranch}`}
                   >
@@ -5069,7 +5146,8 @@ function CanvasNodeViewImpl({
                 )}
                 {terminalAgentLabel ? (
                   <span
-                    style={styles.agentStatusChip}
+                    style={{ ...styles.agentStatusChip, ...(terminalAgentProvider === "codex" ? { color: "var(--provider-codex)" } : null) }}
+                    title={`${terminalAgentLabel} agent`}
                     data-testid="canvas-terminal-agent-provider"
                   >
                     <AgentProviderIdentity provider={terminalAgentProvider} />
@@ -5087,8 +5165,6 @@ function CanvasNodeViewImpl({
                   style={{
                     ...styles.attentionBadge,
                     color: terminalHeaderAttention.color,
-                    borderColor: `color-mix(in srgb, ${terminalHeaderAttention.color} 45%, transparent)`,
-                    background: `color-mix(in srgb, ${terminalHeaderAttention.color} 14%, transparent)`,
                   }}
                   data-testid="canvas-terminal-node-attention"
                   data-attention-state={terminalHeaderAttention.state}
@@ -5117,7 +5193,7 @@ function CanvasNodeViewImpl({
                     }}
                   >
                     <TerminalSquare size={13} strokeWidth={1.8} />
-                    <span>{tabUnstarted ? "Start terminal" : "Connect terminal"}</span>
+                    <span style={tabUnstarted ? undefined : styles.srOnly}>{tabUnstarted ? "Start terminal" : "Connect terminal"}</span>
                   </button>
                 )}
                 {/* The outcome of Connect terminal. It was only rendered on agent cards, so
@@ -5266,11 +5342,12 @@ function CanvasNodeViewImpl({
                 />
               )}
             <div
-              style={
-                terminalHeaderHasTrustedSummary
+              style={{
+                ...(terminalHeaderHasTrustedSummary
                   ? styles.terminalStatusLayout
-                  : styles.terminalStatusSummaryColumn
-              }
+                  : styles.terminalStatusSummaryColumn),
+                display: "none",
+              }}
             >
               <div style={styles.terminalStatusSummaryColumn}>
                 <div style={styles.terminalStatusGrid}>
@@ -5360,11 +5437,10 @@ function CanvasNodeViewImpl({
         {node.type === "terminal" && (
           <div
             data-testid="canvas-terminal-card-actions"
+            className="map-card-actions"
             style={{
               ...styles.agentHeaderActions,
-              // The status block spans the whole header row, so auto-placement pushed
-              // these icons onto the next row, on top of the Goal line (TF-053).
-              ...(!agentStatusSummary ? { gridRow: 1, gridColumn: 3 } : null),
+              // Column 2 of the identity row (TF-053: never on the Goal line).
             }}
           >
             {workstream?.kind === "agent" && (
@@ -5896,113 +5972,20 @@ function CanvasNodeViewImpl({
                     <span style={{ minWidth: 0 }}>
                       <div style={styles.agentMissionLabel}>Task</div>
                       <div
-                        style={styles.agentMissionText}
+                        style={{
+                          ...styles.agentMissionText,
+                          // Map.dc.html: the line turns warm only when it needs the owner.
+                          ...(terminalHeaderAttention.state === "waiting" ? { color: "var(--accent)" } : null),
+                        }}
                         title={agentCardTask ?? canvasTaskFallback}
                       >
                         {agentCardTask ?? canvasTaskFallback}
                       </div>
                     </span>
-                    <span style={styles.agentStatusPill}>
+                    <span style={styles.agentStatusPill} title={terminalHeaderAttention.label}>
+                      <span aria-hidden="true" style={{ ...styles.attentionDot, background: terminalHeaderAttention.color }} />
                       {workstream.phase ?? workstream.status}
                     </span>
-                  </div>
-                  <div
-                    style={styles.agentDecisionRow}
-                    aria-label="Agent current activity"
-                  >
-                    <div
-                      style={styles.agentDecisionCell}
-                      title={agentCardNow}
-                    >
-                      <span style={styles.agentProviderCellLabel}>Now</span>
-                      <span style={styles.agentProviderCellValue}>
-                        {agentCardNow}
-                      </span>
-                    </div>
-                    <div
-                      style={styles.agentDecisionCell}
-                      title={workstreamActivityMeta(workstream)}
-                    >
-                      <span style={styles.agentProviderCellLabel}>Signal</span>
-                      <span style={styles.agentProviderCellValue}>
-                        {workstreamActivityMeta(workstream)}
-                      </span>
-                    </div>
-                  </div>
-                  <div
-                    style={styles.agentDecisionRow}
-                    aria-label="Agent operator guidance"
-                  >
-                    <div
-                      style={styles.agentDecisionCell}
-                      title={workstream.lastSummary ?? "No summary yet"}
-                    >
-                      <span style={styles.agentProviderCellLabel}>Summary</span>
-                      <span style={styles.agentProviderCellValue}>
-                        {workstream.lastSummary ?? "Starting workstream"}
-                      </span>
-                    </div>
-                    <div
-                      style={styles.agentDecisionCell}
-                      title={workstream.nextAction ?? "Watch provider response"}
-                    >
-                      <span style={styles.agentProviderCellLabel}>Next</span>
-                      <span style={styles.agentProviderCellValue}>
-                        {workstream.nextAction ?? "Watch provider response"}
-                      </span>
-                    </div>
-                  </div>
-                  {latestMissionControlInput && (
-                    <div
-                      style={styles.agentDecisionRow}
-                      aria-label="Agent cockpit ask"
-                      data-testid="canvas-agent-cockpit-ask"
-                    >
-                      <div
-                        style={styles.agentDecisionCell}
-                        title={latestMissionControlInput.text}
-                      >
-                        <span style={styles.agentProviderCellLabel}>
-                          Cockpit ask
-                        </span>
-                        <span style={styles.agentProviderCellValue}>
-                          {latestMissionControlInput.text}
-                        </span>
-                      </div>
-                      <div
-                        style={styles.agentDecisionCell}
-                        title={
-                          latestMissionControlInput.sentAt
-                            ? "Mission-control ask was sent to the provider"
-                            : "Mission-control ask is queued for dispatch"
-                        }
-                      >
-                        <span style={styles.agentProviderCellLabel}>
-                          Ask state
-                        </span>
-                        <span style={styles.agentProviderCellValue}>
-                          {latestMissionControlInput.label ?? "Mission control"}{" "}
-                          ·{" "}
-                          {latestMissionControlInput.sentAt ? "sent" : "queued"}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  <div
-                    style={styles.agentDecisionRow}
-                    aria-label="Agent memory"
-                  >
-                    <div
-                      style={styles.agentDecisionCell}
-                      title={
-                        workstream.memory ?? "No agent memory reported yet."
-                      }
-                    >
-                      <span style={styles.agentProviderCellLabel}>Memory</span>
-                      <span style={styles.agentProviderCellValue}>
-                        {workstream.memory ?? "No agent memory reported yet."}
-                      </span>
-                    </div>
                   </div>
                   <form
                     style={styles.agentComposer}
@@ -6036,8 +6019,6 @@ function CanvasNodeViewImpl({
                         display: canDraftRecovery
                           ? styles.agentComposerButton.display
                           : "none",
-                        background: "var(--surface-hover)",
-                        color: "var(--text-primary)",
                       }}
                       aria-label="Draft recovery prompt"
                       title="Draft recovery prompt"
@@ -6053,8 +6034,6 @@ function CanvasNodeViewImpl({
                         display: canDraftProofRequest
                           ? styles.agentComposerButton.display
                           : "none",
-                        background: "var(--surface-hover)",
-                        color: "var(--text-primary)",
                       }}
                       aria-label="Draft proof request"
                       title="Draft proof request"
@@ -6070,8 +6049,6 @@ function CanvasNodeViewImpl({
                         display: canDraftStatusCheck
                           ? styles.agentComposerButton.display
                           : "none",
-                        background: "var(--surface-hover)",
-                        color: "var(--text-primary)",
                       }}
                       aria-label="Draft status check"
                       title="Draft status check"
@@ -6084,8 +6061,6 @@ function CanvasNodeViewImpl({
                       type="button"
                       style={{
                         ...styles.agentComposerButton,
-                        background: "var(--surface-hover)",
-                        color: "var(--text-primary)",
                         opacity: operatorDraft.trim() ? undefined : 0.45,
                         cursor: operatorDraft.trim() ? "pointer" : "default",
                       }}
@@ -6101,6 +6076,9 @@ function CanvasNodeViewImpl({
                       type="submit"
                       style={{
                         ...styles.agentComposerButton,
+                        ...(terminalHeaderAttention.state === "waiting"
+                          ? { background: "var(--accent-fill)", color: "var(--surface-base)" }
+                          : null),
                         opacity: operatorDraft.trim() ? undefined : 0.45,
                         cursor: operatorDraft.trim() ? "pointer" : "default",
                       }}
@@ -6109,7 +6087,7 @@ function CanvasNodeViewImpl({
                       disabled={!operatorDraft.trim()}
                       onMouseDown={(event) => event.stopPropagation()}
                     >
-                      <Bot size={14} strokeWidth={2} />
+                      <SendHorizontal size={14} strokeWidth={1.8} />
                     </button>
                   </form>
                   <details style={styles.agentDetails}>
@@ -6117,6 +6095,104 @@ function CanvasNodeViewImpl({
                       Details
                     </summary>
                     <div style={styles.agentDetailsBody}>
+                      <div
+                        style={styles.agentDecisionRow}
+                        aria-label="Agent current activity"
+                      >
+                        <div
+                          style={styles.agentDecisionCell}
+                          title={agentCardNow}
+                        >
+                          <span style={styles.agentProviderCellLabel}>Now</span>
+                          <span style={styles.agentProviderCellValue}>
+                            {agentCardNow}
+                          </span>
+                        </div>
+                        <div
+                          style={styles.agentDecisionCell}
+                          title={workstreamActivityMeta(workstream)}
+                        >
+                          <span style={styles.agentProviderCellLabel}>Signal</span>
+                          <span style={styles.agentProviderCellValue}>
+                            {workstreamActivityMeta(workstream)}
+                          </span>
+                        </div>
+                      </div>
+                      <div
+                        style={styles.agentDecisionRow}
+                        aria-label="Agent operator guidance"
+                      >
+                        <div
+                          style={styles.agentDecisionCell}
+                          title={workstream.lastSummary ?? "No summary yet"}
+                        >
+                          <span style={styles.agentProviderCellLabel}>Summary</span>
+                          <span style={styles.agentProviderCellValue}>
+                            {workstream.lastSummary ?? "Starting workstream"}
+                          </span>
+                        </div>
+                        <div
+                          style={styles.agentDecisionCell}
+                          title={workstream.nextAction ?? "Watch provider response"}
+                        >
+                          <span style={styles.agentProviderCellLabel}>Next</span>
+                          <span style={styles.agentProviderCellValue}>
+                            {workstream.nextAction ?? "Watch provider response"}
+                          </span>
+                        </div>
+                      </div>
+                      {latestMissionControlInput && (
+                        <div
+                          style={styles.agentDecisionRow}
+                          aria-label="Agent cockpit ask"
+                          data-testid="canvas-agent-cockpit-ask"
+                        >
+                          <div
+                            style={styles.agentDecisionCell}
+                            title={latestMissionControlInput.text}
+                          >
+                            <span style={styles.agentProviderCellLabel}>
+                              Cockpit ask
+                            </span>
+                            <span style={styles.agentProviderCellValue}>
+                              {latestMissionControlInput.text}
+                            </span>
+                          </div>
+                          <div
+                            style={styles.agentDecisionCell}
+                            title={
+                              latestMissionControlInput.sentAt
+                                ? "Mission-control ask was sent to the provider"
+                                : "Mission-control ask is queued for dispatch"
+                            }
+                          >
+                            <span style={styles.agentProviderCellLabel}>
+                              Ask state
+                            </span>
+                            <span style={styles.agentProviderCellValue}>
+                              {latestMissionControlInput.label ?? "Mission control"}{" "}
+                              ·{" "}
+                              {latestMissionControlInput.sentAt ? "sent" : "queued"}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      <div
+                        style={styles.agentDecisionRow}
+                        aria-label="Agent memory"
+                      >
+                        <div
+                          style={styles.agentDecisionCell}
+                          title={
+                            workstream.memory ?? "No agent memory reported yet."
+                          }
+                        >
+                          <span style={styles.agentProviderCellLabel}>Memory</span>
+                          <span style={styles.agentProviderCellValue}>
+                            {workstream.memory ?? "No agent memory reported yet."}
+                          </span>
+                        </div>
+                      </div>
                       <div
                         style={styles.agentInputStrip}
                         aria-label="Agent input history"

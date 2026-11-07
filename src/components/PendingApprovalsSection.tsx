@@ -1,7 +1,6 @@
 import { CSSProperties, useState, useCallback, useEffect, useRef } from "react";
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   FileText,
@@ -29,7 +28,7 @@ const styles: Record<string, CSSProperties> = {
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
-    marginBottom: 6,
+    minHeight: 24,
   },
   titleGroup: {
     display: "flex",
@@ -80,37 +79,13 @@ const styles: Record<string, CSSProperties> = {
     cursor: "pointer",
     transition: "background var(--motion-fast), color var(--motion-fast)",
   },
-  collapsedSummary: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: "6px 8px",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-raised)",
-    color: "var(--text-secondary)",
-    fontFamily: "var(--font-ui)",
-    fontSize: 11,
-    fontWeight: 400,
-    cursor: "pointer",
-  },
-  emptyCard: {
-    display: "flex",
-    alignItems: "center",
-    gap: 7,
-    padding: "6px 9px",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-raised)",
-    color: "var(--text-tertiary)",
-    fontFamily: "var(--font-ui)",
-    fontSize: 11,
-    fontWeight: 400,
-  },
   // TF-092: with many waiting chats this list outgrew the side panel, squeezed the
   // scrolling map list below to nothing and could not scroll itself. About two
   // cards stay visible; the rest scroll, so the map list keeps most of the panel.
   cardList: {
     display: "flex",
     flexDirection: "column",
+    marginTop: 4,
     gap: 4,
     maxHeight: "min(24vh, 190px)",
     overflowY: "auto",
@@ -121,9 +96,9 @@ const styles: Record<string, CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     gap: 2,
-    padding: "5px 9px",
-    borderRadius: "var(--radius-sm)",
-    background: "var(--surface-raised)",
+    padding: "5px 8px",
+    borderRadius: 8,
+    background: "transparent",
     borderLeft: "1px solid transparent",
     borderTop: "1px solid transparent",
     borderRight: "1px solid transparent",
@@ -165,10 +140,10 @@ const styles: Record<string, CSSProperties> = {
     display: "inline-flex",
     alignItems: "center",
     gap: 3,
-    padding: "0 5px",
+    padding: 0,
     borderRadius: "var(--radius-sm)",
-    background: "rgba(212, 164, 79, 0.12)",
-    color: "var(--accent-warning)",
+    background: "transparent",
+    color: "var(--accent)",
     fontFamily: "var(--font-ui)",
     fontSize: 11,
     fontWeight: 500,
@@ -251,15 +226,15 @@ const styles: Record<string, CSSProperties> = {
 function categoryIcon(category: PendingApprovalItem["category"]) {
   switch (category) {
     case "permission":
-      return <ShieldAlert size={10} strokeWidth={2} />;
+      return <ShieldAlert size={12} strokeWidth={1.8} />;
     case "plan":
-      return <FileText size={10} strokeWidth={2} />;
+      return <FileText size={12} strokeWidth={1.8} />;
     case "decision":
-      return <TerminalSquare size={10} strokeWidth={2} />;
+      return <TerminalSquare size={12} strokeWidth={1.8} />;
     case "question":
-      return <HelpCircle size={10} strokeWidth={2} />;
+      return <HelpCircle size={12} strokeWidth={1.8} />;
     default:
-      return <AlertCircle size={10} strokeWidth={2} />;
+      return <AlertCircle size={12} strokeWidth={1.8} />;
   }
 }
 
@@ -301,11 +276,23 @@ export function PendingApprovalsSection({
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  if (!hasApprovals) {
+    return (
+      <section
+        ref={sectionRef}
+        data-testid="map-pending-approvals-section"
+        aria-label="Pending approvals"
+        hidden
+      />
+    );
+  }
+
   return (
     <section
       ref={sectionRef}
       data-testid="map-pending-approvals-section"
       aria-label="Pending approvals"
+      className="pending-approvals-quiet"
       style={styles.section}
     >
       {approveAllOpen && (
@@ -316,9 +303,8 @@ export function PendingApprovalsSection({
           <span
             style={{
               ...styles.beacon,
-              background: hasApprovals ? "var(--accent-warning)" : "var(--accent-success)",
+              background: "var(--accent-fill)",
               boxShadow: "none",
-              opacity: hasApprovals ? 1 : 0.7,
             }}
             aria-hidden="true"
           />
@@ -328,7 +314,7 @@ export function PendingApprovalsSection({
               ...styles.badge,
               background: "transparent",
               fontFamily: "var(--font-mono)",
-              color: hasApprovals ? "var(--accent-warning)" : "var(--text-tertiary)",
+              color: "var(--accent)",
             }}
             data-testid="map-pending-approvals-count"
             title={`${approvals.length} terminal${approvals.length === 1 ? "" : "s"} waiting for approval`}
@@ -364,40 +350,7 @@ export function PendingApprovalsSection({
         </button>
       </div>
 
-      {collapsed ? (
-        <div
-          style={styles.collapsedSummary}
-          role="button"
-          tabIndex={0}
-          onClick={toggleCollapsed}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              toggleCollapsed();
-            }
-          }}
-        >
-          <span>
-            {hasApprovals
-              ? `${approvals.length} action${approvals.length === 1 ? "" : "s"} required`
-              : "All clear · No actions required"}
-          </span>
-          <span
-            style={{
-              color: hasApprovals ? "var(--accent-warning)" : "var(--text-tertiary)",
-              fontSize: 11,
-              fontWeight: 500,
-            }}
-          >
-            Show
-          </span>
-        </div>
-      ) : !hasApprovals ? (
-        <div style={styles.emptyCard} data-testid="map-pending-approvals-empty">
-          <CheckCircle2 size={12} style={{ color: "var(--accent-success)", flexShrink: 0 }} />
-          <span>All clear · No terminals awaiting approval</span>
-        </div>
-      ) : (
+      {collapsed ? null : (
         <div style={styles.cardList}>
           {approvals.map((item) => {
             const isHovered = hoveredCardId === item.nodeId;
@@ -409,7 +362,7 @@ export function PendingApprovalsSection({
                 tabIndex={0}
                 style={{
                   ...styles.card,
-                  background: isHovered ? "var(--surface-hover)" : "var(--surface-raised)",
+                  background: isHovered ? "var(--surface-hover)" : "transparent",
                 }}
                 onMouseEnter={() => setHoveredCardId(item.nodeId)}
                 onMouseLeave={() => setHoveredCardId(null)}
@@ -431,9 +384,9 @@ export function PendingApprovalsSection({
                       {item.projectName}
                     </span>
                   </div>
-                  <span style={styles.categoryChip}>
+                  <span style={styles.categoryChip} title={item.categoryLabel}>
                     {categoryIcon(item.category)}
-                    <span>{item.categoryLabel}</span>
+                    <span className="sr-only">{item.categoryLabel}</span>
                   </span>
                 </div>
 
@@ -444,7 +397,7 @@ export function PendingApprovalsSection({
                     {item.headline}
                   </div>
                   {item.provider && (
-                    <span style={styles.agent}>
+                    <span style={styles.agent} className="pending-approval-agent">
                       <AgentProviderIdentity provider={item.provider} />
                     </span>
                   )}

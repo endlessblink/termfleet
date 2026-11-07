@@ -612,6 +612,26 @@ button::-moz-focus-inner {
   color: var(--text-primary);
 }
 
+/* Map terminal card (quiet look, Map.dc.html): icon actions sit at the right end
+   of the name row, invisible at rest and shown on hover or keyboard focus. Opacity
+   only: every button keeps its place, stays focusable and clickable, and never
+   covers Connect, the status dot or the token budget. */
+.map-card-actions {
+  opacity: 0;
+  transition: opacity var(--motion-fast);
+}
+section[data-node-id]:hover .map-card-actions,
+.map-card-actions:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .map-card-actions { opacity: 1; }
+}
+.map-card-actions button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
 html,
 body,
 #root {
@@ -1334,7 +1354,7 @@ button:active {
   align-items: stretch;
   overflow: hidden;
   position: relative;
-  background: #1d2123;
+  background: var(--terminal-bg);
 }
 
 .terminal-block-shell--quest-active::before {
@@ -1386,7 +1406,7 @@ button:active {
   grid-template-rows: 10px 1fr 10px;
   place-items: center;
   padding: 10px 0;
-  background: #1d2123;
+  background: var(--terminal-bg);
   border-right: 0;
 }
 
@@ -1449,7 +1469,7 @@ button:active {
   display: block;
   overflow: hidden;
   padding: 0;
-  background: #1d2123;
+  background: var(--terminal-bg);
   padding: 8px 0 0;
 }
 
@@ -1463,7 +1483,7 @@ button:active {
 
 .terminal-container .xterm-viewport {
   overflow-y: auto !important;
-  background: #1d2123 !important;
+  background: var(--terminal-bg) !important;
   scrollbar-color: var(--terminal-scroll-thumb) var(--terminal-scroll-track);
   scrollbar-width: thin;
 }
@@ -1555,7 +1575,7 @@ button:active {
   position: relative;
   /* TF-015: solid. Large gradients are re-rasterized on every software repaint
      and made map-card drags stutter (real-app lab: drag p95 50-134 ms -> 20-27 ms). */
-  background: #1b1f21;
+  background: var(--terminal-bg);
   padding: 0;
 }
 

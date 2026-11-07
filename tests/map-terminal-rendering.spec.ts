@@ -2310,11 +2310,13 @@ test("project emojis identify map terminals by path without using task colors", 
     page.getByTestId("map-node-project-emoji").filter({ hasText: "🧭" }),
   ).toHaveCount(2);
 
-  await page
+  // The project emoji is a row action, revealed on hover or focus (quiet look).
+  const emojiButton = page
     .getByTestId("map-node-project-emoji")
     .filter({ hasText: "🧭" })
-    .first()
-    .click();
+    .first();
+  await emojiButton.locator("xpath=ancestor::*[contains(@class,'workspace-sidebar-row')][1]").hover();
+  await emojiButton.click();
   // Full emoji picker: search by emoji name and pick from the searchable grid.
   await page
     .getByTestId("project-emoji-picker")
@@ -2324,6 +2326,9 @@ test("project emojis identify map terminals by path without using task colors", 
     .getByTestId("project-emoji-picker")
     .getByRole("option", { name: "rocket", exact: true })
     .click();
+  // The project menu now opens beside the row's action, over the map: close it
+  // (any press outside it does) before opening the card's own menu.
+  await page.mouse.click(640, 712);
   await expect(
     page.getByTestId("canvas-terminal-project-emoji").filter({ hasText: "🚀" }),
   ).toHaveCount(2);
@@ -5819,6 +5824,8 @@ test("map panel summarizes visible nodes by workspace branch role and service", 
     });
   });
   const mapPanel = page.locator('[aria-label="Operations panel"]');
+  // Scope lives in the view options behind the list header's sliders icon (quiet look).
+  await mapPanel.getByTestId("map-view-options-toggle").click();
   await mapPanel.getByTestId("map-workspace-summary-toggle").click();
   await expect(mapPanel.getByTestId("map-workspace-summary")).toContainText(
     "2 workspaces",
@@ -6376,6 +6383,8 @@ test("map sidebar filters operations nodes by visible work state", async ({
   });
   const mapPanel = page.locator('[aria-label="Operations panel"]');
   await expect(mapPanel.getByTestId("map-filter-all")).toContainText("5");
+  // Arrange choices sit behind the list header's sliders icon (quiet look).
+  await mapPanel.getByTestId("map-view-options-toggle").click();
   await mapPanel.getByTestId("map-sort-project").click();
   await expect(mapPanel.getByTestId("map-sort-project")).toHaveAttribute(
     "aria-pressed",

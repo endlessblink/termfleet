@@ -12,3 +12,231 @@
 .map-service-row { cursor: pointer; border-radius: 8px; transition: background var(--motion-fast); }
 .map-service-row:hover { background: var(--surface-hover) !important; }
 .map-utility-meta { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------------------
+   Map side list, quiet look (Map.dc.html / BotsQuiet.dc.html list style).
+   One header line, one row of status dots, one line per card. Everything that
+   used to be a second or third line lives in the row's tooltip.
+   --------------------------------------------------------------------------- */
+.map-side-header {
+  min-height: 48px !important;
+  padding: 0 8px 0 16px !important;
+  border-bottom: 0 !important;
+}
+.map-side-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.map-side-count {
+  font-family: var(--font-mono);
+  font-size: 11px !important;
+  color: var(--text-tertiary) !important;
+  font-variant-numeric: tabular-nums;
+}
+.map-side-icon-button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+.map-side-icon-button:hover,
+.map-side-icon-button[aria-expanded="true"] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* View options tray: arrange, manual order, scope. Folded away by default. */
+.map-side-tray {
+  display: grid;
+  gap: 6px;
+  margin: 0 8px 6px;
+  padding: 8px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+}
+.map-side-segment {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.map-side-choice {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+.map-side-choice:hover { color: var(--text-primary); }
+.map-side-choice[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--text-primary);
+}
+.map-side-tray .map-utility-panel {
+  margin: 0 !important;
+  padding: 4px 0 0 !important;
+  border-top: 1px solid var(--border-default) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+/* Quiet utility headers (Scope, Services): sentence case, icon toggles. */
+.map-utility-header {
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: var(--text-secondary) !important;
+}
+.map-utility-header > button {
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: var(--text-tertiary) !important;
+}
+.map-utility-header > button:hover { color: var(--text-primary) !important; }
+
+/* Status filter: small dots with mono counts; names live in tooltips. */
+.map-side-filters {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 8px 10px;
+  border-bottom: 1px solid var(--border-default);
+}
+.map-side-filter {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+.map-side-filter[hidden],
+.map-side-filters[hidden] { display: none; }
+.map-side-filter:hover { color: var(--text-primary); }
+.map-side-filter[aria-pressed="true"] {
+  background: var(--surface-selected);
+  color: var(--text-primary);
+}
+.map-side-filter-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.map-side-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--state-idle);
+}
+.map-side-dot[data-filter="active"] { background: var(--state-running); }
+.map-side-dot[data-filter="failed"] { background: var(--state-failed); }
+.map-side-dot[data-filter="waiting"] { background: var(--accent-fill); }
+.map-side-dot[data-filter="done"] { background: var(--state-done); }
+.map-side-dot[data-filter="idle"] { background: var(--state-idle); }
+
+/* Group headers: calm 12px sentence case, more space above than below. */
+.map-side-group {
+  margin: 14px 10px 4px !important;
+  font-weight: 400 !important;
+  color: var(--text-tertiary);
+}
+[data-testid="map-node-list"] > .map-side-group:first-child { margin-top: 4px !important; }
+
+/* One line per card: kind icon (no tile), name, status dot. */
+.map-side-row { border-radius: 8px !important; }
+.map-side-row[data-active="false"]:hover,
+.map-side-row[data-active="false"]:focus-within {
+  background: var(--surface-hover) !important;
+}
+.map-side-kind {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--text-tertiary);
+}
+.map-side-kind [data-testid="agent-provider-logo-codex"] { color: var(--provider-codex); }
+.map-side-row .map-side-kind + span > div:first-child {
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+.map-side-row[data-active="true"] .map-side-kind + span > div:first-child,
+.map-side-row:hover .map-side-kind + span > div:first-child {
+  color: var(--text-primary);
+}
+.map-side-status {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+/* Row actions float over the right end on hover/focus instead of reserving a column. */
+.map-side-row .map-side-actions {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 4px;
+  padding-left: 4px;
+  background: var(--surface-hover);
+}
+.workspace-sidebar-row.map-side-row[data-active="true"] .map-side-actions {
+  background: var(--surface-selected);
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.workspace-sidebar-row.map-side-row[data-active="true"]:hover .map-side-actions,
+.workspace-sidebar-row.map-side-row[data-active="true"]:focus-within .map-side-actions {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+.map-side-row .map-side-actions .workspace-sidebar-action {
+  width: 24px !important;
+  height: 24px !important;
+  background: transparent !important;
+}
+.map-side-emoji { font-size: 13px; line-height: 1; }
+
+/* Pending approval: one line with an orange dot and count; requests are plain rows. */
+.pending-approvals-quiet {
+  padding: 4px 8px 8px 16px !important;
+  border-bottom: 0 !important;
+}
+.pending-approvals-quiet [data-testid="pending-approval-card"] { margin-left: -8px; }
+/* The agent reads as its mark; the name stays for screen readers and tooltips. */
+.pending-approval-agent > span > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}

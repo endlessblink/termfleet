@@ -56,14 +56,14 @@ test("the pending approval list is height-bounded and scrolls itself", async ({ 
   await page.screenshot({ path: "test-results/tf-092-pending-approvals-scroll.png" });
 });
 
-test("view options start open and remember being hidden", async () => {
+test("view options start folded behind the header icon and remember being opened", async () => {
   const { mapUtilityCollapsed, saveMapUtilityCollapsed } = await import("../src/lib/mapUtilityVisibility");
   const store = new Map<string, string>();
   const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
-  expect(mapUtilityCollapsed("filters", storage)).toBe(false);
-  expect(mapUtilityCollapsed("services", storage)).toBe(true);
-  saveMapUtilityCollapsed("filters", true, storage);
   expect(mapUtilityCollapsed("filters", storage)).toBe(true);
+  expect(mapUtilityCollapsed("services", storage)).toBe(true);
+  saveMapUtilityCollapsed("filters", false, storage);
+  expect(mapUtilityCollapsed("filters", storage)).toBe(false);
   const { readFileSync } = await import("node:fs");
   const sidebar = readFileSync("src/components/WorkbenchSidebar.tsx", "utf8");
   expect(sidebar).toContain('data-testid="map-view-options-toggle"');

@@ -74,6 +74,8 @@ test('small light Hebrew pane wraps, expands long text by keyboard and preserves
 
 test('Services and Scope default to collapsed, retain choices and never overlap when opened or resized',async({page})=>{
   await seed(page,{hebrew:true});
+  // Scope sits in the view options behind the list header's sliders icon (quiet look); the choice is remembered.
+  if(await page.getByTestId('map-view-options-toggle').getAttribute('aria-expanded')==='false') await page.getByTestId('map-view-options-toggle').click();
   const services=page.getByTestId('map-local-services');const scope=page.getByTestId('map-workspace-summary');
   const serviceToggle=page.getByTestId('map-local-services-toggle');const scopeToggle=page.getByTestId('map-workspace-summary-toggle');
   await expect(serviceToggle).toHaveAttribute('aria-expanded','false');await expect(scopeToggle).toHaveAttribute('aria-expanded','false');

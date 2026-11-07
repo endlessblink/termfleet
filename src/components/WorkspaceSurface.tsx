@@ -192,9 +192,12 @@ export function WorkspaceSurface() {
   const workspaceMode = useWorkspaceStore((state) => state.workspaceUiState.workspaceMode);
   const primarySidebarPanel = useWorkspaceStore((state) => state.workspaceUiState.primarySidebarPanel);
   const primarySidebarCollapsed = useWorkspaceStore((state) => state.workspaceUiState.primarySidebarCollapsed);
+  const fileExplorerCollapsed = useWorkspaceStore((state) => state.workspaceUiState.fileExplorerCollapsed);
   const immersiveTerminal = useWorkspaceStore((state) => state.workspaceUiState.immersiveTerminal);
   const hydrating = useWorkspaceStore((state) => state.hydrating);
-  const sidebarMapPanelOpen = !primarySidebarCollapsed && primarySidebarPanel === "map";
+  // Files also takes the side slot: one side panel at a time, never a third column.
+  const sidebarMapPanelOpen =
+    (!primarySidebarCollapsed && primarySidebarPanel === "map") || !fileExplorerCollapsed;
   // A saved sidebar selection can outlive the mode it opened. Reconcile that
   // stale pair so relaunching on Map never leaves an empty stage.
   const restoredPanelMode =

@@ -81,7 +81,9 @@ test("the Manual list can sort by latest use and by name, and returns to your ow
     );
   await expect(rows).toHaveCount(3);
 
-  // The order buttons belong to Manual mode only.
+  // The order buttons belong to Manual mode only, inside the view options behind the header icon.
+  await expect(page.getByTestId("map-order-recent")).toHaveCount(0);
+  await page.getByTestId("map-view-options-toggle").click();
   await expect(page.getByTestId("map-order-recent")).toBeVisible();
   await expect.poll(order).toEqual(["charlie", "alpha", "bravo"]);
 

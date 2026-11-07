@@ -67,7 +67,8 @@ test("the map shows its card list once, not twice side by side", async ({ page }
   await openMapWithOneTerminal(page);
   // The left Map panel owns the list while it is open ...
   await expect(page.getByLabel("Operations panel")).toBeVisible();
-  await expect(page.getByTestId("map-sort-project")).toHaveCount(1);
+  // (its arrange choices sit behind the list header's sliders icon)
+  await expect(page.getByTestId("map-view-options-toggle")).toHaveCount(1);
   await expect(page.getByTestId("canvas-sidebar-node-row")).toHaveCount(0);
 
   // ... and the map's own list returns when that panel is folded away.
@@ -79,9 +80,11 @@ test("the map shows its card list once, not twice side by side", async ({ page }
 test("a plain terminal card keeps its action icons off the Goal and Task lines", async ({ page }) => {
   await openMapWithOneTerminal(page);
   const actions = await page.getByTestId("canvas-terminal-card-actions").boundingBox();
-  const block = await page.getByTestId("canvas-terminal-status-block").boundingBox();
+  // Quiet look (2026-11-06): the status block now also holds the one-line name row where the icons
+  // live; what must stay clear is the Goal/Task line under it.
+  const block = await page.locator('[data-testid="canvas-terminal-node-goal"]').first().boundingBox();
   expect(actions).not.toBeNull();
   expect(block).not.toBeNull();
-  // The icons sit in the header's top row, above the status block that holds Task and Goal.
+  // The icons sit in the header's top row, above the Goal and Task line.
   expect(actions!.y + actions!.height).toBeLessThanOrEqual(block!.y + 1);
 });

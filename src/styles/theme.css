@@ -43,6 +43,7 @@
   --state-idle:    #8a8a91; /* hollow ring    — "Idle" */
   --state-failed:  #d88383; /* triangle       — "Failed" */
   --state-done:    #81b6b8; /* check          — "Done" */
+  --provider-codex: #8fb3f0; /* Codex mark on map cards (Map.dc.html); Claude keeps its own orange spark */
   /* status pill = 14% tint fill + 45% border of the state colour, 999px radius, 11px/500 */
   --pill-tint-pct:   14%;
   --pill-border-pct: 45%;
@@ -66,7 +67,7 @@
   --ansi-cyan:    #81b6b8;
   --ansi-white:   #c4c4ca;
   --ansi-bright-black: #8a8a91; /* was #667383 (3.39:1) -> 5.77:1 */
-  --terminal-bg:        #1d2022; /* pre-redesign terminal look, restored */
+  --terminal-bg:        #151514; /* quiet look: the terminal sits on the card floor (Map.dc.html), no bluer slab */
   --terminal-fg:        #e6e9ec;
   --terminal-cursor:    #c4ccd2;
   --terminal-selection-bg: #2a3a50;

@@ -1,9 +1,9 @@
 type Utility = 'services' | 'scope' | 'filters';
 type StorageLike = Pick<Storage,'getItem'|'setItem'>;
 const key = (utility: Utility) => `termfleet.ui.mapUtility.${utility}`;
-// Services and scope start folded; the view options (sort/filter) start open and
-// fold only when the operator hides them (TF-092).
-const DEFAULT_COLLAPSED: Record<Utility, boolean> = { services: true, scope: true, filters: false };
+// Services, scope and the view options (arrange/order, behind the header's sliders
+// icon) all start folded: the quiet map list shows only cards until asked (2026-11-07).
+const DEFAULT_COLLAPSED: Record<Utility, boolean> = { services: true, scope: true, filters: true };
 export function mapUtilityCollapsed(utility: Utility, storage?: StorageLike): boolean {
   try {
     const stored = (storage ?? window.localStorage).getItem(key(utility));

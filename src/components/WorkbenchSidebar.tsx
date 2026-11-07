@@ -34,6 +34,7 @@ import {
   Palette,
   Plus,
   PushPin,
+  SlidersHorizontal,
   Smiley,
   SquaresFour,
   TerminalWindow,
@@ -172,7 +173,7 @@ import { orderCanvasNodesByManualOrder, projectBucketsByManualOrder } from "../l
 import { MAP_REVEAL_PROJECT_EVENT } from "../lib/canvasArrange";
 import { useFlipList } from "../hooks/useFlipList";
 import { agentProviderIdentity } from "../lib/agentProviderIdentity";
-import { AgentProviderIdentity, TerminalSignifier } from "./AgentProviderIdentity";
+import { AgentProviderIdentity, ClaudeCodeMark, CodexMark, OpenCodeMark, ShellPromptMark, TerminalSignifier } from "./AgentProviderIdentity";
 import { getPendingApprovals } from "../lib/pendingApprovals";
 import { PendingApprovalsSection } from "./PendingApprovalsSection";
 import {
@@ -835,10 +836,13 @@ const styles: Record<string, CSSProperties> = {
   },
   mapNodeRow: {
     height: "auto",
+    minHeight: 34,
     minWidth: 0,
-    gridTemplateColumns: "30px minmax(0, 1fr) auto",
-    alignItems: "start",
-    padding: "8px 7px",
+    margin: "1px 0",
+    gridTemplateColumns: "16px minmax(0, 1fr) auto",
+    gap: 10,
+    alignItems: "center",
+    padding: "7px 10px",
   },
   sessionContent: {
     minWidth: 0,
@@ -1487,7 +1491,7 @@ function PanelButton({ panel }: { panel: OperationsPanel }) {
   const setWorkspaceMode = useWorkspaceStore((state) => state.setWorkspaceMode);
   const active =
     (panel === "tasks" && workspaceMode === "tasks") ||
-    (ui.primarySidebarPanel === panel && !ui.primarySidebarCollapsed && workspaceMode !== "graph");
+    (ui.primarySidebarPanel === panel && !ui.primarySidebarCollapsed && ui.fileExplorerCollapsed && workspaceMode !== "graph");
   const Icon = panelIcons[panel];
   const title = panelTitles[panel];
   const label = panel === "sessions" ? "Sessions" : panel === "map" ? "Map" : "Tasks";
@@ -1513,6 +1517,8 @@ function PanelButton({ panel }: { panel: OperationsPanel }) {
         updateUi({
           primarySidebarCollapsed: panel === "tasks",
           primarySidebarPanel: panel,
+          // One side panel at a time: the map or sessions list takes the slot back from Files.
+          ...(panel === "tasks" ? null : { fileExplorerCollapsed: true }),
         });
       }}
     >
@@ -5861,35 +5867,33 @@ function MapPanel({
 
   return (
     <>
-      <div style={styles.header}>
+      <div className="map-side-header" style={styles.header}>
         <div style={styles.title}>
-          <MapTrifold size={14} weight="duotone" />
-          <span>Map</span>
+          <span className="map-side-title">Map</span>
+          <span
+            className="map-side-count"
+            style={styles.count}
+            title={`${visibleNodes.length} card${visibleNodes.length === 1 ? "" : "s"} in this list`}
+          >
+            {visibleNodes.length}
+          </span>
         </div>
-        <span style={styles.count}>{visibleNodes.length}</span>
-      </div>
-      <PendingApprovalsSection
-        approvals={pendingApprovals}
-        onSelect={openCard}
-      />
-      <div className="map-utility-header" style={{ ...styles.compactUtilityHeader, padding: "6px 8px" }} data-testid="map-view-options">
-        <span>View</span>
-        <span className="map-utility-meta" style={styles.compactUtilityMeta}>
-          {sortMode === "project" ? "By project" : "Manual"} · {MAP_FILTERS.find((filter) => filter.id === mapFilter)?.label ?? "All"} {filterCounts[mapFilter]}
-        </span>
         <button
           type="button"
-          style={styles.compactToggle}
+          className="map-side-icon-button"
           data-testid="map-view-options-toggle"
           aria-expanded={!filtersCollapsed}
+          aria-controls="map-view-options"
           aria-label={filtersCollapsed ? "Show view options" : "Hide view options"}
+          title={`View: ${sortMode === "project" ? "By project" : "Manual"}${visibleNodes.length > 0 ? ` · ${mapSummary.headline}` : ""}`}
           onClick={() => { saveMapUtilityCollapsed('filters', !filtersCollapsed); setFiltersCollapsed(!filtersCollapsed); }}
         >
-          {filtersCollapsed ? "Show" : "Hide"}
+          <SlidersHorizontal size={15} />
         </button>
       </div>
       {!filtersCollapsed && (<>
-      <div style={styles.mapFilterBar} aria-label="Arrange terminals">
+      <div id="map-view-options" className="map-side-tray" data-testid="map-view-options">
+      <div className="map-side-segment" role="group" aria-label="Arrange terminals">
         {(
           [
             { id: "manual", label: "Manual" },
@@ -5903,14 +5907,7 @@ function MapPanel({
               type="button"
               data-testid={`map-sort-${mode.id}`}
               aria-pressed={active}
-              style={{
-                ...styles.mapFilterButton,
-                background: active
-                  ? "var(--surface-selected)"
-                  : "var(--surface-rail)",
-                color: active ? "var(--text-primary)" : "var(--text-secondary)",
-                borderColor: active ? "var(--border-strong)" : "transparent",
-              }}
+              className="map-side-choice"
               onClick={() =>
                 updateWorkspaceUiState({ canvasSidebarSortMode: mode.id })
               }
@@ -5921,7 +5918,7 @@ function MapPanel({
         })}
       </div>
       {sortMode === "manual" && (
-        <div style={styles.mapFilterBar} aria-label="Order of the manual list">
+        <div className="map-side-segment" role="group" aria-label="Order of the manual list">
           {(
             [
               { id: "custom", label: "My order" },
@@ -5936,12 +5933,7 @@ function MapPanel({
                 type="button"
                 data-testid={`map-order-${order.id}`}
                 aria-pressed={active}
-                style={{
-                  ...styles.mapFilterButton,
-                  background: active ? "var(--surface-selected)" : "var(--surface-rail)",
-                  color: active ? "var(--text-primary)" : "var(--text-secondary)",
-                  borderColor: active ? "var(--border-strong)" : "transparent",
-                }}
+                className="map-side-choice"
                 onClick={() => updateWorkspaceUiState({ canvasSidebarManualOrderBy: order.id })}
               >
                 <span>{order.label}</span>
@@ -5950,34 +5942,158 @@ function MapPanel({
           })}
         </div>
       )}
-      <div style={styles.mapFilterBar} aria-label="Map filters">
+        {visibleNodes.length > 0 && (
+          <div
+            style={styles.utilityPanel}
+            className="map-utility-panel"
+            data-testid="map-workspace-summary"
+            aria-label="Map workspace grouping summary"
+            title={mapSummary.headline}
+          >
+            <div className="map-utility-header" style={styles.compactUtilityHeader}>
+              <span>Scope</span>
+              <span className="map-utility-meta" style={styles.compactUtilityMeta}>
+                {mapSummary.headline}
+              </span>
+              <button
+                type="button"
+                style={styles.compactToggle}
+                data-testid="map-workspace-summary-toggle"
+                aria-expanded={!scopeCollapsed}
+                aria-controls="map-workspace-summary-content"
+                aria-label={
+                  scopeCollapsed
+                    ? "Show map scope summary"
+                    : "Hide map scope summary"
+                }
+                onClick={() => { saveMapUtilityCollapsed('scope',!scopeCollapsed); setScopeCollapsed(!scopeCollapsed); }}
+              >
+                {scopeCollapsed ? <CaretRight size={12} /> : <CaretDown size={12} />}
+              </button>
+            </div>
+            {!scopeCollapsed && (
+              <div id="map-workspace-summary-content" className="map-utility-content">
+                <div style={styles.agentLaneStats}>
+                  <span
+                    style={styles.agentLaneChip}
+                    data-testid="map-workspace-group-count"
+                  >
+                    {mapSummary.workspaces.length} workspace
+                    {mapSummary.workspaces.length === 1 ? "" : "s"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.roles.length} role
+                    {mapSummary.roles.length === 1 ? "" : "s"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.branches.length} branch
+                    {mapSummary.branches.length === 1 ? "" : "es"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.services.length} service
+                    {mapSummary.services.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div
+                  style={{ ...styles.agentLaneStats, display: "none" }}
+                  aria-label="Map workspace groups"
+                >
+                  {mapSummary.workspaces.slice(0, 4).map((workspace) => (
+                    <div
+                      key={workspace.label}
+                      style={{ ...styles.agentLaneItem, cursor: "default" }}
+                      data-testid="map-workspace-group"
+                      title={`${workspace.label}: ${workspace.count} node${workspace.count === 1 ? "" : "s"}`}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {workspace.label}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {workspace.count} node{workspace.count === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div
+                  style={styles.agentLaneStats}
+                  data-testid="map-workspace-summary-facets"
+                >
+                  {mapSummary.branches.slice(0, 3).map((branch) => (
+                    <span
+                      key={`branch-${branch.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {branch.label} · {branch.count}
+                    </span>
+                  ))}
+                  {mapSummary.roles.slice(0, 3).map((role) => (
+                    <span
+                      key={`role-${role.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {role.label} · {role.count}
+                    </span>
+                  ))}
+                  {mapSummary.services.slice(0, 2).map((service) => (
+                    <span
+                      key={`service-${service.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {service.label} · {service.count}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      </>)}
+      <PendingApprovalsSection
+        approvals={pendingApprovals}
+        onSelect={openCard}
+      />
+      <div
+        className="map-side-filters"
+        role="group"
+        aria-label="Map filters"
+        // With no status to tell apart, a lone "All" just repeats the header count.
+        hidden={mapFilter === "all" && MAP_FILTERS.every((filter) => filter.id === "all" || filterCounts[filter.id] === 0)}
+      >
         {MAP_FILTERS.map((filter) => {
           const active = mapFilter === filter.id;
+          const count = filterCounts[filter.id];
           return (
             <button
               key={filter.id}
               type="button"
+              className="map-side-filter"
               data-testid={`map-filter-${filter.id}`}
+              data-filter={filter.id}
               aria-pressed={active}
-              style={{
-                ...styles.mapFilterButton,
-                background: active
-                  ? "var(--surface-selected)"
-                  : "var(--surface-rail)",
-                color: active ? "var(--text-primary)" : "var(--text-secondary)",
-                borderColor: active ? "var(--border-strong)" : "transparent",
-              }}
+              aria-label={`${filter.label}, ${count}`}
+              title={filter.label}
+              // Only states that have cards show a dot; the active one always stays reachable.
+              hidden={filter.id !== "all" && count === 0 && !active}
               onClick={() => setMapFilter(filter.id)}
             >
-              <span>{filter.label}</span>
-              <span style={styles.mapFilterCount}>
-                {filterCounts[filter.id]}
-              </span>
+              {filter.id === "all" ? (
+                <span className="map-side-filter-word">All</span>
+              ) : (
+                <span className="map-side-dot" data-filter={filter.id} aria-hidden="true" />
+              )}
+              <span className="map-side-filter-count">{count}</span>
             </button>
           );
         })}
       </div>
-      </>)}
       <div style={styles.list}>
         {localServices.length > 0 && (
           <div
@@ -6103,118 +6219,6 @@ function MapPanel({
                       </div>
                     );
                   })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-        {visibleNodes.length > 0 && (
-          <div
-            style={{ ...styles.utilityPanel, order: 3 }}
-            className="map-utility-panel"
-            data-testid="map-workspace-summary"
-            aria-label="Map workspace grouping summary"
-            title={mapSummary.headline}
-          >
-            <div className="map-utility-header" style={styles.compactUtilityHeader}>
-              <span>Scope</span>
-              <span className="map-utility-meta" style={styles.compactUtilityMeta}>
-                {mapSummary.headline}
-              </span>
-              <button
-                type="button"
-                style={styles.compactToggle}
-                data-testid="map-workspace-summary-toggle"
-                aria-expanded={!scopeCollapsed}
-                aria-controls="map-workspace-summary-content"
-                aria-label={
-                  scopeCollapsed
-                    ? "Show map scope summary"
-                    : "Hide map scope summary"
-                }
-                onClick={() => { saveMapUtilityCollapsed('scope',!scopeCollapsed); setScopeCollapsed(!scopeCollapsed); }}
-              >
-                {scopeCollapsed ? "Show" : "Hide"}
-              </button>
-            </div>
-            {!scopeCollapsed && (
-              <div id="map-workspace-summary-content" className="map-utility-content">
-                <div style={styles.agentLaneStats}>
-                  <span
-                    style={styles.agentLaneChip}
-                    data-testid="map-workspace-group-count"
-                  >
-                    {mapSummary.workspaces.length} workspace
-                    {mapSummary.workspaces.length === 1 ? "" : "s"}
-                  </span>
-                  <span style={styles.agentLaneChip}>
-                    {mapSummary.roles.length} role
-                    {mapSummary.roles.length === 1 ? "" : "s"}
-                  </span>
-                  <span style={styles.agentLaneChip}>
-                    {mapSummary.branches.length} branch
-                    {mapSummary.branches.length === 1 ? "" : "es"}
-                  </span>
-                  <span style={styles.agentLaneChip}>
-                    {mapSummary.services.length} service
-                    {mapSummary.services.length === 1 ? "" : "s"}
-                  </span>
-                </div>
-                <div
-                  style={{ ...styles.agentLaneStats, display: "none" }}
-                  aria-label="Map workspace groups"
-                >
-                  {mapSummary.workspaces.slice(0, 4).map((workspace) => (
-                    <div
-                      key={workspace.label}
-                      style={{ ...styles.agentLaneItem, cursor: "default" }}
-                      data-testid="map-workspace-group"
-                      title={`${workspace.label}: ${workspace.count} node${workspace.count === 1 ? "" : "s"}`}
-                    >
-                      <span
-                        style={{
-                          minWidth: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {workspace.label}
-                      </span>
-                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
-                        {workspace.count} node{workspace.count === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div
-                  style={styles.agentLaneStats}
-                  data-testid="map-workspace-summary-facets"
-                >
-                  {mapSummary.branches.slice(0, 3).map((branch) => (
-                    <span
-                      key={`branch-${branch.label}`}
-                      style={styles.agentLaneChip}
-                    >
-                      {branch.label} · {branch.count}
-                    </span>
-                  ))}
-                  {mapSummary.roles.slice(0, 3).map((role) => (
-                    <span
-                      key={`role-${role.label}`}
-                      style={styles.agentLaneChip}
-                    >
-                      {role.label} · {role.count}
-                    </span>
-                  ))}
-                  {mapSummary.services.slice(0, 2).map((service) => (
-                    <span
-                      key={`service-${service.label}`}
-                      style={styles.agentLaneChip}
-                    >
-                      {service.label} · {service.count}
-                    </span>
-                  ))}
                 </div>
               </div>
             )}
@@ -8023,6 +8027,7 @@ function MapPanel({
                         : null),
                     }}
                     data-testid="map-project-group-header"
+                    className="map-side-group"
                   >
                     {groups.find((group) => group.id === item.projectKey)?.emoji
                       ? `${groups.find((group) => group.id === item.projectKey)?.emoji} `
@@ -8118,6 +8123,35 @@ function MapPanel({
                 ? `Current quest: ${activeQuestTitle}`
                 : undefined;
               const agentLabel = agentProviderIdentity(agentProvider);
+              const attentionBadge = header
+                ? badgeForAttention(paneBadgeAttention(liveTerminal))
+                : undefined;
+              const baseRowName =
+                node.type === "preview"
+                  ? node.title
+                  : header
+                    ? header.workspace
+                    : linkedTab
+                      ? linkedProjectName
+                      : node.title;
+              // One line per card: what it is doing when that is known, else where it is.
+              // Placeholders ("No task declared", "Topic not yet known") never become the name.
+              const topicKnown =
+                topic.source !== "missing" &&
+                !/^(?:no (?:task|goal)\b|task not\b|topic not\b|current activity not\b|no active agent\b|waiting for\b|working\b|finished\b)/i.test(topic.text);
+              const rowName = header && topicKnown ? topic.text : baseRowName;
+              const kindIcon =
+                node.type === "preview" || !linkedTab ? (
+                  nodeIcon(node)
+                ) : agentProvider === "claude" ? (
+                  <ClaudeCodeMark size={14} />
+                ) : agentProvider === "codex" ? (
+                  <CodexMark size={14} />
+                ) : agentProvider === "opencode" ? (
+                  <OpenCodeMark size={14} />
+                ) : (
+                  <ShellPromptMark size={14} />
+                );
               const showGhost =
                 draggable &&
                 dropTarget?.id === node.id &&
@@ -8126,7 +8160,7 @@ function MapPanel({
                 <Fragment key={node.id}>
                   {showGhost && dropTarget?.place === "before" && dragGhost}
                   <div
-                    className="workspace-sidebar-row"
+                    className="workspace-sidebar-row map-side-row"
                     data-flip-key={node.id}
                     data-active={
                       node.id === canvasState.selectedNodeId ? "true" : "false"
@@ -8175,53 +8209,25 @@ function MapPanel({
                     }}
                     title={
                       [
+                        attentionBadge
+                          ? `${rowName} · ${attentionBadge.label}`
+                          : undefined,
+                        header && !topicKnown ? sidebarTaskLabel : undefined,
                         header
                           ? `${header.workspace} · ${header.hasCapturedGoal ? `Task: ${header.goalLabel}` : `Now: ${header.currentActivity}`} · ${header.fullPath}`
+                          : undefined,
+                        node.taskBinding
+                          ? `${node.taskBinding.taskId} · ${taskStatusLabel(boundTask?.status ?? "unknown")}`
                           : undefined,
                         questTooltip,
                       ]
                         .filter(Boolean)
-                        .join(" · ") || undefined
+                        .join("\n") || undefined
                     }
                   >
-                    {linkedProject && node.type !== "preview" ? (
-                      <button
-                        type="button"
-                        style={styles.projectEmojiCell}
-                        data-testid="map-node-project-emoji"
-                        title={
-                          questVisible
-                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
-                            : `Set ${linkedProject.name} project emoji`
-                        }
-                        aria-label={
-                          questVisible
-                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
-                            : `Set ${linkedProject.name} project emoji`
-                        }
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                          event.stopPropagation();
-                        }}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onOpenProjectMenu(event, {
-                            id: linkedProject.id,
-                            name: linkedProject.name,
-                            emoji: linkedProject.emoji,
-                          });
-                        }}
-                      >
-                        {linkedProject.emoji ?? "💻"}
-                      </button>
-                    ) : linkedTab && node.type !== "preview" ? (
-                      <TerminalAvatar
-                        tab={linkedTab}
-                        active={node.id === canvasState.selectedNodeId}
-                      />
-                    ) : (
-                      <span style={styles.iconCell}>{nodeIcon(node)}</span>
-                    )}
+                    <span className="map-side-kind" aria-hidden="true">
+                      {kindIcon}
+                    </span>
                     <span style={{ minWidth: 0 }}>
                       <div style={styles.rowTitle}>
                         {linkedTab?.childOf && (
@@ -8233,14 +8239,12 @@ function MapPanel({
                             ↳
                           </span>
                         )}
-                        {node.type === "preview"
-                          ? node.title
-                          : header
-                            ? header.workspace
-                            : linkedTab
-                              ? linkedProjectName
-                              : node.title}
+                        {rowName}
+                        {rowName !== baseRowName && (
+                          <span className="sr-only"> · {baseRowName}</span>
+                        )}
                       </div>
+                      <div className="sr-only">
                       {header && isDeclaredOnlyPane(liveTerminal?.statusSummary) && (
                         <div
                           style={styles.sidebarHeaderTask}
@@ -8362,11 +8366,54 @@ function MapPanel({
                           </span>
                         </div>
                       )}
+                      </div>
                     </span>
                     <span
-                      className="workspace-sidebar-actions"
+                      className="map-side-status"
+                      data-attention-state={attentionBadge?.state}
+                      aria-hidden="true"
+                      style={
+                        attentionBadge
+                          ? { background: attentionBadge.color }
+                          : { visibility: "hidden" }
+                      }
+                    />
+                    <span
+                      className="workspace-sidebar-actions map-side-actions"
                       style={styles.rowActions}
                     >
+                      {linkedProject && node.type !== "preview" && (
+                      <button
+                        type="button"
+                        className="workspace-sidebar-action map-side-emoji"
+                        style={styles.rowActionButton}
+                        data-testid="map-node-project-emoji"
+                        title={
+                          questVisible
+                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
+                            : `Set ${linkedProject.name} project emoji`
+                        }
+                        aria-label={
+                          questVisible
+                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
+                            : `Set ${linkedProject.name} project emoji`
+                        }
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenProjectMenu(event, {
+                            id: linkedProject.id,
+                            name: linkedProject.name,
+                            emoji: linkedProject.emoji,
+                          });
+                        }}
+                      >
+                        {linkedProject.emoji ?? "💻"}
+                      </button>
+                      )}
                       <button
                         className="workspace-sidebar-action workspace-sidebar-action--danger"
                         style={styles.rowActionButton}
@@ -8500,7 +8547,8 @@ export function WorkbenchSidebar() {
   return (
     <aside style={styles.shell} aria-label="Workspace sidebar">
       <SidebarRail collapsed={operationsCollapsed} />
-      {!operationsCollapsed && (
+      {/* One side panel at a time: Files replaces the list instead of stacking beside it. */}
+      {!operationsCollapsed && filesCollapsed && (
         <div
           style={{ ...styles.panel, ...styles.operationsPanel }}
           aria-label="Operations panel"
