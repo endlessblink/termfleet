@@ -32,28 +32,45 @@ async function harness(run) {
 }
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
-  assert.equal(await page.locator('.fleet-more').count(), 1, 'the three-dots button exists');
-  await page.click('.fleet-more');
+  assert.equal(await page.locator('.fleet-more').count() > 0, true, 'the three-dots button exists');
+  assert.equal(await page.locator('.fleet-content>.waiting-panel').isVisible(), true, 'the bell stays in lane one');
   await page.click('.waiting-panel>summary');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
   await page.mouse.click(700, 500);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'outside press closes it');
-  assert.equal(await page.evaluate(() => document.body.classList.contains('fleet-more-open')), false, 'and hides the extras');
-  await page.click('.fleet-more');
   await page.click('.waiting-panel>summary');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'Escape closes it');
 }));
 
-test('bot rows are names only; the extras stay behind the three dots', { timeout: 60000 }, () => harness(async (page) => {
-  assert.equal(await page.locator('.fleet-more').count(), 1, 'the three-dots button exists');
-  const shown = await page.evaluate(() => {
-    const vis = (sel) => [...document.querySelectorAll(sel)].some(e => e.getClientRects().length > 0);
-    return { status: vis('.bots-home .bot-row .room-last'), bell: vis('.fleet-content>.waiting-panel'), usage: vis('.fleet-content>.usage-line'), folder: vis('.fleet-tools .new-folder-row'), links: vis('.bots-home .bots-actions'), more: vis('.fleet-more') };
-  });
-  assert.deepEqual(shown, { status: false, bell: false, usage: false, folder: false, links: false, more: true });
-  await page.click('.fleet-more');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.fleet-content>.waiting-panel')).display), 'block', 'the dots bring the bell back');
+test('bot rows are names only; the three dots open a floating menu that moves nothing', { timeout: 60000 }, () => harness(async (page) => {
+  assert.equal(await page.locator('.fleet-more').count() > 0, true, 'the three-dots button exists');
+  const vis = (sel) => page.evaluate((q) => [...document.querySelectorAll(q)].some(e => e.getClientRects().length > 0), sel);
+  assert.equal(await vis('.bots-home .bot-row .room-last'), false, 'no status line under the names');
+  assert.equal(await vis('.bots-home>.bots-actions'), false, 'footer links are not in the list');
+  const lanes = () => page.evaluate(() => ['.fleet-tabs', '.fleet-tools', '.bots-list'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(' '); }));
+  const before = await lanes();
+  await page.locator('.fleet-more:visible').first().click();
+  await page.waitForSelector('.fleet-menu');
+  assert.deepEqual(await lanes(), before, 'opening the menu leaves both lanes and the list where they were');
+  const labels = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
+  assert.ok(labels.includes('Select bots') && labels.includes('Removed bots'), `menu has the bot actions, got ${labels}`);
+  await page.mouse.click(700, 500);
+  assert.equal(await page.locator('.fleet-menu').count(), 0, 'outside press closes the menu');
+  await page.locator('.fleet-more:visible').first().click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.fleet-menu').count(), 0, 'Escape closes the menu');
+}));
+
+test('the agent screen header has New and Manage with the same actions', { timeout: 60000 }, () => harness(async (page) => {
+  await page.locator('.bots-home .bot-row').first().click();
+  await page.waitForSelector('.head-new', { timeout: 15000 });
+  await page.click('.head-new');
+  const create = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
+  assert.deepEqual(create, ['New bot', 'New group', 'New agent', 'New folder', 'New room']);
+  await page.click('.head-manage');
+  const manage = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
+  assert.ok(['Sort and filter', 'Select bots', 'Clean up idle terminals', 'Removed bots', 'Activity', 'Plan usage', 'Waiting for you'].every(l => manage.includes(l)), `manage has every action, got ${manage}`);
 }));
 
 test('hook notices stay out of the chat and long questions get structure', { timeout: 60000 }, () => harness(async (page) => {

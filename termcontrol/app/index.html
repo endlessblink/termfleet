@@ -1734,16 +1734,32 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .ask-steps{display:grid;gap:6px;margin:0 0 12px;padding-inline-start:20px;font-weight:400;line-height:1.5}
 /* Design A, names only (Noam 2026-11-07: "lets go with A"): bots and terminals icons, search, three dots. Everything else
    (activity, new folder, bell, plan usage, New bot/group, Select bots, hidden/removed bots) shows only after the three dots. */
-.fleet-tabs [data-tab=health],.fleet-content>.fleet-tools>.new-folder-row,.fleet-content>.waiting-panel,.fleet-content>.usage-line,.bots-home .bots-actions,.bots-home .bots-quiet-list,.bots-home .hidden-bots,.bots-home .removed-bots{display:none!important}
-body.fleet-more-open .fleet-tabs [data-tab=health],body.fleet-more-open .fleet-content>.fleet-tools>.new-folder-row{display:inline-flex!important}
-body.fleet-more-open .fleet-content>.waiting-panel,body.fleet-more-open .fleet-content>.usage-line,body.fleet-more-open .bots-home .hidden-bots,body.fleet-more-open .bots-home .removed-bots{display:block!important}
-body.fleet-more-open .bots-home .bots-actions{display:flex!important}
-body.fleet-more-open .bots-home .bots-quiet-list{display:flex!important}
-.fleet-more{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid);cursor:pointer}
-.fleet-more svg{width:18px;height:18px}
-.fleet-more:hover,body.fleet-more-open .fleet-more{background:var(--q-hover);color:var(--text)}
-.fleet-more:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.fleet-tools.searching .fleet-more{display:none}
+.fleet-content>.fleet-tools>.new-folder-row,.bots-home>.bots-actions,.bots-home .bots-quiet-list,.bots-home .hidden-bots,.bots-home .removed-bots,.fleetbar .cleanup-idle,.bots-home .bot-selection:not(:has([data-bot-select][aria-pressed=true])){display:none!important}
+body.show-removed .bots-home .removed-bots{display:block!important}
+/* Two lanes (mockup D): lane one = where you are + status; lane two = the actions of this tab; the dots open a floating menu. */
+.fleet-content>.fleet-tools{grid-row:2;grid-column:1/3;padding-inline-start:12px}
+.fleet-content[data-tab=bots]>.fleet-tools,.fleet-content[data-tab=health]>.fleet-tools{grid-column:1/-1;padding-inline-end:8px}
+.fleet-content>.fleetbar{grid-row:2;grid-column:3/-1;margin-inline-end:8px}
+.fleet-content::after{content:"";grid-row:2;grid-column:1/-1;align-self:end;height:1px;background:var(--q-line);pointer-events:none}
+.fleet-tools .tools-right{display:flex;align-items:center;margin-inline-start:auto}
+.fleet-content[data-tab=terminals]>.fleet-tools .tools-right{display:none}
+.fleet-more,.fleet-new-group{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid);cursor:pointer}
+.fleet-more svg,.fleet-new-group svg,.fleet-primary svg{width:18px;height:18px}
+.fleet-primary,.fleetbar .global-new-agent{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:30px;margin:0 4px;padding:0;border:0;border-radius:9px;background:var(--accent);color:#1a1a1a;font:500 20px/1 var(--ui);cursor:pointer}
+.fleet-content .fleetbar>.global-new-agent{width:34px!important;height:30px!important;margin:0 4px!important;border-radius:9px!important;background:var(--accent)!important;color:#1a1a1a!important;font:500 20px/1 var(--ui)!important}
+.fleet-more:hover,.fleet-new-group:hover,.fleet-more[data-fm-open]{background:var(--q-hover);color:var(--text)}
+.fleet-more:focus-visible,.fleet-new-group:focus-visible,.fleet-primary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fleet-tools.searching .tools-right{display:none}
+.fleet-menu{position:fixed;z-index:60;min-width:240px;padding:6px;border:1px solid var(--q-line);border-radius:12px;background:var(--menu-surface,#1a1a1a);box-shadow:0 14px 36px rgba(0,0,0,.5)}
+.fleet-menu .fm-head{padding:6px 10px;font:11px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--q-faint)}
+.fleet-menu hr{border:0;border-top:1px solid var(--q-line);margin:6px 4px}
+.fleet-menu .fm-item{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--text);font:14px var(--ui);text-align:start;cursor:pointer}
+.fleet-menu .fm-item svg{width:18px;height:18px;flex:none;color:var(--q-mid)}
+.fleet-menu .fm-item:hover,.fleet-menu .fm-item:focus-visible{background:var(--q-hover);outline:none}
+.bot-head-actions .head-new,.bot-head-actions .head-search,.bot-head-actions .head-manage{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--q-mid);font:13.5px var(--ui);cursor:pointer}
+.bot-head-actions .head-new{padding:0 12px;background:var(--accent);color:#1a1a1a}
+.bot-head-actions svg{width:18px;height:18px}
+.bot-head-actions .head-search:hover,.bot-head-actions .head-manage:hover,.bot-head-actions .head-manage[data-fm-open]{background:var(--q-hover);color:var(--text)}
 .bots-home .bot-row{grid-template-columns:30px minmax(0,1fr) auto;column-gap:12px;min-height:52px;padding:0 12px}
 .bots-home .bot-row>.bot-avatar,.bots-home .bot-row>.bot-avatar svg{width:30px;height:30px}
 .bots-home .bot-row .room-last,.bots-home .bot-row>.bot-unread{display:none!important}
@@ -2772,10 +2788,47 @@ document.addEventListener('click',event=>{if(swallow){swallow=false;event.preven
 {const POPS='.waiting-panel[open],.usage-line[open],.list-prefs[open]';const closePops=keep=>{document.querySelectorAll(POPS).forEach(d=>{if(d===keep)return;d.open=false;if(d.classList.contains('waiting-panel')){try{localStorage.setItem('termcontrol-waiting-open','closed');sessionStorage.setItem('termcontrol-waiting-open','closed');}catch{}}});};
 document.addEventListener('pointerdown',e=>closePops(e.target.closest?.('.waiting-panel,.usage-line,.list-prefs')),true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops(null);});}
-// Design A (Noam 2026-11-07: "lets go with A"): the three-dots button shows or hides the rarely used controls; a press outside or Escape hides them again.
-document.addEventListener('click',e=>{if(e.target.closest?.('.fleet-more'))document.body.classList.toggle('fleet-more-open');});
-document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.fleet-more,.fleet-tools,.fleet-tabs,.waiting-panel,.usage-line,.bots-actions,.bots-quiet-list,.hidden-bots,.removed-bots,.bot-selection'))document.body.classList.remove('fleet-more-open');},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('fleet-more-open');});
+// Two lanes and one floating menu (Noam 2026-11-08, mockup D): the three dots, and the New / Manage buttons in the agent screen's header,
+// open a menu that presses the sidebar's own buttons, so every action has one implementation and two doors.
+const FM_PATH={plus:'M12 6v12M6 12h12',group:'M9 6a3 3 0 100 6 3 3 0 000-6zM3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5',fplus:'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10v5M9.5 12.5h5',room:'M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H10l-5 4v-4a2 2 0 01-1-2zM12 8v5M9.5 10.5h5',sort:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6',sweep:'M14 4l6 6M12 8l-8 8 4 4 8-8zM7 13l4 4',sel:'M4 4h16v16H4zM8 12l3 3 5-6',trash:'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',act:'M3 12h4l3-7 4 14 3-7h4',use:'M7 19V9M12 19V5M17 19v-7',bell:'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0',phone:'M7 3h10v18H7zM11 18h2',skills:'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z'};
+const FM_SETS={
+  create:()=>[['plus',ui('New bot','בוט חדש'),'bots','.new-bot'],['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['plus',ui('New agent','סוכן חדש'),'terminals','.global-new-agent'],['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder'],['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']],
+  manage:()=>[['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],'-',['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
+  bots:()=>[['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
+  terminals:()=>[['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']]
+};
+function fleetAct(tab,sel){
+  const go=()=>{
+    if(sel==='@removed'){document.body.classList.add('show-removed');const d=document.querySelector('.removed-bots');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}return Boolean(d);}
+    const el=document.querySelector(sel);if(el){el.click();return true;}return false;
+  };
+  const cur=document.querySelector('.fleet-content')?.dataset.tab;
+  if(!tab || tab===cur){go();return;}
+  document.querySelector(`.fleet-tabs [data-tab=${tab}]`)?.click();
+  let n=0;const t=setInterval(()=>{if(go() || ++n>15)clearInterval(t);},120);
+}
+function closeFleetMenu(){document.querySelector('.fleet-menu')?.remove();document.querySelectorAll('[data-fm-open]').forEach(b=>b.removeAttribute('data-fm-open'));}
+function openFleetMenu(kind,anchor){
+  const was=anchor.hasAttribute('data-fm-open');closeFleetMenu();if(was)return;
+  const tab=document.querySelector('.fleet-content')?.dataset.tab||'bots';
+  const set=(kind==='tab'?FM_SETS[tab==='terminals'?'terminals':'bots']:FM_SETS[kind])();
+  const heading=kind==='create'?ui('Create','יצירה'):kind==='manage'?ui('Manage','ניהול'):'';
+  const m=document.createElement('div');m.className='fleet-menu';m.setAttribute('role','menu');
+  m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
+  document.body.append(m);anchor.setAttribute('data-fm-open','');
+  const r=anchor.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';
+  m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(r.right-m.offsetWidth)))+'px';
+  m.onclick=e=>{const b=e.target.closest('.fm-item');if(!b)return;const it=set[Number(b.dataset.fm)];closeFleetMenu();fleetAct(it[2],it[3]);};
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest?.('.fleet-more,.fleet-new-bot,.fleet-new-group,.head-new,.head-manage,.head-search');if(!t)return;
+  if(t.matches('.fleet-new-bot'))return fleetAct('bots','.new-bot');
+  if(t.matches('.fleet-new-group'))return fleetAct('bots','.new-group');
+  if(t.matches('.head-search'))return fleetAct(null,'.fleet-search-open');
+  openFleetMenu(t.matches('.head-new')?'create':t.matches('.head-manage')?'manage':'tab',t);
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest?.('.fleet-menu,.fleet-more,.head-new,.head-manage'))closeFleetMenu();},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeFleetMenu();});
 document.addEventListener('touchmove',event=>{const t=event.touches[0];if(ownAt && t && Math.hypot(t.clientX-ownAt.x,t.clientY-ownAt.y)>10)clearTimeout(ownTimer);},{passive:true});
 for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,()=>clearTimeout(ownTimer),{passive:true});}
 function botListHtml(m,messages){
@@ -3395,7 +3448,7 @@ async function fleet(background=false,{fromCache=false}={}) {
     </details>` : '';
 
   const options=(current,list)=>list.map(([value,en,he])=>`<option value="${value}"${current===value?' selected':''}>${ui(en,he)}</option>`).join('');
-  const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button></div>`;
+  const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></div>`;
   const hidden = everything.length - panes.length;
   const none = panes.length ? '' : '<div class="empty">Nothing was live in this period.</div>';
   const footer = hidden > 0 ? `<div class="empty" style="padding:8px 0 24px">${hidden} older terminal${hidden === 1 ? '' : 's'} hidden</div>` : '';
@@ -3437,7 +3490,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
   const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
-  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><button type="button" class="fleet-more" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/></svg></button>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
+  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right"><button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button><button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   const botList=botsData?.bots || [],tab=fleetTab(botList.length);
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
   const botsNeed=botList.filter(b=>!b.hidden).reduce((n,b)=>n+(Number(b.unread)||0),0),termsNeed=panes.filter(p=>p.attention).length;   // same counts as the dock icon
@@ -4411,7 +4464,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   // One slim line (Noam 2026-10-20: "the top part takes far too much space"; picked option B
   // and the menu): back, icon + name with its brain, and one menu.
   const headActions=document.createElement('div');headActions.className='bot-head-actions';
-  headActions.innerHTML=`<button type="button" class="bot-menu-button" aria-haspopup="dialog" aria-label="${ui('Bot menu','תפריט הבוט')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button>`;
+  headActions.innerHTML=`<button type="button" class="head-new" aria-haspopup="menu"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><span>${ui('New','חדש')}</span></button><button type="button" class="head-search" aria-label="${ui('Search','חיפוש')}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><button type="button" class="head-manage" aria-haspopup="menu" aria-label="${ui('Manage','ניהול')}" title="${ui('Manage','ניהול')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button><button type="button" class="bot-menu-button" aria-haspopup="dialog" aria-label="${ui('Bot menu','תפריט הבוט')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button>`;
   document.querySelector('header[role=banner]').append(headActions);
   const workButton=document.createElement('button');workButton.type='button';workButton.className='work-toggle';workButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM15 4v16"/></svg>';workButton.setAttribute('aria-label','תמונת מצב');workButton.title='תמונת מצב';workButton.setAttribute('aria-controls','work-dashboard');workButton.setAttribute('aria-expanded','false');headActions.prepend(workButton);
   releaseWorkDashboard=mountWorkDashboard({host:document.getElementById('work-dashboard'),button:workButton,botId:id,isCurrent:()=>mine===view && otherView==='bot'});

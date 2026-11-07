@@ -1,4 +1,4 @@
-<!-- termfleet-plan-generation:300; current evidence view -->
+<!-- termfleet-plan-generation:302; current evidence view -->
 # Tasks
 
 Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice opens when the previous one passes on Noam's real use (scorecard + his own try), never on tests alone. Each slice has one owning agent at a time (D14). Checks run with real AI blocked.
