@@ -1730,6 +1730,8 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .waiting-list .waiting-who{font-size:14.5px;font-weight:400}
 .waiting-list .waiting-what{font-size:13px;color:var(--q-mid)}
 .waiting-list .waiting-todo{display:none}
+.ask-lead{margin:0 0 8px;font-weight:500}
+.ask-steps{display:grid;gap:6px;margin:0 0 12px;padding-inline-start:20px;font-weight:400;line-height:1.5}
 /* Design A, names only (Noam 2026-11-07: "lets go with A"): bots and terminals icons, search, three dots. Everything else
    (activity, new folder, bell, plan usage, New bot/group, Select bots, hidden/removed bots) shows only after the three dots. */
 .fleet-tabs [data-tab=health],.fleet-content>.fleet-tools>.new-folder-row,.fleet-content>.waiting-panel,.fleet-content>.usage-line,.bots-home .bots-actions,.bots-home .bots-quiet-list,.bots-home .hidden-bots,.bots-home .removed-bots{display:none!important}
@@ -2892,6 +2894,7 @@ function goAheadHtml(m,messages){
 // `reply` (bot chats only): {mid} lets any message, his own too, be replied to by its id;
 // {of:{who,text}} shows the message a reply answers above its bubble.
 function messageHtml(kind, text, who, when='', extra='', delivery='', details='', reply={}) {
+  if(kind==='user' && isInternalUserText(text))return '';
   const handoff=kind==='user'?teammateHandoff(text):null;
   if(handoff){kind='handoff';text=handoff.body;who=handoff.bot?ui(`From the bot ${handoff.project}`,`מהבוט ${handoff.project}`):ui(`From the ${projectLabel(handoff.project)} agent`,`מהסוכן של ${projectLabel(handoff.project)}`);extra=extra.replace(' mine','');}
   const source=String(text || ''),content=readableText(reply.renderText ?? text);
@@ -5867,7 +5870,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
   // Pick-several: ticked here at once with no wait per tap, sent as one Submit with any own
   // words (Noam 2026-10-23: "make sure that multiple selection works better on mobile").
   if(multi && !waiting){
-    box.innerHTML=`<div class="askheading"><h3><bdi dir="auto">${esc(ask.header || ui('Your answer is needed','נדרשת תשובה שלך'))}</bdi></h3><button type="button" class="asktoggle" aria-expanded="true">${ui('Hide','צמצום')}</button></div><div class="askbody"><p dir="auto">${esc(ask.title)}</p>${ask.detail?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qFormHtml(ask)}</div>`;
+    box.innerHTML=`<div class="askheading"><h3><bdi dir="auto">${esc(ask.header || ui('Your answer is needed','נדרשת תשובה שלך'))}</bdi></h3><button type="button" class="asktoggle" aria-expanded="true">${ui('Hide','צמצום')}</button></div><div class="askbody">${structureAsk(ask.title)}${ask.detail?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qFormHtml(ask)}</div>`;
     box.classList.remove('has-progress');main.append(box);
     const body=box.querySelector('.askbody'),toggle=box.querySelector('.asktoggle');
     toggle.onclick=()=>{body.hidden=!body.hidden;toggle.setAttribute('aria-expanded',String(!body.hidden));toggle.textContent=body.hidden?ui('Show','הצגה'):ui('Hide','צמצום');};
@@ -5875,7 +5878,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
     return;
   }
   box.innerHTML=`<div class="askheading"><h3><bdi dir="auto">${waiting?ui('Answer awaiting confirmation','התשובה ממתינה לאישור'):esc(ask.header || (ask.kind==='permission'?ui('Permission requested','נדרשת הרשאה'):ui('Your answer is needed','נדרשת תשובה שלך')))}</bdi>${ask.questionCount>1 && ask.stage!=='review'?` · <bdi dir="ltr">${ask.questionIndex+1} / ${ask.questionCount}</bdi>`:''}</h3><button type="button" class="asktoggle" aria-expanded="${!waiting}">${waiting?ui('Show','הצגה'):ui('Hide','צמצום')}</button></div>
-    <div class="askbody"${waiting?' hidden':''}><p dir="auto">${esc(ask.title)}</p>${ask.detail?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qAllHtml(ask)}${ask.kind==='permission' && ask.screen?`<details class="message-details"><summary>${ui('Terminal request details','פרטי הבקשה במסוף')}</summary><pre class="askscreen">${esc(ask.screen)}</pre></details>`:''}
+    <div class="askbody"${waiting?' hidden':''}>${structureAsk(ask.title)}${ask.detail?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qAllHtml(ask)}${ask.kind==='permission' && ask.screen?`<details class="message-details"><summary>${ui('Terminal request details','פרטי הבקשה במסוף')}</summary><pre class="askscreen">${esc(ask.screen)}</pre></details>`:''}
     ${ask.stage==='review'?`${ask.reviewAnswers?.length?`<dl class="review-answers">${ask.reviewAnswers.map(item=>`<div><dt dir="auto">${esc(item.question)}</dt><dd dir="auto">${esc(item.answer)}</dd></div>`).join('')}</dl>`:''}<details class="message-details"><summary>${ui('Review in the terminal','הסיכום במסוף')}</summary><pre class="askscreen">${esc(ask.screen||'')}</pre></details>`:''}
     ${waiting?`<div class="receipt"><p role="status">${ui('An answer was sent or is unconfirmed. Check the terminal before answering again.','תשובה נשלחה או שמסירתה לא אושרה. בדקו במסוף לפני תשובה נוספת.')}</p><button type="button" data-check-screen>${ui('Check terminal','בדיקה במסוף')}</button></div>`:`
     <div class="opts">${ask.options.map(option=>`<button type="button" dir="${dirOf(option.label)}" data-choice="${esc(option.key)}"${multi?` aria-pressed="${(ask.checked||[]).includes(option.key)}"`:''}><span class="choice-copy"><span dir="auto">${esc(option.label)}</span>${option.detail?`<span class="detail" dir="auto">${esc(option.detail)}</span>`:''}</span>${multi?'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path class="tick" d="m6.5 10.2 2.4 2.4 4.6-5.2"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 5 5 5-5 5"/></svg>'}</button>`).join('')}</div>
@@ -5941,6 +5944,16 @@ function mountAsk(id, ask, onDone, receipt=null) {
 const qState={};
 const qOf=key=>qState[key]||(qState[key]={picks:null,own:'',done:'',open:false});
 const qTick='<svg class="q-box" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="2.5" width="19" height="19" rx="5"/><path class="tick" d="m7 12.3 3.3 3.3 6.7-7.4"/></svg>';
+// Noam 2026-11-07: "I dont want to see the hooks in the chat ... all texts needs structure or they become blobs of text!"
+function isInternalUserText(t){return /^\s*<(hook_prompt|system-reminder|user-prompt-submit-hook|environment_context|user_instructions|turn_aborted)\b/.test(String(t||''));}
+function structureAsk(text){
+  const t=String(text||'').trim(),plain=`<p dir="auto">${esc(t)}</p>`;
+  if(t.length<110 || /\n/.test(t))return plain;
+  const m=/^(.{4,90}?:)\s+([\s\S]+)$/.exec(t),lead=m?m[1]:'',items=(m?m[2]:t).split(/(?<=[.;!?])\s+/).map(x=>x.trim()).filter(Boolean);
+  if(!lead && items.length<2)return plain;
+  return (lead?`<p class="ask-lead" dir="auto">${esc(lead)}</p>`:'')+`<ul class="ask-steps">${items.map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul>`;
+}
+window.__tc={structureAsk,isInternalUserText};
 function qAllHtml(ask){
   const n=ask.questionCount||1,at=ask.questionIndex||0;
   if(n<2 || !ask.questions?.length || ask.stage==='review')return '';

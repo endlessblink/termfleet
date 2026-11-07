@@ -32,6 +32,7 @@ async function harness(run) {
 }
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
+  assert.equal(await page.locator('.fleet-more').count(), 1, 'the three-dots button exists');
   await page.click('.fleet-more');
   await page.click('.waiting-panel>summary');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
@@ -45,6 +46,7 @@ test('the bell popup closes on a press outside it and on Escape', { timeout: 600
 }));
 
 test('bot rows are names only; the extras stay behind the three dots', { timeout: 60000 }, () => harness(async (page) => {
+  assert.equal(await page.locator('.fleet-more').count(), 1, 'the three-dots button exists');
   const shown = await page.evaluate(() => {
     const vis = (sel) => [...document.querySelectorAll(sel)].some(e => e.getClientRects().length > 0);
     return { status: vis('.bots-home .bot-row .room-last'), bell: vis('.fleet-content>.waiting-panel'), usage: vis('.fleet-content>.usage-line'), folder: vis('.fleet-tools .new-folder-row'), links: vis('.bots-home .bots-actions'), more: vis('.fleet-more') };
@@ -52,4 +54,16 @@ test('bot rows are names only; the extras stay behind the three dots', { timeout
   assert.deepEqual(shown, { status: false, bell: false, usage: false, folder: false, links: false, more: true });
   await page.click('.fleet-more');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.fleet-content>.waiting-panel')).display), 'block', 'the dots bring the bell back');
+}));
+
+test('hook notices stay out of the chat and long questions get structure', { timeout: 60000 }, () => harness(async (page) => {
+  assert.equal(await page.evaluate(() => typeof window.__tc?.structureAsk), 'function', 'text helpers exist');
+  const out = await page.evaluate(() => ({
+    hook: window.__tc.isInternalUserText('<hook_prompt hook_run_id="stop:13">Partial assigned work</hook_prompt>'),
+    typed: window.__tc.isInternalUserText('please check the hooks'),
+    html: window.__tc.structureAsk('To continue the refresh: create a new key at https://example.test/tokens and save it in the vault under the dev project. Write here when it is saved; do not send the key in the chat.'),
+  }));
+  assert.equal(out.hook, true); assert.equal(out.typed, false);
+  assert.match(out.html, /class="ask-lead"/); assert.equal((out.html.match(/<li/g) || []).length, 3, 'one line per step');
+  assert.equal(await page.evaluate(() => window.__tc.structureAsk('Short question?')), '<p dir="auto">Short question?</p>');
 }));
