@@ -13,6 +13,8 @@ export const RULES = [
   { name: 'live / shipped', claim: /\b(is|are|now|went|goes)\s+live\b|\bshipped\b|\bin production\b|\bis deployed\b/i, proof: /Live: \S*releases\/unify|Shipped\.|\bTermControl service:?\s*active\b|^active$/m, need: 'the ship output ("Live: ...") and a service check after it' },
   { name: 'tests pass', claim: /\b(\d+|all|every)\b[^.]{0,40}\b(tests?|checks?|cases?)\b[^.]{0,30}\bpass(es|ed)?\b|\btests? pass(es|ed)?\b|\bpass(es|ed)? (all|every)\b/i, proof: /# pass \d+|\bpass \d+\b|✔|\bok \d+ -/m, need: 'the test output ("# pass N")' },
   { name: 'fixed / done / works', claim: /\b(is|are|now|been)\s+(fixed|done|working|resolved|proven|solved)\b(?!\s+(on|to|with|through|towards|in|for)\b)|\bworks now\b|\bfixed it\b/i, proof: /SEEN on the real chat|Marked R-\d+ (ready|done)|real chat proof|seen-\d{4}/, need: 'a proof read from his real chat (scripts/seen-proof.mjs)' },
+  // 7 Nov: the NEGATION filter skips any sentence with "nothing"/"no", so "nothing was deleted" was never checked. This rule is exempt from it (noNegationBypass is the reverse: `checkNegated`).
+  { name: 'nothing deleted / lost', checkNegated: true, claim: /\b(nothing|no (data|files?|items?|rows?|records?|tasks?))\b[^.]{0,40}\b(was|were|is|got|been|has been|have been)?\s*(deleted|lost|removed|erased|dropped)\b/i, proof: /\barchive[^\n]*\b(\d+\s+(lines?|rows?|items?|bytes|entries)|sha256)|\b(read back|read-back)\b[^\n]*\b\d+\b/i, need: 'the archive or file read back in this turn (its count or digest)' },
   { name: 'matches / identical', claim: /\b(matches|matched|identical|same as|equals|in step with)\b/i, proof: /SAME true|identical|matches the database|plan file matches|\b0 added\b|adds? 0\b|=== /i, need: 'the comparison output' },
 ];
 
@@ -23,8 +25,9 @@ export function decideClaims({ text, toolText = '' }) {
   if (process.env.TERMFLEET_CLAIM_GATE === 'off') return { ok: true };
   const missing = [];
   for (const s of sentences(text)) {
-    if (NEGATION.test(s)) continue;
-    for (const rule of RULES) if (rule.claim.test(s) && !((rule.name === 'fixed / done / works' && /\b(with|by|in|via)\s+(a |the |its )?tests?\b|\btested\b/i.test(s)) ? /# pass \d+/.test(toolText) : rule.proof.test(toolText))) missing.push({ rule: rule.name, sentence: s.slice(0, 160), need: rule.need });
+    // A rule marked checkNegated ignores the general negation words, but an explicit "not verified" still passes.
+    const negated = NEGATION.test(s), honest = /\b(not|never|n't)\s+(yet\s+|been\s+)?(verified|verify|confirmed|proven|checked)\b|\bunverified\b|\bunproven\b|\bcannot confirm\b/i.test(s);
+    for (const rule of RULES) if ((rule.checkNegated ? !honest : !negated) && rule.claim.test(s) && !((rule.name === 'fixed / done / works' && /\b(with|by|in|via)\s+(a |the |its )?tests?\b|\btested\b/i.test(s)) ? /# pass \d+/.test(toolText) : rule.proof.test(toolText))) missing.push({ rule: rule.name, sentence: s.slice(0, 160), need: rule.need });
   }
   if (!missing.length) return { ok: true };
   const list = missing.map((m) => `- "${m.sentence}" (${m.rule}) needs ${m.need} from THIS turn`).join('\n');

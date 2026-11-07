@@ -40,3 +40,11 @@ test('a fix described as covered by a test needs the test output of this turn, n
   assert.equal(decideClaims({ text: 'I fixed it with a test.', toolText: 'nothing ran' }).ok, false);
   assert.equal(decideClaims({ text: 'The stuck message is fixed.', toolText: '# pass 8' }).ok, false, 'a plain fixed claim still needs the real chat');
 });
+
+test('"nothing was deleted" is checked even though it contains "nothing", and needs an archive read-back from this turn', () => {
+  const said = 'Nothing was deleted from the plan.';
+  assert.equal(decideClaims({ text: said, ...turn('# pass 12') }).ok, false);
+  assert.equal(decideClaims({ text: said, ...turn('archive file read back: 412 lines, sha256 9f2c') }).ok, true);
+  assert.equal(decideClaims({ text: 'No tasks were lost.', ...turn('ok') }).ok, false);
+  assert.equal(decideClaims({ text: 'I have not verified that nothing was deleted.', ...turn('ok') }).ok, true, 'an honest "not verified" never blocks');
+});
