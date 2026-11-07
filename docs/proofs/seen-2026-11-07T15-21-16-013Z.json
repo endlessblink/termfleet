@@ -1,0 +1,17 @@
+{
+ "at": 1794064876013,
+ "bot": "99d8f8a371b9",
+ "since": 1794062460000,
+ "expects": [
+  "הצליח"
+ ],
+ "passed": true,
+ "matched": [
+  {
+   "expect": "הצליח",
+   "at": 1794064838316
+  }
+ ],
+ "missing": [],
+ "replied": true
+}
