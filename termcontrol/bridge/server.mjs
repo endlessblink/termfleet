@@ -1304,7 +1304,7 @@ const handle = async (req, res) => {
       const touched = Number(pane.updatedAt) || Date.parse(pane.updatedAt) || null;
       const progress = buildTerminalProgress({ turn: pane.turn, todos: pane.todos, now: nowLine, updatedAt: touched, turnEventAt: touched },
         { startedAt: Number(h.at), durations, waitingOnNoam: stateOf(pane) === 'needs-you' ? 'The agent is waiting for Noam' : null, alive: pane.alive !== false });
-      return { name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
+      return { paneId: h.paneId, name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
     }).filter(Boolean);
     return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
   }

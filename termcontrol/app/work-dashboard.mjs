@@ -1,3 +1,4 @@
+import { progressView } from './work-panel.mjs';
 import { requestsHtml, agentsHtml, panelCss } from './work-panel.mjs';
 const statuses = {new:'טרם התחיל',assigned:'בטיפול',partial:'עדיין לא הושלם',waiting:'נדרש מענה',ready:'מוכן לבדיקה'};
 const tone = status => ({'נדרש מענה':'waiting','לא התקבל עדכון לאחרונה':'waiting','מוכן לבדיקה':'ready','בטיפול':'working','עובד כעת':'working'})[status] || 'new';
@@ -200,6 +201,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
     const results=await Promise.allSettled([read('/api/requirements?dashboard=1&closed=1&source='+encodeURIComponent('bot:'+botId),'items'),read('/api/work-terminals','panes'),read('/api/bot-processes?bot='+encodeURIComponent(botId),'processes')]);
     if(stopped || !isCurrent()){busy=false;return;}
     const [tasks,terminals,processes]=results;
+    if(processes.status==='fulfilled'){const live=new Map((processes.value.processes||[]).filter(p=>p.paneId).map(p=>[p.paneId,progressView(p.progress).label||'']));for(const el of document.querySelectorAll('.bot-handoff-live'))el.textContent=live.get(el.dataset.livePane)?' · '+live.get(el.dataset.livePane):'';}
     if(tasks.status==='fulfilled'){
       const rows=projectWork(tasks.value.items || []);
       host.querySelector('#work-tasks-title').textContent=`עבודה ומידע · ${rows.length}`;
