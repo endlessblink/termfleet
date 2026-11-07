@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New bot · step 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0d0d0c}
+.app{font-family:Rubik,system-ui,sans-serif;color:#ebe9e1;-webkit-font-smoothing:antialiased}
+.mono{font-family:'JetBrains Mono',monospace}
+.lbl{font-size:12.5px;color:#a8a69e;margin-bottom:8px;display:block}
+.btn{all:unset;box-sizing:border-box;height:44px;border-radius:10px;display:grid;place-items:center;font-size:14px;cursor:pointer}
+.chip{all:unset;box-sizing:border-box;height:34px;padding:0 12px;border:1px solid #2a2a27;border-radius:17px;display:inline-flex;align-items:center;font-size:13.5px;cursor:pointer}
+.tree{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #1f1f1d;font-size:14px;cursor:pointer;color:#cfcdc5}
+</style>
+</helmet>
+<div class="app" style="width: 560px; height: 680px; background: #161615; border: 1px solid #2a2a27; border-radius: 18px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 22px 24px 0; display: grid; gap: 14px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="font-size: 18px; font-weight: 500; flex: 1">New bot</span>
+      <button class="btn" aria-label="Close" style="width: 36px; height: 36px; color: #8f8e88"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+    </div>
+    <nav aria-label="Steps" style="display: flex; gap: 18px; font-size: 13px; border-bottom: 1px solid #22221f">
+      <span style="padding-bottom: 10px; color: #a8a69e"><span class="mono">✓</span>  Bot</span>
+      <span style="padding-bottom: 10px; color: #a8a69e"><span class="mono">✓</span>  Brain</span>
+      <span style="padding-bottom: 10px; color: #ebe9e1; box-shadow: inset 0 -2px 0 #d97757"><span class="mono" style="color: #e8a283">3</span>  Folder</span>
+    </nav>
+  </header>
+
+  <div style="flex: 1; overflow: auto; padding: 20px 24px; display: grid; gap: 20px; align-content: start">
+    <button class="tree" style="border: 1px solid #d97757; border-radius: 10px; padding: 12px 14px; color: #ebe9e1">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2zM12 10v6M9 13h6"></path></svg>
+      <span style="flex: 1">Its own new folder</span>
+      <span style="font-size: 12px; color: #8f8e88">default</span>
+    </button>
+    <div>
+      <span class="lbl">Recent projects</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button class="chip" title="…/bots+automation/paper-bot">paper-bot</button>
+        <button class="chip">android</button>
+        <button class="chip">resolve-align</button>
+        <button class="chip">arthouse</button>
+        <button class="chip">contractor</button>
+        <button class="chip">big-spender</button>
+        <button class="chip">comfyui_07</button>
+        <button class="chip">lifeboat-live</button>
+      </div>
+    </div>
+    <div>
+      <span class="lbl">Browse the PC</span>
+      <div style="display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid #22221f">
+        <button class="chip" style="height: 30px">↑ Up</button>
+        <span class="mono" style="font-size: 12px; color: #8f8e88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left">…/ai-development/freelance-desk</span>
+      </div>
+      <button class="tree">▸  data</button>
+      <button class="tree">▸  docs</button>
+      <button class="tree">▸  ops</button>
+      <button class="tree">▸  services</button>
+      <div style="display: flex; gap: 8px; margin-top: 12px">
+        <button class="chip">Use this folder</button>
+        <button class="chip">New folder here</button>
+      </div>
+    </div>
+  </div>
+
+  <footer style="padding: 14px 24px 20px; border-top: 1px solid #22221f; display: flex; gap: 10px">
+    <button class="btn" style="flex: 1; color: #a8a69e; border: 1px solid #2a2a27">Back</button>
+    <button class="btn" style="flex: 1; background: #d97757; color: #141312; font-weight: 500">Create bot</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":680}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
