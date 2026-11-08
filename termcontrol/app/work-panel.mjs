@@ -47,7 +47,7 @@ export function progressView(g) {
   const steps = g?.steps && g.steps.total > 0 ? g.steps : null;
   const pct = steps ? Math.min(steps.done >= steps.total ? 100 : 95, Math.round((steps.done / steps.total) * 100)) : 0;
   const quietMin = g?.silentMs ? Math.max(1, Math.round(g.silentMs / 60_000)) : 0;
-  const label = g?.state === 'waiting-on-noam' ? 'ממתין לך' : g?.state === 'quiet' ? `שקט כבר ${quietMin} דקות` : steps ? `שלב ${Math.min(steps.total, steps.done + 1)} מתוך ${steps.total}` : g?.overdue ? 'לוקח יותר מהרגיל' : g ? 'עובד, אין הערכת זמן' : null;
+  const label = g?.state === 'waiting-on-noam' ? 'ממתין לך' : g?.state === 'unknown' ? 'המצב לא ידוע כרגע' : g?.state === 'quiet' ? `שקט כבר ${quietMin} דקות` : steps ? `שלב ${Math.min(steps.total, steps.done + 1)} מתוך ${steps.total}` : g?.overdue ? 'לוקח יותר מהרגיל' : g ? 'עובד, אין הערכת זמן' : null;
   return { steps, pct, label };
 }
 

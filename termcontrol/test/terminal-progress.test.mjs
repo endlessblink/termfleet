@@ -30,3 +30,9 @@ test('S2.64: overdue only with enough past runs and twice the usual time', () =>
   assert.equal(buildTerminalProgress(side(), { now: T, startedAt: T - 400_000, durations }).overdue, false);
   assert.equal(buildTerminalProgress(side(), { now: T, startedAt: T - 9_000_000, durations: [] }).overdue, false);
 });
+test('R-25215/6: a stuck terminal reads as quiet with its stall time, an unconfirmed one as unknown', () => {
+  const quiet = buildTerminalProgress(side(), { now: T, paneState: 'stuck', stalledMs: 900_000 });
+  assert.equal(quiet.state, 'quiet');
+  assert.equal(quiet.silentMs, 900_000);
+  assert.equal(buildTerminalProgress(side(), { now: T, paneState: 'unknown' }).state, 'unknown');
+});

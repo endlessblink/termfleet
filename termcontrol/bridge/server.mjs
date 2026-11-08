@@ -1291,7 +1291,7 @@ const handle = async (req, res) => {
     for (const h of bots.helpers(botId)) if (h?.paneId && Number(h.at) > 0 && (!latest.has(h.paneId) || Number(h.at) >= Number(latest.get(h.paneId).at))) latest.set(h.paneId, h);
     const processes = [...latest.values()].filter((h) => !h.ended).map((h) => {
       const pane = inventory.panes.find((p) => p.id === h.paneId);
-      if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting'].includes(stateOf(pane))) return null;
+      if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting', 'stuck', 'unknown'].includes(stateOf(pane))) return null;
       // The headline is the agent's short plain name; what it is doing right now is its own latest status line, never its raw task prompt.
       // The purpose is the agent's own plain goal line. A process with no readable purpose is unclear: it is not listed (R-21834).
       // Only the agent's own declared goal counts; a forwarded message of Noam's ("Noam asks: ...") or a cut-off sentence is not a purpose.
@@ -1303,7 +1303,9 @@ const handle = async (req, res) => {
       const nowLine = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
       const touched = Number(pane.updatedAt) || Date.parse(pane.updatedAt) || null;
       const progress = buildTerminalProgress({ turn: pane.turn, todos: pane.todos, now: nowLine, updatedAt: touched, turnEventAt: touched },
-        { startedAt: Number(h.at), durations, waitingOnNoam: stateOf(pane) === 'needs-you' ? 'The agent is waiting for Noam' : null, alive: pane.alive !== false });
+        { startedAt: Number(h.at), durations, waitingOnNoam: stateOf(pane) === 'needs-you' ? 'The agent is waiting for Noam' : null, alive: pane.alive !== false,
+          // A quiet or unconfirmed terminal is still listed (R-25215/6): it says so instead of vanishing.
+          paneState: stateOf(pane), stalledMs: Number(pane.stalledForMs) || 0 });
       return { paneId: h.paneId, name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
     }).filter(Boolean);
     return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
