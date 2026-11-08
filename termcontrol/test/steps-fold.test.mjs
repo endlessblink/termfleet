@@ -44,3 +44,17 @@ test('bookkeeping notes are not shown: the closing note with the manager text af
     { id: 3, role: 'bot', text: 'Done.', at: 3 }]);
   assert.deepEqual(out.map((m) => m.role), ['bot']);
 });
+
+test('one quiet line: narration, hand-off, notes and a held-reply notice of one turn merge into ONE row; a real message ends the run (R-25436)', async () => {
+  const { foldWork, stepsHtml } = await import('../app/housekeeping.mjs');
+  const m = (id, role, extra = {}) => ({ id, role, text: 'x', at: id, ...extra });
+  const out = foldWork([m(1, 'operator'), m(2, 'activity', { text: '↳ Your confirmation closes the verification helper and I am recording it now' }), m(3, 'handoff', { to: 'Rough-Cut agent' }),
+    m(4, 'error', { text: 'Reply held: [Reply contract] Your last reply says a result is ready but does not give it.' }), m(5, 'steps', { items: [m(6, 'activity'), m(7, 'activity')] }), m(8, 'bot')]);
+  assert.deepEqual(out.map((x) => x.role), ['operator', 'steps', 'bot']);
+  assert.equal(out[1].items.length, 5);
+  const ui = (en) => en;
+  const quiet = stepsHtml(out[1], { ui });
+  assert.match(quiet, /Worked · 5 steps/); assert.doesNotMatch(quiet, /Reply contract/);
+  const live = stepsHtml(out[1], { ui, live: { steps: { done: 3, total: 5 } } });
+  assert.match(live, /Working on it · 3 of 5 steps/); assert.match(live, /scaleX\(0\.6\)/);
+});

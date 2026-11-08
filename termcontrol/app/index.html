@@ -1991,7 +1991,10 @@ body.bot-view main>.bot-feed{max-width:720px}
 #main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:1;grid-row:auto;margin:0}
 #main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:2;align-self:start}
 #main .bot-feed .msg>.msg-time{display:none}
-#main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--q-line);border-radius:15px;background:var(--surface);color:var(--q-mid);font:13.5px var(--ui);list-style:none;cursor:pointer}
+#main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0;border:0;background:none;color:var(--q-mid);font:14.5px var(--ui);list-style:none;cursor:pointer}
+#main .bot-feed .steps-fold.live{position:relative;padding-bottom:10px}
+#main .bot-feed .steps-fold.live .bot-progress{inset-inline:0;bottom:0}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
 #main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary::-webkit-details-marker{display:none}
 body.chat main .askbox{position:sticky;bottom:8px;z-index:3;max-width:720px;width:calc(100% - 8px);margin:16px auto 8px;padding:14px 16px;border:1px solid var(--accent);border-radius:16px;background:#1e1715}
 body.chat main .askbox .askheading h3{margin:0;font:13.5px var(--ui);color:var(--q-mid)}
@@ -2042,7 +2045,7 @@ import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs'; import { progressView } from '/app/work-panel.mjs';
 import { taskCardCss, plainOldUpdate } from '/app/task-card.mjs';
 import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
-import { foldHousekeeping, foldSteps, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
+import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
 {const st=document.createElement('style');st.textContent=taskCardCss+housekeepingCss;document.head.append(st);}
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
@@ -4835,7 +4838,8 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const handoffCount=new Map(),handoffSkip=new Set();
     {let lead=null;for(const m of data.messages){if(m.role!=='handoff'){lead=null;continue;}if(lead && lead.text===m.text && lead.to===m.to){handoffSkip.add(m.id);handoffCount.set(lead.id,(handoffCount.get(lead.id) || 1)+1);}else lead=m;}}
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));
-    let html=foldSteps(foldHousekeeping(dropEchoedNarration(data.messages))).map(m=>{
+    const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(data.messages)))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
+    let html=folded.map(m=>{
       // Durable resolution audits feed question reconciliation, not the conversation.
       if(m.role==='question-resolution')return '';
       const when=m.at?ago(m.at):'';
@@ -4848,7 +4852,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='operator')return messageHtml('user',(m.images?`${m.text}\n📷 ${ui(m.images===1?'1 picture':`${m.images} pictures`,m.images===1?'תמונה אחת':`${m.images} תמונות`)}`:m.text)+(Array.isArray(m.files) && m.files.length?`\n📎 ${m.files.join(', ')}`:''),ui('You','אתה'),when,'','','',{mid:m.id,del:true,seen:m.status,of:m.replyTo?{who:m.replyTo.role==='bot'?bot.name:ui('You','אתה'),text:m.replyTo.text,media:m.replyTo.media || null}:null});
       if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',m.text,m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText ?? mapReplyProse(m.text,plainOldUpdate)})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
       if(m.role==='housekeeping')return housekeepingHtml(m,{ui});
-      if(m.role==='steps')return stepsHtml(m,{ui});
+      if(m.role==='steps')return stepsHtml(m,{ui,live:m.id===liveWorkId?{steps:bot.helperProgress?.steps}:null});
       if(m.role==='activity')return `<div class="${activityClass(m.text)}" dir="auto">${esc(cleanNarration(m.text))}</div>`;
       const internalHtml=internalMessageHtml(m,{esc,ui,when,currentFailure:bot.internalCheckFailure?.messageId===m.id?bot.internalCheckFailure:null,questionIds:internalQuestionIds});if(internalHtml!==null)return internalHtml;
       if(m.role==='event')return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(m.text.length>240?m.text.slice(0,239)+'…':m.text)}</div>`;

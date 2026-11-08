@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Terminal question card</title><style>
+:root{--bg:#131312;--text:#f2eee9;--mid:#86857f;--name:#c9c7bf;--faint:#6f6e68;--line:#22221f;--surface:#1f1d1b;--surface2:#292623;--accent:#d97757}
+*{box-sizing:border-box}body{margin:0;background:#0d0d0c;color:var(--text);font:15px/1.5 Rubik,system-ui,sans-serif;padding:28px 20px}
+h1{font-size:18px;font-weight:500;text-align:center;margin:0 0 6px}p.s{text-align:center;color:var(--mid);margin:0 auto 24px;max-width:720px}
+.two{display:flex;gap:24px;justify-content:center;flex-wrap:wrap}.col{width:540px}.cap{font-size:13px;color:var(--mid);margin:0 0 8px;text-align:center}.cap b{color:var(--text);font-weight:500}
+.screen{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:22px 24px;min-height:620px;display:flex;flex-direction:column}
+.feed{flex:1;color:var(--name);font-size:17px;line-height:1.7}.feed p{margin:0 0 12px}
+.old{border:1px solid #6b3f31;background:#1e1715;border-radius:12px;padding:16px;margin-top:12px}.old h5{margin:0 0 10px;font-size:14px;text-align:end;font-weight:600}.old ul{margin:0;padding:0 18px;color:#bbb;font-size:13px;line-height:2;text-align:end}
+.old .foot{display:flex;justify-content:space-between;margin-top:30px;color:var(--faint);font-size:13.5px}.old+.more{margin-top:14px;color:var(--text);font-size:14px}
+.card{border:1px solid var(--accent);background:#1e1715;border-radius:12px;padding:18px 20px;display:grid;gap:14px}
+.card h3{margin:0;font-size:17px;font-weight:500;line-height:1.4}.card .who{color:var(--mid);font-size:13.5px;margin-top:-8px}
+.q{display:grid;gap:10px;padding-top:14px;border-top:1px solid #3a2a24}.q+.q{}.q h4{margin:0;font-size:16px;font-weight:500;line-height:1.5}.q .n{color:var(--accent);margin-inline-end:8px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}.b{height:42px;padding:0 16px;border-radius:8px;background:var(--surface2);font-size:15px;display:inline-flex;align-items:center}.b.p{background:var(--accent);color:#1a1a1a;font-weight:500}
+.own{color:var(--mid);font-size:14px}.own u{color:var(--name)}
+.comp{margin-top:12px;border-radius:12px;background:var(--surface);min-height:54px;padding:0 16px;display:flex;align-items:center;color:var(--faint);font-size:16px}
+</style></head><body><h1>The terminal's question</h1><p class="s">The agent in a terminal needs your answers. Today the questions are tiny bullets, the choices are hidden behind a button, and there is a disabled box with a "Why?". The new card shows the questions, the choices and nothing else.</p>
+<div class="two">
+<div class="col"><p class="cap"><b>Now</b></p><div class="screen"><div class="feed" dir="rtl"><p>המצב הוא manual_action_required: להמשך התחזית דרושות יתרות יהב וכפר העדכניות.</p><p>אני מתעד שהתחזית ממתינה ליתרות שביקשתי.</p></div>
+<div class="old"><h5 dir="rtl">כדי להשלים את התחזית:</h5><ul dir="rtl"><li>מה היתרות הזמינות כעת ביהב ובכפר, כולל מינוס אם יש?</li><li>רייזאפ מספק תנועות אך אינו מספק יתרות.</li></ul><div class="foot"><span>▶ Why?</span><span>Custom answer unavailable</span></div></div><div class="more">+ &nbsp;Show answer choices</div><div class="comp" style="margin-top:14px">Message the terminal</div></div></div>
+<div class="col"><p class="cap"><b>Suggested</b></p><div class="screen"><div class="feed" dir="rtl"><p>המצב הוא manual_action_required: להמשך התחזית דרושות יתרות יהב וכפר העדכניות.</p><p>אני מתעד שהתחזית ממתינה ליתרות שביקשתי.</p></div>
+<div class="card" dir="rtl"><h3>הסוכן צריך שתי תשובות כדי להשלים את התחזית</h3><div class="who">Income-Zen · terminal</div>
+<div class="q"><h4><span class="n">1</span>מה היתרות הזמינות כעת ביהב ובכפר, כולל מינוס אם יש?</h4><div class="opts"><span class="b p">אכתוב אותן עכשיו</span><span class="b">אין לי גישה</span></div></div>
+<div class="q"><h4><span class="n">2</span>רייזאפ מספק תנועות אך אינו מספק יתרות. להמשיך בלי?</h4><div class="opts"><span class="b p">כן, להמשיך</span><span class="b">לא, לעצור</span></div></div>
+<div class="own">או <u>כתוב תשובה משלך</u> בשדה ההודעה</div></div><div class="comp">Message the terminal</div></div></div></div></body></html>

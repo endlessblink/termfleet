@@ -58,10 +58,38 @@ export function foldSteps(messages) {
   return out;
 }
 
-export function stepsHtml(m, { ui }) {
+/** Noam 2026-11-08 ("still super noisey", picked: one quiet line): every internal record of a turn - narration, notes, hand-offs, held-reply notices -
+ *  merges into ONE row that opens. A real message (his, or the bot's reply) ends the run. */
+const INTERNAL_ROLES = new Set(['activity', 'handoff', 'steps', 'housekeeping']);
+const isHeldNotice = (m) => m?.role === 'error' && /^Reply held: \[Reply contract\]/.test(String(m.text || ''));
+export function foldWork(messages) {
+  const out = [];
+  let run = [];
+  const flush = () => {
+    if (run.length) out.push({ id: `work-${run[0].id || run[0].at}`, role: 'steps', at: run[run.length - 1].at, items: run.flatMap((m) => (m.items ? m.items : [m])) });
+    run = [];
+  };
+  for (const m of messages || []) { if (m && (INTERNAL_ROLES.has(m.role) || isHeldNotice(m))) run.push(m); else { flush(); out.push(m); } }
+  flush();
+  return out;
+}
+
+function stepLine(x, ui) {
+  if (x.role === 'handoff') return ui(`Handed to ${agentLabel(x.to)}`, `הועבר אל ${agentLabel(x.to) === 'a terminal agent' ? 'סוכן מסוף' : agentLabel(x.to)}`);
+  if (isHeldNotice(x)) return ui('A reply was held back to be rewritten', 'תשובה נעצרה כדי שתיכתב מחדש');
+  return plainNote(String(x.text ?? '').replace(/^[↳\s]+/, '').trim(), ui);
+}
+
+export function stepsHtml(m, { ui, live = null }) {
   const seen = new Map();
-  for (const x of m.items) { const key = x.text.replace(/^[↳\s]+/, '').trim(); seen.set(key, (seen.get(key) || 0) + 1); }
+  for (const x of m.items) { const key = stepLine(x, ui); if (key) seen.set(key, (seen.get(key) || 0) + 1); }
   const lines = [...seen].map(([text, n]) => `<li dir="auto">${esc(text)}${n > 1 ? ` <span class="hk-n">×${n}</span>` : ''}</li>`).join('');
+  if (live) {
+    const t = Number(live.steps?.total) || 0, d = Number(live.steps?.done) || 0, pct = t > 0 ? Math.min(d >= t ? 100 : 95, Math.round((d / t) * 100)) : 0;
+    const label = t > 0 ? ui(`Working on it · ${d} of ${t} steps`, `עובד על זה · ${d} מתוך ${t} צעדים`) : ui('Working on it', 'עובד על זה');
+    const bar = t > 0 ? `<span class="bot-progress" aria-hidden="true"><span style="transform:scaleX(${pct / 100})"></span></span>` : '<span class="bot-progress indet" aria-hidden="true"><span></span></span>';
+    return `<details class="housekeeping steps-fold live" data-detail-key="${esc(m.id)}" dir="auto"><summary><i class="live-dot" aria-hidden="true"></i>${esc(label)} ›</summary><ul>${lines}</ul>${bar}</details>`;
+  }
   return `<details class="housekeeping steps-fold" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(`${ui('Worked', 'עבד')} · ${m.items.length} ${ui('steps', 'צעדים')}`)} ›</summary><ul>${lines}</ul></details>`;
 }
 
