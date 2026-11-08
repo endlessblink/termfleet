@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createAutomaticActionBarrier } from '../bridge/automation-pause.mjs';
+
+const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-barrier-'));
+const mark = (d, row) => fs.writeFileSync(path.join(d, `${row.id}.pending.json`), JSON.stringify({ version: 1, ...row }));
+
+test('R-25067: an interrupted marker that names nothing (no reference) does not freeze automation, and is cleared', () => {
+  const d = dir();
+  mark(d, { id: '37a55f67-ceaa-4418-86f3-d443bbfbbfe7', label: 'automatic operation', reference: null, at: 1 });
+  const barrier = createAutomaticActionBarrier({ operationsDir: d, file: null });
+  assert.equal(barrier.status().paused, false);
+  assert.deepEqual(fs.readdirSync(d), []);
+});
+test('an interrupted operation that names itself (a label or a reference) is still retained and pauses', () => {
+  const e = dir();
+  mark(e, { id: 'cccccccc-ceaa-4418-86f3-d443bbfbbfe7', label: 'routine-poll', reference: null, at: 1 });
+  assert.equal(createAutomaticActionBarrier({ operationsDir: e, file: null }).status().paused, true);
+  const d = dir();
+  mark(d, { id: 'aaaaaaaa-ceaa-4418-86f3-d443bbfbbfe7', label: 'automatic operation', reference: { kind: 'x', id: 'y' }, at: 1 });
+  assert.equal(createAutomaticActionBarrier({ operationsDir: d, file: null }).status().paused, true);
+});
+test('an old uncertain delivery is retained but never pauses unrelated work', () => {
+  const d = dir();
+  mark(d, { id: 'bbbbbbbb-ceaa-4418-86f3-d443bbfbbfe7', label: 'automatic delivery', kind: 'delivery', state: 'uncertain', reference: { kind: 'held', source_id: 's' }, at: 1, receipt: null });
+  const s = createAutomaticActionBarrier({ operationsDir: d, file: null }).status();
+  assert.equal(s.retained.length, 1);
+});
