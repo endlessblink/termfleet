@@ -115,3 +115,16 @@ test('every working row has a slim progress bar: filled by steps, or moving with
   assert.deepEqual(bars[1], { indeterminate: false, fill: 'scaleX(0.4)' }, '2 of 5 steps fills 40%');
   assert.deepEqual(bars[2], { indeterminate: true, fill: '' }, 'no task list: a moving bar with no percentage');
 }));
+
+test('the question card has no disabled parts, outlined choices, and leaves the message box in view', { timeout: 60000 }, () => harness(async (page) => {
+  const out = await page.evaluate(() => {
+    document.body.classList.add('chat', 'bot-view');
+    const main = document.getElementById('main');
+    main.innerHTML = '<div class="bot-feed"></div><section class="askbox"><div class="askbody"><div class="answer-tools"><button type="button" class="typeinstead" disabled>Custom answer unavailable</button></div><div class="opts"><button type="button">Yes</button><button type="button">No</button></div></div></section><form class="composer bot-composer"><button type="button" class="pending-answer">Show answer choices</button></form>';
+    const tools = main.querySelector('.answer-tools'), btn = main.querySelector('.opts button'), pending = main.querySelector('.pending-answer');
+    return { tools: getComputedStyle(tools).display, fill: getComputedStyle(btn).backgroundColor, pending: getComputedStyle(pending).display };
+  });
+  assert.equal(out.tools, 'none', 'the disabled custom answer is not shown');
+  assert.equal(out.fill, 'rgba(0, 0, 0, 0)', 'choices are outlined, not filled');
+  assert.equal(out.pending, 'none', 'no second button taking the message box place');
+}));
