@@ -99,3 +99,10 @@ test('chat look C: no sender labels, 17px text, a pinned question box', { timeou
   assert.equal(out.size, '17px', 'readable text size');
   assert.equal(out.sticky, 'sticky', 'the question stays above the message box');
 }));
+
+test('buttons are slightly rounded rectangles, never pills', { timeout: 60000 }, () => harness(async (page) => {
+  const radii = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => [b.className || b.textContent.trim().slice(0, 20), parseFloat(getComputedStyle(b).borderTopLeftRadius)]));
+  assert.ok(radii.length >= 4, 'there are visible buttons to check');
+  const bad = radii.filter(([, r]) => r > 8);
+  assert.deepEqual(bad, [], 'no button is rounder than 8px');
+}));

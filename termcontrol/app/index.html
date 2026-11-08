@@ -2006,6 +2006,11 @@ body .composer.bot-composer{max-width:720px;padding:6px 8px 6px 16px;border:0;bo
 body .bot-composer .stack::before{display:none}
 body .bot-composer .stack textarea{font-size:16.5px}
 body .bot-composer .bot-model-pill{font:13px var(--ui)}
+/* One button shape (Noam 2026-11-08: "I dont like all these pills ... rounded rectangles and only slightly rounded"): every button, chip and pill label has an 8px corner. Dots and avatars are not buttons and stay round. */
+button,[role=button],.fleet-primary,.btn{border-radius:8px!important}
+:is(.steps-fold,.activity-details,.reply-details,.bot-more,.composer-menu,.list-prefs,.waiting-panel,.usage-line)>summary{border-radius:8px!important}
+:is(.bw-tab,.routine-pill,.bot-asks-chip,.backup-pill span,.q-opt,.mention-picker .all-tag,.pending-delivery,.sendstate){border-radius:8px!important}
+body.chat main .askbox,body .composer.bot-composer{border-radius:12px}
 </style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
