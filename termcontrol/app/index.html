@@ -2014,6 +2014,12 @@ body.chat main .askbox,body .composer.bot-composer{border-radius:12px}
 /* Narration and notes as plain text (Noam 2026-11-08: "a jumbled mess"): left-aligned, in the app's own face, not centred monospace */
 #main .bot-feed :is(.bot-activity,.bot-note,.bot-event){padding-inline:0;margin:0 0 18px;text-align:start;font:15px/1.6 var(--ui);color:var(--q-mid)}
 #main .bot-feed .bot-activity::before{display:none}
+.bots-home .bot-row,.fleet-content .pane{position:relative}
+.bot-progress{inset-inline:16px;bottom:5px;height:2px;border-radius:1px;overflow:hidden;background:var(--q-line)}
+.bot-progress>span{background:var(--accent)}
+.bot-progress.indet>span{width:32%;transform:none;animation:bot-prog-move 1.8s ease-in-out infinite}
+@keyframes bot-prog-move{0%{margin-inline-start:-32%}100%{margin-inline-start:100%}}
+@media(prefers-reduced-motion:reduce){.bot-progress.indet>span{animation:none;margin-inline-start:0;opacity:.5}}
 </style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
@@ -4071,7 +4077,8 @@ function botsHomeHtml(data){
     // Noam 2 Nov: "a small red icon is enough": a bot that needs him shows one red dot, not the question text.
     const line=kind==='needs-you'?`<span class="rs-redicon" role="img" aria-label="${esc(words)}" title="${esc(words)}"></span>`:(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
     const at=Number(new Date(b.lastAt || 0));
-    return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${detail?` title="${detail}"`:''}${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span></span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
+    const prog=rowProgressHtml(kind==='working' || kind==='agents',b.helperProgress?.steps);
+    return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${detail?` title="${detail}"`:''}${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${prog}${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span></span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
   };
   const shown=bots.filter(b=>!b.hidden),hidden=bots.filter(b=>b.hidden);
   const actions=`<div class="bots-actions"><button type="button" class="new-room new-bot">${ui('+ New bot','+ בוט חדש')}</button>${bots.length?`<button type="button" class="new-group">${ui('+ New group','+ קבוצה חדשה')}</button>`:''}</div>`;
@@ -5412,7 +5419,7 @@ function card(p) {
   const kind=stalled?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
   const words=state==='exited'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
   const memory=p.contextPercent>=60?`<span class="memfill${p.contextPercent>=80?' high':''}">${ui(`memory ${p.contextPercent}%`,`זיכרון ${p.contextPercent}%`)}</span>`:'';
-  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
+  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
 }
 
 // Closing a terminal: right-click or the ⋯ mark on a row (computer), a long press (phone),
@@ -6039,6 +6046,14 @@ function structureAsk(text){
   return (lead?`<p class="ask-lead" dir="auto">${esc(lead)}</p>`:'')+`<ul class="ask-steps">${items.map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ul>`;
 }
 window.__tc={structureAsk,isInternalUserText};
+// Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps
+// (done of total) when it has a task list; with none it only moves, and says no percentage.
+function rowProgressHtml(working,steps){
+  if(!working)return '';
+  const total=Number(steps?.total)||0,done=Number(steps?.done)||0;
+  if(total>0){const pct=Math.min(done>=total?100:95,Math.round(done/total*100));return `<span class="bot-progress" aria-hidden="true"><span style="transform:scaleX(${pct/100})"></span></span>`;}
+  return '<span class="bot-progress indet" aria-hidden="true"><span></span></span>';
+}
 function qAllHtml(ask){
   const n=ask.questionCount||1,at=ask.questionIndex||0;
   if(n<2 || !ask.questions?.length || ask.stage==='review')return '';

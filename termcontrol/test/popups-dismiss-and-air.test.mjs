@@ -22,8 +22,9 @@ async function harness(run) {
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
-    const bots = ['a', 'b', 'c'].map((n, i) => ({ id: String(i).repeat(12), name: n + '-bot', state: 'idle', provider: 'claude' }));
+    const bots = ['a', 'b', 'c'].map((n, i) => ({ id: String(i).repeat(12), name: n + '-bot', state: i === 1 ? 'working' : i === 2 ? 'working' : 'idle', provider: 'claude', ...(i === 1 ? { helperProgress: { steps: { done: 2, total: 5 } } } : {}) }));
     await page.route('**/api/bots', r => r.request().method() !== 'GET' ? r.continue() : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ botBatch: true, bots, groups: [], archived: [], providers: ['claude', 'codex'], models: { claude: [], codex: [] } }) }));
+    await page.route('**/api/waiting', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ items: [{ key: 'k1', kind: 'answer', source: 'bot', who: 'a-bot', what: 'A question?', todo: 'Answer it', go: '#bot:000000000000' }] }) }));
     await page.goto(base);
     await page.evaluate(() => { document.querySelector('#email').value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
     await page.waitForSelector('.bots-home .bot-row', { timeout: 20000 });
@@ -33,6 +34,7 @@ async function harness(run) {
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
   assert.equal(await page.locator('.fleet-more').count() > 0, true, 'the three-dots button exists');
+  await page.waitForSelector('.fleet-content>.waiting-panel', { timeout: 5000 }).catch(() => {});
   assert.equal(await page.locator('.fleet-content>.waiting-panel').isVisible(), true, 'the bell stays in lane one');
   await page.click('.waiting-panel>summary');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
@@ -105,4 +107,11 @@ test('buttons are slightly rounded rectangles, never pills', { timeout: 60000 },
   assert.ok(radii.length >= 4, 'there are visible buttons to check');
   const bad = radii.filter(([, r]) => r > 8);
   assert.deepEqual(bad, [], 'no button is rounder than 8px');
+}));
+
+test('every working row has a slim progress bar: filled by steps, or moving with no percentage', { timeout: 60000 }, () => harness(async (page) => {
+  const bars = await page.evaluate(() => [...document.querySelectorAll('.bots-home .bot-row')].map(r => { const b = r.querySelector('.bot-progress'); return b ? { indeterminate: b.classList.contains('indet'), fill: b.firstElementChild.style.transform } : null; }));
+  assert.equal(bars[0], null, 'an idle bot has no bar');
+  assert.deepEqual(bars[1], { indeterminate: false, fill: 'scaleX(0.4)' }, '2 of 5 steps fills 40%');
+  assert.deepEqual(bars[2], { indeterminate: true, fill: '' }, 'no task list: a moving bar with no percentage');
 }));
