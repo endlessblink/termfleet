@@ -1,4 +1,4 @@
-import {authoritativeSessionView} from "./sessionStateAdapter";
+import {authoritativeSessionView,pendingSessionQuestionView} from "./sessionStateAdapter";
 import type {SessionState} from "../../shared/sessionState.mjs";
 import type { AttentionState } from "./terminalAttention";
 import { terminalScreenAttention } from "./operatorQuestionState";
@@ -78,6 +78,7 @@ export function livePaneScreen(terminal?: {
 export function paneBadgeAttention(
   terminal?: {
     sessionStateV2?:SessionState;
+    paneId?:string;
     id?:string;
     providerSessionId?:string;
     activeRunId?:string;
@@ -88,6 +89,7 @@ export function paneBadgeAttention(
     terminalVisibleTextDisplayOffset?:number;
     statusSummary?: {
       status?: string | null;
+      sessionId?:string;
       updatedAt?: number | null;
       statusFromAgentLog?: boolean;
     } | null;
@@ -100,6 +102,8 @@ export function paneBadgeAttention(
 ): AttentionState {
   const view=authoritativeSessionView(terminal?.sessionStateV2);
   if (view) return view.attention === "needs-attention" ? "waiting" : view.attention;
+  if(pendingSessionQuestionView(terminal?.sessionStateV2,{paneId:terminal?.paneId,
+    sessionId:terminal?.providerSessionId ?? terminal?.statusSummary?.sessionId},nowMs)) return 'waiting';
   const screenUpdatedAt = terminal?.terminalVisibleTextUpdatedAt ?? 0;
   const parsedScreen = terminalScreenAttention(livePaneScreen(terminal,nowMs));
   const screenAttention = terminal?.runClosed && parsedScreen==='running' ? null : parsedScreen;

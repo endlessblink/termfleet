@@ -12,7 +12,9 @@ export function hydrateSessionSnapshot(head,{now,wallNow}) {
     !head.state.producerSeq || typeof head.state.producerSeq!=='object' ||
     !Object.values(head.state.producerSeq).every(seq=>Number.isSafeInteger(seq) && seq>=0) ||
     (head.state.tasks!=null && (!Array.isArray(head.state.tasks) || !head.state.tasks.every(task=>task && typeof task.id==='string' && typeof task.text==='string' && ['pending','in_progress','completed'].includes(task.status)))) ||
-    (head.state.question!=null && (!head.state.question.id || !['approval','input'].includes(head.state.question.reason))) || !['task','goal','now'].every(key=>head.state[key]==null || typeof head.state[key].text==='string') ||
+    (head.state.question!=null && (!head.state.question.id || !['approval','input'].includes(head.state.question.reason) ||
+      (head.state.question.answerMode!=null && head.state.question.answerMode!=='user-message') ||
+      (head.state.question.publisher!=null && (typeof head.state.question.publisher.producer!=='string' || !head.state.question.publisher.producer || !['hook','vendor'].includes(head.state.question.publisher.source))))) || !['task','goal','now'].every(key=>head.state[key]==null || typeof head.state[key].text==='string') ||
     (head.state.leaseUntil!=null && !Number.isFinite(head.state.leaseUntil))) return null;
   const state=JSON.parse(JSON.stringify(head.state));
   state.leaseUntil=state.leaseUntil==null ? null : now+Math.max(0,state.leaseUntil-wallNow);

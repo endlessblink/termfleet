@@ -1,4 +1,4 @@
-import {authoritativeSessionView} from "./sessionStateAdapter";
+import {authoritativeSessionView,pendingSessionQuestionView} from "./sessionStateAdapter";
 import type {SessionState} from "../../shared/sessionState.mjs";
 import type {
   Group,
@@ -337,6 +337,7 @@ function stabilizeHeaderRows(
 
 export function buildTerminalHeaderState(input: {
   sessionStateV2?:SessionState;
+  providerSessionId?:string;
   sessionStateNow?:number;
   paneId: string;
   /** The pane's own name; names the pane when no folder is known. */
@@ -649,6 +650,8 @@ export function buildTerminalHeaderState(input: {
       };
 
   const authority=authoritativeSessionView(input.sessionStateV2,input.sessionStateNow);
+  const pendingQuestion=pendingSessionQuestionView(input.sessionStateV2,{paneId:input.paneId,
+    sessionId:input.providerSessionId ?? input.statusSummary?.sessionId},input.sessionStateNow);
   const authorityStatus:TerminalHeaderStatus=authority?.lifecycle==='working' ? 'working' : authority?.lifecycle==='waiting' ? 'waiting'
     : authority?.lifecycle==='finished' ? 'done' : authority?.lifecycle==='crashed' ? 'blocked' : authority?.lifecycle==='unknown' ? 'unavailable' : authority?.lifecycle==='ended' ? 'ended' : authority?.lifecycle==='interrupted' ? 'interrupted' : 'idle';
   return {
@@ -678,6 +681,8 @@ export function buildTerminalHeaderState(input: {
     version: input.version ?? 1,
     updatedAt: input.updatedAt ?? Date.now(),
     debug: view.debug,
+    ...(pendingQuestion ? {status:'waiting' as const,attention:'waiting' as const,currentActivity:'Waiting for you',
+      debug:{...view.debug,statusAuthority:'question-v2',statusRule:pendingQuestion.reason}} : {}),
     ...(authority ? {
       userGoal:authority.goal?.text ?? null,goalLabel:authority.goal?.label ?? "Goal not captured",
       contextLabel:authority.goal?.label ?? "Goal not captured",hasCapturedContext:Boolean(authority.goal),hasCapturedGoal:Boolean(authority.goal),

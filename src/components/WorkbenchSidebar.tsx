@@ -320,6 +320,7 @@ function sidebarHeaderForTerminal(input: {
   return buildTerminalHeaderState({
     paneName,
     sessionStateV2:terminal?.sessionStateV2,
+    providerSessionId:terminal?.providerSessionId,
     paneId: terminal?.paneId ?? tab.activePaneId,
     terminalId: terminal?.id ?? tab.activePaneId,
     runId:

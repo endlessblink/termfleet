@@ -1,6 +1,6 @@
 export interface SessionIdentity {paneId:string;sessionId:string;runId:string;epoch:number}
 export interface SessionText {text:string;source:string;pinned?:boolean;label?:string;since?:number;stale?:boolean}
-export interface SessionQuestion {id:string;reason:'approval'|'input';callId?:string}
+export interface SessionQuestion {id:string;reason:'approval'|'input';callId?:string;answerMode?:'user-message';publisher?:{producer:string;source:string}}
 export interface SessionPlanTask {id:string;text:string;status:'pending'|'in_progress'|'completed';activeForm?:string}
 export interface SessionEvent {identity:SessionIdentity;id:string;producer:string;seq?:number;at:number;
  observationSeq?:number;observer?:string;processToken?:string;intentId?:string;

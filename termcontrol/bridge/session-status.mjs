@@ -156,11 +156,14 @@ export function readSessionEventView(pane,{dir=statusDir(),now=performance.now()
    cached={mtime:stat.mtimeMs,size:stat.size,head:JSON.parse(fs.readFileSync(file,'utf8'))};heads.set(file,cached);
   }
   const head=cached.head;
-  if(head.identity?.paneId!==pane.id || head.provider!==pane.provider || (pane.sessionId && head.identity.sessionId!==pane.sessionId)) return null;
+   if(!pane.sessionId || head.identity?.paneId!==pane.id || head.provider!==pane.provider || head.identity.sessionId!==pane.sessionId) return null;
   let state=hydrateSessionSnapshot(head,{now,wallNow});if(!state) return null;
   const goal=pane.operatorGoal;
   if(goal?.source==='manual') state=reduceSessionStatus(state,{identity:state.identity,producer:'operator',source:'operator',id:`manual:${goal.updatedAt}:${goal.text}`,at:goal.updatedAt,kind:'goal.set',goal:{text:goal.text,source:'manual'}},{now,wallNow});
-  return selectSessionView(state,now);
+   const view=selectSessionView(state,now);
+   // Only admitted journal questions qualify for the narrow default-on projection.
+   if(view.question && !(state.authorityProducer || state.question?.publisher)) return {...view,question:null};
+   return view;
  } catch{return null;}
 }
 export function readSessionStatus(pane,options={}) {
@@ -168,7 +171,8 @@ export function readSessionStatus(pane,options={}) {
  const authority=options.authority ?? process.env.TERMFLEET_STATUS_AUTHORITY==='on';
  if(!view) return authority ? {...legacy,workingSince:null,turn:'unknown',task:null,sessionAuthority:true}:legacy;
  return {...legacy,sessionViewV2:view,sessionAuthority:authority,
-  ...(authority ? {turn:view.lifecycle==='working' ? 'working' : view.lifecycle==='waiting' ? 'waiting' : view.lifecycle==='finished' ? 'completed' : view.lifecycle,
+   ...(!authority && view.question ? {turn:'waiting',workingSince:null}:{}),
+   ...(authority ? {turn:view.lifecycle==='working' ? 'working' : view.lifecycle==='waiting' ? 'waiting' : view.lifecycle==='finished' ? 'completed' : view.lifecycle,
    task:view.task?.text ?? null,workingSince:view.lifecycle==='working' ? legacy.workingSince : null} : {})};
 }
 
@@ -179,6 +183,7 @@ export function readSessionStatus(pane,options={}) {
  * on the operator while the phone said "working").
  */
 export function applyVendorStatus(pane) {
+  if(pane?.sessionViewV2?.question && pane.sessionViewV2.lifecycle==='waiting') return {...pane,turn:'waiting'};
   const status = pane?.vendorStatus?.status;
   if (!status) return pane;
   const turn = status === 'busy' ? 'working' : status === 'waiting' ? 'waiting' : pane.turn === 'working' || pane.turn === 'waiting' ? 'idle' : pane.turn;

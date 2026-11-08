@@ -81,7 +81,7 @@ export function reduceSessionStatus(state, event, ctx) {
   if(state.lifecycle==='interrupted' && !event.startsNewTurn) return state;
   if (event.kind !== 'report' || !['hook','vendor'].includes(event.source)) return state;
   if (!['working','waiting','idle','finished','interrupted','unknown'].includes(event.lifecycle)) return state;
-  if (state.question && ['working','idle'].includes(event.lifecycle) &&
+  if (state.question && event.lifecycle!=='finished' &&
       event.resolvesQuestionId !== state.question.id && !event.startsNewTurn)
     return {...next,lifecycle:state.lifecycle,question:state.question,leaseUntil:state.leaseUntil,reason:'unresolved question retained'};
   if (state.completion && event.lifecycle !== 'finished' && !event.startsNewTurn) return state;

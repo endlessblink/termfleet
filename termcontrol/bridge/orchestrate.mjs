@@ -88,7 +88,7 @@ export function stateOf(pane) {
   if (!pane.sleeping && ['absent', 'replaced'].includes(pane.providerPresence?.state)) return 'closed';
   if (pane.alive === false || pane.exited === true || pane.processState === 'exited' || pane.processState === 'absent') return 'closed';
   if (pane.attention?.kind === 'question' || pane.attention?.kind === 'permission'
-    || (pane.sessionAuthority && pane.sessionViewV2?.question && pane.sessionViewV2.lifecycle === 'waiting')) return 'waiting';
+    || (pane.sessionViewV2?.question && pane.sessionViewV2.lifecycle === 'waiting')) return 'waiting';
   if (!pane.sleeping && pane.providerPresence?.state === 'unknown') return 'unknown';
   if (pane.connection === 'unavailable' || pane.processState === 'unknown' || pane.alive === null) return 'unknown';
   if (pane.turn === 'waiting') return 'waiting';

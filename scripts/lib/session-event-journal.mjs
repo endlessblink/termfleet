@@ -34,8 +34,9 @@ function captureSource(payload,rawSource,nativeSource,observation) {
  }
  return {version:1,trust:'observed',interpretation:'uninterpreted',format,bytes:bytes.length,sha256:digest(bytes),data:{encoding:'base64',base64:bytes.toString('base64')}};
 }
-// A structured failed tool result remains retained source data and cannot
-// discharge the current question. No answer words or approval keywords are parsed.
+// Structured errors are retained source data. They do not answer a synchronous
+// question or approval; an async creation error can cancel its own queued wait.
+// No answer words or approval keywords are parsed.
 function hasToolResultError(value) {
  if(!value || typeof value!=='object') return false;
  if(['error','is_error','isError'].some(key=>value[key]!=null && value[key]!==false && value[key]!=='' && value[key]!==0)) return true;
@@ -398,8 +399,13 @@ function admitCapturedLocked(record,dir,soakDir) {
     let old=read(file);
     if(old?.identity && old.identity.paneId!==paneId) throw new Error('event file binding collision');
     const eventName=payload?.hook_event_name ?? payload?.hookEventName;
+    // Codex records hook-injected context as a prompt too. Its explicit wrapper
+    // is not a human answer; retain the source without granting a new turn.
+    const prompt=payload?.prompt ?? payload?.user_prompt ?? payload?.userPrompt ?? payload?.text ?? payload?.message;
+    const injectedPrompt=provider==='codex' && eventName==='UserPromptSubmit' && /^\s*<hook_prompt(?:\s|>)/.test(String(prompt ?? ''));
+    const startsNewTurn=eventName==='UserPromptSubmit' && !injectedPrompt;
     if(old && (old.provider!==provider || old.identity.sessionId!==sessionId || (runId && old.identity.runId!==runId)) &&
-      !['UserPromptSubmit','SessionStart'].includes(eventName)) {
+      !startsNewTurn && eventName!=='SessionStart') {
       // Late answers belong to their captured source, not the current pane head.
       // Retain them in the same per-session journal without changing current status.
       const capturedRun=clean(runId) ?? randomUUID();
@@ -442,14 +448,18 @@ function admitCapturedLocked(record,dir,soakDir) {
     const seq=same ? old.seq+1 : 1;
 
     const callId=clean(payload?.tool_use_id ?? payload?.tool_call_id ?? payload?.call_id);
-    const failedResult=hasToolResultError(payload) || hasToolResultError(nativeSource?.properties) || hasToolResultError(nativeSource?.output) || hasToolResultError(nativeSource?.output?.metadata);
-    const startsNewTurn=eventName==='UserPromptSubmit';
-    const explicitInput=eventName==='PreToolUse' && ['AskUserQuestion','request_user_input'].includes(payload?.tool_name);
+    const failedResult=eventName==='PostToolUseFailure' || hasToolResultError(payload) || hasToolResultError(nativeSource?.properties) || hasToolResultError(nativeSource?.output) || hasToolResultError(nativeSource?.output?.metadata);
+    const asyncInput=payload?.tool_name==='request_user_input_async';
+    const explicitInput=eventName==='PreToolUse' && (asyncInput || ['AskUserQuestion','request_user_input'].includes(payload?.tool_name));
     let lifecycle=explicitInput ? 'waiting' : ['Stop','VendorTurnComplete'].includes(eventName) ? 'finished' : sidecar?.turn==='waiting' ? 'waiting' : sidecar?.turn==='idle' ? 'idle' : sidecar?.turn==='unknown' ? 'unknown' : 'working';
     const reason=eventName==='PermissionRequest' || ['permission_request','permission_prompt'].includes(sidecar?.turnReason) ? 'approval' : explicitInput || sidecar?.turnReason==='operator_question' ? 'input' : null;
-    const question=lifecycle==='waiting' && reason ? {id:callId ? `call:${callId}` : `question:${seq}`,reason,callId:callId ?? undefined} : null;
+    const question=lifecycle==='waiting' && reason ? {id:callId ? `call:${callId}` : `question:${seq}`,reason,callId:callId ?? undefined,...(explicitInput && asyncInput ? {answerMode:'user-message'}:{})} : null;
     if(lifecycle==='waiting' && !question) lifecycle='unknown';
-    const resolvesQuestionId=eventName==='PostToolUse' && !failedResult && callId && state.question?.callId===callId ? state.question.id : undefined;
+    // Async output acknowledges queuing, not an answer. Only failed creation
+    // cancels that wait; sync tools and approvals keep their matched-result rule.
+    const asyncQuestion=state.question?.answerMode==='user-message';
+    const resolvesQuestionId=['PostToolUse','PostToolUseFailure'].includes(eventName) && callId && state.question?.callId===callId &&
+      (asyncQuestion ? failedResult : eventName==='PostToolUse' && !failedResult) ? state.question.id : undefined;
     const taskTool=['TodoWrite','TaskCreate','TaskUpdate','update_plan'].includes(payload?.tool_name);
     let tasks=state.tasks ?? [];
     if(taskTool && Array.isArray(sidecar?.todos)) {

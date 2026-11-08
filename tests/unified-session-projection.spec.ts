@@ -57,6 +57,33 @@ test('default shadow records events without activating header authority',()=>{
  const state=projectSessionState(undefined,pane({sessionEventsV2:[event()]}),1000,1000);
  expect(state.lifecycle).toBe('working');expect(authoritativeSessionView(state,1000)).toBeUndefined();
 });
+test('a bound journal question beats the desktop spinner without enabling broad lifecycle authority',()=>{
+ const question=event({lifecycle:'waiting',question:{id:'async-q',reason:'input',callId:'async-q',answerMode:'user-message'}});
+ const current=pane({sessionEventsV2:[question],statusSummary:{status:'working',statusFromAgentLog:true,updatedAt:999999,sessionId:identity.sessionId},
+  terminalVisibleText:'Working (1s • esc to interrupt)',terminalVisibleTextUpdatedAt:999999});
+ const state=projectSessionState(undefined,current,1000,1000);
+ expect(authoritativeSessionView(state,999999)).toBeUndefined();
+ expect(paneBadgeAttention({...current,sessionStateV2:state},null,999999)).toBe('waiting');
+ const header=buildTerminalHeaderState({paneId:identity.paneId,terminalId:'pty-a',providerSessionId:identity.sessionId,
+  sessionStateV2:state,sessionStateNow:999999,statusSummary:current.statusSummary,activelyWorking:true} as any);
+ expect(header.status).toBe('waiting');expect(header.attention).toBe('waiting');expect(header.currentActivity).toBe('Waiting for you');
+ // Another conversation and unbound legacy observations cannot claim this question.
+ expect(paneBadgeAttention({...current,providerSessionId:'other-chat',sessionStateV2:state},null,999999)).toBe('running');
+ expect(paneBadgeAttention({...current,paneId:'other-pane',sessionStateV2:state},null,999999)).toBe('running');
+ const legacy={...state,authorityProducer:null,question:{...state.question!,publisher:undefined}};
+ expect(paneBadgeAttention({...current,sessionStateV2:legacy},null,999999)).toBe('running');
+ const answered=projectSessionState({...current,sessionStateV2:state},pane({...current,sessionEventsV2:[event({seq:2,id:'reply',at:1001,startsNewTurn:true})]}),1001,1001);
+ expect(paneBadgeAttention({...current,sessionStateV2:answered},null,999999)).toBe('running');
+ const reconnected=reduceSessionEnvelope(state,event({id:'reconnect-question',producer:'transport',source:'transport',kind:'transport.reconnected',seq:1,at:1001}),{now:1001,wallNow:1001});
+ expect(reconnected.authorityProducer).toBeNull();
+ expect(paneBadgeAttention({...current,sessionStateV2:reconnected},null,999999)).toBe('waiting');
+ for(const identityChange of [{runId:'helper-run'},{epoch:reconnected.identity.epoch-1},{sessionId:'helper-chat'}]) {
+  const reply=event({identity:{...reconnected.identity,...identityChange},id:'foreign-reply',seq:2,at:1002,startsNewTurn:true});
+  expect(reduceSessionEnvelope(reconnected,reply,{now:1002,wallNow:1002})).toBe(reconnected);
+ }
+ const otherSource=event({identity:reconnected.identity,id:'foreign-source',producer:'vendor-other',source:'vendor',seq:1,at:1002,startsNewTurn:true});
+ expect(reduceSessionEnvelope(reconnected,otherSource,{now:1002,wallNow:1002})).toBe(reconnected);
+});
 test('a mismatched conversation report cannot inherit the bound pane identity',()=>{
  const state=projectSessionState(undefined,pane({statusSummarySource:'sidecar',statusSummary:{sessionId:'conversation-b',updatedAt:1000,status:'working',confidence:'high'}}),1000,1000);
  expect(state.lifecycle).toBe('unknown');

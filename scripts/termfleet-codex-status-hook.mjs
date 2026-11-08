@@ -130,7 +130,7 @@ export function codexActivityFromTool(toolName, toolInput) {
     return plainCommandActivity(command);
   }
   if (name === "write_stdin") return "";
-  if (name === "request_user_input") return "Waiting for your input";
+  if (["request_user_input", "request_user_input_async"].includes(name)) return "Waiting for your input";
   if (name === "update_plan") return "";
   if (name === "apply_patch" || name === "edit") return "Editing files";
   return name ? `Using ${name}` : "";
@@ -282,7 +282,7 @@ export function buildCodexSidecar(payload, prev, now = Date.now()) {
     };
   }
 
-  if (payload?.tool_name === "request_user_input") {
+  if (["request_user_input", "request_user_input_async"].includes(payload?.tool_name)) {
     const waiting = event === "PreToolUse";
     return {
       ...base,

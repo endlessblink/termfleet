@@ -18,6 +18,14 @@ export function sessionAuthorityEnabled() {
 export function authoritativeSessionView(state?:SessionState, now=sessionClock()):SessionView|undefined {
   return state && sessionAuthorityEnabled() ? selectSessionView(state,now) : undefined;
 }
+/** An explicit question is durable even while broader lifecycle activation stays off.
+ * Only the journal's bound publisher qualifies; legacy observations cannot latch a badge. */
+export function pendingSessionQuestionView(state:SessionState|undefined,binding:{paneId?:string;sessionId?:string|null},now=sessionClock()):SessionView|undefined {
+  if(!(state?.authorityProducer || state?.question?.publisher) || !binding.paneId || !binding.sessionId ||
+    state.identity.paneId!==binding.paneId || state.identity.sessionId!==binding.sessionId) return undefined;
+  const view=selectSessionView(state,now);
+  return view.lifecycle==='waiting' && view.question ? view : undefined;
+}
 /** Compatibility observations enter ONE reducer, independently of the two legacy writers. */
 function projectSessionStateCore(previous:TerminalState|undefined, pane:TerminalState, wallNow=Date.now(), now=sessionClock()):SessionState {
   const old=previous?.sessionStateV2;

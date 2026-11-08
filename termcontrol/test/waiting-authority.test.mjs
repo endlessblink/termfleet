@@ -4,11 +4,36 @@ import { createSessionState, reduceSessionStatus, selectSessionView } from '../.
 import { buildTerminalProgress } from '../bridge/terminal-progress.mjs';
 import { stateOf } from '../bridge/orchestrate.mjs';
 import { pendingQuestionFromRecords } from '../bridge/adapters/codex.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {publishSessionEvent} from '../../scripts/lib/session-event-journal.mjs';
+import {readSessionStatus,applyVendorStatus} from '../bridge/session-status.mjs';
+import {sessionCompatibilitySidecar} from '../../shared/sessionCompatibility.mjs';
 
 const identity = { paneId: 'pane', sessionId: 'chat', runId: 'run', epoch: 0 };
 const event = (extra = {}) => ({ identity, id: 'question', producer: 'hook', seq: 1, at: 1000,
   source: 'hook', kind: 'report', lifecycle: 'waiting', question: { id: 'q', reason: 'input', title: 'Choose an account' }, ...extra });
 const reduce = (state, e) => reduceSessionStatus(state, e, { now: e.at, wallNow: e.at, leaseMs: 100 });
+
+test('journal question reaches bridge and compatibility views without broad lifecycle activation',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tf-bound-question-'));
+ const pane={id:'bound-pane',provider:'codex',sessionId:'bound-chat',turn:'working',vendorStatus:{status:'busy'}};
+ const options={dir,paneId:pane.id,provider:pane.provider,runId:'bound-run'};
+ try {
+  const payload={session_id:pane.sessionId,hook_event_name:'PreToolUse',tool_name:'request_user_input_async',tool_use_id:'ask'};
+  const head=await publishSessionEvent({...options,payload,sidecar:{turn:'waiting'},at:1000});
+  const status=readSessionStatus(pane,{dir,authority:false,now:999999,wallNow:999999});
+  assert.equal(status.turn,'waiting');assert.equal(status.sessionAuthority,false);
+  assert.equal(stateOf(applyVendorStatus({...pane,...status})),'waiting');
+  assert.equal(stateOf({...pane,...status,connection:'unavailable',providerPresence:{state:'unknown'}}),'waiting');
+  const sidecar={sessionId:pane.sessionId,paneId:pane.id,turn:'working',now:'Running checks'};
+  assert.equal(sessionCompatibilitySidecar(sidecar,head,false).turn,'waiting');
+  assert.equal(sessionCompatibilitySidecar({...sidecar,sessionId:'other-chat'},head,false).turn,'working');
+  assert.equal(readSessionStatus({...pane,sessionId:'other-chat'},{dir,authority:false}).sessionViewV2,undefined);
+  assert.equal(readSessionStatus({...pane,sessionId:null},{dir,authority:false}).sessionViewV2,undefined);
+ } finally {fs.rmSync(dir,{recursive:true,force:true});}
+});
 
 for (const reason of ['input', 'approval']) {
   test(`unanswered ${reason} survives silence, disconnect and reconnect until the exact answer`, () => {
@@ -20,11 +45,15 @@ for (const reason of ['input', 'approval']) {
       assert.equal(view.question.id, 'q');
     };
     waiting();
+    state = reduce(state, event({ id: 'unknown-report', seq: 2, lifecycle: 'unknown', question: null, at: 1050 }));
+    waiting();
+    state = reduce(state, event({ id: 'other-wait', seq: 3, question: { id: 'other-question', reason: 'approval' }, at: 1060 }));
+    waiting();
     state = reduce(state, event({ id: 'disconnect', producer: 'transport', source: 'transport', kind: 'transport.disconnected', at: 1100 }));
     waiting();
     state = reduce(state, event({ identity: state.identity, id: 'reconnect', producer: 'transport', seq: 2, source: 'transport', kind: 'transport.reconnected', at: 1200 }));
     waiting();
-    state = reduce(state, event({ identity: state.identity, id: 'answer', seq: 2, kind: 'question.resolved', questionId: 'q', at: 1300 }));
+    state = reduce(state, event({ identity: state.identity, id: 'answer', seq: 4, kind: 'question.resolved', questionId: 'q', at: 1300 }));
     assert.equal(selectSessionView(state, 999999).question, null);
     assert.equal(selectSessionView(state, 999999).lifecycle, 'unknown');
   });

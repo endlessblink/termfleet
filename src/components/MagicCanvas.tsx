@@ -3640,6 +3640,7 @@ function CanvasNodeViewImpl({
     : null;
   const terminalHeader = buildTerminalHeaderState({
     sessionStateV2:linkedTerminal?.sessionStateV2,
+    providerSessionId:linkedTerminal?.providerSessionId,
     paneId: terminalPaneId,
     terminalId: linkedTerminalId ?? terminalPaneId,
     runId: linkedTerminal?.activeRunId,

@@ -1,4 +1,4 @@
-import {authoritativeSessionView} from "./sessionStateAdapter";
+import {authoritativeSessionView,pendingSessionQuestionView} from "./sessionStateAdapter";
 import type { Tab } from './types';
 
 /** Operator focus only. Unknown history keeps its existing relative order. */
@@ -32,7 +32,8 @@ export interface TerminalAttentionTarget {
 /** Only reported status/completion qualifies. Silence and terminal output never do. */
 export function terminalAttentionTargets(tabs: Tab[]): TerminalAttentionTarget[] {
   return tabs.flatMap(tab=>tab.terminals.flatMap(pane=>{
-    const view=authoritativeSessionView(pane.sessionStateV2);
+    const view=authoritativeSessionView(pane.sessionStateV2) ?? pendingSessionQuestionView(pane.sessionStateV2,
+      {paneId:pane.paneId,sessionId:pane.providerSessionId ?? pane.statusSummary?.sessionId});
     if(view) {
       const eventAt=view.completion?.at ?? pane.sessionStateV2?.lastEventAt ?? 0;
       const kind:TerminalAttentionTarget['kind']|null=view.lifecycle==='waiting' ? view.question?.reason==='approval' ? 'approval':'waiting' :

@@ -38,6 +38,21 @@ replay is supporting evidence, not a copy or replay of the private chat.
   changing process health or relaxing input admission.
 - The progress route checked `needs-you`, which `stateOf` never returns.
   Progress now consumes the actual `waiting` state.
+- The Codex hook and journal recognized only synchronous input. Async input now
+  records a typed question whose queued output is not an answer. Matching creation
+  errors cancel that question; existing sync/approval resolution stays intact.
+  Recognized `<hook_prompt>` context cannot answer it. Arbitrary machine text
+  without structured origin remains indistinguishable from human input.
+- The desktop's legacy lifecycle reader selects a newest descendant rollout and
+  can override a wait with a spinner. It is not the new question authority.
+  Map, sidebar, split headers, badges and attention navigation now consume the
+  existing bound journal question before legacy display hints. Broad lifecycle
+  activation remains opt-in. The bridge and compatibility sidecar use the same
+  pending question independently of that switch.
+- A retained question keeps its admitted publisher provenance through reconnect;
+  a different stream, run, epoch or conversation cannot discharge it. Async waits
+  survive unknown reports and unrelated approval reports until an exact resolution,
+  real prompt, matched creation failure or confirmed process ending.
 
 ## Evidence
 
@@ -59,12 +74,25 @@ replay is supporting evidence, not a copy or replay of the private chat.
 - Baseline scorecard for 20:30–20:40 local time: four activity records,
   two turns, one error, no silent/slow/missing-result/failed-handoff counts.
   This historical window cannot prove a post-release improvement.
+- The first source increment is committed as `c5e1fc2ddb`. Immutable proof
+  `TF_PRIVATE_TMP=/tmp TF_LIVE_SHA=f9913f03b9 node scripts/verify-fix.mjs
+  termcontrol/test/waiting-authority.test.mjs` passed: assertion failure on the
+  old live revision and success on that exact committed increment.
+- Second increment: async journal regressions failed before producer changes;
+  desktop spinner regression failed before the pending-question projection;
+  bridge projection regression failed before its shared question wiring.
+  Latest combined focused Node check: 102/103 passed. The additional unchanged
+  helper-liveness safety suite refuses automatic close where its fixture expects
+  one close; that suite is not green. No automatic-close protection was weakened.
+- Latest shared-state, desktop projection, hook, journal, compatibility and
+  process-observation tests: 90/90 passed. `npm run build` passed again.
+  Latest doctor has one failure: installed release predates the new frontend;
+  source has not been promoted. Installed app/keeper alignment itself passes.
 
 ## Open release and acceptance gates
 
 Commit only the communication changes on main; do not push. Obtain immutable
-old/new assertion proof with `node scripts/verify-fix.mjs
-termcontrol/test/waiting-authority.test.mjs`, using `TF_PRIVATE_TMP=/tmp`.
+old/new assertion proof for each final increment using `TF_PRIVATE_TMP=/tmp`.
 Use the instructed release pipeline with model review disabled
 (`TERMFLEET_FIX_REVIEW=off`), then build the desktop release if needed and
 verify installed/running provenance. Never replace the keeper or type into
@@ -72,10 +100,12 @@ the real conversation to manufacture evidence.
 
 Native map/sidebar, authenticated phone/chat, equal-window post-release
 scorecard and natural unanswered-question observation remain unverified.
-The existing 1 MiB provider prompt-tail cutoff can still lose an older question
-after enough later activity. Always checking Codex questions also performs two
-tail parses per fleet lookup; full shared authority work must address this
-without allowing cached answers to resurrect resolved questions.
+The existing 1 MiB provider prompt-tail cutoff can still lose an older legacy
+question card after enough later activity. New journal questions survive head
+rehydration and replay beyond 1 MiB without that cutoff, but old pre-change
+questions have not been backfilled. Always checking Codex questions also performs
+two tail parses per fleet lookup; remaining shared-authority/card work must
+address this without allowing cached answers to resurrect resolved questions.
 The tool refused reading the external release helper outside its configured
 project root and refused agent-side `lean-ctx allow-path`; its instructions
 require the owner to grant that path. Do not silently replace the prescribed

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-08T18:48:30.035Z",
+  "updatedAt": "2026-11-08T19:03:39.784Z",
   "issues": [
     {
       "id": "TF-001",
@@ -7045,8 +7045,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-08T18:48:30.035Z",
-          "note": "Final communication candidate:85/85 focused Node tests and22/22 shared-state/projector checks passed; npm run build passed; syntax/diff/issue/plan checks pass. New wrapper, resume and32KiB metadata regressions failed on original rules, pass now, including no-read-past-header and ambiguous identity refusal. Broad suite stopped after unrelated hidden-browser/system-bus failures. Not deployed; native/phone/natural-chat proof open. See docs/audits/2026-11-08-human-wait-authority.md."
+          "at": "2026-11-08T19:03:39.784Z",
+          "note": "Second communication increment: async journal creation, queued output retention, failed creation, large rehydration, injected prompt and session isolation regressions; desktop spinner and bridge projection red/green. 90/90 shared desktop/hook/journal suites pass; focused Node 102/103 with unchanged automatic-close fixture refusing close. Build passes. Not deployed; installed/native/phone/natural chat evidence remains open. Audit docs/audits/2026-11-08-human-wait-authority.md."
         }
       ],
       "owner": "termfleet",
@@ -7384,6 +7384,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Final communication candidate:85/85 focused Node tests and22/22 shared-state/projector checks passed; npm run build passed; syntax/diff/issue/plan checks pass. New wrapper, resume and32KiB metadata regressions failed on original rules, pass now, including no-read-past-header and ambiguous identity refusal. Broad suite stopped after unrelated hidden-browser/system-bus failures. Not deployed; native/phone/natural-chat proof open. See docs/audits/2026-11-08-human-wait-authority.md."
+        },
+        {
+          "at": "2026-11-08T19:03:39.784Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Second communication increment: async journal creation, queued output retention, failed creation, large rehydration, injected prompt and session isolation regressions; desktop spinner and bridge projection red/green. 90/90 shared desktop/hook/journal suites pass; focused Node 102/103 with unchanged automatic-close fixture refusing close. Build passes. Not deployed; installed/native/phone/natural chat evidence remains open. Audit docs/audits/2026-11-08-human-wait-authority.md."
         }
       ]
     },
