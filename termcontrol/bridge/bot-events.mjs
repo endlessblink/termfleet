@@ -287,8 +287,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       const screen = pane && (state !== 'idle' || open || before.state !== 'idle') ? String(await readScreen(pane) || '') : '';
       // The status says it moved on, but the menu is still on screen: the prompt is still open.
       const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
-      // S2.57: an async Codex question leaves the pane idle, so an idle Codex helper's record is read for an open question too.
-      const ask = state === 'waiting' || (state === 'idle' && pane?.provider === 'codex') ? await readAsk(pane) : (onScreen === true ? null : onScreen);
+      // S2.57: an async Codex question leaves the pane idle, so an idle Codex helper's record is read for an open question too. S2.71: so is an unknown one ("Connection unknown"): the record does not depend on the connection.
+      const ask = state === 'waiting' || (['idle', 'unknown'].includes(state) && pane?.provider === 'codex') ? await readAsk(pane) : (onScreen === true ? null : onScreen);
       if (pane?.provider === 'codex' && isCurrentPromptObservation(bots, round)) {
         observeCodexCompletion({ bots, bot: b, helper: h, pane, lifecycle: readCompletion, now, closeCheck,
           safeToClose: state === 'idle' && !pane.attention && !ask && !onScreen && !open,
