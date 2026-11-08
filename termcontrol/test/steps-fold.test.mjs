@@ -47,6 +47,7 @@ test('bookkeeping notes are not shown: the closing note with the manager text af
 
 test('one quiet line: narration, hand-off, notes and a held-reply notice of one turn merge into ONE row; a real message ends the run (R-25436)', async () => {
   const { foldWork, stepsHtml } = await import('../app/housekeeping.mjs');
+  assert.equal(typeof foldWork, 'function', 'the one-line-per-turn rule exists');
   const m = (id, role, extra = {}) => ({ id, role, text: 'x', at: id, ...extra });
   const out = foldWork([m(1, 'operator'), m(2, 'activity', { text: '↳ Your confirmation closes the verification helper and I am recording it now' }), m(3, 'handoff', { to: 'Rough-Cut agent' }),
     m(4, 'error', { text: 'Reply held: [Reply contract] Your last reply says a result is ready but does not give it.' }), m(5, 'steps', { items: [m(6, 'activity'), m(7, 'activity')] }), m(8, 'bot')]);
