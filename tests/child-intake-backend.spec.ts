@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { childStartupCommand } from "../src/lib/childTerminals";
-import { backendCanStart, intakeHeartbeatAgeMs } from "../scripts/termfleet-child.mjs";
+import * as cli from "../scripts/termfleet-child.mjs";
 
 // S2.41: the app process (not the window) takes simple helper-start requests, starts the
 // session once and records it; the window only attaches the card. These checks read the
@@ -43,6 +43,13 @@ test("the shell start command is the same string on both sides", () => {
 });
 
 test("the CLI accepts a fresh backend heartbeat only for requests the backend can start", () => {
+  // Namespace import: on the old code the names are missing, which must fail by assertion, not by a link error.
+  const { backendCanStart, intakeHeartbeatAgeMs } = cli as unknown as {
+    backendCanStart: (r: object) => boolean;
+    intakeHeartbeatAgeMs: (dir: string) => number;
+  };
+  expect(typeof backendCanStart).toBe("function");
+  expect(typeof intakeHeartbeatAgeMs).toBe("function");
   expect(read("scripts/termfleet-child.mjs")).toContain("backendOk && intakeHeartbeatAgeMs(dir) < LISTENER_FRESH_MS");
   const plain = { handover: false, projectId: undefined, near: undefined, replace: undefined, cwd: "/tmp" };
   expect(backendCanStart(plain)).toBe(true);
