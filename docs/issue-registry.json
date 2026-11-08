@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-07T10:05:32.021Z",
+  "updatedAt": "2026-11-08T18:48:30.035Z",
   "issues": [
     {
       "id": "TF-001",
@@ -7040,13 +7040,13 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-10-05T21:08:58.558Z",
-          "note": "TC205 exact tested immutable release e027bc0f9e5e-bc412b5825de-5207f2410302 active after approvedUI-only relaunch20:52:32UTC; no later canonical rebuild. Source scope0820ad8b retained in release evidence. All44 PTY IDs/PIDs, daemon18932 and exact conversation676fb3da/PTYPID809588 preserved through21:06:11UTC;10 map/tab bindings preserved. Native map/split real buffer/readableGoalTaskNow inspected; installed verifier anddoctorOK. LiveRunning real-provider gate remains partial. See docs/pane-context-tc205.md."
+          "at": "2026-11-08T18:44:33.930Z",
+          "note": "8 Nov termcontrol reference revalidated at registry SHA 5ba023689fe5ed29f63de90a9c05a9a16281fbb746d5f4b948876292b7dda059. Service PID2794429 runs immutable unify-f9913f03b9 since19:40:29IST; daemon704236 reachable, two live sessions. Metadata-only diagnosis proves unbound Node Codex wrapper masks its native child and current metadata first records exceed old header cap. No provider input, model call or restart."
         },
         {
           "kind": "focused-test",
-          "at": "2026-10-11T21:49:20.990Z",
-          "note": "2026-10-12: Claude's own per-process status (~/.claude/sessions/<pid>.json idle/busy/waiting) now overrides hook/transcript guesses in TermControl. Live before: 1 pane waiting on operator shown as working. vendor-status.test.mjs 2/2, full termcontrol suite unchanged (10 known failures), run.mjs 67/67."
+          "at": "2026-11-08T18:48:30.035Z",
+          "note": "Final communication candidate:85/85 focused Node tests and22/22 shared-state/projector checks passed; npm run build passed; syntax/diff/issue/plan checks pass. New wrapper, resume and32KiB metadata regressions failed on original rules, pass now, including no-read-past-header and ambiguous identity refusal. Broad suite stopped after unrelated hidden-browser/system-bus failures. Not deployed; native/phone/natural-chat proof open. See docs/audits/2026-11-08-human-wait-authority.md."
         }
       ],
       "owner": "termfleet",
@@ -7366,6 +7366,24 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "2026-10-12: Claude's own per-process status (~/.claude/sessions/<pid>.json idle/busy/waiting) now overrides hook/transcript guesses in TermControl. Live before: 1 pane waiting on operator shown as working. vendor-status.test.mjs 2/2, full termcontrol suite unchanged (10 known failures), run.mjs 67/67."
+        },
+        {
+          "at": "2026-11-08T18:41:39.675Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "8 Nov communication lane: waiting-authority.test.mjs fails 3 assertions before changes and passes 4 after; combined progress and unknown-question-card suites 12/12. Shared selector retains unanswered questions through silence/disconnect/reconnect; exact answer and confirmed process ending clear them. Provider wrapper root cause proven via metadata; guarded fix under way. Production and natural chat proof not yet obtained."
+        },
+        {
+          "at": "2026-11-08T18:44:33.934Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "8 Nov termcontrol reference revalidated at registry SHA 5ba023689fe5ed29f63de90a9c05a9a16281fbb746d5f4b948876292b7dda059. Service PID2794429 runs immutable unify-f9913f03b9 since19:40:29IST; daemon704236 reachable, two live sessions. Metadata-only diagnosis proves unbound Node Codex wrapper masks its native child and current metadata first records exceed old header cap. No provider input, model call or restart."
+        },
+        {
+          "at": "2026-11-08T18:48:30.035Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final communication candidate:85/85 focused Node tests and22/22 shared-state/projector checks passed; npm run build passed; syntax/diff/issue/plan checks pass. New wrapper, resume and32KiB metadata regressions failed on original rules, pass now, including no-read-past-header and ambiguous identity refusal. Broad suite stopped after unrelated hidden-browser/system-bus failures. Not deployed; native/phone/natural-chat proof open. See docs/audits/2026-11-08-human-wait-authority.md."
         }
       ]
     },

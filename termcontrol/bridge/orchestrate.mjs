@@ -61,8 +61,9 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
     // Measured from the agent's own conversation record, the same rule the app shows (2026-10-26:
     // a dead Codex read "working" for hours, so its bot kept messaging it and could not close it).
     const stalledForMs = life && !life.sleeping ? stalledFor(pane, life, 0, Date.now(), conversationMtime(pane)) : 0;
-    // A question or approval left open is Noam's to answer, never a crash (read only when stalled).
-    const ask = stalledForMs ? pendingAsk(pane) : null;
+    // Codex can end its turn while an asynchronous question still awaits Noam.
+    // Its record, not silence or connection health, decides whether that question is open.
+    const ask = pane.provider === 'codex' || stalledForMs ? pendingAsk(pane) : null;
     return projectPaneLiveness({
       ...pane,
       producing: life?.producing ?? false,
@@ -84,10 +85,12 @@ export async function fleetPanes({ workspace = readWorkspace() } = {}) {
 export function stateOf(pane) {
   // The one place that turns pane facts into an agent state; every caller reads this.
   if (!pane) return 'closed';
-  if (!pane.sleeping && pane.providerPresence?.state === 'unknown') return 'unknown';
   if (!pane.sleeping && ['absent', 'replaced'].includes(pane.providerPresence?.state)) return 'closed';
-  if (pane.connection === 'unavailable' || pane.processState === 'unknown' || pane.alive === null) return 'unknown';
   if (pane.alive === false || pane.exited === true || pane.processState === 'exited' || pane.processState === 'absent') return 'closed';
+  if (pane.attention?.kind === 'question' || pane.attention?.kind === 'permission'
+    || (pane.sessionAuthority && pane.sessionViewV2?.question && pane.sessionViewV2.lifecycle === 'waiting')) return 'waiting';
+  if (!pane.sleeping && pane.providerPresence?.state === 'unknown') return 'unknown';
+  if (pane.connection === 'unavailable' || pane.processState === 'unknown' || pane.alive === null) return 'unknown';
   if (pane.turn === 'waiting') return 'waiting';
   // A running tool is silent on purpose: a pending tool call is never "stuck".
   if (pane.turn === 'working' && pane.stalledForMs > 0 && pane.pendingTools !== true) return pane.attention ? 'waiting' : 'stuck';

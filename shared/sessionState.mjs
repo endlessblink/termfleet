@@ -117,8 +117,11 @@ const label = (value, max) => {
 };
 const field = (value,max,stale=false) => value ? {...value,label:label(value.text,max),stale:stale || Boolean(value.stale)} : null;
 export function selectSessionView(state, now) {
-  const stale = active.has(state.lifecycle) && (state.leaseUntil == null || now >= state.leaseUntil);
-  const lifecycle = stale ? 'unknown' : state.lifecycle;
+  // A lease measures machine activity, not whether an identity-bound question was answered.
+  // Transport loss retains the question; an exact answer or confirmed process ending clears it.
+  const waiting = Boolean(state.question && !state.ended && !state.completion);
+  const stale = !waiting && active.has(state.lifecycle) && (state.leaseUntil == null || now >= state.leaseUntil);
+  const lifecycle = waiting ? 'waiting' : stale ? 'unknown' : state.lifecycle;
   return {version:2, identity:{...state.identity}, lifecycle, confidence:stale ? 'low' : state.confidence,
     tasks:(state.tasks ?? []).map(item=>({...item})),task:field(state.task,96),goal:field(state.goal,180),now:field(state.now,140,stale),
     question:lifecycle === 'waiting' && state.question ? {...state.question} : null,

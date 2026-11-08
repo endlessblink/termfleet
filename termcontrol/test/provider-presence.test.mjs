@@ -50,6 +50,27 @@ test('private source callback runs only after exact stable identity and never le
  assert.equal(f.observe(pane,life,{read,onBoundSource:value=>seen.push(value)}).state,'unknown');assert.equal(seen.length,1);
  f.process(100,1,'bash',[]);assert.equal(f.observe(pane,life,{onBoundSource:value=>seen.push(value)}).state,'absent');assert.equal(seen.length,1);
 });
+test('bounded large metadata binds without reading any following private record',t=>{
+ const f=fixture(t),file=fs.readlinkSync(path.join(f.root,'101','fd','8'));
+ const header=JSON.stringify({type:'session_meta',payload:{id:sessionId,metadata:'x'.repeat(32*1024)}})+'\n';
+ fs.writeFileSync(file,header+'PRIVATE BODY MUST NEVER BE READ\n');
+ const inode=fs.statSync(file).ino,originalRead=fs.readSync,seen=[];
+ fs.readSync=function(fd,buffer,offset,length,position){
+  if(fs.fstatSync(fd).ino===inode)assert(position+length<=Buffer.byteLength(header),'read crossed first-record boundary');
+  return originalRead.call(this,fd,buffer,offset,length,position);
+ };
+ try {
+  assert.equal(f.observe(pane,life,{onBoundSource:value=>seen.push(value)}).state,'running');
+  assert.equal(seen.length,1);assert.equal(seen[0].cursor,Buffer.byteLength(header));
+ } finally {fs.readSync=originalRead;}
+});
+test('metadata beyond the fixed first-record bound stays unknown',t=>{
+ const f=fixture(t),file=fs.readlinkSync(path.join(f.root,'101','fd','8'));
+ fs.writeFileSync(file,JSON.stringify({type:'session_meta',payload:{id:sessionId,metadata:'x'.repeat(256*1024)}})+'\n');
+ let captured=false;
+ assert.equal(f.observe(pane,life,{onBoundSource:()=>{captured=true;},budget:{deadline:Date.now()+5000,remaining:100000}}).state,'unknown');
+ assert.equal(captured,false);
+});
 test('live shell with provider gone clears Working without killing shell',t=>{
  const f=fixture(t);f.process(100,1,'bash',[]);const providerPresence=f.observe();assert.equal(providerPresence.state,'absent');
  const p=projectPaneLiveness({...pane,providerPresence},{reachable:true,byId:new Map([[pane.id,life]])});
@@ -69,15 +90,16 @@ test('known node launcher and versioned provider names require exact supported b
  fs.writeFileSync(path.join(f.root,'101','cmdline'),'/usr/bin/node\0/private/claude.js\0');assert.equal(f.observe().state,'unknown');
 });
 test('a shared fleet budget prevents multiplying work by the number of panes',t=>{
- const f=fixture(t),budget={deadline:Date.now()+1000,remaining:150};
+ const f=fixture(t),budget={deadline:Date.now()+1000,remaining:20};
  assert.equal(f.observe(pane,life,{budget}).state,'running');assert.equal(f.observe(pane,life,{budget}).state,'unknown');
  assert(budget.remaining<=0);
+ assert.equal(f.observe(pane,life,{budget:{deadline:Date.now()-1,remaining:100000}}).state,'unknown');
 });
 test('real fleet reconciliation shares its observation budget across separate roots',t=>{
  const f=fixture(t);f.process(200,1,'bash',[201]);f.codex(201);f.process(201,200,'codex');
  const other={...pane,id:'other-pane'},lives=new Map([[pane.id,life],[other.id,{...life,pid:200,runtimeRunId:'run-b'}]]);
  const workspace={tabs:[{id:'fixture-tab',terminals:[{id:pane.id},{id:other.id}]}]};
- const rows=inventory.reconcileLivePanes([pane,other],lives,workspace,new Map(),{procRoot:f.root,budget:{deadline:Date.now()+1000,remaining:150}});
+ const rows=inventory.reconcileLivePanes([pane,other],lives,workspace,new Map(),{procRoot:f.root,budget:{deadline:Date.now()+1000,remaining:20}});
  assert.equal(rows.find(row=>row.id===pane.id).providerPresence.state,'running');
  assert.equal(rows.find(row=>row.id===other.id).providerPresence.state,'unknown');
 });
@@ -85,6 +107,60 @@ test('wrong session, duplicate exact children and invalid ancestry fail safely',
  const f=fixture(t);f.codex(101,'22222222-2222-4222-8222-222222222222');assert.equal(f.observe().state,'replaced');
  f.codex(102);f.codex(103);f.process(100,1,'bash',[102,103]);assert.equal(f.observe().state,'unknown');
  f.process(100,1,'bash',[101]);f.process(101,999,'codex');assert.equal(f.observe().state,'unknown');
+});
+test('Codex node launcher forwards only to its single direct native owner',t=>{
+ const f=fixture(t);
+ f.process(100,1,'node',[101]);
+ fs.writeFileSync(path.join(f.root,'100','cmdline'),'/usr/bin/node\0/private/codex\0');
+ const observed=f.observe();
+ assert.equal(observed.state,'running');
+ assert.equal(observed.pid,101);
+ assert.equal(observed.rootPid,100);
+ const captured=[];
+ assert.equal(f.observe(pane,life,{onBoundSource:value=>captured.push(value)}).state,'running');
+ assert.equal(captured.length,1);assert.equal(captured[0].pid,101);
+});
+test('Codex resume launcher binds the same resume identity in its direct native owner',t=>{
+ const f=fixture(t);
+ f.process(100,1,'node',[101]);
+ const wrapper=id=>fs.writeFileSync(path.join(f.root,'100','cmdline'),`/usr/bin/node\0/private/codex\0resume\0${id}\0`);
+ const native=id=>fs.writeFileSync(path.join(f.root,'101','cmdline'),`/private/codex\0resume\0${id}\0`);
+ wrapper(sessionId);native(sessionId);
+ assert.equal(f.observe().state,'running');assert.equal(f.observe().pid,101);
+ const other='22222222-2222-4222-8222-222222222222';
+ wrapper(other);
+ assert.equal(f.observe().state,'unknown');
+ wrapper(sessionId);native(other);
+ assert.equal(f.observe().state,'unknown');
+ fs.writeFileSync(path.join(f.root,'101','cmdline'),'/private/codex\0');
+ assert.equal(f.observe().state,'running');
+});
+test('Codex launcher forwarding never searches past a shell, branches or another provider owner',t=>{
+ const f=fixture(t);
+ f.process(100,1,'node',[101]);
+ fs.writeFileSync(path.join(f.root,'100','cmdline'),'/usr/bin/node\0/private/codex\0');
+ f.process(101,100,'bash',[102]);f.codex(102);
+ f.process(102,101,'codex');
+ assert.equal(f.observe().state,'unknown');
+ f.codex(101);f.process(100,1,'node',[101,102]);
+ fs.writeFileSync(path.join(f.root,'100','cmdline'),'/usr/bin/node\0/private/codex\0');
+ assert.equal(f.observe().state,'unknown');
+ f.process(100,1,'node',[101]);
+ fs.writeFileSync(path.join(f.root,'100','cmdline'),'/usr/bin/node\0/private/codex\0');
+ f.codex(101,'22222222-2222-4222-8222-222222222222');f.process(101,100,'codex',[102]);
+ assert.equal(f.observe().state,'replaced');
+});
+test('forwarded native owner still refuses multiple rollout identities and bound launchers retain ownership',t=>{
+ const f=fixture(t);
+ f.process(100,1,'node',[101]);
+ fs.writeFileSync(path.join(f.root,'100','cmdline'),'/usr/bin/node\0/private/codex\0');
+ const other='22222222-2222-4222-8222-222222222222';
+ f.codex(102,other);
+ fs.symlinkSync(fs.readlinkSync(path.join(f.root,'102','fd','8')),path.join(f.root,'101','fd','9'));
+ assert.equal(f.observe().state,'unknown');
+ fs.unlinkSync(path.join(f.root,'101','fd','9'));
+ fs.symlinkSync(fs.readlinkSync(path.join(f.root,'102','fd','8')),path.join(f.root,'100','fd','8'));
+ assert.equal(f.observe().state,'replaced');
 });
 test('multiple differently bound top-level providers cannot be disambiguated by session alone',t=>{
  const f=fixture(t);f.codex(102,'22222222-2222-4222-8222-222222222222');f.process(100,1,'bash',[101,102]);

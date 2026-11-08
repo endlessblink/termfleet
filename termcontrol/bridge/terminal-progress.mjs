@@ -11,6 +11,7 @@ const STUCK_AFTER_MS = 5 * 60_000;
  */
 export function buildTerminalProgress(sidecar, { now = Date.now(), startedAt = null, durations = [], waitingOnNoam = null, alive = true, paneState = null, stalledMs = 0 } = {}) {
   if (!alive || !sidecar) return null;
+  waitingOnNoam ||= paneState === 'waiting' || (!paneState && sidecar.turn === 'waiting') ? 'The agent is waiting for Noam' : null;
   const todos = Array.isArray(sidecar.todos) ? sidecar.todos.filter(t => t && typeof t === 'object') : [];
   const total = todos.length || null;
   const done = todos.filter(t => t.status === 'completed').length;

@@ -397,10 +397,14 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
         if (!before.isFile() || before.uid !== process.getuid() || before.nlink !== 1) throw Error('Session source unavailable');
         // Stop exactly at the first newline: never read later private records.
         const byte = Buffer.alloc(1), header = [];
-        for (let offset = 0; offset < 8192; offset++) {
-          checkBudget();
+        // Codex metadata includes instructions, so real first records exceed 8 KiB.
+        // Read exactly through the newline; amortize work checks while preserving
+        // the global deadline and a fixed 256 KiB maximum, never reading the body.
+        for (let offset = 0; offset < 256 * 1024; offset++) {
+          if (offset % 64 === 0) checkBudget();
           if (fs.readSync(descriptor, byte, 0, 1, offset) !== 1) throw Error('Session header incomplete');
           if (byte[0] === 10) {
+            checkBudget();
             const record = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(header)));
             if (record.type !== 'session_meta' || record.payload?.id !== session) throw Error('Session header mismatch');
             sources.push({ link, target, dev: before.dev, ino: before.ino, pid, sessionId: session,
@@ -421,7 +425,7 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
       const file = path.basename(value || '').trim(), base = file.split(/[. ]/, 1)[0].replace(/[\d-]+$/, '');
       return ['codex', 'claude', 'opencode'].find(name => file === name || base === name) || null;
     };
-    const visit = (pid, parent = null, providerAncestor = false) => {
+    const visit = (pid, parent = null, providerAncestor = false, forwardedSession = null) => {
       if (nodes.has(pid) || nodes.size >= 256) throw Error('Ambiguous process tree');
       const identity = stat(pid);
       if (parent !== null && identity.ppid !== parent) throw Error('Process ancestry changed');
@@ -433,6 +437,8 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
       if (launcher && !provider && !providerAncestor) unboundLauncher = true;
       const childIds = children(pid);
       nodes.set(pid, { ...identity, childIds });
+      let forwardsToNative = false;
+      let resumedSession = null;
       if (provider && !providerAncestor) {
         let sessions = [];
         if (provider === 'codex') {
@@ -445,13 +451,27 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
           sessions = [...new Set(sessions)];
           const resumed = cmd.findIndex(value => value === 'resume');
           if (resumed >= 0 && /^[0-9a-f-]{36}$/i.test(cmd[resumed + 1] || '')) {
-            if (!sessions.includes(cmd[resumed + 1])) throw Error('Resumed session source unavailable');
-            sessions = [cmd[resumed + 1]];
+            resumedSession = cmd[resumed + 1];
           }
         }
-        candidates.push({ provider, sessions, pid, startTime: identity.startTime });
+        // The Codex Node entrypoint launches the native owner without opening its
+        // rollout itself. Only its sole direct native child may supply that binding;
+        // never search through shells, branches or an already-bound provider owner.
+        if (launcher && provider === 'codex' && !sessions.length && childIds.length === 1) {
+          checkBudget();
+          const childCommand = read(path.join(proc(childIds[0]), 'cmdline'), 'utf8').split('\0')[0];
+          forwardsToNative = providerName(childCommand) === provider;
+        }
+        if (resumedSession && !forwardsToNative) {
+          if (!sessions.includes(resumedSession)) throw Error('Resumed session source unavailable');
+          sessions = [resumedSession];
+        }
+        if (forwardedSession && (sessions.length !== 1 || sessions[0] !== forwardedSession)) {
+          throw Error('Forwarded resume session source unavailable');
+        }
+        if (!forwardsToNative) candidates.push({ provider, sessions, pid, startTime: identity.startTime });
       }
-      for (const child of childIds) visit(child, pid, providerAncestor || Boolean(provider));
+      for (const child of childIds) visit(child, pid, providerAncestor || Boolean(provider && !forwardsToNative), forwardsToNative ? resumedSession : null);
     };
     visit(life.pid);
     // Bound identity and tree changes across the whole observation, including

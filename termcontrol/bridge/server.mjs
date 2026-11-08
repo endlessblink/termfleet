@@ -1314,7 +1314,7 @@ const handle = async (req, res) => {
       const nowLine = pane.sessionAuthority && pane.sessionViewV2?.now && !pane.sessionViewV2.now.stale ? String(pane.sessionViewV2.now.label || '').replace(/\s+/g, ' ').trim().slice(0, 120) : '';
       const touched = Number(pane.updatedAt) || Date.parse(pane.updatedAt) || null;
       const progress = buildTerminalProgress({ turn: pane.turn, todos: pane.todos, now: nowLine, updatedAt: touched, turnEventAt: touched },
-        { startedAt: Number(h.at), durations, waitingOnNoam: stateOf(pane) === 'needs-you' ? 'The agent is waiting for Noam' : null, alive: pane.alive !== false,
+        { startedAt: Number(h.at), durations, alive: pane.alive !== false,
           // A quiet or unconfirmed terminal is still listed (R-25215/6): it says so instead of vanishing.
           paneState: stateOf(pane), stalledMs: Number(pane.stalledForMs) || 0 });
       return { paneId: h.paneId, name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
