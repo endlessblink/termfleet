@@ -140,7 +140,7 @@ test('actual UI renders uncertain working/idle/sleeping/approval facts as Connec
   const cardEnd = html.indexOf('\n// Closing a terminal:', cardStart);
   const dependencies = { avatarState, ui: text => text, technicalTask: () => false, shortTask: text => text,
     projectLabel: text => text, localStorage: { getItem: () => null }, hasNewAnswer: () => false,
-    shortWhen: () => '', esc: String, avatar: () => '', stateChip: (_kind, words) => words };
+    shortWhen: () => '', esc: String, avatar: () => '', stateChip: (_kind, words) => words, rowProgressHtml: () => '' };
   const card = new Function(...Object.keys(dependencies), `${html.slice(cardStart, cardEnd)};return card;`)(...Object.values(dependencies));
   for (const prior of [{ turn: 'working' }, { turn: 'idle' }, { sleeping: true }, { attention: { kind: 'approval' } }]) {
     const unknown = { ...pane, project: 'Fixture', connection: 'unavailable', processState: 'unknown', workingSince: 1, ...prior };
