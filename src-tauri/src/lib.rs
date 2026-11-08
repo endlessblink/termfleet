@@ -5,6 +5,7 @@ mod bidi;
 mod cpu_priority;
 mod commands;
 mod mutation_lock;
+mod child_intake;
 mod child_request_claim;
 pub mod daemon;
 mod daemon_ipc;
@@ -49,6 +50,7 @@ pub fn run() {
         .manage(focused_terminal.clone())
         .setup(move |app| {
             commands::start_daemon_input_worker();
+            child_intake::start();
             app.listen_any(commands::DAEMON_INPUT_EVENT, |event| {
                 commands::handle_daemon_input_event(event.payload());
             });
@@ -107,6 +109,8 @@ pub fn run() {
             commands::daemon_ensure_session,
             commands::daemon_prepare_helper_creation,
             commands::daemon_spawn_prepared_helper,
+            commands::child_intake_list,
+            commands::child_intake_mark,
             commands::daemon_exclusive_owner_launch,
             commands::handoff_lifecycle_quarantine,
             commands::handoff_unsent_recover,

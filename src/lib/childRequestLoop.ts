@@ -323,6 +323,89 @@ async function handle(raw: string) {
   });
 }
 
+/**
+ * S2.41: the app process already started the session (see child_intake.rs). Put its card on
+ * the map under the ids the backend minted, then tell the backend it is attached. A running
+ * session is never hidden: if the parent or the cap refuses a link, it is shown unlinked.
+ */
+async function attachIntake(text: string) {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const mark = (state: "attached" | "refused", reason?: string) =>
+    invoke("child_intake_mark", { requestId, state, reason: reason ?? null }).catch((error) =>
+      console.warn("[child-terminals] could not mark intake record:", error),
+    );
+  let record: { requestId: string; childTabId: string; activePaneId: string; request: unknown };
+  try {
+    record = JSON.parse(text);
+  } catch {
+    return;
+  }
+  const requestId = record.requestId;
+  // The request is long since taken: judge its shape, not its age.
+  const createdAt = Number((record.request as { createdAt?: unknown })?.createdAt);
+  const parsed = parseChildRequest(JSON.stringify(record.request), createdAt);
+  if (!parsed.ok) {
+    await mark("refused", parsed.reason);
+    return;
+  }
+  let request = parsed.request;
+  const store = useWorkspaceStore.getState();
+  if (store.tabs.some((tab) => tab.id === record.childTabId)) {
+    await mark("attached");
+    return;
+  }
+  const parentNode = request.parentPaneId
+    ? store.canvasState.nodes.find(
+        (node) => node.terminalTabId && request.parentPaneId!.startsWith(`terminal-${node.terminalTabId}-`),
+      )
+    : undefined;
+  const size = parentNode ? { width: parentNode.width, height: parentNode.height } : DEFAULT_CHILD_SIZE;
+  const planFor = (r: typeof request) =>
+    planChildLaunch({ request: r, tabs: store.tabs, groups: store.groups, nodes: store.canvasState.nodes, size });
+  let plan = planFor(request);
+  if (!plan.ok && plan.reason !== "duplicate-request") {
+    request = { ...request, parentPaneId: undefined };
+    plan = planFor(request);
+  }
+  if (!plan.ok) {
+    await mark(plan.reason === "duplicate-request" ? "attached" : "refused", plan.reason);
+    return;
+  }
+  const previousTabId = store.activeTabId;
+  const previousTerminalId = store.activeTerminalId;
+  try {
+    store.addTab(
+      {
+        id: record.childTabId,
+        activePaneId: record.activePaneId,
+        splitLayout: { id: record.activePaneId, type: "terminal" },
+        title: `${plan.link ? "Helper" : "Agent"}: ${request.title ?? request.task}`,
+        emoji: "↳",
+        color: HELPER_TERMINAL_COLOR,
+        initialCwd: request.cwd,
+        groupId: plan.parentTab?.groupId,
+        childOf: plan.link,
+      },
+      plan.placement,
+      { preserveSelection: true },
+    );
+  } catch (error) {
+    await mark("refused", String(error));
+    return;
+  }
+  const after = useWorkspaceStore.getState();
+  if (!after.tabs.some((tab) => tab.id === record.childTabId)) {
+    await mark("refused", "card-not-added");
+    return;
+  }
+  after.updateCanvasNode(`terminal-map-${record.childTabId}`, plan.placement, "workspace-update");
+  if (previousTabId && after.tabs.some((tab) => tab.id === previousTabId)) {
+    after.setActiveTab(previousTabId);
+    after.setActiveTerminal(previousTerminalId);
+  }
+  await mark("attached");
+}
+
 async function handleExclusiveOwner(request:ExclusiveOwnerChildRequest) {
   const workspace=()=>{const s=useWorkspaceStore.getState();return{tabs:s.tabs,groups:s.groups,nodes:s.canvasState.nodes};};
   const plan=planExclusiveOwnerProjection(request,workspace());
@@ -494,6 +577,8 @@ async function tick() {
       migrateEarlyHelpers();
     }
     const { invoke } = await import("@tauri-apps/api/core");
+    // Sessions the app process already started: show their cards (one at a time, like requests).
+    for (const text of await invoke<string[]>("child_intake_list")) await attachIntake(text);
     const requests = await invoke<string[]>("child_requests_take",{projectLaunchVersion:2,ownerExclusiveLaunchVersion:1});
     // One at a time: each placement must see the card the previous one added.
     for (const raw of requests) await handle(raw);

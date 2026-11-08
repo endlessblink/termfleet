@@ -113,6 +113,20 @@ function listenerAgeMs(dir) {
   }
 }
 
+/** Age of the app process's own intake heartbeat (S2.41): fresh means the backend can start simple requests even while the window is closed or loading. */
+export function intakeHeartbeatAgeMs(dir) {
+  try {
+    return Date.now() - Number(JSON.parse(readFileSync(join(dir, ".intake-heartbeat"), "utf8")).updatedAt);
+  } catch {
+    return Infinity;
+  }
+}
+
+/** A start request the app process takes by itself (mirror of classify() in child_intake.rs): a plain helper in a folder, no handover, project launch or near. */
+export function backendCanStart({ handover, projectId, near, replace, cwd }) {
+  return !handover && !projectId && !near && replace !== true && typeof cwd === "string" && cwd.startsWith("/");
+}
+
 /** True when a TermFleet desktop window process (not this CLI, not the daemon) runs. */
 function appProcessRunning() {
   const ps = spawnSync("ps", ["-eo", "args"], { encoding: "utf8" });
@@ -158,8 +172,10 @@ async function waitForListener(dir, seconds) {
 }
 
 /** Make sure the app is listening, or exit at once saying exactly why not. */
-async function ensureListener(dir, allowStart) {
+async function ensureListener(dir, allowStart, backendOk = false) {
   if (listenerAgeMs(dir) < LISTENER_FRESH_MS) return;
+  // The app process itself takes simple requests: no healthy window needed.
+  if (backendOk && intakeHeartbeatAgeMs(dir) < LISTENER_FRESH_MS) return;
   if (!appProcessRunning()) {
     if (!allowStart) fail("TermFleet is not running (and --no-start-app was given)", 3);
     if (!startApp()) fail("TermFleet is not running and its launcher (~/.local/bin/termfleet-desktop) was not found", 3);
@@ -476,7 +492,7 @@ async function spawnCommand(options) {
 
   const dir = childRequestsDir();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  await ensureListener(dir, !options["no-start-app"]);
+  await ensureListener(dir, !options["no-start-app"], backendCanStart({ handover, projectId, near: options.near, replace: options.replace, cwd }));
 
   const requestId = randomUUID();
   const requestPath = join(dir, `${requestId}.request.json`);
@@ -533,7 +549,7 @@ function statusCommand() {
   const running = appProcessRunning();
   const listening = age < LISTENER_FRESH_MS;
   writeSync(1,
-    `${JSON.stringify({ appRunning: running, listening, listenerAgeMs: Number.isFinite(age) ? age : null, layer: listenerVerdict(age, windowState(dir)), insidePane: Boolean(process.env.TERMFLEET_PANE_ID) })}\n`,
+    `${JSON.stringify({ appRunning: running, listening, listenerAgeMs: Number.isFinite(age) ? age : null, layer: listenerVerdict(age, windowState(dir)), backendIntake: intakeHeartbeatAgeMs(dir) < LISTENER_FRESH_MS, insidePane: Boolean(process.env.TERMFLEET_PANE_ID) })}\n`,
   );
   process.exit(listening ? 0 : 3);
 }

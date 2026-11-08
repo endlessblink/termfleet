@@ -66,11 +66,11 @@ pub struct FileEntry {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentProviderStatus {
-    id: String,
+    pub(crate) id: String,
     label: String,
     command: Option<String>,
-    available: bool,
-    message: String,
+    pub(crate) available: bool,
+    pub(crate) message: String,
 }
 
 #[derive(Serialize)]
@@ -1989,7 +1989,7 @@ pub fn agent_status_read_sidecar(file_name: String) -> Result<Option<String>, St
 
 // FEATURE-64: a parent agent's CLI drops `<id>.request.json` here; the app takes
 // each request once and writes `<id>.result.json` back for the CLI to read.
-fn child_requests_dir() -> PathBuf {
+pub(crate) fn child_requests_dir() -> PathBuf {
     dirs::data_dir()
         .unwrap_or_else(std::env::temp_dir)
         .join("terminal-workspace")
@@ -2027,7 +2027,10 @@ pub fn child_requests_take(project_launch_version: Option<u32>,owner_exclusive_l
         .collect();
     paths.sort();
     let mut taken = Vec::new();
+    let now_ms = crate::child_intake::now_ms();
     for path in paths.into_iter().take(MAX_REQUESTS) {
+        // The app process starts simple requests itself; the window must not take those (S2.41).
+        if fs::read_to_string(&path).is_ok_and(|text| crate::child_intake::backend_handles(&text, now_ms)) { continue; }
         if let Some(text) = crate::child_request_claim::take(&path, MAX_BYTES) {
             taken.push(text);
         }
@@ -4401,7 +4404,7 @@ fn publish_child_heartbeat_files(dir:&std::path::Path,project:Option<Option<u32>
  Ok(())
 }
 /// One hardened write into the child-requests folder (0600, no symlinks, one link, atomic rename).
-fn write_child_file(dir:&std::path::Path,name:&str,bytes:&str)->Result<(),String>{
+pub(crate) fn write_child_file(dir:&std::path::Path,name:&str,bytes:&str)->Result<(),String>{
  use std::os::unix::fs::{MetadataExt,OpenOptionsExt};use std::io::Write;
  let target=dir.join(name);match std::fs::symlink_metadata(&target){Ok(meta)=>if !meta.is_file()||meta.uid()!=unsafe{libc::geteuid()}||meta.nlink()!=1{return Err("child_listener_target_untrusted".into());},Err(e)if e.kind()==std::io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.to_string())}
  // The trust boundary is the private folder (checked by the caller: ours, not group/other-writable). An existing file of ours with one link is replaced by the atomic rename below whatever mode an older build left on it (a 0664 file from a umask-002 build once made every poll fail); symlinks, other owners and hard links are still refused.
@@ -4418,6 +4421,22 @@ fn publish_child_window_state(dir:&std::path::Path,state:&str,reason:Option<&str
  if !metadata.is_dir()||metadata.uid()!=unsafe{libc::geteuid()}||metadata.mode()&0o022!=0||std::fs::canonicalize(dir).ok().as_deref()!=Some(dir){return Err("child_listener_directory_untrusted".into());}
  let reason=reason.map(|r|serde_json::to_string(&r.chars().take(300).collect::<String>()).unwrap_or_else(|_|"null".into())).unwrap_or_else(||"null".into());
  write_child_file(dir,".window-state",&format!("{{\"state\":\"{state}\",\"updatedAt\":{at},\"reason\":{reason}}}"))
+}
+/// Checked write for files the app process itself publishes into the request folder.
+pub(crate) fn write_child_file_checked(dir:&std::path::Path,name:&str,bytes:&str)->Result<(),String>{
+ use std::os::unix::fs::{DirBuilderExt,MetadataExt};
+ if !dir.exists(){std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir).map_err(|e|e.to_string())?;}
+ let metadata=std::fs::symlink_metadata(dir).map_err(|e|e.to_string())?;
+ if !metadata.is_dir()||metadata.uid()!=unsafe{libc::geteuid()}||metadata.mode()&0o022!=0||std::fs::canonicalize(dir).ok().as_deref()!=Some(dir){return Err("child_listener_directory_untrusted".into());}
+ write_child_file(dir,name,bytes)
+}
+/// Started helper sessions the window has not attached a card to yet (S2.41).
+#[tauri::command(async)]
+pub fn child_intake_list()->Result<Vec<String>,String>{Ok(crate::child_intake::pending_for_window(&child_requests_dir()))}
+/// The window reports `attached` or `refused` for a started record.
+#[tauri::command(async)]
+pub fn child_intake_mark(request_id:String,state:String,reason:Option<String>)->Result<(),String>{
+ crate::child_intake::mark(&child_requests_dir(),&request_id,&state,reason.as_deref(),crate::child_intake::now_ms())
 }
 #[tauri::command(async)]
 pub fn child_requests_window_state(state:String,reason:Option<String>)->Result<(),String>{

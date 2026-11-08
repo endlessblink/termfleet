@@ -254,6 +254,9 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
 fn verify_managed_codex_input(_: &AgentSessionInput) -> Result<(), String> { Err("agent_input_platform_unsupported".into()) }
 
 impl ManagedAgentLaunch {
+    pub fn new(provider: &str, task: &str, model: Option<String>) -> Self {
+        Self { version: 1, provider: provider.into(), task: task.into(), model, #[cfg(test)] test_program: None }
+    }
     fn validate(&self) -> Result<(), String> {
         if self.version != 1 || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
             || self.task.is_empty() || self.task.trim_start().starts_with('-') || self.task.len() > 128 * 1024 || self.task.contains('\0')
