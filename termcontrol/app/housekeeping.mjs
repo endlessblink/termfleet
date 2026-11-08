@@ -4,10 +4,14 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
 
 // Routine housekeeping the bot does by itself (closing a finished terminal) is not news: it is not shown.
-const ROUTINE_NOTE = /^Closed the ".*" terminal; its work was finished\.$/s;
+// Noam 2026-11-08: "this is a jumbled mess, why do the agents need this?" - the closing note can carry the manager's own instructions after it, and the
+// "agent finished" status note repeats what the task card above it says; both are bookkeeping, so neither is shown (any text after the first sentence included).
+const ROUTINE_NOTE = /^Closed the "[\s\S]*?" terminal; its work was finished\.(?:\s[\s\S]*)?$/;
+const BOOKKEEPING_NOTE = /^An agent finished its work, but I have not answered you about it yet/;
+export const isBookkeepingNote = (m) => m?.role === 'note' && (ROUTINE_NOTE.test(String(m.text || '')) || BOOKKEEPING_NOTE.test(String(m.text || '')));
 
 export function foldHousekeeping(messages) {
-  messages = (messages || []).filter((m) => !(m?.role === 'note' && ROUTINE_NOTE.test(String(m.text || ''))));
+  messages = (messages || []).filter((m) => !isBookkeepingNote(m));
   const out = [];
   let run = [];
   const flush = () => {

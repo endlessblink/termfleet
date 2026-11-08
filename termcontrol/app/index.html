@@ -2011,6 +2011,9 @@ button,[role=button],.fleet-primary,.btn{border-radius:8px!important}
 :is(.steps-fold,.activity-details,.reply-details,.bot-more,.composer-menu,.list-prefs,.waiting-panel,.usage-line)>summary{border-radius:8px!important}
 :is(.bw-tab,.routine-pill,.bot-asks-chip,.backup-pill span,.q-opt,.mention-picker .all-tag,.pending-delivery,.sendstate){border-radius:8px!important}
 body.chat main .askbox,body .composer.bot-composer{border-radius:12px}
+/* Narration and notes as plain text (Noam 2026-11-08: "a jumbled mess"): left-aligned, in the app's own face, not centred monospace */
+#main .bot-feed :is(.bot-activity,.bot-note,.bot-event){padding-inline:0;margin:0 0 18px;text-align:start;font:15px/1.6 var(--ui);color:var(--q-mid)}
+#main .bot-feed .bot-activity::before{display:none}
 </style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>

@@ -34,3 +34,13 @@ test('a handoff row shows only who it went to, not the instruction text', async 
   assert.ok(line);
   assert.doesNotMatch(line, /m\.text\.slice\(0,219\)/);
 });
+
+test('bookkeeping notes are not shown: the closing note with the manager text after it, and the agent-finished status note (R-25431)', async () => {
+  const { foldHousekeeping } = await import('../app/housekeeping.mjs');
+  const n = (id, text) => ({ id, role: 'note', text, at: id });
+  const out = foldHousekeeping([
+    n(1, 'Closed the "Noam exact words: x" terminal; its work was finished. Continue remaining verification from existing saved evidence. Next: Establish ownership.'),
+    n(2, 'An agent finished its work, but I have not answered you about it yet (question-waiting). Its own report: The agent ended its turn without a readable report.'),
+    { id: 3, role: 'bot', text: 'Done.', at: 3 }]);
+  assert.deepEqual(out.map((m) => m.role), ['bot']);
+});
