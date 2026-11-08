@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { pauseAlarmStep } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
@@ -695,6 +696,16 @@ const helperCompletionObservationTimer = setInterval(() => {
 }, 30_000);
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
+// S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words.
+let pauseAlarmState = {};
+const pauseAlarmTimer = setInterval(() => {
+  try {
+    const alarm = pauseAlarmStep(automatic.status(), Date.now(), pauseAlarmState);
+    pauseAlarmState = alarm.state;
+    if (alarm.notify) push.notify(alarm.notify).catch((error) => console.error('[pause alarm]', error.message));
+  } catch (error) { console.error('[pause alarm]', error.message); }
+}, 60_000);
+pauseAlarmTimer.unref?.();
 async function botEvents() {
   if(automatic.paused)return;
   if (!bots.list().length) return;
