@@ -16,7 +16,8 @@ export function decideLive({ files, facts, git }) {
     const commit = git.lastCommit(file);
     if (!commit) return { file, state: 'UNCOMMITTED' };
     if (!facts.live || !git.isAncestor(commit, facts.live)) return { file, state: 'COMMITTED-NOT-RELEASED', commit };
-    if (APP_SIDE.test(file)) return { file, state: 'APP-SIDE-NEEDS-RELAUNCH', commit };
+    // 8 Nov: the running app window names its own build (the first 12 hex of its release folder are the commit it was built from).
+    if (APP_SIDE.test(file)) return facts.appCommit && git.isAncestor(commit, facts.appCommit) ? { file, state: 'LIVE', commit } : { file, state: 'APP-SIDE-NEEDS-RELAUNCH', commit };
     return facts.bridgeLoaded ? { file, state: 'LIVE', commit } : { file, state: 'LIVE-BUT-BRIDGE-NOT-RESTARTED', commit };
   });
   const bad = rows.filter((r) => r.state !== 'LIVE');
@@ -40,7 +41,13 @@ export function liveFacts({ home = os.homedir(), run = (cmd, args) => execFileSy
       bridgeStarted = (Number(run('date', ['-d', stamp, '+%s']).trim()) || 0) * 1000; // systemd prints a local time with a zone name Date.parse cannot read
     } catch { /* unknown */ }
     const builtAt = Date.parse(info.builtAt) || 0;
-    return { live: info.commit, builtAt, bridgeStarted, bridgeLoaded: bridgeStarted > 0 && bridgeStarted >= builtAt };
+    let appCommit = null;
+    try {
+      const pid = run('pgrep', ['-f', `^${path.join(home, '.local/bin/termfleet')}$`]).trim().split('\n')[0];
+      const release = path.basename(path.dirname(fs.readlinkSync(`/proc/${pid}/exe`)));
+      appCommit = /^[0-9a-f]{12}-/.test(release) ? release.slice(0, 12) : null;
+    } catch { /* the app window is not running, so nothing app-side is live */ }
+    return { live: info.commit, builtAt, bridgeStarted, bridgeLoaded: bridgeStarted > 0 && bridgeStarted >= builtAt, appCommit };
   } catch { return { live: null, builtAt: 0, bridgeStarted: 0, bridgeLoaded: false }; }
 }
 
