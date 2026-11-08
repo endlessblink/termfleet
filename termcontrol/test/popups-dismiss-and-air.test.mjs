@@ -86,3 +86,16 @@ test('hook notices stay out of the chat and long questions get structure', { tim
   assert.match(out.html, /class="ask-lead"/); assert.equal((out.html.match(/<li/g) || []).length, 3, 'one line per step');
   assert.equal(await page.evaluate(() => window.__tc.structureAsk('Short question?')), '<p dir="auto">Short question?</p>');
 }));
+
+test('chat look C: no sender labels, 17px text, a pinned question box', { timeout: 60000 }, () => harness(async (page) => {
+  const out = await page.evaluate(() => {
+    document.body.classList.add('chat', 'bot-view');
+    const main = document.getElementById('main');
+    main.innerHTML = '<div class="bot-feed"><article class="msg assistant" aria-label="health-coach_dev"><div class="bubble richbubble">Hello</div></article></div><section class="askbox"><div class="askbody"><p>Question?</p></div></section>';
+    const msg = main.querySelector('.msg'), bubble = main.querySelector('.bubble'), ask = main.querySelector('.askbox');
+    return { label: getComputedStyle(msg, '::before').display, size: getComputedStyle(bubble).fontSize, sticky: getComputedStyle(ask).position };
+  });
+  assert.equal(out.label, 'none', 'no sender label before each message');
+  assert.equal(out.size, '17px', 'readable text size');
+  assert.equal(out.sticky, 'sticky', 'the question stays above the message box');
+}));

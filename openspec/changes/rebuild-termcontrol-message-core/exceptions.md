@@ -17,3 +17,4 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-13: Loosen spacing of the bot list in the chat app (rows, footer links) (Noam R-25117)
 - E-14: Three quieter mockups of the bot list and its top bar for Noam to choose from (Noam R-25156)
 - E-15: Mockup of a two-lane sidebar with a floating more-menu and the same actions on the agent screen (Noam R-25188)
+- E-16: Rebuild the agent chat look to mockup C, picked by Noam (Noam R-25254)

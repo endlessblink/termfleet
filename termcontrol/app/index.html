@@ -1982,7 +1982,31 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed :is(.reply-details,.internal-message)>summary::-webkit-details-marker{display:none}
 #main .bot-feed :is(.reply-details,.internal-message)>summary:hover{color:var(--text)}
 #main .bot-feed :is(.reply-details,.internal-message){margin:4px 0 0;border:0;background:none;padding:0}
-#main .bot-feed .internal-message{margin:0 0 18px;padding-inline-start:80px}</style>
+#main .bot-feed .internal-message{margin:0 0 18px;padding-inline-start:80px}/* Chat look C (Noam 2026-11-08: "C" - bigger plain text, no sender labels, plain wording, the question pinned above the message box) */
+body.bot-view main>.bot-feed{max-width:720px}
+#main .bot-feed .msg,#main .bot-feed .msg.user,#main .bot-feed .msg:not(.user){grid-template-columns:minmax(0,1fr) 44px;column-gap:4px;row-gap:6px;margin:0 0 32px}
+#main .bot-feed .msg::before{display:none}
+#main .bot-feed .msg>.bubble,#main .bot-feed .msg.user>.bubble,#main .bot-feed .msg.assistant>.bubble{grid-row:1;grid-column:1;font-size:17px;line-height:1.7}
+#main .bot-feed .msg.user>.bubble{justify-self:end;max-width:82%;text-align:end;color:var(--q-name)}
+#main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:1;grid-row:auto;margin:0}
+#main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:2;align-self:start}
+#main .bot-feed .msg>.msg-time{display:none}
+#main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--q-line);border-radius:15px;background:var(--surface);color:var(--q-mid);font:13.5px var(--ui);list-style:none;cursor:pointer}
+#main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary::-webkit-details-marker{display:none}
+body.chat main .askbox{position:sticky;bottom:8px;z-index:3;max-width:720px;width:calc(100% - 8px);margin:16px auto 8px;padding:14px 16px;border:1px solid var(--accent);border-radius:16px;background:#1e1715}
+body.chat main .askbox .askheading h3{margin:0;font:13.5px var(--ui);color:var(--q-mid)}
+body.chat main .askbox .askbody>p{margin:8px 0 12px;font-size:16px;font-weight:500;line-height:1.5;color:var(--text)}
+body.chat main .askbox .opts{display:flex;flex-direction:row;flex-wrap:wrap;gap:8px}
+body.chat main .askbox .opts>button{width:auto;min-height:42px;padding:0 18px;border:0;border-radius:21px;background:var(--surface-2);color:var(--text);font:15.5px var(--ui)}
+body.chat main .askbox .opts>button:first-child{background:var(--accent);color:#1a1a1a;font-weight:500;border:0}
+body.chat main .askbox .opts>button svg{display:none}
+#main .bot-feed>.housekeeping{margin:0 0 28px;padding:0;font:inherit}
+#main .bot-feed>.housekeeping>summary{display:inline-flex;min-height:30px}
+body .composer.bot-composer{max-width:720px;padding:6px 8px 6px 16px;border:0;border-radius:14px;background:var(--surface)}
+body .bot-composer .stack::before{display:none}
+body .bot-composer .stack textarea{font-size:16.5px}
+body .bot-composer .bot-model-pill{font:13px var(--ui)}
+</style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
@@ -2743,7 +2767,7 @@ const continuationEnvelope=text=>/^Read \/[^\n]+\/HANDOFF[^\n/]*\.md\. It is a h
 const secondaryEvent=event=>event.kind==='tool' || (event.kind==='notice' && event.technical===true) || (event.kind==='user' && continuationEnvelope(event.text));
 function conversationHtml(events,renderMessage){
   const out=[];let activity=[];
-  const flush=()=>{if(!activity.length)return;const first=activity[0],key=`${first.kind}:${first.at || ''}:${first.text || first.summary || ''}`;out.push(`<details class="activity-details" data-detail-key="${esc(key)}"><summary>${ui('Details','פרטים')} <small>${esc(activity.length)}</small></summary>${activity.map(event=>renderMessage(event.kind==='tool'?{...event,text:[event.name,event.summary,event.text].filter(Boolean).join('\n')}:event)).join('')}</details>`);activity=[];};
+  const flush=()=>{if(!activity.length)return;const first=activity[0],key=`${first.kind}:${first.at || ''}:${first.text || first.summary || ''}`;out.push(`<details class="activity-details" data-detail-key="${esc(key)}"><summary>${ui('What it did','מה נעשה')} <small>${esc(activity.length)}</small></summary>${activity.map(event=>renderMessage(event.kind==='tool'?{...event,text:[event.name,event.summary,event.text].filter(Boolean).join('\n')}:event)).join('')}</details>`);activity=[];};
   for(const event of events){if(secondaryEvent(event)){activity.push(event);continue;}flush();out.push(renderMessage(event));}flush();return out.join('');
 }
 // TF-096: one agent handing work to another arrives in the receiver's chat as a
@@ -3787,7 +3811,7 @@ function requirementsHtml(items){
 function replyDetailsHtml(mid,list){
   if(!list || !list.length)return '';
   const word={answered:ui('answered','נענה'),waiting:ui('waiting for you','מחכה לך'),ready:ui('ready to try','מוכן לבדיקה'),done:ui('done','בוצע'),partial:ui('partial','חלקי'),dropped:ui('dropped','בוטל'),locked:ui('approved','אושר')};
-  return `<details class="reply-details" data-detail-key="reply:${esc(mid)}"><summary>${esc(ui('Details','פרטים'))}</summary><ul>${list.map(it=>`<li><bdi class="rd-words" dir="auto">“${esc(it.words)}”</bdi><span class="ask-status ask-${esc(it.status)}">${esc(word[it.status]||it.status)}</span>${it.did?`<span class="rd-line" dir="auto">${esc(it.did)}</span>`:''}${it.evidence?`<span class="rd-line rd-evidence" dir="auto">${esc(ui('Proof: ','הוכחה: '))}<bdi>${esc(it.evidence)}</bdi></span>`:''}</li>`).join('')}</ul></details>`;
+  return `<details class="reply-details" data-detail-key="reply:${esc(mid)}"><summary>${esc(ui('Your answers','התשובות שלך'))}</summary><ul>${list.map(it=>`<li><bdi class="rd-words" dir="auto">“${esc(it.words)}”</bdi><span class="ask-status ask-${esc(it.status)}">${esc(word[it.status]||it.status)}</span>${it.did?`<span class="rd-line" dir="auto">${esc(it.did)}</span>`:''}${it.evidence?`<span class="rd-line rd-evidence" dir="auto">${esc(ui('Proof: ','הוכחה: '))}<bdi>${esc(it.evidence)}</bdi></span>`:''}</li>`).join('')}</ul></details>`;
 }
 
 // Slim bot header (option B): "25/30" opens the requests; the line under the bar fills as they get done.
