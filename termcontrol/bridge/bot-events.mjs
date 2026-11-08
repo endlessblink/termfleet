@@ -1,3 +1,4 @@
+import { recordStatusTruth } from './status-truth.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { reportOwed } from './owed-reports.mjs';
 import fs from 'node:fs';
@@ -241,6 +242,7 @@ export function reservationDelivered(panes, { scan = scanDeliveryReceipt, transc
 
 export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
   const round = beginPromptObservation(bots);
+  try { recordStatusTruth(panes, { now }); } catch { /* evidence only */ }
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
   for (const b of bots.list()) {
     projectHelperCompletions(bots, b.id);
