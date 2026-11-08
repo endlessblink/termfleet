@@ -578,7 +578,13 @@ async function tick() {
     }
     const { invoke } = await import("@tauri-apps/api/core");
     // Sessions the app process already started: show their cards (one at a time, like requests).
-    for (const text of await invoke<string[]>("child_intake_list")) await attachIntake(text);
+    // Never let this step break the request poll below.
+    try {
+      const pending = await invoke<string[] | undefined>("child_intake_list");
+      for (const text of Array.isArray(pending) ? pending : []) await attachIntake(text);
+    } catch (error) {
+      console.warn("[child-terminals] could not attach started helpers:", error);
+    }
     const requests = await invoke<string[]>("child_requests_take",{projectLaunchVersion:2,ownerExclusiveLaunchVersion:1});
     // One at a time: each placement must see the card the previous one added.
     for (const raw of requests) await handle(raw);
