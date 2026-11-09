@@ -1053,6 +1053,11 @@ impl PtyEventSink for DetachedPtyEventSink {
     }
 }
 
+thread_local! {
+    /// True only while the service-start revival pass resumes an agent that was live when the service stopped.
+    static REVIVING_LIVE_AGENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 impl PtyManager {
     fn begin_owner_validation(&self) -> Result<OwnerValidation<'_>, String> {
         let mut registry = self.ptys.lock().map_err(|_| "admission_unavailable")?;
@@ -1622,6 +1627,7 @@ impl PtyManager {
             managed.map(|launch|launch.provider.as_str()).or(command.as_deref()),
             &dirs::home_dir().ok_or("provider policy home unavailable")?
                 .join(".local/share/terminal-workspace"),
+            REVIVING_LIVE_AGENT.with(|flag| flag.get()),
         )?;
         // Reserve the existing checkpoint before a managed effect. A failed or
         // lost spawn never becomes permission to replay a task after restart.
@@ -2379,9 +2385,11 @@ impl PtyManager {
                 remove_live_marker(&dir, &id);
                 continue;
             }
+            REVIVING_LIVE_AGENT.with(|flag| flag.set(true));
             let result = self
                 .ensure_detached(Some(id.clone()), None, None, None, None)
                 .map(|(_, reused)| reused);
+            REVIVING_LIVE_AGENT.with(|flag| flag.set(false));
             let mut event = PtySessionEvent::new(&id, if result.is_ok() { "agent-revived" } else { "agent-revive-failed" });
             if let Err(error) = &result {
                 event.reason = Some(error.clone());

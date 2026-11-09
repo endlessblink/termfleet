@@ -14,8 +14,19 @@ fn is_claude_command(command: &str) -> bool {
     false
 }
 
-pub fn check_command(command: Option<&str>, root: &Path) -> Result<(), String> {
+/// Noam's standing rule (R-25659, 9 Nov, answered "Allow resume only" on a button): the service may resume a Claude
+/// conversation that was live when it stopped. It never allows a new Claude start. The rule is a file the owner's
+/// grant creates: provider-policy/owner-rules.json with {"claudeResumeLiveAgents": true}.
+fn owner_allows_resume(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("provider-policy/owner-rules.json")).ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|rules| rules.get("claudeResumeLiveAgents").and_then(|v| v.as_bool()))
+        .unwrap_or(false)
+}
+
+pub fn check_command(command: Option<&str>, root: &Path, reviving_live_agent: bool) -> Result<(), String> {
     if !command.is_some_and(is_claude_command) { return Ok(()); }
+    if reviving_live_agent && command.is_some_and(|c| c.split_whitespace().any(|t| t == "--resume")) && owner_allows_resume(root) { return Ok(()); }
     let audit = || -> std::io::Result<()> {
         use std::os::unix::fs::OpenOptionsExt;
         let dir = root.join("provider-policy");
@@ -52,12 +63,25 @@ mod tests {
     #[test]
     fn denial_is_audited_and_non_claude_needs_no_storage() {
         let root = std::env::temp_dir().join(format!("tf-provider-policy-{}", uuid::Uuid::new_v4()));
-        check_command(Some("codex"), &root).unwrap();
+        check_command(Some("codex"), &root, false).unwrap();
         assert!(!root.exists());
-        assert!(check_command(Some("claude --resume abc"), &root).unwrap_err().contains("Claude launch denied"));
+        assert!(check_command(Some("claude --resume abc"), &root, false).unwrap_err().contains("Claude launch denied"));
         let audit = std::fs::read_to_string(root.join("provider-policy/audit.jsonl")).unwrap();
         assert!(audit.contains("daemon-spawn"));
         assert!(!audit.contains("abc"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn owner_rule_lets_only_a_revival_resume_through() {
+        let root = std::env::temp_dir().join(format!("tf-provider-policy-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(root.join("provider-policy")).unwrap();
+        // No rule: even a revival resume is denied.
+        assert!(check_command(Some("claude --resume abc"), &root, true).is_err());
+        std::fs::write(root.join("provider-policy/owner-rules.json"), r#"{"claudeResumeLiveAgents":true}"#).unwrap();
+        assert!(check_command(Some("claude --resume abc"), &root, true).is_ok());
+        // A new start, or a resume outside revival, stays denied.
+        assert!(check_command(Some("claude 'do a thing'"), &root, true).is_err());
+        assert!(check_command(Some("claude --resume abc"), &root, false).is_err());
         std::fs::remove_dir_all(root).unwrap();
     }
 }
