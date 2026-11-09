@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { pauseAlarmStep } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
+import { writeUnaskedAudit } from './unasked-terminals.mjs';
 import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
@@ -739,6 +740,10 @@ async function botEvents() {
     readAsk: async (pane) => { const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id); return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen); },
     readScreen: async (pane) => visibleScreenOf(pane.id) ?? await screenOf(pane.id),
   });
+  // S2.76: list terminals nobody is on record as having asked for (never closes any).
+  { const cfg = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
+    writeUnaskedAudit({ panes: current.panes, file: path.join(cfg, 'unasked-terminals.json'), botsDir: path.join(cfg, 'bots'),
+      requestsDir: path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'terminal-workspace', 'child-requests') }); }
   // Explicitly enabled file-only lane. It requires original host scope and
   // complete fresh blocker coverage; the advisory observer retains unknowns.
   // No unknown is promoted to clear to enable this path.
