@@ -6,9 +6,9 @@ export function reportRowSince(rows, paneId, since) {
   return (rows || []).some((m) => m.pane === paneId && m.system && Number(m.at) > Number(since));
 }
 
-/** A finished or blocked row exists for the pane after `since`. */
+/** A finished, blocked or denied row exists for the pane after `since` (S2.25: a refused action is an event the owner is owed, like a finish). */
 export function finishRowSince(rows, paneId, since) {
-  return (rows || []).some((m) => m.pane === paneId && ['finished', 'blocked'].includes(m.system) && Number(m.at) > Number(since));
+  return (rows || []).some((m) => m.pane === paneId && ['finished', 'blocked', 'denied'].includes(m.system) && Number(m.at) > Number(since));
 }
 
 /**
