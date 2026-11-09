@@ -9,4 +9,5 @@ test('the bot drain stamps its start into turn-timing.jsonl', () => {
   assert.match(source, /turn-timing\.jsonl[\s\S]{0,200}stage: 'drain-start'|stage: 'drain-start'[\s\S]{0,200}turn-timing\.jsonl/);
   assert.match(source, /stage: 'run-start'[\s\S]{0,160}promptChars/, 'the turn stamps its run start with the prompt size');
   assert.match(source, /current\.activity = 'Getting started on it'/, 'the running turn shows a first label at run start');
+  assert.match(source, /stamp\('brain-spawned'\)[\s\S]{0,400}stamp\('brain-first-output'\)/, 'the brain run stamps spawn and first output');
 });

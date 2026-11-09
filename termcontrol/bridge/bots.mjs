@@ -639,7 +639,12 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     let lastOutput = Date.now();
     const idle = setInterval(() => { if (Date.now() - lastOutput > idleMs) { ownKill = true; error = 'The bot went quiet for too long (it may have been stuck on something) and was stopped.'; killTree(); } }, Math.min(30_000, idleMs));
     child.stdout.setEncoding('utf8');
+    // Stage stamps for the 31-36 s wait to first output (R-25722): spawn, first byte, first event line.
+    const stamp = (stage) => { if (!logPath) return; try { fs.appendFileSync(path.join(path.dirname(logPath), 'turn-timing.jsonl'), `${JSON.stringify({ at: Date.now(), stage })}\n`, { mode: 0o600 }); } catch { /* timing log only */ } };
+    stamp('brain-spawned');
+    let firstByte = false;
     child.stdout.on('data', (chunk) => {
+      if (!firstByte) { firstByte = true; stamp('brain-first-output'); }
       lastOutput = Date.now();
       keep('', chunk);
       buffer += chunk;
