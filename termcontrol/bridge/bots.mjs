@@ -120,7 +120,7 @@ export const LIMITS = { name: 40, job: 80, rules: 4000, message: 20000 };
 // S2.5 (D68, D70): Claude windows are 1M tokens, so 80% meant every turn re-read up to 800k tokens (the Desk averaged ~350k).
 // A bot now starts fresh from its record and handover at 20% (~200k), which caps what each turn pays for.
 // The fields of a bot that say which provider runs it and how it got there (S2.12). Their one home is provider-state.json.
-export const FRESH_AT = Number(process.env.TC_BOT_FRESH_AT) || 20;
+export const FRESH_AT = Number(process.env.TC_BOT_FRESH_AT) || 10; // S2.5: Noam chose 10 on 9 Nov (was 20)
 const MAX_CHAT_RETURNED = 300;
 
 /**
