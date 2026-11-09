@@ -60,7 +60,8 @@ test('bounded large metadata binds without reading any following private record'
   return originalRead.call(this,fd,buffer,offset,length,position);
  };
  try {
-  assert.equal(f.observe(pane,life,{onBoundSource:value=>seen.push(value)}).state,'running');
+  // An explicit budget, like the next test: under heavy machine load the default time budget ran out and this read 'unknown' (9 Nov).
+  assert.equal(f.observe(pane,life,{onBoundSource:value=>seen.push(value),budget:{deadline:Date.now()+5000,remaining:100000}}).state,'running');
   assert.equal(seen.length,1);assert.equal(seen[0].cursor,Buffer.byteLength(header));
  } finally {fs.readSync=originalRead;}
 });
