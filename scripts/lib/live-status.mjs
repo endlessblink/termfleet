@@ -41,13 +41,14 @@ export function liveFacts({ home = os.homedir(), run = (cmd, args) => execFileSy
       bridgeStarted = (Number(run('date', ['-d', stamp, '+%s']).trim()) || 0) * 1000; // systemd prints a local time with a zone name Date.parse cannot read
     } catch { /* unknown */ }
     const builtAt = Date.parse(info.builtAt) || 0;
+    // 10 Nov: the service's start time comes in whole seconds; a release built at 22:04:58.021 and a restart at 22:04:58 read as 'not restarted'. Compare whole seconds.
     let appCommit = null;
     try {
       const pid = run('pgrep', ['-f', `^${path.join(home, '.local/bin/termfleet')}$`]).trim().split('\n')[0];
       const release = path.basename(path.dirname(fs.readlinkSync(`/proc/${pid}/exe`)));
       appCommit = /^[0-9a-f]{12}-/.test(release) ? release.slice(0, 12) : null;
     } catch { /* the app window is not running, so nothing app-side is live */ }
-    return { live: info.commit, builtAt, bridgeStarted, bridgeLoaded: bridgeStarted > 0 && bridgeStarted >= builtAt, appCommit };
+    return { live: info.commit, builtAt, bridgeStarted, bridgeLoaded: bridgeStarted > 0 && bridgeStarted >= Math.floor(builtAt / 1000) * 1000, appCommit };
   } catch { return { live: null, builtAt: 0, bridgeStarted: 0, bridgeLoaded: false }; }
 }
 
