@@ -28,3 +28,10 @@ test('a Hebrew or English claim of a permission "shown above" with no open card 
   assert.equal(waitingWithoutCard('The move is waiting for the access permission I showed above.', { rows: [] }), true);
   assert.equal(waitingWithoutCard('ההעברה עדיין ממתינה להרשאת הגישה שהצגתי למעלה.', { rows: [{ role: 'bot', question: { text: 'x', options: ['a'] } }] }), false);
 });
+
+// Real replies, 9 Nov 22:23-23:22 (Income-Zen and pc-helper): each said an approval or answer was waiting on a card that did not exist.
+test('the suffixed Hebrew forms and "the request appears above / in the card" are waiting claims; a plain status is not', () => {
+  for (const said of ['הפרומט נשמר בסקיל ונבדק. הוספתו לספרייה המשותפת עדיין ממתינה לאישורך בכרטיס שנוצר.', 'החוק לכל הסוכנים עדיין לא הותקן; בקשת הגישה מופיעה למעלה, ואין צורך לבדוק שוב את ההעברה.', 'ההרשאה להתקנת החוק עדיין ממתינה לתשובתך.'])
+    assert.equal(waitingWithoutCard(said, { rows: [] }), true, said);
+  for (const plain of ['אישורך התקבל, והסקיל נשמר.', 'התיקייה הועברה ובדקתי שכל הפריטים נשמרו.', 'הסוכן ממתין לסיום הבדיקה.']) assert.equal(claimsWaiting(plain), false, plain);
+});
