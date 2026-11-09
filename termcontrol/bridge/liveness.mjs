@@ -155,12 +155,39 @@ export async function lastLine(id) {
  * commands, permission dialogs, pickers — exist only here, so a phone that
  * cannot see this cannot use them.
  */
+const renderCache = new Map();
+/** The last `rows` lines of the terminal as drawn by a headless emulator, or null when it cannot be used. Cached by content. */
+export async function renderScreen(raw, rows = 24) {
+  try {
+    if (!raw) return null;
+    const key = `${raw.length}:${raw.slice(-64)}:${rows}`;
+    if (renderCache.has(key)) return renderCache.get(key);
+    const { default: xterm } = await import('@xterm/headless');
+    const term = new xterm.Terminal({ cols: 160, rows: Math.max(rows, 50), allowProposedApi: true, scrollback: 3000 });
+    await new Promise((resolve) => term.write(raw, resolve));
+    const buffer = term.buffer.active;
+    const lines = [];
+    for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? '');
+    term.dispose();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    const out = lines.slice(-rows).join('\n');
+    renderCache.set(key, out);
+    if (renderCache.size > 20) renderCache.delete(renderCache.keys().next().value);
+    return out;
+  } catch { return null; }
+}
+
 export async function screenOf(id, rows = 24) {
   try {
     const res = await requestDaemon({ type: 'snapshotSession', id }, defaultDaemonSocket());
     if (!res || res.ok !== true) return null;
 
-    const text = stripControlCodes(String(res.value?.data || ''));
+    const raw = String(res.value?.data || '');
+    // A real terminal emulator draws the screen as the user sees it. Stripping codes from the scrollback drops letters and
+    // whole Hebrew lines wherever an agent redraws part of the screen (Noam 9 Nov, screenshot: bullets with the text missing).
+    const rendered = await renderScreen(raw, rows);
+    if (rendered !== null) return rendered;
+    const text = stripControlCodes(raw);
 
     const lines = text.split('\n');
     // Trailing blank lines are just the cursor sitting below the content.
