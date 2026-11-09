@@ -242,6 +242,7 @@ export function reservationDelivered(panes, { scan = scanDeliveryReceipt, transc
 
 export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
   const round = beginPromptObservation(bots);
+  const askMismatch = [];   // S2.72: panes with an open question that are not shown as waiting
   try { recordStatusTruth(panes, { now }); } catch { /* evidence only */ }
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
   for (const b of bots.list()) {
@@ -345,6 +346,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       }
       const observation = promptObservation({ card: open, pane, available, ask, screen, screenAsks: onScreen === true });
       const asking = observation === 'active' || (observation === 'replaced' && Boolean(ask?.id));
+      if (asking && ask?.id && pane && state !== 'waiting' && !askMismatch.some((v) => v.id === pane.id)) askMismatch.push({ id: pane.id, reason: 'open-question-not-waiting' });
       const away = observation === 'absent' ? (before.away || 0) + 1 : 0;
       if (open && (away >= 2 || observation === 'closed' || observation === 'replaced')) {
         settleTerminalAsk(bots, b.id, open.id, { promptState: 'resolved', ...(observation === 'closed' ? { terminalClosed: true } : {}) }); open = null;
@@ -447,6 +449,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (state === 'closed' && away >= 2) seen.delete(key);
       else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid, idleSince, silentWoke });
     }
+    try { recordStatusTruth(panes, { now, extra: askMismatch }); } catch { /* evidence only */ }
     // Order watchdog (Noam 2 Nov, "systemic"): a confirmed order with a check still open never sits idle. When nothing works on it and no question waits for Noam, the bot is woken again with the open checks and the last blocker; after 3 tries Noam is told.
     try {
       const order = bots.read?.(b.id)?.workOrder;

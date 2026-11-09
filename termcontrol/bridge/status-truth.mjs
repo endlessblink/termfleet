@@ -7,8 +7,8 @@ import { stateOf } from './orchestrate.mjs';
 
 const QUIET_LIMIT_MS = 30 * 60_000;
 
-export function auditWorkingPanes(panes = [], { now = Date.now() } = {}) {
-  const violations = [];
+export function auditWorkingPanes(panes = [], { now = Date.now(), extra = [] } = {}) {
+  const violations = [...extra];
   let working = 0;
   for (const pane of panes) {
     if (!pane || stateOf(pane) !== 'working') continue;
@@ -21,10 +21,15 @@ export function auditWorkingPanes(panes = [], { now = Date.now() } = {}) {
   return { at: now, panes: panes.length, working, violations };
 }
 
+/** S2.72: a pane with an open question for Noam that is not shown as waiting is a status lie. `asks`: Map(paneId -> ask). */
+export function openQuestionViolations(panes = [], asks = new Map()) {
+  return panes.filter((pane) => pane && asks.has(pane.id) && stateOf(pane) !== 'waiting').map((pane) => ({ id: pane.id, reason: 'open-question-not-waiting' }));
+}
+
 export function statusTruthFile() { return path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'status-truth.json'); }
 
-export function recordStatusTruth(panes, { now = Date.now(), file = statusTruthFile() } = {}) {
-  const audit = auditWorkingPanes(panes, { now });
+export function recordStatusTruth(panes, { now = Date.now(), file = statusTruthFile(), extra = [] } = {}) {
+  const audit = auditWorkingPanes(panes, { now, extra });
   if (process.env.NODE_TEST_CONTEXT && file === statusTruthFile()) return audit; // a test run never overwrites the real evidence file
   try { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(audit)); } catch { /* evidence only; never blocks a sweep */ }
   return audit;
