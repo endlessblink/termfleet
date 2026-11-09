@@ -3682,7 +3682,9 @@ export class Bots {
   // The gate compares only the owner's own texts; bracketed internal nudges that are not one of the receipt's origins are not his words.
   ownerQueueOnly(id, intake, list = this.queues.get(id) || []) {
     const origins = intake?.origins || [];
-    return list.filter(text => !(/^\[[^\]]{3,60}\]/.test(String(text)) && !origins.some(origin => origin.brainSha256 === assignmentDigest(text))));
+    const isOrigin = text => origins.some(origin => origin.brainSha256 === assignmentDigest(text));
+    const seen = new Set(); // the same owner message queued twice (a restart or a held pass re-added it) is still one request
+    return list.filter(text => !(/^\[[^\]]{3,60}\]/.test(String(text)) && !isOrigin(text)) && !(isOrigin(text) && (seen.has(text) || !seen.add(text))));
   }
 
   async drainTurns(id) {

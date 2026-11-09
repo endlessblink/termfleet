@@ -24,3 +24,10 @@ test('an internal nudge in the queue does not keep the owner message waiting for
  f.bots.queues.get(f.id).unshift('[Closing reply needed] Your last turn ended without any written reply.');
  f.release();await f.settle();assert.equal(f.calls.length,2,'the owner request must run');
 });
+
+test('the real shape: the owner message queued twice plus a nudge still runs (Income-Zen 9 Nov)',async t=>{
+ const f=await fixture(t);const r=f.send();const msg=f.bots.queues.get(f.id)[0];
+ f.bots.queues.get(f.id).unshift('[Closing reply needed] Your last turn ended without any written reply.');
+ f.bots.queues.get(f.id).push(msg);
+ f.release();await f.settle();assert.equal(f.calls.length,2,'the owner request must run');
+});
