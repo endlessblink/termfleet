@@ -51,7 +51,9 @@ test('real terminal self-call remains terminal and bot commands disable the shar
 test('fresh and resumed Codex bot shells receive only core environment and scoped caller context',()=>{
   const core=['PATH','SHELL','TMPDIR','TEMP','TMP','HOME','LANG','LC_ALL','LC_CTYPE','LOGNAME','USER'];
   const context=['TERMFLEET_BOT_ID','TERMFLEET_BOT_NAME',BOT_CALLER_TOKEN_ENV,'TERMFLEET_BOT_TURN_STARTED_AT','TERMFLEET_BOT_STEER',
-    'TERMFLEET_BOT_BRIDGE_URL','TERMFLEET_BOT_TURN_ID','TERMFLEET_BOT_GENERATION_ID','TERMFLEET_REQUIREMENTS_ADVISORY'];
+    'TERMFLEET_BOT_BRIDGE_URL','TERMFLEET_BOT_TURN_ID','TERMFLEET_BOT_GENERATION_ID','TERMFLEET_REQUIREMENTS_ADVISORY',
+    // S2.95: the path of this bot's private per-message file. It carries only the names above, for an engine whose environment is fixed at start.
+    'TERMFLEET_BOT_TURN_ENV'];
   const permitted=new Set([...core,...context,'LEAN_CTX_DISABLED']);
   for(const sessions of [{},{codex:'existing-bot-thread'}]){
     const bot={id:'aaaaaaaaaaaa',name:'A',provider:'codex',cwd:'/tmp',sessions,callerToken:'fixture-capability-never-in-argv'};
