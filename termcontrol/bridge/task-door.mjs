@@ -169,8 +169,19 @@ export function addTask(db, { section, prefix, text }, options = {}) {
     const id = `${prefix}.${(nums.length ? Math.max(...nums) : 0) + 1}`;
     const last = db.prepare("SELECT pos FROM plan_lines WHERE section=? AND kind='task' ORDER BY pos DESC LIMIT 1").get(section) || db.prepare("SELECT pos FROM plan_lines WHERE section=? AND raw LIKE '## %' ORDER BY pos LIMIT 1").get(section);
     if (!last) throw Error(`Unknown section ${section}`);
-    const next = db.prepare('SELECT MIN(pos) AS p FROM plan_lines WHERE pos>?').get(last.pos);
-    const row = { pos: next?.p ? (last.pos + next.p) / 2 : last.pos + 1, kind: 'task', task_id: id, done: 0, section, raw: `- [ ] ${id} ${text}` };
+    let next = db.prepare('SELECT MIN(pos) AS p FROM plan_lines WHERE pos>?').get(last.pos);
+    let at = next?.p ? (last.pos + next.p) / 2 : last.pos + 1;
+    if (next?.p && !(at > last.pos && at < next.p)) {
+      // The gap is used up (each add halves it): re-spread every line to whole numbers, same order, same transaction.
+      const order = db.prepare('SELECT pos FROM plan_lines ORDER BY pos').all().map((r) => r.pos);
+      db.prepare('UPDATE plan_lines SET pos = -pos').run();
+      const move = db.prepare('UPDATE plan_lines SET pos = ? WHERE pos = ?');
+      order.forEach((old, i) => move.run(i + 1, -old));
+      const lastRow = db.prepare("SELECT pos FROM plan_lines WHERE section=? AND kind='task' ORDER BY pos DESC LIMIT 1").get(section) || { pos: order.indexOf(last.pos) + 1 };
+      next = db.prepare('SELECT MIN(pos) AS p FROM plan_lines WHERE pos>?').get(lastRow.pos);
+      at = next?.p ? (lastRow.pos + next.p) / 2 : lastRow.pos + 1;
+    }
+    const row = { pos: at, kind: 'task', task_id: id, done: 0, section, raw: `- [ ] ${id} ${text}` };
     db.prepare('INSERT INTO plan_lines VALUES(?,?,?,?,?,?)').run(row.pos, row.kind, id, 0, section, row.raw); putAuthority(db, row); return id;
   });
 }
