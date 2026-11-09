@@ -2801,6 +2801,8 @@ export class Bots {
   }
 
   async drain(id) {
+    // Stage stamp (R-25722): the gap between a wake or message and the first sign of work was 37-40 s and nothing recorded where it went.
+    try { fs.appendFileSync(path.join(this.folder(id), 'turn-timing.jsonl'), `${JSON.stringify({ at: this.now(), stage: 'drain-start', queued: (this.queues.get(id) || []).length })}\n`, { mode: 0o600 }); } catch { /* timing log only */ }
     try {
       await this.drainTurns(id);
       // A pause whose work the bot has since answered is stale: a newer real reply clears it,
