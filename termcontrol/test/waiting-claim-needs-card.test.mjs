@@ -21,3 +21,10 @@ test('ordinary status text is not a waiting claim', () => {
 test('the bot wires the check into its reply guard', () => {
   assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /waitingWithoutCard\(/);
 });
+
+test('a Hebrew or English claim of a permission "shown above" with no open card is caught (Noam R-25984)', async () => {
+  const { waitingWithoutCard } = await import('../bridge/waiting-claim.mjs');
+  assert.equal(waitingWithoutCard('ההעברה עדיין ממתינה להרשאת הגישה שהצגתי למעלה; שום קובץ לא הועבר.', { rows: [] }), true);
+  assert.equal(waitingWithoutCard('The move is waiting for the access permission I showed above.', { rows: [] }), true);
+  assert.equal(waitingWithoutCard('ההעברה עדיין ממתינה להרשאת הגישה שהצגתי למעלה.', { rows: [{ role: 'bot', question: { text: 'x', options: ['a'] } }] }), false);
+});

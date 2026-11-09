@@ -1960,6 +1960,13 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .bot-question>:not(.bot-q-own){flex:1 1 100%}
 #main .bot-feed .bot-question .bot-q-write textarea{border-color:var(--q-line)}
 #main .bot-feed .bot-question.answered,#main .bot-feed .bot-question.dismissed{opacity:.6}
+/* R-25978: the send button of "write my own answer": a clear accent pill, calm when empty, instant to press. */
+#main .bot-feed .bot-q-write{gap:10px;padding-block:4px 10px}
+#main .bot-feed .bot-q-write button[type=submit]{justify-self:end;min-height:40px;padding:0 20px;border:0;border-radius:999px;background:var(--accent);color:#fff;font:500 14px/1 var(--ui);letter-spacing:.01em;box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 2px 8px rgba(0,0,0,.25);transition:transform .08s ease,filter .12s ease,opacity .12s ease}
+#main .bot-feed .bot-q-write button[type=submit]:hover:not(:disabled){filter:brightness(1.08)}
+#main .bot-feed .bot-q-write button[type=submit]:active:not(:disabled){transform:scale(.97)}
+#main .bot-feed .bot-q-write button[type=submit]:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+#main .bot-feed .bot-q-write button[type=submit]:disabled{background:var(--q-hover);color:var(--q-mid);box-shadow:none;opacity:.7;cursor:default}
 #main .bot-feed .bot-question .bot-q-gone,#main .bot-feed .bot-question .bot-q-mine{font-size:12.5px;color:var(--q-mid)}
 
 /* -- Replies with reading structure: a comfortable measure, real paragraph space, each written line its own row -- */
