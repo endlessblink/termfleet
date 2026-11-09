@@ -125,10 +125,15 @@ export function sidecarFresh(
   return now - sidecar.updatedAt <= limit;
 }
 
-function cleanText(value: unknown): string {
+export function cleanText(value: unknown): string {
   return typeof value === "string"
     ? value
         .replace(/\s+/g, " ")
+        // S2.89: a helper's task file starts "Goal: <what> Full instructions: Read <file> ..." — the goal is the task.
+        .replace(/^Goal:\s*(.+?)\s+Full instructions:.*$/i, "$1")
+        // A link in a narration line reads as its text, and the section label before it is not part of the sentence.
+        .replace(/\[([^\]]+)\]\((?:https?:\/\/|\/)[^)]*\)/g, "$1")
+        .replace(/^Steps\s+(?=[\u0590-\u05ff])/, "") // only before Hebrew; "Steps None required." stays a placeholder
         .replace(/^[•*-]\s+/, "")
         .trim()
     : "";
