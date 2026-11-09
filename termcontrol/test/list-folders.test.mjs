@@ -191,9 +191,12 @@ test('phone: a clear, compact New folder button on the Bots and Terminals tabs',
     await button.tap();
     await page.locator('.list-sheet input').fill('Studio');
     await page.locator('.list-sheet .sheet-primary').tap();
-    await page.waitForSelector('details[data-folder]');
-    assert.equal(await page.locator('.fleet-tabs [data-tab="terminals"]').getAttribute('aria-selected'), 'true', 'moved to the tab where the folder lives');
-    assert.equal(store.read('noam').folders[0].name, 'Studio');
+    // Since 2026-11-09 (R-25946) the Bots tab's New folder makes a folder for bots, and he stays on the Bots tab.
+    await page.waitForSelector('details[data-bot-folder]');
+    assert.equal(await page.locator('.fleet-tabs [data-tab="bots"]').getAttribute('aria-selected'), 'true', 'stays on the Bots tab, where the folder lives');
+    assert.equal(store.read('noam').botFolders[0].name, 'Studio');
+    assert.deepEqual(store.read('noam').folders, [], 'no terminal folder was made');
+    await page.locator('.fleet-tabs [data-tab="terminals"]').tap();
     const t = await page.locator('.new-folder-row').boundingBox();
     assert.ok(t.height >= 40 && t.y + t.height < 400, 'also clear on the Terminals tab');
     if (shots) await page.screenshot({ path: `${shots}/phone-terminals-tab.png` });
