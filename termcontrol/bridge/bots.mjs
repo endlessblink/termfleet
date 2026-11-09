@@ -1,4 +1,5 @@
 import { waitingWithoutCard } from './waiting-claim.mjs';
+import { unwokenNoteDue } from './unwoken-note.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -2110,7 +2111,7 @@ export class Bots {
     }
     // S2.67 (2): a finished helper still unwoken after a minute is shown to Noam with the helper's own words; no bot turn is needed.
     for (const event of Object.values(bot?.helperEvents || {})) {
-      if (event.wakeVerdict && !event.wakeVerdict.shownAt && ['observed', 'pending'].includes(event.state) && this.now() - event.wakeVerdict.since >= 60000) {
+      if (unwokenNoteDue(event, this.now())) {
         const report = String(event.text || '').split(/Result preview[^\n]*\n/)[1]?.split('\nDo not close this terminal')[0]?.trim();
         try {
           this.append(id, { role: 'note', helperEventId: event.identity ? helperEventId(event.identity) : undefined, text: `An agent finished its work, but I have not answered you about it yet (${event.wakeVerdict.failed}). Its own report:\n${report || 'The agent ended its turn without a readable report.'}` });
