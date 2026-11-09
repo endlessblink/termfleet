@@ -159,9 +159,3 @@ for(const mode of ['failed','denied','pending'])test(`unclean predecessor ${mode
  f.release();await f.settle();assert.equal(f.calls.length,1);assert.equal(f.bots.read(f.id).ownerTaskIntake.settlement,undefined);
  const reopened=new Bots({dir:f.bots.dir,run:async()=>{throw Error('unclean predecessor replayed');}});assert.equal(reopened.resumeInterrupted(),0);
 });
-
-test('an internal nudge in the queue does not keep the owner message waiting for ever (Noam 9 Nov)',async t=>{
- const f=await fixture(t);f.send();
- f.bots.queues.get(f.id).unshift('[Closing reply needed] Your last turn ended without any written reply.');
- f.release();await f.settle();assert.equal(f.calls.length,2,'the owner request must run');
-});

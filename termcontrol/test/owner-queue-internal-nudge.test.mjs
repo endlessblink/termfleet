@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {Bots} from '../bridge/bots.mjs';
+import {workflowScopeCurrent,ownerBatchCurrent} from '../../scripts/lib/bot-caller.mjs';
+
+async function fixture(t,{session="known-parent-session",nextResult={text:'The exact new request was examined.'}}={}){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-busy-owner-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const calls=[],callers=[],snapshots=[];let release,event;
+ const bots=new Bots({dir:path.join(root,'bots'),fill:()=>null,callerIssuer:input=>{callers.push(input);snapshots.push({bot:bots.read(input.id),chat:bots.strictTaskChat(input.id)});return null;},run:async(runner,text,options)=>{event=options.onEvent;calls.push({runner,text});if(calls.length===1)return new Promise(r=>{release=r;});return nextResult;}});
+ bots.ownerWordsBase=path.join(root,'owner');bots.requirementsDir=path.join(root,'requirements');bots.preflight=()=>({ok:true});bots.terminalDigest=()=>'';bots.liveNow=()=>null;bots.returnIfReset=()=>{};bots.freshStartIfFull=()=>{};
+ const {bot}=bots.create({name:'Busy request fixture',cwd:root,provider:'codex',fallback:null});const saved=bots.read(bot.id);saved.sessions.codex=session;bots.write(saved);
+ const initial=bots.send(bot.id,'Inspect the existing isolated project task.',{owner:true,sendId:'initial-owner-task'});assert.equal(initial.ok,true);
+ for(let n=0;n<50&&!release;n++)await new Promise(r=>setTimeout(r,1));assert.equal(typeof release,'function');
+ const send=()=>bots.send(bot.id,'Create and verify a separate isolated report with a helper.',{owner:true,sendId:'busy-owner-task-once'});
+ const settle=async()=>{for(let n=0;n<200&&bots.running.has(bot.id);n++)await new Promise(r=>setTimeout(r,2));};
+ return{root,bots,id:bot.id,calls,callers,snapshots,send,settle,event:ev=>event(ev),release:()=>release({text:'The original inspection finished.'})};
+}
+
+test('an internal nudge in the queue does not keep the owner message waiting for ever (Noam 9 Nov, R-25871)',async t=>{
+ const f=await fixture(t);f.send();
+ f.bots.queues.get(f.id).unshift('[Closing reply needed] Your last turn ended without any written reply.');
+ f.release();await f.settle();assert.equal(f.calls.length,2,'the owner request must run');
+});
