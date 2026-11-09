@@ -8,7 +8,7 @@ import { checkTooling } from './tooling-health.mjs';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Pure. Turns the scorecard text and the audit files into plain sentences. */
-export function buildFindings({ scorecardText = '', unasked = {}, truth = {}, loops = [] } = {}) {
+export function buildFindings({ scorecardText = '', unasked = {}, truth = {}, loops = [], tooling = [] } = {}) {
   const lines = [];
   const classes = [];
   const hit = /Things Noam would have hit:\s*(\d+)\s*\(([^)]*)\)/.exec(scorecardText);
