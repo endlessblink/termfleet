@@ -4156,7 +4156,8 @@ function CanvasNodeViewImpl({
     if (!restoredAgentNow) {
       // Never repeat the Task row: when the agent's sentence is the Task, Now shows the
       // live action instead.
-      return [terminalHeader.currentActivity, agentCardStatusSummary?.now]
+      // S2.91 (Noam 9 Nov, by button): an agent that wrote no Task line still shows the step its own session record holds.
+      return [terminalHeader.currentActivity, agentCardStatusSummary?.now, terminalDurableActivityUsable ? linkedTerminal?.durableActivity?.title : undefined]
         .find((candidate) => qualityCheckNowLabel(candidate ?? "").ok && !headerTextsEquivalent(candidate, agentCardTask))
         ?.trim() || "Now not captured";
     }
