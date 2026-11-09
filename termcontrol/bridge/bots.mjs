@@ -2111,7 +2111,7 @@ export class Bots {
     }
     // S2.67 (2): a finished helper still unwoken after a minute is shown to Noam with the helper's own words; no bot turn is needed.
     for (const event of Object.values(bot?.helperEvents || {})) {
-      if (unwokenNoteDue(event, this.now())) {
+      if (unwokenNoteDue(event, this.now(), 60000, bot.helperEvents)) {
         const report = String(event.text || '').split(/Result preview[^\n]*\n/)[1]?.split('\nDo not close this terminal')[0]?.trim();
         try {
           this.append(id, { role: 'note', helperEventId: event.identity ? helperEventId(event.identity) : undefined, text: `An agent finished its work, but I have not answered you about it yet (${event.wakeVerdict.failed}). Its own report:\n${report || 'The agent ended its turn without a readable report.'}` });

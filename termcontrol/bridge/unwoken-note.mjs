@@ -6,11 +6,18 @@ export const HELD_BY_DESIGN = new Set([
   'execution-cancelled', 'owner-request-cancelled', 'owner-request-gone', 'question-waiting',
 ]);
 
-export function unwokenNoteDue(event, now, afterMs = 60000) {
+// A result whose helper later delivered a newer turn has nothing left to wake: the newer result reached the owner (S2.24).
+function superseded(event, events = {}) {
+  return Object.values(events).some((other) => other !== event && other.enrollmentKey && other.enrollmentKey === event.enrollmentKey
+    && other.state === 'delivered' && String(other.identity?.turnId) > String(event.identity?.turnId));
+}
+
+export function unwokenNoteDue(event, now, afterMs = 60000, events) {
   const verdict = event?.wakeVerdict;
   if (!verdict || verdict.shownAt) return false;
   if (!['observed', 'pending'].includes(event.state)) return false;
   if (event.identity?.kind !== 'completion') return false;
   if (HELD_BY_DESIGN.has(verdict.failed)) return false;
+  if (events && superseded(event, events)) return false;
   return now - verdict.since >= afterMs;
 }

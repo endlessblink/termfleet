@@ -6,7 +6,7 @@ import fs from 'node:fs';
 const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
 
 test('the note is gated by the unwoken-note rule, not by any failing verdict', () => {
-  assert.match(bots, /if \(unwokenNoteDue\(event, this\.now\(\)\)\)/);
+  assert.match(bots, /if \(unwokenNoteDue\(event, this\.now\(\), 60000, bot\.helperEvents\)\)/);
   assert.doesNotMatch(bots, /event\.wakeVerdict && !event\.wakeVerdict\.shownAt && \['observed', 'pending'\]/);
 });
 
