@@ -496,6 +496,11 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
     }
     const rootStartTime = nodes.get(life.pid).startTime;
     if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime });
+    // S2.90: one provider process that holds several conversation files (a helper with sub-conversations) and
+    // includes this pane's own is alive and its own: 'hosted'. Never 'running', so typing into it stays refused.
+    if (candidates.length === 1 && candidates[0].provider === pane.provider && candidates[0].sessions.length > 1
+      && candidates[0].sessions.includes(pane.sessionId))
+      return result('hosted', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime });
     if (candidates.length !== 1 || candidates.some(candidate => candidate.sessions.length !== 1)) return result('unknown', { rootStartTime });
     const exact = candidates.filter(candidate => candidate.provider === pane.provider && candidate.sessions[0] === pane.sessionId);
     if (exact.length !== 1) return result(exact.length ? 'unknown' : 'replaced', { rootStartTime });

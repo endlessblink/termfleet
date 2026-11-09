@@ -34,7 +34,7 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
     const list = open.slice(0, 8).map((w) => `${w.id} (${w.status}): "${String(w.words || '').replace(/\s+/g, ' ').slice(0, 100)}"`).join('; ');
     // Remember first: a crash between the two must never make it wake every sweep.
     try { fs.writeFileSync(stateFile(bots, b.id), JSON.stringify({ wokeAt: now, count: open.length, signature })); } catch { continue; }
-    bots.wake(b.id, `You have ${open.length} of Noam's requests that are not finished and nothing is running on them: ${list}${open.length > 8 ? `; and ${open.length - 8} more` : ''}. Move each one now (hand it to a terminal, do it, or ask Noam one plain question), or mark it honestly (termfleet-asks). If a request cannot move, tell Noam in one plain sentence why. Do not repeat that you are working on it unless something is actually running.`);
+    bots.wake(b.id, `You have ${open.length} of Noam's requests that are not finished and nothing is running on them: ${list}${open.length > 8 ? `; and ${open.length - 8} more` : ''}. Move each one now (hand it to a terminal, do it, or ask Noam one plain question), or mark it honestly (termfleet-asks). If a request cannot move, tell Noam in one plain sentence why. Do not repeat that you are working on it unless something is actually running.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
     woken.push(b.id);
   }
   return woken;

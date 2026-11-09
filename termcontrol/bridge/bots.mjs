@@ -1,3 +1,4 @@
+import { waitingWithoutCard } from './waiting-claim.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -848,6 +849,7 @@ export class Bots {
     this.echoes = new Map();    // id -> Set of 'bot:<id>' / 'group:<id>' where Noam tagged it; its next answer is shown there too
     this.groups = new BotGroups({ dir: path.join(dir, 'groups'), now: this.now, botExists: (id) => Boolean(this.read(id)) });
     this.live = { at: 0, ids: null }; // running terminals, refreshed in the background (a turn never waits for it)
+    this.waitNudged = new Map(); // id -> when it was last told it claimed to wait with no card open
     this.handoffNudged = new Map(); // id -> when it was last told to keep a hand-off promise
     this.conditionNudged = new Map(); // id -> when it was last told a 'ready' missed his stated conditions
     this.claimNudged = new Map(); // id -> when it was last asked to show a "fixed" claim working
@@ -4059,7 +4061,7 @@ export class Bots {
          const promise = brokenHandoff(msg, this.messages(id), answered || 0);
          if (promise && this.now() - (this.handoffNudged.get(id) || 0) > 10 * 60_000) {
            this.handoffNudged.set(id, this.now());
-           this.wake(id, `You just told Noam "${promise}", but no terminal got that work in this turn. Hand it over now (termfleet-team start or send), or tell him plainly that you will not.`);
+           this.wake(id, `You just told Noam "${promise}", but no terminal got that work in this turn. Hand it over now (termfleet-team start or send), or tell him plainly that you will not.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
          }
          // "Ready" must meet what he explicitly asked for (count, options to choose from, a named skill).
          if (claimsReady(msg) && this.now() - (this.conditionNudged.get(id) || 0) > 10 * 60_000) {
@@ -4068,14 +4070,20 @@ export class Bots {
            if (unmet.length) {
              this.conditionNudged.set(id, this.now());
              console.error(`[${bot.name}] Ready without his conditions: ${unmet.join(' ')}`);
-             this.wake(id, `You just told Noam something is ready, but it does not meet what he asked for. ${unmet.join(' ')} Fix that now or tell him plainly it is not ready yet; do not call it ready until it is.`);
+             this.wake(id, `You just told Noam something is ready, but it does not meet what he asked for. ${unmet.join(' ')} Fix that now or tell him plainly it is not ready yet; do not call it ready until it is.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
            }
+         }
+         // S2.87: "waiting for your answer" needs a card that carries the question; checked here, not by the model.
+         if (waitingWithoutCard(msg, { hasQuestion: Boolean(asked?.question), rows: markQuestionResolutions(this.messages(id)) }) && this.now() - (this.waitNudged.get(id) || 0) > 10 * 60_000) {
+           this.waitNudged.set(id, this.now());
+           console.error(`[${bot.name}] Said it waits for Noam, but no question card is open`);
+           this.wake(id, `You just told Noam you are waiting for his answer, but no question card is open for him. Either ask the one real question now, with its options, or say plainly what is actually happening. Do not say you wait unless a card with that question exists.`, undefined, { quiet: true });
          }
          const claim = unprovenClaim(msg, { media: shown.media.length });
          if (claim && this.now() - (this.claimNudged.get(id) || 0) > 10 * 60_000) {
            this.claimNudged.set(id, this.now());
            console.error(`[${bot.name}] Unproven claim: ${claim}`);
-           this.wake(id, `You just told Noam "${claim}". Did you see the result he actually asked for, built from his own words, working where he uses it, after any install or restart (his app, his phone, his screen)? Passing tests or a parser check is not that. If yes, send him a screenshot of that real result now (attach the picture file). If not, tell him plainly that it is built but not checked yet, and check it.`);
+           this.wake(id, `You just told Noam "${claim}". Did you see the result he actually asked for, built from his own words, working where he uses it, after any install or restart (his app, his phone, his screen)? Passing tests or a parser check is not that. If yes, send him a screenshot of that real result now (attach the picture file). If not, tell him plainly that it is built but not checked yet, and check it.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
          }
        }
       // Tagged elsewhere: the same answer also shows there, under this bot's name.

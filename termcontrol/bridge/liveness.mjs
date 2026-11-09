@@ -105,7 +105,7 @@ export function projectPaneLiveness(pane, inventory) {
       && presence.rootPid === life.pid && presence.runtimeRunId === life.runtimeRunId
       && presence.provider === pane.provider && presence.sessionId === pane.sessionId;
     const state = current ? presence.state : 'unknown';
-    if (state !== 'running') return { ...pane, providerPresence: { ...presence, state },
+    if (state !== 'running' && state !== 'hosted') return { ...pane, providerPresence: { ...presence, state },
       connection: 'available', processState: life.processState, alive: true, exited: false, sleeping: false,
       runtimeRunId: life.runtimeRunId, turn: 'unknown', live: 'unknown',
       workingSince: null, producing: false, stalledForMs: 0 };

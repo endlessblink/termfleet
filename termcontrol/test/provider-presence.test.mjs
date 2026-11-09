@@ -158,7 +158,7 @@ test('forwarded native owner still refuses multiple rollout identities and bound
  const other='22222222-2222-4222-8222-222222222222';
  f.codex(102,other);
  fs.symlinkSync(fs.readlinkSync(path.join(f.root,'102','fd','8')),path.join(f.root,'101','fd','9'));
- assert.equal(f.observe().state,'unknown');
+ assert.equal(f.observe().state,'hosted'); // S2.90: own conversation among several is alive, but never 'running' (no typing)
  fs.unlinkSync(path.join(f.root,'101','fd','9'));
  fs.symlinkSync(fs.readlinkSync(path.join(f.root,'102','fd','8')),path.join(f.root,'100','fd','8'));
  assert.equal(f.observe().state,'replaced');

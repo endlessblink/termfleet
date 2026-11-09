@@ -4,6 +4,7 @@
 // background rect then blit the foreground glyph tile from the atlas. No diffing
 // yet (TC-017c adds dirty-cell updates); this renders the whole visible grid.
 
+import { rowHasRtl, visualColumns } from "./bidiRow";
 import { drawBoxGlyph, isBoxGlyph } from "./boxGlyph";
 import { GlyphAtlas } from "./fontAtlas";
 import type { GridCell, GridSnapshot } from "./gridSnapshot";
@@ -172,10 +173,14 @@ function drawRow(
     }
   }
 
+  // S2.89: right-to-left text is drawn in visual order; the cell keeps its logical column.
+  const chars = line.map((c) => c.c);
+  const visual = rowHasRtl(chars) ? visualColumns(chars) : null;
+
   for (let col = 0; col < line.length; col += 1) {
     const cell = line[col];
     const { fg } = resolveColors(cell, theme);
-    const x = Math.round(col * cellW);
+    const x = Math.round((visual ? visual[col] : col) * cellW);
 
     if (!isBlank(cell.c)) {
       const cp = cell.c.codePointAt(0) ?? 0;
