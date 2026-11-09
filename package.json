@@ -137,7 +137,8 @@
     "verify:terminal-health": "node --test termcontrol/test/terminal-health.test.mjs termcontrol/test/events-db.test.mjs termcontrol/test/terminal-health-browser.test.mjs termcontrol/test/helper-recovery-manifest.test.mjs termcontrol/test/helper-recovery.test.mjs",
     "verify:termcontrol-mobile": "node --test termcontrol/test/mobile-control-regression.test.mjs termcontrol/test/inventory-parity.test.mjs termcontrol/test/layout-ownership.test.mjs termcontrol/test/stale-canvas-nodes.test.mjs termcontrol/test/opencode-adapter.test.mjs",
     "termcontrol:test": "node termcontrol/test/run.mjs && node termcontrol/test/phone.mjs && node termcontrol/test/flows.mjs && node termcontrol/test/access.mjs",
-    "stop:all": "node scripts/termfleet-stop-all.mjs"
+    "stop:all": "node scripts/termfleet-stop-all.mjs",
+    "lane:catch-all": "node scripts/catch-all-run.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "^0.18.1",
