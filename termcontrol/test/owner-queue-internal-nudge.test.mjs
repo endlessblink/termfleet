@@ -38,3 +38,13 @@ test('a message that waits over 3 minutes without starting is said out loud, onc
  f.bots.kick(f.id);clock+=4*60_000;f.bots.kick(f.id);f.bots.kick(f.id);
  assert.equal(f.bots.messages(f.id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text)).length,1);
 });
+
+test('a held helper result or an internal nudge waiting in line never raises the waiting-message alarm (pc-helper 9 Nov 23:18)',async t=>{
+ const f=await fixture(t);f.release();await f.settle();
+ f.bots.queues.set(f.id,['[Event, not from Noam; helper event 2f729ba81943a8d8394a9993abbe3f2ce2c87f1d700d18b8c6c8d7fec0bc1fb2] The Codex terminal agent ended its turn.','[Closing reply needed] Your last turn ended without any written reply.']);
+ f.bots.drain=()=>{};let clock=Date.now();f.bots.now=()=>clock;
+ f.bots.kick(f.id);clock+=10*60_000;f.bots.kick(f.id);
+ assert.equal(f.bots.messages(f.id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text)).length,0);
+ f.bots.queues.get(f.id).push('his own words');f.bots.kick(f.id);clock+=4*60_000;f.bots.kick(f.id);
+ assert.equal(f.bots.messages(f.id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text)).length,1,'his own message still raises it');
+});

@@ -28,7 +28,7 @@ import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
-import { validAccessPath, takeAccessBlock, accessQuestion, isAllow } from './folder-access.mjs';
+import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
@@ -221,7 +221,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Never say "done" without proof (what ran and what it showed).',
     '- Speak to Noam as to someone who is not technical: say in everyday words what the work is for, never unexplained words like scope, inventory, session, pane or report. Start a status reply by naming which of his requests it is about, in his own words.',
     '- Never send Noam to open, click or press anything in a terminal, tab or the map. Do it yourself, or ask him with one question card with the choices.',
-    '- You can write only in your own folder. When you need another folder, do not hand the job to a terminal first: end your reply with [access: /absolute/folder] and say in one short line what it is for. Noam gets an Allow button, and when he taps it you can write there yourself.',
+    '- You can write only in your own folder. When you need another folder, do not hand the job to a terminal first: end your reply with [access: /absolute/folder] and say in one short line what it is for. Noam gets an Allow button, and when he taps it you can write there yourself. One [access: ...] line per folder. Never draw your own Allow card: it grants nothing. Settings folders (.claude, .config, .codex, .ssh) can never be opened this way: for a step there, ask with one question card whether to hand that step to a terminal agent.',
     '- When you hand work to a terminal agent, tell Noam in the same reply what you handed over, what "done" will look like, and how long it usually takes as a range (from the Timing lines, e.g. "about 5-10 min"). Say you will report as soon as it finishes or gets blocked; never name a clock time to check back. Every process has a timeline and he gets it.',
     '- You are the manager and the gate to all the work: Noam hears everything important from you. Answer every message at once with what you are doing. Whenever something changes (started, blocked, finished, failed) or he is waiting, say in one plain line what we wait for, whether it is the machine or him, about how long (a range), and where things stand. When an estimate slips, say so and give the new one. Never say "working" unless something is really running, and lead a finished report with the result.',
     '- When you need Noam, ask one concrete question with the choices, your default, and what happens if he does not answer, and put it first in the reply. Keep updates calm and short; never repeat an update that has not changed.',
@@ -2367,8 +2367,8 @@ export class Bots {
     }
     // Noam taps Allow on a folder card: that folder joins what this bot may write (R-21773).
     if (owner && bot.pendingAccess && isAllow(text)) {
-      const folder = validAccessPath(bot.pendingAccess.path);
-      if (folder && this.now() - Number(bot.pendingAccess.at || 0) < 24 * 3600_000) bot.extraRoots = [...new Set([...(bot.extraRoots || []), folder])];
+      const folders = [].concat(bot.pendingAccess.paths || bot.pendingAccess.path || []).map((folder) => validAccessPath(folder)).filter(Boolean);
+      if (folders.length && this.now() - Number(bot.pendingAccess.at || 0) < 24 * 3600_000) bot.extraRoots = [...new Set([...(bot.extraRoots || []), ...folders])];
       delete bot.pendingAccess;
       this.write(bot);
     } else if (owner && bot.pendingAccess && /^\s*(?:not now|no|לא עכשיו|לא)\s*[.!]?\s*$/i.test(String(text || ''))) {
@@ -2839,6 +2839,10 @@ export class Bots {
     this.stuckSince ??= new Map();
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
+    // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
+    // held on purpose behind an open question. Only a message of his own starts the clock; held internal items never raise it.
+    const ownWaiting = (this.queues.get(id) || []).some(text => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(text)));
+    if (!ownWaiting) { this.stuckSince.delete(id); this.drain(id); return true; }
     const since = this.stuckSince.get(id) ?? this.now();
     this.stuckSince.set(id, since);
     if (this.now() - since > 3 * 60_000 && !this.stuckNoted?.has(`${id}:${since}`)) {
@@ -3999,10 +4003,12 @@ export class Bots {
         if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
       }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
-      if (bot && asked && !result.error && !result.stopped && !asked.question && !listed?.checklist && String(asked.text || '').trim() && !eventIds.length) {
+      // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
+      const accessProblem = bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null;
+      if (bot && asked && !result.error && !result.stopped && (accessProblem || (!asked.question && !eventIds.length)) && !listed?.checklist && String(asked.text || '').trim()) {
         const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
-        const problem = replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running });
+        const problem = accessProblem || replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running });
         const fresh = this.read(id);
         if (problem && fresh) {
           this.holdReply(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, turnId: issuingQuestionSlot?.turnId });
@@ -4020,21 +4026,25 @@ export class Bots {
           queue.unshift(problem.instruction);
           this.queues.set(id, queue);
           asked.text = '';
+          if (accessProblem) delete asked.question;
           held = true;
           } else { delete fresh.heldLanguage; this.write(fresh); }
         } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
       }
       // A bot that needs another folder asks with [access: /folder]; the reply turns into an Allow / Not now card (R-21773).
       if (bot && asked && !result.error && !result.stopped && !asked.question && String(asked.text || '').trim()) {
-        const taken = takeAccessBlock(asked.text);
-        if (taken.path) {
+        const taken = takeAccessBlocks(asked.text);
+        if (taken.paths.length) {
           asked.text = taken.text;
-          const folder = validAccessPath(taken.path);
-          if (folder && !(bot.extraRoots || []).includes(folder)) {
+          const hebrew = languageOf(this.messages(id).findLast((message) => message.role === 'operator')?.text || '') === 'he';
+          const folders = [...new Set(taken.paths.map((folder) => validAccessPath(folder)).filter((folder) => folder && !(bot.extraRoots || []).includes(folder)))];
+          // A folder that can never be opened (the rewrite above did not remove it) is said plainly, never left as a raw line or a silent nothing.
+          const refused = taken.paths.filter((folder) => !validAccessPath(folder));
+          if (refused.length) asked.text = `${asked.text}\n\n${hebrew ? `אי אפשר לתת גישה מהצ׳אט לתיקייה מוגנת: ${refused.join(', ')}.` : `Access from the chat is not possible for a protected folder: ${refused.join(', ')}.`}`.trim();
+          if (folders.length) {
             const fresh = this.read(id);
-            if (fresh) { fresh.pendingAccess = { path: folder, at: this.now() }; this.write(fresh); }
-            const hebrew = languageOf(this.messages(id).findLast((message) => message.role === 'operator')?.text || '') === 'he';
-            const card = parseQuestion(`${asked.text}\n\n${accessQuestion(bot.name, folder, hebrew)}`);
+            if (fresh) { fresh.pendingAccess = { path: folders[0], paths: folders, at: this.now() }; this.write(fresh); }
+            const card = parseQuestion(`${asked.text}\n\n${accessQuestion(bot.name, folders, hebrew)}`);
             asked.text = card.text; asked.question = card.question;
           }
         }

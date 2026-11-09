@@ -70,6 +70,12 @@ def score(bot_dir, start, end, now):
     for i, row in enumerate(rows):
         role, text = row.get('role'), str(row.get('text', ''))
         s['answers'] += role == 'bot'
+        # A held reply ("Reply held: ...") is the bot's own correction note; the chat folds it into the work steps and Noam
+        # never sees an error when the real reply follows before his next message (pc-helper 9 Nov 23:23). Count it only when none did.
+        if role == 'error' and (row.get('publication') or {}).get('state') == 'rejected':
+            nxt_owner = next((r['at'] for r in rows[i + 1:] if r.get('role') == 'operator'), float('inf'))
+            if any(r.get('role') == 'bot' and r.get('text') and r['at'] < nxt_owner for r in rows[i + 1:]):
+                continue
         s['errors'] += role == 'error'
         s['activity'] += role == 'activity'
         s['not_delivered'] += 'NOT delivered' in text

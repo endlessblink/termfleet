@@ -28,11 +28,38 @@ export function takeAccessBlock(text) {
   return { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), path: m[1].trim() };
 }
 
-/** The Allow card text in the question-block form the chat already turns into buttons. */
-export function accessQuestion(botName, folder, hebrew) {
+/** Every [access: /folder] line taken out of a reply (pc-helper 9 Nov: three lines, only one was read and the rest showed raw). */
+export function takeAccessBlocks(text) {
+  let rest = String(text || '');
+  const paths = [];
+  for (let i = 0; i < 12; i++) { const one = takeAccessBlock(rest); if (!one.path) break; paths.push(one.path); rest = one.text; }
+  return { text: rest, paths };
+}
+
+/** The Allow card text in the question-block form the chat already turns into buttons. One folder or several. */
+export function accessQuestion(botName, folders, hebrew) {
+  const list = [].concat(folders).join(', ');
   return hebrew
-    ? `[question]\nלאפשר ל־${botName} לכתוב בתיקייה ${folder}?\n- אפשר\n- לא עכשיו\n[/question]`
-    : `[question]\nAllow ${botName} to write in ${folder}?\n- Allow\n- Not now\n[/question]`;
+    ? `[question]\nלאפשר ל־${botName} לכתוב בתיקייה ${list}?\n- אפשר\n- לא עכשיו\n[/question]`
+    : `[question]\nAllow ${botName} to write in ${list}?\n- Allow\n- Not now\n[/question]`;
+}
+
+const ALLOW_OPTION = /^\s*(?:allow|approve|grant)\b|^\s*(?:אפשר|לאפשר|אשר|מאשר)(?![\u0590-\u05ff])/i;
+const ACCESS_TALK = /\b(?:access|folders?|director(?:y|ies)|write|permission)\b|גישה|תיקי|הרשא|לכתוב/i;
+/**
+ * S2.92 (Noam R-25939, and pc-helper 9 Nov 23:26: he tapped Allow and nothing was granted). Pure.
+ * A reply that can only end in a dead Allow is caught before it shows:
+ *  - it asks for a folder that can never be opened from the chat (settings folders, or one that does not exist);
+ *  - it draws its own question card with an Allow option about access: only the real folder card grants anything.
+ * Returns { kind, instruction, refused } or null.
+ */
+export function accessDeadEnd({ text = '', question = null } = {}, { valid = validAccessPath } = {}) {
+  const { paths } = takeAccessBlocks(text);
+  const refused = paths.filter((folder) => !valid(folder));
+  if (refused.length) return { kind: 'protected-folder', refused, instruction: `[Reply contract] Your last reply asked for access to ${refused.join(', ')}. ${refused.length > 1 ? 'Those folders are' : 'That folder is'} protected (a settings folder such as .claude, .config or .codex) or does not exist, so no Allow card can ever be shown for it and an Allow from Noam grants nothing. Do not ask for it again and do not tell him access is waiting. Write the answer again now, in at most 4 short plain lines: say that this one step must be done in a place a bot may not write, then ask Noam with ONE question card whether to hand exactly that step to a terminal agent, which can write there; give the choices, your default, and what happens if he does not answer. Any other folder you still need keeps its own [access: /full/folder] line. Do not repeat the work.` };
+  if (question && !paths.length && (question.options || []).some((option) => ALLOW_OPTION.test(String(option))) && ACCESS_TALK.test(`${question.text || ''} ${text}`))
+    return { kind: 'fake-allow', refused: [], instruction: '[Reply contract] Your last reply drew its own question card with an Allow choice about folder access. That card grants nothing: Noam taps Allow and you still cannot write. The only real Allow is the folder card the chat makes from an [access: /full/folder] line, one line per folder, at the end of the reply. Write the answer again now with those lines and no question card. If a folder is a protected settings folder (.claude, .config, .codex), access from the chat is impossible: instead ask with one question card whether to hand that step to a terminal agent. Do not repeat the work.' };
+  return null;
 }
 
 export const isAllow = (text) => /^\s*(?:allow|אפשר|מאשר|מאשרת)\s*[.!]?\s*$/i.test(String(text || ''));
