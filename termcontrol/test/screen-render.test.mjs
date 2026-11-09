@@ -20,3 +20,10 @@ test('a line longer than the emulator width stays one line (drafts and questions
   const out = await renderScreen(`› ${long}\n100% left`, 10);
   assert.ok(out.split('\n').includes(`› ${long}`), 'the long draft is one line');
 });
+
+test('lone line feeds (no carriage return) do not staircase the screen', async () => {
+  const mod = await import('../bridge/liveness.mjs');
+  assert.equal(typeof mod.renderScreen, 'function', 'renderScreen exists');
+  const out = await mod.renderScreen('› first line\nsecond line\n100% left', 10);
+  assert.deepEqual(out.split('\n'), ['› first line', 'second line', '100% left']);
+});

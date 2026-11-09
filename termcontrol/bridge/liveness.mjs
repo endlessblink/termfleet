@@ -163,7 +163,7 @@ export async function renderScreen(raw, rows = 24) {
     const key = `${raw.length}:${raw.slice(-64)}:${rows}`;
     if (renderCache.has(key)) return renderCache.get(key);
     const { default: xterm } = await import('@xterm/headless');
-    const term = new xterm.Terminal({ cols: 160, rows: Math.max(rows, 50), allowProposedApi: true, scrollback: 3000 });
+    const term = new xterm.Terminal({ cols: 160, rows: Math.max(rows, 50), allowProposedApi: true, convertEol: true, scrollback: 3000 });
     await new Promise((resolve) => term.write(raw, resolve));
     const buffer = term.buffer.active;
     const lines = [];
