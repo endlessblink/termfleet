@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
+import { checkTooling } from './tooling-health.mjs';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -30,6 +31,7 @@ export function buildFindings({ scorecardText = '', unasked = {}, truth = {}, lo
     lines.push(`${plural(loops.length, 'stop check', 'stop checks')} blocked the same turn over and over and gave up (${[...new Set(loops.map((l) => l.gate))].join(', ')}).`);
     classes.push('stop-loop');
   }
+  for (const t of tooling) { lines.push(t.text); classes.push(t.kind); }
   const clear = lines.length === 0;
   if (clear) lines.push('Nothing found in your real chats or terminals since the last sweep.');
   return { lines, classes, clear };
