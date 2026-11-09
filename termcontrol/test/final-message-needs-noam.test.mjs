@@ -28,3 +28,10 @@ test('an ordinary finish is not a question', () => {
 test('a hook prompt after the finish is not Noam answering', () => {
   assert.ok(pendingQuestionFromRecords([user('start'), done(BLOCKED), user('<hook_prompt>keep going')]));
 });
+
+// Noam R-25777/R-25778 (9 Nov, screenshot): the Income-Zen helper's final message said a question was recorded for the BOT.
+// It became a card with no question to Noam and no way to answer. A line addressed to the bot is not a card for Noam.
+const FOR_THE_BOT = 'התחזית והלוח המקומי מוכנים, והחישובים אומתו.\nNext steps\nmanual_action_required: נרשמה ואומתה שאלה פתוחה לבוט לגבי הרשאת כתיבה ללוח המקורי, כנדרש בהנחיות; עד לבירור הוא נשאר ללא שינוי.';
+test('a line about a question recorded for the bot is not a card for Noam', () => {
+  assert.equal(pendingQuestionFromRecords([user('start'), done(FOR_THE_BOT)]), null);
+});

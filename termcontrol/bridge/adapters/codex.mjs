@@ -172,7 +172,8 @@ export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
 }
 
 // S2.77: the agent's own signal that its last message hands a step to Noam. Open until his next message in the session.
-const NEEDS_NOAM = /manual_action_required|reply\s+[“"'`]?(granted|done|approved|yes)\b|\b(waiting for|needs?|awaiting) (your|noam'?s) (answer|reply|approval|decision|input|go-ahead)\b/i;
+// The bare word manual_action_required is NOT a signal: a helper also writes it about a question it recorded for the bot (Noam R-25777, Income-Zen 9 Nov).
+const NEEDS_NOAM = /reply\s+[“"'`]?(granted|done|approved|yes)\b|\b(waiting for|needs?|awaiting) (your|noam'?s) (answer|reply|approval|decision|input|go-ahead)\b/i;
 function finalNeedFromRecords(records, lastUser) {
   for (let i = records.length - 1; i > lastUser; i--) {
     const payload = records[i]?.payload;
