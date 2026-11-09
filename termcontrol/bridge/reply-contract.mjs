@@ -22,6 +22,10 @@ const HAS_CONTENT = /(?:\d|https?:\/\/|^\s*(?:[-*•]|\d+[.)])\s)/m;
 // Sending Noam to open or click things in terminals is the bot's job or a question card, never a reply (R-21728).
 const MANUAL_ERRAND = /(?:\b(?:open|go to|click|tap|press|switch to)\b[^.\n]{0,40}\b(?:terminal|sessions?|pane|tab|map)\b|(?:תפתח|תפתחי|פתח|תלחץ|לחץ|היכנס|היכנסי)[^.\n]{0,30}(?:מסוף|טרמינל|Sessions|לשונית))/i;
 // Talk about saving, tracking or the ledger failing is plumbing the bot handles itself, never news for Noam.
+// R-25939/R-25941 (Noam 9 Nov): a reply told him "press Allow ... manual_action_required" when no Allow button existed anywhere, and showed an internal status code.
+// The only real Allow is the folder card made from an [access: /folder] line, so any other "click Allow" is a dead end.
+const DEAD_ALLOW = /(?:\b(?:click|tap|press)\b[^.\n]{0,20}\b(?:Allow|Approve)\b|(?:תלחץ|לחץ|לחצי)[^.\n]{0,20}(?:Allow|אפשר|אשר))/i;
+const STATUS_CODE = /\b[a-z]{3,}(?:_[a-z]{2,}){1,4}\b/;
 const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
 const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
@@ -72,6 +76,8 @@ export function replyProblem(ownerText, replyText, facts = {}) {
     return { kind: 'phantom', instruction: '[Reply contract] Your last reply says work is in progress, but nothing is running for you right now. Do not claim progress that is not there. Write the answer again now: say plainly what is true (nothing is running yet), then either start the work now and say what you started and how long it usually takes, or ask Noam the one thing you need.' };
   if (BLOCKED.test(String(replyText || '')) && CARRIES_ON.test(String(replyText || '')))
     return { kind: 'blocked', instruction: '[Reply contract] Your last reply says a step was blocked but lets the old way carry on. Do not continue the old way. First look for a way around the block inside what you may already use (a temporary folder in the project, a local install) and take it. Only if there is none, write the answer again now: say in one line exactly what is blocked and what you need, and ask Noam with one question card (Allow / Not now; for a folder end with [access: /absolute/folder]). Stop the slower fallback until he answers.' };
+  if ((DEAD_ALLOW.test(String(replyText || '')) || STATUS_CODE.test(String(replyText || '').replace(/https?:\/\/\S+|`[^`]*`|\/[\w./-]+/g, ' '))) && !/\[access:/i.test(String(replyText || '')))
+    return { kind: 'dead-allow', instruction: '[Reply contract] Your last reply told Noam to press Allow or showed an internal status word (like manual_action_required). No such button exists in the chat. If you need access to a folder, end the reply with the line [access: /full/folder/path] and the chat will show a real Allow / Not now card. If you need a decision, ask with one question card (the question block with choices). Otherwise do it yourself. Write the answer again now in plain words, at most 4 short lines. Do not repeat the work.' };
   if (MANUAL_ERRAND.test(String(replyText || '')))
     return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))

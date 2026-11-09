@@ -89,3 +89,12 @@ test('a block first looks for a way around inside what is allowed, then asks', a
   assert.match(src, /first look for a way around it inside what you may already use/);
   assert.match(replyProblem('install the faster search and get me the results', 'The install was blocked because it needs a temp folder. The current scan can continue.').instruction, /First look for a way around the block/);
 });
+
+test('"press Allow" with no folder card, or an internal status word, is held (Noam 9 Nov, R-25939/R-25941)', async () => {
+  const { replyProblem } = await import('../bridge/reply-contract.mjs');
+  const real = 'האישור שלך התקבל. הסקיל שמור.\nלחץ Allow כדי שאשלים את ההוספה. מצב: manual_action_required.';
+  assert.equal(replyProblem('כן', real, { running: 0 })?.kind, 'dead-allow');
+  assert.equal(replyProblem('yes', 'Saved. Click Allow so I can finish.', { running: 0 })?.kind, 'dead-allow');
+  assert.equal(replyProblem('yes', 'I need the folder.\n[access: /home/x/skills]', { running: 0 })?.kind ?? null, null);
+  assert.equal(replyProblem('yes', 'Done. The report is at /home/x/my_report_final.md', { running: 0 })?.kind ?? null, null);
+});
