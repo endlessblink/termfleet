@@ -4,7 +4,7 @@ import {hydrateSessionSnapshot} from '../../shared/sessionSnapshot.mjs';
 import {createSessionState, reduceSessionStatus, selectSessionView} from '../../shared/sessionState.mjs';
 import {reduceSessionEnvelope} from '../../shared/sessionEnvelope.mjs';
 import fs from 'node:fs';
-import { transcriptPath as codexTranscriptPath } from './adapters/codex.mjs';
+import { transcriptPath as codexTranscriptPath, pendingQuestion as codexPendingQuestion } from './adapters/codex.mjs';
 import { tailLines } from './tail.mjs';
 import { claudeTranscript } from './paths.mjs';
 
@@ -166,7 +166,24 @@ export function readSessionEventView(pane,{dir=statusDir(),now=performance.now()
    return view;
  } catch{return null;}
 }
+// S2.72: an open question on a Codex helper's own record (an async question sends no hook event) makes it read waiting.
+const questionCache=new Map();
+function codexOpenQuestion(pane){
+ const file=codexTranscriptPath(pane);if(!file) return null;
+ let stat;try{stat=fs.statSync(file);}catch{return null;}
+ const hit=questionCache.get(file);if(hit && hit.mtime===stat.mtimeMs && hit.size===stat.size) return hit.question;
+ let question=null;try{question=codexPendingQuestion(pane);}catch{question=null;}
+ questionCache.set(file,{mtime:stat.mtimeMs,size:stat.size,question});
+ if(questionCache.size>200) questionCache.delete(questionCache.keys().next().value);
+ return question;
+}
 export function readSessionStatus(pane,options={}) {
+ const status=readSessionStatusBase(pane,options);
+ if(pane?.provider!=='codex' || status.turn==='waiting' || status.turn==='working') return status;
+ const question=(options.codexQuestion ?? codexOpenQuestion)(pane);
+ return question ? {...status,turn:'waiting',workingSince:null,openQuestionId:question.sourceId ?? null} : status;
+}
+function readSessionStatusBase(pane,options={}) {
  const legacy={...readLegacySessionStatus(pane),pendingTools:readPendingTools(pane)},view=readSessionEventView(pane,options);
  const authority=options.authority ?? process.env.TERMFLEET_STATUS_AUTHORITY==='on';
  if(!view) return authority ? {...legacy,workingSince:null,turn:'unknown',task:null,sessionAuthority:true}:legacy;
