@@ -4740,6 +4740,7 @@ export class Bots {
           turnId, generationId: bot.generationId, advisory: path.join(this.folder(id), '.requirements-write-advisory.json') };
       }
       recordPrompt(this.folder(id), { turnId, text, sections: sections.map(({ name, from }) => ({ name, from })), extras: { card: extras.card, handover: extras.handover } });
+      try { fs.appendFileSync(path.join(this.folder(id), 'turn-timing.jsonl'), `${JSON.stringify({ at: this.now(), stage: 'run-start', turnId, promptChars: text.length })}\n`, { mode: 0o600 }); } catch { /* timing log only */ }
       result = await this.run(runner, text, {
         bins: this.bins,
         extras,
