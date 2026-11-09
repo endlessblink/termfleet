@@ -1,0 +1,4 @@
+[
+  { "name": "Freelance Desk", "cwdIncludes": ["/freelance-desk"], "textPattern": "\\b(live Desk|the Desk|freelance[- ]desk|Redesign lane|Lane E)\\b" },
+  { "name": "TermFleet", "cwdIncludes": ["/devops/termfleet"], "textPattern": "\\b(termfleet|termcontrol|Catch-all lane|Reliability lane|Communication lane)\\b" }
+]
