@@ -211,8 +211,12 @@ export function markRepeatedQuestions(messages) {
 
 /** Reconcile durable answers before trimming history. Legacy choice buttons sent
  * the exact option as the next operator message without an answerTo field.
- * Unrelated free text, routed messages and cancelled answers remain ambiguous.
+ * Routed messages, quote-replies and cancelled answers remain ambiguous; a plain typed message settles the questions open before it (Noam, 9 Nov).
  */
+// A question whose options are a yes/no consent (approve, allow, decline...) gates an action: unrelated typed words never answer it.
+const CONSENT_OPTION = /^\s*(?:approve|allow|yes|no|decline|deny|reject|go ahead|not now|not yet|confirm|אשר|אפשר|כן|לא|דחה|עוד לא)\b/i;
+const consentQuestion = (question) => (question?.options || []).some(option => CONSENT_OPTION.test(String(option)));
+
 export function markQuestionResolutions(messages) {
   const resolutions = new Map();
   const auditChannel = m => m.audit?.version === 1 && m.audit.actor === 'unknown' &&
@@ -220,9 +224,10 @@ export function markQuestionResolutions(messages) {
     /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(m.audit.requestId) &&
     ['authenticated-control', 'internal'].includes(m.audit.channel) ? m.audit.channel : 'unknown';
   let latest = null;
+  let asked = []; // bot questions put since his last message (R-25969/R-25973: his typed reply settles them)
   for (const m of messages) {
     if (m.role !== 'operator') latest = null;
-    if (m.role === 'bot' && m.question) latest = m;
+    if (m.role === 'bot' && m.question) { latest = m; asked.push(m); }
     if (m.role === 'question-resolution' && m.resolution === 'reopened' && auditChannel(m) !== 'unknown' && resolutions.get(m.questionId)?.state === 'dismissed')
       resolutions.delete(m.questionId);
     if (m.role === 'question-resolution' && ['answered', 'dismissed'].includes(m.resolution)) {
@@ -234,12 +239,17 @@ export function markQuestionResolutions(messages) {
     }
     if (m.role !== 'operator') continue;
     if (m.deleted?.cancelled !== true) {
+      // Noam 9 Nov: "when I answer these should be removed". A plain typed message (not routed, not a quote-reply, not a go-ahead tap)
+      // settles every bot question still open before it; an explicit answerTo below still wins for its own question.
+      if (!m.answerTo && !m.from && !m.replyTo && !m.goAheadTo && !m.listTo)
+        for (const q of asked) if (!resolutions.has(q.id) && !consentQuestion(q.question)) resolutions.set(q.id, { state: 'answered', source: 'typed-reply', id: m.id, text: m.text });
       if (m.answerTo) resolutions.set(m.answerTo, { state: 'answered', source: 'answerTo', id: m.id, text: m.text });
       else if (latest && !m.from && !m.replyTo && !m.goAheadTo && !m.listTo &&
         latest.question.options?.includes(m.text))
         resolutions.set(latest.id, { state: 'answered', source: 'legacy-exact-choice', id: m.id, text: m.text });
     }
     latest = null;
+    asked = [];
   }
   return messages.map(m => m.role === 'bot' && m.question && resolutions.has(m.id)
     ? { ...m, questionResolution: resolutions.get(m.id) } : m);

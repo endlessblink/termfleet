@@ -98,3 +98,10 @@ test('"press Allow" with no folder card, or an internal status word, is held (No
   assert.equal(replyProblem('yes', 'I need the folder.\n[access: /home/x/skills]', { running: 0 })?.kind ?? null, null);
   assert.equal(replyProblem('yes', 'Done. The report is at /home/x/my_report_final.md', { running: 0 })?.kind ?? null, null);
 });
+
+test('a line that is only a status token is removed from the shown reply, and in_progress counts as an internal word (Noam R-25975)', async () => {
+  const { stripCockpitLines, replyProblem: problem } = await import('../bridge/reply-contract.mjs');
+  assert.equal(stripCockpitLines('Claude has closed.\n\nin_progress\n\nNext I reopen it.'), 'Claude has closed.\n\n\n\nNext I reopen it.');
+  assert.equal(problem('yes', 'Blocked. Status is in_progress now.', { running: 0 })?.kind, 'dead-allow');
+  assert.equal(problem('yes', 'Done. See `in_progress` in the code.', { running: 0 })?.kind ?? null, null);
+});

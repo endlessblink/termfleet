@@ -109,3 +109,17 @@ test('identical terminal prompt cards collapse to the newest; a different one an
   const after = markRepeatedTerminalAsks([card('1'), { id: 'o', role: 'operator', text: 'ok' }, card('2')]);
   assert.equal(after.filter((m) => m.repeated).length, 0);
 });
+
+test('a plain typed message settles open choice questions but never a consent question (Noam 9 Nov, R-25969/R-25973)', async () => {
+  const { markQuestionResolutions } = await import('../bridge/bot-questions.mjs');
+  const out = markQuestionResolutions([
+    { id: 'q1', role: 'bot', question: { text: 'Which video?', options: ['I will share a link', 'I will describe it'] } },
+    { id: 'c1', role: 'bot', question: { text: 'May I deploy?', options: ['Approve', 'Decline'] } },
+    { id: 'typed', role: 'operator', text: 'what do you mean?' },
+    { id: 'q2', role: 'bot', question: { text: 'Continue the story?', options: ['Yes, extend', 'Not decided'] } },
+    { id: 'tap', role: 'operator', text: 'Yes, extend', answerTo: 'q2' },
+  ]);
+  assert.equal(out[0].questionResolution?.source, 'typed-reply');
+  assert.equal(out[1].questionResolution, undefined);
+  assert.equal(out[3].questionResolution?.source, 'answerTo');
+});

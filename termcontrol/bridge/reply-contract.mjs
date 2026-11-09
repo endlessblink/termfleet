@@ -25,7 +25,9 @@ const MANUAL_ERRAND = /(?:\b(?:open|go to|click|tap|press|switch to)\b[^.\n]{0,4
 // R-25939/R-25941 (Noam 9 Nov): a reply told him "press Allow ... manual_action_required" when no Allow button existed anywhere, and showed an internal status code.
 // The only real Allow is the folder card made from an [access: /folder] line, so any other "click Allow" is a dead end.
 const DEAD_ALLOW = /(?:\b(?:click|tap|press)\b[^.\n]{0,20}\b(?:Allow|Approve)\b|(?:תלחץ|לחץ|לחצי)[^.\n]{0,20}(?:Allow|אפשר|אשר))/i;
-const STATUS_CODE = /\b[a-z]{3,}(?:_[a-z]{2,}){1,4}\b/;
+const STATUS_CODE = /\b[a-z]{2,}(?:_[a-z]{2,}){1,4}\b/;
+// A line that is nothing but a status token (in_progress, needs_approval) is machine output, never a sentence for Noam (R-25975).
+const STATUS_LINE = /^[ \t]*[a-z]{2,}(?:_[a-z]{2,}){1,4}[ \t]*$/gm;
 const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
 const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
@@ -42,6 +44,7 @@ export function requestsPrompt(text) {
 export function stripCockpitLines(text) {
   return replyParts(text).map(part => part.code ? part.text : part.text
     .replace(COCKPIT, '')
+    .replace(STATUS_LINE, '')
     .replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ')
     .replace(/\s*\[done:[^\]]*\]/gi, '')).join('').trim();
 }
