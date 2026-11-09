@@ -3677,6 +3677,14 @@ export class Bots {
     return this.read(id)?.ownerTaskIntake;
   }
 
+  // 9 Nov (Noam: "no terminal was opened, nothing happened"): an internal nudge the bot queued for itself (e.g. "[Closing reply needed]" after an
+  // empty reply) made the queue longer than the saved receipt, so the receipt gate never opened and his messages waited for ever.
+  // The gate compares only the owner's own texts; bracketed internal nudges that are not one of the receipt's origins are not his words.
+  ownerQueueOnly(id, intake, list = this.queues.get(id) || []) {
+    const origins = intake?.origins || [];
+    return list.filter(text => !(/^\[[^\]]{3,60}\]/.test(String(text)) && !origins.some(origin => origin.brainSha256 === assignmentDigest(text))));
+  }
+
   async drainTurns(id) {
     const coordination = this.coordinationTurns?.get(id);
     if (coordination) return this.drainCoordination(id, coordination);
@@ -3687,7 +3695,7 @@ export class Bots {
       if(intake?.state==='pending')intake=this.releaseStaleIntake(id)||intake;
       const pendingOwner=intake?.state==='pending';
       if(intake && intake.state!=='admitted' && (pendingOwner || (this.queues.get(id)||[]).some(text=>assignmentDigest(text)===intake.brainSha256))
-        && !this.busyOwnerTaskReady(id,this.queues.get(id)||[]))return;
+        && !this.busyOwnerTaskReady(id,this.ownerQueueOnly(id,intake)))return;
       const waiting = this.queues.get(id).splice(0);
       const state = this.read(id);
       const diagnostic = text => Object.values(state?.helperEvents || {}).find(event => event.state === 'pending' && event.continuation?.phase === 'review' && event.queueText === text);
@@ -3755,7 +3763,7 @@ export class Bots {
           return;
         }
         if(pendingOwner) {
-          if(!this.promoteBusyOwnerTask(id,texts)) {
+          if(!this.promoteBusyOwnerTask(id,this.ownerQueueOnly(id,this.read(id)?.ownerTaskIntake,texts))) {
             this.queues.set(id,[...texts,...(this.queues.get(id)||[])]);this.running.delete(id);return;
           }
           // Promotion replaced the durable claim; do not overwrite it with the
@@ -4268,7 +4276,7 @@ export class Bots {
         || bot.inflight || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
         || this.verifyingProviders?.has(id) || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
-        || !receipt.origins?.length || receipt.origins.length!==texts.length || JSON.stringify(bot.queued)!==JSON.stringify(texts)
+        || !receipt.origins?.length || receipt.origins.length!==texts.length || JSON.stringify(this.ownerQueueOnly(id,receipt,bot.queued||[]))!==JSON.stringify(texts)
         || receipt.origins.some((origin,index)=>assignmentDigest(texts[index])!==origin.brainSha256)
         || (fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
         || pendingChatQuestions(this.strictTaskChat(id)).length)return false;
@@ -4528,7 +4536,7 @@ export class Bots {
       if(bot?.ownerTaskIntake){
         const receipt=bot.ownerTaskIntake;
         if(receipt.state==='pending'){
-          if(this.busyOwnerSettlementCurrent(bot,receipt) && this.busyOwnerTaskReady(id,bot.queued||[])){
+          if(this.busyOwnerSettlementCurrent(bot,receipt) && this.busyOwnerTaskReady(id,this.ownerQueueOnly(id,receipt,bot.queued||[]))){
             this.queues.set(id,[...bot.queued]);this.drain(id);resumed++;
           } else if (!bot.inflight && (bot.queued || []).length && this.now() - Number(receipt.at || 0) > 5 * 60_000
             && !readPrompts(this.folder(id)).some((p) => Number(p.at) >= Number(receipt.at || 0))) {
