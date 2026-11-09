@@ -22,14 +22,14 @@ test('a started terminal with no owner is listed; one with an owner is not', asy
   assert.equal(out[0].kind, 'no-owner');
 });
 
-test('a dead terminal is listed, with or without an owner', async () => {
+test('a dead terminal is listed only when nobody owns it (Noam R-25657: the Income-Zen helper he asked for is not unasked)', async () => {
   const auditUnaskedTerminals = await load();
   const out = auditUnaskedTerminals({
     now: NOW,
     records: [rec({}), rec({ requestId: 'r2', childPaneId: 'terminal-b' })],
     owners: { helperPanes: new Set(['terminal-b']), livePanes: new Set() },
   });
-  assert.deepEqual(out.map((f) => f.kind).sort(), ['dead', 'dead-no-owner']);
+  assert.deepEqual(out.map((f) => f.kind).sort(), ['dead-no-owner']);
 });
 
 test('a terminal started a minute ago is given time, and failed starts are not terminals', async () => {

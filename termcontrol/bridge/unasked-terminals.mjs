@@ -20,7 +20,7 @@ export function auditUnaskedTerminals({ records = [], owners = {}, now = Date.no
     const owner = helperPanes.has(pane) ? 'bot-helper' : askedBy.get(r.requestId) || (r.parentPaneId && live.has(r.parentPaneId) ? 'live-parent' : null);
     const title = String(r.request?.title || r.request?.task || '').replace(/\s+/g, ' ').slice(0, 80);
     if (!owner) findings.push({ requestId: r.requestId, pane, provider: r.provider, kind: live.has(pane) ? 'no-owner' : 'dead-no-owner', title, ageMin: Math.round(age / 60_000) });
-    else if (!live.has(pane)) findings.push({ requestId: r.requestId, pane, provider: r.provider, kind: 'dead', owner, title, ageMin: Math.round(age / 60_000) });
+    // A dead terminal that someone asked for (a bot's helper, Noam's own request) is finished work, not an unasked terminal (Noam R-25657).
   }
   return findings;
 }
