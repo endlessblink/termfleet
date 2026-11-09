@@ -5,6 +5,7 @@
 // Off switch: TERMFLEET_NO_PATCH=off.
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { stopGuard } from './lib/stop-loop-guard.mjs';
 import path from 'node:path';
 import { exempt, targetFile, GATED_TOOL } from './termfleet-sure-gate.mjs';
 import { REPO, readActive, ACTIVE_MAX_AGE_MS } from './lib/plan-gate.mjs';
@@ -37,6 +38,6 @@ if (startedAsCommand) {
   } else {
     let transcript = ''; try { transcript = readFileSync(payload.transcript_path, 'utf8'); } catch { process.exit(0); }
     const r = decideStop({ text: lastAssistantText(transcript) });
-    if (!r.ok) { process.stderr.write(r.message + '\n'); process.exit(2); }
+    if (!r.ok && stopGuard({ session: payload.session_id, gate: 'no-patch-gate', reason: r.message }).block) { process.stderr.write(r.message + '\n'); process.exit(2); }
   }
 }

@@ -4,6 +4,7 @@
 // Off (emergency only): TERMFLEET_CLAIM_GATE=off.
 import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { stopGuard } from './lib/stop-loop-guard.mjs';
 
 // A sentence that says something is NOT done, still open or unproven is honest and never blocked.
 const NEGATION = /\b(not|no|never|nothing|n't|yet|still|unproven|unverified|until|waiting|owed|open|to do|next|will|would|should|if|once|when|before|plan|draft|tested but|earlier|previously|already|as of|at \d\d:\d\d|on \d\d? Nov)\b|n’t/i;
@@ -64,5 +65,5 @@ if (startedAsCommand) {
   let payload = {}; try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
   let transcript = ''; try { transcript = readFileSync(payload.transcript_path, 'utf8'); } catch { process.exit(0); }
   const r = decideClaims({ text: lastAssistantText(transcript), toolText: currentTurnToolText(transcript) });
-  if (!r.ok) { process.stderr.write(r.message + '\n'); process.exit(2); }
+  if (!r.ok && stopGuard({ session: payload.session_id, gate: 'claim-gate', reason: r.message }).block) { process.stderr.write(r.message + '\n'); process.exit(2); }
 }

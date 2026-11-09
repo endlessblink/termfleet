@@ -6,6 +6,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { decideLive, liveFacts, gitFor, filesTouched } from './lib/live-status.mjs';
+import { stopGuard } from './lib/stop-loop-guard.mjs';
 
 /** Pure: does the final message state the computed verdict? */
 export function decideLiveGate({ text, result }) {
@@ -41,14 +42,15 @@ function lastAssistantText(transcript) {
 
 const startedAsCommand = (() => { try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
 if (startedAsCommand) {
+  let payload = {};
   try {
-    const payload = JSON.parse(readFileSync(0, 'utf8') || '{}');
+    payload = JSON.parse(readFileSync(0, 'utf8') || '{}');
     const transcript = readFileSync(payload.transcript_path, 'utf8');
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const { inputs, since } = currentTurn(transcript);
     const files = filesTouched({ inputs, repo, since });
     const result = decideLive({ files, facts: liveFacts(), git: gitFor(repo) });
     const r = decideLiveGate({ text: lastAssistantText(transcript), result });
-    if (!r.ok) { process.stderr.write(r.message + '\n'); process.exit(2); }
+    if (!r.ok && stopGuard({ session: payload.session_id, gate: 'live-gate', reason: r.message }).block) { process.stderr.write(r.message + '\n'); process.exit(2); }
   } catch { process.exit(0); }
 }
