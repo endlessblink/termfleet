@@ -1770,6 +1770,33 @@ body.show-removed .bots-home .removed-bots{display:block!important}
 .bots-home .bot-row::after{content:"";display:none;grid-row:1/3;grid-column:3;justify-self:end;align-self:center;width:7px;height:7px;border-radius:50%}
 .bots-home .bot-row:is([data-state=needs-you],[data-state=pending])::after{display:block;background:var(--accent)}
 .bots-home .bot-row:is([data-state=working],[data-state=agents])::after{display:block;background:var(--ready,#7fb88c)}
+/* Bot folders (Noam 2026-11-09, R-25946: "folders in the agents view / labels I can fold"). The arrow sits in the faces'
+   column, so a folder's name lines up with the bot names under it. A folded folder keeps one dot, in the same place as a
+   bot's own dot, when a bot inside needs him (orange) or is working (green). */
+.bots-home .bot-folder{margin:0;min-width:0}
+.bots-home .bot-row+.bot-folder{margin-top:10px}
+.bots-home .bot-folder+.bot-folder{margin-top:2px}
+.bots-home .bot-folder-head{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 12px;border-radius:10px;list-style:none;cursor:pointer;color:var(--q-mid);font-size:13px;font-weight:500;line-height:1.3;user-select:none;-webkit-user-select:none}
+.bots-home .bot-folder-head::-webkit-details-marker{display:none}
+.bots-home .bot-folder-head:hover{background:var(--q-hover);color:var(--text)}
+.bots-home .bot-folder-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bots-home .bf-chevron{flex:none;width:30px;height:14px;color:var(--q-mid)}
+:root:dir(rtl) .bots-home .bf-chevron{transform:scaleX(-1)}
+.bots-home .bot-folder[open]>.bot-folder-head .bf-chevron{transform:rotate(90deg)}
+.bots-home .bf-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bots-home .bf-count{flex:none;margin-inline-start:-4px;font:11px/1.6 var(--mono);color:var(--q-mid);font-variant-numeric:tabular-nums}
+.bots-home .bf-more{flex:none;margin-inline-start:auto;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid);font:inherit;font-size:16px;line-height:1;cursor:pointer;opacity:0}
+.bots-home .bot-folder-head:hover .bf-more,.bots-home .bf-more:focus-visible{opacity:1}
+.bots-home .bf-more:hover{background:var(--q-hover);color:var(--text)}
+.bots-home .bf-more:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media(hover:none){.bots-home .bf-more{opacity:1}}
+.bots-home .bf-signal{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.bots-home .bf-signal[data-signal=working]{background:var(--ready,#7fb88c)}
+.bots-home .bot-folder[open] .bf-signal{display:none}
+.bots-home .bot-folder-rows{display:grid;gap:2px;min-width:0}
+.bots-home .bf-empty{margin:0;padding:2px 12px 12px;padding-inline-start:54px;max-width:40ch;color:var(--q-mid);font-size:12.5px;line-height:1.5}
+.bots-home .bot-folder.search-miss{display:none}
+@media(prefers-reduced-motion:no-preference){.bots-home .bf-chevron{transition:transform .16s cubic-bezier(.16,1,.3,1)}.bots-home .bot-folder-head{transition:background-color .15s cubic-bezier(.16,1,.3,1)}}
 /* Top icons (Noam 2026-11-07: "the icons at the top feel messy"): one 40px cell per icon, no gaps, numbers become
    small corner dots, so the row reads as one even line like the reference's. */
 .fleet-content>.fleet-tabs{gap:0;padding:0 0 0 8px}
@@ -2848,7 +2875,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops(null);});}
 // open a menu that presses the sidebar's own buttons, so every action has one implementation and two doors.
 const FM_PATH={plus:'M12 6v12M6 12h12',group:'M9 6a3 3 0 100 6 3 3 0 000-6zM3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5',fplus:'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10v5M9.5 12.5h5',room:'M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H10l-5 4v-4a2 2 0 01-1-2zM12 8v5M9.5 10.5h5',sort:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6',sweep:'M14 4l6 6M12 8l-8 8 4 4 8-8zM7 13l4 4',sel:'M4 4h16v16H4zM8 12l3 3 5-6',trash:'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',act:'M3 12h4l3-7 4 14 3-7h4',use:'M7 19V9M12 19V5M17 19v-7',bell:'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0',phone:'M7 3h10v18H7zM11 18h2',skills:'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z'};
 const FM_SETS={
-  create:()=>[['plus',ui('New bot','בוט חדש'),'bots','.new-bot'],['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['plus',ui('New agent','סוכן חדש'),'terminals','.global-new-agent'],['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder'],['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']],
+  create:()=>[['plus',ui('New bot','בוט חדש'),'bots','.new-bot'],['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['plus',ui('New agent','סוכן חדש'),'terminals','.global-new-agent'],(document.querySelector('.fleet-content')?.dataset.tab==='terminals'?['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder']:['fplus',ui('New folder','תיקייה חדשה'),'bots','[data-key=new-folder-row-bots]']),['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']],
   manage:()=>[['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],'-',['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
   bots:()=>[['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
   terminals:()=>[['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']]
@@ -3308,9 +3335,9 @@ let lastFleetData=null;
 // שאני עובד פר נושא / להסתיר", "7 days", quiet chats in "תיקייה ברורה ... לחלק לקטגוריות", unread on
 // top on the phone). His choices live on the bridge per owner (list-folders.mjs); who is archived is
 // worked out here from live facts, the same rule as the bridge's isArchived.
-const emptyFolders={folders:[],members:{},archiveCats:[],archiveCat:{},keepActive:{},archiveDays:7};
+const emptyFolders={folders:[],members:{},botFolders:[],botMembers:{},archiveCats:[],archiveCat:{},keepActive:{},archiveDays:7};
 // Any answer that is not the full shape (an older bridge, an error page) reads as no folders yet.
-const foldersShape=v=>v && Array.isArray(v.folders)?{...emptyFolders,...v,archiveCats:Array.isArray(v.archiveCats)?v.archiveCats:[]}:null;
+const foldersShape=v=>v && Array.isArray(v.folders)?{...emptyFolders,...v,archiveCats:Array.isArray(v.archiveCats)?v.archiveCats:[],botFolders:Array.isArray(v.botFolders)?v.botFolders:[],botMembers:v.botMembers && typeof v.botMembers==='object'?v.botMembers:{}}:null;
 let listFoldersState=null;
 const folderSvg='<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 5.5a1 1 0 0 1 1-1h4.2l1.8 1.8h7a1 1 0 0 1 1 1v8.2a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1Z"/></svg>';
 const archiveSvg='<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="4" rx="1"/><path d="M4 7.5v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8M8 11h4"/></svg>';
@@ -3343,25 +3370,25 @@ function listSheet(title,body,wire,returnFocus){
 }
 const sheetChoice=(attrs,label,mark='')=>`<button type="button" class="choice" ${attrs}><span dir="auto">${esc(label)}</span><span>${mark}</span></button>`;
 const sheetForm=(id,label,placeholder,button)=>`<form class="sheet-form" data-form="${id}"><label for="sheet-${id}">${label}</label><input id="sheet-${id}" maxlength="48" dir="auto" placeholder="${esc(placeholder)}" autocomplete="off"><button type="submit" class="sheet-primary">${button}</button></form>`;
-function moveFolderSheet(id,name,from){
-  const lf=listFoldersState || emptyFolders,cur=lf.members?.[id] || '';
-  listSheet(ui('Move to folder','העברה לתיקייה'),`<p dir="auto">${esc(name)}</p><div class="choices">${lf.folders.map(f=>sheetChoice(`data-to="${esc(f.id)}"`,f.name+(f.hidden?ui(' · hidden',' · מוסתרת'):''),f.id===cur?'✓':'')).join('')}${sheetChoice('data-to=""',ui('No folder (back to its project)','בלי תיקייה (חזרה לפרויקט)'),cur?'':'✓')}</div>${sheetForm('folder',ui('New folder','תיקייה חדשה'),ui('For example, Studio','למשל, סטודיו'),ui('Create and move here','יצירה והעברה לכאן'))}`,(wrap,run)=>{
-    wrap.querySelectorAll('[data-to]').forEach(b=>{b.onclick=()=>run({op:'move',pane:id,folder:b.dataset.to || null});});
-    wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({op:'create',name:wrap.querySelector('input').value,pane:id});};
+function moveFolderSheet(id,name,from,bots=false){
+  const lf=listFoldersState || emptyFolders,list=bots?lf.botFolders:lf.folders,cur=(bots?lf.botMembers:lf.members)?.[id] || '',scope=bots?{scope:'bots'}:{};
+  listSheet(ui('Move to folder','העברה לתיקייה'),`<p dir="auto">${esc(name)}</p><div class="choices">${list.map(f=>sheetChoice(`data-to="${esc(f.id)}"`,f.name+(f.hidden?ui(' · hidden',' · מוסתרת'):''),f.id===cur?'✓':'')).join('')}${sheetChoice('data-to=""',bots?ui('No folder','בלי תיקייה'):ui('No folder (back to its project)','בלי תיקייה (חזרה לפרויקט)'),cur?'':'✓')}</div>${sheetForm('folder',ui('New folder','תיקייה חדשה'),ui('For example, Studio','למשל, סטודיו'),ui('Create and move here','יצירה והעברה לכאן'))}`,(wrap,run)=>{
+    wrap.querySelectorAll('[data-to]').forEach(b=>{b.onclick=()=>run({...scope,op:'move',pane:id,folder:b.dataset.to || null});});
+    wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({...scope,op:'create',name:wrap.querySelector('input').value,pane:id});};
   },from);
 }
-function newFolderSheet(from,made){
-  listSheet(ui('New folder','תיקייה חדשה'),`<p>${ui('Folders are your own topics. Move a chat into one from its ⋯ menu, or drag it onto the folder on a computer.','תיקיות הן הנושאים שלכם. מעבירים שיחה מתפריט ⋯ שלה, או גוררים אותה לתיקייה במחשב.')}</p>${sheetForm('folder',ui('Folder name','שם התיקייה'),ui('For example, Studio','למשל, סטודיו'),ui('Create folder','יצירת תיקייה'))}`,(wrap,run)=>{wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({op:'create',name:wrap.querySelector('input').value}).then(ok=>{if(ok)made?.();});};},from);
+function newFolderSheet(from,made,bots=false){
+  listSheet(ui('New folder','תיקייה חדשה'),`<p>${bots?ui('Folders are your own labels for bots. Right-click a bot (press and hold on a phone) and choose Move to folder. Click a folder name to fold it.','תיקיות הן התוויות שלכם לבוטים. לחיצה ימנית על בוט (לחיצה ארוכה בטלפון) ואז ״העברה לתיקייה״. לחיצה על שם התיקייה מקפלת אותה.'):ui('Folders are your own topics. Move a chat into one from its ⋯ menu, or drag it onto the folder on a computer.','תיקיות הן הנושאים שלכם. מעבירים שיחה מתפריט ⋯ שלה, או גוררים אותה לתיקייה במחשב.')}</p>${sheetForm('folder',ui('Folder name','שם התיקייה'),ui('For example, Studio','למשל, סטודיו'),ui('Create folder','יצירת תיקייה'))}`,(wrap,run)=>{wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({...(bots?{scope:'bots'}:{}),op:'create',name:wrap.querySelector('input').value}).then(ok=>{if(ok)made?.();});};},from);
 }
-function folderMenuSheet(fid,from){
-  const lf=listFoldersState || emptyFolders,f=lf.folders.find(x=>x.id===fid);if(!f)return;const at=lf.folders.indexOf(f);
-  listSheet(f.name,`<div class="choices">${sheetChoice('data-hide',f.hidden?ui('Show folder','הצגת התיקייה'):ui('Hide folder','הסתרת התיקייה'))}${at>0?sheetChoice('data-up',ui('Move up','הזזה למעלה')):''}${at<lf.folders.length-1?sheetChoice('data-down',ui('Move down','הזזה למטה')):''}${sheetChoice('data-remove',ui('Remove folder','הסרת התיקייה'))}</div><p class="hint">${ui('Hiding or removing a folder never closes a chat. Chats waiting for you stay in Needs you.','הסתרה או הסרה של תיקייה לא סוגרות שיחה. שיחות שממתינות לכם נשארות ב״דורשים מענה״.')}</p>${sheetForm('rename',ui('Rename','שינוי שם'),f.name,ui('Save name','שמירת השם'))}`,(wrap,run)=>{
-    wrap.querySelector('[data-hide]').onclick=()=>run({op:'hide',id:fid,hidden:!f.hidden});
-    wrap.querySelector('[data-up]')?.addEventListener('click',()=>run({op:'order',id:fid,direction:'up'}));
-    wrap.querySelector('[data-down]')?.addEventListener('click',()=>run({op:'order',id:fid,direction:'down'}));
-    wrap.querySelector('[data-remove]').onclick=()=>run({op:'remove',id:fid});
+function folderMenuSheet(fid,from,bots=false){
+  const lf=listFoldersState || emptyFolders,list=bots?lf.botFolders:lf.folders,f=list.find(x=>x.id===fid);if(!f)return;const at=list.indexOf(f),scope=bots?{scope:'bots'}:{};
+  listSheet(f.name,`<div class="choices">${bots?'':sheetChoice('data-hide',f.hidden?ui('Show folder','הצגת התיקייה'):ui('Hide folder','הסתרת התיקייה'))}${at>0?sheetChoice('data-up',ui('Move up','הזזה למעלה')):''}${at<list.length-1?sheetChoice('data-down',ui('Move down','הזזה למטה')):''}${sheetChoice('data-remove',ui('Remove folder','הסרת התיקייה'))}</div><p class="hint">${bots?ui('Removing a folder never removes a bot. Its bots go back to the main list.','הסרת תיקייה לא מסירה בוט. הבוטים שלה חוזרים לרשימה הראשית.'):ui('Hiding or removing a folder never closes a chat. Chats waiting for you stay in Needs you.','הסתרה או הסרה של תיקייה לא סוגרות שיחה. שיחות שממתינות לכם נשארות ב״דורשים מענה״.')}</p>${sheetForm('rename',ui('Rename','שינוי שם'),f.name,ui('Save name','שמירת השם'))}`,(wrap,run)=>{
+    wrap.querySelector('[data-hide]')?.addEventListener('click',()=>run({op:'hide',id:fid,hidden:!f.hidden}));
+    wrap.querySelector('[data-up]')?.addEventListener('click',()=>run({...scope,op:'order',id:fid,direction:'up'}));
+    wrap.querySelector('[data-down]')?.addEventListener('click',()=>run({...scope,op:'order',id:fid,direction:'down'}));
+    wrap.querySelector('[data-remove]').onclick=()=>run({...scope,op:'remove',id:fid});
     const input=wrap.querySelector('input');input.value=f.name;
-    wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({op:'rename',id:fid,name:input.value});};
+    wrap.querySelector('[data-form]').onsubmit=e=>{e.preventDefault();run({...scope,op:'rename',id:fid,name:input.value});};
   },from);
 }
 function archiveCatSheet(id,name,from){
@@ -3404,7 +3431,11 @@ function wireListFolders(container,onPhone){
   container.querySelectorAll('details[data-folder]').forEach(el=>{el.ontoggle=()=>{const f=(listFoldersState || emptyFolders).folders.find(x=>x.id===el.dataset.folder);if(f && f.collapsed===el.open)folderChange({op:'collapse',id:f.id,collapsed:!el.open}).catch(()=>{});};});
   const arch=container.querySelector('details[data-archive]');if(arch)arch.ontoggle=()=>{try{sessionStorage.setItem('termcontrol-archive-open',arch.open?'open':'closed');}catch{}};
   container.querySelectorAll('[data-show-folder]').forEach(b=>{b.onclick=()=>folderChange({op:'hide',id:b.dataset.showFolder,hidden:false}).catch(e=>note(e.message,true));});
-  container.querySelectorAll('.new-folder,.new-folder-row').forEach(b=>{b.onclick=()=>newFolderSheet(b,b.dataset.key==='new-folder-row-bots'?()=>{pickedFleetTab='terminals';try{localStorage.setItem('termcontrol-fleet-tab','terminals');}catch{}fleet(Boolean(focusedPane),{fromCache:true});}:null);});
+  container.querySelectorAll('.new-folder,.new-folder-row').forEach(b=>{b.onclick=()=>newFolderSheet(b,null,b.dataset.key==='new-folder-row-bots');});
+  // Bot folders: the ⋯ on a folder, and folding it (kept on the bridge so the phone and the PC agree). A search opens folders
+  // by itself to show its hits; that is never saved as his choice.
+  container.querySelectorAll('[data-bot-folder-menu]').forEach(b=>{b.onclick=e=>{e.preventDefault();e.stopPropagation();folderMenuSheet(b.dataset.botFolderMenu,b,true);};});
+  container.querySelectorAll('details[data-bot-folder]').forEach(el=>{el.ontoggle=()=>{if(fleetQuery.trim())return;const f=(listFoldersState || emptyFolders).botFolders.find(x=>x.id===el.dataset.botFolder);if(f && Boolean(f.collapsed)===el.open)folderChange({scope:'bots',op:'collapse',id:f.id,collapsed:!el.open}).catch(()=>{});};});
   // A computer drags a chat onto a folder (or back onto a project); the ⋯ menu does the same on a phone.
   container.querySelectorAll('.pane').forEach(el=>{el.draggable=!onPhone;});
   if(container.dataset.folderDrag)return;container.dataset.folderDrag='1';
@@ -3540,7 +3571,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   // room" (R-15310): a small labelled button on the search row, on both tabs, still named in words.
   const folderButton=(key,hint)=>`<button type="button" class="new-folder-row" data-key="${key}" title="${esc(hint)}"><span class="new-folder-plus" aria-hidden="true">+</span>${folderSvg}<span class="new-folder-label">${ui('New folder','תיקייה חדשה')}</span></button>`;
   const folderRow=folderButton('new-folder-row',ui('New folder: sort chats by topic','תיקייה חדשה: למיין שיחות לפי נושא'));
-  const botsFolderRow=folderButton('new-folder-row-bots',ui('New folder for terminal chats','תיקייה חדשה לשיחות במסופים'));
+  const botsFolderRow=folderButton('new-folder-row-bots',ui('New folder: sort your bots by topic','תיקייה חדשה: למיין בוטים לפי נושא'));
   const listParts=floatedHtml+folderSectionsHtml(panes,lf,skipIds,paneOrder,new Set(floatedList.map(p=>p.id)));
   const listEnd=archiveSectionHtml(archivedList,lf)+hiddenFoldersHtml(lf);
   const root=background?sideContent:main;
@@ -4078,8 +4109,25 @@ async function confirmBotBatch(ids,action,returnFocus){
 }
 
 let botSelectionMode=false,botSelection=new Set(),botSelectionScope='all';
+// Bot folders (Noam 2026-11-09, R-25946: "folders in the agents view / labels I can fold"). His own labels over the bots
+// list. Bots in no folder stay on top exactly as before; a folded folder still shows one dot when a bot inside needs him
+// or is working, so folding never hides that.
+const chevronSvg='<svg class="bf-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+function botFoldersHtml(shown,row,kinds){
+  const lf=listFoldersState || emptyFolders,folders=lf.botFolders || [],members=lf.botMembers || {};
+  if(!folders.length)return shown.map(row).join('');
+  const known=new Set(folders.map(f=>f.id)),loose=shown.filter(b=>!known.has(members[b.id]));
+  return loose.map(row).join('')+folders.map(f=>{
+    const mine=shown.filter(b=>members[b.id]===f.id),rows=mine.map(row).join('');
+    const needs=mine.filter(b=>['needs-you','pending'].includes(kinds.get(b.id))).length,busy=mine.filter(b=>['working','agents'].includes(kinds.get(b.id))).length;
+    const signal=needs?['needs',ui(needs===1?'1 bot needs you':`${needs} bots need you`,needs===1?'בוט אחד דורש מענה':`${needs} בוטים דורשים מענה`)]:busy?['working',ui(busy===1?'1 bot working':`${busy} bots working`,busy===1?'בוט אחד עובד':`${busy} בוטים עובדים`)]:null;
+    const count=ui(mine.length===1?'1 bot':`${mine.length} bots`,mine.length===1?'בוט אחד':`${mine.length} בוטים`);
+    return `<details class="bot-folder" data-key="bfolder:${esc(f.id)}" data-bot-folder="${esc(f.id)}"${f.collapsed?' data-collapsed="1"':' open'}><summary class="bot-folder-head">${chevronSvg}<span class="bf-name" dir="auto">${esc(f.name)}</span><span class="bf-count" aria-label="${esc(count)}">${mine.length}</span><button type="button" class="bf-more" data-bot-folder-menu="${esc(f.id)}" aria-label="${esc(ui('Folder options:','אפשרויות תיקייה:')+' '+f.name)}" title="${ui('Folder options','אפשרויות תיקייה')}">⋯</button>${signal?`<span class="bf-signal" data-signal="${signal[0]}" role="img" aria-label="${esc(signal[1])}" title="${esc(signal[1])}"></span>`:''}</summary><div class="bot-folder-rows">${rows || `<p class="bf-empty" data-key="bfempty:${esc(f.id)}">${ui('Nothing here yet. Right-click a bot and choose Move to folder.','עוד ריק. לחיצה ימנית על בוט ואז ״העברה לתיקייה״.')}</p>`}</div></details>`;
+  }).join('');
+}
 function botsHomeHtml(data){
   const bots=data?.bots || [];
+  const kinds=new Map();
   const row=b=>{
     const unread=Number(b.unread) || 0,n=Number(b.waitingOn) || 0,said=esc(b.last?.text || b.job || '');
     const projected=botAttention(b),attention=projected?.diagnosticOnly?null:projected;
@@ -4094,6 +4142,7 @@ function botsHomeHtml(data){
       :['idle',ui('Idle','פנוי'),said];
     // Noam 2 Nov: "a small red icon is enough": a bot that needs him shows one red dot, not the question text.
     const line=kind==='needs-you'?`<span class="rs-redicon" role="img" aria-label="${esc(words)}" title="${esc(words)}"></span>`:(words?stateChip(kind,words):'')+(detail?`<span class="rs-detail" dir="auto">${detail}</span>`:'');
+    kinds.set(b.id,kind);
     const at=Number(new Date(b.lastAt || 0));
     const prog=rowProgressHtml(kind==='working' || kind==='agents',b.helperProgress?.steps);
     return `<button type="button" class="room-row bot-row${unread?' unread':''}" data-state="${kind}" data-bot="${esc(b.id)}" data-key="bot:${esc(b.id)}"${detail?` title="${detail}"`:''}${attention?' data-bot-help="1"':''}${botSelectionMode?` aria-pressed="${botSelection.has(b.id)}"`:''} aria-label="${esc(b.name)}, ${words}${unread?', '+ui(`${unread} unread`,`${unread} לא נקראו`):''}">${prog}${botSelectionMode?`<span class="bot-select-mark" aria-hidden="true">${botSelection.has(b.id)?'✓':''}</span>`:''}${botAvatar(b,48)}<span class="room-copy"><span class="bot-top"><span class="room-name" dir="auto">${b.pinned?'📌 ':''}${esc(b.name)}</span>${at?`<span class="bot-when">${shortWhen(at)}</span>`:''}</span><span class="room-last">${line}</span></span>${unread?`<span class="bot-unread" aria-hidden="true">${unread>99?'99+':unread}</span>`:''}</button>`;
@@ -4118,7 +4167,7 @@ function botsHomeHtml(data){
   const hiddenHtml=hidden.length?`<details class="hidden-bots" data-key="hidden-bots"><summary>${ui(`Hidden bots (${hidden.length})`,`בוטים מוסתרים (${hidden.length})`)}</summary>${hidden.map(row).join('')}</details>`:'';
   const removed=data?.archived || [];
   const removedHtml=removed.length?`<details class="removed-bots" data-key="removed-bots"><summary>${ui(`Removed bots (${removed.length})`,`בוטים שהוסרו (${removed.length})`)}</summary>${removed.map(b=>`<div class="removed-bot"><span dir="auto">${esc(b.name)}</span><button type="button" data-restore="${esc(b.id)}" data-name="${esc(b.name)}">${ui('Bring back','החזרה')}</button></div>`).join('')}</details>`:'';
-  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${groupsHtml}${shown.length?`<div class="bots-list">${shown.map(row).join('')}</div>`:intro}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
+  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${groupsHtml}${shown.length?`<div class="bots-list">${botFoldersHtml(shown,row,kinds)}</div>`:intro}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
 }
 // Bots first once there is a bot; until then the terminals (an empty Bots tab is still one tap away).
 // "How your agents are doing" (TF-096 goal item 5): three daily counts from the
@@ -5198,6 +5247,7 @@ let fleetQuery='',searchTimer=null,fleetSearchOpen=false;
 function applyFleetFilter(container){
   const q=fleetQuery.trim().toLowerCase();
   container.querySelectorAll('.pane,.bot-row,.room-row').forEach(el=>el.classList.toggle('search-miss',Boolean(q) && !el.textContent.toLowerCase().includes(q) && !(el.getAttribute('aria-label') || '').toLowerCase().includes(q)));
+  container.querySelectorAll('details[data-bot-folder]').forEach(d=>{const hit=Boolean(d.querySelector('.bot-row:not(.search-miss)'));d.classList.toggle('search-miss',Boolean(q) && !hit);const open=q?hit:!d.hasAttribute('data-collapsed');if(d.open!==open)d.open=open;});
   syncBotSelection(container);
 }
 function wireFleetSearch(container){
@@ -5534,11 +5584,12 @@ function openBotMenu(row,x,y){
   closePaneMenu();
   const id=row.dataset.bot,name=row.querySelector('.room-name')?.textContent || ui('this bot','הבוט הזה');
   const menu=document.createElement('div');menu.className='pane-menu';menu.setAttribute('role','menu');
-  menu.innerHTML=`<button type="button" role="menuitem" data-open>${ui('Open','פתיחה')}</button><button type="button" role="menuitem" class="danger" data-close>${ui('Close this bot…','סגירת הבוט…')}</button><button type="button" role="menuitem" class="danger" data-remove>${ui('Remove bot…','הסרת הבוט…')}</button>`;
+  menu.innerHTML=`<button type="button" role="menuitem" data-open>${ui('Open','פתיחה')}</button><button type="button" role="menuitem" data-move-folder>${ui('Move to folder…','העברה לתיקייה…')}</button><button type="button" role="menuitem" class="danger" data-close>${ui('Close this bot…','סגירת הבוט…')}</button><button type="button" role="menuitem" class="danger" data-remove>${ui('Remove bot…','הסרת הבוט…')}</button>`;
   document.body.append(menu);
   const r=menu.getBoundingClientRect();
   menu.style.left=Math.max(12,Math.min(x,innerWidth-r.width-12))+'px';menu.style.top=Math.max(12,Math.min(y,innerHeight-r.height-12))+'px';
   menu.querySelector('[data-open]').onclick=()=>{closePaneMenu();row.click();};
+  menu.querySelector('[data-move-folder]').onclick=()=>{closePaneMenu();moveFolderSheet(id,name,row,true);};
   menu.querySelector('[data-close]').onclick=()=>{closePaneMenu();confirmBotClose(id,name,row);};
   menu.querySelector('[data-remove]').onclick=()=>{closePaneMenu();confirmBotRemove(id,name,row);};
   menu.querySelector('button').focus();

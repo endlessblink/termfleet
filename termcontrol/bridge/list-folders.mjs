@@ -11,10 +11,14 @@ import { randomBytes } from 'node:crypto';
  * Which chat is archived is decided by the app from live facts (its last activity, whether it
  * waits for Noam, whether an answer is unread); this store holds only his choices: folders,
  * folder membership, archive categories, "bring back" marks and the number of quiet days.
+ *
+ * Bots have their own folders (Noam 2026-11-09, R-25946: "folders in the agents view / labels I can
+ * fold"): the same changes with `scope: 'bots'` work on botFolders / botMembers, so a folder made
+ * for bots never shows up empty among the terminal chats, and the other way round.
  */
 const file = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'list-folders.json');
 export const ARCHIVE_DAYS = [0, 7, 14, 30];
-const empty = () => ({ folders: [], members: {}, archiveCats: [], archiveCat: {}, keepActive: {}, archiveDays: 7 });
+const empty = () => ({ folders: [], members: {}, botFolders: [], botMembers: {}, archiveCats: [], archiveCat: {}, keepActive: {}, archiveDays: 7 });
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const newId = (prefix) => `${prefix}-${randomBytes(4).toString('hex')}`;
 const paneId = (v) => { const s = String(v ?? ''); if (!s || s.length > 300) throw new Error('Which conversation?'); return s; };
@@ -53,31 +57,34 @@ export class ListFolders {
   /** One change from the app. Returns the owner's whole state; throws a plain sentence on a bad request. */
   apply(owner, body = {}, now = Date.now()) {
     const s = this.read(owner);
-    const folder = (id) => { const f = s.folders.find((x) => x.id === id); if (!f) throw new Error('That folder no longer exists.'); return f; };
+    const bots = body.scope === 'bots', FK = bots ? 'botFolders' : 'folders', MK = bots ? 'botMembers' : 'members';
+    if (!Array.isArray(s[FK])) s[FK] = [];
+    if (!s[MK] || typeof s[MK] !== 'object' || Array.isArray(s[MK])) s[MK] = {};
+    const folder = (id) => { const f = s[FK].find((x) => x.id === id); if (!f) throw new Error('That folder no longer exists.'); return f; };
     switch (body.op) {
       case 'create': {
-        const f = { id: newId('f'), name: nameOf(body.name, s.folders.map((x) => x.name), 'folder'), collapsed: false, hidden: false };
-        s.folders.push(f);
-        if (body.pane) s.members[paneId(body.pane)] = f.id;
+        const f = { id: newId('f'), name: nameOf(body.name, s[FK].map((x) => x.name), 'folder'), collapsed: false, hidden: false };
+        s[FK].push(f);
+        if (body.pane) s[MK][paneId(body.pane)] = f.id;
         break;
       }
-      case 'rename': { const f = folder(body.id); f.name = nameOf(body.name, s.folders.filter((x) => x !== f).map((x) => x.name), 'folder'); break; }
+      case 'rename': { const f = folder(body.id); f.name = nameOf(body.name, s[FK].filter((x) => x !== f).map((x) => x.name), 'folder'); break; }
       case 'remove': {
         folder(body.id);
-        s.folders = s.folders.filter((x) => x.id !== body.id);
-        for (const [p, f] of Object.entries(s.members)) if (f === body.id) delete s.members[p];
+        s[FK] = s[FK].filter((x) => x.id !== body.id);
+        for (const [p, f] of Object.entries(s[MK])) if (f === body.id) delete s[MK][p];
         break;
       }
       case 'order': {
-        const f = folder(body.id), at = s.folders.indexOf(f), to = at + (body.direction === 'up' ? -1 : 1);
-        if (to >= 0 && to < s.folders.length) { s.folders.splice(at, 1); s.folders.splice(to, 0, f); }
+        const f = folder(body.id), at = s[FK].indexOf(f), to = at + (body.direction === 'up' ? -1 : 1);
+        if (to >= 0 && to < s[FK].length) { s[FK].splice(at, 1); s[FK].splice(to, 0, f); }
         break;
       }
       case 'collapse': folder(body.id).collapsed = Boolean(body.collapsed); break;
       case 'hide': folder(body.id).hidden = Boolean(body.hidden); break;
       case 'move': {
         const p = paneId(body.pane);
-        if (body.folder) { folder(body.folder); s.members[p] = body.folder; } else delete s.members[p];
+        if (body.folder) { folder(body.folder); s[MK][p] = body.folder; } else delete s[MK][p];
         break;
       }
       case 'catCreate': {
