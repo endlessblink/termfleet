@@ -4741,6 +4741,8 @@ export class Bots {
       }
       recordPrompt(this.folder(id), { turnId, text, sections: sections.map(({ name, from }) => ({ name, from })), extras: { card: extras.card, handover: extras.handover } });
       try { fs.appendFileSync(path.join(this.folder(id), 'turn-timing.jsonl'), `${JSON.stringify({ at: this.now(), stage: 'run-start', turnId, promptChars: text.length })}\n`, { mode: 0o600 }); } catch { /* timing log only */ }
+      // The bot's brain takes about 36 s to its first output (measured 9 Nov); the chat must show life at once, not after it (R-25722).
+      if (current && !current.activity) current.activity = 'Getting started on it';
       result = await this.run(runner, text, {
         bins: this.bins,
         extras,
