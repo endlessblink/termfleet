@@ -28,6 +28,8 @@ import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
+import { codexEngines, engineEnabledFor, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
+import { TURN_ENV_FILE, TURN_ENV_KEYS, writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
 import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
@@ -93,7 +95,7 @@ export const PROVIDERS = ['claude', 'codex'];
 // its Unix core names plus this run's exact context names; never put values in argv.
 const CODEX_BOT_SHELL_ENV = ['PATH', 'SHELL', 'TMPDIR', 'TEMP', 'TMP', 'HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'LOGNAME', 'USER',
   'TERMFLEET_BOT_ID', 'TERMFLEET_BOT_NAME', BOT_CALLER_TOKEN_ENV, 'TERMFLEET_BOT_TURN_STARTED_AT', 'TERMFLEET_BOT_STEER',
-  'TERMFLEET_BOT_BRIDGE_URL', 'TERMFLEET_BOT_TURN_ID', 'TERMFLEET_BOT_GENERATION_ID', 'TERMFLEET_REQUIREMENTS_ADVISORY', 'LEAN_CTX_DISABLED'];
+  'TERMFLEET_BOT_BRIDGE_URL', 'TERMFLEET_BOT_TURN_ID', 'TERMFLEET_BOT_GENERATION_ID', 'TERMFLEET_REQUIREMENTS_ADVISORY', 'LEAN_CTX_DISABLED', TURN_ENV_FILE];
 
 /** What a bot is told when its card about looks or designs was held back for having no link. */
 const heldCardNote = (q) => `[Event, not from Noam] Your question card "${String(q.text).slice(0, 300)}" was NOT shown to Noam: it asks him to choose between things he cannot see. Send the same card again now, with a line \`link: <web address or full file path>\` under the question for the page that shows all the answers, and \`- <answer> | <link>\` for each answer that has its own preview. Do not repeat the rest of your message. If there truly is nothing to look at, send the card again unchanged and it will be shown.]`;
@@ -380,9 +382,11 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     const args = first
       ? ['exec', '--json', '--skip-git-repo-check', '-C', bot.cwd, '-s', 'workspace-write', ...(bot.model ? ['-m', bot.model] : []), ...effortArgs('codex', bot), ...config, ...images, prompt]
       : ['exec', 'resume', bot.sessions.codex, '--json', '--skip-git-repo-check', ...(bot.model ? ['-m', bot.model] : []), ...effortArgs('codex', bot), ...config, ...images, prompt];
+    // S2.95: what an always-on engine needs for the same turn (same settings, same words); used only for bots switched to it.
+    const engine = { config, prompt, images: attachedPictures(text), threadId: first ? null : bot.sessions.codex, model: bot.model || null, effort: EFFORTS.includes(bot?.effort) ? bot.effort : null };
     // Large handoffs go through stdin rather than the OS's per-argument limit.
-    if (Buffer.byteLength(prompt) > 32000) { args[args.length - 1] = '-'; return { bin, args, stdin: prompt }; }
-    return { bin, args };
+    if (Buffer.byteLength(prompt) > 32000) { args[args.length - 1] = '-'; return { bin, args, stdin: prompt, engine }; }
+    return { bin, args, engine };
   }
   const bin = bins.claude || 'claude';
   const session = bot.sessions?.claude;
@@ -566,7 +570,8 @@ export const EFFORTS = ['low', 'medium', 'high'];
 export const effortArgs = (provider, bot) => !EFFORTS.includes(bot?.effort) ? [] : provider === 'claude' ? ['--effort', bot.effort] : ['-c', `model_reasoning_effort="${bot.effort}"`];
 
 /** Runs one brain turn as a child process and reports events as they come. */
-export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsage, bins, extras, env = process.env, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000, logPath = null } = {}) {
+export function runBrain(bot, text, options = {}) {
+  const { onEvent, onStart, onUsage = traceTokenUsage, bins, extras, env = process.env, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000, logPath = null, engines = codexEngines, noEngine = false } = options;
   try { assertProviderLaunch(bot.provider === 'codex' ? 'codex' : 'claude', { surface: 'bot-brain' }); }
   catch (error) {
     // A refused plan counts like an exhausted one, so the bot moves to its backup instead of failing.
@@ -585,17 +590,33 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
   // gentle scope beside the bridge, idle disk class (Agent-Manager 2026-10-22, PC unusable).
   const scopeUnit = env.TERMFLEET_GENTLE_BRAINS === '0' ? null : `termfleet-bot-${String(bot.id).replace(/[^A-Za-z0-9]/g, '')}-${Date.now()}`;
   const { bin, args } = scopeUnit ? gentleCommand(command.bin, command.args, { unit: scopeUnit }) : command;
+  // S2.95: a bot switched to the always-on engine skips the 15-24 s conversation reload. Its per-message values go to a private
+  // file the bot's commands read (the engine's own environment is fixed when it starts). Any failure before the turn is accepted
+  // ends with ENGINE_FALLBACK and this same turn runs the one-shot way below.
+  let engineSpec = null;
+  const askedText = text;
+  if (!noEngine && bot.provider === 'codex' && command.engine && logPath && engineEnabledFor(bot.id, { env })) {
+    try {
+      const turnFile = path.join(path.dirname(logPath), 'turn-env.json');
+      writeTurnEnv(turnFile, bot.id, childEnvironment);
+      const engineEnv = { ...childEnvironment, [TURN_ENV_FILE]: turnFile };
+      for (const key of TURN_ENV_KEYS) delete engineEnv[key];
+      const engineArgs = ['app-server', ...command.engine.config];
+      const wrapped = scopeUnit ? gentleCommand(command.bin, engineArgs, { unit: scopeUnit.replace('termfleet-bot-', 'termfleet-engine-') }) : { bin: command.bin, args: engineArgs };
+      engineSpec = { ...command.engine, bin: wrapped.bin, args: wrapped.args, cwd: command.cwd || bot.cwd, env: engineEnv, key: JSON.stringify([command.bin, command.engine.config, command.cwd || bot.cwd]) };
+    } catch { engineSpec = null; }
+  }
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(bin, args, {
+      child = engineSpec ? engines.turn(bot.id, engineSpec) : spawn(bin, args, {
         cwd: command.cwd || bot.cwd,
         env: childEnvironment,
         stdio: [command.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe'],
         // Own process group, so Stop and the time limits end the brain's tools too, not just the brain.
         detached: true,
       });
-      if (command.stdin) { child.stdin.on('error', () => {}); child.stdin.end(command.stdin); }
+      if (command.stdin && !engineSpec) { child.stdin.on('error', () => {}); child.stdin.end(command.stdin); }
     } catch (error) { resolve({ error: String(error.message || error) }); return; }
     let buffer = '', stderr = '', finalText = '', error = null, lastText = '', limit = null, completed = false, stopped = false, ownKill = false;
     const spoken = [];
@@ -643,7 +664,7 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     child.stdout.setEncoding('utf8');
     // Stage stamps for the 31-36 s wait to first output (R-25722): spawn, first byte, first event line.
     const stamp = (stage) => { if (!logPath) return; try { fs.appendFileSync(path.join(path.dirname(logPath), 'turn-timing.jsonl'), `${JSON.stringify({ at: Date.now(), stage })}\n`, { mode: 0o600 }); } catch { /* timing log only */ } };
-    stamp('brain-spawned');
+    stamp(engineSpec ? 'engine-turn' : 'brain-spawned');
     let firstByte = false;
     let seenThread = false, seenMessage = false;
     child.stdout.on('data', (chunk) => {
@@ -691,11 +712,13 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
       clearInterval(idle);
       // The run is over: end its container too, so nothing it started outlives it (a leftover
       // daemon held 1 GB for 6 days). Only when it ran in its own scope.
-      if (scopeUnit && bin === 'systemd-run') { try { spawn('systemctl', ['--user', 'stop', `${scopeUnit}.scope`], { stdio: 'ignore', detached: true }).unref(); } catch { /* best effort */ } }
+      if (scopeUnit && bin === 'systemd-run' && !engineSpec) { try { spawn('systemctl', ['--user', 'stop', `${scopeUnit}.scope`], { stdio: 'ignore', detached: true }).unref(); } catch { /* best effort */ } }
       keep('', `\n[exit ${code}]\n`);
       if (log !== null) try { fs.closeSync(log); } catch { /* closed */ }
       if (!limit && isLimitText(stderr)) limit = { text: stderr.trim().split('\n').pop().slice(0, 300), resetsAt: resetTime(stderr) };
       if (stopped) { resolve({ stopped: true, error: 'Stopped by Noam.', code }); return; }
+      // The always-on engine could not take this turn (nothing of it ran): run it the one-shot way, now.
+      if (engineSpec && code === ENGINE_FALLBACK && !ownKill) { stamp('engine-fallback'); console.error(`[${bot.name}] bot engine unavailable, running this turn the one-shot way: ${stderr.trim().split('\n').pop() || 'no reason given'}`); resolve(runBrain(bot, askedText, { ...options, noEngine: true })); return; }
       if (limit) { resolve({ limit, error: 'usage limit', code }); return; }
       // Killed from outside (a service restart, a stray kill): the turn is re-run, not reported as an error.
       if (!ownKill && !completed && (code === 143 || code === 137 || signal === 'SIGTERM' || signal === 'SIGKILL')) { resolve({ killed: true, error: `The brain stopped (exit ${code ?? signal}).`, code }); return; }

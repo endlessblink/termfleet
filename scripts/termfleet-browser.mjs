@@ -7,6 +7,7 @@
 //   termfleet-browser mcp      the browser tools for a bot brain (opens the browser on first use)
 //   termfleet-browser windows  which bot has which window, and whether Noam has one
 //   termfleet-browser ask-noam "<what he should do>"   a bot asks Noam to do a step in its window
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import fs, { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

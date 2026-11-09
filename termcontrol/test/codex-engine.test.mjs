@@ -1,0 +1,94 @@
+// S2.95 (Noam R-25979): an always-on engine per bot, so a message does not reload the whole conversation first.
+// A pretend engine only; no real AI. The one-shot run stays the safety net.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runBrain } from '../bridge/bots.mjs';
+import { CodexEngines, execItem, engineEnabledFor } from '../bridge/codex-engine.mjs';
+import { applyTurnEnv, writeTurnEnv, TURN_ENV_FILE } from '../../scripts/lib/turn-env.mjs';
+
+const fake = fileURLToPath(new URL('./fixtures/fake-codex-engine.mjs', import.meta.url));
+function setup(t, mode = 'ok', flag = 'all') {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-engine-'));
+  const engines = new CodexEngines();
+  t.after(() => { engines.stopAll(); fs.rmSync(dir, { recursive: true, force: true }); });
+  const log = path.join(dir, 'engine.log');
+  const bot = { id: 'bot1', name: 'Engine bot', provider: 'codex', cwd: dir, sessions: { codex: 'thread-1' } };
+  const events = [], usage = [];
+  const options = { bins: { codex: fake }, engines, logPath: path.join(dir, 'last-run.log'), onEvent: (e) => events.push(e), onUsage: (...a) => usage.push(a),
+    env: { ...process.env, TC_CODEX_ENGINE: flag, TERMFLEET_GENTLE_BRAINS: '0', FAKE_ENGINE_MODE: mode, FAKE_ENGINE_LOG: log, TC_CONFIG_DIR: dir } };
+  const lines = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
+  const stages = () => fs.readFileSync(path.join(dir, 'turn-timing.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l).stage);
+  return { dir, engines, bot, options, events, usage, lines, stages };
+}
+
+test('two turns: the conversation is loaded once, the answers, steps and token counts arrive as before', async (t) => {
+  const f = setup(t);
+  const first = await runBrain({ ...f.bot, callerToken: 'tok-1' }, 'first message', f.options);
+  assert.equal(first.error, null); assert.match(first.text, /^Engine answer 1: [\s\S]*first message$/);
+  const second = await runBrain({ ...f.bot, callerToken: 'tok-2', model: 'm-x' }, 'second message', f.options);
+  assert.match(second.text, /^Engine answer 2: /);
+  const log = f.lines();
+  assert.equal(log.filter((l) => l.startsWith('start')).length, 1, 'one engine for both turns');
+  assert.equal(log.filter((l) => l.startsWith('resume')).length, 1, 'the conversation is loaded once, not per message');
+  assert.equal(log.filter((l) => l === 'exec').length, 0, 'the one-shot run was not used');
+  assert.ok(log.filter((l) => l.startsWith('turn')).every((l) => /env=file token=absent/.test(l)), 'per-message values are not frozen into the engine');
+  assert.match(log.find((l) => l.startsWith('turn 2')), /model=m-x/);
+  assert.ok(f.events.some((e) => e.session === 'thread-1'), 'the conversation id is reported');
+  assert.ok(f.events.some((e) => e.activity === 'Checking who is working'), 'a step shows as activity');
+  assert.ok(f.events.some((e) => e.action?.name === 'command_execution'), 'a finished step is logged');
+  assert.ok(!f.events.some((e) => /NOT MINE/.test(e.text || '')), 'another conversation is ignored');
+  assert.deepEqual(f.usage.map((u) => [u[3], u[4]]), [[100, 7], [200, 14]], 'token counts are the running totals, as the one-shot run reports them');
+  assert.deepEqual(f.stages().filter((s) => /engine|thread/.test(s)), ['engine-turn', 'brain-thread-started', 'engine-turn', 'brain-thread-started']);
+  // This turn's access token is where the bot's commands read it, replaced every turn.
+  const env = { TERMFLEET_BOT_ID: 'bot1', [TURN_ENV_FILE]: path.join(f.dir, 'turn-env.json'), TERMFLEET_BOT_CALLER_TOKEN: 'stale' };
+  assert.equal(applyTurnEnv(env), true); assert.equal(env.TERMFLEET_BOT_CALLER_TOKEN, 'tok-2');
+});
+
+test('a bot not switched on runs the one-shot way; so does one whose engine cannot load the conversation', async (t) => {
+  const off = setup(t, 'ok', '0');
+  assert.equal((await runBrain(off.bot, 'hello', off.options)).text, 'One-shot answer.');
+  assert.deepEqual(off.lines(), ['exec']);
+  const broken = setup(t, 'refuse-resume');
+  const result = await runBrain(broken.bot, 'hello', broken.options);
+  assert.equal(result.text, 'One-shot answer.', 'the same turn still gets its answer');
+  assert.ok(broken.stages().includes('engine-fallback'));
+  assert.equal(broken.engines.engines.size, 0, 'the failed engine is gone, so it never shares the conversation with the one-shot run');
+});
+
+test('Stop interrupts the turn and keeps the engine; an engine that dies mid-turn reads as killed, so the turn is re-run', async (t) => {
+  const f = setup(t, 'hang');
+  let stop; const running = runBrain(f.bot, 'long job', { ...f.options, onStart: (fn) => { stop = fn; } });
+  for (let i = 0; i < 200 && !f.lines().some((l) => l.startsWith('turn 1')); i++) await new Promise((r) => setTimeout(r, 10));
+  stop();
+  const stopped = await running;
+  assert.equal(stopped.stopped, true);
+  assert.ok(f.lines().includes('interrupt'));
+  assert.equal(f.engines.engines.size, 1, 'the engine stays for the next message');
+  const d = setup(t, 'die-mid-turn');
+  const died = await runBrain(d.bot, 'job', d.options);
+  assert.equal(died.killed, true);
+});
+
+test('the pure pieces: item shapes, the on/off file, and the per-message file rules', (t) => {
+  assert.deepEqual(execItem({ type: 'commandExecution', id: 'c', command: 'ls', status: 'declined', exitCode: null }), { id: 'c', type: 'command_execution', command: 'ls', aggregated_output: '', exit_code: null, status: 'declined' });
+  assert.deepEqual(execItem({ type: 'mcpToolCall', id: 'm', server: 'browser', tool: 'open', status: 'inProgress' }), { id: 'm', type: 'mcp_tool_call', server: 'browser', tool: 'open', arguments: {}, status: 'in_progress', error: null });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-engine-pure-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  assert.equal(engineEnabledFor('b1', { env: {}, file: path.join(dir, 'missing.json') }), false, 'off unless listed');
+  fs.writeFileSync(path.join(dir, 'engine.json'), JSON.stringify({ bots: ['b1'] }));
+  assert.equal(engineEnabledFor('b1', { env: {}, file: path.join(dir, 'engine.json') }), true);
+  assert.equal(engineEnabledFor('b2', { env: {}, file: path.join(dir, 'engine.json') }), false);
+  assert.equal(engineEnabledFor('b1', { env: { TC_CODEX_ENGINE: '0' }, file: path.join(dir, 'engine.json') }), false, 'one switch turns it off for everyone');
+  const file = path.join(dir, 'turn-env.json');
+  writeTurnEnv(file, 'b1', { TERMFLEET_BOT_CALLER_TOKEN: 'tok', TERMFLEET_BOT_TURN_ID: 'turn-9', PATH: '/not/copied' });
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).env.PATH, undefined, 'only the per-message names are written');
+  const mine = { TERMFLEET_BOT_ID: 'b1', [TURN_ENV_FILE]: file, TERMFLEET_BOT_GENERATION_ID: 'old' };
+  assert.equal(applyTurnEnv(mine), true); assert.equal(mine.TERMFLEET_BOT_TURN_ID, 'turn-9'); assert.equal(mine.TERMFLEET_BOT_GENERATION_ID, undefined, 'a value this turn does not carry never survives from an older turn');
+  const other = { TERMFLEET_BOT_ID: 'b2', [TURN_ENV_FILE]: file }; assert.equal(applyTurnEnv(other), false, 'another bot\'s file is ignored'); assert.equal(other.TERMFLEET_BOT_CALLER_TOKEN, undefined);
+  fs.chmodSync(file, 0o644); assert.equal(applyTurnEnv({ TERMFLEET_BOT_ID: 'b1', [TURN_ENV_FILE]: file }), false, 'a file others can read is ignored');
+  assert.equal(applyTurnEnv({ TERMFLEET_BOT_ID: 'b1' }), false, 'no file named: nothing changes (every one-shot bot)');
+});

@@ -22,6 +22,7 @@
 //
 // The list is rebuilt from the conversation record each time, so it survives
 // compaction and fresh starts. Off switch: TERMFLEET_ASKS=off.
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';

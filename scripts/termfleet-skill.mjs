@@ -5,6 +5,7 @@
 //
 //   termfleet-skill save <name> --description "<when to use it>" --body "<steps, checks, what needs Noam's OK>"
 //   termfleet-skill list
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { suggestSkill, listSkills } from '../termcontrol/bridge/skills.mjs';

@@ -12,6 +12,7 @@
 //
 // The request is dropped into the app's child-requests folder; the app opens the
 // terminal and writes a result that this command prints as JSON (pane id etc).
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { spawn as launch, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";

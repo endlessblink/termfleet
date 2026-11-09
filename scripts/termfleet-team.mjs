@@ -48,6 +48,7 @@
 //
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { recordHelperClosure } from './lib/helper-close-disposition.mjs';

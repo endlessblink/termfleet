@@ -8,6 +8,7 @@
 //   termfleet-memory card                      what is approved (always given to you)
 //   termfleet-memory profile --job "<few words>" --rules "<rules>"
 //                                              offer your job and standing rules; Noam approves
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

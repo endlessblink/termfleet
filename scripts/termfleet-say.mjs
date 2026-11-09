@@ -3,6 +3,7 @@
 // A saved receipt confirms durable publication data, never that Noam saw it.
 //
 //   termfleet-say "<a short answer in plain words>"
+import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {progressTarget, saveProgress} from '../termcontrol/bridge/progress-publication.mjs';
