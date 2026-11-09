@@ -2,6 +2,7 @@
 import { pauseAlarmStep } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { writeUnaskedAudit } from './unasked-terminals.mjs';
+import { runSweep } from './catch-all-sweep.mjs';
 import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
@@ -707,6 +708,18 @@ const pauseAlarmTimer = setInterval(() => {
   } catch (error) { console.error('[pause alarm]', error.message); }
 }, 60_000);
 pauseAlarmTimer.unref?.();
+// S2.78: every 3 hours, gather the real-chat scorecard and every audit into what-i-found.json; one push only for a new kind of finding.
+async function catchAllSweep() {
+  try {
+    const cfg = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
+    const { found, fresh } = await runSweep({ repo: new URL('../../', import.meta.url).pathname, cfgDir: cfg, file: path.join(cfg, 'what-i-found.json') });
+    if (fresh.length && !found.clear && process.env.TC_NO_TERMINAL_HEALTH !== '1') push.notify({ title: 'TermFleet found something', body: found.lines.join(' ').slice(0, 200), url: '/' }).catch((error) => console.error('[catch-all]', error.message));
+  } catch (error) { console.error('[catch-all]', error.message); }
+}
+if (process.env.TC_NO_TERMINAL_HEALTH !== '1') {
+  setTimeout(catchAllSweep, 3 * 60_000).unref?.();
+  setInterval(catchAllSweep, 3 * 3_600_000).unref?.();
+}
 async function botEvents() {
   if(automatic.paused)return;
   if (!bots.list().length) return;
