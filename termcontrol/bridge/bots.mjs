@@ -2836,7 +2836,15 @@ export class Bots {
    * (the intake hold expires after 10 minutes) are only evaluated inside a drain, so the sweep kicks every bot that has queued work and nothing running.
    */
   kick(id) {
-    if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) return false;
+    this.stuckSince ??= new Map();
+    if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
+    // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
+    const since = this.stuckSince.get(id) ?? this.now();
+    this.stuckSince.set(id, since);
+    if (this.now() - since > 3 * 60_000 && !this.stuckNoted?.has(`${id}:${since}`)) {
+      (this.stuckNoted ??= new Set()).add(`${id}:${since}`);
+      this.append(id, { role: 'error', text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
+    }
     this.drain(id);
     return true;
   }

@@ -31,3 +31,10 @@ test('the real shape: the owner message queued twice plus a nudge still runs (In
  f.bots.queues.get(f.id).push(msg);
  f.release();await f.settle();assert.equal(f.calls.length,2,'the owner request must run');
 });
+
+test('a message that waits over 3 minutes without starting is said out loud, once',async t=>{
+ const f=await fixture(t);f.release();await f.settle();
+ f.bots.queues.set(f.id,['waiting for ever']);f.bots.drain=()=>{};let clock=Date.now();f.bots.now=()=>clock;
+ f.bots.kick(f.id);clock+=4*60_000;f.bots.kick(f.id);f.bots.kick(f.id);
+ assert.equal(f.bots.messages(f.id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text)).length,1);
+});
