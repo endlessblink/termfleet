@@ -40,11 +40,15 @@ function lastAssistantText(transcript) {
   return '';
 }
 
+/** Claude Code sets stop_hook_active when a Stop hook already blocked this flow: the gate asks once per flow, never again. */
+export const alreadyBlocked = (payload) => Boolean(payload?.stop_hook_active || payload?.stopHookActive);
+
 const startedAsCommand = (() => { try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
 if (startedAsCommand) {
   let payload = {};
   try {
     payload = JSON.parse(readFileSync(0, 'utf8') || '{}');
+    if (alreadyBlocked(payload)) process.exit(0);
     const transcript = readFileSync(payload.transcript_path, 'utf8');
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const { inputs, since } = currentTurn(transcript);
