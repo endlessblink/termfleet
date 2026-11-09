@@ -644,6 +644,7 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
     const stamp = (stage) => { if (!logPath) return; try { fs.appendFileSync(path.join(path.dirname(logPath), 'turn-timing.jsonl'), `${JSON.stringify({ at: Date.now(), stage })}\n`, { mode: 0o600 }); } catch { /* timing log only */ } };
     stamp('brain-spawned');
     let firstByte = false;
+    let seenThread = false, seenMessage = false;
     child.stdout.on('data', (chunk) => {
       if (!firstByte) { firstByte = true; stamp('brain-first-output'); }
       lastOutput = Date.now();
@@ -652,6 +653,8 @@ export function runBrain(bot, text, { onEvent, onStart, onUsage = traceTokenUsag
       let nl;
       while ((nl = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
+        if (!seenThread && line.includes('"thread.started"')) { seenThread = true; stamp('brain-thread-started'); }
+        if (!seenMessage && line.includes('"agent_message"')) { seenMessage = true; stamp('brain-first-message'); }
         recordUsage(line);
         // An action is logged only once its call succeeded: a denied or failed call never happened.
         for (const use of brainToolUses(bot.provider, line)) { if (use.id) calls.set(use.id, use); onEvent?.({ step: use }); }
