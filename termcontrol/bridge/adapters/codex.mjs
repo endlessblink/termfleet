@@ -168,6 +168,22 @@ export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
       sourceId: payload.call_id || records[i]?.timestamp || '',
     };
   }
+  return finalNeedFromRecords(records, lastUser);
+}
+
+// S2.77: the agent's own signal that its last message hands a step to Noam. Open until his next message in the session.
+const NEEDS_NOAM = /manual_action_required|reply\s+[“"'`]?(granted|done|approved|yes)\b|\b(waiting for|needs?|awaiting) (your|noam'?s) (answer|reply|approval|decision|input|go-ahead)\b/i;
+function finalNeedFromRecords(records, lastUser) {
+  for (let i = records.length - 1; i > lastUser; i--) {
+    const payload = records[i]?.payload;
+    if (payload?.type !== 'task_complete') continue;
+    const text = String(payload.last_agent_message || '');
+    if (!NEEDS_NOAM.test(text)) return null;
+    const after = /next steps?\s*[:\n]+([\s\S]*)/i.exec(text)?.[1];
+    const sentence = text.split(/(?<=[.!?])\s+|\n+/).find((part) => NEEDS_NOAM.test(part));
+    const title = String(after || sentence || text).replace(/[`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+    return { kind: 'question', title, header: '', options: [], questionIndex: 0, questionCount: 1, sourceId: `final:${payload.turn_id || records[i]?.timestamp || ''}` };
+  }
   return null;
 }
 
