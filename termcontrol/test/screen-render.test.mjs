@@ -11,3 +11,10 @@ test('the screen is drawn by an emulator: redrawn lines and Hebrew come out whol
   assert.match(out, /Working \(10s • esc to interrupt\)/);
   assert.match(out, /התחזית מוכנה/);
 });
+
+test('a line longer than the emulator width stays one line (drafts and questions are compared whole)', async () => {
+  const { renderScreen } = await import('../bridge/liveness.mjs');
+  const long = 'א'.repeat(50) + ' ' + 'x'.repeat(400);
+  const out = await renderScreen(`› ${long}\n100% left`, 10);
+  assert.ok(out.split('\n').includes(`› ${long}`), 'the long draft is one line');
+});

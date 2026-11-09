@@ -167,7 +167,12 @@ export async function renderScreen(raw, rows = 24) {
     await new Promise((resolve) => term.write(raw, resolve));
     const buffer = term.buffer.active;
     const lines = [];
-    for (let i = 0; i < buffer.length; i++) lines.push(buffer.getLine(i)?.translateToString(true) ?? '');
+    // A long line wrapped by the emulator is still one line: callers compare whole drafts and questions, so join wrapped rows.
+    for (let i = 0; i < buffer.length; i++) {
+      const row = buffer.getLine(i);
+      const text = row?.translateToString(!(buffer.getLine(i + 1)?.isWrapped)) ?? '';
+      if (row?.isWrapped && lines.length) lines[lines.length - 1] += text; else lines.push(text);
+    }
     term.dispose();
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     const out = lines.slice(-rows).join('\n');
