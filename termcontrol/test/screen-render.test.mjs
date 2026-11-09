@@ -13,7 +13,9 @@ test('the screen is drawn by an emulator: redrawn lines and Hebrew come out whol
 });
 
 test('a line longer than the emulator width stays one line (drafts and questions are compared whole)', async () => {
-  const { renderScreen } = await import('../bridge/liveness.mjs');
+  const mod = await import('../bridge/liveness.mjs');
+  assert.equal(typeof mod.renderScreen, 'function', 'renderScreen exists');
+  const { renderScreen } = mod;
   const long = 'א'.repeat(50) + ' ' + 'x'.repeat(400);
   const out = await renderScreen(`› ${long}\n100% left`, 10);
   assert.ok(out.split('\n').includes(`› ${long}`), 'the long draft is one line');
