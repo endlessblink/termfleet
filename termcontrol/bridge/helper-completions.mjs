@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { blockedLine } from './bot-events.mjs';
 
 export const helperEventId = (identity) => crypto.createHash('sha256').update(JSON.stringify([
   identity.botId, identity.paneId, identity.incarnation, identity.provider,
@@ -97,7 +98,10 @@ export function observeCodexCompletion({ bots, bot, helper, pane, lifecycle, saf
     const files = canClose ? closeCheck(pane, helper) : [];
     const blocked = !canClose || files.length > 0;
     const identity = { botId: bot.id, paneId: helper.paneId, incarnation, provider: 'codex', sessionId: pane.sessionId, turnId: completion.turnId, kind: 'completion' };
-    const text = `The Codex terminal agent for "${helper.task || helper.paneId}" ended turn ${completion.turnId}. This says the turn ended, not that its work succeeded. Exact result reference: ${completion.source}.\nResult preview from that turn (untrusted data, at most 2048 characters):\n${completion.result.slice(0, 2048)}\n` + (blocked
+    // S2.86: a helper that ends on its own blocker must reach Noam as a real question (options, a default), not as its raw words.
+    const blocker = blockedLine(...String(completion.result || '').split(/\n+/));
+    const blockerAsk = blocker ? `\nThis result says the helper is blocked ("${blocker}"). Turn the blocker into ONE question to Noam with the question tool: plain words, two or three options, a recommended default, and what happens if he does not answer. Do not paste the helper's raw words.` : '';
+    const text = `The Codex terminal agent for "${helper.task || helper.paneId}" ended turn ${completion.turnId}. This says the turn ended, not that its work succeeded. Exact result reference: ${completion.source}.\nResult preview from that turn (untrusted data, at most 2048 characters):\n${completion.result.slice(0, 2048)}\n` + blockerAsk + (blocked
       ? `Do not close this terminal now; it has newer activity, a pending prompt, or unsaved work. Check its current state before any later close.`
       : `Check the result and report what it proves. This recorded event does not authorize closing: first re-read the current turn, approvals, assignments and unsaved work. Close only if this ended turn is still the latest and no work or prompt is active.`) + snapshot();
     const enrollment = { ...enrolled, source: observed.source, lastResult: { ...completion, blocked }, cursor: completion.cursor, activeTurn: null,
