@@ -1,0 +1,5 @@
+[
+  { "id": "income-zen-async-question", "asked": "R-25437", "file": "income-zen-async-question.jsonl", "what": "A Codex helper asked an async question, its turn ended, and no card reached the chat (8 Nov)." },
+  { "id": "final-message-needs-noam", "asked": "R-25598", "what": "A helper ended its turn handing Noam a step in plain text; its card said Finished (9 Nov)." },
+  { "id": "unasked-dead-terminal", "asked": "R-25604", "what": "A dead terminal nobody asked for stayed on the map (9 Nov)." }
+]

@@ -1,0 +1,4 @@
+{"timestamp":"2026-11-08T17:11:28.246Z","payload":{"type":"message","role":"user","content":[{"text":"(opening task, removed)"}]}}
+{"timestamp":"2026-11-08T17:14:34.528Z","payload":{"type":"function_call","name":"request_user_input_async","call_id":"call_4a2cf9a8602a472db22ad6dd70b74d21","arguments":"{\"questions\":[{\"title\":\"כדי להשלים את התחזית: מה היתרות הזמינות כעת ביהב ובפפר, כולל מינוס אם יש? רייזאפ מספק תנועות אך אינו מספק יתרות.\"}]}"}}
+{"timestamp":"2026-11-08T17:14:34.625Z","payload":{"type":"function_call_output","call_id":"call_4a2cf9a8602a472db22ad6dd70b74d21","output":"queued"}}
+{"timestamp":"2026-11-08T18:41:06.225Z","payload":{"type":"task_complete","turn_id":"01a1bc64-c65d-7e42-ae6e-642b11d79116","last_agent_message":"(final message, removed)"}}
