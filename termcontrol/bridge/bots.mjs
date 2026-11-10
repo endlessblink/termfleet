@@ -31,7 +31,7 @@ import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, ord
 import { codexEngines, engineEnabledFor, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
 import { TURN_ENV_FILE, TURN_ENV_KEYS, writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { replyHint, replyProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
+import { replyHint, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -4038,7 +4038,9 @@ export class Bots {
       }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
-      const accessProblem = bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null;
+      const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
+        // S2.96: a question card in the wrong language is rewritten too (the contract below never saw replies that carry a card).
+        || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.question) : null);
       if (bot && asked && !result.error && !result.stopped && (accessProblem || (!asked.question && !eventIds.length)) && !listed?.checklist && String(asked.text || '').trim()) {
         const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);

@@ -114,3 +114,12 @@ test('a helper status word inside a sentence is removed from the shown reply; co
   assert.equal(stripCockpitLines('Run this:\n```\necho manual_action_required\n```'), 'Run this:\n```\necho manual_action_required\n```', 'code is never touched');
   assert.equal(stripCockpitLines('The file_name and user_id fields are fine.'), 'The file_name and user_id fields are fine.', 'only the status vocabulary goes');
 });
+
+test('a question card in English for a Hebrew chat is a problem; a Hebrew card, or an English chat, is not (Noam R-26015)', async () => {
+  const { questionLanguageProblem } = await import('../bridge/reply-contract.mjs');
+  const english = { text: 'How serious should the injuries be? I recommend visible pain and exhaustion, without graphic gore.', options: ['Pain and exhaustion, no graphic gore', 'Bloody and brutal, with lasting injuries', 'Light injuries and quick recovery'] };
+  assert.equal(questionLanguageProblem('כן, מכות ומשקל אמינים ושימוש יצירתי בסביבה', english)?.kind, 'card-language');
+  assert.equal(questionLanguageProblem('כן, מכות ומשקל אמינים', { text: 'כמה חמורות הפציעות צריכות להיות?', options: ['כאב ותשישות, בלי דם', 'אכזרי ועקוב מדם'] }), null);
+  assert.equal(questionLanguageProblem('yes, make it believable', english), null);
+  assert.equal(questionLanguageProblem('כן', null), null);
+});

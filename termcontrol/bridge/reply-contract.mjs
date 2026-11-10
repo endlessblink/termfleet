@@ -62,6 +62,17 @@ export function replyHint(ownerText) {
   return '';
 }
 
+/**
+ * S2.96 (Noam R-26015, 10 Nov screenshot: a Hebrew chat got a question card in English). The reply contract was never applied to
+ * a reply that carries a question card, so its language was never checked. Pure: { kind, instruction } or null.
+ */
+export function questionLanguageProblem(ownerText, question) {
+  if (!question || languageOf(ownerText) !== 'he') return null;
+  const words = [question.text, ...(question.options || [])].filter(Boolean).join('\n');
+  if (!replyLanguageProblem(ownerText, words)) return null;
+  return { kind: 'card-language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your question card (the question or its choices) was not in Hebrew. Send the same reply and the same question card again now, in Hebrew only: the question, every choice and the words around it. Do not repeat the work.' };
+}
+
 /** { kind, instruction } when the reply breaks the contract, else null. */
 export function replyProblem(ownerText, replyText, facts = {}) {
   const parts = replyParts(replyText);
