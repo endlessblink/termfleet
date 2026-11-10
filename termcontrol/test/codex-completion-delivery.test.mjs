@@ -114,11 +114,11 @@ test('ownerless observation preserves historical evidence without acknowledging 
 test('duplicate receipt readback must match before queue admission', t => {
   const f = fixture(t), input = sourcedInput(f);
   const accepted = f.bots.acceptHelperEvent(f.bot.id, input, { observationOnly: true });
-  const file = path.join(f.bots.folder(f.bot.id), 'bot.json');
+  const file = path.join(f.bots.folder(f.bot.id), 'helper-events.json'); // S2.24: helper events have their own store
   const write = f.bots.writeHelperState.bind(f.bots);
   f.bots.writeHelperState = (...args) => {
     const ok = write(...args), saved = JSON.parse(fs.readFileSync(file));
-    saved.helperEvents[accepted.eventId].sourceReceipt.resultDigest = 'conflicting readback';
+    saved.data.helperEvents[accepted.eventId].sourceReceipt.resultDigest = 'conflicting readback';
     fs.writeFileSync(file, JSON.stringify(saved));
     return ok;
   };

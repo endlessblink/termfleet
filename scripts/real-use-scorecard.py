@@ -54,6 +54,12 @@ def token_use(db_path, start, end):
 
 def score(bot_dir, start, end, now):
     bot = json.loads((bot_dir / 'bot.json').read_text())
+    # S2.24: helper events have their own store; an old single bot.json still carries them itself.
+    if isinstance(bot.get('storeRevs'), dict) and (bot_dir / 'helper-events.json').exists():
+        try:
+            bot.update(json.loads((bot_dir / 'helper-events.json').read_text()).get('data', {}))
+        except ValueError:
+            pass
     chat = bot_dir / 'chat.jsonl'
     rows = []
     if chat.exists():

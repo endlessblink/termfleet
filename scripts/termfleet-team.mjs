@@ -51,6 +51,7 @@
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
+import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
 import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
 import { newAgentTask } from './lib/new-agent-task.mjs';
@@ -872,14 +873,13 @@ async function main(argv) {
     const dir = botFolder();
     if (!dir) fail('Watching folders works inside a bot.');
     const [sub, target] = positional;
-    const file = join(dir, 'bot.json');
-    const bot = JSON.parse(readFileSync(file, 'utf8'));
-    const list = Array.isArray(bot.watches) ? bot.watches : [];
+    const watched = (bot) => (Array.isArray(bot.watches) ? bot.watches : []);
+    const list = watched(readBotJson(dir));
     if (sub === 'list') return out(list.length ? list.map((w) => w.path).join('\n') : 'Not watching any folder.');
     if (!target) fail('Say which folder.');
     const abs = target.startsWith('/') ? target : join(process.cwd(), target);
-    bot.watches = sub === 'remove' ? list.filter((w) => w.path !== abs) : [...list.filter((w) => w.path !== abs), { path: abs, head: null }].slice(-20);
-    writeFile(file, JSON.stringify(bot, null, 1), { mode: 0o600 });
+    // S2.24: saved through the bot's one writer, under its lock; a rewrite from here used to be able to erase a save made meanwhile.
+    updateBotState(dir, (bot) => { bot.watches = sub === 'remove' ? watched(bot).filter((w) => w.path !== abs) : [...watched(bot).filter((w) => w.path !== abs), { path: abs, head: null }].slice(-20); });
     return out(sub === 'remove' ? `Stopped watching ${abs}.` : `Watching ${abs}: new code there will wake you.`);
   }
 

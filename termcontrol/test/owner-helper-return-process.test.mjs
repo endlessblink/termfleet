@@ -1,3 +1,4 @@
+import {readBotState} from '../bridge/bot-stores.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +50,7 @@ export class Bots extends Original {
  const input={id:bot.id,text:'Produce the isolated artifact with one helper and verify its result.',sendId:'owner-process-once'};
  assert.equal((await request('/api/bot/send',input,cookie,'https://foreign.example')).status,403);
  assert.equal((await request('/api/bot/send',input,cookie)).status,200);
- const file=path.join(cfg,'bots',bot.id,'bot.json'),read=()=>JSON.parse(fs.readFileSync(file,'utf8'));
+ const file=path.join(cfg,'bots',bot.id,'bot.json'),read=()=>readBotState(path.dirname(file)); // S2.24: joined from the bot's stores
  for(let n=0;n<200&&read().ownerTaskReturn?.state!=='produced-unverified';n++)await delay(10);
  assert.equal(read().ownerTaskReturn.state,'produced-unverified');assert.equal(read().ownerTaskReturn.helperReturn.state,'granted');
  assert.deepEqual(read().ownerTaskReturn.helperReturn.providerSnapshot,{configuredProvider:backup?'claude':'codex',activeProvider:'codex',fallback:backup?'codex':null});

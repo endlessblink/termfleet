@@ -1,4 +1,5 @@
 import { overlayProviderFields } from '../../termcontrol/bridge/provider-state.mjs';
+import { readBotState } from '../../termcontrol/bridge/bot-stores.mjs';
 import {findOwnerWords} from '../../termcontrol/bridge/owner-words.mjs';
 import {questionContinuationCurrent} from './question-task-binding.mjs';
 import { assignmentClaim, assignmentAcknowledged } from './owner-assignment.mjs';
@@ -215,5 +216,7 @@ function readBotCallerFile(folder, name) {
     return fs.readFileSync(fd, 'utf8');
   } finally { fs.closeSync(fd); }
 }
-export const readBotCallerState = folder => overlayProviderFields(JSON.parse(readBotCallerFile(folder, 'bot.json')), folder);
+// S2.24: the bot's stores are joined through the same guarded file reader; a state that cannot be read as one snapshot is refused.
+const readBotCallerStore = folder => name => { try { return readBotCallerFile(folder, name); } catch (error) { if (error?.code === 'ENOENT') return null; throw error; } };
+export const readBotCallerState = folder => overlayProviderFields(readBotState(folder, { read: readBotCallerStore(folder), strict: true }), folder);
 export const readBotCallerMessages = folder => readBotCallerFile(folder, 'chat.jsonl').split('\n').filter(Boolean).map(line => JSON.parse(line));

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
+import { readBotState } from './bot-stores.mjs';
 
 /**
  * D96 / S2.12: provider facts have ONE home. Before this, the same facts lived in provider-health.json, usage/claude.json,
@@ -81,4 +82,5 @@ export function overlayProviderFields(bot, folder) {
   if (kept) for (const key of PROVIDER_FIELDS) { if (key in kept) bot[key] = kept[key]; else delete bot[key]; }
   return bot;
 }
-export const readBotJson = (folder) => overlayProviderFields(JSON.parse(fs.readFileSync(path.join(folder, 'bot.json'), 'utf8')), folder);
+// S2.24: the rest of a bot's state is joined from its separate stores (bot-stores.mjs), so this is still the whole bot.
+export const readBotJson = (folder) => overlayProviderFields(readBotState(folder), folder);

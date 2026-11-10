@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { classifyBot } from '../termcontrol/bridge/helper-event-classify.mjs';
+import { readBotState } from '../termcontrol/bridge/bot-stores.mjs';
 const root = path.join(os.homedir(), '.config', 'termcontrol', 'bots');
 for (const id of fs.readdirSync(root)) {
-  let bot; try { bot = JSON.parse(fs.readFileSync(path.join(root, id, 'bot.json'), 'utf8')); } catch { continue; }
+  let bot; try { bot = readBotState(path.join(root, id)); } catch { continue; }
   const r = classifyBot(bot);
   if (r['held-by-design'].length || r['possibly-lost'].length)
     console.log(`${bot.name}: held on purpose ${r['held-by-design'].length}, possibly lost ${r['possibly-lost'].length}${r['possibly-lost'].length ? ' -> ' + r['possibly-lost'].map((e) => `${e.id}(${e.failed ?? 'no verdict'})`).join(', ') : ''}`);

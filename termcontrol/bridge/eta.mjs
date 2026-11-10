@@ -1,6 +1,7 @@
 // Noam 2026-11-01 (R-21788): "a failure. I want an eta". Estimates come from how long past agent runs really took (start to recorded finish).
 import fs from 'node:fs';
 import path from 'node:path';
+import { readBotState } from './bot-stores.mjs';
 
 const MIN = 60_000;
 /** Durations (ms) of finished agent runs: the helper's start time to its completion event. */
@@ -10,7 +11,7 @@ export function durationsFromBots(botsDir) {
   try { ids = fs.readdirSync(botsDir); } catch { return out; }
   for (const id of ids) {
     let bot, helpers;
-    try { bot = JSON.parse(fs.readFileSync(path.join(botsDir, id, 'bot.json'), 'utf8')); helpers = JSON.parse(fs.readFileSync(path.join(botsDir, id, 'helpers.json'), 'utf8')); } catch { continue; }
+    try { bot = readBotState(path.join(botsDir, id)); helpers = JSON.parse(fs.readFileSync(path.join(botsDir, id, 'helpers.json'), 'utf8')); } catch { continue; }
     const start = new Map(helpers.filter((h) => h?.paneId && Number(h.at) > 0).map((h) => [h.paneId, Number(h.at)]));
     for (const e of Object.values(bot.helperEvents || {})) {
       if (e?.identity?.kind !== 'completion') continue;

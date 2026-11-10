@@ -2,6 +2,8 @@ import { featureOn } from './rollout.mjs';
 import { mapReplyProse, matchReplyProse } from './reply-contract.mjs';
 // Noam 2026-11-02 (R-21850..R-21854, approved "pc-helper first"): a real request becomes a Work Order: his words, 1-3 "done when" checks he confirms, then the
 // confirmed order rides in every turn until it is met. Pure helpers; docs/design/work-orders-design.md.
+/** S2.24: the Work Order has its own store in the bot's folder; bot-stores.mjs is its one writer and this module names what it holds. */
+export const WORK_ORDER_STORE = Object.freeze({ file: 'work-order.json', fields: Object.freeze(['workOrder']) });
 const QUESTION_ONLY = /^(?:well|eta|ok|okay|yes|no|thanks|thank you|why|what|who|how|when|where|and|so|clicked|done)\b[^.]*\??$/i;
 
 /** A real request: asks for something to be done. Not a status question, an ack, or a one-word nudge. */

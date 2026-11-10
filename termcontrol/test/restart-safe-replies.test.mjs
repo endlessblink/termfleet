@@ -126,9 +126,10 @@ test('real service restart with a throwaway bot mid-reply', { timeout: 120000 },
   fs.writeFileSync(fake, `#!/usr/bin/env node
 import fs from 'node:fs';
 import {resolveBotCaller} from '${new URL('../../scripts/lib/bot-caller.mjs',import.meta.url).href}';
+import {readBotState} from '${new URL('../bridge/bot-stores.mjs',import.meta.url).href}';
 const caller=resolveBotCaller(process.env,{base:'${path.join(root,'callers')}'});
 if(caller.botFolder!=='${path.join(cfg,'bots')}/'+caller.id)throw Error('Wrong fixture caller');
-const current=JSON.parse(fs.readFileSync(caller.botFolder+'/bot.json','utf8'));
+const current=readBotState(caller.botFolder); // S2.24: the reply in progress has its own store
 if(!caller.generationId||caller.generationId!==current.generationId||!caller.issuingTurnId||caller.issuingTurnId!==current.inflight?.issuingTurnId||caller.provider!=='codex')throw Error('Stale fixture caller');
 const n = (Number(fs.existsSync('${count}') ? fs.readFileSync('${count}', 'utf8') : 0) || 0) + 1;
 fs.writeFileSync('${count}', String(n));

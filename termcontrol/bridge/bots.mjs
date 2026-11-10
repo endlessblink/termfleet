@@ -71,6 +71,7 @@ import { classifyTool, appendAction, readActions, paneLogFile, botApproval, pane
 import { recordClaudeRunUsage } from './usage-limits.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
+import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
 const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
 const sameState = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
@@ -83,7 +84,8 @@ export { PROVIDER_FIELDS };
  * reads and checks things itself; real changes and long jobs go to terminal agents,
  * which it starts, steers and reads with `termfleet-team`. Terminals stay the workers.
  *
- * Stored on this machine: <config>/bots/<id>/bot.json and chat.jsonl.
+ * Stored on this machine: <config>/bots/<id>/chat.jsonl and the bot's state, which since S2.24 is bot.json (settings)
+ * plus turn.json, work-order.json and helper-events.json, all written only through bot-stores.mjs.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -897,13 +899,14 @@ export class Bots {
    */
   read(id) {
     let bot;
-    try { bot = JSON.parse(fs.readFileSync(path.join(this.folder(id), 'bot.json'), 'utf8')); } catch { return null; }
+    // S2.24: one object for callers, joined from the bot's separate stores (bot-stores.mjs).
+    try { bot = readBotState(this.folder(id)); } catch { return null; }
     const kept = this.providerState?.bot(id);
     if (kept) for (const key of PROVIDER_FIELDS) { if (key in kept) bot[key] = kept[key]; else delete bot[key]; }
     return bot;
   }
 
-  write(bot, { create = false, previousGeneration = bot?.generationId } = {}) {
+  write(bot, { create = false, previousGeneration = bot?.generationId, durable = false } = {}) {
     // Only explicit creation may make a conversation directory. An asynchronous
     // writer from before Remove/Restore never acquires the new incarnation.
     if (!/^[0-9a-f]{12}$/.test(bot?.id||'')) return false;
@@ -946,11 +949,9 @@ export class Bots {
     const rest = { ...bot }, kept = {};
     for (const key of PROVIDER_FIELDS) { if (key in rest) { kept[key] = rest[key]; delete rest[key]; } }
     this.providerState.setBot(bot.id, kept);
-    const tmp = path.join(dir, `bot.json.${process.pid}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify(rest, null, 1), { mode: 0o600 });
-    fs.renameSync(tmp, path.join(dir, 'bot.json'));
-    return true;
-    });}catch{return false;}
+    // S2.24: the one writer of a bot's stores; only the files that changed are written, more than one as a single atomic save.
+    return writeBotState(dir, rest, { durable });
+    },{waitForWriter:true});}catch{return false;}
   }
 
   messages(id) {
@@ -1988,9 +1989,8 @@ export class Bots {
         || chat.some(row=>row.role==='question-resolution' && row.questionId===question.id))return null;
       // A previously uncertain producer write may be used only after this operation
       // independently confirms the exact current files, not merely a cached receipt.
-      for(const file of [path.join(this.folder(id),'chat.jsonl'),path.join(this.folder(id),'bot.json'),this.folder(id)]){
-        const fd=fs.openSync(file,'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
-      }
+      {const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+      syncBotState(this.folder(id));
       if(!sameState(this.read(id),bot) || JSON.stringify(this.strictTaskChat(id))!==JSON.stringify(chat))return null;
       return {claim:structuredClone(claim),budget:structuredClone(budget),question:structuredClone(question)};
     }catch{return null;}
@@ -2073,12 +2073,9 @@ export class Bots {
   }
 
   writeHelperState(bot, options = {}) {
-    if (!this.write(bot, options)) return false;
     // The receipt must be durable before the source/follow can acknowledge it.
-    for (const file of [path.join(this.folder(bot.id), 'bot.json'), this.folder(bot.id)]) {
-      const fd = fs.openSync(file, 'r');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-    }
+    if (!this.write(bot, { ...options, durable: true })) return false;
+    syncBotState(this.folder(bot.id));
     return true;
   }
 

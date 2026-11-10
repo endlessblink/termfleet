@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { privateCheckDecision } from './lib/private-check-gate.mjs';
 import { fixProofDecision } from './lib/fix-proof.mjs';
 import { privateBridgeEnvironment } from './lib/private-bridge-environment.mjs';
+import { foldBotState } from '../termcontrol/bridge/bot-stores.mjs';
 import { privateProcessSpec,privateHomeMounted } from './lib/private-process-boundary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -149,6 +150,28 @@ function record(note) {
   return file;
 }
 
+/**
+ * S2.24: a release from before the separate bot stores reads only bot.json. Before switching back to one, stop the
+ * service and put every bot's stores back into its bot.json, so no helper event or waiting message is left behind.
+ */
+// A private or test run (its own releases folder or service settings) touches bot state only in a folder it names itself, never the live one.
+const liveBotsDir = () => process.env.TF_BOTS_DIR || (process.env.TF_RELEASES_DIR || process.env.TF_DROPIN ? null : path.join(process.env.TC_CONFIG_DIR || path.join(home, '.config/termcontrol'), 'bots'));
+export function foldForOlderRelease(target, { botsDir = liveBotsDir(), stop = () => execFileSync('systemctl', ['--user', 'stop', unit], { timeout: 180000 }) } = {}) {
+  if (!botsDir || !target || fs.existsSync(path.join(target, 'termcontrol/bridge/bot-stores.mjs'))) return 0;
+  stop();
+  let folded = 0;
+  for (const root of [botsDir, path.join(botsDir, 'archived')]) {
+    let ids = [];
+    try { ids = fs.readdirSync(root).filter((d) => /^[0-9a-f]{12}$/.test(d)); } catch { continue; }
+    for (const id of ids) {
+      try { if (foldBotState(path.join(root, id))) folded++; }
+      catch (error) { if (error?.code !== 'ENOENT') say(`WARNING: could not put the saved state of bot ${id} back into one file (${error.message}); its store files are kept, check it after the switch.`); }
+    }
+  }
+  if (folded) say(`Put the saved state of ${folded} bot(s) back into one file for the older release.`);
+  return folded;
+}
+
 function apply(release, links) {
   const text = fs.readFileSync(dropIn, 'utf8');
   const from = currentRelease(text);
@@ -211,6 +234,7 @@ async function ship(yes) {
   }
   say('The live service did not come back healthy; undoing.');
   const prev = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  foldForOlderRelease(currentRelease(prev.dropIn));
   apply(currentRelease(prev.dropIn), prev.links);
   throw new Error(await healthy() ? 'Ship failed and was undone; the previous release is live again.' : 'Ship failed AND the undo did not come back healthy - check the service now.');
 }
@@ -222,6 +246,7 @@ async function rollback(yes) {
   const target = currentRelease(prev.dropIn);
   if (!yes) { say(`Would switch back to ${target}. Run again with --yes.`); return; }
   record(`before rolling back to ${path.basename(target)}`);
+  foldForOlderRelease(target);
   apply(target, prev.links);
   say(await healthy() ? `Rolled back: ${target} is live.` : 'Rolled back, but the service is not healthy - check it now.');
 }

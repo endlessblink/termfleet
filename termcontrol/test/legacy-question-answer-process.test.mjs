@@ -1,3 +1,4 @@
+import {readBotState} from '../bridge/bot-stores.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -67,7 +68,7 @@ test('authenticated private HTTP choice accepts the retained legacy-collision ca
  const input={id:bot.id,text:'Yes, add pictures',answerTo:q.id,questionAnswer:{kind:'choice',optionId:q.id+':0'},sendId:'exact-http-once'};
  const before=fs.readFileSync(file);assert.equal((await post('/api/bot/send',input,cookie,'https://foreign.example')).status,403);assert.deepEqual(fs.readFileSync(file),before);
  const sent=await post('/api/bot/send',input,cookie),receipt=await sent.json();assert.equal(sent.status,200,JSON.stringify(receipt));assert.equal(receipt.ok,true);
- for(let n=0;n<200&&(!fs.existsSync(calls)||JSON.parse(fs.readFileSync(path.join(cfg,'bots',bot.id,'bot.json'),'utf8')).inflight);n++)await new Promise(r=>setTimeout(r,10));
+ for(let n=0;n<200&&(!fs.existsSync(calls)||readBotState(path.join(cfg,'bots',bot.id)).inflight);n++)await new Promise(r=>setTimeout(r,10));
  assert.equal(fs.readFileSync(calls,'utf8').trim().split('\n').length,1);await stop();await start();
  const replay=await post('/api/bot/send',input,cookie);assert.equal(replay.status,200);assert.equal((await replay.json()).repeated,true);
  const duplicate=await post('/api/bot/send',{...input,sendId:'new-http-once'},cookie);assert.equal(duplicate.status,400);assert.equal((await duplicate.json()).code,'question-closed');

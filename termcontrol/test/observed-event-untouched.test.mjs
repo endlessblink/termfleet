@@ -17,6 +17,6 @@ test('reconcile leaves an observed event with a missing helper record exactly as
   fs.writeFileSync(file, JSON.stringify(raw));
   const rowsBefore = bots.messages(bot.id).length;
   bots.reconcileHelperEvents(bot.id);
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).helperEvents.gone.state, 'observed');
+  assert.equal(bots.read(bot.id).helperEvents.gone.state, 'observed');
   assert.equal(bots.messages(bot.id).length, rowsBefore);
 });

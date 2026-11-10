@@ -9,11 +9,12 @@
 //   termfleet-memory profile --job "<few words>" --rules "<rules>"
 //                                              offer your job and standing rules; Noam approves
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
-import { readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BotMemory, searchChat, KINDS } from '../termcontrol/bridge/memory.mjs';
+import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
 
 export function botFolder(env = process.env) {
   const id = String(env.TERMFLEET_BOT_ID || '');
@@ -51,12 +52,8 @@ export function run(args, env = process.env) {
     const job = String(flags.job || '').trim().slice(0, 80);
     const rules = String(flags.rules || '').trim().slice(0, 4000);
     if (!job) return { ok: false, message: 'Give your job in a few words with --job.' };
-    const file = path.join(folder, 'bot.json');
-    let bot;
-    try { bot = JSON.parse(readFileSync(file, 'utf8')); } catch { return { ok: false, message: 'Could not read this bot.' }; }
-    bot.proposedProfile = { job, rules, at: Date.now() };
-    writeFileSync(`${file}.${process.pid}.tmp`, JSON.stringify(bot, null, 1), { mode: 0o600 });
-    renameSync(`${file}.${process.pid}.tmp`, file);
+    // S2.24: saved through the bot's one writer, under its lock; a rewrite from here used to be able to erase a save made meanwhile.
+    try { updateBotState(folder, (bot) => { bot.proposedProfile = { job, rules, at: Date.now() }; }); } catch { return { ok: false, message: 'Could not read this bot.' }; }
     return { ok: true, message: 'Offered to Noam. It becomes your job and rules once he accepts.' };
   }
   return { ok: false, message: readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 8).map((l) => l.replace(/^\/\/ ?/, '')).join('\n') };
