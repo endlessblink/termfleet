@@ -55,3 +55,18 @@ test('S2.67: an unwoken finished helper records WHICH condition held it',async t
  f.bots.reconcileHelperEvents(f.bot.id);
  assert.equal(last().wakeVerdict?.failed,'no-observation','the reason is saved on the event, not lost');
 });
+
+// Noam 10 Nov (button: 'Report right away'): pc-helper's helper finished at 01:12; the result was still hidden 7 hours later
+// because the bot had asked him a question at 01:08. A finished result no longer waits behind an open question.
+test('a finished helper is reported even while a question to Noam is open, and the turn is told the question stays open',async t=>{
+ const f=fixture(t);await f.observe();
+ f.bots.actionEvidence={queryActionEvidence:()=>[]};
+ f.bots.completionObservation=createCompletionObservation({bots:f.bots,automatic:{status:()=>({paused:false}),draining:false}});
+ f.bots.append(f.bot.id,{id:'q-open',role:'bot',text:'Coverage is open.',question:{text:'May the combined measurements count as full coverage?',options:['Accept','Keep open']}});
+ const last=Object.values(f.bots.read(f.bot.id).helperEvents).at(-1);
+ assert.equal(f.bots.completionObservation(f.bot.id,last).executionBlockers.questions.state,'blocked','the question is really open');
+ assert.equal(f.bots.completionWakeVerdict(f.bot.id,last),null,'the finished result may wake the bot');
+ assert.match(f.bots.openQuestionNote(f.bot.id),/still open[\s\S]*May the combined measurements count as full coverage\?[\s\S]*Do not ask it again/);
+ f.bots.append(f.bot.id,{id:'a1',role:'operator',text:'Accept',answerTo:'q-open',questionAnswer:{kind:'choice',optionId:'q-open:0'}});
+ assert.equal(f.bots.openQuestionNote(f.bot.id),'','no note once he answered');
+});

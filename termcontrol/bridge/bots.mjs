@@ -2097,7 +2097,8 @@ export class Bots {
       if (reportReceiverOwnsCompletion(bot, event.identity)) return 'receiver-owns-completion';
       const chat = this.strictTaskChat(id);
       if (!chat.some(row => row.role === 'operator' && row.id === parent.ownerMessageId)) return 'owner-request-gone';
-      if (pendingChatQuestions(chat).length) return 'question-waiting';
+      // Noam 10 Nov (button: 'Report right away'): a helper finished at 01:12 and its result was still hidden 7 hours later because the bot
+      // had a question open. A finished result is reported even while a question waits; the question stays open (see openQuestionNote).
       const observed = this.completionObservation(id, event);
       if (!observed) return 'no-observation';
       if (observed.paused !== false) return 'automation-paused';
@@ -2108,7 +2109,7 @@ export class Bots {
       if (typeof observed.sourceRevision !== 'string' || !observed.sourceRevision) return 'observation-no-revision';
       if (!Number.isSafeInteger(observed.observedAt) || observed.observedAt > this.now() || this.now() - observed.observedAt > 1000) return 'observation-stale';
       if (JSON.stringify(observed.identity) !== JSON.stringify(event.identity)) return 'observation-other-event';
-      for (const kind of ['questions', 'denials', 'deliveries']) {
+      for (const kind of ['denials', 'deliveries']) {
         const blocker = observed.executionBlockers?.[kind];
         if (blocker?.state !== 'clear' || !Array.isArray(blocker.refs) || blocker.refs.length) return `blocker-${kind}-${blocker?.state || 'missing'}`;
       }
@@ -2117,6 +2118,16 @@ export class Bots {
   }
 
   completionEventPermitted(id, event) { return this.completionWakeVerdict(id, event) === null; }
+
+  /** For a turn that reports a finished helper while a question to Noam is still open: the question stays his to answer. */
+  openQuestionNote(id) {
+    try {
+      const chat = this.strictTaskChat(id), open = new Set(pendingChatQuestions(chat));
+      const asked = chat.filter(row => row.role === 'bot' && row.question && open.has(row.id)).map(row => `"${String(row.question.text || '').replace(/\s+/g, ' ').slice(0, 200)}"`);
+      if (!asked.length) return '';
+      return `[Open question, not from Noam] Your question to Noam is still open and he has not answered it: ${asked.join('; ')}. Its card stays as it is. Do not ask it again, do not treat it as answered, and do not start the work that depends on his answer. Now report the finished result below to him.\n\n`;
+    } catch { return ''; }
+  }
 
   reconcileHelperEvents(id) {
     const bot = this.read(id);
@@ -3769,7 +3780,7 @@ export class Bots {
       }
       // Messages that arrived while the bot was busy go in together, oldest first.
       const digest = this.terminalDigest(id, this.liveNow());
-      const text = this.withSideNotes(id, (digest ? `${digest}\n\n` : '') + (since ? `${alreadyAnsweredNote(since.text)}\n\n` : '') + (texts.length === 1 ? texts[0] : texts.map((t, i) => `(${i + 1}) ${t}`).join('\n\n')));
+      const text = this.withSideNotes(id, (digest ? `${digest}\n\n` : '') + (eventIds.length ? this.openQuestionNote(id) : '') + (since ? `${alreadyAnsweredNote(since.text)}\n\n` : '') + (texts.length === 1 ? texts[0] : texts.map((t, i) => `(${i + 1}) ${t}`).join('\n\n')));
       const echo = [...(this.echoes.get(id) || [])];
       this.echoes.delete(id);
       this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds });
