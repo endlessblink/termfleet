@@ -71,6 +71,19 @@ export const QUIET_CHAT_RULES = [
   'When messages of his did not reach a helper (it had closed), do not tell him about delivery. Read them, act on them yourself or start a new helper with them, and tell him in one plain line what you did.',
 ];
 
+/**
+ * S2.99 decision 5 (Noam 10 Nov, by button): a bot that waits on him ends with the question itself, never with a "Waiting for Noam"
+ * sentence. When a reply carries a question card, a closing line that only says it is waiting for him is dropped. Pure.
+ */
+const WAITING_LINE = /^[ \t]*(?:\*\*)?(?:Waiting for (?:Noam|you)|Needs you|ממתין לנועם|מחכה לנועם|ממתין לך|מחכה לך|ממתינה לך)(?:\*\*)?\s*[:：—-][^\n]*$/i;
+export function dropWaitingLine(text) {
+  const lines = String(text || '').split('\n');
+  let last = lines.length - 1;
+  while (last >= 0 && !lines[last].trim()) last--;
+  if (last < 1 || !WAITING_LINE.test(lines[last])) return String(text || '');
+  return lines.slice(0, last).join('\n').trimEnd();
+}
+
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
   // The full shape lives in the bot's standing instructions (ANSWER_SHAPE); a Hebrew turn is reminded of it in a few words.

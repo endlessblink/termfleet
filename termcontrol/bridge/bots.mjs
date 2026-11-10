@@ -31,7 +31,7 @@ import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, ord
 import { codexEngines, engineEnabledFor, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
 import { TURN_ENV_FILE, TURN_ENV_KEYS, writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { replyHint, ANSWER_SHAPE, QUIET_CHAT_RULES, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
+import { replyHint, ANSWER_SHAPE, QUIET_CHAT_RULES, dropWaitingLine, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -4088,6 +4088,8 @@ export class Bots {
           }
         }
       }
+      // S2.99 decision 5: with a question card in the reply, the card is the whole signal; a closing 'Waiting for Noam' line is dropped.
+      if (asked?.question && asked.text) asked.text = dropWaitingLine(asked.text);
       if (finishedIds.length && !held) {
         const completion = filterRepairCompletions(finishedIds, { repo: bot.cwd });
         if (completion.unverified.length) {
