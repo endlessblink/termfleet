@@ -10,8 +10,21 @@ const ROUTINE_NOTE = /^Closed the "[\s\S]*?" terminal; its work was finished\.(?
 const BOOKKEEPING_NOTE = /^An agent finished its work, but I have not answered you about it yet/;
 export const isBookkeepingNote = (m) => m?.role === 'note' && (ROUTINE_NOTE.test(String(m.text || '')) || BOOKKEEPING_NOTE.test(String(m.text || '')));
 
+// S2.99 (Noam 10 Nov, decided by button on his pc-helper and Food-Fight screens): rows written for the bot ("NOT delivered: Your 4 messages
+// to terminal terminal-76bb..."), and the small lines he does not use ("Message received", "Noam set X's job and rules"), never show in
+// his chat. The record keeps every one of them; this only decides what is drawn.
+const ACK_NOTE = /^(?:ההודעה התקבלה\.?|Message received\.?)$/;
+const JOB_NOTE = /^Noam set [\s\S]{1,80}'s job and rules\.$/;
+const BOT_ONLY_ROW = /^(?:⏰\s*)?(?:NOT delivered|NOT sent|Delivery unconfirmed|The (?:Codex|Claude) terminal agent for |The recorded snapshot for |The terminal agent you started |Agent · turn ended|Your idle terminal |Checking idle helper )/;
+export function isNotForNoam(m) {
+  const text = String(m?.text || '').trim();
+  if (m?.role === 'note' && ACK_NOTE.test(text)) return true;
+  if ((m?.role === 'system' || m?.role === 'note') && JOB_NOTE.test(text)) return true;
+  return ['event', 'handoff', 'helper-recovery', 'note'].includes(m?.role) && BOT_ONLY_ROW.test(text);
+}
+
 export function foldHousekeeping(messages) {
-  messages = (messages || []).filter((m) => !isBookkeepingNote(m));
+  messages = (messages || []).filter((m) => !isBookkeepingNote(m) && !isNotForNoam(m));
   const out = [];
   let run = [];
   const flush = () => {

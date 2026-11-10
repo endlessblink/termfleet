@@ -32,7 +32,8 @@ const STATUS_LINE = /^[ \t]*[a-z]{2,}(?:_[a-z]{2,}){1,4}[ \t]*$/gm;
 // result is not sent back for a rewrite. The helpers' own status vocabulary is machine output wherever it sits in a sentence:
 // the word goes, with the dash, brackets, backticks or colon that only held it in place.
 const STATUS_WORD = /[ \t]*(?:[—–-][ \t]*)?[`(\[]?\b(?:manual_action_required|action_required|needs_approval|needs_input|in_progress|not_started|waiting_for_user|blocked_on_user|dispatch_unverified|completed_with_errors)\b[`)\]]?(?:[ \t]*:(?=\*\*|[ \t]|$))?/g;
-const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
+// 10 Nov (Noam, by button: never): Food-Fight wrote that its requests tool showed no request to close so the mark stayed unverified.
+const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)|כלי הבקשות|רשימת הבקשות|הסימון נשאר|נשאר לא מאומת|לא ניתן לסמן|\brequests? tool\b|\bthe mark(?:ing)? (?:stays|remains)\b/iu;
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
 const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
 const ENGLISH_LABEL = /(?:^|[\s(])(?:Goal|Task|Try|Next|Done|Note|Status)\s*:/;
@@ -62,6 +63,14 @@ export const ANSWER_SHAPE = {
   en: 'Line 1 says what this is about, in a few everyday words Noam would use himself ("About: updating Claude"). If you report on work, follow with short bullets, one line each, only the groups that have something: "Done:", "Not done:", "Needs you:" (what exactly he has to do or decide). Last line: what happens next. A simple question gets one or two plain lines after the About line, no bullets. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths. At most 8 short lines; details only if he asks.',
   he: 'השורה הראשונה אומרת על מה מדובר, בכמה מילים פשוטות שנועם עצמו היה משתמש בהן ("על מה: עדכון Claude"). אם זה דיווח על עבודה, אחריה תבליטים קצרים, שורה לכל אחד, ורק הקבוצות שיש בהן משהו: "בוצע:", "לא בוצע:", "צריך אותך:" (מה בדיוק עליו לעשות או להחליט). שורה אחרונה: מה קורה הלאה. לשאלה פשוטה: שורה או שתיים פשוטות אחרי שורת "על מה", בלי תבליטים. מילים יומיומיות בלבד: בלי מונחים טכניים, בלי מזהים, קודים או נתיבי קבצים. לכל היותר 8 שורות קצרות; פרטים רק אם יבקש.',
 };
+// S2.99 (Noam 10 Nov, decided by button on his real screens): how a bot behaves around his answers and its own bookkeeping.
+export const QUIET_CHAT_RULES = [
+  'Right after Noam answers a question of yours, your next line says what you are doing with his answer now and what he will get, in one plain line ("Making the fight bloody and brutal now; the new video is ready in about 10 minutes."). Never a line that only says something was recorded, handed over or noted.',
+  'Never tell Noam about your own tracking, marking, request, checking or verifying tools, or that something "stays unverified": that is your housekeeping, not his.',
+  'Never write "the questions above" and never end with a "Waiting for Noam" sentence. When you need an answer he has not given, put that question in this reply again as a question card. One question per reply; if you have several, ask the most important one and the next one after he answers.',
+  'When messages of his did not reach a helper (it had closed), do not tell him about delivery. Read them, act on them yourself or start a new helper with them, and tell him in one plain line what you did.',
+];
+
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
   // The full shape lives in the bot's standing instructions (ANSWER_SHAPE); a Hebrew turn is reminded of it in a few words.

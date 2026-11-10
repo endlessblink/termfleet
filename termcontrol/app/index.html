@@ -786,6 +786,8 @@ body.chat main .opts button:active{background:var(--surface)}
 @media(hover:hover){body.chat main .opts button:hover{background:var(--surface)}}
 body.chat main .opts .detail{font-size:13px;line-height:1.5;font-weight:400;margin-top:4px}
 body.chat main .answer-tools{display:flex;align-items:flex-start;flex-wrap:wrap;margin-top:8px;gap:8px}
+#main .bot-feed .bot-question.answered.bot-q-done,.bot-question.answered.bot-q-done{opacity:1;border:1px solid var(--line);border-radius:10px;padding:9px 13px;margin:0 0 14px;font-size:14px;color:var(--muted);display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;background:transparent}
+.bot-q-done .bot-q-mine{color:var(--text);font-weight:400;margin:0}
 /* S2.98: the slim question card (mockup docs/design/terminal-question-card-2026-11-10) */
 .askbox.slim .ask-q{font-size:17px;font-weight:500;line-height:1.35;margin:4px 0 14px;padding-inline-end:36px;color:var(--text);text-wrap:balance}
 body.chat main .askbox.slim .opts{display:grid;gap:8px}
@@ -3025,6 +3027,8 @@ function botQuestionHtml(m,messages){
   // A card whose answers are things to look at carries "Open to compare" and a link per answer
   // (Noam 2026-10-24: "שתמיד יהיה לינק עם אופציות"); a card the bot took back shows "No longer needed".
   const contract=interactiveQuestion(m),q=m.question,later=botQuestionResolution(m,messages),dismissed=later?.state==='dismissed',answered=Boolean(later) && !dismissed,gone=Boolean(m.withdrawn) && !later,off=Boolean(later) || gone;
+  // S2.99 (mockup approved 10 Nov): an answered question folds to ONE line, the question and the answer he gave; his answer is not repeated below it.
+  if(answered && later.text)return `<div class="bot-question answered bot-q-done" data-qid="${esc(m.id)}" dir="auto"><span dir="auto">${esc(q.text)}</span> <b class="bot-q-mine" dir="auto">${esc(later.text)}</b></div>`;
   const own=answered && later.text && !q.options.includes(later.text)?`<p class="bot-q-mine" dir="auto">${cui('Your answer:','התשובה שלך:')} <bdi>${esc(later.text)}</bdi></p>`:'';
   const open=(href,cls,label,name)=>`<a class="msg-link ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer"${name?` aria-label="${esc(name)}"`:''}>${label}</a>`;
   const top=(q.link && mediaKindOf(q.link)?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.link),href:q.link,name:q.text})}</div>`:'')+(q.link?open(q.link,'bot-q-link',`${cui('Open to compare','לפתוח להשוואה')} ↗`):'');
@@ -3893,6 +3897,8 @@ function requirementsHtml(items){
 // Noam 2026-10-23 ("המסך הזה לא כלכך עוזר לי"): replies are plain sentences; the per-item list
 // (his words, what was done, the evidence) waits under a small collapsed Details toggle.
 function replyDetailsHtml(mid,list){
+  // S2.99 (Noam 10 Nov, by button): the 'Your answers' fold under every reply is removed; his requests stay tracked behind the scenes.
+  if(mid!==undefined)return '';
   if(!list || !list.length)return '';
   const word={answered:ui('answered','נענה'),waiting:ui('waiting for you','מחכה לך'),ready:ui('ready to try','מוכן לבדיקה'),done:ui('done','בוצע'),partial:ui('partial','חלקי'),dropped:ui('dropped','בוטל'),locked:ui('approved','אושר')};
   return `<details class="reply-details" data-detail-key="reply:${esc(mid)}"><summary>${esc(cui('Your answers','התשובות שלך'))}</summary><ul>${list.map(it=>`<li><bdi class="rd-words" dir="auto">“${esc(it.words)}”</bdi><span class="ask-status ask-${esc(it.status)}">${esc(word[it.status]||it.status)}</span>${it.did?`<span class="rd-line" dir="auto">${esc(it.did)}</span>`:''}${it.evidence?`<span class="rd-line rd-evidence" dir="auto">${esc(ui('Proof: ','הוכחה: '))}<bdi>${esc(it.evidence)}</bdi></span>`:''}</li>`).join('')}</ul></details>`;
@@ -4923,6 +4929,10 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const handoffCount=new Map(),handoffSkip=new Set();
     {let lead=null;for(const m of data.messages){if(m.role!=='handoff'){lead=null;continue;}if(lead && lead.text===m.text && lead.to===m.to){handoffSkip.add(m.id);handoffCount.set(lead.id,(handoffCount.get(lead.id) || 1)+1);}else lead=m;}}
     chatLocale=chatLocaleOf(data.messages);
+    // The message box follows the chat's language too (a Hebrew chat had an English hint).
+    {const box=document.querySelector('textarea[placeholder^="Message the bot"],textarea[placeholder^="הודעה לבוט"]');if(box){const hint=cui('Message the bot…','הודעה לבוט…');if(box.placeholder!==hint)box.placeholder=hint;}}
+    // His answer to a question card is shown inside the folded card line, so the same words are not drawn again as a message.
+    const foldedAnswers=new Set(data.messages.filter(m=>m.role==='bot' && m.question && !m.repeated).map(m=>m.id));
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));
     const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(data.messages)))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
     let html=folded.map(m=>{
@@ -4934,6 +4944,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='bot' && m.duplicate)return '';   // the same reply twice in a row shows once (Noam: "אין שום סיבה לחזרה הזו")
       if(m.guest)return guestReplyHtml(m,when);
       if(m.role==='operator' && m.deleted)return `<div class="msg-deleted" role="note" dir="auto" data-mid="${esc(m.id)}"><span aria-hidden="true">🚫</span> ${esc(m.deleted.cancelled?ui('You deleted this message. The bot never saw it.','מחקת את ההודעה הזו. הבוט לא ראה אותה.'):ui('You deleted this message. The bot had already started on it.','מחקת את ההודעה הזו. הבוט כבר התחיל לעבוד עליה.'))}${when?` · <bdi>${esc(when)}</bdi>`:''}</div>`;
+      if(m.role==='operator' && m.answerTo && m.questionAnswer && foldedAnswers.has(m.answerTo))return '';
       if(m.role==='operator' && m.from)return `<div class="tagged-from" dir="auto"><a href="#${m.from.kind==='group'?'group':'bot'}:${esc(m.from.id)}">↪ ${esc(m.from.kind==='group'?ui(`You tagged ${bot.name} in the group ${m.from.name}`,`תייגת את ${bot.name} בקבוצה ${m.from.name}`):ui(`You tagged ${bot.name} in your chat with ${m.from.name}`,`תייגת את ${bot.name} בשיחה עם ${m.from.name}`))}</a></div>`+messageHtml('user',m.text,ui('You','אתה'),when);
       if(m.role==='operator')return messageHtml('user',(m.images?`${m.text}\n📷 ${ui(m.images===1?'1 picture':`${m.images} pictures`,m.images===1?'תמונה אחת':`${m.images} תמונות`)}`:m.text)+(Array.isArray(m.files) && m.files.length?`\n📎 ${m.files.join(', ')}`:''),ui('You','אתה'),when,'','','',{mid:m.id,del:true,seen:m.status,of:m.replyTo?{who:m.replyTo.role==='bot'?bot.name:ui('You','אתה'),text:m.replyTo.text,media:m.replyTo.media || null}:null});
       if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',m.text,m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText ?? mapReplyProse(m.text,plainOldUpdate)})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
