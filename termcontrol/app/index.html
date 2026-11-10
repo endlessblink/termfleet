@@ -786,6 +786,22 @@ body.chat main .opts button:active{background:var(--surface)}
 @media(hover:hover){body.chat main .opts button:hover{background:var(--surface)}}
 body.chat main .opts .detail{font-size:13px;line-height:1.5;font-weight:400;margin-top:4px}
 body.chat main .answer-tools{display:flex;align-items:flex-start;flex-wrap:wrap;margin-top:8px;gap:8px}
+/* S2.98: the slim question card (mockup docs/design/terminal-question-card-2026-11-10) */
+.askbox.slim .ask-q{font-size:17px;font-weight:500;line-height:1.35;margin:4px 0 14px;padding-inline-end:36px;color:var(--text);text-wrap:balance}
+body.chat main .askbox.slim .opts{display:grid;gap:8px}
+body.chat main .askbox.slim .opts button,body.chat main .askbox.slim .opts button:first-child{width:100%;text-align:start;font-weight:400;font-size:15px;border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:12px 14px;min-height:48px;margin:0}
+body.chat main .askbox.slim .opts button:hover:not(:disabled){border-color:var(--accent)}
+.askbox.slim .answer-tools{gap:18px;align-items:baseline;margin-top:12px}
+.askbox.slim .answer-tools:has(.typeinstead:disabled){display:flex}
+.askbox.slim .typeinstead:disabled,.askbox.slim .answer-explanation{display:none}
+body.chat main .askbox.slim .typeinstead{flex:none;width:auto;min-height:0;padding:0;font-size:13px;font-weight:400;color:var(--muted);background:none;border:0}
+.ask-why{font-size:13px;color:var(--muted);flex:0 1 auto;max-width:100%}
+.ask-why[open]{flex-basis:100%;order:2}
+.ask-why summary{cursor:pointer;list-style:none;display:inline}
+.ask-why summary::-webkit-details-marker{display:none}
+.ask-why summary:hover,.askbox.slim .typeinstead:hover{color:var(--text)}
+.ask-why p{margin:8px 0 0;max-width:52ch;font-size:13px;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
+.ask-path{color:var(--text)}
 body.chat main .typeinstead{flex:1;width:auto;min-height:44px;margin:0;padding:10px 0;text-align:start;color:var(--muted);font-size:14px;font-weight:400}
 body.chat main .answer-explanation{margin:0;font-size:14px;color:var(--muted)}
 body.chat main .answer-explanation>summary{min-height:44px;min-width:44px;cursor:pointer;padding:10px 0}
@@ -6036,6 +6052,9 @@ function mountAsk(id, ask, onDone, receipt=null) {
   const waiting=receipt && receipt.state!=='not-sent';
   const customSupported=ask.customAnswerSupported!==false && ask.stage!=='review';
   const customKey=`tc-answer-draft:${id}:${ask.id}`;
+  const slim=ask.kind==='question' && !multi && ask.stage!=='review',parts=slim?splitAsk(ask.title):null;
+  const whyText=slim?[parts.why,ask.detail].filter(Boolean).join(' '):'';
+  box.classList.toggle('slim',slim);
   // Pick-several: ticked here at once with no wait per tap, sent as one Submit with any own
   // words (Noam 2026-10-23: "make sure that multiple selection works better on mobile").
   if(multi && !waiting){
@@ -6047,12 +6066,12 @@ function mountAsk(id, ask, onDone, receipt=null) {
     return;
   }
   box.innerHTML=`<div class="askheading"><h3><bdi dir="auto">${waiting?ui('Answer awaiting confirmation','התשובה ממתינה לאישור'):esc(ask.header || (ask.kind==='permission'?ui('Permission requested','נדרשת הרשאה'):ui('Your answer is needed','נדרשת תשובה שלך')))}</bdi>${ask.questionCount>1 && ask.stage!=='review'?` · <bdi dir="ltr">${ask.questionIndex+1} / ${ask.questionCount}</bdi>`:''}</h3><button type="button" class="asktoggle" aria-expanded="${!waiting}">${waiting?ui('Show','הצגה'):ui('Hide','צמצום')}</button></div>
-    <div class="askbody"${waiting?' hidden':''}>${structureAsk(ask.title)}${ask.detail?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qAllHtml(ask)}${ask.kind==='permission' && ask.screen?`<details class="message-details"><summary>${ui('Terminal request details','פרטי הבקשה במסוף')}</summary><pre class="askscreen">${esc(ask.screen)}</pre></details>`:''}
+    <div class="askbody"${waiting?' hidden':''}>${slim?`<p class="ask-q" dir="auto">${esc(parts.q)}</p>`:structureAsk(ask.title)}${ask.detail && !slim?`<p dir="auto">${esc(ask.detail)}</p>`:''}${qAllHtml(ask)}${ask.kind==='permission' && ask.screen?`<details class="message-details"><summary>${ui('Terminal request details','פרטי הבקשה במסוף')}</summary><pre class="askscreen">${esc(ask.screen)}</pre></details>`:''}
     ${ask.stage==='review'?`${ask.reviewAnswers?.length?`<dl class="review-answers">${ask.reviewAnswers.map(item=>`<div><dt dir="auto">${esc(item.question)}</dt><dd dir="auto">${esc(item.answer)}</dd></div>`).join('')}</dl>`:''}<details class="message-details"><summary>${ui('Review in the terminal','הסיכום במסוף')}</summary><pre class="askscreen">${esc(ask.screen||'')}</pre></details>`:''}
     ${waiting?`<div class="receipt"><p role="status">${ui('An answer was sent or is unconfirmed. Check the terminal before answering again.','תשובה נשלחה או שמסירתה לא אושרה. בדקו במסוף לפני תשובה נוספת.')}</p><button type="button" data-check-screen>${ui('Check terminal','בדיקה במסוף')}</button></div>`:`
     <div class="opts">${ask.options.map(option=>`<button type="button" dir="${dirOf(option.label)}" data-choice="${esc(option.key)}"${multi?` aria-pressed="${(ask.checked||[]).includes(option.key)}"`:''}><span class="choice-copy"><span dir="auto">${esc(option.label)}</span>${option.detail?`<span class="detail" dir="auto">${esc(option.detail)}</span>`:''}</span>${multi?'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="3.5" width="13" height="13" rx="3"/><path class="tick" d="m6.5 10.2 2.4 2.4 4.6-5.2"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 5 5 5-5 5"/></svg>'}</button>`).join('')}</div>
      ${multi?`<p class="multi-hint" dir="auto">${ui('Pick all that apply, then submit.','בחרו את כל המתאימות ואז שלחו.')}</p>${ask.customText?`<p class="multi-custom" dir="auto">${ui('Your own answer','התשובה שלך')}: <bdi>${esc(ask.customText)}</bdi></p>`:''}<button type="button" class="multi-submit" data-submit-multi>${ui('Submit choices','שליחת הבחירות')}</button>`:''}
-    ${ask.kind==='question' && ask.stage!=='review'?`<div class="answer-tools"><button type="button" class="typeinstead" aria-label="${ui('Write my answer','כתיבת התשובה שלי')}"${customSupported?'':' disabled aria-describedby="unsupported-answer"'}>${customSupported?ui('Write my own answer','כתיבת תשובה אחרת'):ui('Custom answer unavailable','תשובה אישית אינה זמינה')}</button>${customSupported?'':`<details class="answer-explanation"><summary aria-label="${ui('Why is a custom answer unavailable?','למה תשובה אישית אינה זמינה?')}">${ui('Why?','למה?')}</summary><p class="unsupported-answer" id="unsupported-answer">${ui('Custom answers are disabled until this terminal form is verified. The choices use the existing request.','תשובות אישיות מושבתות עד לאימות הטופס הזה. האפשרויות משתמשות בבקשה הקיימת.')}</p></details>`}</div>
+    ${ask.kind==='question' && ask.stage!=='review'?`<div class="answer-tools">${whyText?`<details class="ask-why"><summary>${ui('Why?','למה?')}</summary><p dir="auto">${askWhyHtml(whyText)}</p></details>`:''}<button type="button" class="typeinstead" aria-label="${ui('Write my answer','כתיבת התשובה שלי')}"${customSupported?'':' disabled aria-describedby="unsupported-answer"'}>${customSupported?ui('Other answer','תשובה אחרת'):ui('Custom answer unavailable','תשובה אישית אינה זמינה')}</button>${customSupported?'':`<details class="answer-explanation"><summary aria-label="${ui('Why is a custom answer unavailable?','למה תשובה אישית אינה זמינה?')}">${ui('Why?','למה?')}</summary><p class="unsupported-answer" id="unsupported-answer">${ui('Custom answers are disabled until this terminal form is verified. The choices use the existing request.','תשובות אישיות מושבתות עד לאימות הטופס הזה. האפשרויות משתמשות בבקשה הקיימת.')}</p></details>`}</div>
     <form class="custom-answer" hidden><label for="custom-answer-text">${ui('Your answer to this question','התשובה שלך לשאלה הזו')}</label><textarea id="custom-answer-text" rows="2" maxlength="8000" dir="auto" aria-describedby="answer-help"></textarea><p id="answer-help">${ui('Back keeps this draft and returns to the choices. It does not decline the question.','חזרה שומרת את הטיוטה ומחזירה לאפשרויות. היא לא דוחה את הבקשה.')}</p><div class="custom-actions"><button type="submit" disabled>${ui('Send answer','שליחת תשובה')}</button><button type="button" data-cancel-answer>${ui('Back to choices','חזרה לאפשרויות')}</button></div></form>`:''}`}
     <p class="askresult" role="status" aria-live="polite"></p></div>`;
   main.append(box);
@@ -6073,7 +6092,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
   const submit=async(choice,answer)=>{
     if(sending || (!choice && !customSupported))return;sending=true;box.dataset.sending='true';
     box.querySelectorAll('[data-choice],.typeinstead,[type=submit],[data-submit-multi]').forEach(button=>button.disabled=true);
-    const result=box.querySelector('.askresult');result.textContent=multi && choice!=='submit-multi'?ui('Updating the terminal…','מעדכן במסוף…'):answer?ui('Typing your answer into the terminal… this takes a few seconds.','מקליד את התשובה שלך במסוף… זה לוקח כמה שניות.'):ui('Sending to this question…','שולח תשובה לשאלה הזו…');result.scrollIntoView({block:'center'});let response;
+    const result=box.querySelector('.askresult');result.textContent=multi && choice!=='submit-multi'?ui('Updating the terminal…','מעדכן במסוף…'):answer?ui('Typing your answer into the terminal… this takes a few seconds.','מקליד את התשובה שלך במסוף… זה לוקח כמה שניות.'):ui('Sending…','שולח…');result.scrollIntoView({block:'center'});let response;
     // A typed answer is typed and checked key by key, which takes several seconds (Noam
     // 2026-10-21: "לא יכול לשלוח את זה" — the page gave up at 10 s and left every button dead).
     // A late or lost reply can be retried safely: the bridge never types the same answer twice.
@@ -6093,7 +6112,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
       if(answer && !box.querySelector('.multi-custom'))box.querySelector('.multi-hint')?.insertAdjacentHTML('afterend',`<p class="multi-custom" dir="auto">${ui('Your own answer','התשובה שלך')}: <bdi>${esc(ask.customText)}</bdi></p>`);
       return;
     }
-    result.textContent=response.sentAsMessage?ui('That question had already closed, so your answer went to the terminal as a normal message.','השאלה כבר נסגרה, אז התשובה שלך נשלחה למסוף כהודעה רגילה.'):ui('Sent to the terminal. Awaiting the agent’s answer record.','נשלח למסוף. ממתין לרישום התשובה אצל הסוכן.');
+    result.textContent=ui('Sent, waiting for the agent','נשלח, ממתין לסוכן');
     if(response.sentAsMessage){try{sessionStorage.removeItem(customKey);}catch{}}
     const option=ask.options.find(item=>item.key===choice);const value=choice==='submit-multi'?[...ask.options.filter(item=>box.querySelector(`[data-choice="${item.key}"]`)?.getAttribute('aria-pressed')==='true').map(item=>item.label),...(ask.customText?[ask.customText]:[])].join(', '):choice?option?.label || choice:answer;
     if(history.state?.answerEditor===ask.id){const next={...history.state};delete next.answerEditor;history.replaceState(next,'',location.hash);}
@@ -6122,7 +6141,17 @@ function structureAsk(text){
   if(!lead && items.length<2)return plain;
   return (lead?`<p class="ask-lead" dir="auto">${esc(lead)}</p>`:'')+`<ol class="ask-steps">${items.map(x=>`<li dir="auto">${esc(x)}</li>`).join('')}</ol>`;
 }
-window.__tc={structureAsk,isInternalUserText};
+// S2.98 (Noam R-26071/R-26078, mockup approved 10 Nov): the card shows ONE short question and its choices. The sentence that ends
+// with a question mark is the question; what came before it is background and sits behind "Why?". Nothing is split into numbered lines.
+function splitAsk(text){
+  const t=String(text||'').replace(/\s+/g,' ').trim(),parts=t.split(/(?<=[.;!?])\s+/).map(x=>x.trim()).filter(Boolean);
+  const at=parts.findLastIndex(x=>/[?؟]$/.test(x));
+  if(at<=0)return {q:t,why:''};
+  return {q:parts.slice(at).join(' '),why:parts.slice(0,at).join(' ')};
+}
+// A long file path in the background reads as its file name; the full path stays on hover.
+const askWhyHtml=why=>esc(why).replace(/(?:\/[\w.+@~-]+){3,}/g,path=>`<bdi class="ask-path" dir="ltr" title="${path}">${path.split('/').pop().replace(/[.]$/,'')}</bdi>${/[.]$/.test(path)?'.':''}`);
+window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk};
 // Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps
 // (done of total) when it has a task list; with none it only moves, and says no percentage.
 function rowProgressHtml(working,steps){

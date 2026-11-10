@@ -1890,7 +1890,7 @@ const handle = async (req, res) => {
       version: appVersion(),
       live: pane.live,
       producing: pane.producing,
-      ask: ask ? { ...ask, screen, customAnswerSupported: customAnswersVerified && pane.provider==='claude' && ask.stage!=='review' } : null,
+      ask: ask ? { ...ask, screen, customAnswerSupported: Boolean(ask.async) || (customAnswersVerified && pane.provider==='claude' && ask.stage!=='review') } : null,
       desk: Boolean(deskRoot(pane)),
       answerReceipt: ask ? choiceReceipts.get(pane.id, ask.id) : null,
       questionResults: questionResults(pane),
@@ -2030,7 +2030,7 @@ const handle = async (req, res) => {
       }
 
       if (payload.choice || typeof payload.answer === 'string') {
-        if(typeof payload.answer==='string' && !customAnswersVerified)return json(res,409,{error:'Custom answers are disabled until this terminal form has been verified. Use its choices or the terminal.',notSent:true});
+        if(typeof payload.answer==='string' && !customAnswersVerified && !pendingAsk(pane, { screen: '' })?.async)return json(res,409,{error:'Custom answers are disabled until this terminal form has been verified. Use its choices or the terminal.',notSent:true});
         const existing = choiceReceipts.get(pane.id, payload.askId);
         const answer = payload.choice || payload.answer;
         if (existing && existing.state !== 'not-sent' && !payload.multi) {
