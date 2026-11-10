@@ -911,7 +911,12 @@ export class Bots {
     // writer from before Remove/Restore never acquires the new incarnation.
     if (!/^[0-9a-f]{12}$/.test(bot?.id||'')) return false;
     if(create)fs.mkdirSync(this.dir,{recursive:true,mode:0o700});
+    // The lock is taken without waiting, so a long holder still fails closed. An outside command that saves through
+    // bot-stores.mjs holds it for a few milliseconds; only a lock found busy and never acquired is tried again, twice.
+    let entered=false;
+    for(let attempt=0;;attempt++){
     try{return withFileMutationLock(path.join(this.dir,bot.id+'.bot-write'),()=>{
+    entered=true;
     const saved = this.read(bot.id);
     if (create ? saved || fs.existsSync(this.folder(bot.id)) : !saved || saved.generationId !== previousGeneration) return false;
     const revision=value=>value?.ownerAuthorityRevision??0;
@@ -951,7 +956,8 @@ export class Bots {
     this.providerState.setBot(bot.id, kept);
     // S2.24: the one writer of a bot's stores; only the files that changed are written, more than one as a single atomic save.
     return writeBotState(dir, rest, { durable });
-    },{waitForWriter:true});}catch{return false;}
+    });}catch(error){if(entered||attempt>=2||error?.status!==1)return false;Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);} // status 1: flock found the lock busy
+    }
   }
 
   messages(id) {

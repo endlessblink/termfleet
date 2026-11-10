@@ -144,3 +144,17 @@ test('the chat import snapshot still gets every helper event and waiting message
   assert.deepEqual(items.filter((i) => i.store === 'queued').map((i) => i.original), ['waits one', 'waits two']);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(backup, 'bot.json'), 'utf8')), readBotState(folder), 'the kept copy is the whole bot in one file');
 });
+
+test('the bridge waits out an outside command that holds the lock briefly, and still fails closed on a long holder', async () => {
+  const dir = tmp(), bots = new Bots({ dir, run: async () => ({ text: 'ok' }), fill: () => null });
+  const { bot } = bots.create({ name: 'Quill', cwd: dir });
+  const lock = path.join(dir, `${bot.id}.bot-write.mutation.lock`);
+  const hold = (seconds) => { const child = spawn('/usr/bin/flock', [lock, 'sleep', String(seconds)], { stdio: 'ignore' }); return new Promise((resolve) => child.on('exit', resolve)); };
+  const brief = hold(0.03); await new Promise((r) => setTimeout(r, 15));
+  assert.equal(bots.write({ ...bots.read(bot.id), job: 'saved after a brief hold' }), true);
+  await brief;
+  const long = hold(0.6); await new Promise((r) => setTimeout(r, 60));
+  assert.equal(bots.write({ ...bots.read(bot.id), job: 'must not be saved' }), false);
+  await long;
+  assert.equal(bots.read(bot.id).job, 'saved after a brief hold');
+});
