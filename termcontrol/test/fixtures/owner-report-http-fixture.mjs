@@ -1,3 +1,4 @@
+import {readBotState} from '../../bridge/bot-stores.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -101,7 +102,7 @@ out({type:'item.completed',item:{type:'agent_message',text:'Private checked repo
  const result=JSON.parse(fs.readFileSync(resultFile));
  if(exclusiveLaunch){
   assert.equal(result.dispatch.ok,true,JSON.stringify(result)+'\n'+output);assert.equal(result.dispatch.received,false);assert.equal(result.retry.ok,false);
-  const caller=JSON.parse(fs.readFileSync(endedCaller)),botFile=path.join(config,'bots',id,'bot.json'),read=()=>JSON.parse(fs.readFileSync(botFile));
+  const caller=JSON.parse(fs.readFileSync(endedCaller)),botFile=path.join(config,'bots',id,'bot.json'),read=()=>readBotState(path.dirname(botFile)); // S2.24: joined from the bot's stores
   for(let n=0;n<100&&read().inflight;n++)await delay(25);assert.equal(read().inflight,undefined);assert.throws(()=>process.kill(caller.pid,0),/ESRCH|No such process/);
   const request=JSON.parse(fs.readFileSync(path.join(requestDir,result.dispatch.requestId+'.request.json'))),intent=read().ownerAssignments[caller.assignmentId].reportIntent,e=JSON.parse(intent.core.launchEnvelopeJson);
   activePaneId=request.paneId;activeRun=randomUUID();status();
@@ -124,7 +125,7 @@ out({type:'item.completed',item:{type:'agent_message',text:'Private checked repo
  }
  assert.equal(result.dispatch.ok,true,JSON.stringify(result));assert.equal(result.retry.ok,false);
  if(endedReceiver){
-  const caller=JSON.parse(fs.readFileSync(endedCaller)),botFile=path.join(config,'bots',id,'bot.json'),read=()=>JSON.parse(fs.readFileSync(botFile));
+  const caller=JSON.parse(fs.readFileSync(endedCaller)),botFile=path.join(config,'bots',id,'bot.json'),read=()=>readBotState(path.dirname(botFile)); // S2.24: joined from the bot's stores
   for(let n=0;n<100&&read().inflight;n++)await delay(25);
   assert.equal(read().inflight,undefined,'original parent turn truly ended');
   assert.throws(()=>process.kill(caller.pid,0),/ESRCH|No such process/,'original synthetic parent process exited');

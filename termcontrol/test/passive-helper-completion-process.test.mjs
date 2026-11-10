@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readBotState } from '../bridge/bot-stores.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -120,7 +121,7 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
   fs.appendFileSync(transcript, ['task_started','task_complete'].map(type=>JSON.stringify({timestamp:new Date().toISOString(),type:'event_msg',payload:{type,turn_id:'passive-turn',last_agent_message:'Exact synthetic result'}})).join('\n')+'\n');
   let saved;
   for(let i=0;i<36;i++){
-    saved=JSON.parse(fs.readFileSync(bot,'utf8'));
+    saved=readBotState(path.dirname(bot)); // S2.24: joined from the bot's stores
     const event=Object.values(saved.helperEvents||{}).find(event=>event.identity?.turnId==='passive-turn');
     const rows=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean);
     if(event && rows.some(row=>{try{return Boolean(JSON.parse(row)[publish?'helperCompletionId':'helperEventId']);}catch{return false;}}))break;

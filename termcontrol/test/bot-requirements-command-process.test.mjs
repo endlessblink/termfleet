@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readBotState } from '../bridge/bot-stores.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -92,7 +93,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   assert.equal((await send({ args: ['answered', own.id, 'Fixture answer delivered.'] })).status, 200);
   assert.deepEqual(fs.readFileSync(path.join(dir, 'ledger.jsonl')), bytes, 'duplicate command must not append another status');
   assert.equal(fs.readFileSync(pause, 'utf8'), 'fixture pause');
-  assert.deepEqual(JSON.parse(fs.readFileSync(botFile, 'utf8')).queued, ['retained work']);
+  assert.deepEqual(readBotState(path.dirname(botFile)).queued, ['retained work']); // S2.24: joined from the bot's stores
   await stop(); await start();
   assert.equal(loadLedger({ dir }).items.get(own.id).status, 'answered');
   // The CLI process cannot create the canonical lock, reproducing the reported
