@@ -18,3 +18,5 @@ Only work Noam himself asked for outside the open Slice 1 tasks. Each line names
 - E-14: Three quieter mockups of the bot list and its top bar for Noam to choose from (Noam R-25156)
 - E-15: Mockup of a two-lane sidebar with a floating more-menu and the same actions on the agent screen (Noam R-25188)
 - E-16: Rebuild the agent chat look to mockup C, picked by Noam (Noam R-25254)
+- E-17: Foldable folders for the bots list in the agents view, plus a browser preview of the design for Noam's approval (Noam R-25946)
+- E-18: Terminal question card: a mockup for Noam's approval (S2.98), no app change (Noam R-26071)
