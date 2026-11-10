@@ -1,4 +1,5 @@
 import { constants, openSync, closeSync, readFileSync, writeFileSync, mkdirSync, mkdtempSync, lstatSync, realpathSync, fsyncSync, fstatSync, linkSync, unlinkSync } from 'node:fs';
+import { wholeBotJson } from '../../bridge/bot-stores.mjs';
 import { tmpdir } from 'node:os';
 import { join, resolve, sep, isAbsolute, dirname } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -83,8 +84,11 @@ export function capture({ directory, botDirectory, ledgerFile, ownerWordsFile })
   for (const [, path] of sources) if (resolve(path).startsWith(resolve(directory) + sep)) throw new Error('SOURCE_INSIDE_DESTINATION');
   let bytes;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const first = sources.map(([, path, required]) => read(path, required));
-    const second = sources.map(([, path, required]) => read(path, required));
+    // S2.24: a bot's state has separate stores; the snapshot keeps it as the one whole bot.json it always was.
+    // The guarded read still decides whether the file may be read at all.
+    const source = ([name, path, required]) => { const raw = read(path, required); return name === 'bot.json' && raw !== null ? wholeBotJson(botDirectory) : raw; };
+    const first = sources.map(source);
+    const second = sources.map(source);
     if (first.every((value, index) => value === null ? second[index] === null : second[index] !== null && value.equals(second[index]))) { bytes = first; break; }
   }
   if (!bytes) throw new Error('SOURCE_CHANGED: no stable snapshot; originals unchanged');

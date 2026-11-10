@@ -42,6 +42,6 @@ for(const withBots of [false,true])test(`the real rollback command restores priv
   const before=JSON.parse(fs.readFileSync(path.join(releases,'.history',history[0]),'utf8'));
   if(withBots){const old=JSON.parse(fs.readFileSync(path.join(botFolder,'bot.json'),'utf8')); // what the older release reads
     assert.deepEqual(old.helperEvents,{e1:event});assert.deepEqual(old.queued,['waits']);assert.equal('storeRevs' in old,false);
-    assert.equal(fs.existsSync(path.join(botFolder,'helper-events.json')),false);assert.equal(fs.existsSync(path.join(botFolder,'turn.json')),false);}
+    assert.equal(fs.existsSync(path.join(botFolder,'helper-events.json')),false);assert.equal(fs.existsSync(path.join(botFolder,'queue.json')),false);}
   assert.equal(before.dropIn,config(current));assert.equal(before.links['termfleet-team'],path.join(current,'scripts/termfleet-team.mjs'));
 });

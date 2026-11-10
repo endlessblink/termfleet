@@ -85,7 +85,7 @@ export { PROVIDER_FIELDS };
  * which it starts, steers and reads with `termfleet-team`. Terminals stay the workers.
  *
  * Stored on this machine: <config>/bots/<id>/chat.jsonl and the bot's state, which since S2.24 is bot.json (settings)
- * plus turn.json, work-order.json and helper-events.json, all written only through bot-stores.mjs.
+ * plus queue.json, work-order.json and helper-events.json, all written only through bot-stores.mjs.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));

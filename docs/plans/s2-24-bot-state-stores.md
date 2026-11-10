@@ -10,15 +10,16 @@
 - Two commands write the same file from outside the bridge without its lock: `termfleet-memory profile` and
   `termfleet-team watch`. Each reads the whole file, changes one field and writes it all back. If the bridge saved a
   helper event or a waiting message in between, that save is erased. This is a second writer and a real way to lose one.
-- Three readers take helper events straight from `bot.json`: `eta.mjs`, `scripts/classify-helper-events.mjs` and
-  `scripts/real-use-scorecard.py`.
+- Four readers take helper events or waiting messages straight from `bot.json`: `eta.mjs`,
+  `scripts/classify-helper-events.mjs`, `scripts/real-use-scorecard.py` and the chat import snapshot
+  (`termcontrol/core/import/snapshot.mjs`).
 
 ## The split
 
 | Store | File in the bot's folder | Holds |
 | --- | --- | --- |
 | Settings | `bot.json` | name, job, rules, folder, flags, claims, and anything not listed below |
-| Conversation | `turn.json` (plus `provider-state.json` from S2.12) | waiting messages (`queued`), the reply in progress (`inflight`) |
+| Conversation | `queue.json` (plus `provider-state.json` from S2.12) | the messages that wait for an answer (`queued`) |
 | Work Order | `work-order.json` | `workOrder`; the file name and fields are owned by `work-order.mjs` |
 | Helper events | `helper-events.json` | `helperEvents`, `helperEnrollments`, `unresolvedHelperTurns` |
 
@@ -48,6 +49,10 @@ Rules:
 5. Restart tests, full private check, ship, live check, scorecard on real chats.
 
 ## Not in this step
+
+- The reply in progress (`inflight`) stays in `bot.json`. The desktop app (Rust, `src-tauri/src/helper_owner.rs`) reads it
+  there for its launch checks and is released separately from the chat service; moving it needs both released together.
+  The same file had a 64 KB read limit in that code, which busy bots exceeded; the smaller `bot.json` now fits.
 
 - The owner claims (`ownerTaskReturn`, `ownerAssignments`, budgets) stay with the settings: the authority revision is
   computed over them together with pause and stop. Moving them is a later, separate change.

@@ -42,7 +42,8 @@ test('the settings file no longer carries the helper events, the waiting message
   const { dir, id } = seeded();
   const settings = JSON.parse(raw(dir, id, 'bot.json'));
   assert.equal(settings.name, 'Quill');
-  for (const moved of ['helperEvents', 'queued', 'inflight', 'workOrder']) assert.equal(moved in settings, false, `${moved} has its own store`);
+  for (const moved of ['helperEvents', 'queued', 'workOrder']) assert.equal(moved in settings, false, `${moved} has its own store`);
+  assert.deepEqual(settings.inflight, { text: 'the reply in progress', at: 5 }, 'the reply in progress stays where the desktop app reads it');
 });
 
 test('putting the settings file back from an older copy cannot erase a helper event or a waiting message', () => {
@@ -81,14 +82,14 @@ test('changing a setting does not rewrite the helper events', () => {
 test('a save cut by a crash after its commit record is finished by the next read and the next save', () => {
   const { dir, bots, id } = seeded();
   const folder = path.join(dir, id);
-  for (const name of ['turn.json', 'helper-events.json']) assert.ok(fs.existsSync(path.join(folder, name)), `${name} is its own store`);
+  for (const name of ['queue.json', 'helper-events.json']) assert.ok(fs.existsSync(path.join(folder, name)), `${name} is its own store`);
   // The crash: the commit record of a save that adds a third event and a second waiting message is on disk, the files are not yet replaced.
-  const turn = JSON.parse(raw(dir, id, 'turn.json')), helper = JSON.parse(raw(dir, id, 'helper-events.json')), settings = JSON.parse(raw(dir, id, 'bot.json'));
+  const turn = JSON.parse(raw(dir, id, 'queue.json')), helper = JSON.parse(raw(dir, id, 'helper-events.json')), settings = JSON.parse(raw(dir, id, 'bot.json'));
   const rev = settings.stateRev + 1;
   const files = {
-    'turn.json': JSON.stringify({ version: 1, rev, data: { ...turn.data, queued: [...turn.data.queued, 'a second message'] } }),
+    'queue.json': JSON.stringify({ version: 1, rev, data: { ...turn.data, queued: [...turn.data.queued, 'a second message'] } }),
     'helper-events.json': JSON.stringify({ version: 1, rev, data: { ...helper.data, helperEvents: { ...helper.data.helperEvents, e3: event(3) } } }),
-    'bot.json': JSON.stringify({ ...settings, stateRev: rev, storeRevs: { ...settings.storeRevs, 'turn.json': rev, 'helper-events.json': rev } }),
+    'bot.json': JSON.stringify({ ...settings, stateRev: rev, storeRevs: { ...settings.storeRevs, 'queue.json': rev, 'helper-events.json': rev } }),
   };
   fs.writeFileSync(path.join(folder, 'stores.commit.json'), JSON.stringify({ version: 1, rev, files }));
   const seen = make(dir).read(id);

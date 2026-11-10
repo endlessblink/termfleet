@@ -9,7 +9,7 @@ import { WORK_ORDER_STORE } from './work-order.mjs';
  * 500 KB on a busy bot), rewritten in full on every save, and two commands rewrote that file from outside the lock.
  *
  *   bot.json            settings and everything not listed below
- *   turn.json           the conversation's line: waiting messages and the reply in progress
+ *   queue.json          the conversation's line: the messages that wait for an answer
  *   work-order.json     the Work Order (file and fields owned by work-order.mjs)
  *   helper-events.json  helper events, enrollments and unresolved helper turns
  *
@@ -20,7 +20,8 @@ import { WORK_ORDER_STORE } from './work-order.mjs';
  */
 export const BOT_STORES = [
   WORK_ORDER_STORE,
-  { file: 'turn.json', fields: ['queued', 'inflight'] },
+  // `inflight` (the reply in progress) stays in bot.json: the desktop app reads it there for its launch checks and ships separately.
+  { file: 'queue.json', fields: ['queued'] },
   { file: 'helper-events.json', fields: ['helperEvents', 'helperEnrollments', 'unresolvedHelperTurns'] },
 ];
 export const MAIN_FILE = 'bot.json';
@@ -153,6 +154,17 @@ export function updateBotState(folder, change) {
     writeBotState(folder, next, { durable: true });
     return next;
   }, { waitForWriter: true });
+}
+
+/**
+ * The whole bot as the bytes of one bot.json, for a tool that keeps a copy of a bot's state as a single file (the chat
+ * import snapshot). An old single file is returned byte for byte.
+ */
+export function wholeBotJson(folder) {
+  const raw = fs.readFileSync(path.join(folder, MAIN_FILE));
+  const main = parse(raw.toString('utf8'));
+  if (!main?.storeRevs && !fs.existsSync(path.join(folder, COMMIT_FILE))) return raw;
+  return Buffer.from(JSON.stringify(readBotState(folder), null, 1));
 }
 
 /**

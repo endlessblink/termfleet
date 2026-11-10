@@ -8,11 +8,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Bots } from '../bridge/bots.mjs';
-import { BOT_STORES, COMMIT_FILE, readBotState, writeBotState, updateBotState, foldBotState } from '../bridge/bot-stores.mjs';
+import { BOT_STORES, COMMIT_FILE, readBotState, writeBotState, updateBotState, foldBotState, wholeBotJson } from '../bridge/bot-stores.mjs';
 import { WORK_ORDER_STORE } from '../bridge/work-order.mjs';
 import { readBotJson } from '../bridge/provider-state.mjs';
 import { readBotCallerState } from '../../scripts/lib/bot-caller.mjs';
 import { foldForOlderRelease } from '../../scripts/tf-release.mjs';
+import { workspace, capture } from '../core/import/snapshot.mjs';
+import { sourceItems } from '../core/import/index.mjs';
 
 const storesModule = fileURLToPath(new URL('../bridge/bot-stores.mjs', import.meta.url));
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-stores-mod-'));
@@ -21,7 +23,8 @@ const event = (n) => ({ state: 'observed', at: n, text: `helper ${n} finished`, 
 const files = (folder) => fs.readdirSync(folder).sort();
 
 test('each store has one file and the Work Order store is named by the Work Order module', () => {
-  assert.deepEqual(BOT_STORES.map((s) => s.file), ['work-order.json', 'turn.json', 'helper-events.json']);
+  assert.deepEqual(BOT_STORES.map((s) => s.file), ['work-order.json', 'queue.json', 'helper-events.json']);
+  assert.equal(BOT_STORES.some((s) => s.fields.includes('inflight')), false, 'the desktop app reads the reply in progress from bot.json');
   assert.equal(BOT_STORES[0], WORK_ORDER_STORE);
   const fields = BOT_STORES.flatMap((s) => s.fields);
   assert.equal(new Set(fields).size, fields.length, 'no field has two homes');
@@ -32,7 +35,7 @@ test('only the files whose content changed are written, and a bot with nothing i
   writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill' });
   assert.deepEqual(files(folder), ['bot.json']);
   writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) }, queued: ['waits'] });
-  assert.deepEqual(files(folder), ['bot.json', 'helper-events.json', 'turn.json']);
+  assert.deepEqual(files(folder), ['bot.json', 'helper-events.json', 'queue.json']);
   const helperBefore = fs.statSync(path.join(folder, 'helper-events.json')).ino;
   writeBotState(folder, { ...readBotState(folder), queued: ['waits', 'second'] });
   assert.equal(fs.statSync(path.join(folder, 'helper-events.json')).ino, helperBefore, 'the helper events were not rewritten');
@@ -121,4 +124,23 @@ test('an undo to a release from before the stores puts everything back into one 
   assert.equal('storeRevs' in oldFormat, false);
   assert.deepEqual(bots.read(bot.id), whole, 'and this version still reads it whole');
   assert.equal(foldBotState(folder), false, 'folding twice changes nothing');
+});
+
+test('the chat import snapshot still gets every helper event and waiting message of a bot whose state is split', (t) => {
+  const dir = tmp(), bots = new Bots({ dir, run: async () => ({ text: 'ok' }), fill: () => null });
+  const { bot } = bots.create({ name: 'Quill', cwd: dir });
+  const folder = path.join(dir, bot.id);
+  const oldFormat = fs.readFileSync(path.join(folder, 'bot.json'));
+  fs.writeFileSync(path.join(folder, 'bot.json'), JSON.stringify({ id: bot.id, name: 'Quill' }));
+  assert.deepEqual(wholeBotJson(folder), Buffer.from(JSON.stringify({ id: bot.id, name: 'Quill' })), 'an old single file is copied byte for byte');
+  fs.writeFileSync(path.join(folder, 'bot.json'), oldFormat);
+  assert.equal(bots.write({ ...bots.read(bot.id), helperEvents: { h1: event(1), h2: event(2) }, queued: ['waits one', 'waits two'] }), true);
+  bots.append(bot.id, { role: 'operator', text: 'hello' });
+  const ledgerFile = path.join(dir, 'ledger.jsonl'); fs.writeFileSync(ledgerFile, '');
+  const directory = workspace(); t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const backup = capture({ directory, botDirectory: folder, ledgerFile, ownerWordsFile: path.join(dir, 'no-owner-words.jsonl') });
+  const { items } = sourceItems(backup, bot.id);
+  assert.deepEqual(items.filter((i) => i.store === 'helpers').map((i) => i.locator), ['bot.json:/helperEvents/h1', 'bot.json:/helperEvents/h2']);
+  assert.deepEqual(items.filter((i) => i.store === 'queued').map((i) => i.original), ['waits one', 'waits two']);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(backup, 'bot.json'), 'utf8')), readBotState(folder), 'the kept copy is the whole bot in one file');
 });
