@@ -3,6 +3,7 @@ import { pauseAlarmStep } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { writeUnaskedAudit } from './unasked-terminals.mjs';
 import { runSweep } from './catch-all-sweep.mjs';
+import { asyncAnswerText } from './async-answer.mjs';
 import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-admission.mjs';
 // TermControl bridge — read-only phase. Serves the fleet list, per-pane chat,
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
@@ -2107,7 +2108,16 @@ const handle = async (req, res) => {
             : await toggleMultiChoice(fresh, freshAsk, payload.choice, { screen: screenFn });
           return json(res, result.error ? 400 : 200, result);
         }
-        if (freshAsk.kind === 'question' && (questionScreen===null || freshAsk.multiSelect || !showsQuestion(questionScreen))) return json(res,409,{error:'This question needs a fresh visible single-answer field in TermFleet. Check the terminal before answering.',notSent:true});
+        // Noam R-26071/R-26082 (10 Nov, Freelance Desk helper): a question the agent asks without stopping has no form on the terminal
+        // screen, so a tapped choice was refused with a technical message and never reached the agent.
+        // It is answered by his next message in that conversation: the chosen words go there as his message, once, with a receipt.
+        if (freshAsk.kind === 'question' && freshAsk.async) {
+          const words = asyncAnswerText(freshAsk, payload);
+          if (!words) return json(res, 409, { error: 'That choice is not on the question any more. Your answer was not sent.', notSent: true });
+          const result = await sendOnce(`answer-${payload.pane}-${payload.askId}`, words, () => sendToPane(fresh, words), {scope:fresh.id});
+          return json(res, result.error && !result.busy ? 400 : 200, { ...result, sentAsMessage: true });
+        }
+        if (freshAsk.kind === 'question' && (questionScreen===null || freshAsk.multiSelect || !showsQuestion(questionScreen))) return json(res,409,{error:'This question is not open on the terminal screen right now, so your answer was not sent. Open the terminal to answer it.',notSent:true});
         const result = await choiceReceipts.send(fresh.id, freshAsk.id, answer, () => typeof payload.answer==='string'
           ? sendCustomAnswer(fresh, freshAsk, payload.answer, {screen:questionScreenFn})
           : freshAsk.screenChoice ? answerScreenChoice(fresh, freshAsk, payload.choice)

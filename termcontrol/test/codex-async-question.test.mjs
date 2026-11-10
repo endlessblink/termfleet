@@ -34,3 +34,21 @@ test('an async question with plain-text choices keeps its choices and its whole 
   assert.deepEqual(ask.options.map((o) => [o.key, o.label]), [['1', 'Make this helper the sole owner after the active release finishes'], ['2', 'Keep the existing Desk owner; I will identify it']]);
   assert.ok(ask.title.endsWith('Which terminal should own integration and release of this repair?'), 'the question itself is not cut off');
 });
+
+// Noam R-26082 (10 Nov, screenshot): a tap on the choice was refused with "needs a fresh visible single-answer field", so the
+// answer never reached the agent. A question asked without stopping is marked, and the tapped choice's words are what is sent.
+test('an async question is marked as one, and a tapped choice turns into that choice\'s own words', async () => {
+  const { asyncAnswerText } = await import('../bridge/async-answer.mjs');
+  const fs = await import('node:fs');
+  const records = [{ timestamp: 't1', payload: { type: 'function_call', name: 'request_user_input_async', call_id: 'c1', arguments: JSON.stringify({ questions: [{ title: 'Which terminal should own the release?', options: ['Make this helper the sole owner', 'Keep the existing Desk owner'] }] }) } }];
+  const open = pendingQuestionFromRecords(records);
+  assert.equal(open.async, true);
+  assert.equal(asyncAnswerText(open, { choice: '2' }), 'Keep the existing Desk owner');
+  assert.equal(asyncAnswerText(open, { choice: '7' }), null, 'a choice that is not on the question sends nothing');
+  assert.equal(asyncAnswerText(open, { answer: '  Wait for the running release.  ' }), 'Wait for the running release.');
+  const blocking = pendingQuestionFromRecords([{ payload: { type: 'function_call', name: 'request_user_input', call_id: 'c2', arguments: JSON.stringify({ questions: [{ question: 'Pick', options: [{ label: 'A' }, { label: 'B' }] }] }) } }]);
+  assert.equal(blocking.async, undefined, 'a question that stops the agent keeps its on-screen form');
+  const server = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
+  assert.match(server, /freshAsk\.async\) \{[\s\S]{0,400}sendToPane\(fresh, words\)/, 'the answer route sends the words as his message');
+  assert.doesNotMatch(server, /fresh visible single-answer field/, 'the technical refusal text is gone');
+});

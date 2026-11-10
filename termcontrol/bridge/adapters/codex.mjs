@@ -169,6 +169,8 @@ export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
       questionIndex: questions.indexOf(q), questionCount: questions.length,
       ...(questions.length > 1 ? { questions: questions.slice(0, 8).map((item) => ({ title: String(item.question || '').slice(0, 400), header: String(item.header || '').slice(0, 40), multiSelect: false, options: (item.options || []).slice(0, 9).map((o) => ({ label: String(o.label || '').slice(0, 160), detail: String(o.description || '').slice(0, 600) })) })) } : {}),
       sourceId: payload.call_id || records[i]?.timestamp || '',
+      // This kind of question draws no form on the terminal screen: it stays open until his next message in that conversation (R-26082).
+      ...(isAsync ? { async: true } : {}),
     };
   }
   return finalNeedFromRecords(records, lastUser);
