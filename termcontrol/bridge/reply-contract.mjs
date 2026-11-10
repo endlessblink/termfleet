@@ -28,6 +28,10 @@ const DEAD_ALLOW = /(?:\b(?:click|tap|press)\b[^.\n]{0,20}\b(?:Allow|Approve)\b|
 const STATUS_CODE = /\b[a-z]{2,}(?:_[a-z]{2,}){1,4}\b/;
 // A line that is nothing but a status token (in_progress, needs_approval) is machine output, never a sentence for Noam (R-25975).
 const STATUS_LINE = /^[ \t]*[a-z]{2,}(?:_[a-z]{2,}){1,4}[ \t]*$/gm;
+// pc-helper 10 Nov 08:33: "**Next steps — manual_action_required:** confirm ..." reached the chat, because a reply that reports a helper's
+// result is not sent back for a rewrite. The helpers' own status vocabulary is machine output wherever it sits in a sentence:
+// the word goes, with the dash, brackets, backticks or colon that only held it in place.
+const STATUS_WORD = /[ \t]*(?:[—–-][ \t]*)?[`(\[]?\b(?:manual_action_required|action_required|needs_approval|needs_input|in_progress|not_started|waiting_for_user|blocked_on_user|dispatch_unverified|completed_with_errors)\b[`)\]]?(?:[ \t]*:(?=\*\*|[ \t]|$))?/g;
 const PLUMBING_TALK = /(?:tracking system|request (?:list|ledger)|could(?: not|n't) (?:be )?(?:save|record)|write (?:fault|error)|מערכת המעקב|תקלה בכתיבה|רישום[^.\n]{0,40}נכשל|נכשל[^.\n]{0,30}רישום|לא נשמר)/i;
 // Terminal ids, hashes and uuids are plumbing: Noam never needs them in a reply.
 const PLUMBING_ID = /\b(?:[0-9a-f]{8}-[0-9a-f]{3,}[0-9a-f-]*|[0-9a-f]{8,}|terminal-[0-9a-f-]{8,})\b/i;
@@ -45,6 +49,7 @@ export function stripCockpitLines(text) {
   return replyParts(text).map(part => part.code ? part.text : part.text
     .replace(COCKPIT, '')
     .replace(STATUS_LINE, '')
+    .replace(STATUS_WORD, (hit) => (/:\s*$/.test(hit) && !/^[ \t]*[—–-]/.test(hit) ? '' : /:\s*$/.test(hit) ? ':' : ''))
     .replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ')
     .replace(/\s*\[done:[^\]]*\]/gi, '')).join('').trim();
 }

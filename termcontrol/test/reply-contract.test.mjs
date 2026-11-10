@@ -105,3 +105,12 @@ test('a line that is only a status token is removed from the shown reply, and in
   assert.equal(problem('yes', 'Blocked. Status is in_progress now.', { running: 0 })?.kind, 'dead-allow');
   assert.equal(problem('yes', 'Done. See `in_progress` in the code.', { running: 0 })?.kind ?? null, null);
 });
+
+test('a helper status word inside a sentence is removed from the shown reply; code and ordinary words stay (pc-helper 10 Nov 08:33)', async () => {
+  const { stripCockpitLines } = await import('../bridge/reply-contract.mjs');
+  assert.equal(stripCockpitLines('Claude is running.\n\n**Next steps — manual_action_required:** confirm whether that notice remains.'), 'Claude is running.\n\n**Next steps:** confirm whether that notice remains.');
+  assert.equal(stripCockpitLines('The move is done. Status: `manual_action_required`.'), 'The move is done. Status:.');
+  assert.equal(stripCockpitLines('It is waiting (needs_approval) for you.'), 'It is waiting for you.');
+  assert.equal(stripCockpitLines('Run this:\n```\necho manual_action_required\n```'), 'Run this:\n```\necho manual_action_required\n```', 'code is never touched');
+  assert.equal(stripCockpitLines('The file_name and user_id fields are fine.'), 'The file_name and user_id fields are fine.', 'only the status vocabulary goes');
+});
