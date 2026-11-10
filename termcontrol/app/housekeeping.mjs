@@ -21,7 +21,8 @@ export function isNotForNoam(m) {
   const text = String(m?.text || '').trim();
   if (m?.role === 'note' && ACK_NOTE.test(text)) return true;
   if ((m?.role === 'system' || m?.role === 'note') && JOB_NOTE.test(text)) return true;
-  return ['event', 'handoff', 'helper-recovery', 'note'].includes(m?.role) && BOT_ONLY_ROW.test(text);
+  // 10 Nov 10:2x (Noam: "how is any of this any better?"): the same notice is also stored as a 'stuck' row (the one drawn with a warning sign).
+  return ['event', 'handoff', 'helper-recovery', 'note', 'stuck'].includes(m?.role) && BOT_ONLY_ROW.test(text);
 }
 
 export function foldHousekeeping(messages) {

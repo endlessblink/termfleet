@@ -8,6 +8,7 @@ test('a notice written for the bot and the "Message received" line are not drawn
     { id: 1, role: 'operator', text: 'hello' },
     { id: 2, role: 'note', text: 'ההודעה התקבלה.' },
     { id: 3, role: 'event', text: 'NOT delivered: Your 4 messages to terminal terminal-76bb remain stored because that terminal was closed.' },
+    { id: 5, role: 'stuck', pane: 'terminal-76bb', text: 'NOT delivered: Your 4 messages to terminal terminal-76bb remain stored because that terminal was closed.' },
     { id: 4, role: 'bot', text: 'On it.' },
   ];
   assert.deepEqual(foldHousekeeping(rows).map((m) => m.id), [1, 4]);
