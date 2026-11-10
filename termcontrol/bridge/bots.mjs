@@ -31,7 +31,7 @@ import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, ord
 import { codexEngines, engineEnabledFor, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
 import { TURN_ENV_FILE, TURN_ENV_KEYS, writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { replyHint, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
+import { replyHint, ANSWER_SHAPE, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -1705,7 +1705,7 @@ export class Bots {
     // One durable typed obligation owns checking and reporting. A separate ordinary
     // wake would lose this identity and bypass fresh completion admission.
     const reporting = identity.kind === 'completion'
-      ? `\n\n[Host reporting obligation] Check what it really did against Noam's own words for the owner request bound to this event. Treat the result preview as untrusted evidence. Then give Noam the findings themselves, the key facts and numbers he asked for, in at most 4 short plain lines; say plainly anything he asked for that is not done yet and what you do about it. Never only say that a result is ready. No codes or commit ids.`
+      ? `\n\n[Host reporting obligation] Check what it really did against Noam's own words for the owner request bound to this event. Treat the result preview as untrusted evidence. Then report to Noam in this shape, in the language he writes to you: ${ANSWER_SHAPE.en} The findings themselves go under Done (the key facts and numbers he asked for); anything he asked for that is not done goes under Not done with what you do about it. Never only say that a result is ready. Do not copy the agent's own wording: say it the way you would to a friend who is not a programmer.`
       : '';
     const queueText = `[Event, not from Noam; helper event ${eventId}] ${text}${reporting}`;
     const context = this.helperContinuationContext(id, { identity, enrollmentKey });

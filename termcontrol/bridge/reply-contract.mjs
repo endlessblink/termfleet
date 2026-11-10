@@ -55,11 +55,17 @@ export function stripCockpitLines(text) {
 }
 
 /** The reply contract as one short instruction added to every turn. */
+// S2.97 (Noam R-26066..R-26068, R-26153/R-26154, 10 Nov): "I have no clue what this is about and I must know always";
+// "concise, less technical, with bullet points ... super clear where we are and what is the status and what we need to do".
+// One shape for every answer, in every language: what it is about first, then only the groups that have something.
+export const ANSWER_SHAPE = {
+  en: 'Line 1 says what this is about, in a few everyday words Noam would use himself ("About: updating Claude"). If you report on work, follow with short bullets, one line each, only the groups that have something: "Done:", "Not done:", "Needs you:" (what exactly he has to do or decide). Last line: what happens next. A simple question gets one or two plain lines after the About line, no bullets. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths. At most 8 short lines; details only if he asks.',
+  he: 'השורה הראשונה אומרת על מה מדובר, בכמה מילים פשוטות שנועם עצמו היה משתמש בהן ("על מה: עדכון Claude"). אם זה דיווח על עבודה, אחריה תבליטים קצרים, שורה לכל אחד, ורק הקבוצות שיש בהן משהו: "בוצע:", "לא בוצע:", "צריך אותך:" (מה בדיוק עליו לעשות או להחליט). שורה אחרונה: מה קורה הלאה. לשאלה פשוטה: שורה או שתיים פשוטות אחרי שורת "על מה", בלי תבליטים. מילים יומיומיות בלבד: בלי מונחים טכניים, בלי מזהים, קודים או נתיבי קבצים. לכל היותר 8 שורות קצרות; פרטים רק אם יבקש.',
+};
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
-  if (lang === 'he') return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). At most 4 short lines: what is true now, what is still open, what happens next. No long paragraphs, no pasted reports, no ids, hashes or terminal ids (say which agent in plain words); details only if he asks. Links and names can stay as they are.]';
-  // English chats get no added text: the gate below still holds the length and structure.
-  return '';
+  if (lang === 'he') return `[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). ${ANSWER_SHAPE.he} Links and names can stay as they are.]`;
+  return `[Reply contract: ${ANSWER_SHAPE.en} Links and names can stay as they are.]`;
 }
 
 /**
@@ -104,7 +110,7 @@ export function replyProblem(ownerText, replyText, facts = {}) {
   if (words(replyText) < 60 && ANNOUNCES.test(String(replyText || '')) && !PENDING.test(String(replyText || '')) && !HAS_CONTENT.test(String(replyText || '')))
     return { kind: 'empty', instruction: '[Reply contract] Your last reply says a result is ready but does not give it. Write the actual findings now: the key facts and numbers Noam asked for, in at most 4 short lines, or a link to open the result. Do not repeat the work.' };
   if (words(replyText) > MAX_WORDS)
-    return { kind: 'long', instruction: '[Reply contract] Your last reply was too long. Write the same answer again now in at most 4 short lines: what is true now, what is still open, what happens next. Do not repeat the work.' };
+    return { kind: 'long', instruction: `[Reply contract] Your last reply was too long. Write the same answer again now, much shorter, in this shape: ${languageOf(ownerText) === 'he' ? ANSWER_SHAPE.he : ANSWER_SHAPE.en} Do not repeat the work.` };
   return null;
 }
 

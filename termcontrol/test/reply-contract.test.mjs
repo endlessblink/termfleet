@@ -6,9 +6,10 @@ const he = 'אני רוצה שהתיקון יהיה בפרודקשן';
 const long = Array.from({ length: 140 }, (_, i) => 'מילה' + i).join(' ');
 
 test('every turn is told the contract in Noam\'s language', () => {
-  assert.match(replyHint(he), /Hebrew[\s\S]*4 short lines/);
-  assert.equal(replyHint('please fix this today'), '');
-  assert.equal(replyHint('ok'), '');
+  // S2.97: one answer shape in every language: what it is about first, then Done / Not done / Needs you.
+  assert.match(replyHint(he), /Hebrew[\s\S]*על מה[\s\S]*בוצע[\s\S]*לא בוצע[\s\S]*צריך אותך/);
+  assert.match(replyHint('please fix this today'), /what this is about[\s\S]*Done:[\s\S]*Not done:[\s\S]*Needs you:/);
+  assert.match(replyHint('ok'), /Everyday words only/);
 });
 
 test('too long, English labels in Hebrew, and the wrong language are each a problem; a short Hebrew reply is not', () => {
@@ -65,7 +66,7 @@ test('announcing a finished result without giving it is a problem; giving it is 
 });
 test('the finished-agent wake asks for the findings themselves', async () => {
   const fs = await import('node:fs');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /give Noam the findings themselves/);
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /The findings themselves go under Done/);
 });
 
 test('a prompt for outside use must be a copy-ready fenced block', async () => {
@@ -122,4 +123,17 @@ test('a question card in English for a Hebrew chat is a problem; a Hebrew card, 
   assert.equal(questionLanguageProblem('כן, מכות ומשקל אמינים', { text: 'כמה חמורות הפציעות צריכות להיות?', options: ['כאב ותשישות, בלי דם', 'אכזרי ועקוב מדם'] }), null);
   assert.equal(questionLanguageProblem('yes, make it believable', english), null);
   assert.equal(questionLanguageProblem('כן', null), null);
+});
+
+// Noam R-26153/R-26154 (10 Nov, pc-helper's report): "I have no clue what this is about and I must know always".
+test('every answer is told one shape: what it is about first, then Done / Not done / Needs you, in plain words; a too-long reply is sent back to that shape', async () => {
+  const { ANSWER_SHAPE } = await import('../bridge/reply-contract.mjs');
+  const fs = await import('node:fs');
+  for (const lang of ['en', 'he']) assert.ok(ANSWER_SHAPE[lang].length > 100);
+  assert.match(ANSWER_SHAPE.en, /Line 1 says what this is about/);
+  assert.match(ANSWER_SHAPE.en, /no technical terms/);
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Host reporting obligation\][\s\S]{0,300}\$\{ANSWER_SHAPE\.en\}/, 'a helper report is told the same shape');
+  const long = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ') + '.';
+  const { replyProblem: check } = await import('../bridge/reply-contract.mjs');
+  assert.match(check('tell me', long)?.instruction || '', /what this is about/);
 });
