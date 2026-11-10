@@ -162,6 +162,18 @@ def main():
     asked = sum(r['open_questions'] for r in results)
     if asked:
         print(f"Open questions to him: {asked} (oldest {max(r['oldest_question_min'] for r in results)} min)")
+    # S2.93: taps on a chat button that did nothing, and answers that failed to send, as the page itself recorded them.
+    lost = []
+    try:
+        for line in (args.config / 'tap-trace.jsonl').read_text().splitlines():
+            row = json.loads(line)
+            if start <= row.get('at', 0) < end:
+                lost.append(row)
+    except (OSError, ValueError):
+        pass
+    if lost:
+        reasons = sorted({f"{r.get('kind')}: {r.get('why')}" for r in lost})
+        print(f"Taps that did nothing or failed to send: {len(lost)} ({'; '.join(reasons)[:200]})")
     bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
           f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, errors {total['errors']})")

@@ -1418,6 +1418,19 @@ const handle = async (req, res) => {
   // Phone notifications (TF-096 part 7).
   if (url.pathname === '/api/push/key' && req.method === 'GET') return json(res, 200, { publicKey: push.keys().publicKey });
   if (url.pathname === '/api/push/latest' && req.method === 'GET') return json(res, 200, { note: push.latest() });
+  // S2.93 (Noam R-25932: "this is not clickable"): a tap on a chat button that did nothing, or a send that failed, is recorded by the
+  // page so the cause is on file. Only the kind, a short reason and the button's own label; never message text.
+  if (url.pathname === '/api/tap-trace' && req.method === 'POST') {
+    let row = {};
+    try { row = await readJson(req, 2048); } catch { row = {}; }
+    const clean = (value, max) => String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, max);
+    const entry = { at: Date.now(), kind: clean(row.kind, 24), why: clean(row.why, 80), button: clean(row.button, 40), where: clean(row.where, 40), width: Number(row.width) || 0 };
+    if (['tap-lost', 'send-failed'].includes(entry.kind)) {
+      const file = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'tap-trace.jsonl');
+      try { if (fs.existsSync(file) && fs.statSync(file).size > 512 * 1024) fs.renameSync(file, `${file}.1`); fs.appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 }); } catch { /* a trace only */ }
+    }
+    return json(res, 200, { ok: true });
+  }
   if (url.pathname === '/api/presence' && req.method === 'POST') {
     let state = {};
     try { state = await readJson(req, 2048); } catch { state = {}; }

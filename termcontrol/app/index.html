@@ -4779,7 +4779,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(entry.uncertain && !(result.ok===true && result.message?.sendId===entry.sendId))throw Object.assign(new Error(ui('The saved message could not be confirmed.','לא ניתן לאשר שההודעה נשמרה.')),{deliveryUncertain:true});
       pendingSends.splice(pendingSends.indexOf(entry),1);
       if(entry.listTo)forgetBotListDraft(entry.listTo);
-    }catch(e){entry.state='failed';entry.uncertain ||= e.deliveryUncertain!==false;entry.error=e.message || '';}
+    }catch(e){entry.state='failed';entry.uncertain ||= e.deliveryUncertain!==false;entry.error=e.message || '';if(entry.goAheadTo || entry.answerTo)tapTrace({kind:'send-failed',why:String(e.message||'no reason').slice(0,80),button:String(entry.text||'').slice(0,40)});}
     entry.delivering=false;render();
   };
   // Pictures: several at once, from the button or pasted; each shows as a small tile
@@ -6179,7 +6179,21 @@ function splitAsk(text){
 }
 // A long file path in the background reads as its file name; the full path stays on hover.
 const askWhyHtml=why=>esc(why).replace(/(?:\/[\w.+@~-]+){3,}/g,path=>`<bdi class="ask-path" dir="ltr" title="${path}">${path.split('/').pop().replace(/[.]$/,'')}</bdi>${/[.]$/.test(path)?'.':''}`);
-window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,chatLocaleOf};
+// S2.93 (Noam R-25932: "this is not clickable"): a press on a chat answer button that is not followed by its click is recorded with
+// the reason the page can see (the button was redrawn under the finger, switched off, or covered). Nothing about how buttons work changes.
+const TAP_BUTTONS='[data-go],[data-answer],[data-choice],[data-term-choice],[data-q-choice]';
+const tapTrace=row=>{try{fetch('/api/tap-trace',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...row,where:String(location.hash||'').split(':')[0],width:innerWidth}),keepalive:true}).catch(()=>{});}catch{}};
+function tapLostReason(button,x,y){
+  if(!document.contains(button))return 'redrawn under the finger';
+  if(button.disabled)return 'switched off';
+  const top=document.elementFromPoint(x,y);
+  if(top && top!==button && !button.contains(top))return 'covered by '+(top.className||top.tagName).toString().slice(0,40);
+  return 'no click arrived';
+}
+let tapDown=null;
+document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
+document.addEventListener('click',event=>{if(tapDown && event.target.closest?.(TAP_BUTTONS))tapDown.clicked=true;},true);
+window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,chatLocaleOf,tapLostReason};
 // Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps
 // (done of total) when it has a task list; with none it only moves, and says no percentage.
 function rowProgressHtml(working,steps){
