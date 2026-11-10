@@ -64,8 +64,10 @@ export const ANSWER_SHAPE = {
 };
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
-  if (lang === 'he') return `[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). ${ANSWER_SHAPE.he} Links and names can stay as they are.]`;
-  return `[Reply contract: ${ANSWER_SHAPE.en} Links and names can stay as they are.]`;
+  // The full shape lives in the bot's standing instructions (ANSWER_SHAPE); a Hebrew turn is reminded of it in a few words.
+  if (lang === 'he') return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). Use the answer shape from your instructions: first line "על מה:", then only what applies of "בוצע:", "לא בוצע:", "צריך אותך:", then what happens next. Short lines, everyday words, no ids, hashes or terminal ids (say which agent in plain words); details only if he asks. Links and names can stay as they are.]';
+  // English chats get no added text: the standing instructions carry the shape and the gate below still holds the length.
+  return '';
 }
 
 /**
