@@ -31,19 +31,23 @@ test('paused passive completion stores ordered exact receipts once across restar
  assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.read(f.bot.id).queued,undefined);
 });
 
-test('unknown blockers, pause, cancellation, new owner and genuine questions never dispatch observed results',async t=>{
+// 10 Nov, Noam by button ('Report right away'): a question still open for him no longer holds a finished result back
+// (a result finished at 01:12 was hidden for 7 hours behind one). Denials and uncertain deliveries still hold it.
+test('unknown blockers, pause, cancellation and a new owner never dispatch observed results; an open question no longer holds a finished result',async t=>{
  const f=fixture(t);await f.observe();f.authorize();
  const event=Object.values(f.bots.read(f.bot.id).helperEvents)[0];
  assert.equal(f.bots.completionEventPermitted(f.bot.id,event),false);
  f.flags.paused=false;assert.equal(f.bots.completionEventPermitted(f.bot.id,event),true);
  const valid=f.bots.completionObservation;
- for(const kind of ['questions','denials','deliveries']){f.bots.completionObservation=(...args)=>{const value=valid(...args);value.executionBlockers[kind].state='unknown';return value;};assert.equal(f.bots.completionEventPermitted(f.bot.id,event),false);}
+ for(const kind of ['denials','deliveries']){f.bots.completionObservation=(...args)=>{const value=valid(...args);value.executionBlockers[kind].state='unknown';return value;};assert.equal(f.bots.completionEventPermitted(f.bot.id,event),false);}
  f.bots.completionObservation=valid;f.flags.cancelled=true;assert.equal(f.bots.completionEventPermitted(f.bot.id,event),false);f.flags.cancelled=false;
  const saved=f.bots.read(f.bot.id);saved.helperEvents[Object.keys(saved.helperEvents)[0]].state='cancelled';f.bots.writeHelperState(saved);
  assert.equal(f.bots.completionEventPermitted(f.bot.id,event),false,'stale event cannot revive cancelled durable receipt');
  f.bots.append(f.bot.id,{id:'question',role:'bot',text:'',question:{text:'Real approval?',options:['One','Two']}});
- const next=Object.values(f.bots.read(f.bot.id).helperEvents)[1];assert.equal(f.bots.completionEventPermitted(f.bot.id,next),false);
- f.bots.append(f.bot.id,{id:'new-owner',role:'operator',text:'Stop that work.'});assert.equal(f.bots.completionEventPermitted(f.bot.id,next),false);
+ const next=Object.values(f.bots.read(f.bot.id).helperEvents)[1];assert.equal(f.bots.completionEventPermitted(f.bot.id,next),true,'an open question does not hide a finished result');
+ // The old last line expected a later message of his to hold the result; it only passed because the question above was open.
+ // A later message must never orphan a finished result (S2.68); stopping work is the cancelled flag, checked above.
+ f.bots.append(f.bot.id,{id:'new-owner',role:'operator',text:'And one more thing.'});assert.equal(f.bots.completionEventPermitted(f.bot.id,next),true);
 });
 
 test('exact known private admission preserves order and rechecks cancellation after preflight',async t=>{
