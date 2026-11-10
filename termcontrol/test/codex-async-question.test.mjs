@@ -25,3 +25,12 @@ test('S2.57: the immediate queued output of an async question does not close it'
   const out = { payload: { type: 'function_call_output', call_id: 'c1', output: 'queued' } };
   assert.ok(pendingQuestionFromRecords([ask('c1', 'Need a key'), out]));
 });
+
+// Noam R-26071 (10 Nov, Freelance Desk helper, screenshot): the card showed two blank buttons and the question cut off at "release o".
+test('an async question with plain-text choices keeps its choices and its whole question', () => {
+  const title = 'The repair is prepared and passes 75 focused checks; evidence: /media/x/freelance-desk/.worktrees/desk-thread-memory-20261104/docs/reviews/desk-context-recovery-20261110.md. Your repository’s one-owner freeze requires an identified release owner, while another automatic release is active. '.padEnd(420, ' ') + 'Which terminal should own integration and release of this repair?';
+  const records = [{ timestamp: 't1', payload: { type: 'function_call', name: 'request_user_input_async', call_id: 'c1', arguments: JSON.stringify({ questions: [{ title, options: ['Make this helper the sole owner after the active release finishes', 'Keep the existing Desk owner; I will identify it'] }] }) } }];
+  const ask = pendingQuestionFromRecords(records);
+  assert.deepEqual(ask.options.map((o) => [o.key, o.label]), [['1', 'Make this helper the sole owner after the active release finishes'], ['2', 'Keep the existing Desk owner; I will identify it']]);
+  assert.ok(ask.title.endsWith('Which terminal should own integration and release of this repair?'), 'the question itself is not cut off');
+});

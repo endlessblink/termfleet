@@ -156,12 +156,15 @@ export function pendingQuestionFromRecords(records, { screen = '' } = {}) {
     const flat = String(screen).replace(/\s+/g, ''), seen = (item) => item.question ? flat.lastIndexOf(String(item.question).replace(/\s+/g, '')) : -1;
     const q = questions.reduce((best, item) => (seen(item) > seen(best) ? item : best), questions[0]);
     if (!q) continue;
+    // Freelance Desk helper, 10 Nov (Noam R-26071): an async question gives its choices as plain strings, not {label, description}.
+    // They were read as empty labels, so the card showed two blank buttons.
     const options = (q.options || []).slice(0, 9).map((option, index) => ({
-      key: String(index + 1), label: String(option.label || '').slice(0, 160),
-      detail: String(option.description || '').slice(0, 600),
-    }));
+      key: String(index + 1), label: String(typeof option === 'string' ? option : option?.label || '').slice(0, 160),
+      detail: String(typeof option === 'string' ? '' : option?.description || '').slice(0, 600),
+    })).filter((option) => option.label);
     return {
-      kind: 'question', title: String(q.question || 'The agent is asking you something.').slice(0, 400),
+      // The same question was 431 characters; cut at 400 it lost its last words, which were the question itself.
+      kind: 'question', title: String(q.question || 'The agent is asking you something.').slice(0, 1500),
       header: String(q.header || '').slice(0, 40), options,
       questionIndex: questions.indexOf(q), questionCount: questions.length,
       ...(questions.length > 1 ? { questions: questions.slice(0, 8).map((item) => ({ title: String(item.question || '').slice(0, 400), header: String(item.header || '').slice(0, 40), multiSelect: false, options: (item.options || []).slice(0, 9).map((o) => ({ label: String(o.label || '').slice(0, 160), detail: String(o.description || '').slice(0, 600) })) })) } : {}),
