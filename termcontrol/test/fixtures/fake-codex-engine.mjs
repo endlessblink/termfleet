@@ -28,6 +28,7 @@ process.stdin.on('data', (chunk) => {
       turns++; const threadId = m.params.threadId; note(`turn ${turns} ${JSON.stringify(m.params.input.map((i) => i.type))} model=${m.params.model || ''} env=${process.env.TERMFLEET_BOT_TURN_ENV ? 'file' : 'none'} token=${process.env.TERMFLEET_BOT_CALLER_TOKEN ? 'in-env' : 'absent'}`);
       out({ id: m.id, result: { turn: { id: `turn-${turns}`, items: [], status: 'inProgress' } } });
       if (mode === 'die-mid-turn') { process.exit(1); }
+      if (mode === 'blocked') { out({ method: 'hook/completed', params: { threadId, turnId: `turn-${turns}`, run: { eventName: 'userPromptSubmit', status: 'blocked', entries: [{ kind: 'feedback', text: 'The caller could not be confirmed.' }] } } }); out({ method: 'turn/completed', params: { threadId, turn: { id: `turn-${turns}`, items: [], status: 'completed' } } }); continue; }
       if (mode === 'hang') { hanging = threadId; continue; }
       out({ id: 9000 + turns, method: 'item/commandExecution/requestApproval', params: {} });
       out({ method: 'item/started', params: { threadId, turnId: `turn-${turns}`, item: { type: 'commandExecution', id: 'c1', command: 'termfleet-team list', status: 'inProgress' } } });

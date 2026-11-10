@@ -73,6 +73,13 @@ test('Stop interrupts the turn and keeps the engine; an engine that dies mid-tur
   assert.equal(died.killed, true);
 });
 
+test('a message stopped by a standing rule before the model saw it ends with the reason, never as a silent empty answer', async (t) => {
+  const f = setup(t, 'blocked');
+  const result = await runBrain(f.bot, 'hello', f.options);
+  assert.equal(result.text, '');
+  assert.match(String(result.error), /stopped before the bot saw it: The caller could not be confirmed/);
+});
+
 test('the pure pieces: item shapes, the on/off file, and the per-message file rules', (t) => {
   assert.deepEqual(execItem({ type: 'commandExecution', id: 'c', command: 'ls', status: 'declined', exitCode: null }), { id: 'c', type: 'command_execution', command: 'ls', aggregated_output: '', exit_code: null, status: 'declined' });
   assert.deepEqual(execItem({ type: 'mcpToolCall', id: 'm', server: 'browser', tool: 'open', status: 'inProgress' }), { id: 'm', type: 'mcp_tool_call', server: 'browser', tool: 'open', arguments: {}, status: 'in_progress', error: null });

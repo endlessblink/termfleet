@@ -153,6 +153,8 @@ export class CodexEngines {
         if (params.threadId && engine && params.threadId !== engine.threadId) return;
         if (method === 'item/started' || method === 'item/completed') line({ type: method === 'item/started' ? 'item.started' : 'item.completed', item: execItem(params.item) });
         else if (method === 'thread/tokenUsage/updated') usage = params.tokenUsage?.total || usage;
+        // One of the owner's standing rules stopped the message before the model saw it (real test 10 Nov: the turn then 'completed' with no answer and no reason). Say why.
+        else if (method === 'hook/completed' && params.run?.eventName === 'userPromptSubmit' && params.run?.status === 'blocked') line({ type: 'error', message: `The message was stopped before the bot saw it: ${String((params.run.entries || []).map((entry) => entry.text).filter(Boolean).join(' ') || 'no reason given').slice(0, 300)}` });
         else if (method === 'error' && params.willRetry !== true) line({ type: 'error', message: String(params.error?.message || 'The run failed.') });
         else if (method === 'turn/completed') {
           const status = params.turn?.status;
