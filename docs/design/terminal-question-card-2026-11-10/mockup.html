@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Terminal question card: mockup</title>
+<title>Terminal question card: mockup 2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
@@ -15,189 +15,149 @@
   *{box-sizing:border-box}
   html{background:var(--bg)}
   body{margin:0;font-family:var(--ui);font-weight:400;color:var(--text);background:var(--bg);line-height:1.5;-webkit-font-smoothing:antialiased}
-  .page{max-width:1120px;margin:0 auto;padding:40px 24px 96px}
-  .page > h1{font-size:22px;font-weight:500;letter-spacing:-.01em;margin:0 0 6px}
-  .page > p.lede{margin:0 0 36px;color:var(--muted);max-width:68ch;font-size:15px}
-  h2{font-size:13px;font-weight:500;color:var(--muted);margin:48px 0 14px;letter-spacing:.01em}
-  h2 b{color:var(--text);font-weight:500}
-  .note{color:var(--muted);font-size:13.5px;max-width:66ch;margin:0 0 16px}
-  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px;align-items:start}
-  .frame{background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:22px 20px 24px}
-  .frame.phone{max-width:390px}
-  .cap{font-size:12.5px;color:var(--dim);margin:0 0 14px}
+  .page{max-width:1040px;margin:0 auto;padding:36px 24px 88px}
+  h1{font-size:20px;font-weight:500;letter-spacing:-.01em;margin:0 0 28px}
+  h2{font-size:13px;font-weight:500;color:var(--muted);margin:40px 0 12px}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;align-items:start}
+  .frame{background:var(--deep);border:1px solid var(--line);border-radius:14px;padding:20px 18px 22px}
+  .frame.phone{max-width:380px}
+  .cap{font-size:12.5px;color:var(--dim);margin:0 0 12px}
 
-  /* the chat lines around the card, as in the real view */
-  .said{color:var(--text);font-size:15px;margin:0 0 18px;max-width:62ch}
-
-  /* ---------- BEFORE (today) ---------- */
-  .old{border:1px solid var(--accent);border-radius:14px;padding:16px 16px 18px;background:#221816}
+  .old{border:1px solid var(--accent);border-radius:14px;padding:16px;background:#221816}
   .old .t{font-weight:500;font-size:14.5px;margin:0 0 10px}
-  .old ol{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px;counter-reset:q}
-  .old li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-size:13.5px;color:var(--text);overflow-wrap:anywhere}
+  .old ol{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;counter-reset:q}
+  .old li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-size:13.5px;overflow-wrap:anywhere}
   .old li::before{content:counter(q);color:var(--accent);font-weight:500}
-  .old .blank{display:flex;gap:8px}
-  .old .blank span{width:34px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface)}
-  .old .blank span:first-child{border-color:var(--accent)}
+  .old .b{display:inline-block;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:9px 14px;margin:0 0 8px;background:var(--surface)}
+  .old .b.f{border-color:var(--accent);font-weight:500}
+  .old .e{font-weight:500;font-size:14.5px;margin:4px 0 0}
 
-  /* ---------- AFTER ---------- */
-  .ask{border:1px solid var(--accent);border-radius:14px;background:var(--surface);padding:18px 18px 16px}
-  .ask .who{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:12.5px;color:var(--muted);margin:0 0 10px}
-  .ask .who b{font-weight:500;color:var(--text)}
-  .ask .who time{color:var(--accent);white-space:nowrap}
-  .ask .q{font-size:17px;font-weight:500;line-height:1.38;letter-spacing:-.005em;margin:0 0 12px;text-wrap:balance;max-width:44ch}
-  .ask .why{font-size:13.5px;color:var(--muted);margin:0 0 10px;max-width:60ch}
-  .ask .file{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 11px 5px 9px;margin:0 0 16px;background:var(--surface-2)}
-  .ask .file:hover{border-color:var(--muted)}
-  .ask .file svg{width:13px;height:13px;stroke:var(--muted);fill:none;stroke-width:1.6}
-  .opts{display:grid;gap:8px;margin:0 0 12px}
-  .opts button{font:inherit;font-size:14.5px;color:var(--text);text-align:start;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;min-height:48px;transition:border-color .18s cubic-bezier(.2,.8,.2,1),background .18s cubic-bezier(.2,.8,.2,1)}
+  .ask{border:1px solid var(--accent);border-radius:14px;background:var(--surface);padding:16px 16px 14px}
+  .ask .who{font-size:12px;color:var(--muted);margin:0 0 6px}
+  .ask .q{font-size:17px;font-weight:500;line-height:1.35;margin:0 0 14px;text-wrap:balance}
+  .opts{display:grid;gap:8px}
+  .opts button{font:inherit;font-size:15px;color:var(--text);text-align:start;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:48px;cursor:pointer;transition:border-color .18s cubic-bezier(.2,.8,.2,1),background .18s cubic-bezier(.2,.8,.2,1)}
   .opts button:hover{border-color:var(--accent);background:#322c28}
   .opts button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .opts kbd{font:inherit;font-size:11.5px;color:var(--dim);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
-  .opts button[disabled]{cursor:default;opacity:.55}
+  .opts button[disabled]{cursor:default;opacity:.5}
   .opts button.picked{opacity:1;border-color:var(--accent);background:#322c28}
-  .own{font:inherit;font-size:13.5px;color:var(--muted);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
-  .own:hover{color:var(--text)}
-  .ifnot{font-size:12.5px;color:var(--dim);margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);max-width:60ch}
-  .state{display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+  .foot{display:flex;gap:18px;margin:12px 0 0;font-size:13px}
+  .foot button,.foot summary{font:inherit;color:var(--muted);background:none;border:0;padding:0;cursor:pointer;list-style:none}
+  .foot summary::-webkit-details-marker{display:none}
+  .foot button:hover,.foot summary:hover{color:var(--text)}
+  details.why{margin:0;font-size:13px}
+  details.why summary{color:var(--muted);cursor:pointer;list-style:none;display:inline}
+  details.why summary::-webkit-details-marker{display:none}
+  details.why summary:hover{color:var(--text)}
+  details.why p{margin:8px 0 0;color:var(--muted);max-width:52ch}
+  details.why a{color:var(--text);text-underline-offset:3px}
+  .state{display:flex;align-items:center;gap:8px;font-size:13px;margin:12px 0 0}
   .state.sending{color:var(--muted)}
   .state.failed{color:var(--warn)}
   .state .dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
   .state.sending .dot{animation:pulse 1.4s cubic-bezier(.2,.8,.2,1) infinite}
   @keyframes pulse{50%{opacity:.25}}
-  .state button{font:inherit;font-size:13px;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 12px;margin-inline-start:auto;cursor:pointer}
-  textarea{width:100%;font:inherit;font-size:14.5px;color:var(--text);background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:11px 13px;min-height:76px;resize:vertical;margin:0 0 8px}
-  textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
-  .send{font:inherit;font-size:14px;font-weight:500;color:#1a1210;background:var(--accent);border:0;border-radius:9px;padding:9px 16px;cursor:pointer}
-
-  /* the settled, one-block form */
-  .done{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--surface);font-size:13.5px;color:var(--muted)}
-  .done .a{color:var(--text);display:block;font-size:14.5px;margin:2px 0 6px}
-  .done .ok{color:var(--ready);font-size:12.5px}
-
-  .rules{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:9px;max-width:70ch}
+  .state button{font:inherit;font-size:13px;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:4px 12px;margin-inline-start:auto;cursor:pointer}
+  .done{border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:var(--surface);font-size:14.5px;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .done span{color:var(--ready);font-size:12.5px;white-space:nowrap}
+  .rules{margin:0;padding:0;list-style:none;display:grid;gap:7px}
   .rules li{font-size:14px;color:var(--muted);padding-inline-start:16px;position:relative}
   .rules li::before{content:"";position:absolute;inset-inline-start:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--accent)}
-  .rules li b{color:var(--text);font-weight:500}
-  @media (max-width:520px){.page{padding:24px 16px 72px}.frame{padding:16px 14px 18px}.ask{padding:15px 14px 14px}.ask .q{font-size:16px}}
+  @media (max-width:520px){.page{padding:22px 14px 64px}.ask .q{font-size:16px}}
   @media (prefers-reduced-motion:reduce){.state.sending .dot{animation:none}.opts button{transition:none}}
 </style>
 </head>
 <body>
 <div class="page">
-  <h1>Terminal question card</h1>
-  <p class="lede">A mockup for your approval, nothing is built from it yet. It uses the real question the Freelance Desk agent asked you this morning. Same dark look, same colours and font as the app today.</p>
+  <h1>Terminal question card · version 2, much less text</h1>
 
-  <h2><b>Today</b> (what you saw)</h2>
+  <h2>Today</h2>
   <div class="row">
     <div class="frame">
-      <p class="cap">The background and a file path read like choices 1, 2, 3. The real question is last and cut off. The two real choices are blank buttons.</p>
       <div class="old">
         <p class="t">The repair is prepared and passes 75 focused checks; evidence:</p>
         <ol>
           <li>/media/endlessblink/data/my-projects/ai-development/bots+automation/freelance-desk/.worktrees/desk-thread-memory-20261104/docs/reviews/desk-context-recovery-20261110.md.</li>
           <li>Your repository’s one-owner freeze requires an identified release owner, while another automatic release is active.</li>
-          <li>Which terminal should own integration and release o</li>
+          <li>Which terminal should own integration and release of this repair?</li>
         </ol>
-        <div class="blank"><span></span><span></span></div>
+        <span class="b f">Make this helper the sole owner after the active release finishes</span><br>
+        <span class="b">Keep the existing Desk owner; I will identify it</span>
+        <p class="e">This question needs a fresh visible single-answer field in TermFleet. Check the terminal before answering.</p>
       </div>
     </div>
   </div>
 
-  <h2><b>Proposed</b> · 1. the question is open</h2>
-  <p class="note">The question itself is the biggest line. Why it is asked sits under it in plain words. The file is one link, not a path. Each choice is a full button with all its words. The last line says what happens if you do not answer.</p>
+  <h2>Proposed</h2>
   <div class="row">
     <div class="frame">
       <p class="cap">Desktop</p>
-      <p class="said">I’ve asked who should own the release while the full tests wait.</p>
       <div class="ask" role="group" aria-label="Question from the agent">
-        <p class="who"><span><b>Desk context repair</b> is asking you</span><time>waiting 12 min</time></p>
-        <p class="q">Which terminal should own putting this repair into the Desk and releasing it?</p>
-        <p class="why">The repair is ready and passed 75 checks. The Desk allows only one terminal to change it at a time, and another release is running right now.</p>
-        <a class="file" href="#" title="desk-context-recovery-20261110.md"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Open the review note</a>
+        <p class="who">Desk context repair asks</p>
+        <p class="q">Who should release this repair?</p>
         <div class="opts">
-          <button type="button">Make this helper the only owner, after the running release finishes <kbd>1</kbd></button>
-          <button type="button">Keep the current Desk owner, I will say which one <kbd>2</kbd></button>
+          <button type="button">This helper</button>
+          <button type="button">The current Desk owner</button>
         </div>
-        <button type="button" class="own">Write my own answer</button>
-        <p class="ifnot">If you don’t answer: the agent keeps waiting and the repair is not released.</p>
+        <div class="foot">
+          <details class="why"><summary>Why?</summary><p>The repair is ready. Only one terminal may change the Desk at a time, and another release is running. <a href="#">Review note</a></p></details>
+          <button type="button">Other answer</button>
+        </div>
       </div>
     </div>
     <div class="frame phone">
       <p class="cap">Phone</p>
       <div class="ask" role="group" aria-label="Question from the agent">
-        <p class="who"><span><b>Desk context repair</b> is asking you</span><time>12 min</time></p>
-        <p class="q">Which terminal should own putting this repair into the Desk and releasing it?</p>
-        <p class="why">The repair is ready and passed 75 checks. The Desk allows only one terminal to change it at a time, and another release is running right now.</p>
-        <a class="file" href="#"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z"/><path d="M9 1.5v3h3"/></svg>Open the review note</a>
+        <p class="who">Desk context repair asks</p>
+        <p class="q">Who should release this repair?</p>
         <div class="opts">
-          <button type="button">Make this helper the only owner, after the running release finishes</button>
-          <button type="button">Keep the current Desk owner, I will say which one</button>
+          <button type="button">This helper</button>
+          <button type="button">The current Desk owner</button>
         </div>
-        <button type="button" class="own">Write my own answer</button>
-        <p class="ifnot">If you don’t answer: the agent keeps waiting and the repair is not released.</p>
+        <div class="foot">
+          <details class="why"><summary>Why?</summary><p>The repair is ready. Only one terminal may change the Desk at a time, and another release is running. <a href="#">Review note</a></p></details>
+          <button type="button">Other answer</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <h2><b>Proposed</b> · 2. after you tap, until the agent has really read it</h2>
-  <p class="note">Today nothing told you your answer never arrived. The card now says where your answer is, and it only closes when the agent’s own record shows it read it.</p>
+  <h2>After you tap</h2>
   <div class="row">
     <div class="frame">
-      <p class="cap">Sending</p>
+      <p class="cap">Sent</p>
       <div class="ask">
-        <p class="who"><span><b>Desk context repair</b> asked you</span></p>
-        <p class="q">Which terminal should own putting this repair into the Desk and releasing it?</p>
+        <p class="q">Who should release this repair?</p>
         <div class="opts">
-          <button type="button" class="picked" disabled>Make this helper the only owner, after the running release finishes</button>
-          <button type="button" disabled>Keep the current Desk owner, I will say which one</button>
+          <button type="button" class="picked" disabled>This helper</button>
+          <button type="button" disabled>The current Desk owner</button>
         </div>
-        <p class="state sending"><span class="dot"></span>Sent. Waiting for the agent to read it.</p>
+        <p class="state sending"><span class="dot"></span>Sent, waiting for the agent</p>
       </div>
     </div>
     <div class="frame">
-      <p class="cap">Not delivered</p>
+      <p class="cap">Did not arrive</p>
       <div class="ask">
-        <p class="who"><span><b>Desk context repair</b> asked you</span></p>
-        <p class="q">Which terminal should own putting this repair into the Desk and releasing it?</p>
+        <p class="q">Who should release this repair?</p>
         <div class="opts">
-          <button type="button" class="picked" disabled>Make this helper the only owner, after the running release finishes</button>
-          <button type="button" disabled>Keep the current Desk owner, I will say which one</button>
+          <button type="button" class="picked" disabled>This helper</button>
+          <button type="button" disabled>The current Desk owner</button>
         </div>
-        <p class="state failed"><span class="dot"></span>Your answer did not reach the agent. It is kept.<button type="button">Send again</button></p>
+        <p class="state failed"><span class="dot"></span>Not delivered<button type="button">Send again</button></p>
       </div>
     </div>
     <div class="frame">
-      <p class="cap">Read by the agent: the card folds to one quiet block</p>
-      <div class="done">
-        Which terminal should own putting this repair into the Desk and releasing it?
-        <span class="a">Make this helper the only owner, after the running release finishes</span>
-        <span class="ok">The agent read your answer · 09:02</span>
-      </div>
+      <p class="cap">The agent read it</p>
+      <div class="done">This helper <span>Read by the agent</span></div>
     </div>
   </div>
 
-  <h2><b>Proposed</b> · 3. your own answer</h2>
-  <div class="row">
-    <div class="frame">
-      <div class="ask">
-        <p class="who"><span><b>Desk context repair</b> is asking you</span><time>waiting 12 min</time></p>
-        <p class="q">Which terminal should own putting this repair into the Desk and releasing it?</p>
-        <textarea aria-label="Your answer">Wait for the running release, then ask me again.</textarea>
-        <button type="button" class="send">Send answer</button>
-        <button type="button" class="own" style="margin-inline-start:12px">Back to the choices</button>
-      </div>
-    </div>
-  </div>
-
-  <h2>The rules behind it</h2>
+  <h2>Rules</h2>
   <ul class="rules">
-    <li><b>The question is the sentence that ends with a question mark.</b> Everything before it is background and goes under it, smaller. Nothing is ever split into numbered lines.</li>
-    <li><b>A file path becomes one link</b> named by what it is. The path shows when you hover or open it.</li>
-    <li><b>Choices always show all their words.</b> A choice with no words is never drawn as a button.</li>
-    <li><b>Nothing is cut off.</b> A long question wraps; it is never shortened.</li>
-    <li><b>Your answer has three states:</b> sent, not delivered (kept, send again), read by the agent. The card closes only on “read”.</li>
-    <li><b>In a Hebrew chat</b> the labels (“is asking you”, “Write my own answer”, “If you don’t answer”) are Hebrew and the card runs right to left.</li>
+    <li>The card shows one short question and short choices. Nothing else.</li>
+    <li>The agent must ask in a few words. A long question is sent back to it to shorten.</li>
+    <li>Background and files sit behind “Why?”.</li>
+    <li>The card closes only when the agent has read your answer.</li>
   </ul>
 </div>
 </body>
