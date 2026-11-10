@@ -15,7 +15,8 @@ export const isBookkeepingNote = (m) => m?.role === 'note' && (ROUTINE_NOTE.test
 // his chat. The record keeps every one of them; this only decides what is drawn.
 const ACK_NOTE = /^(?:ההודעה התקבלה\.?|Message received\.?)$/;
 const JOB_NOTE = /^Noam set [\s\S]{1,80}'s job and rules\.$/;
-const BOT_ONLY_ROW = /^(?:⏰\s*)?(?:NOT delivered|NOT sent|Delivery unconfirmed|The (?:Codex|Claude) terminal agent for |The recorded snapshot for |The terminal agent you started |Agent · turn ended|Your idle terminal |Checking idle helper )/;
+const BOT_ONLY_ROW = /^(?:⏰\s*)?(?:NOT delivered|NOT sent|Delivery unconfirmed|The (?:Codex|Claude) terminal agent for |The recorded snapshot for |The terminal agent you started |Your idle terminal |Checking idle helper )/;
+// The short 'Agent · turn ended' row (the helper's own finish line, with its copyable report next to it) is for him and stays.
 export function isNotForNoam(m) {
   const text = String(m?.text || '').trim();
   if (m?.role === 'note' && ACK_NOTE.test(text)) return true;

@@ -22,6 +22,7 @@ test('rows written for the bot, "Message received" and "job and rules" are not d
   assert.deepEqual(foldHousekeeping(rows).map((m) => m.id), [1, 7, 9, 10]);
   assert.equal(isNotForNoam({ role: 'bot', text: 'NOT delivered: this is the bot quoting it' }), false, 'a bot reply is never hidden');
   assert.equal(isNotForNoam({ role: 'operator', text: 'Message received.' }), false, 'his own words are never hidden');
+  assert.equal(isNotForNoam({ role: 'event', system: 'helper-completion', text: 'Agent · turn ended; result unverified.' }), false, 'the helper\'s own short finish line stays');
 });
 
 test('the "Your answers" fold is gone from replies', () => {
