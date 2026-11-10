@@ -12,6 +12,7 @@ const blocked = (refs, reason) => ({ state: 'blocked', refs: [...new Set(refs)],
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const EVIDENCE_WINDOW = 100; // queryActionEvidence returns at most this many rows; a full page means older rows may be missing
 
+export const STALE_QUEUED_MS = 10 * 60_000;
 export function createCompletionObservation({ bots, automatic, now = Date.now }) {
   return function completionObservation(botId, event) {
     try {
@@ -57,7 +58,11 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
           const refs = [...declined, ...unapproved];
           denials = refs.length ? blocked(refs, 'A tool was refused or an action still needs Noam\'s approval.') : clear();
           const received = new Set(since.filter(row => row.kind === 'delivery' && row.state === 'received').map(row => row.action_id));
-          const waiting = since.filter(row => row.kind === 'delivery' && row.state === 'queued' && !received.has(row.action_id)).map(row => `delivery:${row.action_id}`);
+          // Freelance-desk 10 Nov: four finished results were held from 09:07 on, because one message to a helper that never acknowledged it
+          // stayed 'queued' for ever. A message in flight holds a finished result only for a while; one stuck longer than STALE_QUEUED_MS
+          // stays stored (never replayed here) and no longer hides finished work from Noam.
+          const waiting = since.filter(row => row.kind === 'delivery' && row.state === 'queued' && !received.has(row.action_id)
+            && now() - Date.parse(row.created_at) < STALE_QUEUED_MS).map(row => `delivery:${row.action_id}`);
           deliveries = waiting.length ? blocked(waiting, 'A message to an agent is still waiting to be delivered.') : clear();
         }
       }

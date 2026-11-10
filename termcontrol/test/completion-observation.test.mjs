@@ -64,3 +64,13 @@ test('a busy bot whose newest 100 rows are all tool successes still gets a full 
   const waiting = fixture(t, { rows: [...rows, { kind: 'delivery', state: 'queued', action_id: 'd9' }], query: honest });
   assert.equal(kinds(waiting.observe('b1', waiting.event)).deliveries, 'blocked');
 });
+
+// Freelance-desk 10 Nov: four finished results were held from 09:07 on because one message to a helper that never acknowledged it
+// stayed queued for ever. A message stuck that long no longer hides finished work; a fresh one still does.
+test('a message queued long ago no longer holds a finished result; a fresh one still does', (t) => {
+  const old = new Date(Date.now() - 30 * 60_000).toISOString(), ownerLongAgo = [{ id: 'o1', role: 'operator', text: 'go', at: Date.now() - 40 * 60_000 }];
+  const stale = fixture(t, { chat: ownerLongAgo, rows: [{ kind: 'delivery', state: 'queued', action_id: 'd-old', created_at: old }] });
+  assert.equal(kinds(stale.observe('b1', stale.event)).deliveries, 'clear');
+  const mixed = fixture(t, { chat: ownerLongAgo, rows: [{ kind: 'delivery', state: 'queued', action_id: 'd-old', created_at: old }, { kind: 'delivery', state: 'queued', action_id: 'd-new' }] });
+  assert.equal(kinds(mixed.observe('b1', mixed.event)).deliveries, 'blocked', 'a message sent just now still holds it');
+});
