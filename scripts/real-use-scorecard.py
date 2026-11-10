@@ -65,7 +65,10 @@ def score(bot_dir, start, end, now):
             if isinstance(row.get('at'), (int, float)) and start <= row['at'] < end:
                 rows.append(row)
     s = {'bot': bot.get('name') or bot['id'], 'owner': 0, 'silent': 0, 'slow': 0, 'answers': 0,
-         'errors': 0, 'not_delivered': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0}
+         'errors': 0, 'not_delivered': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0,
+         # S2.66 (manager rule 9): what he actually sat through. Seconds from his message to the first thing he could see,
+         # and questions to him that nobody has answered.
+         'longest_wait_s': 0, 'open_questions': 0, 'oldest_question_min': 0}
     last_owner_minute = None
     for i, row in enumerate(rows):
         role, text = row.get('role'), str(row.get('text', ''))
@@ -86,6 +89,9 @@ def score(bot_dir, start, end, now):
         s['same_minute_owner'] += minute == last_owner_minute
         last_owner_minute = minute
         later = rows[i + 1:]
+        sign = next((r['at'] for r in later if r.get('role') == 'bot' or (r.get('role') == 'activity' and r.get('progress'))), None)
+        if sign is not None:
+            s['longest_wait_s'] = max(s['longest_wait_s'], round((sign - row['at']) / 1000))
         nxt = next((r['at'] for r in later if r.get('role') == 'operator'), float('inf'))
         answer = next((r for r in later if r.get('role') == 'bot' and r['at'] < nxt), None)
         if answer is None:
@@ -94,6 +100,11 @@ def score(bot_dir, start, end, now):
                 s['silent'] += 1
         elif (answer['at'] - row['at']) / 60000 > SLOW_MIN:
             s['slow'] += 1
+    answered = {r.get('answerTo') for r in rows if r.get('role') == 'operator'} | {r.get('questionId') for r in rows if r.get('role') == 'question-resolution'}
+    for row in rows:
+        if row.get('role') == 'bot' and row.get('question') and not row.get('withdrawn') and row.get('id') not in answered:
+            s['open_questions'] += 1
+            s['oldest_question_min'] = max(s['oldest_question_min'], round((now - row['at']) / 60000))
     for event in bot.get('helperEvents', {}).values():
         at = event.get('at', 0)
         # 7 Nov: a 'closeability' event is a notice ("this terminal became closeable"); it owes Noam no result and stays observed by design.
@@ -144,6 +155,13 @@ def main():
     # S2.5 (D70): the measure for smaller turns is tokens per day, so the window's total is also shown per 24 hours.
     hours = max((end - start) / 3600000, 1 / 60)
     print(f"\nTokens: {total['k_tokens']}k in {hours:.1f} h = {round(total['k_tokens'] * 24 / hours)}k per day, {total['k_per_turn']}k per turn")
+    # S2.66: the longest he waited for a first visible sign after a message, and questions to him still open.
+    slowest = max(results, key=lambda r: r['longest_wait_s'], default=None)
+    if slowest and slowest['longest_wait_s']:
+        print(f"Longest wait for a first sign: {slowest['longest_wait_s']} s ({slowest['bot']})")
+    asked = sum(r['open_questions'] for r in results)
+    if asked:
+        print(f"Open questions to him: {asked} (oldest {max(r['oldest_question_min'] for r in results)} min)")
     bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
           f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, errors {total['errors']})")
