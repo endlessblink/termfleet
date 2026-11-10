@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { holdMessage, heldPanes, sweepStranded, strandedText, senderOf, STRAND_GRACE_MS, STRAND_STUCK_MS } from '../bridge/held-messages.mjs';
+import { holdMessage, heldPanes, sweepStranded, strandedText, senderOf, forgetToldInMemory, STRAND_GRACE_MS, STRAND_STUCK_MS } from '../bridge/held-messages.mjs';
 
 // Noam 2026-10-27 17:08-17:11: five corrections to a working helper were held, the helper was closed before the
 // window ended, and the bot told him they were passed on ("you passed nothing! no terminal got these instructions").
@@ -65,4 +65,22 @@ test('old rows never silently expire and known senders receive a report', () => 
   assert.equal(out.length, 2);
   assert.equal(senderOf(from('315a7bfa1cef', 'x')), '315a7bfa1cef');
   assert.equal(senderOf('no mark'), null);
+});
+
+// 10 Nov: pc-helper got the same "NOT delivered: Your 4 messages" six times in 25 minutes, twice after each bridge restart.
+test('a restart does not say the same undelivered messages again; new held words are still announced', () => {
+  const d = dir(); const said = [];
+  holdMessage('terminal-76bb', from('fecef58f219d', 'need better explanation non technical'), { dir: d, now: T0 });
+  const sweep = (now) => sweepStranded({ panes: [], dir: d, now, notify: (s) => said.push(s) });
+  sweep(T0 + STRAND_GRACE_MS + 1000);
+  assert.equal(said.length, 1);
+  forgetToldInMemory(); // the bridge restarted
+  sweep(T0 + STRAND_GRACE_MS + 60_000);
+  forgetToldInMemory();
+  sweep(T0 + STRAND_GRACE_MS + 120_000);
+  assert.equal(said.length, 1, 'said once, across two restarts');
+  holdMessage('terminal-76bb', from('fecef58f219d', 'one more correction'), { dir: d, now: T0 + STRAND_GRACE_MS + 130_000 });
+  forgetToldInMemory();
+  sweep(T0 + 2 * STRAND_GRACE_MS + 200_000);
+  assert.equal(said.length, 2, 'a changed set of held words is announced');
 });

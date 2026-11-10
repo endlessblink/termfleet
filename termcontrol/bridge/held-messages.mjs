@@ -245,6 +245,23 @@ export const STRAND_STALE_MS = 30 * 60_000; // legacy export; age never authoriz
 export const QUARANTINE_AFTER_MS = 60 * 60_000; // old AND authoritatively absent; never expiry
 
 const told = new Set();
+// 10 Nov: pc-helper was told "NOT delivered: Your 4 messages ... that terminal was closed" six times in 25 minutes, twice after each
+// bridge restart, because what was already said lived only in memory. It is kept beside the held files, so a restart says nothing twice.
+const toldFile = (dir) => path.join(dir, '.told.json');
+const toldLoaded = new Set();
+function loadTold(dir) {
+  if (toldLoaded.has(dir)) return;
+  toldLoaded.add(dir);
+  try { for (const key of JSON.parse(fs.readFileSync(toldFile(dir), 'utf8'))) if (typeof key === 'string') told.add(key); } catch { /* nothing said yet */ }
+}
+function saveTold(dir) {
+  try {
+    const mine = [...told].filter((key) => key.startsWith(dir + path.sep)).slice(-500), temporary = `${toldFile(dir)}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(mine), { mode: 0o600 }); fs.renameSync(temporary, toldFile(dir));
+  } catch { /* said again after a restart at worst */ }
+}
+/** Tests only: what a restart forgets. */
+export function forgetToldInMemory() { told.clear(); toldLoaded.clear(); }
 
 /** The bot a framed message came from ("(bot:<id>)" in its first line), or null. */
 export function senderOf(text) {
@@ -346,6 +363,7 @@ export function recordHeldQuarantineStatus(event,record) {
 export function sweepStranded({ panes, notify=()=>{}, status, dir = heldDir(), now = Date.now() }) {
   const out = [];
   let names = [];
+  loadTold(dir);
   try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')||f.endsWith('.jsonl.inflight')); } catch { return out; }
   for(const name of fs.readdirSync(dir).filter(n=>n.endsWith('.jsonl.quarantine')))reportQuarantine(path.join(dir,name),status,out);
   for (const name of names) {
@@ -374,7 +392,7 @@ export function sweepStranded({ panes, notify=()=>{}, status, dir = heldDir(), n
       const key=[file,batch,reason,sender].join('|');if(told.has(key))continue;
       const mine=sender?rows.filter(r=>senderOf(r.text)===sender):rows;
       try{if(sender)notify({sender,pane:paneId,rows:mine,reason});}catch{continue;}
-      told.add(key);out.push({pane:paneId,sender,count:mine.length,reason});
+      told.add(key);saveTold(dir);out.push({pane:paneId,sender,count:mine.length,reason});
     }
   }
   return out;
