@@ -831,6 +831,10 @@ const startedAsCommand = (() => {
 if (startedAsCommand) {
   const args = process.argv.slice(2);
   if (args[0] === '--hook') {
+    // Agents started by the Watchpost AI Work Factory (builders, judges, testers) are not Noam: their briefs must
+    // never be recorded as his words (Noam 11.11.2026: "Tracker skips factory agents"; plan exception E-20). The
+    // factory gives every agent it starts FACTORY_ROLE or FACTORY_TASK, and nothing else sets them.
+    if (process.env.FACTORY_ROLE || process.env.FACTORY_TASK) process.exit(0);
     let payload = {};
     try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
     let result = null;
