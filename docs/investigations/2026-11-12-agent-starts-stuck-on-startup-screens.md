@@ -104,6 +104,31 @@ Both hold only under one of these rules:
 
 **Decided by Noam, 12 Nov (button answer): rule A.** Recorded as a note on S2.104.
 
+## Follow-up the same day
+
+**Codex (S2.104), shipped 08:47.** The hook review is answered when every waiting hook is TermFleet's own,
+is in a trusted project's saved hooks file, or runs a script saved in a trusted project. Checked with the
+real Codex opened privately in the Freelance Desk, with no task so no AI request: the review was shown, the
+live rule answered it, Codex reached its prompt, trust records went from 84 to 86, and a second start showed
+no review. The first real check, on the first shipped version, was still refused and exposed a second cause:
+the installed copy did not recognise TermFleet's own status hook, because that hook lives in the project
+folder and not in the installed copy.
+
+**Claude (S2.105), cause found 09:01 with one real start Noam approved.** The app answered
+`ok:false, "Claude launch denied: owner-approval-required"`. Two launch rules disagree:
+
+- The start command's rule (`scripts/lib/provider-launch-policy.mjs`, decision D86 of 31 Oct: "Claude is always
+  available; only a real, still-running 85% window holds it") allows the start.
+- The terminal service's rule (`src-tauri/src/provider_launch_policy.rs`, from 28 Oct, extended 9 Nov by
+  R-25659 "Allow resume only") refuses every new `claude` start and allows only the resume of a conversation
+  that was live when the service stopped.
+
+The launch records (`provider-policy/audit.jsonl`) show it one to one: 11 Nov, 11 Claude helper starts allowed
+by the first rule and 11 refused by the second; 12 Nov, 4 and 4. The start command then ignored the refusal,
+waited 90 seconds and said only "did NOT start its task"; that part is fixed (the reason is reported at once).
+The rule itself lives in the terminal service: changing it needs a new build, and it takes effect only when
+the terminal service is replaced, which stops the programs running in the open terminals.
+
 ## Tasks created
 
 See MASTER_PLAN.md: S2.104 to S2.108.
