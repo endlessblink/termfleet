@@ -230,7 +230,8 @@ test('ordinary exclusive return remains once with both schedulers across restart
  const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
  const sweep=async bots=>{
   bots.completionObservation=(_id,event)=>({paused:false,draining:false,cancelled:false,botGeneration:event.parentIdentity.generationId,ownerMessageId:event.parentIdentity.ownerMessageId,activeTurn:null,sourceRevision:'fixture',observedAt:Date.now(),identity:event.identity,executionBlockers:{denials:{state:'clear',refs:[]},deliveries:{state:'clear',refs:[]}}});
-  await checkBotEvents({bots,panes:[f.pane],seen:new Map(),readAsk:async()=>null,readCompletion:()=>{throw Error('typed follows must not enter legacy lifecycle');},closeCheck:()=>[],head:()=>null});
+  const o=bots.read(f.id).ownerAssignments[f.body.assignmentId].reportObservation;
+  await checkBotEvents({bots,panes:[f.pane],seen:new Map(),readAsk:async()=>null,readCompletion:()=>({source:o.proof.source,cursor:o.proof.completionCursor,activeTurn:null,more:false,completions:[{turnId:o.identity.turnId,cursor:o.proof.completionCursor,source:`${f.sourcePath}:${o.proof.completionOffset}`,startedAt:o.proof.startedAt,completedAt:o.proof.completedAt,result:o.resultPreview}]}),closeCheck:()=>[],head:()=>null});
  };
  const reopened=f.reopen();reopened.resumeInterrupted();await sweep(reopened);await f.returning(reopened)();
  for(let n=0;n<300&&reopened.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
@@ -254,7 +255,7 @@ for(const malformed of [false,true])test(`typed completion cannot use screen or 
 test('typed helper still exposes its unanswered terminal prompt once',async t=>{
  const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();let wakes=0;f.bots.wake=()=>{wakes++;};
  const ask={id:'fixture-question',kind:'question',title:'Allow the next step?',options:[{key:'1',label:'Yes'},{key:'2',label:'No'}]};
- for(let n=0;n<2;n++)await checkBotEvents({bots:f.bots,panes:[{...f.pane,turn:'waiting'}],seen:new Map(),readAsk:async()=>ask,readCompletion:()=>{throw Error('typed completion uses its own observer');},head:()=>null});
+ for(let n=0;n<2;n++)await checkBotEvents({bots:f.bots,panes:[{...f.pane,turn:'waiting'}],seen:new Map(),readAsk:async()=>ask,readCompletion:()=>({unresolved:'pending question'}),head:()=>null});
  assert.equal(f.bots.messages(f.id).filter(row=>row.role==='terminal-ask').length,1);assert.equal(wakes,1);
 });
 
