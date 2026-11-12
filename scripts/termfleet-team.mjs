@@ -701,6 +701,14 @@ async function main(argv) {
     process.stdout.write(run.stdout || '');
     let made = {};
     try { made = JSON.parse(String(run.stdout || '').trim().split('\n').filter((l) => l.startsWith('{')).pop() || '{}'); } catch { made = {}; }
+    // The app refused the start and said why (12 Nov 2026: "Claude launch denied: owner-approval-required" on every
+    // new Claude helper since 11 Nov). This used to wait 90 seconds for a task that could not begin and then say only
+    // "did NOT start", so no caller ever saw the reason (Noam R-27297). Say it at once.
+    if (made.ok === false && (made.detail || made.reason)) {
+      const why = String(made.detail || made.reason).slice(0, 400);
+      recordInBot({ role: 'handoff', pane: made.childPaneId || null, to: 'a new terminal agent', text: `NOT started: ${why}`.slice(0, 600) });
+      fail(`The new terminal was NOT started. The app refused it: ${why}`, 3);
+    }
     if (made.childPaneId) {
       // Child creation owns provider selection (including the default). Optional
       // caller flags are not evidence of what actually launched. Scoped creation
