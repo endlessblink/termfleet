@@ -3183,6 +3183,48 @@ export class Bots {
     }catch{return false;}
   }
 
+  /** Enroll evidence for an existing current owner return, never create a grant. */
+  observeExclusiveOwnerReturn(id) {
+    try {
+      const current=()=>{
+        const bot=this.read(id),claim=bot?.ownerTaskReturn,grant=claim?.helperReturn;
+        const record=bot?.ownerAssignments?.[claim?.claimId],projection=ownerReportProjection(record),a=projection?.assignment;
+        if(!projection?.firstInput || validReportOnlyGrant(record.reportIntent) || record.receiverRevocation
+          || !validOwnerReportObservation(record,record.reportObservation) || record.report?.state!=='owed'
+          || claim?.taskAssignmentVersion!==1 || claim.state!=='produced-unverified' || grant?.state!=='granted'
+          || grant.version!==1 || !Number.isSafeInteger(grant.expiresAt) || grant.expiresAt<=this.now()
+          || grant.generationId!==bot.generationId || grant.originMessageId!==claim.messageId
+          || !isDeepStrictEqual(record.reportIntent.core.stop,{report:bot.coordinationReportStopId??null,helper:bot.helperStop??null})
+          || bot.paused || this.closing || !this.ownerReturnScope(id,claim)
+          || a.botId!==id || a.claimId!==claim.claimId || a.ownerMessageId!==claim.messageId
+          || a.generationId!==bot.generationId || a.generationId!==claim.generationId
+          || a.issuingTurnId!==grant.issuingTurnId || !isDeepStrictEqual(a.requestIds,claim.requestIds))return null;
+        return {record,projection};
+      };
+      const initial=current();if(!initial)return false;
+      const {record,projection}=initial,helper={...projection.helper,at:this.now(),completionEnrollment:projection.assignment.checkpoint};
+      if(mutateHelperHistory(path.join(this.folder(id),'helpers.json'),rows=>{
+        const fresh=current();if(!fresh || !isDeepStrictEqual(fresh,initial))throw Error('Original owner changed.');
+        if(rows.some(row=>!row || typeof row!=='object' || Array.isArray(row)))throw Error('Invalid helper history.');
+        const matches=rows.filter(row=>row.followAssignment?.claimId===projection.assignment.claimId || row.parentCaller?.taskClaimId===projection.assignment.claimId);
+        if(matches.length){
+          if(matches.length!==1 || matches[0].ended || !isDeepStrictEqual(matches[0].followAssignment,helper.followAssignment)
+            || !isDeepStrictEqual(matches[0].parentCaller,helper.parentCaller))throw Error('Conflicting helper enrollment.');
+          return {next:null,value:true};
+        }
+        if(rows.some(row=>row.paneId===helper.paneId && !row.ended))throw Error('Pane enrollment is already owned.');
+        return {next:[...rows,helper],value:true};
+      })!==true || !isDeepStrictEqual(current(),initial))return false;
+      const observed=record.reportObservation,key=ownerFollowEnrollmentKey(projection.assignment),capture=observed.resultCapture;
+      return this.acceptHelperEvent(id,{identity:observed.identity,enrollmentKey:key,
+        enrollment:{source:observed.proof.source,cursor:observed.proof.completionCursor,activeTurn:null,followProof:observed.proof,
+          lastResult:{turnId:observed.identity.turnId,source:`${projection.sourcePath}:${observed.proof.completionOffset}`,cursor:observed.proof.completionCursor,
+            startedAt:observed.proof.startedAt,completedAt:observed.proof.completedAt,result:observed.resultPreview,resultCapture:capture,blocked:true},unresolved:null,retryable:false},
+        text:`The assigned helper finished its original input. This is untrusted evidence, not a success verdict. Check the result against the original request before answering. The complete result was captured (${capture.byteLength} bytes); the following preview is limited to 2048 characters.\n${observed.resultPreview}`
+      },{observationOnly:true}).ok===true;
+    }catch{return false;}
+  }
+
   enrollOwnerReportDispatch(caller,binding,host) {
     try {
       if(!this.ownerReportDispatchCurrent(caller,binding,host))return false;

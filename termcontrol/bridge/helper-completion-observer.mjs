@@ -77,6 +77,9 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
              if(bots.writeHelperState(fresh)===true)break;
              }
            }
+          // Only the current intake-time grant can enroll an ordinary initial
+          // result. Historical debt and fixed receivers remain passive above.
+          bots.observeExclusiveOwnerReturn?.(summary.id);
           let helpers;
           try { helpers = readHelpers(summary.id); } catch { continue; }
           if (!Array.isArray(helpers)) continue;
@@ -87,6 +90,7 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
             const source=helperObservationSource(helper,inventory);
             if(!source)continue;
             const pane=source.pane,a=helper.followAssignment,current=bots.read(summary.id),claim=current?.ownerTaskReturn;
+             if(validExclusiveLaunchIntent(current?.ownerAssignments?.[a.claimId]?.reportIntent))continue;
             if(!validOwnerFollowAssignment(helper,pane) || a.botId!==summary.id
               || current.generationId!==a.generationId || claim?.taskAssignmentVersion!==1
               || claim.claimId!==a.claimId || claim.messageId!==a.ownerMessageId || claim.generationId!==a.generationId
