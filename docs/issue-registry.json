@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T06:30:35.654Z",
+  "updatedAt": "2026-11-12T06:50:07.398Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19610,14 +19610,25 @@
     {
       "id": "TF-183",
       "title": "Agent-started Codex terminals wait forever on the hook review",
-      "state": "reported",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
       "symptom": "13 of 15 agent terminals sat on Codex Hooks need review; hooks saved in the Freelance Desk on 10 Nov counted as unknown",
       "rootCause": "",
       "guard": "termcontrol/test/saved-project-hooks-trust.test.mjs",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T06:50:07.133Z",
+          "note": "termcontrol/bridge/delivery.mjs trustDecision, savedProjectHook, savedScriptHook (commits 64e8bd81, be16205c, dab685d8)"
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T06:50:07.397Z",
+          "note": "termcontrol/test/saved-project-hooks-trust.test.mjs: fails by assertion on the previous live version, passes now (verify-fix receipt on dab685d8ea)"
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Ship the saved-project-hook rule (S2.104) and see a real Desk start begin its task",
       "history": [
@@ -19625,6 +19636,53 @@
           "at": "2026-11-12T06:30:35.653Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-12T06:49:53.392Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "12 Nov: cause read live, proof test added, fix shipped in unify-dab685d8ea, real Codex start in the Freelance Desk answered by the live rule"
+        },
+        {
+          "at": "2026-11-12T06:49:53.889Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "12 Nov: cause read live, proof test added, fix shipped in unify-dab685d8ea, real Codex start in the Freelance Desk answered by the live rule"
+        },
+        {
+          "at": "2026-11-12T06:49:54.164Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "12 Nov: cause read live, proof test added, fix shipped in unify-dab685d8ea, real Codex start in the Freelance Desk answered by the live rule"
+        },
+        {
+          "at": "2026-11-12T06:49:54.444Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "12 Nov: cause read live, proof test added, fix shipped in unify-dab685d8ea, real Codex start in the Freelance Desk answered by the live rule"
+        },
+        {
+          "at": "2026-11-12T06:49:54.730Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "12 Nov: cause read live, proof test added, fix shipped in unify-dab685d8ea, real Codex start in the Freelance Desk answered by the live rule"
+        },
+        {
+          "at": "2026-11-12T06:50:07.133Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "termcontrol/bridge/delivery.mjs trustDecision, savedProjectHook, savedScriptHook (commits 64e8bd81, be16205c, dab685d8)"
+        },
+        {
+          "at": "2026-11-12T06:50:07.398Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "termcontrol/test/saved-project-hooks-trust.test.mjs: fails by assertion on the previous live version, passes now (verify-fix receipt on dab685d8ea)"
         }
       ]
     }
