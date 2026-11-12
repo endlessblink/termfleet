@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 /**
  * Delivery receipts (TF-102 part 4). A message "sent" to a terminal used to count as
@@ -12,8 +13,9 @@ import { fileURLToPath } from 'node:url';
  * Now a message is received only when its delivery mark ("[delivery D-…]") is in the
  * agent's own conversation record, or the agent started a turn after it arrived. Anything
  * else is an error the sender sees. Codex's "Hooks need review" startup prompt is answered
- * when every hook waiting for review is TermFleet's (or Noam's own) hook; any other hook is
- * reported to the sender instead of being trusted.
+ * when every hook waiting for review is TermFleet's (or Noam's own) hook, or is saved in the
+ * history of a project Noam already trusts (his rule of 12 Nov 2026); any other hook is reported
+ * to the sender instead of being trusted.
  */
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -109,21 +111,50 @@ export function ownHook(command, { home = os.homedir(), root = repoRoot } = {}) 
   return [root, path.join(home, '.local', 'share', 'termfleet'), path.join(home, '.claude', 'hooks')].some((p) => c.includes(`${p}/`));
 }
 
+/** Is this file saved in its project's history, with no unsaved edit on top? */
+function savedInHistory(file) {
+  const run = (...args) => execFileSync('git', ['-C', path.dirname(file), ...args], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+  try {
+    run('ls-files', '--error-unmatch', '--', file);
+    return run('status', '--porcelain', '--', file).trim() === '';
+  } catch { return false; }
+}
+
+/**
+ * A hook that is saved in a project's own history, in a folder where Noam already trusts his
+ * projects. Noam 12 Nov 2026 (R-27298), after 13 of 15 agent terminals sat on Codex's hook review
+ * for two days: hooks his agents saved in a project run without asking him; a hook that is not
+ * saved, or sits outside such a project, still waits for him. Only the project's own
+ * .codex/hooks.json counts, never the one in his home folder.
+ */
+export function savedProjectHook(hook, { roots = [], saved = savedInHistory } = {}) {
+  const file = hook?.file ? path.resolve(String(hook.file)) : null;
+  if (!file || path.basename(file) !== 'hooks.json' || path.basename(path.dirname(file)) !== '.codex') return false;
+  const project = path.dirname(path.dirname(file));
+  if (!roots.some((r) => project === r || project.startsWith(`${r}/`))) return false;
+  return saved(file) === true;
+}
+
 /**
  * What to do about a trust prompt on screen: { press } to answer it, { error } to report, or
  * null when there is none.
  */
-export function trustDecision(screen, { pending, home, root, cwd = null, folderRoots } = {}) {
+export function trustDecision(screen, { pending, home, root, cwd = null, folderRoots, saved } = {}) {
   const folder = claudeFolderTrustPrompt(screen);
   if (folder) return folderTrustDecision(folder, { cwd, roots: folderRoots ?? trustedFolderRoots({ home }) });
   const codexFolder = codexFolderTrustPrompt(screen);
   if (codexFolder) return folderTrustDecision(codexFolder, { cwd, roots: folderRoots ?? trustedFolderRoots({ home }), agent: 'Codex' });
   const prompt = codexTrustPrompt(screen);
   if (!prompt) return null;
-  const foreign = (pending ?? pendingCodexHooks({ home, cwd: cwd || process.cwd() })).filter((h) => !ownHook(h.command, { home, root }));
+  const waiting = pending ?? pendingCodexHooks({ home, cwd: cwd || process.cwd() });
+  const roots = folderRoots ?? trustedFolderRoots({ home });
+  const savedOnes = waiting.filter((h) => !ownHook(h.command, { home, root }) && savedProjectHook(h, { roots, saved }));
+  const foreign = waiting.filter((h) => !ownHook(h.command, { home, root }) && !savedOnes.includes(h));
   if (foreign.length) return { error: `The new Codex terminal is waiting for Noam to review ${foreign.length} unknown hook${foreign.length === 1 ? '' : 's'} (${foreign.map((h) => h.command.slice(0, 80)).join('; ')}). It will not start until he does; tell him in one plain sentence.` };
   if (!prompt.trustOption) return { error: 'The new Codex terminal shows its hook review, but its "Trust all and continue" choice is not on screen; it will not start until someone answers it.' };
-  return { press: prompt.trustOption, note: 'Answered Codex\'s hook review with "Trust all and continue" (only TermFleet\'s own hooks were waiting).' };
+  return { press: prompt.trustOption, note: savedOnes.length
+    ? `Answered Codex's hook review with "Trust all and continue": ${savedOnes.length} waiting hook${savedOnes.length === 1 ? ' is' : 's are'} saved in this project's history (${savedOnes.map((h) => h.command.slice(0, 80)).join('; ')}); the rest are TermFleet's own.`
+    : 'Answered Codex\'s hook review with "Trust all and continue" (only TermFleet\'s own hooks were waiting).' };
 }
 
 /**

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-08T19:03:39.784Z",
+  "updatedAt": "2026-11-12T06:30:35.654Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19604,6 +19604,27 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Final rule: while an open card is on screen the Needs-you notice hides; the Unanswered list stays as one slim line because it is where old questions are removed (bot-question-dismiss needs it). question-once 2/2 now, 0/2 on c61aff40; bot-question-dismiss, bot-question-refresh-latency, bot-unanswered-navigation, bot-attention-ui pass."
+        }
+      ]
+    },
+    {
+      "id": "TF-183",
+      "title": "Agent-started Codex terminals wait forever on the hook review",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "13 of 15 agent terminals sat on Codex Hooks need review; hooks saved in the Freelance Desk on 10 Nov counted as unknown",
+      "rootCause": "",
+      "guard": "termcontrol/test/saved-project-hooks-trust.test.mjs",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Ship the saved-project-hook rule (S2.104) and see a real Desk start begin its task",
+      "history": [
+        {
+          "at": "2026-11-12T06:30:35.653Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
