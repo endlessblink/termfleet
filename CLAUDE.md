@@ -70,9 +70,15 @@ windows are forbidden (they are invisible and die with uncommitted work).
 
 ```bash
 termfleet-child spawn --provider <your own agent: claude|codex> --cwd <dir> --dropoff <abs path/HANDOFF.md>
-termfleet-child spawn --provider claude --cwd <dir> --task-file prompt.md --title "card name"
+termfleet-child spawn --provider <codex|claude> --why "<how hard the task is and why this agent>" --cwd <dir> --task-file prompt.md --title "card name"
 termfleet-child status        # app running + listening?
 ```
+
+- **A helper's agent is your judgement, not a default (Noam 12 Nov 2026).** Judge how hard the task is and
+  pass `--provider` and `--why`; without both, a helper started by an agent or bot is refused. Routine,
+  mechanical or well-specified work goes to Codex; pick Claude only for complex reasoning, a design decision
+  or handling a conversation (`--model haiku|sonnet|opus` to match). Do not default to the agent you are.
+  A handover (`--dropoff`) still continues in your own agent.
 
 - **Helper** (caller keeps running, a new card is added) = `--task` / `--task-file`.
   **Handover** (the caller's own card is replaced) = `--dropoff` of the caller's own
