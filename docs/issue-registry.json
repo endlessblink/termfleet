@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T23:23:18.643Z",
+  "updatedAt": "2026-11-12T23:50:53.109Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19727,7 +19727,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Preserve historical unknown outcome, prepare safe forward and rollback path, then verify installed original-chat result through interruption and recovery",
+      "nextAction": "Installed interruption/recovery and visible original-chat return passed on7dd; preserve archived unknown outcome and held delivery, gather ordinary-use evidence.",
       "history": [
         {
           "at": "2026-11-12T20:30:20.260Z",
@@ -19951,7 +19951,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Reproduce header bounds and exhausted fleet observation independently",
+      "nextAction": "Installed same-pane header recovery and fresh full native binding passed; retain ordinary-use observation for affected sessions.",
       "history": [
         {
           "at": "2026-11-12T22:17:38.309Z",
@@ -20052,7 +20052,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Prove missing ordinary enrollment with a failing regression while preserving fixed receivers",
+      "nextAction": "Installed ordinary return enrollment passed through interruption and original-parent checking; preserve fixed receiver authority and observe ordinary use.",
       "history": [
         {
           "at": "2026-11-12T22:27:15.482Z",
@@ -20149,7 +20149,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Guard only verified live busy work; retain ordinary stall behavior for uncertainty",
+      "nextAction": "Private exact busy lifecycle regression passed; installed short journeys do not prove the15-minute busy threshold.",
       "history": [
         {
           "at": "2026-11-12T22:39:26.349Z",
@@ -20238,7 +20238,7 @@
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Pass exact release gates, deploy, then prove one assignment-bound parent verification and answer after bridge interruption and recovery.",
+      "nextAction": "Targeted installed one-event, one-parent-check, one-answer recovery passed; observe ordinary use without reopening completed synthetic work.",
       "history": [
         {
           "at": "2026-11-12T22:54:22.479Z",
@@ -20322,16 +20322,37 @@
     {
       "id": "TF-190",
       "title": "Published parent answer still appears pending",
-      "state": "triaged",
+      "state": "resolved",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
       "symptom": "Installed single-return recovery publishes a verified answer while current readmodel still reports pending machine-check debt",
       "rootCause": "Ordinary manual return records an outcome before append without a bound publication receipt; diagnostics conflate unsupported machine-check debt with an answer still owed",
       "guard": "Exact publication receipt and truthful current-status projection regression",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T23:32:43.083Z",
+          "note": "7dd98462 and472af003 bind successful ordinary append/fsync/readback to immutable assignment/event/generation and exact chat row digest; verified map supplies returned diagnostic without machine debt or task retirement. Independentread-onlyreview noactionableissues."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T23:32:43.564Z",
+          "note": "55focused pass including held/question/error/savefailures,rowtamper/restart andpause/providerretention; bilingualUI passes. Canonicalproof757a55901ad4dc5c asserts failure on installed1ae andpasses7dd. Fullgate and installedstatus proofpending."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T23:36:25.567Z",
+          "note": "7dd9846222 installed23:33:51.873Z PID1078932 aggregate81fe5b16bf1c5c0f529118c3bbb3c625357b92a25b0ca5603ccb0e153d9a61fd;1035/0 andbothmoves pass68dd8c8fd59060b6. ExactfreshR27971 native/sourcebound andoriginalownerscope verified before confirmed bridgeinterruption; currentstatusproof pending."
+        },
+        {
+          "kind": "live-desktop",
+          "at": "2026-11-12T23:39:59.325Z",
+          "note": "Installed7dd R27971 helper completed while bridgeinactive; recovered oneevent, one parentverification with actualMATCH, final36e842f4ccd8. Stable23:38:57 publication digest0ac0fbcd575c92adefe88cedf8e70adf23ff09fdef0b8ea1d6ed61212deb0d44 validates; APIreturned/ordinary-answer-returned. Independent screenshots8b4a22819747afa97d71aabb23847db43b8d77d40336e323a88d5e6cd2d08db1 and54d77aaa58e83754cd35f8df726dd439cf5d220ebddc0515d161a7d8ad2bb7b5 show finalanswer and currentAnswerreturned diagnostic. Fixedcheckerowed/requestnew separate."
+        }
+      ],
       "owner": "termfleet",
-      "nextAction": "Bind successful ordinary answer publication to exact assignment and chat row; reject held or mismatched evidence and preserve machine check debt",
+      "nextAction": "Targeted installed saved publication and visible returned status passed; preserve distinction from machine checking and task completion.",
       "history": [
         {
           "at": "2026-11-12T23:23:18.048Z",
@@ -20344,6 +20365,155 @@
           "from": "reported",
           "to": "triaged",
           "note": "InstalledR27970 final visible and independently verified; APIpending/reportowed while unsupportedchecker. Publication receipt absent, no text-based settlement allowed."
+        },
+        {
+          "at": "2026-11-12T23:27:27.959Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Installed exact answer readback coexists with pending/owed; receipt regression and projection tests reproduce missing transport evidence and stale answer-owed wording."
+        },
+        {
+          "at": "2026-11-12T23:27:28.390Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Projection positive and missing-evidence controls; post-publication pause/route regression RED before corrected precedence. Publication boundary tests in progress."
+        },
+        {
+          "at": "2026-11-12T23:27:28.880Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "472af003 projection15tests and bilingual headlessUI pass; exact persisted publication verifier and summary wiring under implementation. No source-only delivery claim."
+        },
+        {
+          "at": "2026-11-12T23:31:21.199Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "472af003 plus7dd98462: exact append/fsync/readback immutable publication, validated diagnostic projection;55focused and bilingualUI pass, independentreview noactionabledefect. Canonical gatesrunning before freshinstalled proof."
+        },
+        {
+          "at": "2026-11-12T23:32:43.083Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "7dd98462 and472af003 bind successful ordinary append/fsync/readback to immutable assignment/event/generation and exact chat row digest; verified map supplies returned diagnostic without machine debt or task retirement. Independentread-onlyreview noactionableissues."
+        },
+        {
+          "at": "2026-11-12T23:32:43.565Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "55focused pass including held/question/error/savefailures,rowtamper/restart andpause/providerretention; bilingualUI passes. Canonicalproof757a55901ad4dc5c asserts failure on installed1ae andpasses7dd. Fullgate and installedstatus proofpending."
+        },
+        {
+          "at": "2026-11-12T23:36:25.568Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "7dd9846222 installed23:33:51.873Z PID1078932 aggregate81fe5b16bf1c5c0f529118c3bbb3c625357b92a25b0ca5603ccb0e153d9a61fd;1035/0 andbothmoves pass68dd8c8fd59060b6. ExactfreshR27971 native/sourcebound andoriginalownerscope verified before confirmed bridgeinterruption; currentstatusproof pending."
+        },
+        {
+          "at": "2026-11-12T23:39:59.325Z",
+          "type": "evidence",
+          "kind": "live-desktop",
+          "note": "Installed7dd R27971 helper completed while bridgeinactive; recovered oneevent, one parentverification with actualMATCH, final36e842f4ccd8. Stable23:38:57 publication digest0ac0fbcd575c92adefe88cedf8e70adf23ff09fdef0b8ea1d6ed61212deb0d44 validates; APIreturned/ordinary-answer-returned. Independent screenshots8b4a22819747afa97d71aabb23847db43b8d77d40336e323a88d5e6cd2d08db1 and54d77aaa58e83754cd35f8df726dd439cf5d220ebddc0515d161a7d8ad2bb7b5 show finalanswer and currentAnswerreturned diagnostic. Fixedcheckerowed/requestnew separate."
+        },
+        {
+          "at": "2026-11-12T23:39:59.857Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "Exact regression,1035fullchecks, independentreview and prospective installed interruption/publication/API/UI proof pass; no inference of artifact machine check or request completion."
+        }
+      ]
+    },
+    {
+      "id": "TF-191",
+      "title": "Stopped bot wakes again for an open request",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "An owned completed test bot started another model turn after explicit Stop because its request remained new",
+      "rootCause": "Stall wake eligibility ignores explicit Stop while the stopped request remains new",
+      "guard": "Stop boundary versus later owner request stall-wake regression",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T23:48:30.504Z",
+          "note": "2e5b6496 uses bound durable owner Stop before stall throttle and at final dispatch; newer owner restores eligibility."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T23:48:31.039Z",
+          "note": "74 focused pass; canonical old/new proof800995d4e5715022 asserts failure on installed7dd and passes2e5. Restart, later input, direct dispatch and malformed authority covered."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T23:50:53.109Z",
+          "note": "2e5 installed PID1294399 source122a2cbcf2317f61696100d704aec463d90700c4e1e1df4ba83d840089ffe1ab;1035 checks and both moves pass. Supported own Stop saved and installed predicate true;24h throttle means natural suppression remains unverified."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Deploy2e5 Stop guard after release gates; verify supported Stop and installed predicate. Existing fixtures are throttled24h, so quiet observation alone is not natural suppression proof.",
+      "history": [
+        {
+          "at": "2026-11-12T23:41:19.818Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T23:41:20.356Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Owned bot3658e7ecde11 explicitly stopped23:28:11; saved stall-wake wokeAt1794526629161 count1 signatureR27970:new and scorecard show extra turn. No userbot data changed."
+        },
+        {
+          "at": "2026-11-12T23:47:30.769Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Owned installed Stop bypass recorded in audit."
+        },
+        {
+          "at": "2026-11-12T23:47:31.371Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Actual Bots.stop to scheduler regression fails installed 7dd by assertion; proof800995d4e5715022."
+        },
+        {
+          "at": "2026-11-12T23:47:31.818Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "2e5b6496 reuses durable Stop guard before scheduling and final dispatch;74 focused pass."
+        },
+        {
+          "at": "2026-11-12T23:47:32.310Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Full release gate running; installed Stop verification pending."
+        },
+        {
+          "at": "2026-11-12T23:48:30.504Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "2e5b6496 uses bound durable owner Stop before stall throttle and at final dispatch; newer owner restores eligibility."
+        },
+        {
+          "at": "2026-11-12T23:48:31.039Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "74 focused pass; canonical old/new proof800995d4e5715022 asserts failure on installed7dd and passes2e5. Restart, later input, direct dispatch and malformed authority covered."
+        },
+        {
+          "at": "2026-11-12T23:50:53.109Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "2e5 installed PID1294399 source122a2cbcf2317f61696100d704aec463d90700c4e1e1df4ba83d840089ffe1ab;1035 checks and both moves pass. Supported own Stop saved and installed predicate true;24h throttle means natural suppression remains unverified."
         }
       ]
     }
