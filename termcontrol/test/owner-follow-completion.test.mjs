@@ -140,6 +140,14 @@ function initialFixture(t,mode='legacy'){
  f.readInitial=()=>readOwnerInitialInput(f.helper,f.pane,{file:f.file,headerBinding:f.binding});
  return f;
 }
+for(const size of [24*1024,256*1024])test(`initial paginated receipt keeps a bounded physical header: ${size}`,t=>{
+ const f=initialFixture(t,'paginated'),header=row('session_meta',{id:f.pane.sessionId,cli_version:'0.164.0',history_mode:'paginated',base_instructions:{text:'x'.repeat(size)}});
+ fs.writeFileSync(f.file,header+event('task_started','new')+realInput(f.framed)+f.canonical());
+ f.assignment.checkpoint.cursor=Buffer.byteLength(header);f.binding.cursor=f.assignment.checkpoint.cursor;f.binding.headerSha256=sha(header);
+ const result=f.readInitial();
+ if(size===24*1024){assert.equal(result.receipt?.turnId,'new',result.unresolved);assert.equal(result.receipt.headerCursor,Buffer.byteLength(header));}
+ else{assert.equal(result.receipt,undefined);assert.match(result.unresolved,/header/);}
+});
 for(const mode of ['legacy','paginated']){
  test(`initial ${mode} receipt proves the first exact input before completion and survives restart`,t=>{
   const f=initialFixture(t,mode);

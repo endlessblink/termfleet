@@ -88,7 +88,7 @@ test('v2 projection requires append-only exact native and first-input observatio
  assert.deepEqual(retainOwnerReportDebt(stale,saved)[key].launchObservation,record.launchObservation,'ordinary stale writes cannot erase observed launch identity');
  for(const mutate of [o=>{o.nativeReceipt.runtimeRunId=randomUUID();},o=>{o.sessionBinding.firstInput.historyMode=null;},o=>{o.sessionBinding.firstInput.inputSha256='b'.repeat(64);},o=>{o.sessionBinding.checkpoint.cursor=0;}]){const corrupt=structuredClone(record);mutate(corrupt.launchObservation);assert.equal(ownerReportProjection(corrupt),null);}
 });
-test('actual open source first pair binds a new launch and replacement or unsupported producer cannot bind',async t=>{
+for(const variant of ['ordinary','large paginated header','exhausted fleet scan'])test(`actual open source first pair binds a new launch: ${variant}`,async t=>{
  const policy={version:1,recipe:PLAN_PROGRESS_RECIPE,taskId:'S2.40',scopeRevision:1,scopeSha256:'a'.repeat(64),policyRevision:1,policyDigest:'b'.repeat(64),assertion:`S2.40: ${PLAN_PROGRESS_SCOPE}`};
  const f=await launchFixture(t,()=>{},()=>policy),intent=f.reportIntent,e=JSON.parse(intent.core.launchEnvelopeJson),runtimeRunId=randomUUID(),sessionId=randomUUID(),procRoot=path.join(f.root,'proc');
  assert.equal(validReportOnlyGrant(intent),true);
@@ -100,10 +100,23 @@ test('actual open source first pair binds a new launch and replacement or unsupp
   fs.writeFileSync(path.join(dir,'stat'),`${pid} (${name}) S ${ppid} ${Array(17).fill('0').join(' ')} ${pid}\n`);fs.writeFileSync(path.join(dir,'cmdline'),`/private/${name}\0`);fs.writeFileSync(path.join(dir,'task',String(pid),'children'),children);
  }
  const file=path.join(f.root,`rollout-2026-11-04T00-00-00-${sessionId}.jsonl`),row=(type,payload)=>JSON.stringify({type,payload,timestamp:new Date().toISOString()})+'\n';
- const header=row('session_meta',{id:sessionId,cli_version:'0.164.0',history_mode:'legacy'}),start=row('event_msg',{type:'task_started',turn_id:'first'}),pair=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:e.task}]})+row('event_msg',{type:'user_message',message:e.task});
+ const large=variant==='large paginated header',header=row('session_meta',{id:sessionId,cli_version:'0.164.0',history_mode:large?'paginated':'legacy',...(large?{base_instructions:{text:'x'.repeat(24*1024)}}:{})}),start=row('event_msg',{type:'task_started',turn_id:'first'}),pair=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:e.task}]})+(large?row('event_msg',{type:'item_completed',thread_id:sessionId,turn_id:'first',item:{type:'UserMessage',id:'input-1',content:[{type:'text',text:e.task,text_elements:[]}]}}):row('event_msg',{type:'user_message',message:e.task}));
  fs.writeFileSync(file,header+start+pair,{mode:0o600});fs.symlinkSync(file,path.join(procRoot,'101','fd','8'));
  const observe=(p,l,options)=>observeProviderPresence(p,l,{...options,procRoot}),pane={id:e.paneId,provider:'codex',sessionId,runtimeRunId};
  const now=Date.now();pane.providerPresence=observe(pane,{pid:100,runtimeRunId,alive:true},{now});assert.equal(pane.providerPresence.state,'running');
+ if(variant==='exhausted fleet scan'){
+  pane.providerPresence=observe(pane,{pid:100,runtimeRunId,alive:true},{now,budget:{deadline:now-1,remaining:0}});
+  assert.equal(pane.providerPresence.state,'unknown');
+  for(const patch of [{state:'hosted'},{state:'absent'},{state:'replaced'},{observedAt:now-3001},{rootPid:999},{runtimeRunId:randomUUID()},{sessionId:randomUUID()}]){
+   const refused=exclusive.observeExclusiveLaunch(record,{...pane,providerPresence:{...pane.providerPresence,...patch}},{workspacePath:path.join(f.root,'workspace.json'),observe,now});
+   assert.equal(refused.launchObservation?.sessionBinding,null,JSON.stringify(patch));
+  }
+  const rootStat=path.join(procRoot,'100','stat'),original=fs.readFileSync(rootStat,'utf8');let samples=0;
+  const reusedRoot=(p,l,options)=>{const found=observe(p,l,options);if(++samples===1)fs.writeFileSync(rootStat,original.replace(/100\n$/,'200\n'));return found;};
+  try{assert.equal(exclusive.observeExclusiveLaunch(record,pane,{workspacePath:path.join(f.root,'workspace.json'),observe:reusedRoot,now}).launchObservation?.sessionBinding,null,'root lifetime changing between exact observations cannot bind');}finally{fs.writeFileSync(rootStat,original);}
+  const mismatchedSource=(p,l,options)=>observe(p,l,{...options,onBoundSource:s=>options.onBoundSource({...s,rootStartTime:'foreign'})});
+  assert.equal(exclusive.observeExclusiveLaunch(record,pane,{workspacePath:path.join(f.root,'workspace.json'),observe:mismatchedSource,now}).launchObservation?.sessionBinding,null,'source and observed root lifetime must match');
+ }
  const found=exclusive.observeExclusiveLaunch(record,pane,{workspacePath:path.join(f.root,'workspace.json'),observe,now});
  assert.equal(found.launchObservation?.sessionBinding?.firstInput.turnId,'first',JSON.stringify(found));assert.equal(found.launchObservation.sessionBinding.checkpoint.cursor,Buffer.byteLength(header));assert.equal(found.launchObservation.sessionBinding.sourcePath,file);
  record.launchObservation=found.launchObservation;assert.equal(ownerReportProjection(record).assignment.accepted,true);
@@ -113,7 +126,7 @@ test('actual open source first pair binds a new launch and replacement or unsupp
  const complete=row('event_msg',{type:'task_complete',turn_id:'first',last_agent_message:'A bounded complete result from the initial task.'});
   fs.writeFileSync(file,header+start.replace('first','other')+pair+row('event_msg',{type:'task_complete',turn_id:'other',last_agent_message:'A different turn must not replace the saved first input.'}));await passive();assert.notEqual(f.bots.read(f.id).ownerAssignments[f.body.assignmentId].reportObservation?.state,'observed','same inode and header cannot shift the saved receipt to another turn');fs.writeFileSync(file,header+start+pair);
  fs.renameSync(file,file+'.original');fs.writeFileSync(file,header+start+pair+complete);await passive();assert.notEqual(f.bots.read(f.id).ownerAssignments[f.body.assignmentId].reportObservation?.state,'observed','replacement source cannot supply an old task result');fs.unlinkSync(file);fs.renameSync(file+'.original',file);
- fs.writeFileSync(file,header.replace('legacy','paginated')+start+pair+complete);await passive();assert.notEqual(f.bots.read(f.id).ownerAssignments[f.body.assignmentId].reportObservation?.state,'observed','changed producer header cannot supply an old task result');fs.writeFileSync(file,header+start+pair);
+  fs.writeFileSync(file,header.replace(large?'paginated':'legacy',large?'legacy':'paginated')+start+pair+complete);await passive();assert.notEqual(f.bots.read(f.id).ownerAssignments[f.body.assignmentId].reportObservation?.state,'observed','changed producer header cannot supply an old task result');fs.writeFileSync(file,header+start+pair);
  fs.appendFileSync(file,complete);
  fs.writeFileSync(path.join(procRoot,'100','task','100','children'),'');inventory={panes:[]};
  await passive();const completed=f.bots.read(f.id).ownerAssignments[f.body.assignmentId];assert.equal(completed.reportObservation?.state,'observed');assert.equal(completed.reportObservation.resultCapture.text,'A bounded complete result from the initial task.');assert.equal(completed.report.state,'owed');assert.equal(effects,0);assert.equal(Object.keys(f.bots.read(f.id).helperEvents||{}).length,0);assert.ok(f.bots.ownerReportReceiverState(f.id,f.body.assignmentId),'prospective v2 fixed receiver is admitted only after exact complete capture');

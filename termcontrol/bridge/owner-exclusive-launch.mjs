@@ -9,7 +9,7 @@ import {createReportOnlyGrant} from './owner-report-recovery.mjs';
 import {buildOwnerLaunchSourceProfile,ownerLaunchTask} from './owner-launch-profile.mjs';
 import {resolveProject} from './projects.mjs';
 import {observeProviderPresence} from './inventory.mjs';
-import {readOwnerInitialInput} from './owner-follow-completion.mjs';
+import {readOwnerInitialInput,OWNER_SESSION_HEADER_MAX_BYTES} from './owner-follow-completion.mjs';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const digest=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
@@ -111,10 +111,14 @@ export function readExclusiveLaunchResult(intent,workspacePath,{now=Date.now()}=
 export function captureExclusiveLaunchSource(intent,nativeReceipt,pane,{observe=observeProviderPresence,now=Date.now()}={}){
  if(!validExclusiveLaunchReceipt(intent,nativeReceipt)||pane?.id!==nativeReceipt.paneId||pane.provider!=='codex'||pane.runtimeRunId!==nativeReceipt.runtimeRunId||!uuid(pane.sessionId))return null;
  const p=pane.providerPresence;
- if(p?.state!=='running'||p.runtimeRunId!==nativeReceipt.runtimeRunId||p.provider!=='codex'||p.sessionId!==pane.sessionId||!Number.isSafeInteger(p.observedAt)||p.observedAt>now||now-p.observedAt>3000)return null;
+ if(!['running','unknown'].includes(p?.state)||p.runtimeRunId!==nativeReceipt.runtimeRunId||p.provider!=='codex'||p.sessionId!==pane.sessionId||!Number.isSafeInteger(p.rootPid)||p.rootPid<=0||!Number.isSafeInteger(p.observedAt)||p.observedAt>now||now-p.observedAt>3000)return null;
+ // The fleet-wide scan may exhaust its shared budget before this exact pane.
+ // Recheck only its native-receipt-bound root with a fresh bounded observation;
+ // unknown is never itself a source receipt or permission to send input.
  let source=null;
  const observed=observe(pane,{pid:p.rootPid,runtimeRunId:p.runtimeRunId,alive:true},{now,onBoundSource:value=>{source=value;}});
- if(observed?.state!=='running'||!source||['rootPid','rootStartTime','pid','startTime','runtimeRunId','sessionId'].some(key=>observed[key]!==p[key]||source[key]!==p[key])
+ if(observed?.state!=='running'||!source||['rootPid','runtimeRunId','sessionId'].some(key=>observed[key]!==p[key])
+  ||['rootPid','rootStartTime','pid','startTime','runtimeRunId','sessionId'].some(key=>source[key]!==observed[key]||p.state==='running'&&observed[key]!==p[key])
   ||source.cliVersion!=='0.164.0'||!['legacy','paginated'].includes(source.historyMode))return null;
  return source;
 }
@@ -128,7 +132,7 @@ export function validExclusiveLaunchObservation(intent,observation){
  return Boolean(exact(b,'version,runtimeRunId,provider,sessionId,sourcePath,providerLifetime,checkpoint,firstInput')&&b.version===1&&b.runtimeRunId===observation.nativeReceipt.runtimeRunId&&b.provider==='codex'&&uuid(b.sessionId)
   &&typeof b.sourcePath==='string'&&path.isAbsolute(b.sourcePath)&&path.resolve(b.sourcePath)===b.sourcePath&&!b.sourcePath.includes('\0')&&!b.sourcePath.startsWith('/proc/')
   &&exact(p,'rootPid,rootStartTime,pid,startTime')&&[p.rootPid,p.pid].every(value=>Number.isSafeInteger(value)&&value>0)&&[p.rootStartTime,p.startTime].every(value=>/^\d+$/.test(value))
-  &&exact(c,'source,cursor,activeTurn,activeStartedAt')&&/^\d+:\d+$/.test(c.source)&&Number.isSafeInteger(c.cursor)&&c.cursor>0&&c.cursor<=8192&&c.activeTurn===null&&c.activeStartedAt===null
+  &&exact(c,'source,cursor,activeTurn,activeStartedAt')&&/^\d+:\d+$/.test(c.source)&&Number.isSafeInteger(c.cursor)&&c.cursor>0&&c.cursor<=OWNER_SESSION_HEADER_MAX_BYTES&&c.activeTurn===null&&c.activeStartedAt===null
   &&exact(r,'version,source,headerCursor,headerSha256,cliVersion,historyMode,turnId,inputOffset,inputSha256,startedAt')&&r.version===1&&r.source===c.source&&r.headerCursor===c.cursor&&digest(r.headerSha256)&&r.cliVersion==='0.164.0'&&['legacy','paginated'].includes(r.historyMode)
   &&typeof r.turnId==='string'&&r.turnId.length>0&&r.turnId.length<=512&&Number.isSafeInteger(r.inputOffset)&&r.inputOffset>c.cursor&&r.inputSha256===intent.core.assignment.framedSha256&&Number.isFinite(Date.parse(r.startedAt)));
 }

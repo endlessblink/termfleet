@@ -1162,3 +1162,11 @@ See `docs/audits/2026-11-02-browser-approval/IMPLEMENTATION.md` for current gate
 ### TF-166 — Consent popup dismissal after one-shot answer failure
 
 Guard: `node --test termcontrol/test/site-consent-recovery.test.mjs`. Headless browser covers refusal, uncertainty, successful answer and unanswered dismissal, continued normal Chat interaction, zero dismissal answers, no repeat or reopening. See docs/audits/2026-11-04-popup-recovery.md. Installed proof remains separate; no new live consent allowance.
+
+### TF-186 — Finished helper lacks a verified session receipt (2026-11-13, verifying)
+
+Installed owned check R-27946 launched one exact helper and saved its result and provider completion while the bridge was stopped; after bridge restart the original chat remained pending. The native launch receipt survived but session binding remained absent. Exact read-only observation found a legitimate 22,649-byte Codex paginated header. The follow parser limited headers to16KiB and exclusive observation validation limited the checkpoint to8KiB; the fleet-wide shared observation budget also left this exact pane unknown although a fresh bounded observation proved its process/source.
+
+Candidate: retain the fleet-wide budget; for a native-receipt-bound pane with fresh unknown coarse presence, perform the existing exact bounded process/source observation twice, preserving runtime, lifetime, inode, header, producer and first-input checks. Align follow header reads and exclusive checkpoint validation with the observer's existing256KiB header bound. No send, launch, replay, grant or report-policy change.
+
+Guard: `node --test termcontrol/test/owner-exclusive-launch.test.mjs termcontrol/test/owner-follow-completion.test.mjs termcontrol/test/provider-presence.test.mjs`. Large paginated header and exhausted shared-scan cases failed before the fix; correcting only the16KiB parser independently exposed the8KiB validator failure. Oversized headers, stale/replaced/hosted presence, changed root lifetime, inconsistent source lifetime, source replacement, altered first input and unsupported producers remain refused. Coverage is focused/private until the exact installed saved assignment is observed and its original-chat answer verified; no new helper input is authorized by these receipts.

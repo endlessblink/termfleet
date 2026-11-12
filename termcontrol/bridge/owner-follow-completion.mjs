@@ -18,6 +18,8 @@ const plainLegacyInput=p=>['images','file_ids','local_images','audio','local_aud
 const plainPaginatedInput=p=>Array.isArray(p?.item?.content) && p.item.content.length===1
  && p.item.content[0]?.type==='text' && typeof p.item.content[0].text==='string' ? p.item.content[0].text : null;
 export const OWNER_FOLLOW_RESULT_MAX_BYTES=256*1024;
+// Same physical first-record bound as the exact process/source observer.
+export const OWNER_SESSION_HEADER_MAX_BYTES=256*1024;
 export const ownerFollowEnrollmentKey=a=>JSON.stringify([a.paneId,a.id,'codex',a.sessionId]);
 export function validOwnerFollowAssignment(helper,pane) {
  const a=helper?.followAssignment,c=a?.checkpoint,p=helper?.parentCaller;
@@ -47,7 +49,7 @@ export function readOwnerFollowCompletion(helper,pane,{file=transcriptPath(pane,
   fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   const stat=fs.fstatSync(fd),source=`${stat.dev}:${stat.ino}`;
   if(!stat.isFile() || source!==c.source || stat.size<c.cursor || stat.size-c.cursor>8*1024*1024)return refuse('Follow lifecycle source changed or exceeds the bounded checkpoint.');
-  const head=Buffer.alloc(Math.min(stat.size,16*1024));if(fs.readSync(fd,head,0,head.length,0)!==head.length)return refuse('Session header read is incomplete.');
+  const head=Buffer.alloc(Math.min(stat.size,OWNER_SESSION_HEADER_MAX_BYTES));if(fs.readSync(fd,head,0,head.length,0)!==head.length)return refuse('Session header read is incomplete.');
   const end=head.indexOf(10);if(end<0)return refuse('Session header is incomplete.');
   const header=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(head.subarray(0,end)));
   if(header.type!=='session_meta' || header.payload?.id!==a.sessionId)return refuse('Exact session header does not match.');
@@ -188,7 +190,7 @@ export function captureOwnerFollowCheckpoint(pane,{file=transcriptPath(pane,{uni
  try {
   fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);const initial=fs.fstatSync(fd);
   if(!initial.isFile() || initial.size>64*1024*1024)return refuse('Follow checkpoint exceeds the bounded lifecycle scan.');
-  const source=`${initial.dev}:${initial.ino}`,head=Buffer.alloc(Math.min(initial.size,16*1024));
+  const source=`${initial.dev}:${initial.ino}`,head=Buffer.alloc(Math.min(initial.size,OWNER_SESSION_HEADER_MAX_BYTES));
   if(fs.readSync(fd,head,0,head.length,0)!==head.length)return refuse('Follow session header is incomplete.');
   const newline=head.indexOf(10);if(newline<0)return refuse('Follow session header is incomplete.');
   const first=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(head.subarray(0,newline)));
