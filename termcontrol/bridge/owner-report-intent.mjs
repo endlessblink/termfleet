@@ -15,6 +15,10 @@ export function retainOwnerReportDebt(incoming={},saved={},retirement,receiverAt
   if(!candidate){next[key]=structuredClone(old);continue;}
   if(candidate.reportIntent && assignmentDigest(candidate.reportIntent)!==assignmentDigest(old.reportIntent))throw Error('Immutable report intent conflict.');
   const merged={...old,...candidate,reportIntent:structuredClone(old.reportIntent),report:structuredClone(old.report)};
+   if(old.ownerReturnPublication){
+    if(candidate.ownerReturnPublication&&!isDeepStrictEqual(candidate.ownerReturnPublication,old.ownerReturnPublication))throw Error('Immutable owner return publication conflict.');
+    merged.ownerReturnPublication=structuredClone(old.ownerReturnPublication);
+   }
   if(old.launchObservation){
    const proposed=candidate.launchObservation;
    if(!proposed)merged.launchObservation=structuredClone(old.launchObservation);

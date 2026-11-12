@@ -1086,7 +1086,7 @@ export class Bots {
     const replyFailed = last?.role === 'error' && !internalCheckFailure;
     const working = this.running.get(id);
     const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
-      reports: ownerReportDiagnostics(bot),
+      reports: ownerReportDiagnostics(bot, this.verifiedOwnerReturnPublications(id)),
       continuations: Object.entries(bot.helperEvents || {}).filter(([, event]) => event.continuation && event.continuation.state !== 'resolved')
         .map(([eventId, event]) => ({ eventId, pane: event.identity.paneId, sessionId: event.identity.sessionId,
           state: event.continuation.state, attempts: event.continuation.attempts, exhausted: event.continuation.exhausted === true,
@@ -3522,6 +3522,40 @@ export class Bots {
     } catch { return false; }
   }
 
+  ownerReturnPublicationBinding(id, claimId, eventId) {
+    const bot=this.read(id),record=bot?.ownerAssignments?.[claimId],projection=ownerReportProjection(record),a=projection?.assignment;
+    const event=bot?.helperEvents?.[eventId];
+    if (!projection?.firstInput || record.reportIntent.core.checkPolicy || validReportOnlyGrant(record.reportIntent)
+      || !validOwnerReportObservation(record,record.reportObservation) || a.botId!==id || a.claimId!==claimId
+      || a.generationId!==bot.generationId || event?.parentIdentity?.generationId!==a.generationId
+      || event.parentIdentity.ownerMessageId!==a.ownerMessageId || !event.sourceReceipt
+      || helperEventId(event.identity)!==eventId || event.sourceReceipt.eventId!==eventId
+      || !isDeepStrictEqual(event.identity,record.reportObservation.identity)) return null;
+    return {version:1,botId:id,generationId:a.generationId,claimId,eventId,ownerMessageId:a.ownerMessageId,
+      assignmentSha256:assignmentDigest(a),sourceReceiptSha256:assignmentDigest(event.sourceReceipt)};
+  }
+
+  verifiedOwnerReturnPublications(id) {
+    const result={};
+    try {
+      const bot=this.read(id),records=Object.entries(bot?.ownerAssignments||{}).filter(([,record])=>record.ownerReturnPublication);
+      if(!records.length)return result;
+      const rows=this.strictTaskChat(id);
+      if(new Set(rows.map(row=>row.id)).size!==rows.length)return result;
+      for(const [claimId,record] of records) {
+        const receipt=record.ownerReturnPublication,binding=this.ownerReturnPublicationBinding(id,claimId,receipt?.binding?.eventId);
+        if(!receipt || !binding || !isDeepStrictEqual(binding,receipt.binding))continue;
+        const owner=rows.findIndex(row=>row.id===binding.ownerMessageId&&row.role==='operator');
+        const index=rows.findIndex(row=>row.id===receipt.replyRowId),row=rows[index];
+        if(owner<0 || index<=owner || rows.slice(owner+1,index).some(row=>row.role==='operator')
+          || row.role!=='bot' || row.question || !row.text?.trim() || reportsDelivery(row.text)
+          || !isDeepStrictEqual(row.ownerReturnPublication,binding) || assignmentDigest(row)!==receipt.replySha256)continue;
+        result[claimId]=structuredClone(receipt);
+      }
+    }catch { return {}; }
+    return result;
+  }
+
   async drainAgentTask(id, policy) {
     const bot = this.read(id), claim = policy.ownerWorkflow ? (policy.ownerAssignmentId ? assignmentClaim(bot,policy.ownerAssignmentId) : bot?.ownerTaskReturn) : bot?.agentTask;
     if (!bot || bot.generationId !== policy.expected.generationId || claim?.claimId !== policy.claimId
@@ -3544,7 +3578,20 @@ export class Bots {
       } else if (result?.text) {
         outcome = 'produced-unverified';
         if (reportsDelivery(result.text)) this.append(id, { role: 'error', text: policy.ownerWorkflow ? 'The helper return report is held for independent verification.' : 'The agent task report is held for independent verification.' });
-        else { const parsed = parseQuestion(result.text); this.append(id, { role: 'bot', text: parsed.text, ...(parsed.question ? { question: parsed.question } : {}) }); }
+        else {
+          const parsed=parseQuestion(result.text),binding=!parsed.question&&slot.ownerWorkflow&&slot.returnEventId
+            ? this.ownerReturnPublicationBinding(id,slot.claimId,slot.returnEventId):null;
+          const row=this.append(id,{role:'bot',text:parsed.text,...(parsed.question?{question:parsed.question}:{}),
+            ...(binding?{ownerReturnPublication:binding}:{})});
+          if(binding&&row?.text?.trim()) {
+            this.confirmReportEvidence(id,row);
+            const fresh=this.read(id),record=fresh?.ownerAssignments?.[slot.claimId];
+            if(this.agentTaskCurrent(id,slot)&&record&&isDeepStrictEqual(binding,this.ownerReturnPublicationBinding(id,slot.claimId,slot.returnEventId))) {
+              record.ownerReturnPublication={binding,replyRowId:row.id,replySha256:assignmentDigest(row)};
+              this.writeHelperState(fresh);
+            }
+          }
+        }
       }
     } catch {
       if (this.agentTaskCurrent(id, slot)) this.append(id, { role: 'error', text: policy.ownerWorkflow ? 'The helper return outcome is unconfirmed; it will not retry automatically.' : 'The explicit agent task outcome is unconfirmed; it will not retry automatically.' });

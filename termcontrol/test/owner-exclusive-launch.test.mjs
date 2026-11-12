@@ -157,7 +157,7 @@ test('the launch is still refused while any other tool is in flight',async t=>{
  assert.equal(f.result?.ok,false);assert.equal(f.result.code,'exclusive_launch_owner_refused');
 });
 
-async function ordinaryReturnFixture(t,{completed=true}={}){
+async function ordinaryReturnFixture(t,{completed=true,returnResult={text:'The file matches. Verified.'}}={}){
  const f=await launchFixture(t),intent=f.reportIntent,e=JSON.parse(intent.core.launchEnvelopeJson),runtimeRunId=randomUUID(),sessionId=randomUUID();
  const row=(type,payload)=>JSON.stringify({type,payload,timestamp:new Date().toISOString()})+'\n';
  const header=row('session_meta',{id:sessionId,cli_version:'0.164.0',history_mode:'legacy'}),start=row('event_msg',{type:'task_started',turn_id:'first'});
@@ -173,9 +173,51 @@ async function ordinaryReturnFixture(t,{completed=true}={}){
  const observe=bots=>createHelperCompletionObserver({automatic,bots,currentPanes:async()=>({daemon:true,panes:[pane]}),readHelpers:()=>bots.helpers(f.id),readLifecycle:()=>{throw Error('initial source must use its exact first-input binding');},observeLaunch:()=>({launchObservation})});
  const returning=bots=>createManualHelperReturnObserver({automatic,bots,currentPanes:async()=>({daemon:true,panes:[pane]}),readQuestion:async()=>state.question,readLifecycle:()=>({source,cursor:stat.size,activeTurn:state.activeTurn,more:false,completions:[{turnId:'first'}]})});
  const artifact=path.join(f.root,'artifact');fs.writeFileSync(artifact,'verified fixture');let returns=0;
- const reopen=()=>{const bots=new Bots({dir:path.join(f.root,'bots'),fill:()=>null,providerGate:()=>{},run:async()=>{returns++;assert.equal(fs.readFileSync(artifact,'utf8'),'verified fixture');return {text:'The file matches. Verified.'};}});bots.ownerWordsBase=f.bots.ownerWordsBase;bots.requirementsDir=f.bots.requirementsDir;bots.preflight=()=>({ok:true});bots.terminalDigest=()=>'';bots.liveNow=()=>null;return bots;};
+  const reopen=()=>{const bots=new Bots({dir:path.join(f.root,'bots'),fill:()=>null,providerGate:()=>{},run:async()=>{returns++;assert.equal(fs.readFileSync(artifact,'utf8'),'verified fixture');return returnResult;}});bots.ownerWordsBase=f.bots.ownerWordsBase;bots.requirementsDir=f.bots.requirementsDir;bots.preflight=()=>({ok:true});bots.terminalDigest=()=>'';bots.liveNow=()=>null;return bots;};
  return {...f,observe,returning,reopen,state,pane,sourcePath:file,returns:()=>returns};
 }
+for(const mode of ['held','question','error','append-failed','readback-failed'])test(`ordinary publication refuses ${mode}`,async t=>{
+ const returnResult=mode==='held'?{text:'I deployed the update to production.'}:mode==='question'?{text:'[question]\nWhich file?\n- First\n- Second\n[/question]'}:mode==='error'?{error:'fixture failure'}:{text:'The file matches. Verified.'};
+ const f=await ordinaryReturnFixture(t,{returnResult});await f.observe(f.bots)();const bots=f.reopen();
+ if(mode==='append-failed'){const append=bots.append.bind(bots);bots.append=(id,row)=>{if(row.role==='bot')throw Error('fixture append failure');return append(id,row);};}
+ if(mode==='readback-failed')bots.confirmReportEvidence=()=>{throw Error('fixture readback failure');};
+ await f.returning(bots)();for(let n=0;n<300&&bots.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
+ assert.deepEqual(bots.verifiedOwnerReturnPublications?.(f.id)||{},{});
+ assert.equal(bots.read(f.id).ownerAssignments[f.body.assignmentId].ownerReturnPublication,undefined);
+ assert.equal(bots.read(f.id).ownerAssignments[f.body.assignmentId].report.state,'owed');
+});
+test('ordinary answer publication is read back against its original assignment across restart',async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();const bots=f.reopen();await f.returning(bots)();
+ for(let n=0;n<300&&bots.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
+ const receipt=bots.verifiedOwnerReturnPublications?.(f.id)?.[f.body.assignmentId];
+ assert.ok(receipt,'a durable original-chat answer needs a verified publication receipt');
+ assert.equal(bots.read(f.id).ownerAssignments[f.body.assignmentId].report.state,'owed','publication never claims artifact verification');
+ assert.deepEqual(f.reopen().verifiedOwnerReturnPublications(f.id)[f.body.assignmentId],receipt);
+ assert.equal(bots.summary(f.id).helperDelivery.reports.find(row=>row.assignmentId===f.body.assignmentId)?.code,'ordinary-answer-returned');
+ const saved=bots.read(f.id);saved.paused=true;saved.active='claude';bots.writeHelperState(saved);
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id)[f.body.assignmentId],receipt,'later routing changes do not erase publication');
+ const file=path.join(bots.folder(f.id),'chat.jsonl'),original=fs.readFileSync(file,'utf8');
+ const rows=original.trim().split('\n').map(JSON.parse);const answer=rows.find(row=>row.id===receipt.replyRowId);
+ assert.ok(answer);answer.text='Changed answer';fs.writeFileSync(file,rows.map(JSON.stringify).join('\n')+'\n');
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id),{},'changed rows cannot prove publication');
+ assert.notEqual(bots.summary(f.id).helperDelivery.reports.find(row=>row.assignmentId===f.body.assignmentId)?.code,'ordinary-answer-returned');
+ fs.writeFileSync(file,original+original.trim().split('\n').find(line=>JSON.parse(line).id===receipt.replyRowId)+'\n');
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id),{},'duplicate row identity is ambiguous');
+ fs.writeFileSync(file,original.trim().split('\n').filter(line=>JSON.parse(line).id!==receipt.replyRowId).join('\n')+'\n');
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id),{},'missing row cannot prove publication');
+ fs.writeFileSync(file,original);
+ const interleaved=original.trim().split('\n');interleaved.splice(interleaved.findIndex(line=>JSON.parse(line).id===receipt.replyRowId),0,JSON.stringify({id:'new-owner',role:'operator',text:'Different request'}));
+ fs.writeFileSync(file,interleaved.join('\n')+'\n');
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id),{},'a different owner message before the reply breaks its original request binding');
+ fs.writeFileSync(file,original);
+ for(const field of ['generationId','claimId','eventId','ownerMessageId','assignmentSha256','sourceReceiptSha256']){
+  const changed=bots.read(f.id);changed.ownerAssignments[f.body.assignmentId].ownerReturnPublication.binding[field]='different';
+  const read=bots.read.bind(bots);bots.read=()=>changed;
+  assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id),{},`changed ${field} is rejected`);bots.read=read;
+ }
+ const stale=bots.read(f.id);delete stale.ownerAssignments[f.body.assignmentId].ownerReturnPublication;bots.writeHelperState(stale);
+ assert.deepEqual(bots.verifiedOwnerReturnPublications(f.id)[f.body.assignmentId],receipt,'stale ordinary writes retain immutable publication');
+});
 test('ordinary exclusive completion enrolls its original owner return once across interruption',async t=>{
  const f=await ordinaryReturnFixture(t);assert.equal(validReportOnlyGrant(f.reportIntent),false);
  await f.observe(f.bots)();const saved=f.bots.read(f.id);assert.equal(saved.ownerAssignments[f.body.assignmentId].reportObservation.state,'observed');
