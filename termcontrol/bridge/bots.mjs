@@ -1680,17 +1680,25 @@ export class Bots {
    * it started finished, an approval expired, code changed in a folder it watches.
    * Shown in its chat as an event and handled like a message.
    */
-  wake(id, text, kind, { quiet = false } = {}) {
+  ownerStopBlocks(id) {
+    try {
+      const bot=this.read(id),stop=bot?.helperStop;
+      if(!stop)return false;
+      if(stop.botId!==id || !stop.generationId || stop.generationId!==bot.generationId
+        || !stop.stopId || stop.stopId!==bot.coordinationReportStopId || !Number.isSafeInteger(stop.at) || stop.at<=0
+        || !(stop.ownerMessageId===null || typeof stop.ownerMessageId==='string'&&stop.ownerMessageId.length>0))return true;
+      const owner=this.strictTaskChat(id).findLast(row=>row.role==='operator')?.id||null;
+      return owner===stop.ownerMessageId;
+    }catch{return true;}
+  }
+
+  wake(id, text, kind, { quiet = false, respectOwnerStop = false } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Observation can still publish a finish row, but only a newer owner request
     // may resume automatic action for work that the owner explicitly stopped.
-    if (bot.helperStop && (kind?.startsWith('helper-') || kind === 'order-open')) {
-      let owner;
-      try { owner = this.strictTaskChat(id).findLast(row => row.role === 'operator')?.id || null; }
-      catch { return { ok: true, skipped: 'owner authority unavailable' }; }
-      if (owner === bot.helperStop.ownerMessageId) return { ok: true, skipped: 'owner stopped this work' };
-    }
+    if ((kind?.startsWith('helper-') || kind === 'order-open' || respectOwnerStop) && this.ownerStopBlocks(id))
+      return { ok: true, skipped: 'owner stopped this work' };
     // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
     if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
     if (!quiet) this.append(id, { role: 'event', text: String(text).slice(0, 2000) });

@@ -52,3 +52,42 @@ test('quiet when a terminal is working on it, when nothing is open, or when swit
   assert.deepEqual(checkStalledBots({ bots, now: later }), []);
   assert.equal(woke.length, 0);
 });
+
+test('explicit Stop suppresses the same owner stall reminder across restart, but a new owner request can wake',()=>{
+ const {bots,bot,woke,items}=setup();
+ bots.append(bot.id,{role:'operator',text:'Do this fixture work'});
+ bots.append(bot.id,{role:'bot',text:'The fixture result is available'});
+ bots.stop(bot.id);
+ const now=Date.now()+2*STALL_AFTER_MS;
+ assert.deepEqual(checkStalledBots({bots,now}),[],'Stop must prevent the quiet reminder from restarting the stopped request');
+ assert.equal(woke.length,0);
+ assert.equal(fs.existsSync(path.join(bots.folder(bot.id),'stall-wake.json')),false,'a suppressed reminder consumes no future wake allowance');
+ const restarted=new Bots({dir:bots.dir,run:async()=>({})});restarted.openWork=()=>items;restarted.wake=bots.wake;
+ assert.deepEqual(checkStalledBots({bots:restarted,now:now+STALL_SAME_SET_MS}),[],'saved stop remains effective after reconstruction');
+ restarted.append(bot.id,{role:'operator',text:'Now continue with a new request'});
+ assert.deepEqual(checkStalledBots({bots:restarted,now:now+STALL_SAME_SET_MS}),[bot.id],'an explicit newer request restores ordinary reminder eligibility');
+ assert.equal(woke.length,1);
+});
+
+test('the final wake boundary respects Stop even when called without the scheduler',()=>{
+ const {bots,bot}=setup();bots.append(bot.id,{role:'operator',text:'Fixture'});bots.stop(bot.id);
+ bots.wake=Bots.prototype.wake.bind(bots);let drains=0;bots.drain=()=>{drains++;};
+ assert.equal(bots.wake(bot.id,'Idle reminder',undefined,{quiet:true,respectOwnerStop:true}).skipped,'owner stopped this work');
+ assert.equal(drains,0);assert.equal(bots.queues.get(bot.id)?.length||0,0);
+ bots.append(bot.id,{role:'operator',text:'New explicit request'});
+ assert.equal(bots.wake(bot.id,'Idle reminder',undefined,{quiet:true,respectOwnerStop:true}).ok,true);
+ assert.equal(drains,1);
+});
+
+for(const malformed of ['generation','stop-id','bot-id','owner-id','timestamp','unreadable-chat'])test(`stop authority fails closed for ${malformed}`,()=>{
+ const {bots,bot,woke}=setup();bots.append(bot.id,{role:'operator',text:'Fixture'});bots.stop(bot.id);
+ const saved=bots.read(bot.id);
+ if(malformed==='generation')saved.helperStop.generationId='different';
+ if(malformed==='stop-id')saved.helperStop.stopId='different';
+ if(malformed==='bot-id')saved.helperStop.botId='different';
+ if(malformed==='owner-id')delete saved.helperStop.ownerMessageId;
+ if(malformed==='timestamp')delete saved.helperStop.at;
+ bots.writeHelperState(saved);
+ if(malformed==='unreadable-chat')bots.strictTaskChat=()=>{throw Error('fixture unavailable');};
+ assert.deepEqual(checkStalledBots({bots,now:Date.now()+2*STALL_AFTER_MS}),[]);assert.equal(woke.length,0);
+});

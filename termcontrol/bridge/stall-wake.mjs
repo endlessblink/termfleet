@@ -17,6 +17,9 @@ const QUIET_ROLES = new Set(['operator', 'bot', 'error', 'handoff', 'terminal-as
 const stateFile = (bots, id) => path.join(bots.folder(id), 'stall-wake.json');
 const readState = (bots, id) => { try { return JSON.parse(fs.readFileSync(stateFile(bots, id), 'utf8')); } catch { return {}; } };
 
+// Stop cancels automatic work for the latest owner request. A reminder is not
+// new owner input and must not undo that decision, even after a bridge restart.
+
 // A native launch alone is not live work. Require its exact original input to
 // remain active under a fresh observation of the same provider process lifetime.
 function exclusiveWorkBusy(bots,id,open,panes,now){
@@ -48,6 +51,7 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
     if (bots.running?.has(b.id) || (bots.queues?.get(b.id) || []).length) continue;
     const open = (bots.openWork?.(b.id) || []).filter((w) => now - Number(w.at || 0) >= 0 && w.status !== 'waiting');
     if (!open.length) continue;
+    if (bots.ownerStopBlocks?.(b.id)) continue;
     // Something is moving: a handed-over terminal that is working or asking, or a live helper of this bot.
     const busy = (id) => { const p = panes.find((x) => x.id === id); return Boolean(p && (p.turn === 'working' || p.turn === 'waiting' || p.producing)); };
     if (open.some((w) => w.where && busy(w.where)) || (b.helpers || []).some((h) => h?.paneId && busy(h.paneId))) continue;
@@ -61,7 +65,7 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
     const list = open.slice(0, 8).map((w) => `${w.id} (${w.status}): "${String(w.words || '').replace(/\s+/g, ' ').slice(0, 100)}"`).join('; ');
     // Remember first: a crash between the two must never make it wake every sweep.
     try { fs.writeFileSync(stateFile(bots, b.id), JSON.stringify({ wokeAt: now, count: open.length, signature })); } catch { continue; }
-    bots.wake(b.id, `You have ${open.length} of Noam's requests that are not finished and nothing is running on them: ${list}${open.length > 8 ? `; and ${open.length - 8} more` : ''}. Move each one now (hand it to a terminal, do it, or ask Noam one plain question), or mark it honestly (termfleet-asks). If a request cannot move, tell Noam in one plain sentence why. Do not repeat that you are working on it unless something is actually running.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
+    bots.wake(b.id, `You have ${open.length} of Noam's requests that are not finished and nothing is running on them: ${list}${open.length > 8 ? `; and ${open.length - 8} more` : ''}. Move each one now (hand it to a terminal, do it, or ask Noam one plain question), or mark it honestly (termfleet-asks). If a request cannot move, tell Noam in one plain sentence why. Do not repeat that you are working on it unless something is actually running.`, undefined, { quiet: true, respectOwnerStop: true }); // S2.87: a nudge for the model, never chat text
     woken.push(b.id);
   }
   return woken;
