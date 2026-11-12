@@ -72,6 +72,7 @@ import { pendingAsk, screenPermissionAsk, matchesAsk, questionResults } from './
 import { deskRoot, readDesk } from './desk.mjs';
 import { ChoiceReceipts } from './choice-receipts.mjs';
 import { visibleScreenOf, liveScreenOf } from './screen.mjs';
+import { createStartupWatch } from './startup-watch.mjs';
 import { readSessionStatus, subscribeSessionEventHeads, applyVendorStatus, stalledFor, conversationMtime } from './session-status.mjs';
 import { readUsageLimits } from './usage-limits.mjs';
 import { assertProviderLaunch, providerLaunchStatus, readClaudeOwnerGrant, setClaudeOwnerGrant } from '../../scripts/lib/provider-launch-policy.mjs';
@@ -291,11 +292,17 @@ async function buildCurrentPanes() {
 
   // Sleeping terminals (their programs ended to free memory) keep their card and row.
   withSleepingLives(byId);
-  const withLife = reconcileLivePanes(panes, byId, workspace)
+  const livePanes = reconcileLivePanes(panes, byId, workspace);
+  // S2.106: an agent terminal that has not begun has no status of its own; what it waits on is only on its screen.
+  const startupScreens = new Map();
+  await Promise.all(livePanes
+    .filter((p) => ['codex', 'claude'].includes(p.provider) && byId.get(p.id)?.alive === true && byId.get(p.id)?.sleeping !== true && !(p.sessionId || readSessionStatus(p)?.sessionId))
+    .map(async (p) => { try { const screen = await screenOf(p.id, 40); if (screen) startupScreens.set(p.id, screen); } catch { /* unreadable now */ } }));
+  const withLife = livePanes
     .map((p) => {
       const life = byId.get(p.id);
       const pane = applyVendorStatus({ ...p, ...readSessionStatus(p) });
-      const ask = pendingAsk(pane);
+      const ask = startupScreens.has(p.id) ? pendingAsk(pane, { screen: startupScreens.get(p.id) }) : pendingAsk(pane);
       // Last time the terminal was used: the later of what its agent last
       // reported and the last time its own output grew. 0 when unknown.
       const lastActiveAt = Math.max(Number(p.updatedAt) || 0, conversationMtime(p), life.quietForMs != null ? Date.now() - life.quietForMs : 0) || startedAt(life.pid);
@@ -681,6 +688,17 @@ const observeHelperCompletions = createHelperCompletionObserver({ automatic, bot
 const publishHelperCompletions = createHelperCompletionPublisher({ automatic, bots });
 const recoverOwnerReports=createOwnerReportRecoveryObserver({automatic,bots,maintenanceAdmission,
   withStore:withOwnerReportPlanStore,report:createOwnerReportReceiver});
+// S2.106 (Noam 12 Nov 2026, R-27298): every agent terminal that has not begun is watched, whoever started it.
+// A startup question the rules allow is answered; one that is still not begun after two minutes is written down.
+const startupWatchLog = path.join(automaticConfig, 'startup-watch.jsonl');
+const watchStartups = createStartupWatch({ currentPanes,
+  readScreen: (pane) => screenOf(pane.id, 40),
+  answer: (pane, menu, key) => answerScreenChoice(pane, menu, key),
+  record: (entry) => {
+    try { fs.appendFileSync(startupWatchLog, `${JSON.stringify(entry)}\n`, { mode: 0o600 }); } catch { /* the watch still acts */ }
+    console.log('[startup-watch]', entry.action, entry.pane, entry.reason || entry.note || '');
+  } });
+automaticInterval(() => watchStartups(), 10_000, 'startup-watch');
 const observeManualHelperReturns = createManualHelperReturnObserver({ automatic, bots, currentPanes,
   readLifecycle: completionLifecycle,
   readQuestion: async pane => {

@@ -92,6 +92,13 @@ export function pendingAsk(pane, {
       ...(tool?.id ? { sourceId: `tool:${tool.id}` } : {}),
     });
   }
+  // S2.106 (Noam 12 Nov 2026, R-27298): a terminal whose agent never began has no status and no record, so
+  // none of the rules above can see it. A numbered menu on its screen is its startup question ("Hooks need
+  // review", folder trust); 13 such terminals sat for two days with cards reading "unknown".
+  if (['codex', 'claude'].includes(pane.provider) && !pane.sessionId && pane.sleeping !== true && screen) {
+    const shown = screenPromptAsk(pane, screen);
+    if (shown) return { ...shown, startup: true };
+  }
   return null;
 }
 
