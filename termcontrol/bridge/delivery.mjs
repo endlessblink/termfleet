@@ -127,10 +127,11 @@ function savedInHistory(file) {
  * saved, or sits outside such a project, still waits for him. Only the project's own
  * .codex/hooks.json counts, never the one in his home folder.
  */
-export function savedProjectHook(hook, { roots = [], saved = savedInHistory } = {}) {
+export function savedProjectHook(hook, { roots = [], saved = savedInHistory, home = os.homedir() } = {}) {
   const file = hook?.file ? path.resolve(String(hook.file)) : null;
   if (!file || path.basename(file) !== 'hooks.json' || path.basename(path.dirname(file)) !== '.codex') return false;
   const project = path.dirname(path.dirname(file));
+  if (project === path.resolve(home)) return false;
   if (!roots.some((r) => project === r || project.startsWith(`${r}/`))) return false;
   return saved(file) === true;
 }
@@ -148,7 +149,7 @@ export function trustDecision(screen, { pending, home, root, cwd = null, folderR
   if (!prompt) return null;
   const waiting = pending ?? pendingCodexHooks({ home, cwd: cwd || process.cwd() });
   const roots = folderRoots ?? trustedFolderRoots({ home });
-  const savedOnes = waiting.filter((h) => !ownHook(h.command, { home, root }) && savedProjectHook(h, { roots, saved }));
+  const savedOnes = waiting.filter((h) => !ownHook(h.command, { home, root }) && savedProjectHook(h, { roots, saved, home }));
   const foreign = waiting.filter((h) => !ownHook(h.command, { home, root }) && !savedOnes.includes(h));
   if (foreign.length) return { error: `The new Codex terminal is waiting for Noam to review ${foreign.length} unknown hook${foreign.length === 1 ? '' : 's'} (${foreign.map((h) => h.command.slice(0, 80)).join('; ')}). It will not start until he does; tell him in one plain sentence.` };
   if (!prompt.trustOption) return { error: 'The new Codex terminal shows its hook review, but its "Trust all and continue" choice is not on screen; it will not start until someone answers it.' };

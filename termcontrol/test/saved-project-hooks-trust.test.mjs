@@ -60,10 +60,11 @@ test('a saved hook in a folder he has not trusted projects in still waits for hi
   assert.match(d.error, /waiting for Noam/);
 });
 
-test('the hooks file in his home folder never counts as a project hook', { skip: typeof delivery.savedProjectHook !== 'function' }, () => {
+test('the hooks file in his home folder never counts as a project hook, even if that folder were trusted', () => {
   const home = '/home/someone';
-  assert.equal(delivery.savedProjectHook({ file: path.join(home, '.codex', 'hooks.json'), command: 'x' }, { roots: [], saved: () => true }), false);
-  assert.equal(delivery.savedProjectHook({ file: path.join(home, 'hooks.json'), command: 'x' }, { roots: [home], saved: () => true }), false);
+  const pending = [{ key: 'k', file: path.join(home, '.codex', 'hooks.json'), event: 'Stop', command: 'python3 /opt/unknown/tool.py' }];
+  const d = delivery.trustDecision(SCREEN, { pending, root: REPO, home, cwd: home, folderRoots: [home, '/home'], saved: () => true });
+  assert.match(d.error, /waiting for Noam to review 1 unknown hook/);
 });
 
 test('one unsaved hook among saved ones keeps the whole review for him', () => {
