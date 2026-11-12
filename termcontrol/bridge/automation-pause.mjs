@@ -51,8 +51,9 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
           }
           // 1 Nov: a restart in the middle of a read-only poll (terminal-health, 18:08 on 31 Oct) left a marker that froze EVERY automatic
           // action until someone cleaned it by hand. Polls that only look, never send, settle themselves; deliveries and anything else are still retained.
-          // 8 Nov: an UNLABELED marker with no reference names nothing that could be reconciled or replayed, so keeping it only froze every sweep (7 Nov 13:27 restart: no wakes, no cards for 20 hours; the Income-Zen finish never woke its bot).
-          if (row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)) || (row.reference == null && row.label === 'automatic operation'))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
+          // Missing identity is not evidence that no effect happened. Anonymous
+          // unknown operations remain retained; pre-effect refusals settle at their source.
+          if (row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
           if (row.kind === 'delivery') {
             // S2.35: ask the receiver's own record whether the delivery landed (token string = yes, false = no). Never replay it.
             let found = null;

@@ -43,6 +43,14 @@ function healthySplit(overrides: Record<string, unknown> = {}) {
   };
 }
 
+test("a map grid cannot leave a full blank row below its rendered area", () => {
+  const sample = healthySplit({ map: true, altScreen: true, shellHeight: 664 });
+  expect(judgePaneGeometry(sample).map((v: { code: string }) => v.code)).toContain("GUTTER_TALLER_THAN_CELL");
+  // Sub-cell floor fitting and deliberate clipping of a taller frozen grid are healthy.
+  expect(judgePaneGeometry({ ...sample, shellHeight: 495 })).toEqual([]);
+  expect(judgePaneGeometry({ ...sample, shellHeight: 300 })).toEqual([]);
+});
+
 // The capture half: the log says what box the renderer believes it owns, the pixels say
 // what actually reached the screen.
 test("a capture judge flags a blank pane and an off-window rect", () => {

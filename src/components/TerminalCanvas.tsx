@@ -26,6 +26,7 @@ import { needsLegacyPromptRepair } from "../lib/legacyPromptRepair";
 import { mapTerminalFrameGapMs, mapTerminalTransportMode, shouldRefreshMapSnapshot, terminalCanvasImageRendering } from "../lib/mapRenderCadence";
 import {
   computeGridSize,
+  mapNodeGridSize,
   mapNodeLayoutMode,
   renderPartial,
   renderSnapshot,
@@ -840,9 +841,12 @@ export function TerminalCanvas({
     // grid parser hasn't resized yet it parses that reprint at the old width and
     // the prompt stacks/garbles. Awaiting grid_resize first guarantees the parser
     // is already at the new width when the reprint bytes arrive.
-    const applyResize = async () => {
+    const applyResize = async (preserveWorkingSize = false) => {
       if (disposed || !attached) return;
-      const { cols: nextCols, rows: nextRows } = measure();
+      const { cols: nextCols, rows: nextRows } = mapNodeGridSize(measure(), {
+        cols: Math.max(lastCols, buffer.cols),
+        rows: Math.max(lastRows, buffer.rows),
+      }, preserveWorkingSize);
       if (nextCols === lastCols && nextRows === lastRows) return;
       lastCols = nextCols;
       lastRows = nextRows;
@@ -906,10 +910,8 @@ export function TerminalCanvas({
       if (mapProjection && !firstFrameRef.current) return;
       // An interactive TUI on the map is frozen at its working size and clipped,
       // because reflowing a WIDE TUI into a SMALLER node fragments it (TC-037).
-      // But that risk is shrink-only: GROWING a node never fragments — the TUI
-      // just gets more room. So only freeze when the node would actually shrink
-      // the working grid; when it's at least as large in both dims, reflow so the
-      // terminal fills the grown node instead of leaving dead space below it.
+      // Preserve the working size as a lower bound in each dimension. A narrower
+      // but taller card still needs more rows, without rewrapping its columns.
       const mode = mapNodeLayoutMode({
         altScreenOnMap: mapProjection && modesRef.current.altScreen,
         reflowSafeTui: reflowSafeTuiRef.current,
@@ -923,6 +925,7 @@ export function TerminalCanvas({
       }
       if (mode === "freeze") {
         applyProjectionClip();
+        void applyResize(true);
         return;
       }
       clearProjectionScale();

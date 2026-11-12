@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T06:50:07.398Z",
+  "updatedAt": "2026-11-12T20:42:00.666Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19253,14 +19253,14 @@
       "guard": "Identity-bound durable assignment and owed-report lifecycle with safe disconnect reconciliation and receiver-confirmed checked results",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-05T11:31:48.796Z",
-          "note": "Independent exact-source startup audit /media/endlessblink/data/.dev-tmp/endlessblink/tf-admission-008c5434-20261105/chat-startup-authority-audit-008.json SHA f0745b009320b71e376085443c07bc750161deb1b3af3a5e142831b6cbbaa3ca confirms008 and liveb14 have identical chat-runtime modules, so redundant chat restart was dropped. Approved partial desktop008 is loaded with old keeper and PTY preserved; minimized-window output, checked original-chat delivery and natural pc-helper/Desk outcomes remain unverified. Retained guards untouched; no replay or Desk resume."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-05T12:26:48.078Z",
           "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-12T20:04:12.094Z",
+          "note": "2026-11-12 R-27905/R-27906/R-27908/R-27909: owner reports agent-terminal disconnection, requests causing no action, and work without reciprocal updates. Read-only baseline: doctor passes wiring but reports newest pane status 5h old and no active status in 30 minutes; ctl reports reachable daemon and 4 live sessions. These do not prove request acceptance, provider activity or checked original-chat delivery. Existing continuity design remains the repair contract; no runtime change or end-to-end success claimed."
         }
       ],
       "owner": "termfleet",
@@ -19412,6 +19412,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
+        },
+        {
+          "at": "2026-11-12T20:04:12.094Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "2026-11-12 R-27905/R-27906/R-27908/R-27909: owner reports agent-terminal disconnection, requests causing no action, and work without reciprocal updates. Read-only baseline: doctor passes wiring but reports newest pane status 5h old and no active status in 30 minutes; ctl reports reachable daemon and 4 live sessions. These do not prove request acceptance, provider activity or checked original-chat delivery. Existing continuity design remains the repair contract; no runtime change or end-to-end success claimed."
         }
       ]
     },
@@ -19683,6 +19689,168 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "termcontrol/test/saved-project-hooks-trust.test.mjs: fails by assertion on the previous live version, passes now (verify-fix receipt on dab685d8ea)"
+        }
+      ]
+    },
+    {
+      "id": "TF-184",
+      "title": "Refused terminal recovery pauses unrelated result delivery",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [
+        "TF-184"
+      ],
+      "symptom": "A pre-dispatch recovery identity refusal becomes an unnamed uncertain operation and pauses all automatic result handoffs",
+      "rootCause": "Recovery preflight omitted notSent; anonymous unknown operation records were also deleted on restart without outcome evidence",
+      "guard": "Real recovery preflight through automatic barrier proves zero daemon calls, no global pause and retained post-dispatch uncertainty",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T20:40:03.464Z",
+          "note": "Six-boundary receipt trace and source causality: docs/audits/2026-11-12-request-return-boundary.md. Historical anonymous marker producer not conclusively recorded; live state untouched."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T20:40:04.354Z",
+          "note": "55 recovery/barrier checks pass plus one actual-component checked-return reconstruction; red before both fixes. Three adjacent failures reproduced unchanged HEAD; installed interruption proof pending."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Preserve historical unknown outcome, prepare safe forward and rollback path, then verify installed original-chat result through interruption and recovery",
+      "history": [
+        {
+          "at": "2026-11-12T20:30:20.260Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T20:39:00.687Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Exact installed recovery preflight refuses incompatible saved identity before any daemon request; missing notSent poisons global admission."
+        },
+        {
+          "at": "2026-11-12T20:39:01.577Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Preflight tests failed before fix; runtime result receipt exists but parent wake is absent while global barrier is paused."
+        },
+        {
+          "at": "2026-11-12T20:39:02.394Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Preflight zero-dispatch regression and post-dispatch restart retention regression fail on old behavior."
+        },
+        {
+          "at": "2026-11-12T20:39:03.085Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Source marks only pre-dispatch refusals notSent; anonymous unknown markers survive restart."
+        },
+        {
+          "at": "2026-11-12T20:39:03.296Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "55 focused checks pass, isolated checked original-chat return passes; installed pause preserved and live interruption proof pending."
+        },
+        {
+          "at": "2026-11-12T20:40:03.464Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Six-boundary receipt trace and source causality: docs/audits/2026-11-12-request-return-boundary.md. Historical anonymous marker producer not conclusively recorded; live state untouched."
+        },
+        {
+          "at": "2026-11-12T20:40:04.354Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "55 recovery/barrier checks pass plus one actual-component checked-return reconstruction; red before both fixes. Three adjacent failures reproduced unchanged HEAD; installed interruption proof pending."
+        }
+      ]
+    },
+    {
+      "id": "TF-185",
+      "title": "Map monitor leaves blank space below a frozen terminal grid",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [
+        "TF-185"
+      ],
+      "symptom": "Monitor shows a large unused lower band after map card grows",
+      "rootCause": "Frozen alt-screen policy never grows the grid when its card grows",
+      "guard": "Grow shrink mixed-axis grid and blank-band geometry regressions plus installed resize readback",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T20:42:00.432Z",
+          "note": "Map freeze policy never increased grid dimensions. Source candidate grows per dimension while preserving working-size lower bounds; screenshot exact runtime mode unverified."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T20:42:00.666Z",
+          "note": "14 Playwright grid-resize and terminal-geometry checks passed; old frozen sizing reproduced red; frontend build passed. Canonical map source checks have 3 baseline failures, installed resize proof pending."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Verify installed map monitor fills the resized card without shrinking protected terminal dimensions",
+      "history": [
+        {
+          "at": "2026-11-12T20:41:12.110Z",
+          "type": "created",
+          "note": "R-27923 screenshot and source candidate; no installed proof yet."
+        },
+        {
+          "at": "2026-11-12T20:41:58.627Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Screenshot lower gap and unconditional freeze reproduced; grow-only sizing candidate passes focused checks; installed behavior unverified."
+        },
+        {
+          "at": "2026-11-12T20:41:58.857Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Screenshot lower gap and unconditional freeze reproduced; grow-only sizing candidate passes focused checks; installed behavior unverified."
+        },
+        {
+          "at": "2026-11-12T20:41:59.492Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Screenshot lower gap and unconditional freeze reproduced; grow-only sizing candidate passes focused checks; installed behavior unverified."
+        },
+        {
+          "at": "2026-11-12T20:41:59.874Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Screenshot lower gap and unconditional freeze reproduced; grow-only sizing candidate passes focused checks; installed behavior unverified."
+        },
+        {
+          "at": "2026-11-12T20:42:00.190Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Screenshot lower gap and unconditional freeze reproduced; grow-only sizing candidate passes focused checks; installed behavior unverified."
+        },
+        {
+          "at": "2026-11-12T20:42:00.432Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Map freeze policy never increased grid dimensions. Source candidate grows per dimension while preserving working-size lower bounds; screenshot exact runtime mode unverified."
+        },
+        {
+          "at": "2026-11-12T20:42:00.666Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "14 Playwright grid-resize and terminal-geometry checks passed; old frozen sizing reproduced red; frontend build passed. Canonical map source checks have 3 baseline failures, installed resize proof pending."
         }
       ]
     }

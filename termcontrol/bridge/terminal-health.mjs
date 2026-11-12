@@ -61,8 +61,8 @@ export async function recoverTerminal(pane, { ask, dir = path.join(process.env.X
       ![undefined, null, 'terminal', 'headless'].includes(meta.launchProfile) ||
       (meta.sanitizedResumeCommand && !meta.sanitizedResumeCommand.includes(pane.sessionId)) ||
       ['resume-failed', 'needs-auth'].includes(meta.restoreStatus) || /auth/i.test(meta.restoreFailureReason || ''))
-      return { ok: false, error: 'Saved recovery identity needs attention.' };
-  } catch { return { ok: false, error: 'Saved recovery identity is unavailable.' }; }
+      return { ok: false, notSent: true, error: 'Saved recovery identity needs attention.' };
+  } catch { return { ok: false, notSent: true, error: 'Saved recovery identity is unavailable.' }; }
   const result = await ask({ type: 'ensureSession', id: pane.id, cwd: pane.cwd, command: null });
   return result?.ok && !result.value?.error ? { ok: true } : { ok: false, error: 'The terminal could not be restored.' };
 }

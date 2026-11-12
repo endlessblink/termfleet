@@ -81,6 +81,12 @@ export function judgePaneGeometry(sample) {
       `displayOffset ${sample.displayOffset} with no history`,
     );
   }
+  if (sample.shellHeight > 0 && sample.canvasCssHeight > 0) {
+    const slack = sample.shellHeight - sample.canvasCssHeight;
+    if (slack > sample.cellHeight) {
+      push("GUTTER_TALLER_THAN_CELL", `${slack.toFixed(1)}px blank band (cell ${sample.cellHeight}px)`);
+    }
+  }
   return violations;
 }
 

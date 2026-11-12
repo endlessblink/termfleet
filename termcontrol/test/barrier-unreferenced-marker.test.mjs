@@ -8,12 +8,16 @@ import { createAutomaticActionBarrier } from '../bridge/automation-pause.mjs';
 const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-barrier-'));
 const mark = (d, row) => fs.writeFileSync(path.join(d, `${row.id}.pending.json`), JSON.stringify({ version: 1, ...row }));
 
-test('R-25067: an interrupted marker that names nothing (no reference) does not freeze automation, and is cleared', () => {
+test('an anonymous interrupted operation remains unknown across restart', t => {
   const d = dir();
+  t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
   mark(d, { id: '37a55f67-ceaa-4418-86f3-d443bbfbbfe7', label: 'automatic operation', reference: null, at: 1 });
+  const marker=path.join(d,fs.readdirSync(d)[0]),before=fs.readFileSync(marker);
   const barrier = createAutomaticActionBarrier({ operationsDir: d, file: null });
-  assert.equal(barrier.status().paused, false);
-  assert.deepEqual(fs.readdirSync(d), []);
+  assert.equal(barrier.status().paused, true);
+  assert.equal(barrier.status().retained.length,1);
+  assert.deepEqual(fs.readFileSync(marker),before);
+  assert.equal(barrier.guard(()=>assert.fail('unknown work must not be replayed'))().notSent,true);
 });
 test('an interrupted operation that names itself (a label or a reference) is still retained and pauses', () => {
   const e = dir();

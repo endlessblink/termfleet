@@ -94,10 +94,9 @@ export function computeGridSize(
  *
  * An interactive TUI on the operations map is normally frozen + clipped, because
  * reflowing a WIDE TUI into a SMALLER node fragments it. But that hazard is
- * shrink-only: GROWING a node never fragments — the app just gets more room. So
- * freeze only when the node would shrink the working grid in either dimension;
- * otherwise reflow so the terminal fills the grown node instead of leaving a
- * dead (background-colored) band below it.
+ * shrink-only: GROWING a node gives the app more room. The freeze policy therefore
+ * preserves working dimensions as lower bounds (mapNodeGridSize), while still
+ * growing to fill the viewport instead of leaving a background-colored band.
  *
  * `altScreenOnMap` is true only for a real alt-screen map node. Mouse-report
  * primary-screen prompts still reflow on real node-size changes, but they must
@@ -128,6 +127,17 @@ export function mapNodeLayoutMode(params: {
   // node and leaves a black band below. Gating freeze on mouse-report (too broad)
   // is exactly what regressed this.
   return params.altScreenOnMap ? "freeze" : "reflow";
+}
+
+/** Grow to cover the map viewport, without shrinking a static TUI's working grid. */
+export function mapNodeGridSize(
+  measured: { cols: number; rows: number },
+  working: { cols: number; rows: number },
+  preserveWorkingSize: boolean,
+): { cols: number; rows: number } {
+  return preserveWorkingSize
+    ? { cols: Math.max(measured.cols, working.cols), rows: Math.max(measured.rows, working.rows) }
+    : measured;
 }
 
 function resolveColors(cell: GridCell, theme: RenderTheme): { fg: string; bg: string } {

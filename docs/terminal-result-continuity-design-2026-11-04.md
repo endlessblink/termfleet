@@ -1,5 +1,24 @@
 # Terminal assignment and result continuity
 
+## Owner-driven end-to-end breakdown — 2026-11-12
+
+R-27905/R-27906/R-27908/R-27909: agents and terminals are disconnected in both directions; requests sometimes produce no action, and actions sometimes produce no reciprocal update. Overall state: in_progress.
+
+| Order | Boundary | Required observable proof | Failure must show |
+| --- | --- | --- | --- |
+| 1 | Request received | Saved request ID and original conversation | Save failed or receipt unknown |
+| 2 | Agent owns request | Exact assigned agent and acceptance receipt | Unassigned, rejected or waiting with reason |
+| 3 | Agent reaches terminal | Exact live pane, provider and session; accepted dispatch receipt | Disconnected, wrong identity or dispatch uncertain |
+| 4 | Terminal reports progress | Fresh progress tied to the assignment, separate from process liveness | Last observation and known stalled/disconnected state |
+| 5 | Result reaches agent and user | Captured result, checked outcome and read-back of original-chat reply | Result owed, check failed or delivery pending |
+| 6 | Recovery preserves ownership | Request and result survive restart and duplicate events without repeating effects | Explicit unresolved state; no silent replay |
+
+Prioritize one affected request across boundaries 1–5 before broader recovery work. Reuse TF-178 for assignment/result continuity and TF-181 for desktop attachment. Extend the existing identity-bound assignment and owed-report lifecycle rather than adding another registry or polling loop. Establish the exact missing transition and installed implementation before selecting a code change.
+
+Read-only baseline: issue validation passes (176 records); doctor reports healthy wiring and release alignment, but latest pane status is 5h old and no active terminal status in 30 minutes. Terminal controller reports a reachable daemon and four live sessions. Different inventory agent counts are not comparable without tracing their definitions. No request acceptance or actual result delivery was demonstrated. No production code, terminal process, live input, or release was changed.
+
+Trace completed for R-27776 / D-821b43cd: completion was durably captured but the parent wake/checked-return receipt was absent while automation was globally paused. The recovery preflight refusal bug is reproduced and source-fixed; exact historical anonymous-marker attribution remains uncertain. See `audits/2026-11-12-request-return-boundary.md` for six-step evidence, regression results and installed verification gates. No live repair is claimed.
+
 Status: **in_progress — source investigation and execution scope; not an implemented or live-proven fix**.
 
 R-23905 adds recurring disconnections, agents failing to recognize dead terminals, and false promises of a future wake as explicit required failure surfaces. The executable goal now requires causal tracing across PTY, provider, assignment and parent-wake delivery; bounded liveness detection; verified wake capability; and adversarial private exit/outage/recovery cases. This is an expansion of the investigation and acceptance contract, not a diagnosis from the screenshot or an implemented correction. The earlier HIGH snapshot does not cover this expansion.

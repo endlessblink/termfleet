@@ -1,4 +1,6 @@
 node_modules/
+# Keep private development checkouts out of repository scans and releases.
+/.worktrees/
 dist/
 test-results/
 .tmp-test/

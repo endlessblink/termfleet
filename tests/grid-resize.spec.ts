@@ -124,3 +124,31 @@ test("only alt-screen map nodes freeze; everything else reflows", async ({ page 
   expect(r.zellijStaysFrozen).toBe(false);
   expect(r.claudeNotClaimed).toBe(false);
 });
+
+test("frozen map grids cover grown cards without shrinking either working dimension", async ({ page }) => {
+  await page.goto("http://127.0.0.1:5177/", { waitUntil: "domcontentloaded" });
+  const result = await page.evaluate(async () => {
+    const { mapNodeGridSize, sizeCanvasToGrid } = await import("/src/lib/gridRenderer.ts");
+    const { GlyphAtlas, measureCell } = await import("/src/lib/fontAtlas.ts");
+    const current = { cols: 120, rows: 30 };
+    const cases = [{ cols: 150, rows: 45 }, { cols: 80, rows: 24 }, { cols: 80, rows: 45 }];
+    const sizes = cases.map(size => mapNodeGridSize(size, current, true));
+    const metrics = measureCell('monospace', 14, 1, 1.2);
+    const atlas = new GlyphAtlas(metrics);
+    const shell = document.createElement("div");
+    shell.style.cssText = "position:relative;overflow:hidden";
+    document.body.appendChild(shell);
+    const canvas = document.createElement("canvas");
+    shell.appendChild(canvas);
+    const covers = sizes.map((size, i) => {
+      shell.style.width = `${cases[i].cols * metrics.cellWidth}px`;
+      shell.style.height = `${cases[i].rows * metrics.cellHeight}px`;
+      sizeCanvasToGrid(canvas, atlas, size.cols, size.rows, 1);
+      return canvas.clientWidth >= shell.clientWidth && canvas.clientHeight >= shell.clientHeight;
+    });
+    return { sizes, covers, normal: mapNodeGridSize(cases[1], current, false) };
+  });
+  expect(result.sizes).toEqual([{ cols: 150, rows: 45 }, { cols: 120, rows: 30 }, { cols: 120, rows: 45 }]);
+  expect(result.covers).toEqual([true, true, true]);
+  expect(result.normal).toEqual({ cols: 80, rows: 24 });
+});
