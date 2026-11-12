@@ -3,11 +3,14 @@ import {supportsReportCheckPolicy,validReportOnlyGrant} from './owner-report-rec
 
 // Presentation only. These saved facts never establish current delivery authority,
 // a checked result, or a debt for historical work without an immutable intent.
-export function ownerReportDiagnostics(bot){
+// Publications must come from Bots.verifiedOwnerReturnPublications: exact chat
+// readback proves answer transport only, never the machine-checked report debt.
+export function ownerReportDiagnostics(bot,publications={}){
  return Object.entries(bot?.ownerAssignments||{}).flatMap(([assignmentId,record])=>{
   const intent=record?.reportIntent,a=intent?.core?.assignment;
   if(record?.report?.state!=='owed')return [];
    if(!validAnyOwnerReportIntent(intent)||a.botId!==bot.id||a.claimId!==assignmentId)return [{assignmentId,state:'unverified',code:'saved-report-unverified'}];
+  if(!supportsReportCheckPolicy(intent.core.checkPolicy)&&Object.hasOwn(publications,assignmentId))return [{assignmentId,state:'returned',code:'ordinary-answer-returned'}];
   let code;
   if(['claimed','uncertain'].includes(record.receiverAttempt?.state))code='report-save-unconfirmed';
   else if(record.receiverRevocation)code=record.receiverRevocation.reason==='bot-paused'?'report-authority-paused':record.receiverRevocation.reason==='provider-route-changed'?'report-authority-route-changed':'report-authority-unverified';

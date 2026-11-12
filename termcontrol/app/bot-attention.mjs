@@ -8,6 +8,7 @@ const status = (label, words, details) => ({
 });
 
 const reportReasons = {
+  'ordinary-answer-returned': ['The answer was returned. Automatic artifact checking is unavailable.', 'התשובה נמסרה. בדיקה אוטומטית של התוצר אינה זמינה.'],
   'saved-report-unverified': ['A saved report record could not be verified. This does not establish authentic report debt or delivery permission.', 'לא ניתן לאמת רשומת תשובה שמורה. הרשומה אינה מוכיחה חובת מסירה אמיתית או הרשאת מסירה.'],
   'checker-unsupported': ['No supported checker is reserved for this result.', 'לא נשמר בודק נתמך לתוצאה הזאת.'],
   'receiver-not-reserved': ['Report-only delivery was not reserved before this work. Historical permission cannot be upgraded automatically.', 'מסירה בלבד לא נשמרה לפני העבודה הזאת. אי אפשר לשדרג הרשאה היסטורית אוטומטית.'],
@@ -25,10 +26,11 @@ export function botDiagnostics(bot) {
   const unresolved = bot?.helperDelivery?.unresolved;
   const helperFailure = sources.length || (typeof unresolved === 'number' && Number.isFinite(unresolved) && unresolved > 0);
   const authority = list(bot?.helperDelivery?.continuations).some(item => item?.authorityDiagnostic?.code === 'authority-unverified');
-  const reports = list(bot?.helperDelivery?.reports).filter(item => (item?.state === 'owed' || item?.state === 'unverified' && item?.code === 'saved-report-unverified') && Object.hasOwn(reportReasons, item?.code));
+  const reports = list(bot?.helperDelivery?.reports).filter(item => (item?.state === 'owed' || item?.state === 'unverified' && item?.code === 'saved-report-unverified' || item?.state === 'returned' && item?.code === 'ordinary-answer-returned') && Object.hasOwn(reportReasons, item?.code));
   const owed = reports.some(item => item.state === 'owed');
-  const reportLabel = owed ? ['Answer still owed', 'עדיין חסרה תשובה'] : ['Saved report unverified', 'הרשומה השמורה לא אומתה'];
-  const reportSummary = owed ? ['A checked answer is still owed in this chat.', 'עדיין חסרה תשובה בדוקה בשיחה הזאת.'] : reportReasons['saved-report-unverified'];
+  const unverified = reports.some(item => item.state === 'unverified');
+  const reportLabel = owed ? ['Answer still owed', 'עדיין חסרה תשובה'] : unverified ? ['Saved report unverified', 'הרשומה השמורה לא אומתה'] : ['Answer returned', 'התשובה נמסרה'];
+  const reportSummary = owed ? ['A checked answer is still owed in this chat.', 'עדיין חסרה תשובה בדוקה בשיחה הזאת.'] : reportReasons[unverified ? 'saved-report-unverified' : 'ordinary-answer-returned'];
   if (!helperFailure && !authority && !reports.length) return null;
   const explanation = ['Automatic continuation is unavailable because current permission and blocking conditions have not been verified.', 'המשך אוטומטי אינו זמין כי ההרשאה והחסימות הנוכחיות לא אומתו.'];
   return { ...status(

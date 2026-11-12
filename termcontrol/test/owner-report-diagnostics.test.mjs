@@ -6,6 +6,40 @@ import path from 'node:path';
 import {Bots} from '../bridge/bots.mjs';
 import {botDiagnostics,botAttention} from '../app/bot-attention.mjs';
 import {diagnosticRecords} from './fixtures/owner-report-diagnostic-fixture.mjs';
+import {ownerReportDiagnostics} from '../bridge/owner-report-diagnostics.mjs';
+
+test('verified ordinary publication changes presentation without retiring machine report debt',()=>{
+ const bot={id:'abcdef123456',generationId:'12345678-1234-4234-8234-123456789abc'};
+ const records=diagnosticRecords(bot),[assignmentId,record]=Object.entries(records)[0];
+ bot.ownerAssignments={[assignmentId]:record};
+ const before=structuredClone(bot);
+ const pending=[{assignmentId,state:'owed',code:'checker-unsupported'}];
+ assert.deepEqual(ownerReportDiagnostics(bot),pending);
+ // Stored claims are not publication evidence; only the host's verified map is input.
+ record.parentReturnPublication={state:'returned'};
+ assert.deepEqual(ownerReportDiagnostics(bot),pending);
+ assert.deepEqual(ownerReportDiagnostics(bot,{'other-assignment':{replyRowId:'other'}}),pending);
+ delete record.parentReturnPublication;
+ const publications={[assignmentId]:{replyRowId:'exact-readback-row'}};
+ const reports=ownerReportDiagnostics(bot,publications);
+ assert.deepEqual(reports,[{assignmentId,state:'returned',code:'ordinary-answer-returned'}]);
+ const diagnostic=botDiagnostics({helperDelivery:{reports}});
+ assert.equal(diagnostic.label[0],'Answer returned');
+ assert.match(diagnostic.text[0],/Automatic artifact checking is unavailable/);
+ assert.doesNotMatch(JSON.stringify(diagnostic),/still owed|checked answer|Verified|exact-readback-row/);
+ assert.deepEqual(bot,before);
+ for(const reason of ['bot-paused','provider-route-changed']){
+  record.receiverRevocation={version:1,reason,at:20};
+  assert.deepEqual(ownerReportDiagnostics(bot,publications),reports,'revoking future authority cannot retract a published answer');
+ }
+ delete record.receiverRevocation;
+ // A parent answer is never a substitute for a supported machine checker.
+ const [fixedId,fixedRecord]=Object.entries(records)[1];
+ bot.ownerAssignments[fixedId]=fixedRecord;
+ const mixed=ownerReportDiagnostics(bot,{...publications,[fixedId]:{replyRowId:'another'}});
+ assert.deepEqual(mixed[1],{assignmentId:fixedId,state:'owed',code:'receiver-not-reserved'});
+ assert.equal(botDiagnostics({helperDelivery:{reports:mixed}}).label[0],'Answer still owed');
+});
 
 test('saved explicit owed reports expose distinct controlled explanations without attention or effects',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tf-report-diagnostic-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
