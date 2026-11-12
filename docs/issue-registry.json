@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T22:27:15.483Z",
+  "updatedAt": "2026-11-12T23:23:18.643Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20022,14 +20022,35 @@
     {
       "id": "TF-187",
       "title": "Verified ordinary helper result never returns to its owner chat",
-      "state": "reported",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
       "symptom": "An exclusive helper completes with a verified result but has no ordinary return enrollment",
       "rootCause": "",
       "guard": "Real owner intake exclusive launch completion and return across restart",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T22:32:00.349Z",
+          "note": "Installed c6e50420 same R27946 assignment now has native/session binding headerCursor22649 and full observed result, but helpers[] events0 report owed; current original intake grant unexpired. New code requires exact original owner scope and valid full capture, refuses fixed receivers and preserves existing manual admission."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T22:41:20.171Z",
+          "note": "Candidate55fe28d1 exact regression fails installedc6e50420 and passes candidate;200focused checks and13final controls pass. Full private gate1004pass1fail in unrelated private-check-output fixture missing stderr marker; no receipt or deployment. Isolated fixture4pass; no unsupported edits. Original test parent session superseded by15minute stall-wake, guard correctly refuses rebinding."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T22:45:14.941Z",
+          "note": "Combined85a3f136 shipped after1017passing private checks, both isolated moves and exact regression proof. LoadedPID256348 at22:44:43.327Z sourcec3b9d8350bd6cf9cfeefb2a7813a0b6bccc40024e2ef0851e57bd7a3efb09609; unpaused heldbytes unchanged. Fresh installed original-chat interruption trial starting, not yet resolved."
+        },
+        {
+          "kind": "live-desktop",
+          "at": "2026-11-12T22:50:29.137Z",
+          "note": "Installed85 recovery produced visible original-chat answer The file matches.Verified at22:49:14.578Z (replye247db5e945a), R27968done. However competing legacy completion produced second event for same providerturn and replaced parent session; exactly-once verification failed, report projection stillowed. Keep verifying; isolate duplicate observer/automatic wake, no replay."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Prove missing ordinary enrollment with a failing regression while preserving fixed receivers",
       "history": [
@@ -20037,6 +20058,292 @@
           "at": "2026-11-12T22:27:15.482Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-12T22:31:19.107Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Installed same assignment has verified full completion but no helper event or owner return enrollment"
+        },
+        {
+          "at": "2026-11-12T22:31:20.166Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Real intake and exclusive launch regression reaches observed completion then fails event count expected1 actual0"
+        },
+        {
+          "at": "2026-11-12T22:31:42.765Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Regression RED at exact missing event; source candidate and negative controls now pass"
+        },
+        {
+          "at": "2026-11-12T22:31:43.597Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Enroll current original owner evidence using existing return grant and manual verifier"
+        },
+        {
+          "at": "2026-11-12T22:31:44.096Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "200 focused tests passed across exclusive launch, original owner return, passive completion observer and follow reader; ordinary exclusive regression was RED event count0 before fix. Private fake providers only; installed return pending."
+        },
+        {
+          "at": "2026-11-12T22:31:44.690Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Run clean release gate then recover existing installed assignment without replay; read original-chat answer and owed-status separately"
+        },
+        {
+          "at": "2026-11-12T22:32:00.349Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Installed c6e50420 same R27946 assignment now has native/session binding headerCursor22649 and full observed result, but helpers[] events0 report owed; current original intake grant unexpired. New code requires exact original owner scope and valid full capture, refuses fixed receivers and preserves existing manual admission."
+        },
+        {
+          "at": "2026-11-12T22:41:20.172Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Candidate55fe28d1 exact regression fails installedc6e50420 and passes candidate;200focused checks and13final controls pass. Full private gate1004pass1fail in unrelated private-check-output fixture missing stderr marker; no receipt or deployment. Isolated fixture4pass; no unsupported edits. Original test parent session superseded by15minute stall-wake, guard correctly refuses rebinding."
+        },
+        {
+          "at": "2026-11-12T22:45:14.941Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Combined85a3f136 shipped after1017passing private checks, both isolated moves and exact regression proof. LoadedPID256348 at22:44:43.327Z sourcec3b9d8350bd6cf9cfeefb2a7813a0b6bccc40024e2ef0851e57bd7a3efb09609; unpaused heldbytes unchanged. Fresh installed original-chat interruption trial starting, not yet resolved."
+        },
+        {
+          "at": "2026-11-12T22:50:29.138Z",
+          "type": "evidence",
+          "kind": "live-desktop",
+          "note": "Installed85 recovery produced visible original-chat answer The file matches.Verified at22:49:14.578Z (replye247db5e945a), R27968done. However competing legacy completion produced second event for same providerturn and replaced parent session; exactly-once verification failed, report projection stillowed. Keep verifying; isolate duplicate observer/automatic wake, no replay."
+        }
+      ]
+    },
+    {
+      "id": "TF-188",
+      "title": "Stall reminder overlooks a verified busy exclusive helper",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "An unlinked exclusive helper is treated as absent after fifteen minutes and the reminder can replace its parent session",
+      "rootCause": "",
+      "guard": "Exact live provider and first-input lifecycle regression in owner-exclusive-launch.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T22:40:43.419Z",
+          "note": "38 stall/exclusive tests passed; verified-busy case RED before fix with unwanted wake1; native-only, stale/unknown presence, wrong identity/lifetime, idle/dead/completed and malformed source retain ordinary wake. Private providers only."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T22:45:15.187Z",
+          "note": "Combined85a3f136 shipped with exact fresh active exclusive-work stall protection;1017private checks and both isolated moves pass. PID256348 sourcec3b9d8350bd6cf9cfeefb2a7813a0b6bccc40024e2ef0851e57bd7a3efb09609. Real15-minute long-running behavior not yet observed; remains verifying."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Guard only verified live busy work; retain ordinary stall behavior for uncertainty",
+      "history": [
+        {
+          "at": "2026-11-12T22:39:26.349Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T22:40:23.738Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Existing stall detector sees legacy helpers only; verified exclusive active work can be unlinked"
+        },
+        {
+          "at": "2026-11-12T22:40:24.406Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Real exclusive binding and active source test RED: expected zero stall wakes got one"
+        },
+        {
+          "at": "2026-11-12T22:40:25.233Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Twelve fresh identity and lifecycle controls pass with minimal candidate"
+        },
+        {
+          "at": "2026-11-12T22:40:25.726Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Suppress only current verified live busy original first turn; preserve normal idle stall behavior"
+        },
+        {
+          "at": "2026-11-12T22:40:43.420Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "38 stall/exclusive tests passed; verified-busy case RED before fix with unwanted wake1; native-only, stale/unknown presence, wrong identity/lifetime, idle/dead/completed and malformed source retain ordinary wake. Private providers only."
+        },
+        {
+          "at": "2026-11-12T22:40:44.747Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Await combined release gate and installed coverage; short interruption does not prove long-running suppression"
+        },
+        {
+          "at": "2026-11-12T22:45:15.187Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Combined85a3f136 shipped with exact fresh active exclusive-work stall protection;1017private checks and both isolated moves pass. PID256348 sourcec3b9d8350bd6cf9cfeefb2a7813a0b6bccc40024e2ef0851e57bd7a3efb09609. Real15-minute long-running behavior not yet observed; remains verifying."
+        }
+      ]
+    },
+    {
+      "id": "TF-189",
+      "title": "Exclusive helper completion wakes its parent twice",
+      "state": "resolved",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "One recovered helper completion enters both manual and legacy return paths",
+      "rootCause": "Typed helper enrollment also entered the legacy timestamp completion producer; generic reconciliation did not recognize exclusive ordinary-return ownership.",
+      "guard": "owner-exclusive-launch.test.mjs shared producer and return ownership regression",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-12T23:03:14.583Z",
+          "note": "65b61e44: typed helper completion bypasses legacy producers; exact immutable observation ownership vetoes generic wakes including correlated saved timestamp duplicates. Source review complete; installed proof pending."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T23:06:18.183Z",
+          "note": "f798064e canonical proof6e89485f996ee0ea: old installed85 assertion failures and candidate46/46passes. Test-only correction replaced throwing readers with truthful observations; original counts and wake assertions retained. Full release and installed gates pending."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T23:21:43.237Z",
+          "note": "1ae85f1e14 shipped with1028/0 and both moves; loadedPID793132 then same-release recoveryPID827814 aggregatebde64cb2d4a7ab61d2d2b5402890c16eb6d921d523b2458d657416e6ca7fb080. Held bytes and keeper unchanged. FreshR27970 completed while bridge positively stopped; one exact event and original grant claimed observed after restart, final answer pending."
+        },
+        {
+          "kind": "live-desktop",
+          "at": "2026-11-12T23:23:03.495Z",
+          "note": "Installed1ae85 same-release bridge interruption: R27970 exact first turn completed whileinactive; recovery oneeventc1fd09ed and one parentrun23:20:53.712Z-23:21:11.217Z with actual independentMATCH. Visible reply976abedcddf5 The file matches. Verified. at23:21:12.954Z; screenshotcd35da49eff4b8c48b3246504d34426718c9eabae59b8070295b7bbe25051390 independently reviewed. Current pending status mismatch tracked separately; broad real-chat reliability unproven."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Pass exact release gates, deploy, then prove one assignment-bound parent verification and answer after bridge interruption and recovery.",
+      "history": [
+        {
+          "at": "2026-11-12T22:54:22.479Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T22:54:57.420Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Installed and isolated regression both prove duplicate completion paths"
+        },
+        {
+          "at": "2026-11-12T22:58:58.402Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Installed two identities and four focused RED assertions"
+        },
+        {
+          "at": "2026-11-12T22:58:58.448Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Shared producer and generic consumer regression assertions recorded"
+        },
+        {
+          "at": "2026-11-12T22:58:58.491Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Narrow typed ownership guards preserve legacy helpers and terminal questions"
+        },
+        {
+          "at": "2026-11-12T22:58:58.528Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Eleven new cases pass; installed exactly-once return still pending"
+        },
+        {
+          "at": "2026-11-12T23:03:14.583Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "65b61e44: typed helper completion bypasses legacy producers; exact immutable observation ownership vetoes generic wakes including correlated saved timestamp duplicates. Source review complete; installed proof pending."
+        },
+        {
+          "at": "2026-11-12T23:03:15.247Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "71 focused checks pass, including11newcases. Canonical old-version gate rejected fixture throw traps; test-only compatibility correction underway before promotion. No installed exactly-once claim."
+        },
+        {
+          "at": "2026-11-12T23:06:18.183Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "f798064e canonical proof6e89485f996ee0ea: old installed85 assertion failures and candidate46/46passes. Test-only correction replaced throwing readers with truthful observations; original counts and wake assertions retained. Full release and installed gates pending."
+        },
+        {
+          "at": "2026-11-12T23:21:43.237Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "1ae85f1e14 shipped with1028/0 and both moves; loadedPID793132 then same-release recoveryPID827814 aggregatebde64cb2d4a7ab61d2d2b5402890c16eb6d921d523b2458d657416e6ca7fb080. Held bytes and keeper unchanged. FreshR27970 completed while bridge positively stopped; one exact event and original grant claimed observed after restart, final answer pending."
+        },
+        {
+          "at": "2026-11-12T23:23:03.495Z",
+          "type": "evidence",
+          "kind": "live-desktop",
+          "note": "Installed1ae85 same-release bridge interruption: R27970 exact first turn completed whileinactive; recovery oneeventc1fd09ed and one parentrun23:20:53.712Z-23:21:11.217Z with actual independentMATCH. Visible reply976abedcddf5 The file matches. Verified. at23:21:12.954Z; screenshotcd35da49eff4b8c48b3246504d34426718c9eabae59b8070295b7bbe25051390 independently reviewed. Current pending status mismatch tracked separately; broad real-chat reliability unproven."
+        },
+        {
+          "at": "2026-11-12T23:23:04.074Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "Exact candidate1028checks and installed interruption/readback prove one completion, one actual verification and one visible answer; ordinary-use generalization and publication-status issue remain separate."
+        }
+      ]
+    },
+    {
+      "id": "TF-190",
+      "title": "Published parent answer still appears pending",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Installed single-return recovery publishes a verified answer while current readmodel still reports pending machine-check debt",
+      "rootCause": "Ordinary manual return records an outcome before append without a bound publication receipt; diagnostics conflate unsupported machine-check debt with an answer still owed",
+      "guard": "Exact publication receipt and truthful current-status projection regression",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Bind successful ordinary answer publication to exact assignment and chat row; reject held or mismatched evidence and preserve machine check debt",
+      "history": [
+        {
+          "at": "2026-11-12T23:23:18.048Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T23:23:18.643Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "InstalledR27970 final visible and independently verified; APIpending/reportowed while unsupportedchecker. Publication receipt absent, no text-based settlement allowed."
         }
       ]
     }
