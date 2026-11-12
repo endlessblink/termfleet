@@ -833,6 +833,28 @@ export function reportReceiverOwnsCompletion(bot, identity) {
   });
 }
 
+// This is ownership, not permission to run. A spent, superseded or revoked
+// manual grant must never turn its exact exclusive receipt into a generic wake.
+export function exclusiveOwnerReturnOwnsCompletion(bot, identity, helpers = []) {
+  if (identity?.kind !== 'completion') return false;
+  return Object.values(bot?.ownerAssignments || {}).some(record => {
+    const projection = ownerReportProjection(record);
+    if (!projection?.firstInput || projection.assignment.botId !== bot.id
+      || !validOwnerReportObservation(record, record.reportObservation)) return false;
+    const exact = record.reportObservation.identity;
+    if (isDeepStrictEqual(exact, identity)) return true;
+    // Before this guard, the legacy observer minted a timestamp incarnation for
+    // this same typed row. Retain its ownership across upgrade, including ended
+    // rows; never infer ownership from a shared session or turn alone.
+    return isDeepStrictEqual(exact, {...identity, incarnation: exact.incarnation})
+      && helpers.some(helper => Number.isSafeInteger(helper.at) && helper.at > 0
+        && String(helper.at) === identity.incarnation && helper.paneId === identity.paneId
+        && helper.provider === identity.provider && helper.sessionId === identity.sessionId
+        && isDeepStrictEqual(helper.followAssignment, projection.assignment)
+        && isDeepStrictEqual(helper.parentCaller, projection.helper.parentCaller));
+  });
+}
+
 let codeVersionCache = null;
 /** Identifies the handover code that is running (hash of the files that decide whether a handover works). */
 export function codeVersion() {
@@ -2101,6 +2123,7 @@ export class Bots {
       if (bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return 'bot-blocked-or-switching';
       if (!['observed', 'pending'].includes(event.state)) return 'event-state-' + event.state;
       if (reportReceiverOwnsCompletion(bot, event.identity)) return 'receiver-owns-completion';
+      if (exclusiveOwnerReturnOwnsCompletion(bot, event.identity, this.helpers(id))) return 'owner-return-owns-completion';
       const chat = this.strictTaskChat(id);
       if (!chat.some(row => row.role === 'operator' && row.id === parent.ownerMessageId)) return 'owner-request-gone';
       // Noam 10 Nov (button: 'Report right away'): a helper finished at 01:12 and its result was still hidden 7 hours later because the bot

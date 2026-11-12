@@ -18,6 +18,8 @@ import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE} from '../../scripts/lib/plan-p
 import {validReportOnlyGrant} from '../bridge/owner-report-recovery.mjs';
 import {createManualHelperReturnObserver} from '../bridge/helper-manual-return.mjs';
 import {checkStalledBots,STALL_AFTER_MS} from '../bridge/stall-wake.mjs';
+import {checkBotEvents} from '../bridge/bot-events.mjs';
+import {observeCodexCompletion} from '../bridge/helper-completions.mjs';
 
 const source=fileURLToPath(new URL('../bridge/owner-exclusive-launch.mjs',import.meta.url));
 const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-owner-exclusive-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return root;};
@@ -187,6 +189,73 @@ test('ordinary exclusive completion enrolls its original owner return once acros
  assert.equal(reopened.messages(f.id).filter(m=>m.role==='operator').length,1);assert.equal(Object.keys(reopened.read(f.id).helperEvents).length,1);
  assert.equal(fs.readdirSync(f.requestDir).filter(name=>name.endsWith('.request.json')).length,1,'no repeated terminal input or launch');
  const after=f.reopen();after.resumeInterrupted();await f.observe(after)();await f.returning(after)();assert.equal(f.returns(),1,'restart after publication cannot repeat the return');
+});
+
+test('ordinary exclusive completion has one producer across the legacy sweep',async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
+ const record=f.bots.read(f.id).ownerAssignments[f.body.assignmentId],o=record.reportObservation;
+ const lifecycle={source:o.proof.source,cursor:o.proof.completionCursor,activeTurn:null,more:false,completions:[{turnId:o.identity.turnId,cursor:o.proof.completionCursor,source:`${f.sourcePath}:${o.proof.completionOffset}`,startedAt:o.proof.startedAt,completedAt:o.proof.completedAt,result:o.resultPreview}]};
+ await checkBotEvents({bots:f.bots,panes:[f.pane],seen:new Map(),readAsk:async()=>null,readCompletion:()=>lifecycle,closeCheck:()=>[],head:()=>null});
+ assert.equal(Object.keys(f.bots.read(f.id).helperEvents).length,1,'legacy sweep must not mint a timestamp incarnation for the typed completion');
+ assert.equal(f.bots.helpers(f.id)[0].ended,undefined,'legacy sweep cannot retire the manual return helper');
+});
+
+for(const state of ['granted','claimed','cancelled','revoked','superseded'])test(`ordinary exclusive completion stays owned by manual return when ${state}`,async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
+ const b=f.bots.read(f.id);
+ if(state==='revoked')b.ownerAssignments[f.body.assignmentId].receiverRevocation={at:Date.now(),reason:'fixture'};
+ else if(state==='superseded')b.ownerTaskReturn.claimId=randomUUID();
+ else b.ownerTaskReturn.helperReturn.state=state;
+ f.bots.writeHelperState(b);
+ const event=Object.values(f.bots.read(f.id).helperEvents)[0];
+ f.bots.completionObservation=()=>({paused:false,draining:false,cancelled:false,botGeneration:event.parentIdentity.generationId,ownerMessageId:event.parentIdentity.ownerMessageId,activeTurn:null,sourceRevision:'fixture',observedAt:Date.now(),identity:event.identity,executionBlockers:{denials:{state:'clear',refs:[]},deliveries:{state:'clear',refs:[]}}});
+ assert.equal(f.bots.completionWakeVerdict(f.id,event),'owner-return-owns-completion','generic automation cannot replace a spent or unavailable manual grant');
+});
+
+test('persisted legacy duplicate remains passive after upgrade and grant revocation',async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
+ const b=f.bots.read(f.id),o=b.ownerAssignments[f.body.assignmentId].reportObservation,helper=f.bots.helpers(f.id)[0];
+ // Reproduce the previous producer directly, then reconstruct the host from disk.
+ observeCodexCompletion({bots:f.bots,bot:b,helper,pane:f.pane,now:Date.now(),safeToClose:false,closeCheck:()=>[],snapshot:()=>'',lifecycle:()=>({source:o.proof.source,cursor:o.proof.completionCursor,activeTurn:null,more:false,completions:[{turnId:o.identity.turnId,cursor:o.proof.completionCursor,source:`${f.sourcePath}:${o.proof.completionOffset}`,startedAt:o.proof.startedAt,completedAt:o.proof.completedAt,result:o.resultPreview}]})});
+ const saved=f.bots.read(f.id);assert.equal(Object.keys(saved.helperEvents).length,2);saved.ownerTaskReturn.helperReturn.state='cancelled';saved.ownerAssignments[f.body.assignmentId].receiverRevocation={at:Date.now()};f.bots.writeHelperState(saved);
+ const reopened=f.reopen();reopened.resumeInterrupted();
+ const legacy=Object.values(reopened.read(f.id).helperEvents).find(event=>event.identity.incarnation===String(helper.at));
+ assert.ok(legacy);assert.equal(reopened.completionWakeVerdict(f.id,legacy),'owner-return-owns-completion');
+ await f.returning(reopened)();assert.equal(f.returns(),0);
+ const rows=reopened.helpers(f.id);rows[0].parentCaller.taskClaimId=randomUUID();fs.writeFileSync(path.join(reopened.folder(f.id),'helpers.json'),JSON.stringify(rows));
+ assert.notEqual(reopened.completionWakeVerdict(f.id,legacy),'owner-return-owns-completion','shared session and turn do not prove historical typed ownership');
+});
+
+test('ordinary exclusive return remains once with both schedulers across restart',async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
+ const sweep=async bots=>{
+  bots.completionObservation=(_id,event)=>({paused:false,draining:false,cancelled:false,botGeneration:event.parentIdentity.generationId,ownerMessageId:event.parentIdentity.ownerMessageId,activeTurn:null,sourceRevision:'fixture',observedAt:Date.now(),identity:event.identity,executionBlockers:{denials:{state:'clear',refs:[]},deliveries:{state:'clear',refs:[]}}});
+  await checkBotEvents({bots,panes:[f.pane],seen:new Map(),readAsk:async()=>null,readCompletion:()=>{throw Error('typed follows must not enter legacy lifecycle');},closeCheck:()=>[],head:()=>null});
+ };
+ const reopened=f.reopen();reopened.resumeInterrupted();await sweep(reopened);await f.returning(reopened)();
+ for(let n=0;n<300&&reopened.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
+ await sweep(reopened);await f.returning(reopened)();
+ assert.equal(f.returns(),1);assert.equal(Object.keys(reopened.read(f.id).helperEvents).length,1);
+ assert.equal(reopened.messages(f.id).filter(m=>m.text==='The file matches. Verified.').length,1);
+ const after=f.reopen();after.resumeInterrupted();await sweep(after);await f.returning(after)();assert.equal(f.returns(),1);
+ assert.equal(fs.readdirSync(f.requestDir).filter(name=>name.endsWith('.request.json')).length,1);
+});
+
+for(const malformed of [false,true])test(`typed completion cannot use screen or silent fallback (malformed ${malformed})`,async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();
+ const b=f.bots.read(f.id);b.helperEvents={};b.helperEnrollments={};f.bots.writeHelperState(b);
+ if(malformed){const rows=f.bots.helpers(f.id);rows[0].followAssignment={kind:'owner-follow-delivery-v1'};fs.writeFileSync(path.join(f.bots.folder(f.id),'helpers.json'),JSON.stringify(rows));}
+ let wakes=0;f.bots.wake=()=>{wakes++;};
+ const now=Date.now()+180000,seen=new Map([[`${f.id}|${f.pane.id}`,{state:'working',idleSince:now-180000}]]);
+ await checkBotEvents({bots:f.bots,panes:[f.pane],now,seen,readAsk:async()=>null,readCompletion:()=>({unresolved:'unavailable'}),closeCheck:()=>[],head:()=>null});
+ assert.equal(wakes,0);assert.equal(Object.keys(f.bots.read(f.id).helperEvents).length,0);
+});
+
+test('typed helper still exposes its unanswered terminal prompt once',async t=>{
+ const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();let wakes=0;f.bots.wake=()=>{wakes++;};
+ const ask={id:'fixture-question',kind:'question',title:'Allow the next step?',options:[{key:'1',label:'Yes'},{key:'2',label:'No'}]};
+ for(let n=0;n<2;n++)await checkBotEvents({bots:f.bots,panes:[{...f.pane,turn:'waiting'}],seen:new Map(),readAsk:async()=>ask,readCompletion:()=>{throw Error('typed completion uses its own observer');},head:()=>null});
+ assert.equal(f.bots.messages(f.id).filter(row=>row.role==='terminal-ask').length,1);assert.equal(wakes,1);
 });
 
 for(const mode of ['new-owner','expired','missing-expiry','invalid-expiry','foreign-grant','stop','wrong-scope','changed-provider','conflicting-helper','incomplete-result'])test(`ordinary exclusive return refuses ${mode}`,async t=>{

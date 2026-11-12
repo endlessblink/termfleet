@@ -290,7 +290,10 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
       // S2.57: an async Codex question leaves the pane idle, so an idle Codex helper's record is read for an open question too. S2.71: so is an unknown one ("Connection unknown"): the record does not depend on the connection.
       const ask = state === 'waiting' || (['idle', 'unknown'].includes(state) && pane?.provider === 'codex') ? await readAsk(pane) : (onScreen === true ? null : onScreen);
-      if (pane?.provider === 'codex' && isCurrentPromptObservation(bots, round)) {
+      // Typed owner follows have their own exact input/completion observer and
+      // one-shot return. Legacy timestamp and screen fallbacks cannot own them.
+      const typedOwnerFollow = Boolean(h.followAssignment);
+      if (!typedOwnerFollow && pane?.provider === 'codex' && isCurrentPromptObservation(bots, round)) {
         observeCodexCompletion({ bots, bot: b, helper: h, pane, lifecycle: readCompletion, now, closeCheck,
           safeToClose: state === 'idle' && !pane.attention && !ask && !onScreen && !open,
           snapshot: () => leftOpen(bots, b.id, h.paneId, now) });
@@ -301,7 +304,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // Exact lifecycle publication precedes the aggregate-state fallback, so one
       // ended turn cannot receive both an inferred row and its accepted receipt row.
       // Codex tells its bot about a finish through its status hook; where that hook cannot run, its terminal state is the only signal there is.
-      const viaScreen = pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId);
+      const viaScreen = !typedOwnerFollow && (pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId));
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
       // The system itself tells Noam, without any model turn (R-21941): one plain row when the agent ends its turn.
       // A followed agent that is idle with no finish record since it was started is OWED a report, whatever this process saw (restart-proof: the chat record, not memory, decides; R-21941).
@@ -333,7 +336,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       }
       // The Codex hook can stay silent (its enrollment stuck on an old turn): after 2 idle minutes with no event for this pane, the screen state wakes the bot once (Noam 2 Nov: "dust finished but the agent never updates").
       let { idleSince = 0, silentWoke = false } = before;
-      if (!viaScreen) {
+      if (!typedOwnerFollow && !viaScreen) {
         if (state === 'idle') {
           if (before.state === 'working' || (!idleSince && h.followed)) { if (!idleSince || before.state === 'working') { idleSince = now; silentWoke = false; } }
           const hookSpoke = Object.values(bots.read?.(b.id)?.helperEvents || {}).some((e) => e?.identity?.paneId === h.paneId && Number(e.at) >= idleSince);
