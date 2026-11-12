@@ -91,7 +91,7 @@ test('a reply killed outside a restart is re-run once in place; only a second ki
 });
 
 // The real service: a throwaway bot mid-reply while the service gets the restart signal.
-test('real service restart with a throwaway bot mid-reply', { timeout: 120000 }, async t => {
+test('private bridge process restart with a throwaway bot mid-reply', { timeout: 120000 }, async t => {
   const root = tmp(), cfg = path.join(root, 'cfg'), home = path.join(root, 'home');
   for (const d of [cfg, home]) fs.mkdirSync(d);
   fs.mkdirSync(path.join(home, '.codex'));
@@ -100,12 +100,29 @@ test('real service restart with a throwaway bot mid-reply', { timeout: 120000 },
   const daemon = net.createServer(conn => {
     let raw = ''; conn.on('data', b => { raw += b; });
     conn.on('end', () => {
+      // A disconnected client may abandon its connection before sending a frame.
+      // Nonempty malformed input must still fail, rather than disappear as a probe.
+      if (raw.length === 0) { conn.end(); return; }
       const request = JSON.parse(raw); daemonRequests.push(request.type);
       conn.end(JSON.stringify({ type: request.type, reachable: true, sessions: [] }));
     });
   });
   await new Promise(resolve => daemon.listen(socket, resolve));
   t.after(() => daemon.close());
+  const fixtureExchange = chunks => new Promise((resolve, reject) => {
+    const conn = net.createConnection(socket); let reply = '';
+    conn.on('error', reject);conn.on('data', chunk => { reply += chunk; });
+    conn.on('end', () => resolve(reply));
+    conn.on('connect', () => {
+      if (!chunks.length) { conn.end(); return; }
+      conn.write(chunks[0]);
+      setImmediate(() => conn.end(chunks.slice(1).join('')));
+    });
+  });
+  assert.equal(await fixtureExchange([]), '', 'an abandoned connection is not a daemon command');
+  assert.deepEqual(daemonRequests, []);
+  assert.equal(JSON.parse(await fixtureExchange(['{"type":', '"status"}'])).type, 'status', 'partial frames are buffered until EOF');
+  daemonRequests.length = 0;
   const fake = path.join(root, 'fake-codex.mjs'), count = path.join(root, 'count');
   const services = [];
   // Keep the genuine issuer/validation, but use its explicit private test store.
