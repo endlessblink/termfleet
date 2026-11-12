@@ -90,7 +90,7 @@ test('a reply killed outside a restart is re-run once in place; only a second ki
   assert.equal(always.view(bot.id).messages.at(-1).role, 'error');
 });
 
-// The real service: a throwaway bot mid-reply while the service gets the restart signal.
+// A private bridge process: a throwaway bot mid-reply when it receives the restart signal.
 test('private bridge process restart with a throwaway bot mid-reply', { timeout: 120000 }, async t => {
   const root = tmp(), cfg = path.join(root, 'cfg'), home = path.join(root, 'home');
   for (const d of [cfg, home]) fs.mkdirSync(d);

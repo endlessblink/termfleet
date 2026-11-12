@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T21:00:52.973Z",
+  "updatedAt": "2026-11-12T21:10:42.854Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19712,8 +19712,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-12T21:00:52.973Z",
-          "note": "Bridge private release admission on 0bb8927884: 986 passed, 1 store-lock assertion failed; no waiver or promotion. Live metadata confirms bridge PID776017 and both retained operations unchanged. Owner disposition and installed interruption recovery pending."
+          "at": "2026-11-12T21:10:42.854Z",
+          "note": "Candidate 536a7ead1e: full private gate 988 pass 0 fail and both isolated bot-move checks pass without page errors. Exact red/green recovery proof recorded and immutable artifact built. Bridge not promoted; unknown-action disposition and installed interruption/recovery remain pending owner decision."
         }
       ],
       "owner": "termfleet",
@@ -19776,6 +19776,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Bridge private release admission on 0bb8927884: 986 passed, 1 store-lock assertion failed; no waiver or promotion. Live metadata confirms bridge PID776017 and both retained operations unchanged. Owner disposition and installed interruption recovery pending."
+        },
+        {
+          "at": "2026-11-12T21:10:42.854Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Candidate 536a7ead1e: full private gate 988 pass 0 fail and both isolated bot-move checks pass without page errors. Exact red/green recovery proof recorded and immutable artifact built. Bridge not promoted; unknown-action disposition and installed interruption/recovery remain pending owner decision."
         }
       ]
     },
