@@ -6,9 +6,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { Bots } from '../bridge/bots.mjs';
-import { BOT_STORES, COMMIT_FILE, readBotState, writeBotState, updateBotState, foldBotState, wholeBotJson } from '../bridge/bot-stores.mjs';
+import { BOT_STORES, COMMIT_FILE, botWriteLock, readBotState, writeBotState, updateBotState, foldBotState, wholeBotJson } from '../bridge/bot-stores.mjs';
+import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { WORK_ORDER_STORE } from '../bridge/work-order.mjs';
 import { readBotJson } from '../bridge/provider-state.mjs';
 import { readBotCallerState } from '../../scripts/lib/bot-caller.mjs';
@@ -90,15 +92,45 @@ test('an outside command saves through the same lock and never erases what the b
     child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`outside writer failed: ${err}`))));
   }));
   for (let n = 0; n < 25; n++) {
-    const now = bots.read(bot.id);
-    assert.equal(bots.write({ ...now, helperEvents: { ...now.helperEvents, [`e${n}`]: event(n) }, queued: [...(now.queued || []), `message ${n}`] }), true);
+    // This test proves serialized preservation, not nonblocking admission under
+    // arbitrary scheduler load. Bots.write may legitimately refuse a busy lock.
+    withFileMutationLock(botWriteLock(folder), () => {
+      const now = bots.read(bot.id);
+      assert.equal(bots.write({ ...now, helperEvents: { ...now.helperEvents, [`e${n}`]: event(n) }, queued: [...(now.queued || []), `message ${n}`] }), true);
+    }, { waitForWriter: true });
     await new Promise((r) => setTimeout(r, 2));
   }
   await Promise.all(children);
   const after = readBotState(folder, { strict: true });
   assert.equal(Object.keys(after.helperEvents).length, 25, 'every helper event is still there');
   assert.equal(after.queued.length, 25, 'every waiting message is still there');
+  assert.equal(after.watches.length, 20, 'outside writers retain their bounded watch history');
   assert.equal(fs.existsSync(path.join(folder, COMMIT_FILE)), false);
+});
+
+test('a bridge write refuses a held outside lock without changing saved state', async t => {
+  const dir=tmp();t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const bots=new Bots({dir,run:async()=>({}),fill:()=>null});
+  const {bot}=bots.create({name:'Contended writer',cwd:dir});
+  const folder=path.join(dir,bot.id),release=path.join(dir,'release');
+  const module=new URL('../../scripts/lib/helper-history.mjs',import.meta.url).href;
+  const script=`import fs from 'node:fs';import {withFileMutationLock} from ${JSON.stringify(module)};
+    withFileMutationLock(${JSON.stringify(botWriteLock(folder))},()=>{
+      process.stdout.write('locked\\n');const until=Date.now()+5000;
+      while(!fs.existsSync(${JSON.stringify(release)})&&Date.now()<until)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,10);
+    });`;
+  const child=spawn(process.execPath,['--input-type=module','-e',script],{stdio:['ignore','pipe','pipe']});
+  const exited=once(child,'exit');
+  try {
+    await Promise.race([once(child.stdout,'data'),exited.then(()=>assert.fail('holder exited before acquiring lock'))]);
+    const before=readBotState(folder,{strict:true});
+    assert.equal(bots.write({...bots.read(bot.id),queued:['must not be saved']}),false);
+    assert.deepEqual(readBotState(folder,{strict:true}),before);
+    assert.equal(fs.existsSync(path.join(folder,COMMIT_FILE)),false);
+  } finally {
+    fs.writeFileSync(release,'release');
+    assert.equal((await exited)[0],0);
+  }
 });
 
 test('an undo to a release from before the stores puts everything back into one bot.json first', () => {

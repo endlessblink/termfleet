@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T20:42:00.666Z",
+  "updatedAt": "2026-11-12T21:00:52.973Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19712,8 +19712,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-12T20:40:04.354Z",
-          "note": "55 recovery/barrier checks pass plus one actual-component checked-return reconstruction; red before both fixes. Three adjacent failures reproduced unchanged HEAD; installed interruption proof pending."
+          "at": "2026-11-12T21:00:52.973Z",
+          "note": "Bridge private release admission on 0bb8927884: 986 passed, 1 store-lock assertion failed; no waiver or promotion. Live metadata confirms bridge PID776017 and both retained operations unchanged. Owner disposition and installed interruption recovery pending."
         }
       ],
       "owner": "termfleet",
@@ -19770,6 +19770,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "55 recovery/barrier checks pass plus one actual-component checked-return reconstruction; red before both fixes. Three adjacent failures reproduced unchanged HEAD; installed interruption proof pending."
+        },
+        {
+          "at": "2026-11-12T21:00:52.973Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Bridge private release admission on 0bb8927884: 986 passed, 1 store-lock assertion failed; no waiver or promotion. Live metadata confirms bridge PID776017 and both retained operations unchanged. Owner disposition and installed interruption recovery pending."
         }
       ]
     },
@@ -19795,6 +19801,11 @@
           "kind": "focused-test",
           "at": "2026-11-12T20:42:00.666Z",
           "note": "14 Playwright grid-resize and terminal-geometry checks passed; old frozen sizing reproduced red; frontend build passed. Canonical map source checks have 3 baseline failures, installed resize proof pending."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T21:00:51.893Z",
+          "note": "Canonical installer promoted 62621de5db0d-3182c7baddcf-0a71f3758830-ce8ff41df776; verify:installed-release passes from exact release checkout. App PID3930831 and keeper3932640 unchanged. Running-window fill and resize pending screen approval; not resolved."
         }
       ],
       "owner": "termfleet",
@@ -19851,6 +19862,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "14 Playwright grid-resize and terminal-geometry checks passed; old frozen sizing reproduced red; frontend build passed. Canonical map source checks have 3 baseline failures, installed resize proof pending."
+        },
+        {
+          "at": "2026-11-12T21:00:51.893Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Canonical installer promoted 62621de5db0d-3182c7baddcf-0a71f3758830-ce8ff41df776; verify:installed-release passes from exact release checkout. App PID3930831 and keeper3932640 unchanged. Running-window fill and resize pending screen approval; not resolved."
         }
       ]
     }

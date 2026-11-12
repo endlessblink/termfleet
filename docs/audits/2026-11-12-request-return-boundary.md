@@ -1,6 +1,6 @@
 # Request return boundary — 12 November 2026
 
-Status: **in_progress — source fix and private reconstruction checks; not installed or reliable yet.**
+Status: **in_progress — delivery source fix and private reconstruction checks; monitor release installed on disk, running-app verification pending; not reliable yet.**
 
 ## One failed journey
 
@@ -41,7 +41,11 @@ Exact-commit regression proof for `62621de5db0d9eaf83ed4504e701203015722e3a` fai
 
 ## Installed verification gate
 
-No service, keeper, terminal, live input, or pending operation has been changed by this repair. Live unknown operation and separately held delivery `468b215f-ee05-471b-aaea-b3dad2a11760` remain intact.
+The bridge, keeper, terminal input, and pending operations remain unchanged. Live unknown operation and separately held delivery `468b215f-ee05-471b-aaea-b3dad2a11760` remain intact; authenticated read-back still shows bridge PID 776017 and both retained records.
+
+The canonical desktop installer completed and promoted monitor sizing revision `62621de5db0d` to immutable release `62621de5db0d-3182c7baddcf-0a71f3758830-ce8ff41df776`. `npm run verify:installed-release` passes from the exact release checkout; running it against the main checkout's different frontend build correctly rejects the mismatch. Binary SHA-256: `3182c7baddcf677ee8716d722d00e5e02d90e7edbaa335deeac0d392b27638ea`. This proves installed files and launcher provenance, not the running window or visual fill. Visible reopening/resize approval is pending.
+
+The second full bridge private release suite on `0bb8927884` passed 986 checks and failed the competing outside-command store test at `bot-stores-module.test.mjs:94`. The provider-picker test now passes. The untouched store test reproduced the same failure in isolation: it assumes every nonblocking writer succeeds under contention. Its preservation scenario now waits on the canonical reentrant lock; a separate child-held-lock check proves ordinary contended writes return false without changing saved state. Both focused tests pass. Production store behavior is unchanged; this does not establish that callers handle every refused write. Full release admission must run on this correction, with no waiver.
 
 Before promotion: exact-commit regression proof, release admission checks, and a forward/rollback path that preserves unknown operation records. Existing ship and rollback both restart a bridge; the old rollback target deletes anonymous unknowns and is not safe for this incident.
 
