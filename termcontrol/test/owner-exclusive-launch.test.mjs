@@ -17,6 +17,7 @@ import {createHelperCompletionObserver} from '../bridge/helper-completion-observ
 import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE} from '../../scripts/lib/plan-progress-recipe.mjs';
 import {validReportOnlyGrant} from '../bridge/owner-report-recovery.mjs';
 import {createManualHelperReturnObserver} from '../bridge/helper-manual-return.mjs';
+import {checkStalledBots,STALL_AFTER_MS} from '../bridge/stall-wake.mjs';
 
 const source=fileURLToPath(new URL('../bridge/owner-exclusive-launch.mjs',import.meta.url));
 const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-owner-exclusive-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return root;};
@@ -154,12 +155,12 @@ test('the launch is still refused while any other tool is in flight',async t=>{
  assert.equal(f.result?.ok,false);assert.equal(f.result.code,'exclusive_launch_owner_refused');
 });
 
-async function ordinaryReturnFixture(t){
+async function ordinaryReturnFixture(t,{completed=true}={}){
  const f=await launchFixture(t),intent=f.reportIntent,e=JSON.parse(intent.core.launchEnvelopeJson),runtimeRunId=randomUUID(),sessionId=randomUUID();
  const row=(type,payload)=>JSON.stringify({type,payload,timestamp:new Date().toISOString()})+'\n';
  const header=row('session_meta',{id:sessionId,cli_version:'0.164.0',history_mode:'legacy'}),start=row('event_msg',{type:'task_started',turn_id:'first'});
  const input=row('response_item',{type:'message',role:'user',content:[{type:'input_text',text:e.task}]})+row('event_msg',{type:'user_message',message:e.task});
- const file=path.join(f.root,`rollout-${sessionId}.jsonl`);fs.writeFileSync(file,header+start+input+row('event_msg',{type:'task_complete',turn_id:'first',last_agent_message:'The isolated artifact is ready.'}));
+ const file=path.join(f.root,`rollout-${sessionId}.jsonl`);fs.writeFileSync(file,header+start+input+(completed?row('event_msg',{type:'task_complete',turn_id:'first',last_agent_message:'The isolated artifact is ready.'}):''));
  const stat=fs.statSync(file),source=`${stat.dev}:${stat.ino}`;
  const nativeReceipt={version:1,authorityId:e.authorityId,requestId:e.requestId,assignmentId:e.claimId,coreSha256:intent.coreSha256,tabId:e.tabId,paneId:e.paneId,projectId:e.projectId,cwd:e.checkout,runtimeRunId,managedAgent:{version:1,provider:'codex',task:e.task},argvSubmitted:true,received:false};
  const binding={version:1,runtimeRunId,provider:'codex',sessionId,sourcePath:file,providerLifetime:{rootPid:100,rootStartTime:'1000',pid:101,startTime:'1001'},checkpoint:{source,cursor:Buffer.byteLength(header),activeTurn:null,activeStartedAt:null},firstInput:{version:1,source,headerCursor:Buffer.byteLength(header),headerSha256:createHash('sha256').update(header).digest('hex'),cliVersion:'0.164.0',historyMode:'legacy',turnId:'first',inputOffset:Buffer.byteLength(header+start),inputSha256:intent.core.assignment.framedSha256,startedAt:JSON.parse(start).timestamp}};
@@ -171,7 +172,7 @@ async function ordinaryReturnFixture(t){
  const returning=bots=>createManualHelperReturnObserver({automatic,bots,currentPanes:async()=>({daemon:true,panes:[pane]}),readQuestion:async()=>state.question,readLifecycle:()=>({source,cursor:stat.size,activeTurn:state.activeTurn,more:false,completions:[{turnId:'first'}]})});
  const artifact=path.join(f.root,'artifact');fs.writeFileSync(artifact,'verified fixture');let returns=0;
  const reopen=()=>{const bots=new Bots({dir:path.join(f.root,'bots'),fill:()=>null,providerGate:()=>{},run:async()=>{returns++;assert.equal(fs.readFileSync(artifact,'utf8'),'verified fixture');return {text:'The file matches. Verified.'};}});bots.ownerWordsBase=f.bots.ownerWordsBase;bots.requirementsDir=f.bots.requirementsDir;bots.preflight=()=>({ok:true});bots.terminalDigest=()=>'';bots.liveNow=()=>null;return bots;};
- return {...f,observe,returning,reopen,state,returns:()=>returns};
+ return {...f,observe,returning,reopen,state,pane,sourcePath:file,returns:()=>returns};
 }
 test('ordinary exclusive completion enrolls its original owner return once across interruption',async t=>{
  const f=await ordinaryReturnFixture(t);assert.equal(validReportOnlyGrant(f.reportIntent),false);
@@ -220,4 +221,24 @@ for(const mode of ['question','active-turn'])test(`ordinary exclusive return wai
  f.state.question=null;f.state.activeTurn=null;await f.returning(reopened)();
  for(let n=0;n<300&&reopened.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
  assert.equal(f.returns(),1);
+});
+
+for(const mode of ['verified-busy','native-only','stale-presence','wrong-session','wrong-runtime','wrong-lifetime','unknown-presence','idle','dead','superseded','completed','partial-source'])test(`stall detection keeps exact exclusive work: ${mode}`,async t=>{
+ const f=await ordinaryReturnFixture(t,{completed:mode==='completed'});await f.observe(f.bots)();
+ const now=Date.now()+STALL_AFTER_MS+1000,b=f.bots.read(f.id),record=b.ownerAssignments[f.body.assignmentId],binding=record.launchObservation.sessionBinding;
+ const pane={...f.pane,turn:'working',producing:true,providerPresence:{state:'running',provider:'codex',sessionId:f.pane.sessionId,runtimeRunId:f.pane.runtimeRunId,observedAt:now,...binding.providerLifetime}};
+ f.bots.openWork=()=>[{id:b.ownerTaskReturn.requestIds[0],status:'new',at:1}];let wakes=0;f.bots.wake=()=>{wakes++;};
+ if(mode==='native-only'){record.launchObservation.sessionBinding=null;fs.writeFileSync(path.join(f.bots.folder(f.id),'bot.json'),JSON.stringify(b));}
+ if(mode==='stale-presence')pane.providerPresence.observedAt=now-1001;
+ if(mode==='wrong-session')pane.sessionId=randomUUID();
+ if(mode==='wrong-runtime')pane.runtimeRunId=randomUUID();
+ if(mode==='wrong-lifetime')pane.providerPresence.rootStartTime='999';
+ if(mode==='unknown-presence')pane.providerPresence.state='unknown';
+ if(mode==='idle'){pane.turn='idle';pane.producing=false;}
+ if(mode==='dead')pane.alive=false;
+ if(mode==='superseded'){b.ownerTaskReturn.claimId=randomUUID();f.bots.writeHelperState(b);}
+ if(mode==='partial-source')fs.appendFileSync(f.sourcePath,'{');
+ // No legacy helper row can explain the suppression under test.
+ fs.writeFileSync(path.join(f.bots.folder(f.id),'helpers.json'),'[]');
+ checkStalledBots({bots:f.bots,panes:[pane],now});assert.equal(wakes,mode==='verified-busy'?0:1);
 });

@@ -4,6 +4,8 @@
 // moves the work or says honestly why not. Off switch: TERMFLEET_STALL_WAKE=0.
 import fs from 'node:fs';
 import path from 'node:path';
+import {ownerReportProjection} from './owner-report-intent.mjs';
+import {readOwnerInitialInput} from './owner-follow-completion.mjs';
 
 export const STALL_AFTER_MS = 15 * 60_000;
 export const STALL_EVERY_MS = 60 * 60_000;
@@ -14,6 +16,30 @@ const QUIET_ROLES = new Set(['operator', 'bot', 'error', 'handoff', 'terminal-as
 
 const stateFile = (bots, id) => path.join(bots.folder(id), 'stall-wake.json');
 const readState = (bots, id) => { try { return JSON.parse(fs.readFileSync(stateFile(bots, id), 'utf8')); } catch { return {}; } };
+
+// A native launch alone is not live work. Require its exact original input to
+// remain active under a fresh observation of the same provider process lifetime.
+function exclusiveWorkBusy(bots,id,open,panes,now){
+  try{
+    const bot=bots.read(id),claim=bot?.ownerTaskReturn,projection=ownerReportProjection(bot?.ownerAssignments?.[claim?.claimId]);
+    const a=projection?.assignment,first=projection?.firstInput;
+    if(!first || claim?.taskAssignmentVersion!==1 || !['executing','produced-unverified'].includes(claim.state)
+      || a.botId!==id || a.claimId!==claim.claimId || a.ownerMessageId!==claim.messageId
+      || a.generationId!==bot.generationId || a.generationId!==claim.generationId
+      || a.issuingTurnId!==claim.helperReturn?.issuingTurnId || !bots.ownerReturnScope(id,claim)
+      || JSON.stringify(a.requestIds)!==JSON.stringify(claim.requestIds) || !open.some(item=>a.requestIds.includes(item.id)))return false;
+    const matches=panes.filter(p=>p.id===a.paneId);if(matches.length!==1)return false;
+    const pane=matches[0],presence=pane.providerPresence;
+    if(!pane.alive || pane.sleeping || pane.provider!==a.provider || pane.sessionId!==a.sessionId || pane.runtimeRunId!==projection.runtimeRunId
+      || !(pane.turn==='working'||pane.turn==='waiting'||pane.producing) || presence?.state!=='running'
+      || presence.provider!==pane.provider || presence.sessionId!==pane.sessionId || presence.runtimeRunId!==pane.runtimeRunId
+      || !Number.isSafeInteger(presence.observedAt)||presence.observedAt>now||now-presence.observedAt>1000
+      || !['rootPid','rootStartTime','pid','startTime'].every(key=>presence[key]===projection.providerLifetime[key]))return false;
+    const observed=readOwnerInitialInput(projection.helper,pane,{file:projection.sourcePath,headerBinding:{source:a.checkpoint.source,cursor:a.checkpoint.cursor,headerSha256:first.headerSha256,cliVersion:first.cliVersion,historyMode:first.historyMode}});
+    return !observed.unresolved && !observed.completion && observed.activeTurn===first.turnId
+      && JSON.stringify(observed.receipt)===JSON.stringify(first);
+  }catch{return false;}
+}
 
 export function checkStalledBots({ bots, panes = [], now = Date.now(), env = process.env }) {
   if (env.TERMFLEET_STALL_WAKE === '0') return [];
@@ -31,6 +57,7 @@ export function checkStalledBots({ bots, panes = [], now = Date.now(), env = pro
     if (now - Number(state.wokeAt || 0) < STALL_EVERY_MS) continue;
     const signature = open.map((w) => `${w.id}:${w.status}`).sort().join('|');
     if (state.signature === signature && now - Number(state.wokeAt || 0) < STALL_SAME_SET_MS) continue;
+    if(exclusiveWorkBusy(bots,b.id,open,panes,now))continue;
     const list = open.slice(0, 8).map((w) => `${w.id} (${w.status}): "${String(w.words || '').replace(/\s+/g, ' ').slice(0, 100)}"`).join('; ');
     // Remember first: a crash between the two must never make it wake every sweep.
     try { fs.writeFileSync(stateFile(bots, b.id), JSON.stringify({ wokeAt: now, count: open.length, signature })); } catch { continue; }
