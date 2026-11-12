@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T21:10:42.854Z",
+  "updatedAt": "2026-11-12T22:27:15.483Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19714,6 +19714,16 @@
           "kind": "focused-test",
           "at": "2026-11-12T21:10:42.854Z",
           "note": "Candidate 536a7ead1e: full private gate 988 pass 0 fail and both isolated bot-move checks pass without page errors. Exact red/green recovery proof recorded and immutable artifact built. Bridge not promoted; unknown-action disposition and installed interruption/recovery remain pending owner decision."
+        },
+        {
+          "kind": "live-desktop",
+          "at": "2026-11-12T22:06:41.640Z",
+          "note": "Installed delivery trial remains FAILED before assignment: own bot21330086fe50 accepted requests, custom launch refused prospective options and registered-project form later demanded task. No helper or assignment created, no interruption trial yet. Native monitor passed independently. Caller scope investigation ongoing; do not resolve reliability issue."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T22:15:16.865Z",
+          "note": "Approved interruption completed on unify-536a7ead1e: sealed and stopped bridge only; helper saved result22:14:10Z and provider completion22:14:14Z while bridge inactive. Restart PID3838820 loaded22:14:43Z, exact source verified, maintenance marker archived, original held delivery hash unchanged. Parent return still being checked."
         }
       ],
       "owner": "termfleet",
@@ -19782,13 +19792,31 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Candidate 536a7ead1e: full private gate 988 pass 0 fail and both isolated bot-move checks pass without page errors. Exact red/green recovery proof recorded and immutable artifact built. Bridge not promoted; unknown-action disposition and installed interruption/recovery remain pending owner decision."
+        },
+        {
+          "at": "2026-11-12T22:00:13.702Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Owner-approved standard ship536a7ead1e succeeded with private smoke. Authenticated loaded PID3508734 source0851024ae842d0bc428d02a84bddca22a1c3bf729a63059ea9ec96bd04b04134; automatic pausedfalse after maintenance release; exact unknown action archived with original digest and held delivery unchanged. Installed request interruption test now active, not resolved."
+        },
+        {
+          "at": "2026-11-12T22:06:41.640Z",
+          "type": "evidence",
+          "kind": "live-desktop",
+          "note": "Installed delivery trial remains FAILED before assignment: own bot21330086fe50 accepted requests, custom launch refused prospective options and registered-project form later demanded task. No helper or assignment created, no interruption trial yet. Native monitor passed independently. Caller scope investigation ongoing; do not resolve reliability issue."
+        },
+        {
+          "at": "2026-11-12T22:15:16.865Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Approved interruption completed on unify-536a7ead1e: sealed and stopped bridge only; helper saved result22:14:10Z and provider completion22:14:14Z while bridge inactive. Restart PID3838820 loaded22:14:43Z, exact source verified, maintenance marker archived, original held delivery hash unchanged. Parent return still being checked."
         }
       ]
     },
     {
       "id": "TF-185",
       "title": "Map monitor leaves blank space below a frozen terminal grid",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [
@@ -19812,6 +19840,11 @@
           "kind": "installed-release",
           "at": "2026-11-12T21:00:51.893Z",
           "note": "Canonical installer promoted 62621de5db0d-3182c7baddcf-0a71f3758830-ce8ff41df776; verify:installed-release passes from exact release checkout. App PID3930831 and keeper3932640 unchanged. Running-window fill and resize pending screen approval; not resolved."
+        },
+        {
+          "kind": "live-desktop",
+          "at": "2026-11-12T21:58:42.786Z",
+          "note": "Owner-approved native check: UI3476629 loaded62621de5db0d; keeper3932640 unchanged. Target557b PID3047611 fills card after reopen, grows720to780 and shrinks720 with footer within10px; no stretched glyphs. Screenshots235526 sha c42fa7fe54b428861fe2943a5c2c376f86ee65f2821a11b316295eee6ff902ec,235714 sha856ed92b9e52d582a2e26bf6b63c4f2de4662cd17df3867139aebd1d7dcb69f9,235733 shaf25b0c3896c7dec9dcce1fdfa58419153e10674b96ac871962eb6e94b480be72. Six sessions intact immediately after reopen; later two explicit closes of unknown origin, no session close issued by this work."
         }
       ],
       "owner": "termfleet",
@@ -19874,6 +19907,136 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": "Canonical installer promoted 62621de5db0d-3182c7baddcf-0a71f3758830-ce8ff41df776; verify:installed-release passes from exact release checkout. App PID3930831 and keeper3932640 unchanged. Running-window fill and resize pending screen approval; not resolved."
+        },
+        {
+          "at": "2026-11-12T21:58:42.786Z",
+          "type": "evidence",
+          "kind": "live-desktop",
+          "note": "Owner-approved native check: UI3476629 loaded62621de5db0d; keeper3932640 unchanged. Target557b PID3047611 fills card after reopen, grows720to780 and shrinks720 with footer within10px; no stretched glyphs. Screenshots235526 sha c42fa7fe54b428861fe2943a5c2c376f86ee65f2821a11b316295eee6ff902ec,235714 sha856ed92b9e52d582a2e26bf6b63c4f2de4662cd17df3867139aebd1d7dcb69f9,235733 shaf25b0c3896c7dec9dcce1fdfa58419153e10674b96ac871962eb6e94b480be72. Six sessions intact immediately after reopen; later two explicit closes of unknown origin, no session close issued by this work."
+        },
+        {
+          "at": "2026-11-12T21:59:15.591Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "Installed native app visual grow/shrink check passed for reported card; exact release and screenshots recorded. Owner trial remains separate; no broad reliability claim."
+        }
+      ]
+    },
+    {
+      "id": "TF-186",
+      "title": "Finished helper lacks a verified session receipt",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "A launched helper completes but original chat remains waiting without its result",
+      "rootCause": "",
+      "guard": "Large legitimate session header and targeted fresh provider observation retain exact input binding",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-12T22:21:43.771Z",
+          "note": "152 focused provider/launch/follow/passive-observer checks pass. Two new integrated cases RED before fix; parser-only correction exposed remaining 8KiB validator. HTTP fixture standalone was safety-refused without temporary plan database; full private gate remains parent-owned."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-12T22:21:44.570Z",
+          "note": "Owned installed checkpoint saved in .captures/reliability-20261112/checkpoint.json: same helper result22:14:10Z completion22:14:14Z while bridge stopped; restart left session binding unverified. Header22649 and coarse unknown independently reproduced; no helper replay or return grant change."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-12T22:26:53.636Z",
+          "note": "Installedc6e50420 PID4059216 after992passing private checks reads SAME saved assignment after interrupted bridge: sessionBoundtrue headerCursor22649, reportObservationobserved, original turn01a1d1d0-1220-7381-b230-9fe1a6df5312 complete. No launch/input replay. Separate ordinary parent-return enrollment gap remains: helpers empty, events0."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Reproduce header bounds and exhausted fleet observation independently",
+      "history": [
+        {
+          "at": "2026-11-12T22:17:38.309Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-12T22:17:57.754Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Installed exact helper completed but large header and exhausted provider scan block source receipt; no replay authorized"
+        },
+        {
+          "at": "2026-11-12T22:17:58.211Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Read-only exact source probe reports running with header22649 then Session header is incomplete; API coarse presence unknown"
+        },
+        {
+          "at": "2026-11-12T22:21:11.944Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Large paginated header and exhausted fleet scan both fail before source correction; parser-only correction separately exposes 8KiB validator"
+        },
+        {
+          "at": "2026-11-12T22:21:12.513Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Align bounded headers and reobserve only exact native-owned unknown pane without changing fleet budget or replay authority"
+        },
+        {
+          "at": "2026-11-12T22:21:13.070Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Focused receipt and identity regressions pass; installed same-assignment recovery and original chat answer remain unverified"
+        },
+        {
+          "at": "2026-11-12T22:21:43.771Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "152 focused provider/launch/follow/passive-observer checks pass. Two new integrated cases RED before fix; parser-only correction exposed remaining 8KiB validator. HTTP fixture standalone was safety-refused without temporary plan database; full private gate remains parent-owned."
+        },
+        {
+          "at": "2026-11-12T22:21:44.570Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Owned installed checkpoint saved in .captures/reliability-20261112/checkpoint.json: same helper result22:14:10Z completion22:14:14Z while bridge stopped; restart left session binding unverified. Header22649 and coarse unknown independently reproduced; no helper replay or return grant change."
+        },
+        {
+          "at": "2026-11-12T22:25:56.947Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "c6e50420 normal ship passed after992 private checks and both isolated move checks; exact regression fails live536a7ead1e and passes candidate. Loaded PID4059216 at22:25:38.010Z aggregate source449bc8d9bcac26cb99b4a5e6f741b51178b0b94a037d5f0f5aeca773823502f5. Unpaused, original held delivery unchanged. Existing saved assignment recovery readback in progress; parent return not claimed."
+        },
+        {
+          "at": "2026-11-12T22:26:53.636Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Installedc6e50420 PID4059216 after992passing private checks reads SAME saved assignment after interrupted bridge: sessionBoundtrue headerCursor22649, reportObservationobserved, original turn01a1d1d0-1220-7381-b230-9fe1a6df5312 complete. No launch/input replay. Separate ordinary parent-return enrollment gap remains: helpers empty, events0."
+        }
+      ]
+    },
+    {
+      "id": "TF-187",
+      "title": "Verified ordinary helper result never returns to its owner chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "An exclusive helper completes with a verified result but has no ordinary return enrollment",
+      "rootCause": "",
+      "guard": "Real owner intake exclusive launch completion and return across restart",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Prove missing ordinary enrollment with a failing regression while preserving fixed receivers",
+      "history": [
+        {
+          "at": "2026-11-12T22:27:15.482Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
