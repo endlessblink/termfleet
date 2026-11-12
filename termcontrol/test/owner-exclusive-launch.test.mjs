@@ -207,7 +207,7 @@ for(const mode of ['new-owner','expired','missing-expiry','invalid-expiry','fore
   // Keep passive observation separate: remove its full capture before attempting enrollment.
   const enroll=f.bots.observeExclusiveOwnerReturn;f.bots.observeExclusiveOwnerReturn=()=>false;await f.observe(f.bots)();f.bots.observeExclusiveOwnerReturn=enroll;
   const b=f.bots.read(f.id),o=b.ownerAssignments[f.body.assignmentId].reportObservation;delete o.resultCapture;o.resultCompleteness='preview-only';fs.writeFileSync(path.join(f.bots.folder(f.id),'bot.json'),JSON.stringify(b));
-  f.bots.observeExclusiveOwnerReturn(f.id);
+  f.bots.observeExclusiveOwnerReturn?.(f.id);
  }else await f.observe(f.bots)();
  assert.equal(Object.keys(f.bots.read(f.id).helperEvents||{}).length,0);
  if(mode!=='conflicting-helper')assert.equal(f.bots.helpers(f.id).length,0,'refusal cannot enroll helper authority');
