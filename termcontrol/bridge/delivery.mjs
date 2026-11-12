@@ -136,6 +136,22 @@ export function savedProjectHook(hook, { roots = [], saved = savedInHistory, hom
   return saved(file) === true;
 }
 
+const isFile = (file) => { try { return fs.statSync(file).isFile(); } catch { return false; } };
+
+/**
+ * A hook that runs a script saved in the history of a project Noam already trusts, whichever hooks
+ * file names it. The first real start after the rule above (12 Nov 2026) was still refused:
+ * TermFleet's own status hook is named in his home folder's hooks file and lives in the TermFleet
+ * project, which the installed copy does not count as its own folder. Every file the command names
+ * must be saved with no edit on top; a command that names no existing file is never checked this way.
+ */
+export function savedScriptHook(hook, { roots = [], saved = savedInHistory, exists = isFile } = {}) {
+  const named = [...String(hook?.command || '').matchAll(/"(\/[^"]+)"|'(\/[^']+)'|(?:^|[\s=])(\/[^\s"']+)/g)]
+    .map((m) => path.resolve(m[1] || m[2] || m[3])).filter((file) => exists(file));
+  if (!named.length) return false;
+  return named.every((file) => roots.some((r) => file.startsWith(`${r}/`)) && saved(file) === true);
+}
+
 /**
  * What to do about a trust prompt on screen: { press } to answer it, { error } to report, or
  * null when there is none.
@@ -149,12 +165,12 @@ export function trustDecision(screen, { pending, home, root, cwd = null, folderR
   if (!prompt) return null;
   const waiting = pending ?? pendingCodexHooks({ home, cwd: cwd || process.cwd() });
   const roots = folderRoots ?? trustedFolderRoots({ home });
-  const savedOnes = waiting.filter((h) => !ownHook(h.command, { home, root }) && savedProjectHook(h, { roots, saved, home }));
+  const savedOnes = waiting.filter((h) => !ownHook(h.command, { home, root }) && (savedProjectHook(h, { roots, saved, home }) || savedScriptHook(h, { roots, saved })));
   const foreign = waiting.filter((h) => !ownHook(h.command, { home, root }) && !savedOnes.includes(h));
   if (foreign.length) return { error: `The new Codex terminal is waiting for Noam to review ${foreign.length} unknown hook${foreign.length === 1 ? '' : 's'} (${foreign.map((h) => h.command.slice(0, 80)).join('; ')}). It will not start until he does; tell him in one plain sentence.` };
   if (!prompt.trustOption) return { error: 'The new Codex terminal shows its hook review, but its "Trust all and continue" choice is not on screen; it will not start until someone answers it.' };
   return { press: prompt.trustOption, note: savedOnes.length
-    ? `Answered Codex's hook review with "Trust all and continue": ${savedOnes.length} waiting hook${savedOnes.length === 1 ? ' is' : 's are'} saved in this project's history (${savedOnes.map((h) => h.command.slice(0, 80)).join('; ')}); the rest are TermFleet's own.`
+    ? `Answered Codex's hook review with "Trust all and continue": ${savedOnes.length} waiting hook${savedOnes.length === 1 ? ' is' : 's are'} saved in the history of a project he trusts (${savedOnes.map((h) => h.command.slice(0, 80)).join('; ')}); the rest are TermFleet's own.`
     : 'Answered Codex\'s hook review with "Trust all and continue" (only TermFleet\'s own hooks were waiting).' };
 }
 
