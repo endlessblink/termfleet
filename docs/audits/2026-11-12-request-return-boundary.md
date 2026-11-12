@@ -37,6 +37,8 @@ Focused command: `node --test termcontrol/test/recovery-refusal-isolation.test.m
 
 Return integration alone: **1 passed**. Broader adjacent suite: **43 passed, 3 failed**. The identical three failures reproduce on untouched `ebe1b162` in a private nested checkout: dependent-approval fixture admits a parent run; a scheduled interrupted marker fixture expects global pause; cadence source extraction includes `import.meta` in a classic VM script. These are not declared repaired or waived for release.
 
+Exact-commit regression proof for `62621de5db0d9eaf83ed4504e701203015722e3a` fails on installed `865ad148e9` and passes on candidate. Immutable bridge artifact `unify-62621de5db` built without promotion. The first full private release suite passed 986 checks and failed one provider-picker retry assertion: its `/Codex/` success wait already matched Claude's backup label before the retry request. The test now awaits the visible refusal and actual successful POST response, then checks Codex as primary, retaining retry-count and persisted-receipt assertions; the named test passes. Full release admission must be rerun on that test correction.
+
 ## Installed verification gate
 
 No service, keeper, terminal, live input, or pending operation has been changed by this repair. Live unknown operation and separately held delivery `468b215f-ee05-471b-aaea-b3dad2a11760` remain intact.

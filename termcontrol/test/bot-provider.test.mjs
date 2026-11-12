@@ -249,13 +249,18 @@ for(const event of [{type:'thread.started',thread_id:'11111111-1111-4111-8111-11
         : route.continue();
     });
     await page.locator('[data-provider="codex"]').click();
-    for (let i = 0; i < 100 && attempts < 1; i++) await wait(10);
+    await page.waitForFunction(() => document.querySelector('.skill-picker [role="status"]')?.textContent === 'Please try again.');
     await page.waitForFunction(() => {
       const button = document.querySelector('[data-provider="codex"]');
       return button && !button.disabled && button.getBoundingClientRect().height > 0;
     });
-    await page.locator('[data-provider="codex"]').click();
-    await page.waitForFunction(() => /Codex/.test(document.querySelector('.bot-brain')?.textContent || ''));
+    const [retryResponse] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/provider' && response.request().method() === 'POST' && response.status() === 200),
+      page.locator('[data-provider="codex"]').click(),
+    ]);
+    assert.equal((await retryResponse.json()).ok, true);
+    // Claude's backup label also contains Codex; wait for the primary provider.
+    await page.waitForFunction(() => /^Codex(?:\s|$)/.test(document.querySelector('.bot-brain')?.textContent || ''));
     assert.equal(attempts, 2);
     for(let n=0;n<200&&(!state().lastProviderSwitch?.verifiedAt||state().providerSwitch);n++)await wait(10);
     assert.ok(state().lastProviderSwitch?.verifiedAt,'the genuine restricted context receipt must settle before persistence is claimed');
@@ -266,7 +271,7 @@ for(const event of [{type:'thread.started',thread_id:'11111111-1111-4111-8111-11
     assert.equal(persisted.provider, 'codex');
     assert.equal(persisted.active, 'codex');
     await page.reload();
-    await page.waitForFunction(() => /Codex/.test(document.querySelector('.bot-brain')?.textContent || ''));
+    await page.waitForFunction(() => /^Codex(?:\s|$)/.test(document.querySelector('.bot-brain')?.textContent || ''));
     displayedState = 'working';
     await page.waitForFunction(() => getComputedStyle(document.querySelector('header .bot-avatar.head')).animationName.includes('bot-working-pulse'));
     const workingAvatar = await page.locator('header .bot-avatar.head').elementHandle();
