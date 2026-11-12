@@ -687,7 +687,7 @@ async function main(argv) {
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not started: ${error.message}`, 3); }
     const args = ['spawn'];
-    for (const key of ['provider', 'model', 'cwd', 'title', 'goal', 'near']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
+    for (const key of ['provider', 'model', 'cwd', 'title', 'goal', 'near', 'why']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
     if (scoped) {
       if (flags.model || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, near and goal overrides are unsupported.', 3);
       args.push('--scope-reservation', scoped.reservationPath, '--no-start-app');

@@ -15,7 +15,7 @@
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { spawn as launch, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
@@ -43,6 +43,7 @@ usage:
   termfleet-child spawn [--provider <${PROVIDERS.join("|")}>] (--task "<text>" | --task-file FILE | --dropoff FILE)
                         [--goal "<one plain sentence>"] [--title "<card title>"] [--model sonnet|haiku|opus] [--project-id ID | --near PROJECT_DIR] [--separate | --replace] [--allow-thin] [--allow-no-words] [--cwd DIR] [--bot REGISTRY_ID] [--timeout SECONDS] [--no-start-app]
   (no --provider: a new terminal starts in Codex; Claude requires a separately verified owner exception)
+  From an agent or bot, a helper needs --provider and --why "<how hard the task is and why this agent>": nothing is chosen for you.
   termfleet-child status
   termfleet-child --help | --version
 
@@ -55,6 +56,27 @@ A handover always continues in the same agent you are (Codex stays Codex, Claude
 Registered bot checkouts are checked automatically before launch; --bot selects an explicit reference.
 --scope-reservation FILE uses only a current host-authorized native scoped helper; it never falls back to an ordinary terminal.
 BOT_WORKFLOW_CHECKER and BOT_REGISTRY_PATH configure a fleet installed elsewhere.`;
+
+// Noam 12 Nov 2026 (R-27345, R-27346): "outside agents shouldnt automatically open only codex - they should ask which
+// to open and decide on the correct complexity of the task to decide which model", "intelligently"; then his button
+// answer "The starting agent". What the starter is told when it has not chosen.
+export const CHOICE_HELP = [
+  'nothing was started. You are starting a helper, so you choose its agent; nothing is chosen for you.',
+  'Judge how hard the task is, then run this again with:',
+  '  --provider codex|claude --why "<one line: how hard the task is and why this agent>"   (for Claude also --model haiku|sonnet|opus)',
+  'Guide: routine, mechanical or well-specified work (builds, tests, clear fixes) goes to Codex.',
+  'Pick Claude only when the job needs complex reasoning, a design decision or handling a conversation; it uses',
+  "Noam's limited Claude allowance (haiku for lookups, sonnet for ordinary changes, opus for the hardest work).",
+  'Do not default to the agent you are.',
+].join('\n');
+
+/** The starter's choice, kept so it can be read later: who chose which agent for what, and why. */
+function recordChoice(entry) {
+  try {
+    mkdirSync(dataRoot(), { recursive: true, mode: 0o700 });
+    appendFileSync(join(dataRoot(), 'agent-choices.jsonl'), `${JSON.stringify({ at: Date.now(), ...entry })}\n`, { mode: 0o600 });
+  } catch { /* the start itself does not depend on the record */ }
+}
 
 function fail(message, code = 1) {
   // A preflight rejection must remain actionable when this CLI is used through pipes.
@@ -441,6 +463,15 @@ async function spawnCommand(options) {
       writeSync(2, `termfleet-child: a handover continues in the same agent as you (${caller.provider}), not ${provider}.\n`);
     }
     provider = caller.provider;
+  }
+  // An agent or bot that starts a helper says which agent it picks and why (CHOICE_HELP). A service with no
+  // judgement of its own (no agent behind the call) keeps the rule below. Handovers and project launches are not helpers.
+  const startedByAgent = Boolean(parentPaneId || process.env.TERMFLEET_BOT_ID);
+  if (startedByAgent && !handover && projectId === undefined) {
+    const why = typeof options.why === "string" ? options.why.trim() : "";
+    if (!provider || why.split(/\s+/).filter(Boolean).length < 3) fail(CHOICE_HELP, 2);
+    recordChoice({ by: parentPaneId || `bot:${process.env.TERMFLEET_BOT_ID}`, provider, model: typeof options.model === "string" ? options.model : null, why: why.slice(0, 400), title: title || null });
+    writeSync(2, `termfleet-child: ${provider}${typeof options.model === "string" ? ` (${options.model})` : ""} chosen by the starter: ${why.slice(0, 200)}\n`);
   }
   // Automatic work stays in Codex; task prose cannot authorize Claude.
   if (!provider && !handover) {
