@@ -135,12 +135,23 @@ out({type:'item.completed',item:{type:'agent_message',text:'Private checked repo
   for(let n=0;n<400&&read().ownerAssignments[caller.assignmentId].report.state!=='delivered';n++)await delay(100);
   const record=read().ownerAssignments[caller.assignmentId];
   assert.equal(record.reportObservation?.resultCompleteness,'complete','passive observation survives the ended original caller');
-  // Both completion observers (owner follow and ordinary helper sweep) record this one
-  // finished turn; wait for both, so a late ordinary wake cannot hide behind timing.
+   // Wait for the actual legacy sweep, not a second event: typed follows have
+   // one completion producer. Its diagnostic receipt proves that the competing
+   // scheduler ran before checking that it created neither an event nor a wake.
   const completions=()=>Object.values(read().helperEvents||{}).filter(event=>event.identity?.kind==='completion'&&event.identity.turnId==='http-exact-work');
-  for(let n=0;n<600&&completions().length<2;n++)await delay(100);
-  assert.equal(completions().length,2,'both completion observers recorded the finished turn');await delay(1500);
-  assert.deepEqual(completions().map(event=>event.state),['observed','observed'],'the checked receiver owns this turn; no parent wake is queued');
+   const helper=JSON.parse(fs.readFileSync(path.join(config,'bots',id,'helpers.json'))).find(row=>row.followAssignment?.claimId===caller.assignmentId);
+   assert.ok(helper,'exact typed helper enrollment exists');
+   const swept=()=>{
+    try{return fs.readFileSync(path.join(config,'followed-trace.jsonl'),'utf8').trim().split('\n').some(line=>{
+     const split=line.indexOf(' '),at=Number(line.slice(0,split)),trace=JSON.parse(line.slice(split+1));
+     return at>=helper.at&&trace.bot===id&&trace.pane===helper.paneId.slice(-8)&&trace.available===true&&trace.state==='idle';
+    });}catch{return false;}
+   };
+   for(let n=0;n<600&&!swept();n++)await delay(100);
+   assert.equal(swept(),true,'legacy scheduler observed this enrolled finished helper');await delay(1500);
+   assert.equal(completions().length,1,'one typed completion producer owns the finished turn');
+   assert.deepEqual(completions()[0].identity,record.reportObservation.identity,'the receipt is the exact assigned completion, not a timestamp duplicate');
+   assert.equal(completions()[0].state,'observed','the checked receiver owns this turn; no parent wake is queued');
   assert.equal(fs.readFileSync(parentRuns,'utf8').trim().split('\n').length,1,'receiver never starts another model');
   assert.equal(requests.filter(request=>request.type==='writeAgentSession').length,2,'receiver never replays terminal input');
   assert.equal(record.report.state,'delivered','prospectively admitted report-only receiver must deliver after original caller exit; '+JSON.stringify({receiverAttempt:record.receiverAttempt,bot:((b)=>({paused:b.paused,inflight:b.inflight,blocked:b.blocked,retry:b.retry,provider:b.provider,active:b.active,sessions:b.sessions}))(read())})+'\n'+output);
