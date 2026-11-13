@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-13T05:13:25.923Z",
+  "updatedAt": "2026-11-13T05:36:01.462Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20528,21 +20528,26 @@
       ],
       "symptom": "Phone screenshot shows exact supported agent input identity unavailable and nothing sent when answering a directory-access question",
       "rootCause": "The exact managed native Codex process holds multiple conversation rollouts without a supported live selected-input-thread receipt; correct admission refuses before writing. Separately the native8192byte first-header bound rejects valid22KiB metadata even for an exclusive conversation.",
-      "guard": "Actual managed-PTY long-header admission and invalid-source controls; retain hosted recipient refusal until session-addressed input exists",
+      "guard": "Actual managed-PTY long-header and multiple-rollout controls; question-card-full browser recovery checks preserve draft, exact-pane view and uncertainty locks. Hosted input remains refused until session-addressed admission exists.",
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-13T04:53:32.759Z",
-          "note": "4798a796 pty.rs exact managed input; screenshot click04:39:27.474Z rejected beforewrite for original pane. Main andtwochild rollouts make active interactive recipient unavailable; no safe live picker cursor or no-daemon queue attachment exists."
+          "at": "2026-11-13T05:36:00.312Z",
+          "note": "d0683a4b adds narrow confirmed-notSent recovery guidance and exact-pane read-only view, preserves form state through redraw/Back, keeps hosted input refused; independently reviewed."
         },
         {
           "kind": "focused-test",
-          "at": "2026-11-13T05:07:32.017Z",
-          "note": "4798a796 REDfe16b5119c64cd96 and GREEN930245a1d0ebacac; cc6c1e83 adds sameprocess main+child22KiB rollout refusal beforewrite, all five managed_actual_pty tests passa9ef6e4417925a9d. Independentreview passes bothcommits; cargo check1fe517d6cd8e7aa5. Source-only; hosted recipient repair not implemented."
+          "at": "2026-11-13T05:36:01.046Z",
+          "note": "UI3/3 browser checks316d15a79080a414; exactinstalled2e5 RED/newGREEN92ffb842c7cabbc6; fullprivate1035/0 plus bothmovesf7417cc539d8032a. Independent390px visual capture review passes. This proves recovery UX, not original answer delivery."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-11-13T05:36:01.461Z",
+          "note": "UIonly unify-d0683a4b96 served2026-11-13T05:35:13.190Z byPID392446, exactHTMLsha1cc0ee792ca5dc7e082986abaeed0b9afe08a63e5be37c1ee7d2dd4fd60bdb3e. Keeper/originalagent lifetimes preserved; held recordsha28a9084f3113e93d3bc612bd89b040a340a4a6b7396f87936f5921b99d457739 unchanged. Sourceheaderfix not installed tokeeper; phone delivery remains unavailable."
         }
       ],
       "owner": "termfleet",
-      "nextAction": "Verify private native repair, then obtain a supported session-addressed connection for the existing live agent without duplicate writers; installed same-choice interruption/recovery remains required. Never restart keeper with live sessions.",
+      "nextAction": "Privately prove a native-owned addressable server with pre-created exact thread and remote TUI before implementing its managed profile; retain separate blocking-question request replies. Recovery guidance is served, not phone delivery. Existing no-daemon writer has no supported hot migration and must remain untouched; installed same-choice interruption/recovery remains required. Never restart keeper with live sessions.",
       "history": [
         {
           "at": "2026-11-13T04:42:10.476Z",
@@ -20601,6 +20606,24 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "4798a796 REDfe16b5119c64cd96 and GREEN930245a1d0ebacac; cc6c1e83 adds sameprocess main+child22KiB rollout refusal beforewrite, all five managed_actual_pty tests passa9ef6e4417925a9d. Independentreview passes bothcommits; cargo check1fe517d6cd8e7aa5. Source-only; hosted recipient repair not implemented."
+        },
+        {
+          "at": "2026-11-13T05:36:00.312Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "d0683a4b adds narrow confirmed-notSent recovery guidance and exact-pane read-only view, preserves form state through redraw/Back, keeps hosted input refused; independently reviewed."
+        },
+        {
+          "at": "2026-11-13T05:36:01.046Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "UI3/3 browser checks316d15a79080a414; exactinstalled2e5 RED/newGREEN92ffb842c7cabbc6; fullprivate1035/0 plus bothmovesf7417cc539d8032a. Independent390px visual capture review passes. This proves recovery UX, not original answer delivery."
+        },
+        {
+          "at": "2026-11-13T05:36:01.462Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "UIonly unify-d0683a4b96 served2026-11-13T05:35:13.190Z byPID392446, exactHTMLsha1cc0ee792ca5dc7e082986abaeed0b9afe08a63e5be37c1ee7d2dd4fd60bdb3e. Keeper/originalagent lifetimes preserved; held recordsha28a9084f3113e93d3bc612bd89b040a340a4a6b7396f87936f5921b99d457739 unchanged. Sourceheaderfix not installed tokeeper; phone delivery remains unavailable."
         }
       ]
     },
