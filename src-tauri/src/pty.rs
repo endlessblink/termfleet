@@ -227,7 +227,10 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         if !before.is_file() {return Err("agent_input_session_unknown".into());}
         let mut header = Vec::new();
         let mut complete = false;
-        for _ in 0..8192 {
+        // Codex includes instructions in session_meta; valid first records can
+        // exceed 8 KiB. Keep a fixed bound and never consume later records.
+        for offset in 0..256 * 1024 {
+            if offset % 64 == 0 && Instant::now() > deadline { return Err("agent_input_session_unknown".into()); }
             let mut byte = [0];
             if file.read(&mut byte).map_err(|_| "agent_input_session_unknown")? != 1 { break; }
             if byte[0] == b'\n' { complete = true; break; }
@@ -4133,6 +4136,31 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         (manager,dir,input)
+    }
+
+    #[test]
+    #[cfg(target_os="linux")]
+    fn managed_actual_pty_accepts_bounded_long_header_and_rejects_invalid_sources() {
+        let (manager,dir,input)=managed_fixture();
+        let path=dir.join(format!("rollout-private-{}.jsonl",input.session_id));
+        let header=|id: &str, size: usize| format!("{}\n",serde_json::json!({
+            "type":"session_meta","payload":{"id":id,"instructions":"x".repeat(size)}
+        }));
+        // Real Codex instruction metadata exceeds 8 KiB. Only the first record
+        // establishes identity; a malformed later record must never be read.
+        std::fs::write(&path,format!("{}not session metadata\n",header(&input.session_id,22*1024))).unwrap();
+        let valid=manager.write_agent_session(input.clone());
+        std::fs::write(&path,header(&input.session_id,256*1024)).unwrap();
+        let oversized=manager.write_agent_session(input.clone());
+        std::fs::write(&path,header(&uuid::Uuid::new_v4().to_string(),22*1024)).unwrap();
+        let changed=manager.write_agent_session(input.clone());
+        std::fs::write(&path,format!("{}\n","x".repeat(22*1024))).unwrap();
+        let malformed=manager.write_agent_session(input.clone());
+        manager.kill(&input.id).unwrap();std::fs::remove_dir_all(dir).unwrap();
+        assert!(valid.is_ok(),"valid long first header must admit exact input: {valid:?}");
+        assert!(oversized.unwrap_err().contains("session_unknown"));
+        assert!(changed.unwrap_err().contains("session_changed"));
+        assert!(malformed.unwrap_err().contains("session_unknown"));
     }
 
     #[test]
