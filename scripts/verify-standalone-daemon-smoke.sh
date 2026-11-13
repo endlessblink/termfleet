@@ -87,6 +87,11 @@ if [[ ! -x "$APP_BIN" ]]; then
   echo "Missing release app binary before build: $APP_BIN" >&2
 fi
 
+# Exercise the terminal surface, regardless of the normal app's map default.
+# Keep private workspace identities across both app and daemon restarts.
+export VITE_TERMINAL_RENDERER_MODE=canvas2d
+export VITE_WORKSPACE_MODE=split
+export VITE_WORKSPACE_RESET_STATE=0
 log "building standalone release app in private target $CARGO_TARGET_DIR"
 cd "$APP_ROOT"
 if command -v ionice >/dev/null 2>&1; then

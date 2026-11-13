@@ -31,6 +31,20 @@ class BuildPressureGuardTests(unittest.TestCase):
         self.assertIn('setsid env DISPLAY=', script)
         self.assertIn('kill -- "-$APP_PID"', script)
 
+    def test_standalone_verifier_pins_canvas_split_without_resetting_panes(self):
+        script = self.read("verify-standalone-daemon-smoke.sh")
+        build = script.index('log "building standalone release app')
+        for setting in (
+            "export VITE_TERMINAL_RENDERER_MODE=canvas2d",
+            "export VITE_WORKSPACE_MODE=split",
+            "export VITE_WORKSPACE_RESET_STATE=0",
+        ):
+            self.assertIn(setting, script[:build])
+        self.assertIn('exec xvfb-run', script)
+        self.assertIn('XDG_DATA_HOME="$DATA_DIR"', script)
+        self.assertIn('find_session_with_output "$RESTART_NEEDLE" "$SESSION_ID"', script)
+        self.assertIn('find_session_with_output "$COLD_RESTORE_NEEDLE" "$SESSION_ID"', script)
+
 
 if __name__ == "__main__":
     unittest.main()
