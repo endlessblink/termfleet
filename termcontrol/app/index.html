@@ -5767,7 +5767,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if((e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) && e.target.closest?.('.group-row[data-group]')){e.preventDefault();const row=e.target.closest('.group-row'),r=row.getBoundingClientRect();openChatGroupMenu(row,r.left,r.bottom);return;}if(e.key==='Escape' && document.querySelector('.pane-menu')){closePaneMenu();}});
 
-async function chat(id,{motion=null,initialFeed=null}={}) {
+async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}) {
   otherView=null;
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));
   document.querySelector('.composer')?.releaseDraft?.();
@@ -5797,7 +5797,7 @@ async function chat(id,{motion=null,initialFeed=null}={}) {
   let sentQueue = [].concat(remembered.sentQueue || remembered.justSent || []);
   let approvalHistory = readApprovalHistory(id);
   let shown = remembered.shown || 60;                     // how far back this chat is showing
-  let mode = remembered.mode || (['screen','today'].includes(sessionStorage.getItem('tc-mode')) ? sessionStorage.getItem('tc-mode') : 'chat');
+  let mode = requestedMode || remembered.mode || (['screen','today'].includes(sessionStorage.getItem('tc-mode')) ? sessionStorage.getItem('tc-mode') : 'chat');
   let deskDay = null;
 
   // Follow the newest message until the reader scrolls away from the end.
@@ -6065,6 +6065,21 @@ async function chat(id,{motion=null,initialFeed=null}={}) {
 
 // Why a typed answer was not sent, kept per question so the box still says it after it redraws.
 const askErrors={};
+const inputRecoveryErrors=new Map();
+const inputRecoveryKey=(pane,ask)=>JSON.stringify([pane,ask]);
+const inputIdentityRefused=r=>r.notSent===true && !r.uncertain && r.error==='Exact supported agent input identity is unavailable; nothing was sent.';
+function showInputRecovery(out,pane,response,ask){
+  const key=inputRecoveryKey(pane,ask);
+  if(!inputIdentityRefused(response)){inputRecoveryErrors.delete(key);return false;}
+  inputRecoveryErrors.set(key,response);
+  out.textContent=ui('Your answer was not sent. Open this agent’s existing desktop terminal to answer there.','התשובה לא נשלחה. פתחו את המסוף הקיים של הסוכן במחשב כדי לענות שם.');
+  if(typeof pane==='string' && /^terminal-[a-zA-Z0-9_-]+$/.test(pane)){
+    const link=document.createElement('a');link.href='#'+pane;link.textContent=ui('View this terminal','צפייה במסוף הזה');
+    link.onclick=event=>{event.preventDefault();if(focusedPane===pane)history.replaceState({...history.state,mode:'chat'},'',location.href);history.pushState({pane,mode:'screen'},'',link.getAttribute('href'));void chat(pane,{mode:'screen'});};
+    out.append(document.createElement('br'),link);
+  }
+  return true;
+}
 function mountAsk(id, ask, onDone, receipt=null) {
   document.body.classList.add('chat');
   const current=document.querySelector('.askbox');
@@ -6072,10 +6087,11 @@ function mountAsk(id, ask, onDone, receipt=null) {
   const supported=String(ask.customAnswerSupported!==false);
   const multi=Boolean(ask.multiSelect) && ask.stage!=='review';
   const picked=multi?`${(ask.checked||[]).join(',')}|${ask.customText||''}`:'';
-  if(current?.dataset.askId===ask.id && current.dataset.supported===supported && (current.dataset.picked||'')===picked && (current.dataset.receiptState===state || current.dataset.sending==='true'))return;
+  if(current?.dataset.paneId===id && current.dataset.askId===ask.id && current.dataset.supported===supported && (current.dataset.picked||'')===picked && (current.dataset.receiptState===state || current.dataset.sending==='true'))return;
   current?.remove();
   const box=document.createElement('section');box.className='askbox'+(ask.questionCount>1 && ask.stage!=='review'?' has-progress':'');box.dataset.askId=ask.id;box.dataset.receiptState=state;box.dataset.picked=picked;
   box.dataset.supported=supported;
+  box.dataset.paneId=id;
   box.setAttribute('aria-label',ask.kind==='permission'?ui('Permission request','בקשת הרשאה'):ui('Question from the agent','שאלה מהסוכן'));
   const waiting=receipt && receipt.state!=='not-sent';
   const customSupported=ask.customAnswerSupported!==false && ask.stage!=='review';
@@ -6115,6 +6131,7 @@ function mountAsk(id, ask, onDone, receipt=null) {
   if(other)other.onclick=()=>open();
   // Redrawn after a typed answer was not sent: reopen the draft with the reason beside it.
   if(askErrors[ask.id] && !waiting && field){box.querySelector('.askresult').textContent=askErrors[ask.id];open(false);}
+  if(!waiting && inputRecoveryErrors.has(inputRecoveryKey(id,ask.id)))showInputRecovery(box.querySelector('.askresult'),id,inputRecoveryErrors.get(inputRecoveryKey(id,ask.id)),ask.id);
   form?.querySelector('[data-cancel-answer]').addEventListener('click',()=>close());
   let sending=false;
   const submit=async(choice,answer)=>{
@@ -6127,9 +6144,10 @@ function mountAsk(id, ask, onDone, receipt=null) {
     try{const sent=await fetch('/api/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane:id,askId:ask.id,...(choice?{choice}:{answer}),...(multi?{multi:true}:{})}),signal:AbortSignal.timeout(answer?30000:multi?15000:10000)});response=await sent.json();if(!response.ok && !response.error)response={error:ui('The terminal did not acknowledge this answer.','המסוף לא אישר את קבלת התשובה הזו.')};}
     catch{response={error:ui('No reply from the terminal yet. Your draft is kept; this box updates by itself. If it does not, press Send again: it is never typed twice.','עדיין אין תשובה מהמסוף. הטיוטה נשמרה והתיבה תתעדכן לבד. אם לא, לחצו שוב על שליחה: התשובה לא תוקלד פעמיים.')};}
     sending=false;box.dataset.sending='false';
-    const again=answer && response.notSent?' '+ui('Your draft is kept. Press Send answer to try again.','הטיוטה נשמרה. לחצו על שליחת תשובה כדי לנסות שוב.'):'';
+    const again=answer && response.notSent && !inputIdentityRefused(response)?' '+ui('Your draft is kept. Press Send answer to try again.','הטיוטה נשמרה. לחצו על שליחת תשובה כדי לנסות שוב.'):'';
     if(answer && response.notSent)askErrors[ask.id]=deliveryError(response.error)+again;
-    if(response.error){result.textContent=deliveryError(response.error)+again;result.scrollIntoView({block:'center'});box.querySelectorAll('[data-choice],.typeinstead,[type=submit],[data-submit-multi]').forEach(button=>button.disabled=Boolean(response.uncertain) || (button.matches('.typeinstead,[type=submit]') && !customSupported));if(field && !response.uncertain)field.oninput();return;}
+    if(response.error){result.textContent=deliveryError(response.error)+again;showInputRecovery(result,id,response,ask.id);result.scrollIntoView({block:'center'});box.querySelectorAll('[data-choice],.typeinstead,[type=submit],[data-submit-multi]').forEach(button=>button.disabled=Boolean(response.uncertain) || (button.matches('.typeinstead,[type=submit]') && !customSupported));if(field && !response.uncertain)field.oninput();return;}
+    inputRecoveryErrors.delete(inputRecoveryKey(id,ask.id));
     delete askErrors[ask.id];
     if(multi && choice!=='submit-multi'){
       box.querySelectorAll('[data-choice],.typeinstead,[data-submit-multi]').forEach(button=>button.disabled=false);
@@ -6236,7 +6254,8 @@ function wireQForm(el,pane,ask,onSent){
     try{const res=await fetch('/api/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({pane,askId:ask.id,...body}),signal:AbortSignal.timeout(body.answer || body.choices?45000:12000)});r=await res.json();if(!res.ok && !r.error)r={error:ui('The terminal did not acknowledge this answer.','המסוף לא אישר את התשובה.')};}
     catch{r={error:ui('No reply from the terminal yet. Check it before answering again: the same answer is never typed twice.','עדיין אין תשובה מהמסוף. בדקו בו לפני תשובה נוספת: אותה תשובה לא תוקלד פעמיים.'),uncertain:true};}
     el.dataset.sending='';
-    if(r.error){out.textContent=deliveryError(r.error);lock(Boolean(r.uncertain));if(!r.uncertain)refresh();return;}
+    if(r.error){out.textContent=deliveryError(r.error);showInputRecovery(out,pane,r,ask.id);out.scrollIntoView({block:'center'});lock(Boolean(r.uncertain));if(!r.uncertain)refresh();return;}
+    inputRecoveryErrors.delete(inputRecoveryKey(pane,ask.id));
     st.done=r.sentAsMessage?ui('That question had already closed, so your answer went to the terminal as a normal message.','השאלה כבר נסגרה, אז התשובה נשלחה למסוף כהודעה רגילה.'):ui(`Answered: ${label}`,`נענה: ${label}`);
     out.textContent=st.done;el.classList.add('q-done');lock(true);onSent?.(label,r);
   };
@@ -6250,6 +6269,7 @@ function wireQForm(el,pane,ask,onSent){
   el.querySelector('[data-q-own-close]')?.addEventListener('click',()=>{st.open=false;ownForm.hidden=true;openOwn.hidden=false;openOwn.focus();});
   if(ownForm)ownForm.onsubmit=event=>{event.preventDefault();const words=own.value.trim();if(words)deliver({answer:own.value},words);};
   refresh();
+  if(!st.done && inputRecoveryErrors.has(inputRecoveryKey(pane,ask.id)))showInputRecovery(out,pane,inputRecoveryErrors.get(inputRecoveryKey(pane,ask.id)),ask.id);
 }
 const askFromTermCard=m=>({id:m.askId,kind:m.kind,title:m.text,header:m.header,links:m.links,options:m.options||[],multiSelect:Boolean(m.multiSelect),stage:m.stage||null,questionIndex:m.questionIndex,questionCount:m.questionCount,questions:m.questions});
 
@@ -6971,7 +6991,7 @@ window.addEventListener('popstate', (e) => {
   const roomId = e.state?.room ?? (location.hash.startsWith('#room:') ? location.hash.slice(6) : null);
   if(roomId){openRoom(roomId);return;}
   const id = e.state?.pane ?? location.hash.slice(1);
-  if(id){if(id!==focusedPane)recordVisit(id);chat(id);}else fleet();
+  if(id){if(id!==focusedPane)recordVisit(id);chat(id,{mode:e.state?.mode});}else fleet();
 });
 
 // Following a link to #<terminal> while the app is already open changes only

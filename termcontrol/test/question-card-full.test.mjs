@@ -36,11 +36,95 @@ async function bridge() {
   return { base: `http://localhost:${port}`, stop: () => { child.kill('SIGKILL'); fs.rmSync(tmp, { recursive: true, force: true }); } };
 }
 async function signIn(p, base) {
+  await p.route('**/api/claude-approval', route => route.fulfill({ json: { allowed: false, usage: 'usage-unavailable' } }));
   await p.goto(base + '/');
   await p.evaluate(() => { const e = document.querySelector('#email'); if (e) e.value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
   await p.waitForFunction(() => document.querySelector('.fleet-tabs'), null, { timeout: 20000, polling: 250 });
 }
 const shot = (p, name) => process.env.TC_SHOT ? p.screenshot({ path: `${process.env.TC_SHOT}-${name}.png`, fullPage: false }) : null;
+
+test('identity refusal keeps both question drafts and offers only an exact terminal view', { timeout: 120000 }, async () => {
+  const { base, stop } = await bridge(), browser = await chromium.launch();
+  try {
+    const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await signIn(p, base);
+    const sent = [], screens = [];
+    const identity = 'Exact supported agent input identity is unavailable; nothing was sent.';
+    let response;
+    await p.route('**/api/send', route => { sent.push(JSON.parse(route.request().postData())); return route.fulfill({ json: response }); });
+    await p.route('**/api/feed?*', route => route.fulfill({ json: { pane: { id: 'terminal-recovery', provider: 'codex', project: 'fixture' }, events: [], asks: [], questionResults: [] } }));
+    await p.route('**/api/screen?*', route => { screens.push(new URL(route.request().url()).searchParams.get('pane')); return route.fulfill({ json: { screen: 'Original terminal screen' } }); });
+    for (const multi of [false, true]) {
+      for (const kind of ['identity', 'uncertain', 'unconfirmed', 'other', 'unsafe-pane']) {
+        response = { error: kind === 'other' ? 'Different failure' : identity, notSent: kind !== 'unconfirmed', ...(kind === 'uncertain' ? { uncertain: true } : {}) };
+        const pane = kind === 'unsafe-pane' ? 'terminal-" onclick="bad()' : 'terminal-recovery';
+        const ask = { ...(multi ? multiAsk : singleAsk), id: `recovery-${multi}-${kind}`, async: true };
+        await p.evaluate(({ pane, ask }) => { window.recoveryDone = 0; window.__tc.mountAsk(pane, ask, () => window.recoveryDone++); }, { pane, ask });
+        const box = p.locator('.askbox');
+        if (multi) await box.locator('[data-q-choice="1"]').click();
+        if (!multi) await box.locator('.typeinstead').click();
+        const field = box.locator(multi ? '[data-q-own]' : '.custom-answer textarea');
+        await field.fill('Keep my answer exactly');
+        const before = sent.length;
+        await box.locator(multi ? '[data-q-submit]' : '.custom-answer [type=submit]').click();
+        await p.waitForFunction(() => document.querySelector('.askbox .askresult')?.textContent.includes('not sent') || /Different failure|identity is unavailable/.test(document.querySelector('.askbox .askresult')?.textContent || ''));
+        assert.equal(sent.length, before + 1);
+        assert.equal(await field.inputValue(), 'Keep my answer exactly');
+        assert.equal(await p.evaluate(() => window.recoveryDone), 0);
+        const link = box.getByRole('link', { name: 'View this terminal' });
+        if (kind === 'identity') {
+          assert.match(await box.locator('.askresult').innerText(), /Your answer was not sent\. Open this agent’s existing desktop terminal to answer there\./);
+          assert.equal(await link.getAttribute('href'), '#terminal-recovery');
+          await shot(p, `identity-recovery-${multi ? 'shared' : 'single'}`);
+          await link.click();
+          await p.getByText('Original terminal screen', { exact: true }).waitFor();
+          assert.equal(screens.at(-1), pane);
+          assert.equal(sent.length, before + 1, 'viewing must never submit or replay');
+          await p.goBack();
+          await p.waitForFunction(() => document.querySelector('.fleet-tabs'));
+          await p.evaluate(({ pane, ask }) => window.__tc.mountAsk(pane, ask, () => window.recoveryDone++), { pane, ask });
+          assert.equal(await field.inputValue(), 'Keep my answer exactly', 'returning to the question retains the unsent draft');
+          assert.equal(await link.count(), 1, 'same question retains actionable recovery after remount');
+          assert.equal(await p.evaluate(() => window.recoveryDone), 0);
+          assert.equal(await box.locator('.q-done').count(), 0);
+          if (multi) assert.equal(await box.locator('[data-q-choice="1"]').getAttribute('aria-checked'), 'true');
+          assert.equal(sent.length, before + 1);
+          await p.goto(base + '/');
+          await p.waitForFunction(() => document.querySelector('.fleet-tabs'));
+        } else {
+          assert.equal(await link.count(), 0);
+          if (kind === 'uncertain') assert.equal(await field.isDisabled(), multi);
+        }
+      }
+    }
+    for (const multi of [false, true]) {
+      response = { error: identity, notSent: true };
+      const ask = { ...(multi ? multiAsk : singleAsk), id: `actual-route-${multi}`, async: true };
+      await p.unroute('**/api/feed?*');
+      await p.route('**/api/feed?*', route => route.fulfill({ json: { pane: { id: 'terminal-recovery', provider: 'codex', project: 'fixture' }, events: [], asks: [], questionResults: [], ask } }));
+      await p.evaluate(() => sessionStorage.setItem('tc-mode', 'chat'));
+      await p.goto(base + '/#terminal-recovery');
+      const box = p.locator('.askbox');
+      if (!multi) await box.locator('.typeinstead').click();
+      const field = box.locator(multi ? '[data-q-own]' : '.custom-answer textarea');
+      await field.fill('Draft survives the actual terminal route');
+      await box.locator(multi ? '[data-q-submit]' : '.custom-answer [type=submit]').click();
+      const link = box.getByRole('link', { name: 'View this terminal' });
+      await link.waitFor();
+      const count = sent.length;
+      await link.click();
+      await p.getByText('Original terminal screen', { exact: true }).waitFor();
+      await p.goBack();
+      await link.waitFor();
+      assert.equal(await field.inputValue(), 'Draft survives the actual terminal route');
+      assert.equal(sent.length, count);
+      assert.equal(await box.locator('.q-done').count(), 0);
+      // An old refusal never grants a recovery link to a different pane.
+      await p.evaluate(ask => window.__tc.mountAsk('terminal-different', ask), ask);
+      assert.equal(await box.getByRole('link', { name: 'View this terminal' }).count(), 0);
+    }
+  } finally { await browser.close(); stop(); }
+});
 
 test('Needs you answers pick-several, own answers and several-question prompts in full', { timeout: 120000 }, async () => {
   const { base, stop } = await bridge();
