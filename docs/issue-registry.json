@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-12T23:50:53.109Z",
+  "updatedAt": "2026-11-13T05:13:25.923Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20514,6 +20514,180 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": "2e5 installed PID1294399 source122a2cbcf2317f61696100d704aec463d90700c4e1e1df4ba83d840089ffe1ab;1035 checks and both moves pass. Supported own Stop saved and installed predicate true;24h throttle means natural suppression remains unverified."
+        }
+      ]
+    },
+    {
+      "id": "TF-192",
+      "title": "Question choices fail before reaching the agent",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [
+        "docs/regression-matrix.md#tf-192--phone-question-answer-cannot-prove-its-current-recipient-2026-11-13-verifying"
+      ],
+      "symptom": "Phone screenshot shows exact supported agent input identity unavailable and nothing sent when answering a directory-access question",
+      "rootCause": "The exact managed native Codex process holds multiple conversation rollouts without a supported live selected-input-thread receipt; correct admission refuses before writing. Separately the native8192byte first-header bound rejects valid22KiB metadata even for an exclusive conversation.",
+      "guard": "Actual managed-PTY long-header admission and invalid-source controls; retain hosted recipient refusal until session-addressed input exists",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-13T04:53:32.759Z",
+          "note": "4798a796 pty.rs exact managed input; screenshot click04:39:27.474Z rejected beforewrite for original pane. Main andtwochild rollouts make active interactive recipient unavailable; no safe live picker cursor or no-daemon queue attachment exists."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-13T05:07:32.017Z",
+          "note": "4798a796 REDfe16b5119c64cd96 and GREEN930245a1d0ebacac; cc6c1e83 adds sameprocess main+child22KiB rollout refusal beforewrite, all five managed_actual_pty tests passa9ef6e4417925a9d. Independentreview passes bothcommits; cargo check1fe517d6cd8e7aa5. Source-only; hosted recipient repair not implemented."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Verify private native repair, then obtain a supported session-addressed connection for the existing live agent without duplicate writers; installed same-choice interruption/recovery remains required. Never restart keeper with live sessions.",
+      "history": [
+        {
+          "at": "2026-11-13T04:42:10.476Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-13T04:42:10.805Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Screenshot SHA3a2a236c28a7b294bc4a68f82cc17b0aece0ce1058ba4c702c9464f3651971f5 preserved; no choice inferred or submitted."
+        },
+        {
+          "at": "2026-11-13T04:52:40.008Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Exact phone rejection at04:39:27.474Z binds original managed pane; no write was attempted. Independent target observation is hosted because main and two child rollouts are open. Native real-PTY regression separately reproduces valid22KiB header rejection before the8192byte bound."
+        },
+        {
+          "at": "2026-11-13T04:53:31.781Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Actual managed-PTY regression RED archivefe16b5119c64cd96 rejects valid22KiB first session metadata header; hosted recipient remains separately refused."
+        },
+        {
+          "at": "2026-11-13T04:53:32.256Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Narrow native increment4798a796 raises only first-line bound to256KiB with deadline sampling; no hosted admission, pane-only fallback, answer replay or runtime restart."
+        },
+        {
+          "at": "2026-11-13T04:53:32.760Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "4798a796 pty.rs exact managed input; screenshot click04:39:27.474Z rejected beforewrite for original pane. Main andtwochild rollouts make active interactive recipient unavailable; no safe live picker cursor or no-daemon queue attachment exists."
+        },
+        {
+          "at": "2026-11-13T04:53:33.296Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "RED fe16b5119c64cd96; GREEN930245a1d0ebacac four managed_actual_pty checks including22KiB valid, oversized, malformed and wrongsession; cargo check1fe517d6cd8e7aa5. Source-only proof; original hosted choice still blocked."
+        },
+        {
+          "at": "2026-11-13T04:56:03.665Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Native source regression fixed and independently reviewed; original hosted input recipient still unavailable. Source-only, no installed evidence, no choice sent or sessions restarted."
+        },
+        {
+          "at": "2026-11-13T05:07:32.017Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "4798a796 REDfe16b5119c64cd96 and GREEN930245a1d0ebacac; cc6c1e83 adds sameprocess main+child22KiB rollout refusal beforewrite, all five managed_actual_pty tests passa9ef6e4417925a9d. Independentreview passes bothcommits; cargo check1fe517d6cd8e7aa5. Source-only; hosted recipient repair not implemented."
+        }
+      ]
+    },
+    {
+      "id": "TF-193",
+      "title": "Standalone daemon verifier types into map notes",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [
+        "TF-193"
+      ],
+      "symptom": "Private restart verifier uses the default map and types its marker into a note editor, never reaching daemon scrollback.",
+      "rootCause": "The private verifier inherited the normal map default and typed into its focused note; it omitted compiled split/canvas settings. Reset0 is also required to preserve private pane identity across restart.",
+      "guard": "tests/test_build_pressure_guard.py plus private verify:standalone-daemon",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-13T05:12:50.259Z",
+          "note": "775ebfe5 forces private canvas/split/reset0 before both build branches, preserving pane identity and every recovery assertion; independent review passes."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-13T05:13:25.923Z",
+          "note": "Full private standalone GREEN46252526efbd2c65: same-session app restart, daemon cold restore, retained markers and fresh input. Independent four-capture visual review passes. Policy rejects daemon-smoke for desktop-runtime; recorded as private focused proof, not installed/live-desktop evidence."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Private recovery proof passes in46252526efbd2c65 with independent visual review; retain verifying because installed release/live-chat evidence is absent. This harness repair does not restore TF-192 input.",
+      "history": [
+        {
+          "at": "2026-11-13T05:07:10.989Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-13T05:08:29.119Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Independent visual review of private f311e1358ed802e0 failure finds marker typed into map note; map is normal default, verifier has no compiled split override. Production input bug is separate TF-192."
+        },
+        {
+          "at": "2026-11-13T05:08:32.887Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Canonical private standalone run builds successfully then fails first scrollback marker before any restart. Preserved image SHA73a636097acdf75789b2d96a12aac1e3061cb99d7c373ea35a6773a4dc549752."
+        },
+        {
+          "at": "2026-11-13T05:08:34.620Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Focused harness environment guard fails before source edit; actual failed standalone run is retained as functional RED. No same-session or restart assertion may be weakened."
+        },
+        {
+          "at": "2026-11-13T05:08:35.237Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Force private compiled canvas2d and split mode, explicitly preserve private workspace across app restarts with reset0. Functional xvfb rerun underway; no production installation or keeper restart."
+        },
+        {
+          "at": "2026-11-13T05:12:49.892Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "775ebfe5 full private standalone GREEN46252526efbd2c65; independent visual and source review pass. Production installation and live-chat proof remain absent."
+        },
+        {
+          "at": "2026-11-13T05:12:50.260Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "775ebfe5 forces private canvas/split/reset0 before both build branches, preserving pane identity and every recovery assertion; independent review passes."
+        },
+        {
+          "at": "2026-11-13T05:12:50.669Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Two focused guards GREEN after RED b4d960032f4088ee; bash syntax passes. Whole build-pressure file retains unrelated stale release-lock assertion."
+        },
+        {
+          "at": "2026-11-13T05:13:25.923Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Full private standalone GREEN46252526efbd2c65: same-session app restart, daemon cold restore, retained markers and fresh input. Independent four-capture visual review passes. Policy rejects daemon-smoke for desktop-runtime; recorded as private focused proof, not installed/live-desktop evidence."
         }
       ]
     }
