@@ -4112,14 +4112,29 @@ mod tests {
 
     #[cfg(target_os="linux")]
     fn managed_fixture() -> (std::sync::Arc<super::PtyManager>,std::path::PathBuf,super::AgentSessionInput) {
+        managed_fixture_with_child(false)
+    }
+
+    #[cfg(target_os="linux")]
+    fn managed_fixture_with_child(with_child: bool) -> (std::sync::Arc<super::PtyManager>,std::path::PathBuf,super::AgentSessionInput) {
         use std::os::unix::fs::PermissionsExt;
         let dir=std::env::temp_dir().join(format!("managed-pty-{}",uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let session=uuid::Uuid::new_v4().to_string();
         let header=dir.join(format!("rollout-private-{session}.jsonl"));
         std::fs::write(&header,format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{session}\"}}}}\n")).unwrap();
+        let extra_fd=if with_child {
+            let child=uuid::Uuid::new_v4().to_string();
+            let child_header=dir.join(format!("rollout-private-{child}.jsonl"));
+            for (path,id,source) in [(&header,&session,serde_json::json!("cli")),
+                (&child_header,&child,serde_json::json!({"subagent":{"thread_spawn":{"parent_thread_id":session,"depth":1}}}))] {
+                std::fs::write(path,format!("{}\n",serde_json::json!({"type":"session_meta",
+                    "payload":{"id":id,"source":source,"instructions":"x".repeat(22*1024)}}))).unwrap();
+            }
+            format!("exec 9<'{}'\n",child_header.display())
+        } else {String::new()};
         let program=dir.join("fake-provider");
-        std::fs::write(&program,format!("#!/bin/bash\nexec 8<'{}'\nexec -a codex /bin/sleep 120\n",header.display())).unwrap();
+        std::fs::write(&program,format!("#!/bin/bash\nexec 8<'{}'\n{extra_fd}exec -a codex /bin/sleep 120\n",header.display())).unwrap();
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=std::sync::Arc::new(super::PtyManager::with_persistence_dir(dir.join("sessions")));
         manager.ensure_managed_agent(format!("private-managed-{}",uuid::Uuid::new_v4()),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
@@ -4131,11 +4146,27 @@ mod tests {
         let input=super::AgentSessionInput{version:1,id:summary.id,runtime_run_id:summary.runtime_run_id.unwrap(),provider:"codex".into(),
             session_id:session,pid,root_start_time:start.clone(),provider_pid:pid,provider_start_time:start,data:"private inert input".into()};
         let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
-        while super::verify_managed_codex_input(&input).is_err() {
+        while if with_child {
+            !std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|bytes|bytes.starts_with(b"codex\0"))
+        } else {super::verify_managed_codex_input(&input).is_err()} {
             assert!(std::time::Instant::now()<deadline,"private provider identity did not become ready");
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         (manager,dir,input)
+    }
+
+    #[test]
+    #[cfg(target_os="linux")]
+    fn managed_actual_pty_multiple_rollouts_refuse_matching_main_session() {
+        let (manager,dir,input)=managed_fixture_with_child(true);
+        let main=std::fs::read_link(format!("/proc/{}/fd/8",input.provider_pid)).unwrap();
+        let child=std::fs::read_link(format!("/proc/{}/fd/9",input.provider_pid)).unwrap();
+        assert!(main.ends_with(format!("rollout-private-{}.jsonl",input.session_id)));
+        assert_ne!(main,child,"both rollout sources must be held by the same provider");
+        let result=manager.write_agent_session(input.clone());
+        manager.kill(&input.id).unwrap();std::fs::remove_dir_all(dir).unwrap();
+        assert!(result.unwrap_err().contains("agent_input_session_changed"),
+            "a matching main session plus child is not an exclusive input recipient");
     }
 
     #[test]
