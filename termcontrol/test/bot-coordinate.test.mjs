@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { Bots } from '../bridge/bots.mjs';
 import { captureMessage } from '../bridge/requirements.mjs';
 import { projectInteractiveQuestions } from '../bridge/interactive-questions.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 
 const from = { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' };
 const requestIds = ['R-1'];
@@ -126,7 +127,7 @@ for (const state of ['running', 'inflight', 'retry', 'providerSwitch', 'failedPr
     if (state === 'owner') f.bots.append(f.id, { role: 'operator', id: 'new-owner', text: 'New scope' });
     else if (state === 'running') f.bots.running.set(f.id, {});
     else if (state === 'memoryQueue') f.bots.queues.set(f.id, ['other work']);
-    else if (state === 'generation') { bot.generationId = 'other-generation'; f.bots.write(bot); }
+    else if (state === 'generation') changeGeneration(f.bots, bot, 'other-generation');
     else if (state === 'provider') { bot.active = 'claude'; f.bots.write(bot); }
     else { bot[state] = state === 'queued' ? ['other work'] : { text: 'other work' }; f.bots.write(bot); }
     assert.equal(f.bots.send(f.id, 'Coordinate once', { from, expected, requestIds, sendId: 'fresh-coordinate-once' }).code, 'coordination-state-changed');
@@ -227,7 +228,7 @@ for (const mode of ['clean', 'unrelated', 'stop', 'closing', 'generation']) test
   if (mode === 'unrelated') f.bots.queues.get(f.id).push('unrelated automatic work');
   if (mode === 'stop') f.bots.stop(f.id);
   if (mode === 'closing') f.bots.closing = true;
-  if (mode === 'generation') { const changed = f.bots.read(f.id); changed.generationId = 'replacement-generation'; f.bots.write(changed); }
+  if (mode === 'generation') { changeGeneration(f.bots, f.bots.read(f.id), 'replacement-generation'); }
   settle({ text: 'Stale bounded result after newer owner input' }); await delay(5);
   assert.equal(f.bots.messages(f.id).some(row => row.role === 'bot' && /Stale bounded result/.test(row.text || '')), false, 'new owner input invalidates publication even when cancellation returns text');
   assert.equal(handoffs, mode === 'clean' ? 1 : 0);

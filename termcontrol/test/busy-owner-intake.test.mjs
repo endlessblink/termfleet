@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {Bots} from '../bridge/bots.mjs';
 import {workflowScopeCurrent,ownerBatchCurrent} from '../../scripts/lib/bot-caller.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 
 async function fixture(t,{session="known-parent-session",nextResult={text:'The exact new request was examined.'}}={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-busy-owner-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -55,7 +56,7 @@ for(const mode of ['mutated-queue','generation','provider-away-back'])test(`busy
  const f=await fixture(t);f.send();const original=f.bots.read(f.id).ownerTaskIntake;
  if(mode==='two-requests')f.bots.send(f.id,'Inspect a different isolated report before continuing.',{owner:true,sendId:'second-busy-request'});
  if(mode==='mutated-queue'){f.bots.queues.set(f.id,['Unrelated queue content']);}
- if(mode==='generation'){const b=f.bots.read(f.id);b.generationId='changed-generation';f.bots.write(b);}
+ if(mode==='generation')changeGeneration(f.bots,f.bots.read(f.id),'changed-generation');
  if(mode==='provider-away-back'){f.bots.update(f.id,{provider:'claude'});f.bots.update(f.id,{provider:'codex'});}
  f.release();await f.settle();assert.equal(f.calls.length,1);assert.ok(f.bots.read(f.id).ownerTaskIntake);assert.notEqual(f.bots.read(f.id).ownerTaskReturn.messageId,original.messageId);
  assert.ok(f.bots.read(f.id).queued.length,'held exact work remains durable rather than silently launched');
@@ -140,7 +141,7 @@ for(const mode of ['missing-settlement','unclean','wrong-predecessor','generatio
  if(mode==='missing-settlement')delete receipt.settlement;
  if(mode==='unclean')receipt.settlement.clean=false;
  if(mode==='wrong-predecessor')receipt.settlement.priorTurnId='different-turn';
- if(mode==='generation')b.generationId='replacement-generation';
+ if(mode==='generation')changeGeneration(f.bots,b,'replacement-generation');
  if(mode==='session')b.sessions.codex='replacement-session';
  if(mode==='provider')b.active='claude';
  if(mode==='stop')b.coordinationReportStopId='new-stop';

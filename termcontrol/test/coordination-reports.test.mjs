@@ -8,6 +8,7 @@ import { startLinkServer } from './helpers/link-server.mjs';
 import { PATHS } from '../bridge/paths.mjs';
 import { Bots } from '../bridge/bots.mjs';
 import { captureMessage, record } from '../bridge/requirements.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 const expected={generationId:'fixture-generation',ownerMessageId:'owner-original',provider:'codex',requireIdle:true};
 const draft='The agent found a fix. My independent fix is ready. [question]\nProceed?\n- Yes\n- No\n[/question]';
 function fixture(t){
@@ -35,7 +36,7 @@ for(const change of ['digest','tamper','duplicate','owner','generation','provide
  if(change==='tamper'){const file=path.join(f.folder,'chat.jsonl');fs.writeFileSync(file,fs.readFileSync(file,'utf8').replace(JSON.stringify(draft),JSON.stringify(draft+' changed')));}
  if(change==='duplicate')f.bots.append(f.id,held);
  if(change==='owner')f.bots.append(f.id,{role:'operator',text:'New request'});
- if(change==='generation'){bot.generationId='replacement';f.bots.write(bot);}
+ if(change==='generation')changeGeneration(f.bots,bot,'replacement');
  if(change==='provider'){bot.active='claude';f.bots.write(bot);}
  if(change==='session'){bot.sessions.codex='replacement';f.bots.write(bot);}
  if(change==='pause'){bot.paused=true;f.bots.write(bot);}

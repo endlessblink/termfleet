@@ -8,6 +8,7 @@ const { Bots } = await import(process.env.TC_TEST_SOURCE_ROOT
   ? pathToFileURL(path.join(process.env.TC_TEST_SOURCE_ROOT,'termcontrol/bridge/bots.mjs')).href
   : new URL('../bridge/bots.mjs',import.meta.url).href);
 import { captureMessage } from '../bridge/requirements.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 
 const generationId='1183882e-d03f-4014-ac5a-35e37703e27b';
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -22,7 +23,7 @@ function fixture(t) {
   bots.turn=async(id,text)=>{runs.push({id,text,slot:bots.running.get(id)});return{text:'Observed private fixture result.'};};
   const input={id,text:'Carry out the authorized private fixture check.',sendId:'agent-task-once',expected:{generationId,ownerMessageId:null,provider:'codex',requireIdle:true,requireEmpty:true}};
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
-  return{root,dir,id,folder,bots,runs,input,write:change=>{const b=bots.read(id);change(b);bots.writeHelperState(b);}};
+  return{root,dir,id,folder,bots,runs,input,write:change=>{const b=bots.read(id),previousGeneration=b.generationId;change(b);if(b.generationId!==previousGeneration)changeGeneration(bots,b,b.generationId,{helperState:true});else bots.writeHelperState(b);}};
 }
 async function settle(f){for(let n=0;n<200&&f.bots.running.has(f.id);n++)await delay(5);assert.equal(f.bots.running.has(f.id),false);}
 

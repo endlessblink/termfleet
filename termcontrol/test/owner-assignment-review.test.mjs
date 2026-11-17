@@ -8,6 +8,7 @@ import { issueBotCaller, resolveBotCaller } from '../../scripts/lib/bot-caller.m
 import { recordHelper } from '../../scripts/termfleet-team.mjs';
 import { record } from '../bridge/requirements.mjs';
 import { createManualHelperReturnObserver } from '../bridge/helper-manual-return.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 const settle=async(bots,id)=>{for(let n=0;n<200&&bots.running.has(id);n++)await new Promise(r=>setTimeout(r,5));assert.equal(bots.running.has(id),false);};
 async function fixture(t,{ack=true,drop=false,denied=false,doubleAck=false,holdStatus=false,initialDenied=false,preDenied=false,unknownHelperSession=false,reviewTool=null}={}) {
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-assignment-review-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -73,7 +74,7 @@ for(const mode of ['helper-replacement','assignment-replacement','duplicate-orig
  const b=f.bots.read(f.id),recorded=b.ownerAssignments[f.first.claimId];
  if(mode==='tampered-core'){recorded.core.messageId='foreign';f.bots.writeHelperState(b);}
  if(mode==='expired')f.bots.now=()=>recorded.core.expiresAt+1;
- if(mode==='changed-generation'){b.generationId='changed';f.bots.writeHelperState(b);}
+ if(mode==='changed-generation')changeGeneration(f.bots,b,'changed',{helperState:true});
  if(mode==='waiting-request'||mode==='finished-request')record(f.first.requestIds.map(id=>({v:1,e:'status',id,status:mode==='waiting-request'?'waiting':'done',at:Date.now()})),{dir:f.bots.reqDir()});
  if(mode==='assignment-replacement')record(f.first.requestIds.map(id=>({v:1,e:'assign',id,pane:'worker',delivery:'replacement-delivery',at:Date.now()})),{dir:f.bots.reqDir()});
  if(mode==='helper-replacement'||mode==='duplicate-original'){const file=path.join(f.bots.folder(f.id),'helpers.json'),helpers=JSON.parse(fs.readFileSync(file));if(mode==='helper-replacement')helpers[0].at++;else helpers.push({...helpers[0]});fs.writeFileSync(file,JSON.stringify(helpers));}

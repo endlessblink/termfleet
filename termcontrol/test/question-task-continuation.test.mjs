@@ -9,6 +9,7 @@ import {questionBudgetCurrent,questionContinuationCurrent,questionTaskDigest} fr
 import {workflowScopeCurrent} from '../../scripts/lib/bot-caller.mjs';
 import {assignmentClaim,assignmentDigest} from '../../scripts/lib/owner-assignment.mjs';
 import {pendingChatQuestions} from '../bridge/continuation-review-observer.mjs';
+import { changeGeneration } from './fixtures/change-generation.mjs';
 
 // Prospective contract only. All saved messages and the injected runner are private fixtures.
 const question='[question]\nWhich meals should the weekly plan cover?\n- Breakfast, lunch, dinner and snacks\n- Dinner only\n[/question]';
@@ -83,7 +84,7 @@ for(const mode of ['legacy-unbound','incidental-text','no-original-authority','d
   if(mode==='expired'){before.ownerTaskReturn.helperReturn.expiresAt=Date.now()-1;f.bots.writeHelperState(before);}
   if(mode==='provider'){before.active='claude';f.bots.writeHelperState(before);}
   if(mode==='session'){before.sessions.codex='different-parent-session';f.bots.writeHelperState(before);}
-  if(mode==='generation'){before.generationId='different-generation';f.bots.writeHelperState(before);}
+  if(mode==='generation')changeGeneration(f.bots,before,'different-generation',{helperState:true});
   if(mode==='restart'){
    let runs=0;const reopened=new Bots({dir:f.bots.dir,run:async()=>{runs++;throw Error('Unexpected replay');}});
    reopened.ownerWordsBase=f.bots.ownerWordsBase;reopened.requirementsDir=f.bots.requirementsDir;
