@@ -6,12 +6,19 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 /** Admission and registered-work drain, not authorization or universal quiescence.
  * Records contain operation references only, never queue words or terminal input.
  * An interrupted/unknown operation is retained, never reclaimed or replayed here.
+ * 17 Nov rule: a retained operation refuses only a new operation with the same label and reference.
+ * Only maintenance, draining or a storage failure refuses everything.
  */
 // Labels of polls that only read state or write their own notes; an interrupted one is safe to forget.
 // 7 Nov: 'bot-events' and 'held-delivery' (and every tick made by schedule(), marked `scheduled`) are in here too. A bridge restart on 4 Nov 16:36
 // interrupted one tick of each; they were kept as unknown work and refused ALL automatic work for 2.5 days (no finished rows, no wakes, held results never delivered).
 // A scheduled tick fires again by itself, and a delivery made inside a tick is tracked by its own delivery record, so the interrupted wrapper owes nothing.
-export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move', 'bot-events', 'held-delivery']);
+// 'stalled-bot-check' only looks for quiet bots; each wake it makes is its own guarded operation.
+export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move', 'bot-events', 'held-delivery', 'stalled-bot-check']);
+// 16 Nov: one failed tick of the five-minute usage check was kept as unknown work inside the running bridge and refused ALL automatic work for about
+// 11 hours, because only a bridge start forgot it. One test, used both at start and when an operation finishes: such a wrapper owes nothing.
+const owesNothing = row => row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)));
+const referenceKey = value => JSON.stringify(value && typeof value === 'object' ? Object.keys(value).sort().map(key => [key, value[key]]) : value ?? null);
 export function createAutomaticActionBarrier({ file, env = process.env, stat = fs.lstatSync,
   operationsDir, now = Date.now, settleDelivery = null } = {}) {
   let draining = false, storageBlocked = false;
@@ -53,7 +60,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
           // action until someone cleaned it by hand. Polls that only look, never send, settle themselves; deliveries and anything else are still retained.
           // Missing identity is not evidence that no effect happened. Anonymous
           // unknown operations remain retained; pre-effect refusals settle at their source.
-          if (row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)))) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
+          if (owesNothing(row)) { try { fs.unlinkSync(pending); } catch { storageBlocked = true; } continue; }
           if (row.kind === 'delivery') {
             // S2.35: ask the receiver's own record whether the delivery landed (token string = yes, false = no). Never replay it.
             let found = null;
@@ -75,17 +82,9 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
       }
     } catch (error) { if (error.code !== 'ENOENT') storageBlocked = true; }
   }
+  // The only pause there is: real maintenance (draining, storage trouble, startup or marker). An unsettled operation is NOT one:
+  // it is never replayed, and it refuses only the same label and reference (see execute), never unrelated work.
   const reason = () => {
-    if (draining) return 'bridge draining';
-    if (storageBlocked) return 'automatic operation storage unavailable';
-    if ([...retained.values()].some(r => !r.delivery)) return 'unsettled automatic operations';
-    if (env.TC_PAUSE_AUTOMATIC_ACTIONS === '1') return 'startup maintenance pause';
-    if (!file) return null;
-    try { stat(file); return 'maintenance marker'; }
-    catch (error) { return error.code === 'ENOENT' ? null : 'maintenance marker unreadable'; }
-  };
-  // A pause that is real maintenance (draining, storage trouble, startup or marker). An old uncertain delivery is NOT one: it is never replayed, and it must not stop unrelated follow-ups.
-  const hardReason = () => {
     if (draining) return 'bridge draining';
     if (storageBlocked) return 'automatic operation storage unavailable';
     if (env.TC_PAUSE_AUTOMATIC_ACTIONS === '1') return 'startup maintenance pause';
@@ -111,10 +110,14 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     // An already admitted callback may finish its own delivery during drain.
     // A detached callback cannot acquire this exception after its parent returns.
     const admitted = kind === 'delivery' && active.has(context.getStore());
-    if (reason() && !(admitted && !storageBlocked && ![...retained.values()].some(r => !r.delivery))) return refused();
-    // S2.35: an unsettled delivery blocks only a new delivery of the SAME item, never unrelated automation.
-    if (kind === 'delivery' && reference && [...retained.values()].some(r => r.delivery && r.reference?.source_id === reference.source_id && r.reference?.pane_id === reference.pane_id))
-      return { error: 'An earlier delivery of this item is still unsettled; it is not replayed.', notSent: true, ok: false };
+    if (reason() && !(admitted && !storageBlocked)) return refused();
+    // S2.35: an unsettled operation blocks only a new one with the SAME label and reference, never unrelated automation.
+    // A delivery is the same item when its source and terminal match, whatever label an older record carries.
+    const same = kind === 'delivery'
+      ? r => r.delivery && r.reference?.source_id === reference?.source_id && r.reference?.pane_id === reference?.pane_id
+      : r => !r.delivery && r.label === String(label || 'automatic operation') && referenceKey(r.reference) === referenceKey(reference);
+    if ([...retained.values()].some(same))
+      return { error: kind === 'delivery' ? 'An earlier delivery of this item is still unsettled; it is not replayed.' : 'An earlier run of this same operation is still unsettled; it is not repeated.', notSent: true, ok: false };
     const row = { version: 1, id: randomUUID(), label, reference, at: now(), ...(scheduled ? { scheduled: true } : {}), ...(kind ? {kind,state:'pending'} : {}) };
     const pending = operationsDir && path.join(operationsDir, row.id + '.pending.json');
     if (pending) {
@@ -154,7 +157,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
           }
         }
       }
-      if (unknown) retain(row, 'operation outcome unknown');
+      if (unknown && !owesNothing(row)) retain(row, 'operation outcome unknown');
       else if (pending && settlementPersisted) {
         try { fs.unlinkSync(pending); syncDirectory(); }
         catch { storageBlocked = true; retain(row, 'operation settlement could not be persisted'); }
@@ -171,7 +174,7 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
     } catch (error) { finish(null, true); throw error; }
   };
   return {
-    get paused() { return Boolean(reason()); }, get maintenancePaused() { return Boolean(hardReason()); }, status, beginDrain,
+    get paused() { return Boolean(reason()); }, get maintenancePaused() { return Boolean(reason()); }, status, beginDrain,
     get draining() { return draining; },
     // Host-selected additive evidence reads only. No durable execution intent,
     // replay, or inherited admission for a nested delivery. Drain still awaits it.
@@ -192,7 +195,8 @@ export function createAutomaticActionBarrier({ file, env = process.env, stat = f
       if (!reference || typeof reference.source_id !== 'string' || !reference.source_id || typeof reference.pane_id !== 'string') return refused();
       return execute(action,{kind:'delivery',label:'automatic delivery',reference,receipt});
     },
-    guard(action, options) { return (...args) => execute(() => action(...args), options); },
+    // options may be a function of the call's arguments, so each guarded call names its own label and reference.
+    guard(action, options) { return (...args) => execute(() => action(...args), typeof options === 'function' ? options(...args) : options); },
     registerTimer(cancel) {
       if (draining) { cancel(); return () => {}; }
       timers.add(cancel);

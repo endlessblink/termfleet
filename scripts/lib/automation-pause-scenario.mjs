@@ -23,4 +23,8 @@ const live=createAutomaticActionBarrier({operationsDir:seen});let release;const 
 const running=live.run(()=>hold,{label:'a-sweep',scheduled:true});
 assert.equal(JSON.parse(fs.readFileSync(path.join(seen,fs.readdirSync(seen)[0]),'utf8')).scheduled,true); // 5: a scheduled tick marks itself so the next start forgets it
 release();await running;
-process.stdout.write(JSON.stringify({recipe:'termfleet-automation-pause-v1',taskId,checks:5,projectionSha256:createHash('sha256').update(JSON.stringify(barrier.status().retained)).digest('hex')}));
+// 16 Nov: a check that fails while the bridge RUNS (not one left over from before a restart) is settled when it finishes.
+const liveDir=path.join(root,'live');fs.mkdirSync(liveDir);const running2=createAutomaticActionBarrier({operationsDir:liveDir});let tick;
+running2.schedule(()=>{throw new Error('x');},{label:'usage-alerts',ms:1,set:fn=>(tick=fn,{}),clear(){},onError(){}});tick();
+assert.equal(running2.paused,false);assert.equal(await running2.run(()=>'ran',{label:'unrelated'}),'ran');assert.deepEqual(fs.readdirSync(liveDir),[]); // 6: one failed live tick pauses nothing and leaves nothing behind
+process.stdout.write(JSON.stringify({recipe:'termfleet-automation-pause-v1',taskId,checks:6,projectionSha256:createHash('sha256').update(JSON.stringify(barrier.status().retained)).digest('hex')}));

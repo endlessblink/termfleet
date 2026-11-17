@@ -23,13 +23,15 @@ test('detached registered effect prevents an already returned root from proving 
  ack.resolve({ok:true});await effect;
  assert.equal((await barrier.drain({timeoutMs:0})).settled,true);assert.equal(fs.readdirSync(operationsDir).length,0);
 });
-test('unknown write result remains blocked with original reference and is never replayed',async t=>{
+test('unknown write result stays unsettled with its original reference, is never replayed, and holds nothing else',async t=>{
  const operationsDir=temp(t),barrier=createAutomaticActionBarrier({env:{},operationsDir});let writes=0;
  const result=await barrier.guard(async()=>{writes++;return{uncertain:true,error:'ack missing'};},{label:'synthetic write',reference:'existing-send:original'})();
  assert.equal(result.uncertain,true);const drain=await barrier.drain({timeoutMs:0});assert.equal(drain.settled,false);assert.equal(drain.retained[0].reference,'existing-send:original');
  const bytes=fs.readdirSync(operationsDir).map(n=>fs.readFileSync(path.join(operationsDir,n),'utf8'));
- const restored=createAutomaticActionBarrier({env:{},operationsDir});assert.equal(restored.paused,true);assert.equal(restored.guard(()=>++writes)().notSent,true);
- assert.equal(writes,1);assert.deepEqual(fs.readdirSync(operationsDir).map(n=>fs.readFileSync(path.join(operationsDir,n),'utf8')),bytes);
+ const restored=createAutomaticActionBarrier({env:{},operationsDir});assert.equal(restored.paused,false);
+ assert.equal(restored.guard(()=>++writes,{label:'synthetic write',reference:'existing-send:original'})().notSent,true);
+ assert.equal(writes,1);assert.equal(restored.guard(()=>'ran',{label:'synthetic write',reference:'existing-send:another'})(),'ran');
+ assert.equal(fs.readdirSync(operationsDir).length,1,'the unrelated write settled; only the unknown one is kept');assert.deepEqual(fs.readdirSync(operationsDir).map(n=>fs.readFileSync(path.join(operationsDir,n),'utf8')),bytes);
 });
 test('proven zero-write refusal settles without consuming or changing an existing queue',async t=>{
  const dir=temp(t),operationsDir=path.join(dir,'ops'),queue=path.join(dir,'queue');fs.writeFileSync(queue,'original words and target');
@@ -45,7 +47,8 @@ test('process exit retains issued operation metadata without recording the messa
  const operationsDir=temp(t);const moduleURL=new URL('../bridge/automation-pause.mjs',import.meta.url).href;
  const script=`import {createAutomaticActionBarrier} from ${JSON.stringify(moduleURL)};const b=createAutomaticActionBarrier({env:{},operationsDir:process.argv[1]});b.guard(()=>new Promise(()=>{}),{label:'synthetic effect',reference:'existing-held:original'})();process.exit(0);`;
  const child=spawnSync(process.execPath,['--input-type=module','-e',script,operationsDir],{encoding:'utf8'});assert.equal(child.status,0,child.stderr);
- const restored=createAutomaticActionBarrier({env:{},operationsDir});assert.equal(restored.paused,true);assert.equal(restored.status().retained[0].reference,'existing-held:original');
+ const restored=createAutomaticActionBarrier({env:{},operationsDir});assert.equal(restored.paused,false);assert.equal(restored.status().retained[0].reference,'existing-held:original');
+ assert.equal(restored.guard(()=>assert.fail('never repeated'),{label:'synthetic effect',reference:'existing-held:original'})().notSent,true);assert.equal(restored.guard(()=>'ran',{label:'synthetic effect',reference:'existing-held:next'})(),'ran');
  const raw=fs.readFileSync(path.join(operationsDir,fs.readdirSync(operationsDir)[0]),'utf8');assert.ok(!raw.includes('original words'));assert.equal(restored.status().active.length,0);
 });
 test('persistent maintenance pause survives process reconstruction without changing unknown marker content',t=>{

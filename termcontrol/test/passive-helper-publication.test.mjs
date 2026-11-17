@@ -35,7 +35,7 @@ test('passive publication retries a failed append and deduplicates after restart
   await assert.rejects(f.publish(),/publication unavailable/);assert.equal(f.rows().length,0);
   f.restart();await f.publish();await f.publish();f.restart();await f.publish();
   assert.equal(f.rows().length,1);assert.equal(f.rows()[0].text,'Agent · turn ended; result unverified.');
-  assert.equal(f.automatic.paused,true);assert.equal(fs.readFileSync(f.pending,'utf8'),f.bytes);
+  assert.equal(f.automatic.paused,false);assert.equal(f.automatic.status().retained.length,1);assert.equal(fs.readFileSync(f.pending,'utf8'),f.bytes);
   assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
   assert.equal(Object.values(f.bots.read(f.bot.id).helperEvents)[0].state,'observed');
 });

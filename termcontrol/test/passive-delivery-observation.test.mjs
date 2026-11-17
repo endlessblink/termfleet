@@ -128,7 +128,7 @@ test('daemon unavailability never fabricates a receipt and failed discovery can 
   assert.equal(writes, 0);
 });
 
-test('successful paused receipt observation retains an interrupted operation byte for byte', async t => {
+test('successful receipt observation retains an interrupted delivery byte for byte and pauses nothing', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-passive-retained-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'interrupted.pending.json');
@@ -142,8 +142,9 @@ test('successful paused receipt observation retains an interrupted operation byt
     currentPanes: async () => ({ daemon: true, panes: [] }), reconcile: () => ++recorded });
   await tick();
   assert.equal(recorded, 1);
-  assert.equal(automatic.paused, true);
-  assert.equal(automatic.status().reason, 'unsettled automatic operations');
+  assert.equal(automatic.paused, false);
+  assert.equal(automatic.status().reason, null);
+  assert.equal(automatic.status().retained.length, 1);
   assert.deepEqual(automatic.status().retained, before.retained);
   assert.deepEqual(automatic.status().deliveries, before.deliveries);
   assert.equal(fs.readFileSync(file, 'utf8'), pending);

@@ -3,7 +3,7 @@
 import {collectInstalledEvidence,inspectInstalledEvidence} from './plan-progress-recipe.mjs';
 export const AUTOMATION_PAUSE_RECIPE='termfleet-automation-pause-v1';
 export const AUTOMATION_PAUSE_SCOPE='An interrupted scheduled sweep never pauses other automatic work, and an interrupted delivery is never replayed (part of S2.35)';
-export const AUTOMATION_PAUSE_CHECKS=5;
+export const AUTOMATION_PAUSE_CHECKS=6;
 export const AUTOMATION_PAUSE_POLICY=Object.freeze({version:1,recipe:AUTOMATION_PAUSE_RECIPE,scope:AUTOMATION_PAUSE_SCOPE,parent:'S2.35',
   required:['committed-source-test-config-dependency-closure','canonical-release-admission','fresh-installed-cli-private-copy-observation'],ownerAcceptance:false});
 export const AUTOMATION_PAUSE_ENTRIES=Object.freeze(['scripts/lib/automation-pause-scenario.mjs','scripts/lib/automation-pause-recipe.mjs']);

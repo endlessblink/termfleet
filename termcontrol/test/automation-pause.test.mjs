@@ -61,7 +61,12 @@ test('an interrupted read-only poll settles itself at start and no longer freeze
   assert.equal(ok.paused, false, 'a leftover poll does not pause anything');
   assert.equal(fs.readdirSync(dir).length, 0, 'its marker is gone');
   write('22222222-2222-4222-8222-222222222222.pending.json', { version: 1, id: '22222222-2222-4222-8222-222222222222', label: 'routine-poll', reference: null, at: 1 });
-  assert.equal(createAutomaticActionBarrier({ env: {}, operationsDir: dir }).paused, true, 'anything that might have sent something is still retained');
+  const kept = createAutomaticActionBarrier({ env: {}, operationsDir: dir });
+  assert.equal(kept.status().retained.length, 1, 'anything that might have sent something is still retained');
+  assert.equal(kept.paused, false, 'and it pauses nothing else');
+  assert.equal(kept.run(() => 'ran', { label: 'unrelated' }), 'ran');
+  assert.equal(kept.run(() => assert.fail('never repeated'), { label: 'routine-poll' }).notSent, true, 'only the same operation is refused');
+  assert.equal(fs.readdirSync(dir).length, 1, 'its marker is kept');
 });
 
 // 7 Nov: two sweeps interrupted by a restart on 4 Nov kept ALL automation refused for 2.5 days.

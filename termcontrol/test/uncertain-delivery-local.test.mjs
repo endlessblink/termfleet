@@ -54,11 +54,16 @@ test('absent at the receiver is recorded as not delivered, not replayed', (t) =>
   assert.equal(b.status().retained.length, 0);
 });
 
-test('a non-delivery interrupted operation still pauses (only deliveries became local)', (t) => {
+test('a non-delivery interrupted operation is local too: it refuses only the same label and reference', (t) => {
   const dir = temp(t);
   fs.writeFileSync(path.join(dir, 'a1.pending.json'), JSON.stringify({ version: 1, id: 'a1', label: 'some-mutation', reference: null, at: 1 }));
   const b = createAutomaticActionBarrier({ operationsDir: dir, env: {} });
-  assert.equal(b.paused, true);
+  assert.equal(b.paused, false);
+  assert.equal(b.status().retained.length, 1);
+  assert.equal(b.run(() => 'ran', { label: 'another-mutation' }), 'ran');
+  assert.equal(b.run(() => 'ran', { label: 'some-mutation', reference: { pane_id: 'p2' } }), 'ran', 'same label, another item');
+  assert.equal(b.run(() => assert.fail('never repeated'), { label: 'some-mutation' }).notSent, true);
+  assert.equal(b.delivery(ref, () => ({ received: true, receipt: 'r' })).receipt, 'r', 'a delivery is not held by it');
 });
 
 for (const failure of ['uncertain-result', 'missing-receipt', 'throw', 'reject']) {
