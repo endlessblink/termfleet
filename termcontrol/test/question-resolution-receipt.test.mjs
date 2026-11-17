@@ -9,7 +9,7 @@ const start = html.indexOf('function botQuestionHtml(');
 const end = html.indexOf('\n// A bot that ends its reply', start);
 const render = vm.runInNewContext(`(${html.slice(start, end)})`, {
   interactiveQuestion: () => null, botQuestionResolution: m => m.questionResolution,
-  ui: en => en, esc: s => String(s), mediaKindOf: () => null, cardReplyButton: () => '',
+  ui: en => en, cui: en => en, esc: s => String(s), mediaKindOf: () => null, cardReplyButton: () => '',
 });
 
 for (const source of ['owner', 'authenticated-control', 'internal', 'unknown']) {

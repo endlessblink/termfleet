@@ -12,7 +12,7 @@ function fixture(t) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const settings = { dir: path.join(root, 'bots'), run: async () => { throw Error('No provider work allowed'); } };
   const bots = new Bots(settings), id = 'aaaaaaaaaaaa';
-  bots.write({ id, name: 'Question fixture', cwd: root, provider: 'codex', createdAt: 1 });
+  bots.write({ id, name: 'Question fixture', cwd: root, provider: 'codex', createdAt: 1 }, { create: true });
   bots.append(id, { id: 'progress', role: 'activity', progress: true, text: 'Question 1: Which task should continue?\n- Save current task (recommended)\n- Wait for review' });
   bots.append(id, { id: 'original-final', role: 'bot', text: 'Waiting for your answer to Question 1.' });
   return { root, bots, id, settings };
