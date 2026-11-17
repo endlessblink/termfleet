@@ -299,10 +299,12 @@ export function foldRequirementsEvents(events) {
     if (e.e === 'topic-alias') { const s = topics.get(e.topic) || new Set(); for (const a of e.aliases || []) s.add(a); topics.set(e.topic, s); continue; }
     if (e.e === 'escalated') { escalations.push(e); continue; }
     if (e.e === 'archive-stale') {
+      // An archive is only a scope when it names its cutoff: one without a date would retire every open request.
+      if (typeof e.before !== 'number' || !Number.isFinite(e.before)) continue;
       const keep = new Set(e.keepIds || []);
       for (const it of items.values()) {
         if (it.locked || ['done', 'ready', 'answered', 'context', 'dropped'].includes(it.status) || keep.has(it.id)) continue;
-        if (!e.before || it.at <= e.before) {
+        if (it.at <= e.before) {
           it.status = 'context';
           it.statusAt = e.at;
           it.statusRecordedAt = e.recordedAt ?? e.at;
