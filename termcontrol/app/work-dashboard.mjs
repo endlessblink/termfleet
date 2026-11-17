@@ -159,7 +159,7 @@ export function activeTerminals(panes) {
 const newPanel=()=>{try{return localStorage.getItem('termcontrol-panel')!=='old';}catch{return true;}};
 export function mountWorkDashboard({host,button,botId,isCurrent,locale}) {
   // The panel follows the language of the chat (approved chat design, 17 Nov). Hebrew stays the default when nobody says.
-  const lang=()=>{try{return locale?.()==='en'?'en':'he';}catch{return 'he';}};
+  const lang=()=>{try{return newPanel() && locale?.()==='en'?'en':'he';}catch{return 'he';}};
   const ui=(en,he)=>lang()==='he'?he:en;
   if(newPanel() && typeof document!=='undefined' && !document.getElementById('work-panel-css')){const st=document.createElement('style');st.id='work-panel-css';st.textContent=panelCss;document.head.append(st);}
   host.innerHTML='<div class="work-heading"><h2>תמונת מצב</h2><button type="button" aria-label="סגירת תמונת המצב">×</button></div><p class="work-fresh" role="status">טוען את המצב הנוכחי…</p><section aria-labelledby="work-tasks-title"><h3 id="work-tasks-title">משימות פתוחות</h3><p class="work-category">הבקשות לבוט הזה, לפי נושא</p><div data-work="tasks" tabindex="0" role="region" aria-label="רשימת המשימות הפתוחות"></div></section><section aria-labelledby="work-terminals-title"><h3 id="work-terminals-title">טרמינלים פעילים</h3><div data-work="terminals" tabindex="0" role="region" aria-label="רשימת הטרמינלים הפעילים"></div></section>';
@@ -174,7 +174,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent,locale}) {
   // The running processes are a lane of the request panel (with bar and time); the old agent card is gone.
   if(newPanel()){const sec=host.querySelector('section[aria-labelledby="work-terminals-title"]');if(sec)sec.hidden=true;}
   // On a computer the opened panel sits beside the chat instead of covering it: the body class moves the chat over.
-  const beside=open=>{if(typeof document!=='undefined')document.body.classList.toggle('panel-beside',open);};
+  const beside=open=>{if(typeof document!=='undefined')document.body.classList.toggle('panel-beside',open && newPanel());};
   const close=()=>{host.classList.remove('expanded');beside(false);button.setAttribute('aria-expanded','false');button.focus();};
   button.onclick=()=>{const open=host.classList.toggle('expanded');beside(open);button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
   host.querySelector('button').onclick=close;

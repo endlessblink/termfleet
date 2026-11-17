@@ -19,7 +19,7 @@ test('past the usual time it says it should finish soon, then that it is slower 
   assert.match(processesHtml([{ ...proc, startedAt: NOW - 19 * 60_000 }], NOW), /אמור להסתיים בקרוב/);
   assert.doesNotMatch(processesHtml([{ ...proc, startedAt: NOW - 18 * 60_000 }], NOW), /עוד כ־0|עוד כ־-/);
   assert.match(processesHtml([{ ...proc, startedAt: NOW - 40 * 60_000 }], NOW), /לוקח יותר מהרגיל/);
-  assert.match(processesHtml([{ ...proc, usualMinutes: 0 }], NOW), /אין עדיין נתונים להערכה/);
+  assert.match(processesHtml([{ ...proc, usualMinutes: 0 }], NOW), /אין עדיין הערכת זמן/);
 });
 test('no processes means no lane at all', () => {
   assert.equal(processesHtml([], NOW), '');
