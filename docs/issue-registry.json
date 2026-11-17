@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-13T05:36:01.462Z",
+  "updatedAt": "2026-11-17T06:30:17.495Z",
   "issues": [
     {
       "id": "TF-001",
@@ -141,7 +141,7 @@
     {
       "id": "TF-004",
       "title": "Unexpected desktop exit leaves recoverable terminals hidden",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -481,6 +481,13 @@
           "type": "evidence",
           "kind": "live-desktop",
           "note": "2026-09-26 system-pressure follow-up: repeated background Blender renders consumed about 14 CPU cores; CPU package reached 91C while GPU fan was 0 percent. Applied reversible CPU affinity 0-3 to identified render worker PID 920608 and its existing descendants, with no process termination. Worker affinity read back 0-3; later render exited. Follow-up CPU idle 83-88 percent, temperature 78C, GPU 40C and fan 0 percent. Render completion may contribute to lower load; next-render inheritance and user typing responsiveness remain unverified. Desktop PID 1144603 and daemon PID 1515447 remain alive with fresh cockpit heartbeat. Affinity applies only for this worker lifetime, not a permanent fix."
+        },
+        {
+          "at": "2026-11-17T06:30:15.843Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "2026-11-17 real-use audit: 48 of 48 unexpected exits in Oct-Nov were followed by an automatic relaunch"
         }
       ]
     },
@@ -1281,7 +1288,7 @@
     {
       "id": "TF-011",
       "title": "Map groups start with the wrong project until a terminal is clicked",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [
@@ -1412,13 +1419,20 @@
           "from": "fixing",
           "to": "verifying",
           "note": "TC-202: explicit chosen project overrides stale filters; bottom/right placement and reload guarded by 4 synthetic browser tests. Native filesystem/provider proof pending."
+        },
+        {
+          "at": "2026-11-17T06:30:11.772Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: ImagineBox chats sit under broad group app-plugins in all header-trace rows Nov 13-17"
         }
       ]
     },
     {
       "id": "TF-012",
       "title": "Current release falls behind the frontend build",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [
@@ -1803,6 +1817,13 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Fresh clean dee7505 canonical private native build and exact-byte private promotion pass. Desktop bed9662f71bfa08798ca07d5c1f85af1836edb247e6bfccd509e07ab94877c83; build receipt /tmp/tf-structural-release-DIxcHZ/native-candidate/build-receipt.json. /tmp/tf-checked-desktop-promotion-vcyECt/result.json matches source/binary/frontend/resources and explicitly reports no production mutation, desktop execution or keeper operation. Exact dee private old-keeper compatibility passes3/3 with completed independent disconnect/recovery visual review; /tmp/tf-old-keeper-compat-dee7505-_tp0s7l2/proof.json. Next gate: specifically authorized exact-byte desktop activation and actual installed executable/readback without keeper stop, then natural real-use evidence. No live native adoption or issue resolution claimed; live chat host remains b14."
+        },
+        {
+          "at": "2026-11-17T06:30:12.030Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: doctor fails today: installed release is 23 commits behind HEAD"
         }
       ]
     },
@@ -2841,7 +2862,7 @@
     {
       "id": "TF-017",
       "title": "Killed terminals return after restart",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -2972,6 +2993,13 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": "Corrected immutable dock release 5514cde0ebd3-4368c83ccba8-5fc9431c55ee passed checksum verification; absence of every explicitly killed pane still requires the next dock visual audit."
+        },
+        {
+          "at": "2026-11-17T06:30:12.287Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: closed chat a08bb6fd revived at today's 08:11 start, running hidden with no card (pid alive, verified by manager)"
         }
       ]
     },
@@ -3221,7 +3249,7 @@
     {
       "id": "TF-019",
       "title": "Live terminals stay marked as starting after restart",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [
@@ -3491,6 +3519,13 @@
           "type": "evidence",
           "kind": "installed-release",
           "note": "Corrected immutable dock release 5514cde0ebd3-4368c83ccba8-5fc9431c55ee passed installed verification; no desktop process is currently running, so a fresh dock launch and exhaustive visible pane audit remain required."
+        },
+        {
+          "at": "2026-11-17T06:30:16.132Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "2026-11-17 real-use audit: no pane stuck in starting across 571 real snapshots Nov 13-17"
         }
       ]
     },
@@ -8128,7 +8163,7 @@
     {
       "id": "TF-055",
       "title": "JavaScriptCore JIT crash freezes the cockpit",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [
@@ -8231,6 +8266,13 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Launcher now drops JSC_useJIT and sets JSC_useConcurrentJIT=false (escape hatch TERMFLEET_WEBKIT_NO_JIT=1). Probe readback: with JSC_useConcurrentJIT=false the WebKit process has 0 JITWorker threads (default has 3), so the thread that segfaulted no longer exists. Guard test_desktop_launch_keeps_jit_but_drops_the_crashing_worker failed before, passes after; 6 other launcher-guard failures pre-exist (non-release command refusal). Installed libexec launcher updated; takes effect on next UI-only relaunch."
+        },
+        {
+          "at": "2026-11-17T06:30:16.418Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "2026-11-17 real-use audit: JIT off in running app, no status-139 exit since the fix"
         }
       ]
     },
@@ -9426,7 +9468,7 @@
     {
       "id": "TF-065",
       "title": "Map card drops a real latest request and shows Task not captured",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "canvas",
       "matrixRefs": [],
@@ -9505,6 +9547,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "Release 2732af0b315b-c8f55486f686-7175bf34d485 installed and verified; running window predates it (started 21:24, promoted 22:01), so fresh matrix 19 panes still FAIL on old code. Predicted after dock relaunch: 441b9613 and 1cede556 gain a Task; 5 panes whose only latest request is a question/nudge/overlong stay 'Task not captured' by the shared gate"
+        },
+        {
+          "at": "2026-11-17T06:30:12.546Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: Task not captured on 914 of 2178 agent rows Nov 13-17"
         }
       ]
     },
@@ -9796,7 +9845,7 @@
     {
       "id": "TF-069",
       "title": "Sidebar order and group icons keep changing; terminals listed under wrong project",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "canvas",
       "matrixRefs": [
@@ -9894,6 +9943,13 @@
           "type": "evidence",
           "kind": "browser-render",
           "note": "Final installed UI1730900 exact8827e431 release confirmed. Persisted live reconciliation assigns brainiac tabc989c083 to own brainiac group project-ku5syu and freelance026c100c to own freelance group project-1ml4jm. Assembly-line pane disappeared due startup close-record cleanup; three-heading live visual proof remains incomplete.28 behavioral cases verified suite27pass plus reload-failure focused rerun1pass. OtherTF069 concerns remain open."
+        },
+        {
+          "at": "2026-11-17T06:30:12.815Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: same evidence as TF-011: wrong project group in every snapshot"
         }
       ]
     },
@@ -11233,7 +11289,7 @@
     {
       "id": "TF-083",
       "title": "TermControl voice capture fails on phone",
-      "state": "verifying",
+      "state": "resolved",
       "severity": "medium",
       "surface": "canvas",
       "matrixRefs": [
@@ -11331,6 +11387,13 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "54 combined isolated Node/browser/temporary bridge-daemon-CLI cases,5 Python timing/actual offline WAV-WebM-AAC decoder cases, tsc/Vite build, and7 canonical installed-source cases pass. Hebrew-model cold21.70s included13.93s load/7.45s inference on synthetic English input; this is timing evidence, not Hebrew accuracy or physical-phone speed acceptance."
+        },
+        {
+          "at": "2026-11-17T06:30:17.495Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "resolved",
+          "note": "2026-11-17 real-use audit: owner confirmed dictation; mic use followed by send Nov 12"
         }
       ]
     },
@@ -12454,7 +12517,7 @@
     {
       "id": "TF-103",
       "title": "Terminal questions not fully answerable from the Agents view",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -12504,6 +12567,13 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Reproduced from Noam's screenshot and a live two-question prompt; guarded by question-card-full, several-questions-current and multi-select-answers tests; live answers from phone and PC reached the agent exactly"
+        },
+        {
+          "at": "2026-11-17T06:30:13.091Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: owner re-reported Nov 9-10 (R-26071) and again as TF-192 Nov 13; lost taps Nov 13"
         }
       ]
     },
@@ -13018,7 +13088,7 @@
     {
       "id": "TF-111",
       "title": "TermControl shows Needs you without an answerable card",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [
@@ -13093,6 +13163,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "Card presence controls helper counts, terminal badges, attention count and helper detail."
+        },
+        {
+          "at": "2026-11-17T06:30:13.356Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: TF-182: Needs-you copies that cannot be answered or cleared (R-25973)"
         }
       ]
     },
@@ -13387,7 +13464,7 @@
     {
       "id": "TF-115",
       "title": "Disposable helper task wrappers become owner requests and block completion",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -13478,13 +13555,20 @@
           "type": "evidence",
           "kind": "source",
           "note": "Prior intake355afae is included in activated03c236f and installed CLI source links. Release owner authenticated2845687/f153987f full readback; new machine origin fixture passes. Legacy unmarked task text deliberately retained."
+        },
+        {
+          "at": "2026-11-17T06:30:13.625Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: helper task text still filed as owner requests Nov 12-13 (R-27946, R-27977, R-27923)"
         }
       ]
     },
     {
       "id": "TF-116",
       "title": "Recover bot helpers with unfinished assigned work",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -13557,6 +13641,13 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Focused49/49 and canonical51/51 pass in /tmp/termfleet-TF116-{focused,canonical}.log. Real same-conversation delivery proven; resumed progress unconfirmed. Full suite fails existing EISDIR cleanup."
+        },
+        {
+          "at": "2026-11-17T06:30:13.924Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: nudge failed twice Nov 10; resumption never confirmed; TF-183"
         }
       ]
     },
@@ -14495,7 +14586,7 @@
     {
       "id": "TF-129",
       "title": "Bot commands inherit another terminal caller and lose helper linkage",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -14628,6 +14719,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent authenticated readback2026-10-28T16:22:49.489Z confirms new loaded PID2845687/digestf153987f6fb41e5d72c87dec4b5a60bf038c72063d494efdcddff3ddd31f3108. Exact reviewer helper completion b333b6c192c312555b097f3c4a70f5b75c10cdb62b4b76caeefba35b87a543fb remains delivered to bot767d3792e7b8 and original pane/thread; zero unresolved helper turns/inflight/queued. Scoped caller de86aaf included in coordinated load; no authority bypass or restart by reviewer."
+        },
+        {
+          "at": "2026-11-17T06:30:14.193Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: helper results still not returning to owner chat (TF-176, TF-187); stuck results rose"
         }
       ]
     },
@@ -16120,7 +16218,7 @@
     {
       "id": "TF-145",
       "title": "Codex helper completion repeats after status changes or restart",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [
@@ -16237,6 +16335,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "Owner approved31f9b232; durable install loaded19:56:40.387Z PID330173, authenticated source5914f17222dcb67751ebb71ab8619163a75f49474ae3551192c05aa5c00e9f61, served assets/data match. Actual installed DOM1440/390 reload/reconnect passes with writes blocked and records unchanged; three retained digests and keeper/desktop PIDs unchanged, doctor passes. Equal120-second local windows inactive, no causal improvement. Exact old fine-tuned report lacks one-use return grant and has queued work; no retrofit or replay. New natural receipt/cleanup, checked findings and full day remain unproven; approval consumed."
+        },
+        {
+          "at": "2026-11-17T06:30:14.457Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: duplicate helper completion recurred Nov 12 (TF-187 evidence, TF-189)"
         }
       ]
     },
@@ -18153,7 +18258,7 @@
     {
       "id": "TF-167",
       "title": "Idle waiting requests produce elapsed working alerts",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -18226,6 +18331,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "3075ac13 guard implemented; 25 focused checks and 230 private checks pass, two copied-data move checks pass; immutable 0d3cf76627 installed PID1043335, matching frozen source digest and authenticated API200. Natural idle chat observation remains in progress. docs/audits/2026-11-04-waiting-alerts-installed.json"
+        },
+        {
+          "at": "2026-11-17T06:30:14.733Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: still-working rows 01:44 and 01:50 on Nov 13 after helper finished 01:37"
         }
       ]
     },
@@ -18347,7 +18459,7 @@
     {
       "id": "TF-169",
       "title": "Accepted helper completion can lose its visible finished row",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -18456,6 +18568,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "Live saved metadata: ten exact owned conservative completion rows across three bots, each one copy after corrected restart; current owner/generation/hash/enrollment match. Actual installed localhost chat DOM at1440/390 retains one exact row through reload/reconnect; read-only guarded headless memory context, bot/chat/helper bytes unchanged (42b1c27918e2e6a0). This is bounded saved-row rendering proof, not original pc-helper identity, natural new finish or automatic checked findings delivery."
+        },
+        {
+          "at": "2026-11-17T06:30:15.009Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: same symptom re-filed Nov 12 as TF-186/TF-187"
         }
       ]
     },
@@ -19014,7 +19133,7 @@
     {
       "id": "TF-176",
       "title": "Default helper launch loses completion ownership identity",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -19093,6 +19212,13 @@
           "type": "evidence",
           "kind": "source",
           "note": "5e7925e7 actual-provider default helper launch correction is installed after exact admission. Existing real owned completion rows persist and one renders on installed chat through desktop/phone-width reload/reconnect. Original pc-helper helper provider identity remains missing; no retroactive identity or original result delivery is claimed. Keep verifying until the next natural default helper finish and checked reply are observed."
+        },
+        {
+          "at": "2026-11-17T06:30:15.289Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: same symptom re-filed Nov 12 as TF-186"
         }
       ]
     },
@@ -20022,7 +20148,7 @@
     {
       "id": "TF-187",
       "title": "Verified ordinary helper result never returns to its owner chat",
-      "state": "verifying",
+      "state": "reopened",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -20123,6 +20249,13 @@
           "type": "evidence",
           "kind": "live-desktop",
           "note": "Installed85 recovery produced visible original-chat answer The file matches.Verified at22:49:14.578Z (replye247db5e945a), R27968done. However competing legacy completion produced second event for same providerturn and replaced parent session; exactly-once verification failed, report projection stillowed. Keep verifying; isolate duplicate observer/automatic wake, no replay."
+        },
+        {
+          "at": "2026-11-17T06:30:15.568Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "2026-11-17 real-use audit: answer arrives but chat then says not answered yet (Nov 13 01:38); 1 stuck result"
         }
       ]
     },
