@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat screen: what was built, next to the approved mockup</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--text:#22211f;--muted:#5f5d57;--line:#dddad3}
+@media (prefers-color-scheme: dark){:root{--bg:#161614;--card:#1e1e1c;--text:#e9e7e2;--muted:#a8a69e;--line:#34332f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Rubik,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+main{max-width:1480px;margin:0 auto;padding:32px 16px 72px}
+h1{font-size:26px;font-weight:500;margin:0 0 6px;line-height:1.3;text-wrap:balance}
+h2{font-size:19px;font-weight:500;margin:48px 0 8px}
+h3{font-size:15px;font-weight:500;margin:28px 0 4px}
+p{margin:0 0 12px;max-width:72ch}
+.lead{color:var(--muted)}
+ul{margin:0 0 12px;padding-inline-start:22px;max-width:76ch}li{margin:0 0 6px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;margin:10px 0 0}
+.pair.ph{grid-template-columns:repeat(2,minmax(0,330px))}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+figure img{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line)}
+figcaption{font-size:14.5px;color:var(--muted);margin:0 0 8px}
+figcaption b{color:var(--text);font-weight:500}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:18px 0}
+.note ul:last-child,.note p:last-child{margin-bottom:0}
+@media (max-width:760px){.pair{grid-template-columns:1fr}.pair.ph{grid-template-columns:1fr 1fr}}
+</style></head><body><main>
+<h1>Chat screen: what was built, next to the mockup you approved</h1>
+<p class="lead">17 November 2026. On the left of every pair is the mockup you approved. On the right is the real screen as it is now built, photographed from a private copy of the app at the same size, with the same made-up messages. Nothing here is live yet.</p>
+
+<div class="note">
+<p><b>Where the built screen differs from the mockup</b></p>
+<ul>
+<li>The bottom bar of the desktop app is not in these pictures. These pictures are of the chat page; the bar belongs to the desktop app window and was built there. It could not be photographed without taking over your screen.</li>
+<li>In the bottom bar, a stopped terminal offers "Show it" and not "Start it again". The app has no way to start a stopped terminal again from the bar yet, so the bar offers only what is real. The bar is in English only, because the desktop app has no Hebrew wording yet.</li>
+<li>"Done today" lists the newest task first. The mockup listed them in no particular order.</li>
+<li>The small line above the message box says "1 question waiting for you". The mockup said "One question is waiting for you". That line was not part of this work and is as it is today.</li>
+<li>The bot pictures and the order of the bots list on the left are different because the private copy makes its own test bots. They are not part of this work.</li></ul>
+</div>
+
+<h2>On a computer (1400 wide)</h2>
+<h3>1. A finished task the bot has checked</h3>
+<div class="pair"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/desktop-1-thread-top.png" alt="Mockup: checked task card at the top of an English chat"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/desktop-1-thread-top.png" alt="Built: checked task card at the top of an English chat"></figure></div>
+<h3>2. A finished task not checked yet, and a task still running</h3>
+<div class="pair"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/desktop-2-thread-bottom.png" alt="Mockup: unchecked card and running card"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/desktop-2-thread-bottom.png" alt="Built: unchecked card and running card"></figure></div>
+<h3>3. Side panel opened, beside the chat</h3>
+<div class="pair"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/desktop-3-panel-open.png" alt="Mockup: side panel with three lists beside the chat"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/desktop-3-panel-open.png" alt="Built: side panel with three lists beside the chat"></figure></div>
+<h3>4. A Hebrew chat</h3>
+<div class="pair"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/desktop-4-hebrew-chat.png" alt="Mockup: Hebrew chat, right to left"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/desktop-4-hebrew-chat.png" alt="Built: Hebrew chat, right to left"></figure></div>
+
+<h2>On a phone (390 wide)</h2>
+<h3>5. Checked task, Hebrew chat</h3>
+<div class="pair ph"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/phone-1-thread-top.png" alt="Mockup: phone, checked task in Hebrew"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/phone-1-thread-top.png" alt="Built: phone, checked task in Hebrew"></figure></div>
+<h3>6. Not checked, and running</h3>
+<div class="pair ph"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/phone-2-thread-bottom.png" alt="Mockup: phone, unchecked and running cards"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/phone-2-thread-bottom.png" alt="Built: phone, unchecked and running cards"></figure></div>
+<h3>7. Side panel, three lists</h3>
+<div class="pair ph"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/phone-3-panel-open.png" alt="Mockup: phone, side panel in Hebrew"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/phone-3-panel-open.png" alt="Built: phone, side panel in Hebrew"></figure></div>
+<h3>8. English chat on a phone</h3>
+<div class="pair ph"><figure><figcaption><b>Mockup</b></figcaption><img src="mockup/phone-4-english-chat.png" alt="Mockup: phone, English chat"></figure><figure><figcaption><b>Built</b></figcaption><img src="screenshots/phone-4-english-chat.png" alt="Built: phone, English chat"></figure></div>
+
+<h2>What these pictures do not prove</h2>
+<ul>
+<li>They use made-up messages. Your real chats have not been looked at with this build.</li>
+<li>"Checked by the bot" appears only after a bot really saves its check. No real bot has done that yet, so every real card will say "Not checked yet" at first.</li>
+<li>Screens 1600 wide and wider keep today's always-open side panel. They were not part of the mockup and are unchanged.</li>
+</ul>
+</main></body></html>
