@@ -16,7 +16,8 @@ test('a dead bridge, a silent bridge heartbeat and a stuck unsettled operation e
   assert.deepEqual(judge({ now: NOW, ...ok, bridgeHeartbeatAt: NOW - 4 * M }).map((p) => p.key), ['bridge-silent']);
   const stuck = judge({ now: NOW, ...ok, pendingOps: [{ id: 'abc', at: NOW - 5 * M }] });
   assert.deepEqual(stuck.map((p) => p.key), ['stuck-operation']);
-  assert.match(stuck[0].body, /abc|unsettled/i);
+  assert.match(stuck[0].body, /abc/); assert.match(stuck[0].body, /everything else keeps running/);
+  assert.doesNotMatch(stuck[0].title + stuck[0].body, /holding everything|paused/i);
 });
 test('a fresh pending operation is normal and raises nothing', () => assert.deepEqual(judge({ now: NOW, ...ok, pendingOps: [{ id: 'x', at: NOW - 20_000 }] }), []));
 // Noam 2026-11-02 "never false positives": the first run of the watcher raised "bridge silent" before the bridge had written its first heartbeat.
@@ -98,5 +99,5 @@ test('S2.35: a stuck delivery does not claim to hold everything; it alarms later
   const late = judge({ ...base, pendingOps: [{ id: 'd1', at: T - 40 * M, kind: 'delivery' }] });
   assert.deepEqual(late.map((p) => p.key), ['stuck-delivery']);
   assert.match(late[0].body, /everything else keeps running/);
-  assert.deepEqual(judge({ ...base, pendingOps: [{ id: 'x', at: T - 9 * M }] }).map((p) => p.key), ['stuck-operation'], 'any other stuck operation still holds everything');
+  assert.deepEqual(judge({ ...base, pendingOps: [{ id: 'x', at: T - 9 * M }] }).map((p) => p.key), ['stuck-operation'], 'any other stuck operation raises its own notice');
 });

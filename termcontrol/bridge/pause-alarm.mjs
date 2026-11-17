@@ -9,7 +9,10 @@ export function pauseAlarmStep(status, now, state = {}) {
   const longEnough = now - since >= PAUSE_ALARM_AFTER_MS;
   const due = longEnough && (!state.notifiedAt || now - state.notifiedAt >= PAUSE_ALARM_AGAIN_MS);
   const minutes = Math.round((now - since) / 60_000);
-  const reasonText = status.reason === 'unsettled automatic operations' ? 'an interrupted background job was left unfinished' : String(status.reason || 'a maintenance pause');
+  // 17 Nov: an unfinished job no longer pauses anything, so it is never the cause named here. Only these real causes pause background work.
+  const reasonText = { 'bridge draining': 'the bridge is shutting down', 'automatic operation storage unavailable': 'its record of background jobs could not be read or written',
+    'startup maintenance pause': 'a maintenance pause is switched on', 'maintenance marker': 'a maintenance pause is switched on',
+    'maintenance marker unreadable': 'the maintenance switch could not be read' }[status.reason] || String(status.reason || 'a maintenance pause');
   return {
     state: { since, notifiedAt: due ? now : state.notifiedAt },
     notify: due ? { title: 'TermFleet background work is paused', body: `It has been paused for ${minutes} minutes: ${reasonText}. Finished agents will not be reported until it resumes.`.slice(0, 200), url: '/' } : null,
