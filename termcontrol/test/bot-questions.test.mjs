@@ -5,6 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseQuestion, QUESTION_RULE, markRepeatedQuestions, sameQuestion } from '../bridge/bot-questions.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
+import { chromium } from 'playwright';
+import { openBotChat, BOT_ID } from './fixtures/bot-chat-page.mjs';
 
 // Noam 2026-10-20: "use the question tool always + in english for grill me and any other questions".
 test('a [question] block becomes a card with answers and the recommended one', () => {
@@ -42,18 +44,48 @@ test('the chat stores the question on the bot message so the page can draw butto
   assert.deepEqual(reply.question, { text: 'Ship today?', options: ['Yes', 'No'], recommended: 0 });
 });
 
-test('the page draws the card and sends a tap as Noam\'s answer', () => {
-  const page = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.match(page, /function botQuestionHtml/);
-  assert.match(page, /m\.question\?botQuestionHtml\(m,\[\.\.\.data\.messages,/);
-  assert.match(page, /\.bot-question:not\(\.answered\):not\(\.dismissed\) \[data-answer\]/);
-  assert.match(page, /Write my own answer/);
+// Both page checks below open the real page in a hidden browser instead of matching its source letter for letter.
+const askedCard = { id: 'q1', role: 'bot', at: 2, text: '', question: { text: 'Ship today?', options: ['Yes', 'No'], recommended: 0 } };
+const sentTo = async (posts) => { for (let i = 0; i < 200 && !posts.some((p) => p.path === '/api/bot/send'); i++) await new Promise((r) => setTimeout(r, 10)); return posts.find((p) => p.path === '/api/bot/send'); };
+
+test('the page draws the card and sends a tap as Noam\'s answer', async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page, posts, errors } = await openBotChat(browser, { messages: [askedCard] });
+    const card = page.locator('.bot-question[data-qid="q1"]');
+    await card.waitFor();
+    assert.match(await card.innerText(), /Ship today\?/);
+    assert.match(await card.innerText(), /Write my own answer/);
+    assert.deepEqual(await card.locator('[data-answer]').evaluateAll((els) => els.map((el) => el.dataset.answer)), ['Yes', 'No']);
+    await card.locator('[data-answer="Yes"]').click();
+    const sent = await sentTo(posts);
+    assert.ok(sent, 'the tap is sent');
+    assert.equal(sent.body.id, BOT_ID);
+    assert.equal(sent.body.text, 'Yes');
+    assert.equal(sent.body.answerTo, 'q1', 'as the answer to that card');
+    assert.deepEqual(sent.body.questionAnswer, { kind: 'choice', optionId: 'q1:0' });
+    assert.equal(await card.locator('[data-answer="No"]').isDisabled(), true, 'the card cannot be answered twice');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });
 
-test('the skills list closes when the message is sent, even if it was still loading', () => {
-  const page = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.match(page, /if\(field\.value!==m\[0\]\)\{picker\.hidden=/);
-  assert.match(page, /following=true;picker\.hidden=true;grow\(\);/);
+test('the skills list closes when the message is sent, even if it was still loading', async () => {
+  const browser = await chromium.launch();
+  try {
+    const state = { messages: [], skills: [{ name: 'grill-me', description: 'Ask me hard questions about a plan.', status: 'approved' }], skillsDelayMs: 700 };
+    const { page, posts, reads, errors } = await openBotChat(browser, state);
+    const picker = page.locator('.bot-composer .skill-picker').first();
+    await page.locator('.bot-composer textarea').click();
+    await page.keyboard.type('/gr');
+    await page.waitForFunction(() => document.querySelector('.bot-composer .skill-picker').hidden === false);
+    assert.ok(reads.includes('/api/skills'), 'the list is being loaded');
+    await page.locator('.bot-composer .send').click();
+    assert.equal((await sentTo(posts)).body.text, '/gr');
+    assert.equal(await picker.evaluate((el) => el.hidden), true, 'closed at once on send');
+    await page.waitForTimeout(1000);
+    assert.equal(await picker.evaluate((el) => el.hidden), true, 'and the late list does not reopen it');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });
 
 // Noam 2026-10-20: "the questions show twice for nothing" (Rough-Cut bot re-asked an open question).

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
+import { checkBotEvents } from '../bridge/bot-events.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function make() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-fin-'));
@@ -26,10 +27,21 @@ test('a quiet wake costs one bot turn, shows no extra row, and the bot answers w
   assert.equal(bots.messages(bot.id).filter((m) => m.role === 'event').length, 0);
   assert.ok(bots.messages(bot.id).some((m) => m.role === 'bot' && /0 of 15/.test(m.text)));
 });
-test('the completion handler wakes the bot (rule helper-finished) and posts no canned line', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
-  const at = src.indexOf("identity.kind === 'completion') {\n      try {\n        const helper");
-  const block = src.slice(at, at + 1400);
-  assert.match(block, /automaticOpen\?\.\(\) === true\) this\.wake\(id,[\s\S]*'helper-finished', \{ quiet: true \}\)/);
-  assert.doesNotMatch(block, /plainHelperUpdate/);
+test('when a started agent finishes, the bot is woken to check it (rule helper-finished) and no canned line is posted', async () => {
+  const { bots } = make();
+  const { bot } = bots.create({ name: 'Checker', cwd: os.tmpdir() });
+  bots.append(bot.id, { role: 'operator', text: 'draft the fifteen posts', at: 1000 });
+  fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'drafts', at: 2000 }]));
+  const woke = [];
+  bots.wake = (id, text, rule) => { woke.push({ id, text, rule }); return { ok: true }; };
+  const seen = new Map();
+  const look = (turn) => checkBotEvents({ bots, seen, panes: [{ id: 'terminal-h', turn }], readAsk: async () => null, answer: async () => ({}) });
+  await look('working');
+  assert.equal(woke.length, 0, 'not while it is still working');
+  await look('idle');
+  assert.equal(woke.length, 1, 'woken once');
+  assert.equal(woke[0].id, bot.id);
+  assert.equal(woke[0].rule, 'helper-finished');
+  assert.match(woke[0].text, /has finished\. Read its result/);
+  assert.equal(bots.messages(bot.id).filter((m) => m.role === 'bot').length, 0, 'nothing is said in the bot\'s name until it has checked');
 });

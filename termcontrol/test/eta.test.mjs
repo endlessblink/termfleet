@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { timingLine, durationsFromBots, usualMinutes } from '../bridge/eta.mjs';
 import { Bots } from '../bridge/bots.mjs';
+import { brainBrief as standingBrief } from '../bridge/bots.mjs';
 const M = 60_000;
 
 test('with enough past runs the line gives minutes left as an estimate with a range', () => {
@@ -41,5 +42,6 @@ test('a hand-off row carries the usual duration from past runs, and the screen s
   assert.match(html, /bot-handoff-usual[\s\S]{0,160}usually about \$\{m\.usual\.minutes\} min/);
   const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
   assert.match(bots, /message\.role === 'handoff' && !message\.usual/);
-  assert.match(bots, /tell Noam in the same reply how long it usually takes/);
+  // The rule is checked where it acts: in the brief a bot is actually given.
+  assert.match(standingBrief({ id: 'aaaaaaaaaaaa', name: 'Fixture', provider: 'claude', cwd: '/tmp' }), /hand work to a terminal agent, tell Noam in the same reply[^\n]*how long it usually takes/);
 });

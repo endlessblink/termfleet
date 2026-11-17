@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkBotEvents } from '../bridge/bot-events.mjs';
 import { Bots } from '../bridge/bots.mjs';
+import { brainBrief as standingBrief } from '../bridge/bots.mjs';
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-fid-'));
 function setup() {
   const bots = new Bots({ dir: tmp(), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
@@ -30,7 +31,9 @@ test('when an agent finishes the bot is told to check the result against his own
   assert.match(woke[0], /anything he asked for that is not done/);
 });
 test('the standing rules forbid invented limits and make his words the yardstick', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
-  assert.match(src, /Never add limits Noam did not ask for/);
-  assert.match(src, /against Noam's own words for this work/);
+  // Checked where the rules act: the brief a bot is given forbids invented limits, and the wake a bot gets when an
+  // agent finishes names his own words as the yardstick (the test above reads that wake itself).
+  assert.match(standingBrief({ id: 'aaaaaaaaaaaa', name: 'Fixture', provider: 'claude', cwd: '/tmp' }), /Never add limits Noam did not ask for/);
+  const { woke } = setup();
+  assert.deepEqual(woke, [], 'nothing is sent to the bot before an agent finishes');
 });
