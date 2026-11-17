@@ -482,3 +482,9 @@ test('link problem function validates URLs and files', async (t) => {
 
   fs.unlinkSync(tmpFile);
 });
+
+test('a one-word approval is a decision, not filler: it becomes an item a gate can cite', async () => {
+  const { splitMessage: split } = await import('../bridge/requirements.mjs');
+  for (const w of ['מאשר', 'מאשר.', 'אני מאשר', 'מאושר', 'approve', 'Approved!']) assert.equal(split(w).length, 1, w);
+  for (const w of ['כן', 'ok', 'תודה', 'טוב']) assert.equal(split(w).length, 0, w);
+});

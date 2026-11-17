@@ -78,6 +78,9 @@ const visualDoneProblem = (it) => `${it.id} is on a screen topic (${it.visualTop
 const ACK = /^(y|yes|yeah|yep|ok|okay|go|go on|go ahead|do it|continue|proceed|sure|thanks|thank you|great|good|perfect|nice|cool|נו|כן|יאללה|סבבה|תמשיך|המשך|אוקיי|תודה|מעולה|יופי|אחלה|טוב)$/i;
 const squashEnd = (s) => s.toLowerCase().replace(/[.!?,…:;]+$/g, '').trim();
 export const isAck = (s) => ACK.test(squashEnd(String(s || '')));
+// An approval word is a decision, never filler: "מאשר" alone must reach the ledger so a gate can cite it (Noam 17 Nov: his one-word approval was dropped and the design gate stayed shut).
+const APPROVAL_WORD = /^(?:(?:אני )?מאשר(?:ת)?|מאושר|(?:i )?approve|approved)$/i;
+export const isApproval = (s) => APPROVAL_WORD.test(squashEnd(clean(s)));
 
 // A picture note Noam wrote on an attachment is its own item ("[Noam's note on picture 2: …]").
 const PICTURE_NOTE = /^\s*\[(?:Noam'?s )?(?:note|annotation|comment) on (?:picture|image|screenshot)[^\]:]*:\s*([^\]]+)\]\s*$/i;
@@ -99,6 +102,7 @@ function sentences(text) {
 /** True for a fragment that is only a greeting, a thanks or a one-word ack. */
 function filler(s) {
   const t = clean(s);
+  if (isApproval(t)) return false;
   return !t || isAck(t) || (wordsIn(t) < 2 && !/[?]/.test(t) && t.length < 12);
 }
 
