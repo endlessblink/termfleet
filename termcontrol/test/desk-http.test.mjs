@@ -7,6 +7,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { claudeSlug } from '../bridge/paths.mjs';
+import { provenClaude } from './proven-claude-fixture.mjs';
 
 for(const verified of [false,true])test(verified?'real HTTP bridge delivers two custom answers to an isolated request and rejects stale/repeated sends':'real HTTP bridge disables unverified custom dispatch without terminal writes',async t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tc-desk-http-')),cwd=path.join(root,'freelance-desk'),id='terminal-fixture-http';
@@ -20,15 +21,19 @@ for(const verified of [false,true])test(verified?'real HTTP bridge delivers two 
  const transcript=path.join(projects,claudeSlug(cwd),'fixture-session.jsonl');
  const call={timestamp:'2026-10-04T09:00:00Z',message:{role:'assistant',content:[{type:'tool_use',name:'AskUserQuestion',id:'http-two-question',input:{questions}}]}};
  fs.writeFileSync(transcript,JSON.stringify(call)+'\n');
- let index=0,focused=false,text='',writes=[],answers={};
+ let index=0,focused=false,text='',writes=[],answers={},shown='';
  const publish=()=>{
-  const visible=index<2?questions[index].question+(focused?'\nType something.\n'+text:'\n1. Draft\n2. Review\n3. Type something\n4. Chat about this'):'Answers recorded';
+  const visible=index<2?questions[index].question+(focused?'\nType something.\n'+text:'\n1. Draft\n2. Review\n3. Type something\n4. Chat about this'):'Answers recorded';shown=visible;
   fs.writeFileSync(path.join(status,'termfleet-cockpit-snapshot.json'),JSON.stringify({sourceApp:'termfleet',updatedAt:Date.now(),terminals:[{terminalId:id,terminalVisibleText:visible,terminalVisibleTextUpdatedAt:Date.now()}]}));
  };
  publish();const socketPath=path.join(root,'daemon.sock');
+ const proven=provenClaude(root,id,'fixture-session');
+ // The live terminal is drawn at its saved size; without one no answer is sent at all.
+ fs.mkdirSync(path.join(dataHome,'terminal-workspace/sessions'),{recursive:true});fs.writeFileSync(path.join(dataHome,'terminal-workspace/sessions',Buffer.from(id).toString('hex')+'.meta.json'),JSON.stringify({cols:100,rows:24}));
  const daemon=net.createServer({allowHalfOpen:true},socket=>{let body='';socket.on('data',chunk=>body+=chunk);socket.on('end',()=>{let value;const req=JSON.parse(body);
-  if(req.type==='listSessions')value={sessions:[{id,initialCwd:cwd,pid:999999,scrollbackBytes:1}]};
-  else if(req.type==='snapshotSession')value={data:'Old ANSI scrollback, deliberately not a usable form'};
+  if(req.type==='listSessions')value={sessions:[{id,initialCwd:cwd,...proven.session,scrollbackBytes:1}]};
+  // The live terminal shows the same form the desktop copy does; an answer is checked against it first.
+  else if(req.type==='snapshotSession')value={data:'\x1b[2J\x1b[H'+shown.replace(/\n/g,'\r\n')};
   else if(req.type==='writeSession'){
    writes.push(req.data);assert.equal(req.id,id);
    if(req.data==='3'){focused=true;publish();}
@@ -38,9 +43,9 @@ for(const verified of [false,true])test(verified?'real HTTP bridge delivers two 
   }else value={};socket.end(JSON.stringify(value));});});
  await new Promise(resolve=>daemon.listen(socketPath,resolve));
  const portServer=net.createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
- const env={...process.env,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_CONFIG_DIR:path.join(root,'config'),TC_CLAUDE_PROJECTS_DIR:projects,TC_VERIFIED_CUSTOM_ANSWERS:verified?'1':'0',XDG_DATA_HOME:dataHome,TERMFLEET_DAEMON_SOCKET:socketPath};
+ const env={...process.env,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_CONFIG_DIR:path.join(root,'config'),TC_CLAUDE_PROJECTS_DIR:projects,TC_VERIFIED_CUSTOM_ANSWERS:verified?'1':'0',XDG_DATA_HOME:dataHome,TERMFLEET_DAEMON_SOCKET:socketPath,TC_CLAUDE_SESSIONS_DIR:proven.dir};
  const child=spawn(process.execPath,[new URL('../bridge/server.mjs',import.meta.url).pathname],{env,stdio:['ignore','pipe','pipe']});
- t.after(async()=>{child.kill();await once(child,'exit');await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});});
+ t.after(async()=>{proven.stub.kill();child.kill();await once(child,'exit');await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});});
  const base=`http://127.0.0.1:${port}`;
  for(let i=0;i<40;i++){try{await fetch(base+'/setup');break;}catch{await new Promise(resolve=>setTimeout(resolve,50));}}
  const setup=await fetch(base+'/setup',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded'},body:'email=fixture%40example.test&password=synthetic-test-password'});

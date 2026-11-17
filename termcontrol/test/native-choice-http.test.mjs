@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { chromium } from 'playwright';
 import { claudeSlug } from '../bridge/paths.mjs';
+import { provenClaude } from './proven-claude-fixture.mjs';
 
 // Disposable transcript, account, bridge and daemon. The fixture follows the
 // installed Claude 2.1.288 Select handler: a digit calls onChange immediately;
@@ -28,10 +29,10 @@ test('ordinary mobile choices advance one of three questions and confirm only a 
  ];
  const transcript=path.join(projects,claudeSlug(cwd),'native-choice-fixture.jsonl');
  const snapshotFile=path.join(status,'termfleet-cockpit-snapshot.json');
- let index=0,sourceId='',writes=[],answers={},rejectWrite=false,holdResult=true;
+ let index=0,sourceId='',writes=[],answers={},rejectWrite=false,holdResult=true,shown='';
  const publish=(old=false)=>{
   const now=Date.now(),question=questions[index];
-  const visible=question?question.question+'\n'+question.options.map((o,i)=>`${i+1}. ${o.label}`).join('\n')+'\n3. Type something.\n4. Chat about this':'Review your answers\n'+questions.map(q=>q.question+'\n→ '+answers[q.question]).join('\n')+'\nReady to submit your answers?\nSubmit answers\nCancel';
+  const visible=question?question.question+'\n'+question.options.map((o,i)=>`${i+1}. ${o.label}`).join('\n')+'\n3. Type something.\n4. Chat about this':'Review your answers\n'+questions.map(q=>q.question+'\n→ '+answers[q.question]).join('\n')+'\nReady to submit your answers?\nSubmit answers\nCancel';shown=visible;
   fs.writeFileSync(snapshotFile,JSON.stringify({sourceApp:'termfleet',updatedAt:now,terminals:[{terminalId:id,updatedAt:now,terminalVisibleText:visible,terminalVisibleTextUpdatedAt:old?now-8*3600e3:now}]}));
  };
  const reset=(suffix,old=false)=>{index=0;answers={};sourceId='synthetic-native-'+suffix;holdResult=true;rejectWrite=false;
@@ -40,10 +41,14 @@ test('ordinary mobile choices advance one of three questions and confirm only a 
  const recordResult=()=>fs.appendFileSync(transcript,JSON.stringify({timestamp:new Date().toISOString(),message:{role:'user',content:[{type:'tool_result',tool_use_id:sourceId,content:JSON.stringify({answers})}]}})+'\n');
  reset('initial',true);
  const socketPath=path.join(root,'daemon.sock');
+ const proven=provenClaude(root,id,'native-choice-fixture');
+ // The live terminal is drawn at its saved size; without one no answer is sent at all.
+ fs.mkdirSync(path.join(dataHome,'terminal-workspace/sessions'),{recursive:true});fs.writeFileSync(path.join(dataHome,'terminal-workspace/sessions',Buffer.from(id).toString('hex')+'.meta.json'),JSON.stringify({cols:100,rows:24}));
  const daemon=net.createServer({allowHalfOpen:true},socket=>{let body='';socket.on('data',chunk=>body+=chunk);socket.on('end',()=>{
   const request=JSON.parse(body);let value={},ok=true,error;
-  if(request.type==='listSessions')value={sessions:[{id,initialCwd:cwd,pid:999999,scrollbackBytes:1}]};
-  else if(request.type==='snapshotSession')value={data:'Old ANSI scrollback is deliberately unusable for focus'};
+  if(request.type==='listSessions')value={sessions:[{id,initialCwd:cwd,...proven.session,scrollbackBytes:1}]};
+  // The live terminal shows the same form the desktop copy does; an answer is checked against it first.
+  else if(request.type==='snapshotSession')value={data:'\x1b[2J\x1b[H'+shown.replace(/\n/g,'\r\n')};
   else if(request.type==='writeSession'){
    assert.equal(request.id,id);writes.push(request.data);value={ok:true};
    if(rejectWrite){ok=false;error='Synthetic failed write';}
@@ -57,10 +62,10 @@ test('ordinary mobile choices advance one of three questions and confirm only a 
  });});
  await new Promise(resolve=>daemon.listen(socketPath,resolve));
  const portServer=net.createServer();await new Promise(resolve=>portServer.listen(0,'127.0.0.1',resolve));const port=portServer.address().port;await new Promise(resolve=>portServer.close(resolve));
- const child=spawn(process.execPath,[new URL('../bridge/server.mjs',import.meta.url).pathname],{env:{...process.env,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_CONFIG_DIR:path.join(root,'config'),TC_CLAUDE_PROJECTS_DIR:projects,TC_VERIFIED_CUSTOM_ANSWERS:'0',XDG_DATA_HOME:dataHome,TERMFLEET_DAEMON_SOCKET:socketPath},stdio:['ignore','pipe','pipe']});
+ const child=spawn(process.execPath,[new URL('../bridge/server.mjs',import.meta.url).pathname],{env:{...process.env,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_CONFIG_DIR:path.join(root,'config'),TC_CLAUDE_PROJECTS_DIR:projects,TC_VERIFIED_CUSTOM_ANSWERS:'0',XDG_DATA_HOME:dataHome,TERMFLEET_DAEMON_SOCKET:socketPath,TC_CLAUDE_SESSIONS_DIR:proven.dir},stdio:['ignore','pipe','pipe']});
  let childErrors='';child.stderr.on('data',chunk=>childErrors+=chunk);
  const base=`http://127.0.0.1:${port}`;
- t.after(async()=>{if(child.exitCode===null){child.kill();await once(child,'exit');}await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});});
+ t.after(async()=>{proven.stub.kill();if(child.exitCode===null){child.kill();await once(child,'exit');}await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});});
  for(let i=0;i<40;i++){try{await fetch(base+'/setup');break;}catch{await new Promise(resolve=>setTimeout(resolve,50));}}
  const setup=await fetch(base+'/setup',{method:'POST',redirect:'manual',headers:{'content-type':'application/x-www-form-urlencoded'},body:'email=native-fixture%40example.test&password=synthetic-password'});assert.equal(setup.status,302,childErrors);
  const cookie=setup.headers.get('set-cookie').split(';')[0];
