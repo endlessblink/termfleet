@@ -80,10 +80,11 @@ test('imported requests keep their old authoritative view while unknown history 
       legacy('ledger', { v: 1, e: 'capture', id: `R-${n}`, n, words: `Exact imported request ${n}`, source: `bot:${botId}`, at, topics: [], part: 1, of: 1 });
       if (n > 160) legacy('ledger', { v: 1, e: 'status', id: `R-${n}`, status: 'done', at: at + 1 });
     }
-    legacy('chat', { id: 'question', role: 'bot', text: 'Choose', at, question: { text: 'Which?', options: ['A', 'B'] } });
-    legacy('chat', { id: 'terminal-question', role: 'terminal-ask', text: 'Original terminal question', at, settled: false });
     legacy('queued', { text: 'Original queued words', status: 'unsure' });
     for (let n = 0; n < 3500; n++) legacy('chat', { id: `old-${n}`, role: n % 2 ? 'bot' : 'operator', at, text: `Historical exact message ${n} ` + 'history '.repeat(40) });
+    // The open questions come after the history: since 9 Nov (be729b0c) a plain typed owner message settles every choice question open before it.
+    legacy('chat', { id: 'question', role: 'bot', text: 'Choose', at, question: { text: 'Which?', options: ['A', 'B'] } });
+    legacy('chat', { id: 'terminal-question', role: 'terminal-ask', text: 'Original terminal question', at, settled: false });
   });
   const beforeHeap = process.memoryUsage().heapUsed, began = performance.now();
   const view = f.view({ limit: 60 });
