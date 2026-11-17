@@ -300,11 +300,10 @@ export function foldRequirementsEvents(events) {
     if (e.e === 'escalated') { escalations.push(e); continue; }
     if (e.e === 'archive-stale') {
       // An archive is only a scope when it names its cutoff: one without a date would retire every open request.
-      // It never retires work that is partly done or still handed to a terminal; those end only by their own status.
       if (typeof e.before !== 'number' || !Number.isFinite(e.before)) continue;
       const keep = new Set(e.keepIds || []);
       for (const it of items.values()) {
-        if (it.locked || ['done', 'ready', 'answered', 'context', 'dropped', 'partial'].includes(it.status) || keep.has(it.id) || it.assigned.length) continue;
+        if (it.locked || ['done', 'ready', 'answered', 'context', 'dropped'].includes(it.status) || keep.has(it.id)) continue;
         if (it.at <= e.before) {
           it.status = 'context';
           it.statusAt = e.at;
