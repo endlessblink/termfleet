@@ -96,10 +96,9 @@ let agentScan = { at: 0, byPane: new Map() };
  * its terminal's id, and Codex keeps its conversation file open while Claude
  * records its conversation id per process.
  */
-// Claude keeps its per-process records beside its projects folder, so a server pointed at another projects folder
-// (TC_CLAUDE_PROJECTS_DIR, as every isolated server is) reads the records beside that one, never the host's.
-const claudeSessionsDir = () => process.env.TC_CLAUDE_PROJECTS_DIR
-  ? path.join(path.dirname(process.env.TC_CLAUDE_PROJECTS_DIR), 'sessions') : path.join(process.env.HOME || '', '.claude', 'sessions');
+// Claude's per-process records. Like its projects folder (TC_CLAUDE_PROJECTS_DIR) the place can be named, so a
+// server run with a temp config never reads the host's records.
+const claudeSessionsDir = () => process.env.TC_CLAUDE_SESSIONS_DIR || path.join(process.env.HOME || '', '.claude', 'sessions');
 export function agentsByPane({ procRoot = '/proc', claudeSessions = claudeSessionsDir(), now = Date.now(), fresh = false } = {}) {
   if (!fresh && procRoot === '/proc' && now - agentScan.at < 3000) return agentScan.byPane;
   const byPane = new Map();

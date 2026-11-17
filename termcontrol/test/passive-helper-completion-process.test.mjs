@@ -91,7 +91,7 @@ for(const name of ['readFile','readdir','open']){const original=fs.promises[name
 const connect=net.Socket.prototype.connect;net.Socket.prototype.connect=function(...args){const target=Array.isArray(args[0])?args[0][0]:args[0];if(target!==${JSON.stringify(socket)} && target?.path!==${JSON.stringify(socket)})return deny('unexpected socket')();return connect.apply(this,args);};
 syncBuiltinESMExports();
 PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessions'))};\n`);
-  const env = { ...process.env, TC_CLAUDE_PROJECTS_DIR: path.join(fixtureProviderRoot, 'claude-projects'), XDG_DATA_HOME: data, XDG_CONFIG_HOME: path.join(root, 'xdg-config'), XDG_CACHE_HOME: path.join(root, 'cache'), XDG_RUNTIME_DIR: path.join(root, 'runtime'),
+  const env = { ...process.env, TC_CLAUDE_PROJECTS_DIR: path.join(fixtureProviderRoot, 'claude-projects'), TC_CLAUDE_SESSIONS_DIR: path.join(fixtureProviderRoot, 'claude-sessions'), XDG_DATA_HOME: data, XDG_CONFIG_HOME: path.join(root, 'xdg-config'), XDG_CACHE_HOME: path.join(root, 'cache'), XDG_RUNTIME_DIR: path.join(root, 'runtime'),
     TC_CONFIG_DIR: cfg, TC_PORT: String(port), TC_HOST: '127.0.0.1', TERMFLEET_DAEMON_SOCKET: socket, TERMFLEET_REQ_DIR: path.dirname(ledger),
     // Even an explicitly enabled advisory lane cannot bypass the pause or
     // turn a passive delivery receipt into a provider invocation.
