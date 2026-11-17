@@ -99,6 +99,7 @@ import { contextFill } from './context-fill.mjs';
 import { Routines, describeDays } from './routines.mjs';
 import { profiles, rulesMessage } from './profiles.mjs';
 import { Bots, runBrain, PROVIDERS as BOT_PROVIDERS, modelChoices } from './bots.mjs';
+import { taskCardFacts, doneTodayRows } from './task-check.mjs';
 import { runSide } from './side-reply.mjs';
 import { knownFolders, startFolder, subfolders, makeFolder } from './bot-folders.mjs';
 import { listSkills, approveSkill, rejectSkill, suggestSkill, checkSkill } from './skills.mjs';
@@ -1356,7 +1357,7 @@ const handle = async (req, res) => {
           paneState: stateOf(pane), stalledMs: Number(pane.stalledForMs) || 0 });
       return { paneId: h.paneId, name: agent, what: headline, now: nowLine, startedAt: Number(h.at), usualMinutes: usual?.minutes || 0, progress };
     }).filter(Boolean);
-    return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId) });
+    return json(res, 200, { processes, needsYou: bots.pendingQuestionsFor(botId), doneToday: doneTodayRows(bots.read(botId)?.helperEvents) });
   }
   if (url.pathname === '/api/work-terminals' && req.method === 'GET') {
     const inventory = await currentPanes();
@@ -1597,7 +1598,7 @@ const handle = async (req, res) => {
         const p = panes.find((x) => x.id === h.paneId);
         const card = view.messages.filter((m) => m.role === 'terminal-ask' && m.pane === h.paneId).at(-1);
         const asking = card && !card.settled && card.promptState !== 'unknown';
-        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
+        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, liveAt: Number(p?.updatedAt) || Date.parse(p?.updatedAt) || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
       });
     }
     // The item ledger owns bot requests; transcript turns include harness reminders and omit older items.
@@ -1607,6 +1608,8 @@ const handle = async (req, res) => {
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
     if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages);
+    // The task cards in the chat show only what the record has: start and finish times and the bot's stored check, if any.
+    if (view) { try { view.taskCards = taskCardFacts(bots.read(view.bot.id)?.helperEvents); } catch { view.taskCards = {}; } }
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });
   }
   // A bot's Activity (TF-098): what it and its terminal agents did, who approved it. Record only.

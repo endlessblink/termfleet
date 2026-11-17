@@ -71,6 +71,7 @@ import { classifyTool, appendAction, readActions, paneLogFile, botApproval, pane
 import { recordClaudeRunUsage } from './usage-limits.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
+import { takeCheckedBlock, applyTaskChecks, providerReading } from './task-check.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
 const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
@@ -240,6 +241,7 @@ export function brainBrief(bot, { card = '', handover = '' } = {}) {
     '- Never add limits Noam did not ask for (read-only, no installs, a smaller first pass, a narrower scope). If a limit seems wise, ask him first with a question card. The instructions you give a terminal agent start with his own words, and when it finishes you check its result against those words, not against your own plan.',
     '- Do not run `termfleet-asks answered` or `done` yourself and never tell Noam about saving or tracking problems: the [done: ..] line below is the one way a finished request is closed.',
     '- When requests are completely finished and you checked them, end your reply with one line [done: R-12, R-13] listing only those request ids. Never list one that is still open, waiting for Noam or not checked: finished requests then leave his panel by themselves.',
+    '- When a terminal agent finished and you checked its result yourself (you looked at what it made or ran it, not only read its report), end your reply with one line [checked: <one short sentence, in his language, of what you verified>]. Never write it for a result you did not check: its card then keeps saying "Not checked yet", which is the truth.',
     '- Never spend money, post publicly, send messages to people, or delete things without Noam\'s explicit yes.',
     '- Keep going: when Noam asked for something, or the next step is safe and can be undone (reading, planning, drafting, building, testing, saving, handing work to a terminal), do it now in this same turn. Never stop to ask for his go ("say go when you want me to", "want me to start?") for that: he does not want the flow to stop. End with "Waiting for Noam: <what>" only for spending money, posting publicly, messaging people, deleting, a step only he can do (signing in, a code, trying it), or a real choice between two truly different outcomes (ask that as a question card). The Go ahead buttons under your messages are for those real approvals only.',
     '- Write to Noam in his language (Hebrew when he writes Hebrew, English when he writes English), in short, plain, everyday sentences: no code, file paths or jargon unless he asks.',
@@ -1102,6 +1104,8 @@ export class Bots {
       // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
       mainResetsAt: (bot.active && bot.active !== bot.provider && !['launch-guard', 'switch-failed'].includes(this.health()[bot.provider]?.kind)) ? (this.health()[bot.provider]?.limitedUntil || null) : null,
       mainNeedsApproval: Boolean(bot.active && bot.active !== bot.provider && this.health()[bot.provider]?.kind === 'launch-guard'),
+      // D11: when the limit reading behind a backup claim has run out, the screen says "not known since <time>" instead of repeating it.
+      providerReading: providerReading({ provider: bot.provider, active: bot.active, limit: this.health()[bot.provider] || null, readingAt: this.providerState.reading(bot.provider)?.at || null, now: this.now() }),
       id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, effort: bot.effort || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
       state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
@@ -1908,8 +1912,10 @@ export class Bots {
     return event.queueText;
   }
 
-  finishHelperTurn(id, eventIds, decisions) {
+  finishHelperTurn(id, eventIds, decisions, checks = []) {
     const bot = this.read(id), enqueue = [];
+    // A verdict belongs to the one finished task this turn handled; anything less clear stores nothing.
+    if (checks.length) applyTaskChecks(bot.helperEvents, eventIds, checks, this.now());
     const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
     bot.queued = (bot.queued || []).filter(text => !oldTexts.has(text));
     if (!bot.queued.length) delete bot.queued;
@@ -4162,6 +4168,12 @@ export class Bots {
         const taken = takeDoneBlock(asked.text);
         if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
       }
+      // The bot's own check of a finished agent task ends the reply with [checked: ..]; the line leaves the chat and is stored on that task (approved chat design, 17 Nov).
+      let taskChecks = [];
+      if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
+        const checked = takeCheckedBlock(asked.text);
+        if (checked.checks.length) { taskChecks = checked.checks; asked.text = checked.text; }
+      }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
       const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
@@ -4294,7 +4306,7 @@ export class Bots {
       this.queueLeftSteer(id);
       const completedEventIds = this.read(id)?.inflight?.eventIds || eventIds;
       if (eventIds.length) {
-        this.finishHelperTurn(id, completedEventIds, this.helperContinuationDecisions(id, completedEventIds, asked?.question));
+        this.finishHelperTurn(id, completedEventIds, this.helperContinuationDecisions(id, completedEventIds, asked?.question), taskChecks);
       }
       this.refreshHelperContinuations(id, completedEventIds);
       const busyAdmission=this.busyOwnerAdmissions?.get(id), completedSlot=this.running.get(id);

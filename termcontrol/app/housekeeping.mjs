@@ -123,7 +123,7 @@ export function plainNote(text, ui) {
 }
 
 /** Narration as plain text: no markdown stars and no [done: ..] line. */
-export const cleanNarration = (text) => String(text ?? '').replace(/\s*\[done:[^\]]*\]/gi, '').replace(/\*\*/g, '').trim();
+export const cleanNarration = (text) => String(text ?? '').replace(/\s*\[(?:done|checked):[^\]]*\]/gi, '').replace(/\*\*/g, '').trim();
 const sig = (t) => cleanNarration(t).replace(/[\s\p{P}\p{S}]+/gu, '').slice(0, 24);
 
 /** Narration (sentences of five words or more) is the bot's draft of its reply while it works. Once the turn has its final reply, the drafts are not shown (R-21697, R-21717). */
