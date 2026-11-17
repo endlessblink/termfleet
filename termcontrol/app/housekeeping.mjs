@@ -1,5 +1,6 @@
 // Approved mockup (D106, Noam 1 Nov: "ok, push to production"): runs of two or more lifecycle notes (closed schedules, bot archived, stopped...)
 // become ONE quiet line "Housekeeping · N notes" that opens to the list, repeats merged with a count. Pure: messages in, messages/html out.
+import { isTaskCardRow } from './task-card.mjs';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
 
@@ -17,7 +18,10 @@ const ACK_NOTE = /^(?:ההודעה התקבלה\.?|Message received\.?)$/;
 const JOB_NOTE = /^Noam set [\s\S]{1,80}'s job and rules\.$/;
 const BOT_ONLY_ROW = /^(?:⏰\s*)?(?:NOT delivered|NOT sent|Delivery unconfirmed|The (?:Codex|Claude) terminal agent for |The recorded snapshot for |The terminal agent you started |Your idle terminal |Checking idle helper )/;
 // The short 'Agent · turn ended' row (the helper's own finish line, with its copyable report next to it) is for him and stays.
+// Approved chat design (17 Nov): the stored row of ONE finished agent task is the exception, it is drawn as that task's card;
+// the short finish line of the same task is then not drawn a second time under its card.
 export function isNotForNoam(m) {
+  if (isTaskCardRow(m)) return false;
   const text = String(m?.text || '').trim();
   if (m?.role === 'note' && ACK_NOTE.test(text)) return true;
   if ((m?.role === 'system' || m?.role === 'note') && JOB_NOTE.test(text)) return true;
@@ -26,7 +30,8 @@ export function isNotForNoam(m) {
 }
 
 export function foldHousekeeping(messages) {
-  messages = (messages || []).filter((m) => !isBookkeepingNote(m) && !isNotForNoam(m));
+  const carded = new Set((messages || []).filter(isTaskCardRow).map((m) => m.helperEventId));
+  messages = (messages || []).filter((m) => !isBookkeepingNote(m) && !isNotForNoam(m) && !(m?.system === 'finished' && carded.has(m.helperCompletionId)));
   const out = [];
   let run = [];
   const flush = () => {
