@@ -6,6 +6,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { startTimeOf } from './proven-claude-fixture.mjs';
 
 test('Claude status-only permissions never authorize input without the same live screen prompt', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-vendor-permission-'));
@@ -22,7 +23,7 @@ test('Claude status-only permissions never authorize input without the same live
   const providerStub = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { argv0: '/fixture/claude', env: { ...process.env, HOME: root, TERMFLEET_PANE_ID: id }, stdio: 'ignore' });
   let screen = '> unfinished owner draft', writes = [];
   const publish = (vendor = { status: 'waiting', waitingFor: 'permission prompt', statusUpdatedAt: 1000 }, reason = null) => {
-    fs.writeFileSync(path.join(vendorDir, `${providerStub.pid}.json`), JSON.stringify({ sessionId, ...vendor }));
+    fs.writeFileSync(path.join(vendorDir, `${providerStub.pid}.json`), JSON.stringify({ pid: providerStub.pid, procStart: startTimeOf(providerStub.pid), sessionId, ...vendor }));
     fs.writeFileSync(path.join(status, 'pane-fixture.json'), JSON.stringify({ paneId: id, source: 'claude', sessionId, cwd, turn: 'waiting', turnReason: reason, updatedAt: Date.now() }));
     fs.writeFileSync(path.join(status, 'termfleet-cockpit-snapshot.json'), JSON.stringify({ sourceApp: 'termfleet', updatedAt: Date.now(), terminals: [{ terminalId: id, updatedAt: Date.now(), terminalVisibleText: screen, terminalVisibleTextUpdatedAt: Date.now() }] }));
   };
@@ -34,7 +35,7 @@ test('Claude status-only permissions never authorize input without the same live
     socket.on('end', () => {
       const request = JSON.parse(body);
       let value = {};
-      if (request.type === 'listSessions') value = { sessions: [{ id, initialCwd: cwd, pid: providerStub.pid, scrollbackBytes: 1 }] };
+      if (request.type === 'listSessions') value = { sessions: [{ id, initialCwd: cwd, pid: providerStub.pid, lastExit: null, runtimeRunId: 'fixture-run', scrollbackBytes: 1 }] };
       if (request.type === 'snapshotSession') value = { data: screen.replace(/\n/g, '\r\n') };
       if (request.type === 'writeSession') { assert.equal(request.id, id); writes.push(request.data); screen = '> approval handled'; value = { ok: true }; }
       socket.end(JSON.stringify(value));

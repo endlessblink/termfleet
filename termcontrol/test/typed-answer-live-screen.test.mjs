@@ -12,6 +12,7 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { claudeSlug } from '../bridge/paths.mjs';
+import { provenClaude } from './proven-claude-fixture.mjs';
 import { liveScreenOf, savedSizeOf } from '../bridge/screen.mjs';
 
 const QUESTION = 'My last fix also let the bot post approved stories that have no picture, as text only. Two are first in line and could go out within minutes. Put the "every post needs a real picture" rule back right now?';
@@ -61,13 +62,14 @@ test('a typed answer reaches a still-waiting question when the desktop copy is e
   fs.writeFileSync(transcript, '');
   ask('first'); draw();
   const socketPath = path.join(root, 'daemon.sock');
+  const proven = provenClaude(root, id, 'typed-answer-fixture');
   const daemon = net.createServer({ allowHalfOpen: true }, (socket) => {
     let body = '';
     socket.on('data', (chunk) => body += chunk);
     socket.on('end', () => {
       const request = JSON.parse(body);
       let value = {};
-      if (request.type === 'listSessions') value = { sessions: [{ id, initialCwd: cwd, pid: 999999, scrollbackBytes: output.length }] };
+      if (request.type === 'listSessions') value = { sessions: [{ id, initialCwd: cwd, ...proven.session, scrollbackBytes: output.length }] };
       else if (request.type === 'snapshotSession') value = { data: output };
       else if (request.type === 'readSession') value = { type: 'readSession', data: '', baseOffset: 0, nextOffset: output.length };
       else if (request.type === 'writeSession') {
@@ -88,9 +90,9 @@ test('a typed answer reaches a still-waiting question when the desktop copy is e
   await new Promise((resolve) => daemon.listen(socketPath, resolve));
   const portServer = net.createServer(); await new Promise((resolve) => portServer.listen(0, '127.0.0.1', resolve));
   const port = portServer.address().port; await new Promise((resolve) => portServer.close(resolve));
-  const child = spawn(process.execPath, [new URL('../bridge/server.mjs', import.meta.url).pathname], { env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: path.join(root, 'config'), TC_CLAUDE_PROJECTS_DIR: projects, TC_VERIFIED_CUSTOM_ANSWERS: '1', XDG_DATA_HOME: dataHome, TERMFLEET_DAEMON_SOCKET: socketPath, TC_NO_AGENT_HEALTH: '1', TC_DESK_STT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [new URL('../bridge/server.mjs', import.meta.url).pathname], { env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: path.join(root, 'config'), TC_CLAUDE_PROJECTS_DIR: projects, TC_VERIFIED_CUSTOM_ANSWERS: '1', XDG_DATA_HOME: dataHome, TERMFLEET_DAEMON_SOCKET: socketPath, TC_CLAUDE_SESSIONS_DIR: proven.dir, TC_NO_AGENT_HEALTH: '1', TC_DESK_STT: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
   let childErrors = ''; child.stderr.on('data', (chunk) => childErrors += chunk);
-  t.after(async () => { if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } await new Promise((resolve) => daemon.close(resolve)); fs.rmSync(root, { recursive: true, force: true }); });
+  t.after(async () => { proven.stub.kill(); if (child.exitCode === null) { child.kill(); await once(child, 'exit'); } await new Promise((resolve) => daemon.close(resolve)); fs.rmSync(root, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 60; i++) { try { await fetch(base + '/setup'); break; } catch { await new Promise((resolve) => setTimeout(resolve, 50)); } }
   const setup = await fetch(base + '/setup', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=typed%40example.test&password=a-good-password-123' });
