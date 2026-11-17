@@ -581,6 +581,8 @@ async function main(argv) {
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
     if (reservation && !(inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`))) settleOwnReservation(delivery, 'answered');
     if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
+      // Only stored, not read: no follow is promoted or started; the reservation stays inactive until the read is proven (S2.39).
+      if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Nothing follows it until it is read. The answer remains owed.`);
       if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
