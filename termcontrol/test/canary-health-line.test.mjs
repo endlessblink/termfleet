@@ -5,12 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { freePort } from './fixtures/free-port.mjs';
 
 // Plan step 7: the Health tab shows one plain line from the self-test the server saved.
 test('the Health tab shows the self-test result from the real server', { timeout: 90000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-canary-ui-'));
   fs.writeFileSync(path.join(dir, 'canary.json'), JSON.stringify({ ok: true, at: Date.now(), checkedAt: Date.now(), ms: 554 }));
-  const port = 8600 + Math.floor(Math.random() * 300), base = `http://127.0.0.1:${port}`;
+  const port = await freePort(), base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], {
     env: { ...process.env, TC_PORT: String(port), TC_HOST: '127.0.0.1', TC_CONFIG_DIR: dir, TC_NO_AGENT_HEALTH: '1', TC_NO_TERMINAL_HEALTH: '1', TC_NO_WATCHDOG: '1', TC_BOTS_HOME: path.join(dir, 'home') }, stdio: 'ignore',
   });

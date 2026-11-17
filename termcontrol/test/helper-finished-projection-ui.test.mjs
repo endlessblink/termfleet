@@ -7,12 +7,13 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { Bots } from '../bridge/bots.mjs';
 import { checkBotEvents } from '../bridge/bot-events.mjs';
+import { freePort } from './fixtures/free-port.mjs';
 
 test('phone and desktop retain the exact helper finish row and copyable report through reload and reconnect', { timeout: 60000 }, async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-helper-finished-ui-'));
   const config = path.join(root, 'config'), home = path.join(root, 'home');
   fs.mkdirSync(config); fs.mkdirSync(home);
-  const port = 20000 + Math.floor(Math.random() * 1000), base = `http://127.0.0.1:${port}`;
+  const port = await freePort(), base = `http://127.0.0.1:${port}`;
   const server = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], { env: { ...process.env,
     TC_PORT: String(port), TC_CONFIG_DIR: config, TC_HOST: '127.0.0.1', TC_BOTS_HOME: home,
     TC_NO_AGENT_HEALTH: '1', TC_NO_WATCHDOG: '1', TC_PAUSE_AUTOMATIC_ACTIONS: '1' }, stdio: 'ignore' });

@@ -9,6 +9,7 @@ import { PassThrough } from 'node:stream';
 import { EventEmitter } from 'node:events';
 import { brainCommand, activityLine, runBrain, BROWSER_MCP, PLAYWRIGHT_MCP } from '../bridge/bots.mjs';
 import { mcpProxy } from '../../scripts/termfleet-browser.mjs';
+import { freePort } from './fixtures/free-port.mjs';
 
 test('bot brains get the bots\' browser through the Playwright MCP, for both plans', () => {
   const claude = brainCommand({ id: 'b1', name: 'Quill', provider: 'claude', cwd: '/tmp', sessions: {} }, 'hi');
@@ -41,7 +42,7 @@ test('a real hidden Chrome: open, picture, teach a task, password left out', { s
   await new Promise((r) => site.listen(0, '127.0.0.1', r));
   const siteUrl = `http://127.0.0.1:${site.address().port}/`;
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-browser-'));
-  const port = 9400 + Math.floor(Math.random() * 400);
+  const port = await freePort();
   const browser = new BotBrowser({ port, profile, binary: chrome, headless: true });
   try {
     assert.equal((await browser.status()).running, false);
@@ -140,7 +141,7 @@ test('a Codex run that stops partway is reported as a failure, not as its openin
 
 test('a bot that cannot start Chrome itself asks the agents app, which opens it', { skip: !chrome && 'no Chrome on this machine', timeout: 60000 }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-browser-req-'));
-  const port = 9400 + Math.floor(Math.random() * 400);
+  const port = await freePort();
   const request = path.join(dir, 'bot-browser.request');
   const boxed = new BotBrowser({ port, profile: path.join(dir, 'p'), binary: '/nonexistent/chrome', request, waitMs: 20000 });
   const app = new BotBrowser({ port, profile: path.join(dir, 'p'), binary: chrome, headless: true, request });

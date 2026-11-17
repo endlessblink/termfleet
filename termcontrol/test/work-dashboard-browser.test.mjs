@@ -7,11 +7,12 @@ import {spawn} from 'node:child_process';
 import {chromium} from 'playwright';
 import {captureMessage,record,markItem} from '../bridge/requirements.mjs';
 import {startLinkServer} from './helpers/link-server.mjs';
+import { freePort } from './fixtures/free-port.mjs';
 
 test('existing bot chat shows complete live lists, keeps its composer and handles unavailable data', {timeout:60000}, async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'tc-work-dashboard-'));
   const cfg=path.join(tmp,'cfg'),home=path.join(tmp,'bots');fs.mkdirSync(cfg);fs.mkdirSync(home);
-  const port=8000+Math.floor(Math.random()*500),base=`http://127.0.0.1:${port}`;
+  const port=await freePort(),base=`http://127.0.0.1:${port}`;
   const server=spawn(process.execPath,['termcontrol/bridge/server.mjs'],{env:{...process.env,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_CONFIG_DIR:cfg,TC_BOTS_HOME:home,TC_NO_AGENT_HEALTH:'1',TC_NO_WATCHDOG:'1'},stdio:'ignore'});
   let browser,artifactServer;
   try{

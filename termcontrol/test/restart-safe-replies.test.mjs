@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { Bots, runBrain } from '../bridge/bots.mjs';
+import { freePort } from './fixtures/free-port.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tc-restart-'));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -157,8 +158,8 @@ setTimeout(() => {
   out({ type: 'turn.completed' });
 }, Number(process.env.FAKE_MS || 3000));
 `, { mode: 0o755 });
-  const start = (extra = {}) => {
-    const port = 7300 + Math.floor(Math.random() * 200);
+  const start = async (extra = {}) => {
+    const port = await freePort();
     const child = spawn(process.execPath, [entry], { env: { ...process.env, HOME: home, XDG_DATA_HOME: path.join(root,'data'), XDG_CONFIG_HOME: path.join(root,'config'), XDG_CACHE_HOME: path.join(root,'cache'), TC_BOT_CHECK_HOME: home, TC_CODEX_HOME: home, TERMFLEET_DAEMON_SOCKET: socket, TC_PORT: String(port), TC_CONFIG_DIR: cfg, TC_HOST: '127.0.0.1', TC_BOTS_HOME: home, TC_NO_AGENT_HEALTH: '1', TC_NO_CANARY: '1', TC_NO_TERMINAL_HEALTH: '1', TC_NO_WATCHDOG: '1', TC_NO_AUTO_CLEANUP: '1', TC_NO_AUTO_SLEEP: '1', TC_NO_DOCK_ICON: '1', TC_CODEX_BIN: fake, TC_DESK_STT: '0', TERMFLEET_GENTLE_BRAINS: '0', ...extra }, stdio: 'ignore' });
     services.push(child);
     child.exited = new Promise((r) => child.on('exit', () => r(Date.now())));
@@ -169,7 +170,7 @@ setTimeout(() => {
   const chat = (id) => new Bots({ dir: path.join(cfg, 'bots'), run: async () => ({}) }).messages(id);
   const login = async (port) => {
     const p = await (await browser.newContext()).newPage();
-    await p.goto(`http://localhost:${port}/`);
+    await p.goto(`http://127.0.0.1:${port}/`);
     await p.evaluate(() => { const e = document.querySelector('#email'); if (e) e.value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
     await p.waitForFunction(() => document.querySelector('.fleet-tabs'), null, { timeout: 20000, polling: 250 });
     return p;
@@ -178,7 +179,7 @@ setTimeout(() => {
   try {
     // 1) Admission remains open while existing replies drain. Every accepted
     // original must survive for recovery; the sealed boundary is tested separately.
-    let s = start({ FAKE_MS: '3000' }); await up(s.port);
+    let s = await start({ FAKE_MS: '3000' }); await up(s.port);
     let p = await login(s.port);
     const id = await p.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Restart throwaway', provider: 'codex' }) })).json()).bot.id);
     await say(p, id, 'first question');
@@ -194,20 +195,20 @@ setTimeout(() => {
     const exitedAt = await s.child.exited;
     assert.ok(exitedAt - signalled > 1500, 'it waited for the reply before stopping');
     assert.ok(chat(id).some((m) => m.role === 'bot' && m.text === 'Reply number 1'));
-    s = start({ FAKE_MS: '200' }); await up(s.port);
+    s = await start({ FAKE_MS: '200' }); await up(s.port);
     for (let i = 0; i < 100 && !chat(id).some((m) => m.text === 'Reply number 2'); i++) await wait(100);
     assert.ok(chat(id).some((m) => m.text === 'Reply number 2'), 'the message accepted before shutdown got its answer: ' + JSON.stringify({chat:chat(id),state:JSON.parse(fs.readFileSync(path.join(cfg,'bots',id,'bot.json'),'utf8'))}));
     assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'accepted before the restart').length, 1);
     assert.equal(chat(id).filter(m => m.role === 'operator' && m.text === 'asked during the restart').length, 1, 'recovery cannot duplicate an accepted original');
     s.child.kill('SIGTERM'); await s.child.exited;
     // 2) A reply longer than the wait: it is cut, then re-run after the restart with no error in the chat.
-    s = start({ FAKE_MS: '20000', TC_RESTART_WAIT_MS: '500' }); await up(s.port);
+    s = await start({ FAKE_MS: '20000', TC_RESTART_WAIT_MS: '500' }); await up(s.port);
     p = await login(s.port);
     await say(p, id, 'a long job');
     await wait(800);
     s.child.kill('SIGTERM'); await s.child.exited;
     try { execFileSync('pkill', ['-KILL', '-f', fake]); } catch { /* already gone */ }   // what systemd does to leftovers
-    s = start({ FAKE_MS: '200' }); await up(s.port);
+    s = await start({ FAKE_MS: '200' }); await up(s.port);
     for (let i = 0; i < 100 && !chat(id).some((m) => m.text === 'Reply number 4'); i++) await wait(100);
     const tail = chat(id).filter(m => m.role !== 'activity').slice(-4).map((m) => [m.role, m.text]);
     assert.deepEqual(tail, [['operator', 'a long job'], ['note', 'ההודעה התקבלה.'], ['system', 'Restart throwaway was cut off by a restart and is picking up where it was.'], ['bot', 'Reply number 4']]);
