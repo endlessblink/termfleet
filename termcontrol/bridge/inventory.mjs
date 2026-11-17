@@ -358,9 +358,11 @@ export function attachOperatorGoal(pane, workspace) {
 
 /** Bounded provider presence within this daemon process tree. Codex uses its open
  * rollout FD and first session_meta header only; no environment or transcript body
- * is read. Claude has no start-bound adapter here and remains unknown. This is
+ * is read. Claude is proven by the record Claude Code writes for its own process:
+ * the same process id, the same start time and this pane's conversation id. Any
+ * mismatch or missing record stays unknown. This is
  * sampled evidence, not an atomic input capability or native lifetime token. */
-export function observeProviderPresence(pane, life, { procRoot = '/proc', now = Date.now(), read = fs.readFileSync.bind(fs), budget = { deadline: Date.now() + 250, remaining: 4096 }, onBoundSource } = {}) {
+export function observeProviderPresence(pane, life, { procRoot = '/proc', claudeSessions = claudeSessionsDir(), now = Date.now(), read = fs.readFileSync.bind(fs), budget = { deadline: Date.now() + 250, remaining: 4096 }, onBoundSource } = {}) {
   const base = { observedAt: now, rootPid: life?.pid ?? null, runtimeRunId: life?.runtimeRunId ?? null,
     provider: pane?.provider, sessionId: pane?.sessionId ?? null };
   const result = (state, details = {}) => ({ ...base, state, ...details });
@@ -456,6 +458,15 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', now = 
           if (resumed >= 0 && /^[0-9a-f-]{36}$/i.test(cmd[resumed + 1] || '')) {
             resumedSession = cmd[resumed + 1];
           }
+        }
+        if (provider === 'claude') {
+          // S2.88: only this exact process's own record counts, and only when it names this
+          // process, this start time and this pane's conversation. Nothing else is searched.
+          checkBudget();
+          let record = null;
+          try { record = JSON.parse(read(path.join(claudeSessions, `${pid}.json`), 'utf8')); } catch { record = null; }
+          if (record?.pid === pid && typeof record.procStart === 'string' && record.procStart === identity.startTime
+            && typeof record.sessionId === 'string' && record.sessionId === pane.sessionId) sessions = [record.sessionId];
         }
         // The Codex Node entrypoint launches the native owner without opening its
         // rollout itself. Only its sole direct native child may supply that binding;

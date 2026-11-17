@@ -33,6 +33,8 @@ async function ask(request) {
     res = await requestDaemon(request, defaultDaemonSocket());
   }
   if (!res || res.ok !== true) throw new Error(res?.error || 'the terminal service refused');
+  // The terminal service answers a refusal as { type: 'error', message }. It refused, so nothing was written.
+  if (res.value?.type === 'error') throw Object.assign(new Error(String(res.value.message || 'The terminal service refused.')), { refused: true });
   if(res.value?.error || (['writeSession','writeAgentSession'].includes(request.type) && res.value?.ok!==true))throw new Error(res.value?.error || 'The terminal did not acknowledge the write.');
   return res.value;
 }
@@ -76,12 +78,14 @@ export async function sendToPane(pane, text, { force = false } = {}) {
 
   // Reserve before the first asynchronous gate, including wake/list calls.
   inFlight.add(pane.id);
-  let writeAttempted = false;
+  let writeAttempted = false, wrote = false;
   try {
   const writeInput=async data=>{
     const request=agentInputRequest(pane,data);
     writeAttempted=true;
-    return ask(request);
+    const value=await ask(request);
+    wrote=true;
+    return value;
   };
 
   // A sleeping terminal is woken first (its conversation resumes), then the message goes in.
@@ -157,8 +161,10 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     confirmSubmitted(pane, sent, enterAt).catch(() => {});
     return { ok: true, delivered, sentAt: Date.now() };
   } catch (error) {
-    audit({ pane: pane.id, project: pane.project, bytes: body.length, ok: false, error: String(error.message || error), ...(writeAttempted ? { uncertain: true } : { notSent: true }) });
-    return { error: String(error.message || error), ...(writeAttempted ? { uncertain: true } : { notSent: true }) };
+    // Uncertain only when a write may have reached the terminal: a refusal before any accepted write sent nothing.
+    const outcome = writeAttempted && !(error?.refused === true && !wrote) ? { uncertain: true } : { notSent: true };
+    audit({ pane: pane.id, project: pane.project, bytes: body.length, ok: false, error: String(error.message || error), ...outcome });
+    return { error: String(error.message || error), ...outcome };
   } finally {
     inFlight.delete(pane.id);
   }
@@ -305,7 +311,7 @@ export async function answerPrompt(pane, choice, approval, kind) {
     return { ok: true, sentAt: Date.now() };
   } catch (error) {
     audit({ pane: pane.id, project: pane.project, choice, ok: false, error: String(error.message || error) });
-    return { error: String(error.message || error), uncertain: true };
+    return { error: String(error.message || error), ...(error?.refused === true ? { notSent: true } : { uncertain: true }) };
   }
 }
 
@@ -598,6 +604,6 @@ export async function sendKey(pane, which) {
     return { ok: true };
   } catch (error) {
     audit({ pane: pane.id, project: pane.project, key: which, ok: false, error: String(error.message || error) });
-    return { error: String(error.message || error) };
+    return { error: String(error.message || error), ...(error?.refused === true ? { notSent: true } : {}) };
   }
 }
