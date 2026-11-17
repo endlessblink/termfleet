@@ -23,7 +23,7 @@ function fixture(t, mode) {
     const barrier=createAutomaticActionBarrier({operationsDir,env:{}});
     const health=createTerminalHealth({file,now:()=>now,activity:()=>1,commits:()=>[],
       snapshot:async()=>({reachable:true,panes:[pane],byId:new Map(),agents:new Map()}),
-      recover:barrier.guard(p=>{attempts++;return recoverTerminal(p,{dir:sessions,ask:async()=>{asks++;return {ok:false};}});}),
+      recover:barrier.guard(p=>{attempts++;return recoverTerminal(p,{dir:sessions,ask:async()=>{asks++;return {ok:false};}});},p=>({label:'terminal-recover',reference:{pane_id:p.id}})),
       retire:()=>assert.fail('must not retire unfinished work')});
     return {barrier,health};
   };
@@ -47,22 +47,25 @@ for(const mode of ['missing','shell']) test(`preflight ${mode} refusal keeps unr
   assert.equal(restarted.barrier.guard(()=>++reports)(),2);
 });
 
-test('failure after daemon dispatch remains uncertain and blocks another effect',async t=>{
+test('failure after daemon dispatch remains uncertain and blocks only another recovery of that terminal',async t=>{
   const f=fixture(t,'valid'),{barrier,health}=f.start();
   await health.sweep({repair:true});f.advance();await health.sweep({repair:true});
   assert.deepEqual(f.counts(),{asks:1,attempts:1});
-  assert.equal(barrier.paused,true);
+  const same={label:'terminal-recover',reference:{pane_id:pane.id}},other={label:'terminal-recover',reference:{pane_id:'another-pane'}};
+  assert.equal(barrier.paused,false,'one uncertain recovery must not pause unrelated automatic work');
   assert.equal(barrier.status().retained.length,1);
-  assert.equal(barrier.guard(()=>assert.fail('must not repeat uncertain effects'))().notSent,true);
+  assert.equal(barrier.guard(()=>assert.fail('must not repeat uncertain effects'),same)().notSent,true);
+  assert.equal(barrier.guard(()=>'ran',other)(),'ran');assert.equal(barrier.guard(()=>'ran')(),'ran');
   await health.sweep({repair:true});assert.deepEqual(f.counts(),{asks:1,attempts:1});
   const pending=fs.readdirSync(f.operationsDir).filter(name=>name.endsWith('.pending.json'));
   assert.equal(pending.length,1);
   const marker=path.join(f.operationsDir,pending[0]),before=fs.readFileSync(marker);
   const restarted=f.start();
-  assert.equal(restarted.barrier.paused,true,'restart must not erase an unknown post-dispatch outcome');
-  assert.deepEqual(fs.readFileSync(marker),before);
+  assert.equal(restarted.barrier.paused,false);
+  assert.deepEqual(fs.readFileSync(marker),before,'restart must not erase an unknown post-dispatch outcome');
   assert.equal(restarted.barrier.status().retained.length,1);
-  assert.equal(restarted.barrier.guard(()=>assert.fail('restart cannot authorize another effect'))().notSent,true);
+  assert.equal(restarted.barrier.guard(()=>assert.fail('restart cannot authorize another effect'),same)().notSent,true);
+  assert.equal(restarted.barrier.guard(()=>'ran',other)(),'ran');
   await restarted.health.sweep({repair:true});
   assert.deepEqual(f.counts(),{asks:1,attempts:1});
 });

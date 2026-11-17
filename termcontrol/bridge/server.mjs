@@ -456,7 +456,7 @@ async function sweepFinishedHelpers() {
     const openIds = new Set([...plan.offer.map((p) => p.id), ...plan.keep.map((p) => p.id)]);
     pruneStaleSidecars({ dir: path.join(os.homedir(), '.local', 'share', 'terminal-workspace', 'agent-status'), openIds });
   } catch { /* best-effort sidecar pruning */ }
-  return autoCloseFinished({ plan, requestClose:automatic.guard(requestClose), canClose:async(item)=>{
+  return autoCloseFinished({ plan, requestClose:automatic.guard(requestClose,(id)=>({label:'close-finished-helper',reference:{pane_id:String(id)}})), canClose:async(item)=>{
     const fresh=await idleCleanupPlan({fresh:true});
     return fresh.offer.find(p=>p.id===item.id&&p.startedBy===item.startedBy&&p.provider===item.provider&&p.sessionId===item.sessionId&&p.pid===item.pid)?.completionToken || null;
   }, log: (text, item, ok) => {
@@ -495,7 +495,7 @@ export async function sweepIdleAgents() {
   return sweepSleep({
     panes, visitedAt: lastVisitAt,
     processes: (p) => workProcesses(p.pid, table),
-    sleep: automatic.guard((p) => sleepPane(p, { ask: automatic.guard(daemonAsk), rssOf: (x) => treeRss(x.pid, table) })),
+    sleep: automatic.guard((p) => sleepPane(p, { ask: automatic.guard(daemonAsk, { label: 'sleep-idle-agent-daemon-request', reference: { pane_id: p.id } }), rssOf: (x) => treeRss(x.pid, table) }), (p) => ({ label: 'sleep-idle-agent', reference: { pane_id: p.id } })),
     log: (pane, r) => {
       const mb = Math.round((r.freedBytes || 0) / 1048576);
       try { appendAction(paneLogFile(pane.id), { at: Date.now(), actor: 'termfleet', kind: 'terminal', text: `Went to sleep while idle; freed about ${mb} MB. It wakes when opened or sent a message.`, auto: true, paneId: pane.id }); } catch { /* the sleep itself succeeded */ }
@@ -661,7 +661,7 @@ const fileContinuations = createFileContinuationRunner({ bots, run: runBrain, pr
 // Bind original methods to preserve bot state; only automatic wake is guarded.
 // D102: the follow-up after a finished helper is allowed only on recorded evidence (replaces the always-unknown default of D98).
 bots.completionObservation = createCompletionObservation({ bots, automatic });
-const automaticBots = new Proxy(bots,{get(target,key){const value=Reflect.get(target,key,target);return typeof value!=='function'?value:key==='wake'?automatic.guard(value.bind(target)):value.bind(target);}});
+const automaticBots = new Proxy(bots,{get(target,key){const value=Reflect.get(target,key,target);return typeof value!=='function'?value:key==='wake'?automatic.guard(value.bind(target),(id)=>({label:'bot-wake',reference:{bot_id:String(id)}})):value.bind(target);}});
 
 /** Bots join group chats like terminal agents do: as members with a chat to read. */
 function botMembers() {
@@ -761,7 +761,7 @@ async function botEvents() {
         },
         // Busy Codex messages ordinarily wait until its turn ends. A stuck turn
         // never ends, so this guarded continuation uses the normal agent queue.
-        nudge: automatic.guard((pane, text, bot) => sendToPane(pane, `[Automatic recovery from your owning bot ${bot.name}; not a new request from Noam]\n${text}`)),
+        nudge: automatic.guard((pane, text, bot) => sendToPane(pane, `[Automatic recovery from your owning bot ${bot.name}; not a new request from Noam]\n${text}`), (pane, text, bot) => ({ label: 'helper-recovery-nudge', reference: { pane_id: pane.id, bot_id: bot.id } })),
         log: (line) => console.error(line),
       });
     } finally { helperRecoveryRunning = false; }
@@ -810,7 +810,7 @@ async function botEvents() {
     }
   }
   // Open requests with nothing running get one nudge after 15 quiet minutes (stall-wake.mjs).
-  if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }));
+  if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }),{label:'stalled-bot-check'});
 }
 automaticInterval(() => botEvents(), 30_000, 'bot-events');
 // S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused.
@@ -828,7 +828,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     resolveTarget: async(id)=>(await fleetPanes()).find(p=>p.id===id), log: (m) => console.error('[held]', m), notify:(s)=>{
     const text=strandedText(s);console.error('[held]',text);
     if(!bots.read(s.sender))return;
-    bots.append(s.sender,{role:'stuck',pane:s.pane,text});automatic.run(()=>bots.wake(s.sender,text));
+    bots.append(s.sender,{role:'stuck',pane:s.pane,text});automatic.run(()=>bots.wake(s.sender,text),{label:'held-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
   // Messages whose terminal is gone or stuck are never left behind silently: the sender is told in words.
   if (daemon && !automatic.paused) sweepStranded({ panes, status:(event)=>recordHeldQuarantineStatus(event,recordActionEvidence), notify: (s) => {
@@ -836,7 +836,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     console.error('[held]', text);
     if (!bots.read(s.sender)) return;
     bots.append(s.sender, { role: 'stuck', pane: s.pane, text });
-    automatic.run(()=>bots.wake(s.sender, text));
+    automatic.run(()=>bots.wake(s.sender, text),{label:'stranded-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
 }); }, 15_000, 'held-delivery');
 // Work that went quiet (a silent "working" terminal, a handed-over request nobody finished) is
@@ -2397,8 +2397,8 @@ const terminalHealth = createTerminalHealth({
     return { reachable, byId, panes, agents: agentsByPane({ fresh: true }) };
   },
   activity: lastActivity,
-  recover: automatic.guard((pane) => recoverTerminal(pane, { ask: automatic.guard((request) => requestDaemon(request, defaultDaemonSocket())) })),
-  retire: automatic.guard((pane) => requestClose(pane.id, { by: 'terminal-health' })),
+  recover: automatic.guard((pane) => recoverTerminal(pane, { ask: automatic.guard((request) => requestDaemon(request, defaultDaemonSocket()), { label: 'terminal-recover-daemon-request', reference: { pane_id: pane.id } }) }), (pane) => ({ label: 'terminal-recover', reference: { pane_id: pane.id } })),
+  retire: automatic.guard((pane) => requestClose(pane.id, { by: 'terminal-health' }), (pane) => ({ label: 'terminal-retire', reference: { pane_id: pane.id } })),
   log: (pane, evidence) => logEvent(pane.id, pane.bot?.name || null, pane.provider, 'stall', { healthRecovery: evidence }),
 });
 if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_TERMINAL_HEALTH !== '1') {
