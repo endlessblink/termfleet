@@ -6,6 +6,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { chooseFromListMenu } from './fixtures/list-menu.mjs';
 
 for (const width of [390, 1280]) test(`${width}px batch selection respects group/search, freezes arrivals, cancels and reports partial results`, { timeout: 60000 }, async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-batch-ui-'));
@@ -29,7 +30,7 @@ for (const width of [390, 1280]) test(`${width}px batch selection respects group
     const b = (await post('/api/bots', { name: 'Alpha two' })).bot;
     const c = (await post('/api/bots', { name: 'Outside' })).bot;
     await post('/api/bot-groups', { name: 'Pair', members: [a.id, b.id] });
-    await page.reload(); await page.locator('[data-bot-select]').click({ timeout: 5000 });
+    await page.reload(); await chooseFromListMenu(page, 'Select bots');
     await page.locator('[data-bot-scope]').selectOption({ label: 'Pair' });
     await page.locator('[data-bot-select-all]').click();
     assert.match(await page.locator('[data-bot-selected-count]').innerText(), /2/);

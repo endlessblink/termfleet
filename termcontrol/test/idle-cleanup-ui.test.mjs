@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { chooseFromListMenu } from './fixtures/list-menu.mjs';
 const repo = path.resolve('.');
 const pane = (id, title, turn = 'idle') => ({ id, title, provider: 'claude', project: 'demo', groupName: 'demo', cwd: '/tmp/demo', turn, updatedAt: Date.now(), lastActiveAt: Date.now() - 3 * 3600_000, alive: true, todos: [] });
 const plan = {
@@ -38,7 +39,7 @@ test('clean up idle terminals: ticked list, untick to keep, one tap closes the r
       await p.evaluate(() => { const e = document.querySelector('#email'); if (e) e.value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
       await p.waitForFunction(() => document.querySelector('.fleet-tabs'), null, { timeout: 20000, polling: 250 });
       await p.evaluate(() => document.querySelector('.fleet-tabs [data-tab="terminals"]')?.click());
-      await p.locator('.cleanup-idle').click();
+      await chooseFromListMenu(p, 'Clean up idle terminals');
       const sheet = p.locator('.cleanup-sheet .sheet');
       await sheet.locator('.cleanup-offer').waitFor({ timeout: 10000 });
       assert.equal(await sheet.locator('.cleanup-offer input:checked').count(), 3, 'safe ones start ticked');

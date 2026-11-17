@@ -11,6 +11,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { openNewBot } from './fixtures/list-menu.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, false], ['phone', { width: 390, height: 844 }, true]]) {
   test(`${label} ${viewport.width}: the New bot sheet itself never scrolls and stays inside the window`, { timeout: 120000 }, async () => {
@@ -32,9 +33,9 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
       // Bots already working in several projects, so step 3 has many recent chips to wrap.
       await p.evaluate(async (list) => { for (const [i, cwd] of list.entries()) await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Old ' + i, cwd }) }); }, names.map((n) => path.join(projects, n)));
       await p.reload();
-      await p.waitForSelector('.new-bot', { timeout: 15000 });
+      await p.waitForSelector('.fleet-new-bot', { timeout: 15000 });
 
-      await p.click('.new-bot');
+      await openNewBot(p);
       await p.waitForSelector('dialog.room-dialog[open]');
       // Reach the folder part on either version: the steps (Next twice) or the old folded folder box.
       await p.fill('dialog.room-dialog input[name=name]', 'fit-check');

@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { openNewBot } from './fixtures/list-menu.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shots = process.env.TC_SHOTS_DIR || '';
 
@@ -42,15 +43,15 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
       // Bots already working in several projects, so step 3 has many recent chips to wrap.
       await p.evaluate(async (list) => { for (const [i, cwd] of list.entries()) await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Old ' + i, cwd }) }); }, names.map((n) => path.join(projects, n)));
       await p.reload();
-      await p.waitForSelector('.new-bot', { timeout: 15000 });
+      await p.waitForSelector('.fleet-new-bot', { timeout: 15000 });
 
       // Esc cancels and leaves nothing behind.
-      await p.click('.new-bot');
+      await openNewBot(p);
       await p.waitForSelector('dialog.room-dialog[open]');
       await p.keyboard.press('Escape');
       await p.waitForFunction(() => !document.querySelector('dialog.room-dialog'));
 
-      await p.click('.new-bot');
+      await openNewBot(p);
       await p.waitForSelector('dialog.room-dialog[open]');
       const state = () => p.evaluate(() => ({
         now: document.querySelector('.sheet-step[aria-current=step]')?.dataset.step,

@@ -73,9 +73,8 @@ test('ordinary mobile choices advance one of three questions and confirm only a 
   const equals=cookie.indexOf('=');await context.addCookies([{name:cookie.slice(0,equals),value:cookie.slice(equals+1),url:base}]);
   const page=await context.newPage();await page.addInitScript(()=>document.addEventListener('DOMContentLoaded',()=>{const banner=document.createElement('div');banner.textContent='Demonstration · synthetic data';banner.style.cssText='flex:none;text-align:center;font:12px/1.4 system-ui;background:#232320;color:#9a9993;padding:4px';document.body.prepend(banner);}));
   await page.goto(base+'/#'+id);await page.waitForSelector('[data-choice="1"]',{timeout:6000});
-  assert.equal(await page.locator('.pending-answer').textContent(),'Show answer choices');
-  await page.locator('.pending-answer').click();assert.equal(writes.length,startWrites,'navigation does not answer');
-  await page.waitForFunction(()=>document.querySelector('[data-choice="1"]')===document.activeElement,{},{timeout:2000});
+  // The "Show answer choices" jump button was removed with the pending-question redesign (b25f337e): the card stays in view.
+  assert.equal(await page.locator('.pending-answer').isVisible(),false);assert.ok(await page.locator('[data-choice="1"]').isVisible(),'the choices are in view without a jump');assert.equal(writes.length,startWrites,'opening does not answer');
   const first=await request('/api/feed?pane='+id);assert.equal(first.body.ask.questionIndex,0);assert.equal(first.body.ask.customAnswerSupported,false);
   await page.locator('[data-choice="1"]').click();
   await page.waitForFunction(()=>document.querySelector('.askbox .askbody>p')?.textContent==='When should we review it?',{},{timeout:5000});

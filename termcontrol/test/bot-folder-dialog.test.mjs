@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { openNewBot } from './fixtures/list-menu.mjs';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const shots = process.env.TC_SHOTS_DIR || '';
 
@@ -32,8 +33,8 @@ for (const [label, context] of [['phone', { ...devices['Pixel 7'] }], ['pc', { v
       // A bot already working in a project, so the window has a recent project to offer.
       await p.evaluate(async (cwd) => { await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Old hand', cwd }) }); }, known);
       await p.reload();
-      await p.waitForSelector('.new-bot', { timeout: 15000 });
-      await p.click('.new-bot');
+      await p.waitForSelector('.fleet-new-bot', { timeout: 15000 });
+      await openNewBot(p);
       await p.waitForSelector('dialog.room-dialog[open]');
       // Step 1 shows only the name; the folder picker waits for step 3.
       const folded = await p.evaluate(() => ({ shown: document.querySelector('.folder-body').checkVisibility() }));
