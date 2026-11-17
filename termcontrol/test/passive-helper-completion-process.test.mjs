@@ -11,14 +11,15 @@ import { pathToFileURL } from 'node:url';
 import { createEventLog } from '../bridge/events-db.mjs';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-for (const publish of [false, true]) test(publish ? 'the real server publishes exact owned completion while interrupted polling stays blocked' : 'the real paused server captures a helper completion without dispatching or changing prior work', { timeout: 45000 }, async t => {
+for (const publish of [false, true]) test(publish ? 'the real server publishes exact owned completion, keeps unsettled operations untouched and is not paused by them' : 'the real paused server captures a helper completion without dispatching or changing prior work', { timeout: 45000 }, async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-passive-process-'));
   const cfg = path.join(root, 'cfg'), fixtureProviderRoot = path.join(root, 'provider-fixture'), data = path.join(root, 'data');
   const write = (file, value) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, value); return file; };
   const botId = 'aaaaaaaaaaaa', paneId = 'terminal-fixture-worker', sessionId = '11111111-1111-4111-8111-111111111111';
   const bot = write(path.join(cfg, 'bots', botId, 'bot.json'), JSON.stringify({ id: botId, name: 'Private fixture', provider: 'codex', model: 'synthetic-model', cwd: root,
-    sessions: { codex: 'retained-bot-session' }, queued: ['retained queue entry'], inflight: { text: 'uncertain input', resumed: true },
-    ...(publish ? { generationId: 'exact-parent-generation' } : {}),
+    sessions: { codex: 'retained-bot-session' },
+    // 17 Nov: unsettled operations no longer pause the server, so the publish case runs unpaused and carries no half-done bot work for it to act on.
+    ...(publish ? { generationId: 'exact-parent-generation' } : { queued: ['retained queue entry'], inflight: { text: 'uncertain input', resumed: true } }),
     helperEvents: { retained: { state: 'uncertain', receipt: 'original' } } }));
   const chat = write(path.join(cfg, 'bots', botId, 'chat.jsonl'), (publish ? JSON.stringify({ id:'exact-owner',role:'operator',text:'Check and report the result.' })+'\n' : '') + JSON.stringify({ role: 'bot', text: '', question: { text: 'Retained real question?', options: ['One', 'Two'] } }) + '\n');
   const ledger = write(path.join(cfg, 'requirements', 'ledger.jsonl'), JSON.stringify({ type: 'fixture_retained', id: 'R-1', status: 'assigned' }) + '\n');
@@ -44,6 +45,8 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
   store.recordActionEvidence({ bot_id: botId, terminal_id: paneId, session_id: sessionId, action_id: 'D-aabbccdd', source_id: 'D-aabbccdd:queued', kind: 'delivery', state: 'queued', request_ids: ['R-1'] });
   store.close();
   const socket = path.join(root, 'daemon.sock'), calls = [], daemonObservations = [];
+  // The unpaused publish case also looks at the terminal's screen; that only reads. Nothing that types into or changes a terminal is expected in either case.
+  const looks = publish ? ['listSessions', 'snapshotSession'] : ['listSessions'];
   const daemon = net.createServer({ allowHalfOpen: true }, connection => {
     let input = '', requestType = null;
     connection.on('data', bytes => { input += bytes; });
@@ -52,7 +55,7 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
       let request;try{request=JSON.parse(input);}catch{daemonObservations.push({kind:'invalid-request'});connection.end(JSON.stringify({error:'fixture refuses malformed request'}));return;}
       requestType=request.type;calls.push(request);daemonObservations.push({kind:'request',requestType});
       const allowed=requestType==='listSessions';
-      if(!allowed)daemonObservations.push({kind:'refused',requestType});
+      if(!looks.includes(requestType))daemonObservations.push({kind:'refused',requestType});
       connection.end(JSON.stringify(allowed ? { sessions: [{ id: paneId, initialCwd: root, scrollbackBytes: 0, pid: null }] } : { error: 'fixture refuses non-inventory calls' }));
     });
   });
@@ -71,7 +74,7 @@ for (const publish of [false, true]) test(publish ? 'the real server publishes e
 for(const name of ['spawn','spawnSync','exec','execSync','execFile','execFileSync','fork'])cp[name]=deny(name);
  cp.execFileSync=(file,args,options)=>{
    let exact=false;try{const fd=options?.stdio?.[3],argv=JSON.stringify(args);
-     const paths=argv==='["-n","3"]'?${JSON.stringify([path.join(cfg,'bots',botId+'.bot-write.mutation.lock'),path.join(cfg,'bots',botId,'chat.jsonl.mutation.lock')])}
+     const paths=argv==='["-n","3"]'?${JSON.stringify([path.join(cfg,'bots',botId+'.bot-write.mutation.lock'),path.join(cfg,'bots',botId,'chat.jsonl.mutation.lock'),...(publish?[path.join(cfg,'bots',botId,'helpers.json.mutation.lock')]:[])])}
        :argv==='["-w","2","3"]'?${JSON.stringify([ledger+'.mutation.lock',path.join(cfg,'bots','provider-state.json.mutation.lock')])}:[];
      const stat=Number.isInteger(fd)&&fd>2?fs.fstatSync(fd):null;
      exact=file==='/usr/bin/flock'
@@ -138,15 +141,18 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
     assert.equal(finished.length,1,JSON.stringify({reason:'exact durable finish must reach the chat despite a retained polling operation',event,enrollments:saved.helperEnrollments,generation:saved.generationId,appended,output}));
     assert.equal(finished[0].helperCompletionId, Object.keys(saved.helperEvents).find(id=>saved.helperEvents[id]===event));
     assert.equal(finished[0].text,'Agent · turn ended; result unverified.');
-    assert.ok(appended.every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)));
-    const status=await read();assert.equal(status.runtime.automatic_actions.paused,true);
+    assert.ok(appended.every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)),JSON.stringify(appended));
+    const status=await read();assert.equal(status.runtime.automatic_actions.paused,false,'unsettled operations pause nothing');
+    assert.deepEqual(status.runtime.automatic_actions.retained.map(row=>row.id).sort(),['held','original'],'both stay recorded as unsettled');
   }
   assert.deepEqual(saved.queued,originalBot.queued);assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
   assert.ok(calls.some(call => call.type === 'listSessions'), 'actual cadence reached the private daemon');
-  assert.deepEqual(calls.filter(call => call.type !== 'listSessions'), [], 'no input or mutation reached the daemon');
+  assert.deepEqual(calls.filter(call => !looks.includes(call.type)), [], 'no input or mutation reached the daemon');
   assert.deepEqual(daemonObservations.filter(row=>['invalid-request','refused'].includes(row.kind)),[], 'every unexpected daemon request is observed and refused');
-  assert.ok(daemonObservations.filter(row=>row.kind==='connection-error').every(row=>['EPIPE','ECONNRESET'].includes(row.code)&&row.requestType==='listSessions'),JSON.stringify(daemonObservations));
-  assert.equal(fs.existsSync(effects), false, `no provider/subprocess or unexpected socket was attempted: ${fs.existsSync(effects) ? fs.readFileSync(effects, 'utf8') : ''}`);
+  assert.ok(daemonObservations.filter(row=>row.kind==='connection-error').every(row=>['EPIPE','ECONNRESET'].includes(row.code)&&looks.includes(row.requestType)),JSON.stringify(daemonObservations));
+  // The unpaused publish case runs the ordinary sweeps; their reads of the host's private folders are refused by the guard and are the only effect allowed.
+  const attempted = fs.existsSync(effects) ? fs.readFileSync(effects, 'utf8').trim().split('\n').map(JSON.parse) : [];
+  assert.deepEqual(attempted.filter(row => !(publish && row.name === 'host private read')), [], 'no provider/subprocess or unexpected socket was attempted');
   assert.equal(fs.readFileSync(guardChecks,'utf8').trim().split('\n').map(JSON.parse).filter(row=>row.name==='execFileSync').length,5,'wrong argv, wait duration, wait FD, foreign FD and unrelated executable are all refused');
   assert.ok(fs.readFileSync(locks,'utf8').trim().split('\n').map(JSON.parse).every(row=>row.file==='/usr/bin/flock'&&['["-n","3"]','["-w","2","3"]'].includes(JSON.stringify(row.args))),'only exact durable-write locks may invoke a subprocess');
   for (const [file, bytes] of retained) assert.deepEqual(fs.readFileSync(file), bytes, `retained bytes changed: ${path.basename(file)}`);
