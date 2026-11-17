@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 // Full synthetic work scene; no production transcripts, tasks or calendar calls.
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
@@ -24,7 +25,7 @@ test('coherent agent navigation, inline requests and recorded day in Hebrew and 
   for(const width of [320,390,430,1280]){
    const context=await browser.newContext({viewport:{width,height:900},locale:width===1280?'en-GB':'he-IL',isMobile:width<600,hasTouch:width<600});const page=await context.newPage();let supported=true,sends=0,feedReads=0,feedEvents=events;
    await page.addInitScript(now=>{Date.now=()=>now;window.__copied='';Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}});},fixedNow);
-   await page.route('http://termcontrol.design/**',async route=>{
+   await page.route('http://termcontrol.design/**',async route=>{const appModule=localAppModule(route);if(appModule)return appModule;
     const url=new URL(route.request().url());let data;
     if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html.replace('<body>',`<body><div style="flex:none;padding:4px;text-align:center;font:12px/1.4 system-ui;background:#232320;color:#9a9993">${width===1280?'Demonstration · synthetic data':'הדגמה · נתונים סינתטיים'}</div>`)});
     if(url.pathname==='/api/panes')data={panes,groups:[{project:'freelance-desk',panes:[pane,other]},{project:'studio-notes',panes:[notes]}],daemon:true,view:'projects'};

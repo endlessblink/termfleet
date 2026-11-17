@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const pane = (id) => ({ id, sessionId: id, title: `Chat ${id}`, project: `Project ${id}`, provider: 'codex', turn: 'idle', alive: true, updatedAt: Date.now() });
@@ -18,7 +19,7 @@ async function fixture(browser, clipboard) {
         : async () => { throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); };
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read, writeText: async () => {} } });
   }, clipboard);
-  await page.route('**/*', async (route) => {
+  await page.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
     if (url.pathname === '/api/panes') return route.fulfill({ json: { daemon: true, panes: [pane('a')], view: 'manual' } });
@@ -75,7 +76,7 @@ test('bot chats: the Paste picture button adds the copied picture as a tile, and
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read, writeText: async () => {} } });
       }, mode);
       const bot = { id: 'abcdef012345', name: 'Quill', job: '', provider: 'claude', fallback: 'codex', active: 'claude', state: 'idle', health: { level: 'ok', text: 'Ready' }, messages: [], helpers: [], memoryPending: 0, notify: true, pinned: false, hidden: false };
-      await page.route('**/*', async (route) => {
+      await page.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
         const url = new URL(route.request().url());
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/api/panes') return route.fulfill({ json: { daemon: true, panes: [], view: 'manual' } });
@@ -114,7 +115,7 @@ const pasteEvent = (page, selector, { withText, withPicture }) => page.evaluate(
 async function botFixture(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const bot = { id: 'abcdef012345', name: 'Quill', job: '', provider: 'claude', fallback: 'codex', active: 'claude', state: 'idle', health: { level: 'ok', text: 'Ready' }, messages: [], helpers: [], memoryPending: 0, notify: true, pinned: false, hidden: false };
-  await page.route('**/*', async (route) => {
+  await page.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
     if (url.pathname === '/api/panes') return route.fulfill({ json: { daemon: true, panes: [], view: 'manual' } });
@@ -183,7 +184,7 @@ async function engineFixture(browser, { chat, clipboardTypes }) {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read, writeText: async () => {} } });
   }, clipboardTypes);
   const bot = { id: 'abcdef012345', name: 'Quill', job: '', provider: 'claude', fallback: 'codex', active: 'claude', state: 'idle', health: { level: 'ok', text: 'Ready' }, messages: [], helpers: [], memoryPending: 0, notify: true, pinned: false, hidden: false };
-  await page.route('**/*', async (route) => {
+  await page.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
     if (url.pathname === '/api/panes') return route.fulfill({ json: { daemon: true, panes: [pane('a')], view: 'manual' } });
@@ -346,7 +347,7 @@ test('bot and terminal chats: a saved screenshot (picture + its address, picture
       const asked = [];
       const bot = { id: 'abcdef012345', name: 'Quill', job: '', provider: 'claude', fallback: 'codex', active: 'claude', state: 'idle', health: { level: 'ok', text: 'Ready' }, messages: [], helpers: [], memoryPending: 0, notify: true, pinned: false, hidden: false };
       const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6lLQAAAAASUVORK5CYII=', 'base64');
-      await page.route('**/*', async (route) => {
+      await page.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
         const url = new URL(route.request().url());
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/api/local-image') { asked.push(url.searchParams.get('path')); return route.fulfill({ contentType: 'image/png', body: png }); }

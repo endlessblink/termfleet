@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { ListFolders, isArchived } from '../bridge/list-folders.mjs';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const tmpFile = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'list-folders-')), 'list-folders.json');
@@ -70,7 +71,7 @@ async function openApp(browser, { phone = false, store, owner = 'noam', tab = 't
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((tab) => { localStorage.setItem('termcontrol-fleet-tab', tab); localStorage.setItem('termcontrol-window', 'all'); }, tab);
   const panes = fixture();
-  await page.route('http://folders.synthetic/**', async (route) => {
+  await page.route('http://folders.synthetic/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
     const url = new URL(route.request().url());
     if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
     let data = {};

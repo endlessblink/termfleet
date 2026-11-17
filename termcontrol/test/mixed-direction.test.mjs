@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 // Noam 2026-10-20: "וגם במצב שבו יש קודם אנגלית ואז עברית כתיבת עברית מימין לשמאל לא עובדת טוב".
 // A line that starts in English but is mostly Hebrew must read right-to-left everywhere:
@@ -41,7 +42,7 @@ for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['deskto
     try {
       const page = await browser.newPage({ viewport });
       await page.addInitScript(() => { try { sessionStorage.setItem('termcontrol-asks-open', 'open'); } catch {} });
-      await page.route('**/*', (route) => {
+      await page.route('**/*', (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
         const u = new URL(route.request().url());
         if (u.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (u.pathname === '/api/panes') return route.fulfill({ json: { panes: [pane], groups: [{ id: 'demo', project: 'demo', panes: [pane] }], daemon: true } });

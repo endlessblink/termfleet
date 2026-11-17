@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 test('recording starts preparation without awaiting it and preserves auto language; diagnostics are bounded',async()=>{
  const browser=await chromium.launch();
@@ -13,7 +14,7 @@ test('recording starts preparation without awaiting it and preserves auto langua
   });
   const requests=[];
   const pane={id:'fixture',project:'demo',provider:'claude',task:'Demo',turn:'idle',updatedAt:Date.now()};
-  await page.route('**/*',async(route)=>{
+  await page.route('**/*',async(route)=>{const appModule=localAppModule(route);if(appModule)return appModule;
    const u=new URL(route.request().url());
    if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
    if(u.pathname==='/api/panes')return route.fulfill({json:{panes:[pane],groups:[{id:'demo',project:'demo',panes:[pane]}],daemon:true}});
@@ -33,10 +34,11 @@ test('recording starts preparation without awaiting it and preserves auto langua
   await page.goto('https://termcontrol.test/');await page.locator('.pane').first().click();await page.waitForSelector('.composer .mic',{state:'attached'});await page.evaluate(()=>{const m=document.querySelector('.composer-menu');if(m)m.open=true;});
   assert.equal(requests.length,0,'opening a chat must not warm large models');
   for(let i=0;i<21;i++){
-   await page.locator('.mic').click();await page.waitForSelector('.mic.rec');
+   await page.evaluate(()=>{const m=document.querySelector('.composer-menu');if(m)m.open=true;}); // the microphone lives in the composer menu, which closes after each clip
+   await page.locator('.mic').click();await page.waitForSelector('.mic.rec',{state:'attached'});
    await page.locator('.mic').click({force:true});
    await page.waitForFunction(n=>(window.termcontrolDictationTimings?.length||0)>=Math.min(n,20),i+1);
-   await page.waitForSelector('.mic:not(.busy)');
+   await page.waitForSelector('.mic:not(.busy)',{state:'attached'});
   }
   assert.deepEqual(requests.slice(0,2),['prepare','transcribe']);
   const timings=await page.evaluate(()=>window.termcontrolDictationTimings);
@@ -44,7 +46,8 @@ test('recording starts preparation without awaiting it and preserves auto langua
   assert.ok(timings[0].captureFinalizeMs>=0);assert.ok(timings[0].stopToTextMs>=timings[0].clientMs);
   const before=await page.locator('.composer textarea').inputValue();
   await page.evaluate(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='termcontrol-dictation-language')throw new DOMException('Quota','QuotaExceededError');return original.call(this,k,v);};});
-  await page.locator('.mic').click();await page.waitForSelector('.mic.rec');await page.locator('.mic').click({force:true});
+  await page.evaluate(()=>{const m=document.querySelector('.composer-menu');if(m)m.open=true;});
+  await page.locator('.mic').click();await page.waitForSelector('.mic.rec',{state:'attached'});await page.locator('.mic').click({force:true});
   await page.waitForFunction(before=>document.querySelector('.composer textarea').value.length>before.length,before);
   assert.ok(!JSON.stringify(timings).includes('synthetic words'));assert.ok(!JSON.stringify(timings).includes('DO-NOT-KEEP'));
  } finally {await browser.close();}

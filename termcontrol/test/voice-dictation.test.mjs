@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 
@@ -81,7 +82,7 @@ test('the microphone button records, sends the clip, and puts the words in the m
       };
     });
     const pane = { id: 'p1', project: 'demo', provider: 'claude', cwd: '/x', task: 'Demo', turn: 'idle', updatedAt: Date.now() };
-    await page.route('https://termcontrol.design/**', async (route) => {
+    await page.route('https://termcontrol.design/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
       const url = new URL(route.request().url());
       if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
       if (url.pathname === '/api/panes') return route.fulfill({ json: { panes: [pane], groups: [{ project: 'demo', panes: [pane] }], daemon: true, view: 'projects' } });

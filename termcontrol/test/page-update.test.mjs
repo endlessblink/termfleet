@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const pane = { id: 'a', sessionId: 'a', title: 'Chat a', project: 'Project a', provider: 'codex', turn: 'idle', alive: true, updatedAt: Date.now() };
@@ -12,7 +13,7 @@ const pane = { id: 'a', sessionId: 'a', title: 'Chat a', project: 'Project a', p
 async function page(browser, versions) {
   const p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const state = { loads: 0, checks: 0 };
-  await p.route('**/*', async (route) => {
+  await p.route('**/*', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
     const url = new URL(route.request().url());
     if (url.pathname === '/') { state.loads++; return route.fulfill({ contentType: 'text/html', body: html }); }
     if (url.pathname === '/api/app-version') return route.fulfill({ json: { v: versions[Math.min(state.checks++, versions.length - 1)] } });

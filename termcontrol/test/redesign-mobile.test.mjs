@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 const now=Date.now();
 const panes=Array.from({length:24},(_,i)=>({id:`demo-${i}`,project:i<12?'freelance-desk':'studio-notes',mapGroupId:i<12?'desk':'notes',color:i<12?'#899887':'#8a98a0',provider:['claude','codex','opencode'][i%3],task:'בודק את טיוטת ההצעה · North Studio',lastActiveAt:now-i*60000,lastUsedAt:now-i*90000,updatedAt:now-i*60000,turn:i===0?'waiting':i%4===0?'idle':'working',producing:i%4===1,attention:i===0?{title:'Which draft?'}:null}));
@@ -11,7 +12,7 @@ test('dense local themes, stable avatar nodes, map grouping and wide chat surviv
  try{for(const width of [320,390,430,1440])for(const theme of ['dark','light']){
   const context=await browser.newContext({viewport:{width,height:844},locale:'he-IL',isMobile:width<600,hasTouch:width<600});const page=await context.newPage();await page.clock.install();let reads=0,sends=0;
   await page.addInitScript(theme=>{localStorage.setItem('termcontrol-theme',theme);},theme);
-  await page.route('**/*',async route=>{
+  await page.route('**/*',async route=>{const appModule=localAppModule(route);if(appModule)return appModule;
    const url=new URL(route.request().url());assert.equal(url.origin,'http://redesign.synthetic','all requests stay on the current origin');
    if(url.pathname==='/')return route.fulfill({body:html,contentType:'text/html'});
    let data={};

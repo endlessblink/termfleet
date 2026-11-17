@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 
@@ -15,7 +16,7 @@ test('the TermControl title does not move while the list refreshes', async () =>
     const page = await ctx.newPage();
     let calls = 0;
     const panes = [{ id: 'A', project: 'p', provider: 'claude', alive: true, turn: 'working', producing: true, lastActiveAt: Date.now() }];
-    await page.route('http://header.synthetic/**', async (route) => {
+    await page.route('http://header.synthetic/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
       const url = new URL(route.request().url());
       if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
       if (url.pathname === '/api/panes') { if (calls++) await new Promise((r) => setTimeout(r, 1500)); return route.fulfill({ json: { panes, groups: [{ project: 'p', panes }], daemon: true } }); }

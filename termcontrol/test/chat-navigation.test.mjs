@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 const pane=(id,sessionId=id)=>({id,sessionId,title:`Chat ${id}`,project:`Project ${id}`,provider:'codex',turn:'idle',alive:true,updatedAt:Date.now()});
@@ -10,7 +11,7 @@ async function fixture(browser,{rtl=false,width=390}={}) {
  const page=await browser.newPage({viewport:{width,height:844},locale:rtl?'he-IL':'en-US',hasTouch:true});
  const state={panes:[pane('a'),pane('b'),pane('c')],sends:[],visits:[],reads:0,hold:null,errors:[],offline:false,feedHold:new Map(),sendHold:null};
  page.on('pageerror',error=>state.errors.push(error.message));
- await page.route('**/*',async route=>{
+ await page.route('**/*',async route=>{const appModule=localAppModule(route);if(appModule)return appModule;
   const request=route.request(),url=new URL(request.url());
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
   if(url.pathname==='/api/panes'){state.reads++;if(state.hold)await state.hold;if(state.offline)return route.fulfill({status:503,json:{error:'offline'}});return route.fulfill({json:{daemon:true,panes:state.panes,view:'manual'}});}

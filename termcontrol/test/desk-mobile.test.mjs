@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const app = fs.readFileSync(process.env.TC_APP_SOURCE || new URL('../app/index.html', import.meta.url), 'utf8');
 const out = path.resolve(process.env.TC_VISUAL_DIR || '.captures/termcontrol-mobile');
@@ -20,7 +21,7 @@ test('mobile fixture: native day, readable conversation, copy and safe choices',
    const context = await browser.newContext({viewport:{width,height:900},hasTouch:width<600,isMobile:width<600});
    const page = await context.newPage(); let sends=0; let question=ask; let failure=false; let deskResponse=desk;
    await page.addInitScript(() => { window.__copied=''; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__copied=text;}}}); });
-   await page.route('http://termcontrol.test/**', async route => {
+   await page.route('http://termcontrol.test/**', async route => {const appModule=localAppModule(route);if(appModule)return appModule;
     const u = new URL(route.request().url()); let data;
     if (u.pathname==='/') return route.fulfill({contentType:'text/html',body:app});
     if(u.pathname==='/api/feed') data={pane,desk:true,ask:question,events:[{kind:'user',text:userText,at:'2026-10-04T09:00:00Z'},{kind:'assistant',text:'הצעה להמשך\n\n'+table,at:'2026-10-04T09:01:00Z'}],reachedStart:true};
@@ -95,7 +96,7 @@ test('custom answer editor preserves bilingual drafts, local back and real ackno
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const q={...ask,sourceId:'two-question-call',questionIndex:0,questionCount:2};
   let sends=0,fail=true,receipt=null,results=[],question=q,received=null;
-  await page.route('http://termcontrol.test/**',async route=>{
+  await page.route('http://termcontrol.test/**',async route=>{const appModule=localAppModule(route);if(appModule)return appModule;
    const u=new URL(route.request().url());let data;
    if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:app});
    if(u.pathname==='/api/feed')data={pane,desk:true,ask:question,answerReceipt:receipt,questionResults:results,events:[{kind:'assistant',text:'נבחן את ההצעה של Studio North ב־09:30.\n\n`src/brief.ts`\nhttps://example.test/brief',at:'2026-10-04T09:00:00Z'}],reachedStart:true};

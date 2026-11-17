@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
 import { findMedia } from '../bridge/bot-questions.mjs';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 
@@ -30,7 +31,7 @@ test('a terminal agent chat shows its pictures, GIFs and videos inside the messa
       const page = await ctx.newPage();
       const errors = []; page.on('pageerror', (e) => errors.push(e.message));
       const pane = { id: 'T1', project: 'politic-fighter', provider: 'codex', alive: true, turn: 'idle', lastActiveAt: Date.now() };
-      await page.route('http://media.synthetic/**', async (route) => {
+      await page.route('http://media.synthetic/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
         const url = new URL(route.request().url());
         if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
         if (url.pathname.startsWith('/media/')) return route.fulfill({ body: png, contentType: 'image/png' });

@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { chromium } from 'playwright';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const bots = Array.from({ length: 30 }, (_, i) => ({ id: `b${String(i).padStart(10, '0')}x`, name: `Bot ${i + 1}`, job: 'Synthetic job', provider: 'claude', state: 'idle', unread: 0, lastAt: Date.now() - i * 60000 }));
@@ -16,7 +17,7 @@ test('the Bots list on a phone stays where it was scrolled when a refresh cannot
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     let botsCalls = 0, failBots = false;
-    await page.route('http://scroll.synthetic/**', async (route) => {
+    await page.route('http://scroll.synthetic/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
       const url = new URL(route.request().url());
       if (url.pathname === '/') return route.fulfill({ body: html, contentType: 'text/html' });
       if (url.pathname === '/api/bots') { botsCalls++; return failBots ? route.fulfill({ status: 503, json: { error: 'busy' } }) : route.fulfill({ json: { bots } }); }

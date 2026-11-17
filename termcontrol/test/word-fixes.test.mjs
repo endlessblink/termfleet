@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { applyWordFixes, wordFixHint } from '../bridge/word-fixes.mjs';
+import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 
@@ -88,7 +89,7 @@ test('after dictating, select the wrong word, write the right one, and it is fix
       });
       const pane = { id: 'p1', project: 'demo', provider: 'claude', cwd: '/x', task: 'Demo', turn: 'idle', updatedAt: Date.now() };
       let fixes = [{ heard: 'codecs', correct: 'Codex' }], posted = null;
-      await page.route('https://termcontrol.design/**', async (route) => {
+      await page.route('https://termcontrol.design/**', async (route) => {const appModule=localAppModule(route);if(appModule)return appModule;
         const req = route.request(), url = new URL(req.url());
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
         if (url.pathname === '/api/panes') return route.fulfill({ json: { panes: [pane], groups: [{ project: 'demo', panes: [pane] }], daemon: true, view: 'projects' } });
