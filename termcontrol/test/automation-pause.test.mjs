@@ -83,3 +83,24 @@ test('an interrupted scheduled sweep left on disk never pauses other automation;
   assert.equal(JSON.parse(fs.readFileSync(path.join(seen, fs.readdirSync(seen)[0]), 'utf8')).scheduled, true);
   release();
 });
+
+// 16 Nov: one failed tick of the five-minute usage check kept ALL automation refused for about 11 hours, until the bridge was restarted.
+import {failOneScheduledTick} from './fixtures/failed-scheduled-tick.mjs';
+test('a scheduled check that fails while the bridge runs is settled when it finishes and pauses nothing (16 Nov)', async t => {
+  const dir = temporary(t), barrier = createAutomaticActionBarrier({ env: {}, operationsDir: dir });
+  failOneScheduledTick(barrier, 'usage-alerts');
+  assert.equal(barrier.paused, false, 'one failed check does not pause automatic work');
+  assert.equal(await barrier.run(() => 'ran', { label: 'unrelated' }), 'ran');
+  assert.deepEqual(fs.readdirSync(dir), [], 'the failed check leaves nothing behind');
+});
+test('an unsettled operation refuses only the same label and reference, before and after a restart', async t => {
+  const dir = temporary(t), same = { label: 'close', reference: { pane_id: 'p1' } };
+  const first = createAutomaticActionBarrier({ env: {}, operationsDir: dir });
+  await first.run(() => ({ error: 'x' }), same);
+  for (const barrier of [first, createAutomaticActionBarrier({ env: {}, operationsDir: dir })]) {
+    assert.equal(barrier.paused, false, 'one unsettled operation does not pause automatic work');
+    assert.equal(await barrier.run(() => 'ran', { label: 'unrelated' }), 'ran');
+    assert.equal(await barrier.run(() => 'ran', { label: 'close', reference: { pane_id: 'p2' } }), 'ran', 'the same action on another terminal runs');
+    assert.equal((await barrier.run(() => assert.fail('must not repeat an unsettled operation'), same)).notSent, true);
+  }
+});
