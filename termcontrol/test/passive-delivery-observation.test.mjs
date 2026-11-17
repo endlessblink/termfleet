@@ -156,7 +156,8 @@ test('actual server cadence observes during pause and is cancelled by drain with
   const source = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
   const start = source.indexOf('const observeDeliveryReceipts =');
   assert.ok(start >= 0, 'server must wire the passive observer');
-  const entry = source.slice(start, source.indexOf('async function botEvents()', start));
+  // Only the receipt observer's own wiring: the server now wires a second observer right after it.
+  const entry = source.slice(start, source.indexOf('const observeHelperCompletions =', start));
   let callback, cancelled = false, reads = 0, records = 0;
   const timer = { unref() {} };
   vm.runInNewContext(entry, { automatic, createDeliveryObserver: receipts.createDeliveryObserver,

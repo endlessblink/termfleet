@@ -139,7 +139,10 @@ test('Stop during a restricted review cancels its result and does not resume ord
   };
   assert.equal((await f.bots.reviewHelperContinuation(f.bot.id, f.accepted.eventId)).state, 'stale');
   assert.equal(stops, 1);
-  assert.equal(f.state().state, 'cancelled');
+  // Since c0e3a85f Stop keeps the fact that the result was delivered and cancels what would follow from it.
+  assert.equal(f.state().state, 'delivered');
+  assert.equal(f.state().executionCancelled, true);
+  assert.equal(f.state().continuation.state, 'cancelled');
   assert.equal(f.state().review.advice, undefined);
   assert.equal(f.counts().ordinary, 0);
 });

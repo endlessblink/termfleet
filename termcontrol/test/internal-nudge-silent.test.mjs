@@ -20,7 +20,8 @@ test('the stalled-requests nudge wakes the bot quietly', () => {
   const woken = checkStalledBots({ bots, panes: [], now: Date.now() + 3_600_000 });
   assert.deepEqual(woken, ['b1']);
   assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0][3], { quiet: true });
+  // Since 2e5b6496 the reminder also yields to a Stop Noam pressed.
+  assert.deepEqual(calls[0][3], { quiet: true, respectOwnerStop: true });
 });
 
 test('the three self-check nudges in the bot are quiet', () => {
