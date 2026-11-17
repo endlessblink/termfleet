@@ -4603,8 +4603,30 @@ export class Bots {
     return `[While you were busy, Noam received these quick replies. A quick reply does not resolve any request: review each original item against actual evidence, carry out instructions and answer uncovered questions. Avoid repeating an adequate answer.\n${rendered}]\n\n${text}`;
   }
 
-  /** Answers messages that waited for a plan to reset; the bridge calls this every minute. */
+  /**
+   * A message parked on a preflight fact (terminal service down, disk full, signed out, tool or folder missing) is admitted again
+   * by itself once that fact no longer holds. 16 Nov: scheduled messages fired while TermFleet was closed; three bots stayed
+   * "blocked: terminals-down" after the service was back, because only a Retry tap ever looked at a parked message again.
+   * The same one-minute pass as retryDue; a paused, switching or busy bot is left alone.
+   */
+  readmitCleared() {
+    const facts = new Set(['brain-missing', 'signed-out', 'folder-missing', 'disk-full', 'terminals-down']);
+    const out = [];
+    for (const { id } of this.list()) {
+      const bot = this.read(id);
+      if (!bot?.blocked || !facts.has(bot.blocked.code) || !bot.blocked.text) continue;
+      if (this.closing || this.running.has(id) || bot.paused === true || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) continue;
+      let check;
+      try { check = this.preflight(bot); } catch { continue; }
+      if (!check || check.problems.some((problem) => problem.code === bot.blocked.code)) continue;
+      out.push({ id, code: bot.blocked.code, ...this.retry(id) });
+    }
+    return out;
+  }
+
+  /** Answers messages that waited for a plan to reset or for a preflight fact to clear; the bridge calls this every minute. */
   retryDue() {
+    this.readmitCleared();
     for (const { id } of this.list()) {
       const bot = this.read(id);
       if (!bot?.retry || bot.blocked || bot.providerSwitch || bot.retry.at > this.now() || this.running.has(id)) continue;
