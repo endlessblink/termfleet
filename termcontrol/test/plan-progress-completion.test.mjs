@@ -45,6 +45,9 @@ test('a fixed progress policy is available only for its exact bounded task, neve
 
 test('fixed installed CLI observation mints one-use task authority; persisted receipts and changed candidates cannot reuse it', async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-positive-plan-')),source=path.join(root,'source');fs.mkdirSync(source);
+  // The installed command and release are looked up under the home folder. This test gets a home of its own, so it
+  // never links into (or unlinks from) the real ~/.local/bin and never leaves a release in the real ~/.cache.
+  const realHome=process.env.HOME;process.env.HOME=path.join(root,'home');fs.mkdirSync(process.env.HOME);t.after(()=>{process.env.HOME=realHome;});
   const checkout=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
   const paths=['scripts','shared','termcontrol','tests','package.json','package-lock.json','tsconfig.json','vite.config.ts'];
   const files=new Set(execFileSync('git',['-C',checkout,'ls-files','--cached','--others','--exclude-standard','-z','--',...paths],{encoding:'utf8',maxBuffer:64*1024*1024}).split('\0').filter(Boolean));
