@@ -169,8 +169,10 @@ export async function delegate(target, text, { from = null, ownerWords = null, r
   if (stateOf(target) === 'closed' || (!target.alive && !target.sleeping)) return { error: 'That terminal is not running any more.', notSent:true };
   const framed = framedMessage(text, from, { ownerWords, requirements, delivery });
   // A Codex agent mid-turn would fold this into the running turn: it waits and goes with the rest.
-  if (target.sleeping||shouldHold(target)) { holdMessage(target.id, framed, {...heldOpts,target}); return { ok: true, held: true }; }
-  if(hasHeld(target.id,heldOpts)) {
+  if (shouldHold(target)) { holdMessage(target.id, framed, {...heldOpts,target}); return { ok: true, held: true }; }
+  // A sleeping terminal is never a reason to store (Noam 17 Nov): the send below wakes it first and delivers (send.mjs).
+  // 10 Nov: four of his corrections were stored for a helper asleep since 01:33; nothing wakes a sleeper for stored words.
+  if(!target.sleeping&&hasHeld(target.id,heldOpts)) {
     holdMessage(target.id,framed,{...heldOpts,target});
     return deliverHeldTo(target,{...heldOpts,send,resolveTarget});
   }

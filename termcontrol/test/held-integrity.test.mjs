@@ -104,13 +104,17 @@ test('changed session, provider, shell, unknown and legacy target never receive 
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 
-test('sleeping targets stay asleep for periodic and new bundled delivery',async()=>{
+// Noam 17 Nov: a new message to a sleeping terminal is sent (the send wakes it), never stored behind the sleeper.
+// The periodic pass still does not wake a sleeper for an old stored batch.
+test('periodic delivery leaves a sleeper asleep; a new message to it is sent, not stored',async()=>{
  const dir=fixture();try{
-  hold(dir);let sends=0;const sleeping={...pane,sleeping:true};
-  const send=async()=>{sends++;return {ok:true};};
+  hold(dir);let sends=0;const sleeping={...pane,sleeping:true};const sent=[];
+  const send=async(_pane,text)=>{sends++;sent.push(text);return {ok:true};};
   await deliverHeld({panes:[sleeping],resolveTarget:async()=>sleeping,dir,send});
-  await delegate(sleeping,'wait for the sleeper',{heldOpts:{dir},resolveTarget:async()=>sleeping,send});
-  assert.equal(sends,0);assert(stored(dir).some(r=>r.text.includes('wait for the sleeper')));
+  assert.equal(sends,0,'the old stored batch does not wake the sleeper');
+  await delegate(sleeping,'wake the sleeper',{heldOpts:{dir},resolveTarget:async()=>sleeping,send});
+  assert.equal(sends,1);assert(sent[0].includes('wake the sleeper'));
+  assert.equal(stored(dir).length,1,'the old batch is untouched');assert(!stored(dir).some(r=>r.text.includes('wake the sleeper')));
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
 

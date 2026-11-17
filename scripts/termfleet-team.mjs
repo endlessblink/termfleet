@@ -563,9 +563,11 @@ async function main(argv) {
       fail(`NOT delivered to ${name} (${pane.id}). ${receipt.message}`, 3);
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
-    recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
+    // 10 Nov: four messages stored for a sleeping helper each got a "Handed to" row and a follow, so the bot answered Noam as if
+    // the helper was working. A message that was only stored is not handed over: no row, and no follow is started for it. A follow
+    // reserved before the send stays inactive until the receiver's own record proves the read (S2.39).
+    if (!receipt.queued) recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
-    if (!followAssignment && receipt.queued && !flags.observe && botFolder() && !(reservation ? settleOwnReservation(delivery, 'promote') : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
