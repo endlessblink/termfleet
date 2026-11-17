@@ -6,17 +6,22 @@ const SHOW_PER_TOPIC = 5;
 const urgency = (tone, row) => ({ waiting: 0, working: 1, ready: 2 })[tone(row.status)] ?? 3;
 const stateOf = (tone) => ({ waiting: 'wait', working: 'work', ready: 'ok' })[tone] || 'idle';
 
+/** (english, hebrew) -> the words to show. The panel was Hebrew only; a caller that passes nothing still gets Hebrew. */
+const HE = (_en, he) => he;
 const DAY = 864e5;
 const RECENT_MS = 2 * DAY;
 const two = (n) => String(n).padStart(2, '0');
 /** "היום 12:05" / "אתמול 21:40" / "28/10" — the date of a request in plain words. */
-export function whenText(at, now = Date.now()) {
+export function whenText(at, now = Date.now(), ui = HE) {
   const d = new Date(at), n = new Date(now);
   const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(n) - day(d)) / DAY);
   const clock = `${two(d.getHours())}:${two(d.getMinutes())}`;
-  return diff === 0 ? `היום ${clock}` : diff === 1 ? `אתמול ${clock}` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+  return diff === 0 ? `${ui('Today', 'היום')} ${clock}` : diff === 1 ? `${ui('Yesterday', 'אתמול')} ${clock}` : `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
 }
+/** The same words with the clock kept left to right, so "10:35" reads in order inside a Hebrew line. */
+const whenHtml = (at, now, ui) => esc(whenText(at, now, ui)).replace(/(\d\d:\d\d)$/, '<bdi dir="ltr">$1</bdi>');
+const clockHtml = (at) => { const d = new Date(at); return `<bdi dir="ltr">${two(d.getHours())}:${two(d.getMinutes())}</bdi>`; };
 const GENERIC_TITLE = 'נדרש בירור של הבקשה';
 /** His own words when the panel has no readable title for the request. */
 const titleOf = (row) => row.title === GENERIC_TITLE && row.details?.[0]?.text ? String(row.details[0].text).replace(/\s+/g, ' ').trim().slice(0, 110) : row.title;
@@ -27,11 +32,11 @@ const outcomeOf = (row) => String((row.details || []).map((d) => d.note).find((n
 const idsOf = (rows) => rows.flatMap((r) => (r.details || []).map((d) => d.id)).filter(Boolean);
 
 /** One request line: a state dot, the words, and one short state line (what it needs from Noam or what is happening). */
-export function requestLine(row, tone, now = Date.now()) {
+export function requestLine(row, tone, now = Date.now(), ui = HE) {
   const state = stateOf(tone(row.status));
-  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(titleOf(row))}</p>${row.at ? `<span class="wp-when">${esc(whenText(row.at, now))}</span>` : ''}<span class="wp-state">${esc(withAgent(row) ? 'אצל סוכן, עובד על זה' : row.status)}</span>${outcomeOf(row) ? `<div class="wp-out" dir="auto">${esc(outcomeOf(row))}</div>` : ''}${
-    row.ownerAction ? `<a class="wp-open" href="${esc(row.ownerAction.link)}" target="_blank" rel="noopener noreferrer">פתיחת התוצאה</a>` : ''
-  }<div class="wp-acts">${withAgent(row) ? '' : '<button type="button" data-wp-ask>בקשו מהבוט לטפל</button>'}<button type="button" data-wp-clear>ניקוי</button></div></div></li>`;
+  return `<li class="wp-req wp-${state}" data-work-kind="${esc(row.bucket)}" data-ids="${esc((row.details || []).map((d) => d.id).filter(Boolean).join(','))}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(titleOf(row))}</p>${row.at ? `<span class="wp-when">${esc(whenText(row.at, now, ui))}</span>` : ''}<span class="wp-state">${esc(withAgent(row) ? ui('With an agent, working on it', 'אצל סוכן, עובד על זה') : row.status)}</span>${outcomeOf(row) ? `<div class="wp-out" dir="auto">${esc(outcomeOf(row))}</div>` : ''}${
+    row.ownerAction ? `<a class="wp-open" href="${esc(row.ownerAction.link)}" target="_blank" rel="noopener noreferrer">${esc(ui('Open the result', 'פתיחת התוצאה'))}</a>` : ''
+  }<div class="wp-acts">${withAgent(row) ? '' : `<button type="button" data-wp-ask>${esc(ui('Ask the bot to handle it', 'בקשו מהבוט לטפל'))}</button>`}<button type="button" data-wp-clear>${esc(ui('Clear', 'ניקוי'))}</button></div></div></li>`;
 }
 
 /** Finished requests: one closed line that opens to plain lines (title and date). No buttons, no machine notes. */
@@ -42,17 +47,17 @@ function doneFold(items, now) {
 }
 
 /** One plain description of an agent's real progress, shared by the running-agent card and the chat hand-off row (S2.64). */
-export function progressView(g) {
+export function progressView(g, ui = HE) {
   // Steps known = real percent; otherwise a "working, no estimate" label, never a time guess.
   const steps = g?.steps && g.steps.total > 0 ? g.steps : null;
   const pct = steps ? Math.min(steps.done >= steps.total ? 100 : 95, Math.round((steps.done / steps.total) * 100)) : 0;
   const quietMin = g?.silentMs ? Math.max(1, Math.round(g.silentMs / 60_000)) : 0;
-  const label = g?.state === 'waiting-on-noam' ? 'ממתין לך' : g?.state === 'unknown' ? 'המצב לא ידוע כרגע' : g?.state === 'quiet' ? `שקט כבר ${quietMin} דקות` : steps ? `שלב ${Math.min(steps.total, steps.done + 1)} מתוך ${steps.total}` : g?.overdue ? 'לוקח יותר מהרגיל' : g ? 'עובד, אין הערכת זמן' : null;
+  const label = g?.state === 'waiting-on-noam' ? ui('Waiting for you', 'ממתין לך') : g?.state === 'unknown' ? ui('The state is not known right now', 'המצב לא ידוע כרגע') : g?.state === 'quiet' ? ui(`Quiet for ${quietMin} min`, `שקט כבר ${quietMin} דקות`) : steps ? ui(`Step ${Math.min(steps.total, steps.done + 1)} of ${steps.total}`, `שלב ${Math.min(steps.total, steps.done + 1)} מתוך ${steps.total}`) : g?.overdue ? ui('Taking longer than usual', 'לוקח יותר מהרגיל') : g ? ui('Working, no time estimate', 'עובד, אין הערכת זמן') : null;
   return { steps, pct, label };
 }
 
 /** One running process: what, who, how long it has run, and when it should finish (R-21805). */
-export function processesHtml(processes, now = Date.now()) {
+export function processesHtml(processes, now = Date.now(), ui = HE) {
   const raw = (processes || []).filter((p) => p && p.name);
   if (!raw.length) return '';
   // One card per agent, however many of its terminals are busy: the oldest start, a count, the plain headline.
@@ -62,15 +67,29 @@ export function processesHtml(processes, now = Date.now()) {
     const ran = Math.max(1, Math.round((now - Number(p.startedAt || now)) / 60_000));
     const usual = Number(p.usualMinutes) > 0 ? Number(p.usualMinutes) : 0;
     const g = p.progress || null;
-    const { steps, pct, label } = progressView(g);
-    const eta = label ? label : !usual ? 'אין עדיין נתונים להערכה' : ran > usual * 1.5 ? 'לוקח יותר מהרגיל' : ran >= usual ? 'אמור להסתיים בקרוב' : `צפי: עוד כ־${usual - ran} דקות`;
-    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.now ? `<p class="wp-now" dir="auto">${esc(p.now)}</p>` : ''}${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `סוכן: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} משימות` : ''}</p>` : ''}${g ? `<div class="wp-bar5 wp-${esc(g.state)}"><i${steps ? ` style="width:${pct}%"` : ' class="wp-indet"'}></i></div>` : usual ? `<div class="wp-bar5"><i style="width:${Math.min(95, Math.round((ran / usual) * 100))}%"></i></div>` : ''}<div class="wp-eta"><span>רץ ${ran} דקות</span><span>${esc(eta)}</span></div></div>`;
+    const { steps, pct, label } = progressView(g, ui);
+    const eta = label ? label : !usual ? ui('No time estimate yet', 'אין עדיין הערכת זמן') : ran > usual * 1.5 ? ui('Taking longer than usual', 'לוקח יותר מהרגיל') : ran >= usual ? ui('Should finish soon', 'אמור להסתיים בקרוב') : ui(`About ${usual - ran} more min`, `צפי: עוד כ־${usual - ran} דקות`);
+    return `<div class="wp-proc"><b dir="auto"><span class="wp-dot wp-work" aria-hidden="true"></span>${esc(p.what || p.name)}</b>${p.now ? `<p class="wp-now" dir="auto">${esc(p.now)}</p>` : ''}${p.what || p.count > 1 ? `<p dir="auto">${p.what ? `${esc(ui('Agent', 'סוכן'))}: ${esc(p.name)}` : ''}${p.count > 1 ? `${p.what ? ' · ' : ''}${p.count} ${esc(ui('tasks', 'משימות'))}` : ''}</p>` : ''}${g ? `<div class="wp-bar5 wp-${esc(g.state)}"><i${steps ? ` style="width:${pct}%"` : ' class="wp-indet"'}></i></div>` : usual ? `<div class="wp-bar5"><i style="width:${Math.min(95, Math.round((ran / usual) * 100))}%"></i></div>` : ''}<div class="wp-eta"><span>${esc(ui(`Running ${ran} min`, `רץ ${ran} דקות`))}</span><span>${esc(eta)}</span></div></div>`;
   };
-  return `<div class="wp-lane running"><p class="wp-lane-title"><span>רץ עכשיו</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
+  return `<div class="wp-lane running"><p class="wp-lane-title"><span>${esc(ui('Running now', 'רץ עכשיו'))}</span><span>${byName.size}</span></p>${[...byName.values()].map(card).join('')}</div>`;
+}
+
+/** Tasks that finished today (rows from doneToday on /api/bot-processes): the name, and "Checked by the bot" with the time of the check or "Not checked yet". */
+export function doneTodayHtml(rows, now = Date.now(), ui = HE) {
+  const seen = new Set();
+  // A task that ended several turns today is one line: its newest result (the rows arrive newest first).
+  const items = (rows || []).filter((r) => r && Number(r.finishedAt) > 0 && Number(r.finishedAt) <= now && !seen.has(r.title || r.eventId) && seen.add(r.title || r.eventId));
+  if (!items.length) return '';
+  const line = (r) => {
+    const checked = Boolean(r.check && r.check.text);
+    const state = checked ? `${esc(ui('Checked by the bot', 'נבדק על ידי הבוט'))} · ${clockHtml(Number(r.check.at) || r.finishedAt)}` : `${esc(ui('Not checked yet · finished ', 'עוד לא נבדק · הסתיים ב-'))}${clockHtml(r.finishedAt)}`;
+    return `<li class="wp-req ${checked ? 'wp-ok' : 'wp-notyet'}"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(r.title || ui('Agent task', 'משימת סוכן'))}</p><span class="wp-when">${state}</span></div></li>`;
+  };
+  return `<div class="wp-lane donetoday"><p class="wp-lane-title"><span>${esc(ui('Done today', 'הושלם היום'))}</span><span>${items.length}</span></p><ul>${items.map(line).join('')}</ul></div>`;
 }
 
 /** Three lanes as in the chosen design (D105, 1c) plus the approved "recent only" list: NEEDS YOU, the last two days, an OLD fold, DONE. */
-export function requestsHtml(rows, tone, { now = Date.now(), processes = [], needsYou = [] } = {}) {
+export function requestsHtml(rows, tone, { now = Date.now(), processes = [], needsYou = [], doneToday = [], ui = HE } = {}) {
   const live = rows.filter((r) => r.bucket === 'owner' || r.bucket === 'open' || r.bucket === 'machine');
   const cleared = (r) => (r.details || []).length > 0 && r.details.every((d) => d.status === 'dropped');
   const closed = rows.filter((r) => (r.bucket === 'context' || r.bucket === 'history') && !cleared(r));
@@ -79,18 +98,20 @@ export function requestsHtml(rows, tone, { now = Date.now(), processes = [], nee
   const isOld = (r) => r.at && now - r.at > RECENT_MS;
   const recent = going.filter((r) => !isOld(r));
   const old = going.filter(isOld);
-  const ul = (items) => `<ul>${items.map((r) => requestLine(r, tone, now)).join('')}</ul>`;
-  const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p>${ul(items.slice(0, SHOW_PER_TOPIC))}${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>עוד ${items.length - SHOW_PER_TOPIC}</summary>${ul(items.slice(SHOW_PER_TOPIC))}</details>` : ''}</div>` : '';
+  const ul = (items) => `<ul>${items.map((r) => requestLine(r, tone, now, ui)).join('')}</ul>`;
+  const lane = (cls, title, items) => items.length ? `<div class="wp-lane ${cls}"><p class="wp-lane-title"><span>${title}</span><span>${items.length}</span></p>${ul(items.slice(0, SHOW_PER_TOPIC))}${items.length > SHOW_PER_TOPIC ? `<details class="wp-more"><summary>${esc(ui(`${items.length - SHOW_PER_TOPIC} more`, `עוד ${items.length - SHOW_PER_TOPIC}`))}</summary>${ul(items.slice(SHOW_PER_TOPIC))}</details>` : ''}</div>` : '';
   const everything = [...need, ...going];
   const bar = going.length ? `<div class="wp-bar"><button type="button" class="wp-primary" data-wp-sort data-ids="${esc(idsOf(going.filter(isOld)).join(','))}"${going.some(isOld) ? '' : ' hidden'}>לתת לסוכן למיין את הישנות</button><button type="button" data-wp-clearall data-ids="${esc(idsOf(everything).join(','))}">ניקוי הכול</button></div>` : '';
   // Everything that is neither waiting for him nor a process is one folded line, not a list of echoes of his messages.
   const openFold = going.length ? `<details class="wp-old"><summary><span>בקשות פתוחות ישנות</span><span>${going.length} ›</span></summary>${bar}${ul(going)}</details>` : '';
   // Noam 2 Nov: "I dont want the בקשות part - it is completly useless". Only what needs him and what is running.
   // Questions the bot is blocked on come first: the work is paused until he answers them.
-  const asks = needsYou.filter((q) => q && q.text).map((q) => `<li class="wp-req wp-wait"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(q.text)}</p><span class="wp-when">${q.at ? esc(whenText(q.at, now)) : ''} · העבודה נעצרה עד שתענה, בצ'אט</span></div></li>`).join('');
-  const waiting = asks ? `<div class="wp-lane need"><p class="wp-lane-title"><span>ממתין לך</span><span>${needsYou.length + need.length}</span></p><ul>${asks}${need.map((r) => requestLine(r, tone, now)).join('')}</ul></div>` : lane('need', 'ממתין לך', need);
-  const html = waiting + processesHtml(processes, now);
-  return html || '<p class="work-empty">אין כרגע שום דבר שממתין לך או רץ.</p>';
+  const asks = needsYou.filter((q) => q && q.text).map((q) => `<li class="wp-req wp-wait"><span class="wp-dot" aria-hidden="true"></span><div><p dir="auto">${esc(q.text)}</p><span class="wp-when">${q.at ? `${whenHtml(q.at, now, ui)} · ` : ''}${esc(ui('work is paused until you answer, in the chat', "העבודה נעצרה עד שתענה, בצ'אט"))}</span></div></li>`).join('');
+  const waitingTitle = esc(ui('Waiting for you', 'ממתין לך'));
+  const waiting = asks ? `<div class="wp-lane need"><p class="wp-lane-title"><span>${waitingTitle}</span><span>${needsYou.length + need.length}</span></p><ul>${asks}${need.map((r) => requestLine(r, tone, now, ui)).join('')}</ul></div>` : lane('need', waitingTitle, need);
+  // Approved chat design (17 Nov): three lists, in this order: waiting for him, running now, done today.
+  const html = waiting + processesHtml(processes, now, ui) + doneTodayHtml(doneToday, now, ui);
+  return html || `<p class="work-empty">${esc(ui('Nothing is waiting for you or running right now.', 'אין כרגע שום דבר שממתין לך או רץ.'))}</p>`;
 }
 
 /** Agents (terminals) working for this bot: name, what it last did, and a way to open it. */
@@ -151,4 +172,17 @@ export const panelCss = `
 #work-dashboard .wp-actions{display:flex;gap:8px;margin-top:10px}
 #work-dashboard .wp-actions a{padding:4px 12px;border-radius:999px;background:var(--bg);font-size:12.5px;text-decoration:none;color:var(--text)}
 @media (prefers-reduced-motion:no-preference){#work-dashboard .wp-work .wp-dot{animation:wp-pulse 2.2s ease-in-out infinite}@keyframes wp-pulse{50%{opacity:.45}}}
+body #work-dashboard .wp-notyet .wp-dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--muted)}
+body #work-dashboard .wp-when bdi,body #work-dashboard .wp-eta bdi{font-variant-numeric:tabular-nums}
+body #work-dashboard[dir="ltr"] .work-heading{flex-direction:row}
+body #work-dashboard [data-work="tasks"]{max-height:none;overflow:visible}
+body #work-dashboard .wp-proc b .wp-dot{align-self:center}
+body #work-dashboard .wp-eta{flex-wrap:wrap;column-gap:12px}
+body #work-dashboard .work-fresh:empty,body #work-dashboard.wp-quiet .work-category{display:none}
+@media(min-width:1000px) and (max-width:1599px){
+  body.bot-view.panel-beside #work-dashboard.expanded:not([hidden]){position:fixed;inset:68px 0 0 auto;width:344px;height:auto;border:0;border-left:1px solid var(--line);overflow:auto;z-index:4}
+  :root[dir="rtl"] body.bot-view.panel-beside #work-dashboard.expanded:not([hidden]){inset:68px auto 0 0;border-left:0;border-right:1px solid var(--line)}
+  body.bot-view.panel-beside main{margin-inline-end:344px;padding-inline:32px;width:auto}
+  body.bot-view.panel-beside .composer.bot-composer{width:auto;justify-self:stretch;margin-inline-start:32px;margin-inline-end:376px}
+}
 `;
