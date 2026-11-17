@@ -50,6 +50,8 @@ test('the send command records "Handed to" and a follow only for a message that 
     'no hand-off row at store time');
   assert.doesNotMatch(source, /receipt\.queued && !flags\.observe && botFolder\(\) && !\(reservation \? settleOwnReservation\(delivery, 'promote'\)/,
     'a stored message does not promote or enrol a follow');
+  assert.match(source, /receipt\.queued && !reservation && !flags\.observe && botFolder\(\) && !recordHelper\(\{[^}]*followed: true, reserved: \{ delivery, at: Date\.now\(\)/,
+    'its follow is only reserved: inactive until the receiver record proves the read');
   assert.match(source, /if \(receipt\.queued\) return out\(`\$\{pane\.profile\?\.name \|\| pane\.project \|\| pane\.id\} has not read the message yet/,
     'an ask whose message was only stored says so and starts no follow');
 });

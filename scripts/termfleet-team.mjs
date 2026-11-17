@@ -564,9 +564,10 @@ async function main(argv) {
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
     // 10 Nov: four messages stored for a sleeping helper each got a "Handed to" row and a follow, so the bot answered Noam as if
-    // the helper was working. A message that was only stored is not handed over: no row, and no follow is started for it. A follow
-    // reserved before the send stays inactive until the receiver's own record proves the read (S2.39).
+    // the helper was working. A message that was only stored is not handed over: no row, and its follow is only RESERVED
+    // (inactive: it wakes nobody and owes nothing) until the receiver's own record proves the read (S2.39, follows.mjs settleReserved).
     if (!receipt.queued) recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
+    if (!followAssignment && receipt.queued && !reservation && !flags.observe && botFolder() && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } })) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
@@ -582,7 +583,7 @@ async function main(argv) {
     if (reservation && !(inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`))) settleOwnReservation(delivery, 'answered');
     if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
       // Only stored, not read: no follow is promoted or started; the reservation stays inactive until the read is proven (S2.39).
-      if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Nothing follows it until it is read. The answer remains owed.`);
+      if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
       if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
