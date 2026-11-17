@@ -1744,6 +1744,113 @@ button:active {
   color: var(--text-primary);
   stroke: var(--text-primary);
 }
+/* Bottom bar in plain words (approved 17 Nov 2026): one health line; the technical signs are kept for screen readers and checks. */
+.status-bar-quiet .status-bar-technical {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.status-bar-quiet .status-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 18px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font: 400 12px/1 var(--font-ui);
+  cursor: pointer;
+}
+.status-bar-quiet .status-health:hover,
+.status-bar-quiet .status-health.open {
+  background: var(--surface-raised);
+}
+.status-bar-quiet .status-health i,
+.status-health-pop li i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--state-running);
+  flex: none;
+}
+.status-bar-quiet .status-health.attention {
+  color: var(--text-primary);
+}
+.status-bar-quiet .status-health.attention i,
+.status-health-pop li.attention i {
+  background: var(--accent-fill);
+}
+.status-bar-quiet .status-health u,
+.status-health-pop .status-health-action {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--text-tertiary);
+}
+.status-health-pop {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 6px);
+  width: min(92vw, 380px);
+  z-index: 40;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: var(--elev-menu);
+  padding: 12px 14px;
+  font: 400 13.5px/1.55 var(--font-ui);
+  color: var(--text-primary);
+  user-select: text;
+}
+.status-health-pop h4 {
+  margin: 0 0 8px;
+  font: 500 13.5px/1.4 var(--font-ui);
+}
+.status-health-pop ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.status-health-pop li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 5px 0;
+  color: var(--text-secondary);
+}
+.status-health-pop li i {
+  align-self: center;
+  justify-self: center;
+}
+.status-health-pop li.attention {
+  color: var(--text-primary);
+}
+.status-health-pop .status-health-action {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.status-health-technical {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-default);
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+.status-health-technical summary {
+  cursor: pointer;
+}
+.status-health-technical p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
 /* Pressure only shows itself when it is high; "elevated" stays readable by screen readers. */
 .status-bar-quiet [data-testid="statusbar-system-pressure"][data-severity="elevated"] {
   position: absolute;

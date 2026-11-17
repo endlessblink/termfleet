@@ -157,14 +157,26 @@ export function activeTerminals(panes) {
 }
 // D105: the approved right-panel design is the default; one switch (localStorage termcontrol-panel=old) brings the previous panel back.
 const newPanel=()=>{try{return localStorage.getItem('termcontrol-panel')!=='old';}catch{return true;}};
-export function mountWorkDashboard({host,button,botId,isCurrent}) {
+export function mountWorkDashboard({host,button,botId,isCurrent,locale}) {
+  // The panel follows the language of the chat (approved chat design, 17 Nov). Hebrew stays the default when nobody says.
+  const lang=()=>{try{return newPanel() && locale?.()==='en'?'en':'he';}catch{return 'he';}};
+  const ui=(en,he)=>lang()==='he'?he:en;
   if(newPanel() && typeof document!=='undefined' && !document.getElementById('work-panel-css')){const st=document.createElement('style');st.id='work-panel-css';st.textContent=panelCss;document.head.append(st);}
   host.innerHTML='<div class="work-heading"><h2>תמונת מצב</h2><button type="button" aria-label="סגירת תמונת המצב">×</button></div><p class="work-fresh" role="status">טוען את המצב הנוכחי…</p><section aria-labelledby="work-tasks-title"><h3 id="work-tasks-title">משימות פתוחות</h3><p class="work-category">הבקשות לבוט הזה, לפי נושא</p><div data-work="tasks" tabindex="0" role="region" aria-label="רשימת המשימות הפתוחות"></div></section><section aria-labelledby="work-terminals-title"><h3 id="work-terminals-title">טרמינלים פעילים</h3><div data-work="terminals" tabindex="0" role="region" aria-label="רשימת הטרמינלים הפעילים"></div></section>';
   host.hidden=false;
+  const words=()=>{
+    host.dir=ui('ltr','rtl');host.lang=lang();host.classList.toggle('wp-quiet',newPanel());host.setAttribute('aria-label',ui('Where the work stands','תמונת מצב העבודה'));
+    host.querySelector('.work-heading h2').textContent=ui('Where things stand','תמונת מצב');
+    host.querySelector('.work-heading button').setAttribute('aria-label',ui('Close','סגירת תמונת המצב'));
+    button.setAttribute('aria-label',ui('Where things stand','תמונת מצב'));button.title=ui('Where things stand','תמונת מצב');
+  };
+  words();
   // The running processes are a lane of the request panel (with bar and time); the old agent card is gone.
   if(newPanel()){const sec=host.querySelector('section[aria-labelledby="work-terminals-title"]');if(sec)sec.hidden=true;}
-  const close=()=>{host.classList.remove('expanded');button.setAttribute('aria-expanded','false');button.focus();};
-  button.onclick=()=>{const open=host.classList.toggle('expanded');button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
+  // On a computer the opened panel sits beside the chat instead of covering it: the body class moves the chat over.
+  const beside=open=>{if(typeof document!=='undefined')document.body.classList.toggle('panel-beside',open && newPanel());};
+  const close=()=>{host.classList.remove('expanded');beside(false);button.setAttribute('aria-expanded','false');button.focus();};
+  button.onclick=()=>{const open=host.classList.toggle('expanded');beside(open);button.setAttribute('aria-expanded',String(open));if(open)host.querySelector('button').focus();};
   host.querySelector('button').onclick=close;
   host.onkeydown=e=>{if(e.key==='Escape')close();};
   // Per-request actions (Noam 1 Nov: "clear those too or ask the bot to load and process them"). Clear is his own recorded word and can be undone.
@@ -200,6 +212,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
     try {
     const results=await Promise.allSettled([read('/api/requirements?dashboard=1&closed=1&source='+encodeURIComponent('bot:'+botId),'items'),read('/api/work-terminals','panes'),read('/api/bot-processes?bot='+encodeURIComponent(botId),'processes')]);
     if(stopped || !isCurrent()){busy=false;return;}
+    words();
     const [tasks,terminals,processes]=results;
     if(processes.status==='fulfilled'){const live=new Map((processes.value.processes||[]).filter(p=>p.paneId).map(p=>[p.paneId,progressView(p.progress).label||'']));for(const el of document.querySelectorAll('.bot-handoff-live'))el.textContent=live.get(el.dataset.livePane)?' · '+live.get(el.dataset.livePane):'';}
     if(tasks.status==='fulfilled'){
@@ -214,7 +227,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(!content)return '';
         return ['context','history'].includes(bucket)?`<details data-work-section="${bucket}"><summary>${labels[bucket]} · ${entries.reduce((sum,[,items])=>sum+items.length,0)}</summary>${content}</details>`:content;
       }).join('');
-      if(newPanel()){host.querySelector('#work-tasks-title').textContent='מה קורה עכשיו';paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[],needsYou:processes.status==='fulfilled'?(processes.value.needsYou||[]):[]}));}
+      if(newPanel()){host.querySelector('#work-tasks-title').textContent=ui('This bot, right now','הבוט הזה, עכשיו');paint('tasks',requestsHtml(rows,tone,{processes:processes.status==='fulfilled'?processes.value.processes:[],needsYou:processes.status==='fulfilled'?(processes.value.needsYou||[]):[],doneToday:processes.status==='fulfilled' && Array.isArray(processes.value.doneToday)?processes.value.doneToday:[],ui}));}
       else paint('tasks',sections || '<p class="work-empty">אין עבודה או מידע להצגה כרגע.</p>');
     }else {host.querySelector('#work-tasks-title').textContent='משימות פתוחות';paint('tasks','<p class="work-empty">לא ניתן לטעון את המשימות. ננסה שוב אוטומטית.</p>');}
     if(terminals.status==='fulfilled'){
@@ -225,9 +238,12 @@ export function mountWorkDashboard({host,button,botId,isCurrent}) {
         if(newPanel())paint('terminals','');else paint('terminals',rows.length?`<ul>${rows.map(r=>`<li class="work-terminal ${tone(r.status)}"><span class="work-dot" aria-hidden="true"></span><div class="work-body"><a href="#${encodeURIComponent(r.id)}" dir="auto" title="${esc(r.title)}">${esc(r.name || r.title)}</a><p class="work-update" dir="auto" title="${esc(r.update)}">${esc(r.update)}</p><details><summary>פרטים</summary><p dir="auto">${esc(r.title)}</p><p dir="auto">${esc(r.update)}</p>${r.details?`<p dir="auto">${esc(r.details.title)}</p><p dir="auto">${esc(r.details.update)}</p>`:''}</details></div>${badge(r.status)}</li>`).join('')}</ul>`:'<p class="work-empty">אין טרמינלים שעובדים כרגע.</p>');
       }
     }else paint('terminals','<p class="work-empty">לא ניתן לטעון את הטרמינלים. ננסה שוב אוטומטית.</p>');
-    host.querySelector('.work-fresh').textContent=results.every(r=>r.status==='fulfilled') && terminals.value.daemon?`עודכן ב־${new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`:'חלק מהמידע אינו זמין כרגע';
+    // The routine "updated at" line is not drawn in the approved panel; the line speaks only when part of the picture is missing.
+    host.querySelector('.work-fresh').textContent=results.every(r=>r.status==='fulfilled') && terminals.value.daemon?(newPanel()?'':`עודכן ב־${new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}`):ui('Part of this is not available right now','חלק מהמידע אינו זמין כרגע');
     } finally { busy=false; }
   };
   refresh();const timer=setInterval(refresh,15000);
-  return ()=>{stopped=true;clearInterval(timer);host.hidden=true;host.classList.remove('expanded');};
+  // The chat tells the panel when its language becomes known or changes, so the words follow at once.
+  host._relang=()=>{if(!stopped){words();refresh();}};
+  return ()=>{stopped=true;clearInterval(timer);host.hidden=true;host.classList.remove('expanded');beside(false);};
 }

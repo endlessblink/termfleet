@@ -14,6 +14,7 @@ import { useWorkspaceStore } from "../stores/workspace";
 import { processStatusColor } from "../lib/agentState";
 import { pathTail, projectNameFor, projectRootFor, projectSessionCount } from "../lib/projectDisplay";
 import { classifySystemPressure, type SystemPressureSnapshot, type SystemPressureSummary } from "../lib/systemPressure";
+import { healthItems, healthLine } from "../lib/statusHealth";
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
@@ -110,6 +111,8 @@ export function StatusBar() {
   const activeTerminalId = useWorkspaceStore((s) => s.activeTerminalId);
   const activeGroupFilter = useWorkspaceStore((s) => s.activeGroupFilter);
   const projectRoot = useWorkspaceStore((s) => s.projectRoot);
+  const setActiveTab = useWorkspaceStore((s) => s.setActiveTab);
+  const [healthOpen, setHealthOpen] = useState(false);
 
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const activeTerminal = activeTab?.terminals.find((terminal) => terminal.paneId === activeTab.activePaneId);
@@ -147,6 +150,8 @@ export function StatusBar() {
   ].filter(Boolean);
   const recoveryTotal = recoveryCounts.reconnected + recoveryCounts.stale + recoveryCounts.failed + recoveryCounts.exited;
   const recoveryText = recoveryItems.join(" · ");
+  // The same facts in plain words (approved 17 Nov): one line, and it speaks up only when there is something to do.
+  const stoppedTab = tabs.find((tab) => tab.terminals.some((t) => t.status === "failed" || t.status === "stale"));
   const selectedProjectName = projectNameFor(activeGroupFilter, groups);
   const selectedProjectRoot = projectRootFor(activeGroupFilter, groups, activeTab) ?? projectRoot;
   const selectedProjectCount = projectSessionCount(activeGroupFilter, tabs);
@@ -225,13 +230,79 @@ export function StatusBar() {
     .filter(Boolean)
     .join(" · ");
 
+  const health = healthItems({
+    running: terminalCount - recoveryCounts.reconnected,
+    reconnected: recoveryCounts.reconnected,
+    stopped: recoveryCounts.failed + recoveryCounts.stale,
+    ended: recoveryCounts.exited,
+    busy: systemPressure?.severity === "high",
+  });
+  const line = healthLine(health);
+  const showStopped = () => {
+    if (stoppedTab) setActiveTab(stoppedTab.id);
+    setHealthOpen(false);
+  };
+  const technicalText = [
+    recoveryTotal > 0 ? `Recovery states: ${recoveryText}` : null,
+    systemPressure ? `System pressure ${systemPressure.severity}: ${systemPressure.title}` : null,
+    `${activeTerminal?.lastError ?? `PTY ${activeStatus}`} · ${terminalCount} live terminal ${terminalCount === 1 ? "process" : "processes"}`,
+    sessionsTitle,
+  ].filter(Boolean);
+
   return (
-    <div style={styles.bar} className="status-bar-quiet">
+    <div style={{ ...styles.bar, position: "relative" }} className="status-bar-quiet">
       <div style={styles.left} aria-hidden={activeTab ? undefined : true}>
         {activeTab && <span className="sr-only">{activeTab.title}</span>}
       </div>
 
+      {healthOpen && (
+        <div className="status-health-pop" role="dialog" aria-label="How things are running" data-testid="statusbar-health-list">
+          <h4>How things are running</h4>
+          <ul>
+            {health.length === 0 && <li><i aria-hidden="true" /><span>No terminals are open.</span></li>}
+            {health.map((item) => (
+              <li key={item.key} className={item.attention ? "attention" : undefined}>
+                <i aria-hidden="true" />
+                <span>
+                  {item.text}
+                  {item.action && (
+                    <>
+                      {" "}
+                      <button type="button" className="status-health-action" onClick={showStopped}>
+                        {item.action.label}
+                      </button>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <details className="status-health-technical">
+            <summary>Technical details</summary>
+            {technicalText.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
+          </details>
+        </div>
+      )}
+
       <div style={styles.right}>
+        <button
+          type="button"
+          className={`status-health${line.attention ? " attention" : ""}${healthOpen ? " open" : ""}`}
+          data-testid="statusbar-health"
+          aria-expanded={healthOpen}
+          onClick={() => setHealthOpen((open) => !open)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setHealthOpen(false);
+          }}
+        >
+          <i aria-hidden="true" />
+          <span>{line.text}</span>
+          {line.action && <u>{line.action.label}</u>}
+        </button>
+        {/* The technical signs stay for screen readers and checks; the eye reads the one plain line. */}
+        <span className="status-bar-technical">
         {activeSession && <span style={styles.chip} title={activeSession.reason ? `${lifecycleText}: ${activeSession.reason}` : lifecycleText} data-testid="session-authority-status">
           <span style={{ ...styles.dot, boxShadow: "inset 0 0 0 1px var(--text-tertiary)" }} aria-hidden="true" />
           <span className="sr-only">{lifecycleText}</span>
@@ -324,6 +395,7 @@ export function StatusBar() {
             {selectedProjectCount}/{tabCount}
             <span className="sr-only"> sessions</span>
           </span>
+        </span>
         </span>
       </div>
     </div>

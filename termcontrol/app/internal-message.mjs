@@ -23,7 +23,7 @@ function reportKind(message, attributed) {
   return null;
 }
 // Presentation only. This never settles a question or changes request authority.
-export function internalMessageHtml(message, { esc, ui, when = '', currentFailure = null, questionIds = new Set() }) {
+export function internalMessageHtml(message, { esc, ui, when = '', currentFailure = null, questionIds = new Set(), taskUi = ui, taskFacts = null }) {
   if (!message || message.question || message.checklist) return null;
   const attributed = message.from?.kind === 'agent' && message.from.id === 'termfleet-repair'
     && message.from.name === 'TermFleet repair';
@@ -57,7 +57,7 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
   const questionId = codes.includes('pending-question') ? ids.find(id => questionIds.has(id)) : null;
   const action = questionId ? `<button type="button" data-internal-question-jump="${esc(questionId)}">${esc(ui('Open existing question', 'פתיחת השאלה הקיימת'))}</button>`
     : codes.includes('pending-question') ? `<p>${esc(ui('The existing question is not present in the displayed chat. It has not been answered or removed.', 'השאלה הקיימת אינה מופיעה בשיחה המוצגת. היא לא נענתה ולא הוסרה.'))}</p>` : '';
-  if (helperResult) return taskCardHtml(message, { ui, when });
+  if (helperResult) return taskCardHtml(message, { ui: taskUi, facts: taskFacts });
   if (report) {
     const attribution = report === 'automatic-observation'
       ? ui('TermFleet repair', 'תיאום TermFleet')

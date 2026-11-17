@@ -66,7 +66,9 @@ export function createProviderState({ file = stateFile(), legacyHealthFile = pat
     setBot: (id, fields) => update((s) => { s.bots = { ...(s.bots || {}), [id]: fields }; return s; }).bots[id],
     /** The model each bot actually ran on last (reported by the run itself); display only. */
     live: (id) => read().live?.[id] || null,
-    setLive: (id, entry) => update((s) => { s.live = { ...(s.live || {}), [id]: entry }; return s; }).live[id],
+    /** A run that reports its model is also the newest good reading of that provider (D11): its time is kept per provider. */
+    setLive: (id, entry) => update((s) => { s.live = { ...(s.live || {}), [id]: entry }; if (entry?.provider && entry.at) s.readings = { ...(s.readings || {}), [entry.provider]: { at: entry.at } }; return s; }).live[id],
+    reading: (provider) => read().readings?.[provider] || null,
     alerts: () => read().alerts,
     setAlerts: (alerts) => update((s) => { s.alerts = alerts; return s; }).alerts,
   };

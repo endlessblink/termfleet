@@ -52,7 +52,7 @@ export function stripCockpitLines(text) {
     .replace(STATUS_LINE, '')
     .replace(STATUS_WORD, (hit) => (/:\s*$/.test(hit) && !/^[ \t]*[—–-]/.test(hit) ? '' : /:\s*$/.test(hit) ? ':' : ''))
     .replace(/\s*\[done-when\][\s\S]*?\[\/done-when\]\s*/gi, ' ')
-    .replace(/\s*\[done:[^\]]*\]/gi, '')).join('').trim();
+    .replace(/\s*\[(?:done|checked):[^\]]*\]/gi, '')).join('').trim();
 }
 
 /** The reply contract as one short instruction added to every turn. */

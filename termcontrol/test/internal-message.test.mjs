@@ -4,12 +4,13 @@ import { internalMessageHtml } from '../app/internal-message.mjs';
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const render=m=>internalMessageHtml(m,{esc,ui:(en)=>en,when:'12:34'});
 const from={kind:'agent',id:'termfleet-repair',name:'TermFleet repair'};
-test('durable helper result event retains technical details without exposing its task prompt as a chat notice',()=>{
+test('durable helper result event is drawn as its task card, escaped, and never as a raw chat notice',()=>{
  const message={id:'health-result',role:'event',helperEventId:'371106ef22597d85427795562a5aaaedd4e0877f32f92bf000f7cc3bb9fdb8d7',text:'The Codex terminal agent for "LONG PRIVATE TASK" ended turn exact-turn. Result preview: <unsafe>'};
  const before=JSON.stringify(message),html=render(message);
- assert.ok(html);assert.match(html,/Agent task finished/);
- assert.ok(html.indexOf('LONG PRIVATE TASK')>html.indexOf('</summary>'));
- assert.doesNotMatch(html,/<details[^>]*\sopen|<unsafe>/);assert.equal(JSON.stringify(message),before);
+ // Approved chat design (17 Nov): the stored row of a finished task is one outlined card with the task name as its title.
+ assert.ok(html);assert.match(html,/^<section class="tc" data-state="unchecked"/);
+ assert.match(html,/<h3 dir="auto">LONG PRIVATE TASK<\/h3>/);assert.match(html,/Not checked yet/);
+ assert.doesNotMatch(html,/<unsafe>|ended turn|exact-turn/);assert.equal(JSON.stringify(message),before);
  for(const other of [{...message,helperEventId:'not-an-event'},{...message,role:'operator'},{...message,question:{text:'Approve?'}}])assert.equal(render(other),null);
 });
 test('typed coordination hides full instruction under closed details with attribution',()=>{
