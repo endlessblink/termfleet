@@ -30,7 +30,7 @@ for (const width of [390, 1400]) test(`global question notification opens origin
     const req = route.request(), url = new URL(req.url());
     if (url.origin !== base) return route.abort();
     if (!url.pathname.startsWith('/api/')) return route.continue();
-    if (req.method() !== 'GET') { if (url.pathname !== '/api/presence') writes.push(url.pathname); return route.fulfill({ json: { ok: true } }); }
+    if (req.method() !== 'GET') { if (url.pathname !== '/api/presence' && url.pathname !== '/api/usage') writes.push(url.pathname); return route.fulfill({ json: { ok: true } }); }
     let data = { ok: true, bots: [bot], groups: [], panes: [], folders: [], skills: [], routines: [], asks: [], items: [] };
     if (url.pathname === '/api/waiting') {
       // Exercise the initial asynchronous notification response independently of
@@ -49,7 +49,7 @@ for (const width of [390, 1400]) test(`global question notification opens origin
   await page.locator('.waiting-panel > summary').click();
   await page.locator('.waiting-row[data-question-id="original-question"]').waitFor();
   assert.equal(await page.locator('.waiting-row').count(), 1);
-  assert.match(await page.locator('.bot-row').innerText(), /Needs you/);
+  assert.match(await page.locator('.bot-row').getAttribute('aria-label'), /Needs you/, 'the row no longer prints its status; its spoken label still carries it');
   await page.locator('.waiting-row[data-question-id="original-question"]').click();
   const card = page.locator('[data-qid="original-question"]');
   await card.waitFor();
