@@ -19,13 +19,17 @@ export async function movedBotBridge({ root, id, automatic = false, fastTimers =
   // A stand-in Codex: it answers by what it was asked, and records how it was started.
   fs.writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;
-const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
+const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|STARTHELPER now|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
 fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:args.filter(a=>a.startsWith('--image='))})+'\\n');
-const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:args[1]==='resume'?args[2]:'standin-'+process.pid}); // a resumed conversation keeps its id, as in the real one
+const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:args[1]==='resume'?args[2]:require('node:crypto').randomUUID()}); // a resumed conversation keeps its id, as in the real one
 const step=(c,r)=>{say({type:'item.started',item:{id:c,type:'command_execution',command:c}});say({type:'item.completed',item:{id:c,type:'command_execution',exit_code:r,status:r?'failed':'completed'}});};
 const answer=t=>{say({type:'item.completed',item:{type:'agent_message',text:t}});say({type:'turn.completed'});};
 if(/HANG/.test(said)){step('ls',0);return setInterval(()=>{},1000);}
 if(/ASKME/.test(said)){step('ls',0);return answer('About: the plan\\n\\n[question]\\nWhich plan should I use?\\n- Plan one\\n- Plan two\\n[/question]');}
+if(/STARTHELPER/.test(said)){await new Promise(r=>setTimeout(r,400));const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-team.mjs'))},'start','--provider','codex','--project-id','private-project','--json'],{encoding:'utf8'});
+  fs.writeFileSync(${JSON.stringify(path.join(root, 'start.json'))},JSON.stringify({status:r.status,out:r.stdout,err:r.stderr.slice(-600),at:Date.now()}));
+  if(!r.status)for(let n=0;n<150&&!fs.existsSync(${JSON.stringify(path.join(root, 'started'))});n++)await new Promise(r=>setTimeout(r,100)); // the turn goes on while the app takes the start
+  step('termfleet-team start --provider codex',r.status||0);return answer('About: the helper. '+(r.status?'It was not started.':'It is reserved; its receipt is not verified.'));}
 if(/REMEMBER/.test(said)){let out='';try{out=execFileSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-memory.mjs'))},'search','pineapple'],{encoding:'utf8'});}catch(e){out='FAILED '+String(e.stdout||e.message).slice(0,200);}step('termfleet-memory search pineapple',0);return answer('About: memory. Found: '+out.replace(/\\s+/g,' ').slice(0,300));}
 step('grep -c animation',0);answer('About: your message. Stand-in answer '+(said.match(/MARK-[a-z0-9]+/)||['none'])[0]+'.');})();`, { mode: 0o700 });
   // A stand-in Claude for a Claude bot; every other bot's check proves it was never started.
