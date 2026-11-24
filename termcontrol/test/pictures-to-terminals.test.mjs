@@ -34,7 +34,7 @@ test('every bot is told how Noam\'s name is written in Hebrew', () => {
 });
 
 test('bots are told to pass the picture itself with --image', () => {
-  const brief = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const brief = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(brief, /add `--image <full path>` \(once per picture\) to `termfleet-team send`, `ask` or `start`/);
   assert.equal(typeof brainBrief, 'function');
 });

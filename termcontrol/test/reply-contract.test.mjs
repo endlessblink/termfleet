@@ -42,7 +42,7 @@ test('talk about the tracking system failing is a problem; the prompt names one 
   assert.equal(replyProblem(he, 'התשובה ניתנה, אבל מערכת המעקב שוב סירבה לשמור אותה בגלל תקלה בכתיבה.')?.kind, 'plumbing');
   assert.equal(replyProblem('hello how is it going today', 'The request could not be saved to the tracking system.')?.kind, 'plumbing');
   const fs = await import('node:fs');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Do not run `termfleet-asks answered`/);
+  assert.match(fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8'), /Do not run `termfleet-asks answered`/);
 });
 
 test('sending Noam on a terminal errand is a problem; plain status is not', () => {
@@ -53,7 +53,7 @@ test('sending Noam on a terminal errand is a problem; plain status is not', () =
 
 test('the standing rules ask for plain words, naming his request first, and no errands', async () => {
   const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /not technical[\s\S]*naming which of his requests/);
   assert.match(src, /Never send Noam to open, click or press anything/);
 });
@@ -75,7 +75,7 @@ test('a prompt for outside use must be a copy-ready fenced block', async () => {
   const fenced = 'This prompt is for outside research:\n\n```\nHow can I quickly scan a large Linux home folder and show the biggest space users without deleting anything?\n```\n\nPaste the answer back here.';
   assert.equal(replyProblem('give me a prompt I can research with', fenced), null);
   const fs = await import('node:fs');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /one fenced markdown block \(three backticks\)/);
+  assert.match(fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8'), /one fenced markdown block \(three backticks\)/);
 });
 
 test('a blocked step that lets the old way carry on is a problem; stopping to ask is not', () => {
@@ -86,7 +86,7 @@ test('a blocked step that lets the old way carry on is a problem; stopping to as
 
 test('a block first looks for a way around inside what is allowed, then asks', async () => {
   const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /first look for a way around it inside what you may already use/);
   assert.match(replyProblem('install the faster search and get me the results', 'The install was blocked because it needs a temp folder. The current scan can continue.').instruction, /First look for a way around the block/);
 });

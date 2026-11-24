@@ -19,6 +19,6 @@ test('without one, the first real sentence of the task names it, framing skipped
 });
 
 test('bots are told to name the terminals they start', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /give every terminal you start a short plain name with `--name "<2-5 words>"`/);
 });

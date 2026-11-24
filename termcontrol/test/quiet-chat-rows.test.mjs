@@ -34,7 +34,7 @@ test('the standing instructions carry his chat rules, and bookkeeping talk in He
   const { QUIET_CHAT_RULES, replyProblem } = await import('../bridge/reply-contract.mjs');
   assert.equal(QUIET_CHAT_RULES.length, 4);
   assert.match(QUIET_CHAT_RULES.join(' '), /what you are doing with his answer now[\s\S]*Never tell Noam about your own tracking[\s\S]*the questions above[\s\S]*start a new helper/);
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /\.\.\.QUIET_CHAT_RULES\.map/);
+  assert.match(fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8'), /\.\.\.QUIET_CHAT_RULES\.map/);
   assert.equal(replyProblem('אכזרי ועקוב מדם', 'הסיכום נמסר. כלי הבקשות לא מציג כאן בקשה שניתן לסגור, ולכן הסימון נשאר לא מאומת.')?.kind, 'plumbing');
   assert.equal(replyProblem('אכזרי ועקוב מדם', 'מעדכן עכשיו את הקרב. הסרטון החדש יהיה מוכן בעוד 10 דקות.') ?? null, null);
 });
