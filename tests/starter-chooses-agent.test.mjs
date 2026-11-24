@@ -60,7 +60,7 @@ test('a service with no agent behind it is not asked to judge; it keeps the Code
 test('the choice reaches the start command from termfleet-team, and bots are told the same', () => {
   const team = fs.readFileSync(path.join(REPO, 'scripts/termfleet-team.mjs'), 'utf8');
   assert.match(team, /for \(const key of \['provider', 'model', 'cwd', 'title', 'goal', 'near', 'why'\]\)/);
-  const bots = fs.readFileSync(path.join(REPO, 'termcontrol/bridge/bots.mjs'), 'utf8');
+  const bots = fs.readFileSync(path.join(REPO, 'termcontrol/bridge/bot-run.mjs'), 'utf8');
   assert.match(bots, /You choose the agent by how hard the job is, and say why/);
   assert.ok(child.indexOf('const startedByAgent') < child.indexOf('const picked = explainProviderRoute(baseTask);'), 'the choice is checked before any default');
 });
