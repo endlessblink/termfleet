@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { openDatabase, transaction } from './database.mjs';
 import { validateEnvelope, applyEntry, currentView } from './record.mjs';
 import { storeAttachment } from './attachments.mjs';
-import { encode } from './envelope.mjs';
+import { encode, MAX_ENTRY_BYTES } from './envelope.mjs';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Launch with service.mjs (kernel writer lock required)');
@@ -80,7 +80,8 @@ function drainFiles() {
     const path = join(inboxDirectory, name);
     try {
       const raw = readFileSync(path, 'utf8');
-      if (Buffer.byteLength(raw) > 65536) throw new Error('report exceeds 64 KiB');
+      // A report from outside stays small; only a stored chat line may be longer.
+      if (Buffer.byteLength(raw) > (JSON.parse(raw).payload?.line === undefined ? 65536 : MAX_ENTRY_BYTES)) throw new Error('report exceeds its size limit');
       ingest(JSON.parse(raw));
       // Commit first, remove second. Crash in between safely replays the same id.
       unlinkSync(path);

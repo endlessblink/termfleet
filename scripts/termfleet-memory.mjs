@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BotMemory, searchChat, KINDS } from '../termcontrol/bridge/memory.mjs';
 import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
+import { chatStore } from '../termcontrol/bridge/chat-store.mjs';
 
 export function botFolder(env = process.env) {
   const id = String(env.TERMFLEET_BOT_ID || '');
@@ -31,7 +32,7 @@ export function run(args, env = process.env) {
     const query = rest.join(' ').trim();
     if (!query) return { ok: false, message: 'Say what to look for.' };
     let messages = [];
-    try { messages = readFileSync(path.join(folder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { /* new bot */ }
+    try { messages = chatStore(folder).text().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { /* new bot */ }
     const hits = searchChat(messages, query);
     if (!hits.length) return { ok: true, message: 'Nothing in past conversations matches that.' };
     return { ok: true, message: hits.map((h) => `[${h.at ? new Date(h.at).toISOString().slice(0, 16).replace('T', ' ') : '?'} ${h.who}] ${h.snippet}`).join('\n\n') };

@@ -483,7 +483,8 @@ async function main(argv) {
     if (caller.kind === 'bot' && caller.botFolder) {
       try {
         const { contractGate } = await import('./lib/contract-send.mjs');
-        const chat = readFileSync(join(caller.botFolder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+        const { chatStore } = await import('../termcontrol/bridge/chat-store.mjs');
+        const chat = chatStore(caller.botFolder).text().split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
         const gate = contractGate({ caller, pane, chat, text, reqIds: reqs.ids, flags });
         if (gate.action === 'refuse') { recordInBot({ role: 'handoff', pane: pane.id, to: agentLabel(pane.profile?.name || pane.project), text: gate.message.slice(0, 600) }); fail(gate.message, 3); }
         if (gate.action === 'queue') out(gate.message);

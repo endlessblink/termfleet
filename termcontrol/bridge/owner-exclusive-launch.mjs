@@ -6,6 +6,7 @@ import {loadStrictRequirementsSnapshot} from './bot-requirements-command.mjs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 import {ownerReportSourceBinding,ownerReportSourcesDigest} from './owner-report-source.mjs';
 import {createReportOnlyGrant} from './owner-report-recovery.mjs';
+import {onRecord} from './chat-store.mjs';
 import {buildOwnerLaunchSourceProfile,ownerLaunchTask} from './owner-launch-profile.mjs';
 import {resolveProject} from './projects.mjs';
 import {observeProviderPresence} from './inventory.mjs';
@@ -197,6 +198,8 @@ export function createExclusiveOwnerLauncher({bots,workspacePath,callerOptions={
   const key=`${caller?.id}:${body.assignmentId}`;if(active.has(key))return refused('exclusive_launch_busy','This assignment already has a launch request. Nothing was replayed.');active.add(key);
   try{
    assertAdmission();
+   // The keeper (desktop) reads the owner's words from the old chat file itself, so it cannot verify a bot whose chat is on the record.
+   if(caller?.id&&onRecord(bots.folder(caller.id)))return refused('exclusive_launch_chat_on_record','This bot\'s chat is on the record, which the keeper cannot read yet. Nothing was started. Do not retry; tell Noam the helper could not be started and why.');
    const profile=buildOwnerLaunchSourceProfile({bots,callerOptions,workspacePath});
    const response=await requestSnapshot({type:'exclusiveOwnerSnapshot',version:1,callerReceiptRef:caller?.callerReceiptRef});assertAdmission();
    // 7 Nov: the keeper answers exclusive_source_unconfigured when this install never gave it the trusted launch source (config helperOwnerSource). That is a

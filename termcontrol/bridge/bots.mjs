@@ -64,6 +64,7 @@ import { checkFolder } from './bot-folders.mjs';
 import { classifyTool, appendAction, readActions, paneLogFile, botApproval, paneApproval, foldFiles, approvalText } from './action-log.mjs';
 import { BOTS_HOME, EFFORTS, briefStamp, defaultDir, findBinary, runBrain, stepLine } from './bot-run.mjs';
 export * from './bot-run.mjs';
+import { chatStore, parseLines } from './chat-store.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
 import { takeCheckedBlock, applyTaskChecks, providerReading } from './task-check.mjs';
@@ -443,16 +444,25 @@ export class Bots {
     }
   }
 
+  /** The one door to this bot's messages: the old chat file, or the record for a moved bot. */
+  chat(id) {
+    const folder = this.folder(id), store = chatStore(folder);
+    if (store.directory) this.recordKeeper?.keep(folder); // the bridge keeps a moved bot's writer alive
+    return store;
+  }
+
   messages(id) {
     try {
-      return recoverProgressQuestions(fs.readFileSync(path.join(this.folder(id), 'chat.jsonl'), 'utf8').split('\n').filter(Boolean)
+      return recoverProgressQuestions(this.chat(id).text().split('\n').filter(Boolean)
         .map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
     } catch { return []; }
   }
 
   /** All canonical chat appends share this synchronous, cross-process boundary. */
   withChatMutation(id,action) {
-    return withFileMutationLock(path.join(this.folder(id),'chat.jsonl'),action);
+    const lock=this.chat(id).lock;
+    // The chat may have changed store while this waited: the change must hold the lock of the store it writes to.
+    return withFileMutationLock(lock,()=>this.chat(id).lock===lock?action():this.withChatMutation(id,action));
   }
 
   append(id, message) {
@@ -473,7 +483,7 @@ export class Bots {
     if (message.role === 'bot' && message.text) message = { ...message, ...readableReply(message.text) };
     if (message.structure?.remaining) console.error(`[bots] Message structure issue: ${message.structure.remaining}`);
     const entry = { id: newId(), at: this.now(), ...message };
-    this.withChatMutation(id,()=>fs.appendFileSync(path.join(this.folder(id), 'chat.jsonl'), JSON.stringify(entry) + '\n', { mode: 0o600 }));
+    this.withChatMutation(id,()=>this.chat(id).append(entry));
     return entry;
   }
 
@@ -1000,8 +1010,9 @@ export class Bots {
     if (fs.existsSync(ledgerFile)) readRows(ledgerFile);
     const workLedger = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter(item => item.source === `bot:${id}`);
     const openItems = workLedger.filter(item => !item.locked && !['done', 'answered', 'context', 'dropped'].includes(item.status));
-    const chatFile = path.join(this.folder(id), 'chat.jsonl');
-    const chat = readRows(chatFile);
+    let chat;
+    try { chat = parseLines(this.chat(id).bytes(32 * 1024 * 1024).toString('utf8')); }
+    catch { throw new Error('Required stored context is damaged, unavailable or too large; switching stopped.'); }
     // A context that cannot be captured in full must NEVER stop the bot from answering (Noam 1 Nov: "it shouldn't happen in any chat ever").
     // Full capture first; then the same without the old provider transcript and attachments; then the plain chat text alone. Each step says what was left out.
     const captureOptions = { memory: this.memory(id).card(), openItems, workLedger, queue: [...(bot.blocked?.queued || []), ...(this.queues.get(id) || [])], actions, ...this.contextOptions };
@@ -1463,7 +1474,7 @@ export class Bots {
     }catch{/* Legacy/unconfirmed cards remain answerable without a new workflow grant. */}
     const saved=this.append(id,entry);
     if(binding)try {
-      const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      this.chat(id).sync();
       const chat=this.strictTaskChat(id),rows=chat.filter(row=>row.id===saved.id),bot=this.read(id);
       if(rows.length!==1 || questionRowDigest(rows[0])!==binding.questionSha256 || JSON.stringify(rows[0])!==JSON.stringify(saved)
         || this.running.get(id)!==slot || JSON.stringify(bot.ownerTaskReturn)!==JSON.stringify(slot.questionTaskClaim))throw Error('Question readback');
@@ -1490,7 +1501,7 @@ export class Bots {
         || chat.some(row=>row.role==='question-resolution' && row.questionId===question.id))return null;
       // A previously uncertain producer write may be used only after this operation
       // independently confirms the exact current files, not merely a cached receipt.
-      {const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),'r');try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+      this.chat(id).sync();
       syncBotState(this.folder(id));
       if(!sameState(this.read(id),bot) || JSON.stringify(this.strictTaskChat(id))!==JSON.stringify(chat))return null;
       return {claim:structuredClone(claim),budget:structuredClone(budget),question:structuredClone(question)};
@@ -1843,12 +1854,11 @@ export class Bots {
       return { error: 'Invalid question resolution provenance.' };
     if (!this.read(id)) return { error: 'That bot no longer exists.' };
     try {
-      const file = path.join(this.folder(id), 'chat.jsonl'), maxBytes = 64 * 1024 * 1024;
+      const store = chatStore(this.folder(id)), maxBytes = 64 * 1024 * 1024;
       // This mutation must not inherit messages()'s best-effort recovery: an
       // unreadable or incomplete history cannot establish the exact target state.
       const strictRead = () => {
-        if (fs.statSync(file).size > maxBytes) throw new Error('History too large.');
-        const bytes = fs.readFileSync(file);
+        const bytes = store.bytes(maxBytes);
         if (bytes.length > maxBytes || (bytes.length && bytes.at(-1) !== 10)) throw new Error('Incomplete history.');
         const rows = new TextDecoder('utf-8', { fatal: true }).decode(bytes).split('\n').filter(Boolean).map(line => JSON.parse(line));
         const ids = new Set();
@@ -1883,8 +1893,7 @@ export class Bots {
       }
       // Also confirm an existing event on retry: an earlier write may have
       // reached the file while its synchronization/readback remained uncertain.
-      const fd = fs.openSync(file, 'r+');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      store.sync(true);
       if (!strictRead().bytes.equals(expected)) throw new Error('History changed.');
       return { ok: true };
     } catch {
@@ -2036,7 +2045,7 @@ export class Bots {
           provider:'codex',providerSnapshot:{configuredProvider:bot.provider,activeProvider:bot.active,fallback:bot.fallback},
           sessionId:bot.sessions?.codex ?? null,expiresAt:this.now()+24*60*60*1000}};
       if (this.ownerReturnScope(id,claim)) {
-        const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),'r');try {fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+        this.chat(id).sync();
         bot.ownerTaskReturn=claim;this.writeHelperState(bot);
         if(JSON.stringify(this.read(id)?.ownerTaskReturn)!==JSON.stringify(claim)) return {ok:false,held:true,message:msg,error:'Your request is saved; its workflow receipt needs investigation.'};
       }
@@ -2185,14 +2194,7 @@ export class Bots {
     const cancelled = this.unqueue(id, key);
     this.retracted.add(key);
     const gone = { id: msg.id, at: msg.at, role: 'operator', ...(msg.sendId ? { sendId: msg.sendId } : {}), deleted: { at: this.now(), cancelled } };
-    const file = path.join(this.folder(id), 'chat.jsonl');
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
-    const line = lines.findIndex((l) => { try { return JSON.parse(l).id === key; } catch { return false; } });
-    if (line < 0) return { error: 'That message is no longer in this chat.' };
-    lines[line] = JSON.stringify(gone);
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, lines.join('\n'), { mode: 0o600 });
-    fs.renameSync(tmp, file);
+    if (!this.chat(id).replace(key, () => gone)) return { error: 'That message is no longer in this chat.' };
     // The bot never saw it: the items it carried are dropped, so no one is held to them.
     const items = cancelled ? this.handed.get(key)?.items || [] : [];
     this.handed.delete(key);
@@ -2456,18 +2458,11 @@ export class Bots {
 
   // Whole saved chat, without recovery heuristics or a malformed-row fallback.
   strictTaskChat(id) {
-    const fd = fs.openSync(path.join(this.folder(id), 'chat.jsonl'), fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-    try {
-      const stat = fs.fstatSync(fd);
-      if (!stat.isFile() || stat.size > 64 * 1024 * 1024) throw Error('Chat unavailable');
-      const text = fs.readFileSync(fd, 'utf8');
-      if (!text.endsWith('\n')) throw Error('Incomplete chat');
-      return text.split('\n').filter(Boolean).map(line => {
-        const row = JSON.parse(line);
-        if (!row || typeof row !== 'object' || Array.isArray(row)) throw Error('Invalid chat');
-        return row;
-      });
-    } finally { fs.closeSync(fd); }
+    return this.chat(id).strictText().split('\n').filter(Boolean).map(line => {
+      const row = JSON.parse(line);
+      if (!row || typeof row !== 'object' || Array.isArray(row)) throw Error('Invalid chat');
+      return row;
+    });
   }
 
   agentTaskReady(id, bot, expected) {
@@ -2527,8 +2522,7 @@ export class Bots {
       if (JSON.stringify(this.read(id)?.agentTask) !== JSON.stringify(claim)) return refused;
       const message = this.append(id, { id: messageId, role: 'event', agentTask: true, sendId,
         from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, text });
-      const fd = fs.openSync(path.join(this.folder(id), 'chat.jsonl'), 'r');
-      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      this.chat(id).sync();
       const rows = this.strictTaskChat(id);
       if (rows.length !== 2 || JSON.stringify(rows[1]) !== JSON.stringify(message)) return refused;
       const policy = { expected: { ...expected }, claimId, messageId, text: `[Message from the agent TermFleet repair]\n[Explicit agent task. This is not Noam speaking, an approval, a human request or a scope grant. Carry out only the authorized task below, once. Do not switch provider, retry, create schedules or claim unverified completion.]\n${text}` };
@@ -3119,9 +3113,7 @@ export class Bots {
   }
 
   confirmReportEvidence(id, entry) {
-    const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
-    try { if (!fs.fstatSync(fd).isFile()) throw Error('Invalid evidence file.'); fs.fsyncSync(fd); }
-    finally { fs.closeSync(fd); }
+    this.chat(id).sync();
     const saved=this.strictTaskChat(id).filter(message=>message.id===entry.id);
     if (saved.length!==1 || JSON.stringify(saved[0])!==JSON.stringify(entry)) throw Error('Evidence persistence unconfirmed.');
     return entry;
@@ -3130,11 +3122,7 @@ export class Bots {
   appendReportEvidence(id, row) {
     return this.withChatMutation(id,()=>{
     const entry={id:newId(),at:this.now(),...row};
-    const fd=fs.openSync(path.join(this.folder(id),'chat.jsonl'),fs.constants.O_WRONLY|fs.constants.O_APPEND|fs.constants.O_NOFOLLOW);
-    try {
-      if (!fs.fstatSync(fd).isFile()) throw Error('Invalid chat evidence file.');
-      fs.writeFileSync(fd,JSON.stringify(entry)+'\n'); fs.fsyncSync(fd);
-    } finally { fs.closeSync(fd); }
+    this.chat(id).appendDurable(entry);
     return this.confirmReportEvidence(id,entry);
     });
   }

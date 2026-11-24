@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createHeldDeliveryResolver } from './held-messages.mjs';
+import { chatStore, parseLines } from './chat-store.mjs';
 
 const digest = text => createHash('sha256').update(text).digest('hex');
 const validSource = reference => ['routine', 'room'].includes(reference?.kind)
@@ -42,7 +43,7 @@ export function createAutomaticBotDeliveryResolver({ botsDir, held = createHeldD
         return bot?.id === receiver.bot_id && bot.generationId === receiver.generation_id;
       };
       if (!current()) return null;
-      const rows = fs.readFileSync(path.join(folder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+      const rows = parseLines(chatStore(folder).text());
       const matches = rows.filter(row => row.sendId === receiver.send_id);
       if (matches.length !== 1) return null;
       const row = matches[0];

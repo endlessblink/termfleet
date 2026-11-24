@@ -11,6 +11,7 @@ with the window before it. Conversation bodies are never printed.
 import argparse
 import datetime as dt
 import json
+import subprocess
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -52,6 +53,18 @@ def token_use(db_path, start, end):
     return out
 
 
+def chat_lines(bot_dir):
+    """The chat from where it lives. A moved bot is read from its record by the one reader everything uses; if that
+    fails the scorecard stops, because a chat it cannot see must never be counted as a quiet one."""
+    if not (bot_dir / 'chat-store.json').exists():
+        chat = bot_dir / 'chat.jsonl'
+        return chat.read_text().splitlines() if chat.exists() else []
+    out = subprocess.run(['node', str(Path(__file__).resolve().parent / 'chat-rows.mjs'), str(bot_dir)], capture_output=True, text=True)
+    if out.returncode != 0:
+        raise SystemExit(f'The record of {bot_dir.name} could not be read, so nothing is scored: {out.stderr.strip()[-300:]}')
+    return out.stdout.split('\n')
+
+
 def score(bot_dir, start, end, now):
     bot = json.loads((bot_dir / 'bot.json').read_text())
     # S2.24: helper events have their own store; an old single bot.json still carries them itself.
@@ -60,16 +73,14 @@ def score(bot_dir, start, end, now):
             bot.update(json.loads((bot_dir / 'helper-events.json').read_text()).get('data', {}))
         except ValueError:
             pass
-    chat = bot_dir / 'chat.jsonl'
     rows = []
-    if chat.exists():
-        for line in chat.read_text().splitlines():
-            try:
-                row = json.loads(line)
-            except ValueError:
-                continue
-            if isinstance(row.get('at'), (int, float)) and start <= row['at'] < end:
-                rows.append(row)
+    for line in chat_lines(bot_dir):
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row.get('at'), (int, float)) and start <= row['at'] < end:
+            rows.append(row)
     s = {'bot': bot.get('name') or bot['id'], 'owner': 0, 'silent': 0, 'slow': 0, 'answers': 0,
          'errors': 0, 'not_delivered': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0,
          # S2.66 (manager rule 9): what he actually sat through. Seconds from his message to the first thing he could see,

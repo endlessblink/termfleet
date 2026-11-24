@@ -3,6 +3,7 @@ import { buildTerminalProgress } from './terminal-progress.mjs';
 import { reportOwed } from './owed-reports.mjs';
 import fs from 'node:fs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
+import { chatStore } from './chat-store.mjs';
 import { agentLabel } from '../app/housekeeping.mjs';
 import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { dueQuestionNags } from './question-nag.mjs';
@@ -165,19 +166,11 @@ function openTerminalAsk(bots, botId, paneId) {
 
 /** Updates one card in place: closes it once answered, or follows the prompt's new id. */
 function settleTerminalAsk(bots, botId, cardId, patch, settled = true) {
-  const file = path.join(bots.folder(botId), 'chat.jsonl');
   try {
-    const mutate=()=>{
-    const lines = fs.readFileSync(file, 'utf8').split('\n');
-    const at = lines.findIndex((l) => l.includes(`"id":"${cardId}"`));
-    if (at < 0) return;
-    lines[at] = JSON.stringify({ ...JSON.parse(lines[at]), ...patch, ...(settled ? { settled: true } : {}) });
-    const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, lines.join('\n'), { mode: 0o600 });
-    fs.renameSync(tmp, file);
-    };
+    const folder = bots.folder(botId);
+    const mutate=()=>{ chatStore(folder).replace(cardId, (card) => ({ ...card, ...patch, ...(settled ? { settled: true } : {}) })); };
     if(typeof bots.withChatMutation==='function')bots.withChatMutation(botId,mutate);
-    else withFileMutationLock(file,mutate);
+    else withFileMutationLock(chatStore(folder).lock,mutate);
   } catch { /* best effort: at worst the card stays as it was */ }
 }
 

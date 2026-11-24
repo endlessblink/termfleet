@@ -63,8 +63,10 @@ export function applyEntry(db, e, source, storeAttachment) {
   } else {
     kind = ({ state: 'delivery-event', progress: 'progress', answer: 'answer-to-question', dismiss: 'delivery-event',
       proof: 'proof', approve: 'approval', change: 'progress', attachment: 'attachment', receipt: 'delivery-event', result: 'helper-result',
-      attempt: 'delivery-event', stop: 'delivery-event', resume: 'delivery-event', policy: 'policy', guard: 'guard-notice' })[e.action];
+      attempt: 'delivery-event', stop: 'delivery-event', resume: 'delivery-event', policy: 'policy', guard: 'guard-notice', row: 'chat-row', 'row-change': 'chat-row-change' })[e.action];
     requireValue(kind, 'unknown action');
+    // A chat row that is not a message (a step, an event, a note) and a later version of a row. Nothing here is work to run.
+    if (['row', 'row-change'].includes(e.action)) requireValue(['bot', 'importer'].includes(source.role) && !target, 'bot chat row required');
   }
   if (['state','progress','answer','dismiss','proof','approve','change','attachment','receipt','attempt','result'].includes(e.action)) requireValue(target, 'target required');
   if (e.action === 'result') {
@@ -109,6 +111,13 @@ export function applyEntry(db, e, source, storeAttachment) {
     const last = db.prepare('SELECT COALESCE(MAX(version),0) AS version FROM policies WHERE name=?').get(p.name).version;
     requireValue(e.expected?.revision === last && p.version === last + 1, 'STALE policy version');
   }
+  // A stored chat line is kept as its exact text, so reading it back is byte for byte what was said.
+  if (p.line !== undefined) {
+    requireValue(typeof p.line === 'string' && Number.isSafeInteger(p.order) && p.order > 0 && !p.line.includes('\n'), 'chat line and order required');
+    const row = JSON.parse(p.line);
+    requireValue(row && typeof row === 'object' && typeof row.id === 'string' && row.id && typeof row.role === 'string', 'chat row needs an id and a role');
+    requireValue(e.action !== 'message' || (row.role === 'operator') === (source.role === 'owner'), 'only the owner source speaks for the owner');
+  }
   const payload = { ...e.payload };
   if (e.action === 'attachment') {
     payload.location = storeAttachment(payload);
@@ -127,6 +136,8 @@ export function applyEntry(db, e, source, storeAttachment) {
   const setState = (id, value, reason) => db.prepare('INSERT INTO states(entry,state,reason,revision,changed) VALUES(?,?,?,1,?) ON CONFLICT(entry) DO UPDATE SET state=excluded.state,reason=excluded.reason,revision=states.revision+1,changed=excluded.changed')
     .run(id, value, reason, e.created);
   setState(e.id, ROOTS.has(e.action) ? (conversation.stopped ? 'held-after-stop' : e.action === 'question' ? 'waiting-for-answer' : 'waiting') : 'closed', ROOTS.has(e.action) ? (conversation.stopped ? 'Owner stopped this conversation' : p.reason ?? 'Awaiting recipient') : 'Recorded event');
+  // A bot's chat line was already said when it is stored: it waits for nobody.
+  if (p.line !== undefined && kind === 'bot-answer') setState(e.id, 'closed', 'Said in the chat');
   if (e.action === 'state') setState(target.id, p.state, p.reason);
   if (e.action === 'result') setState(target.id, 'finished-claimed', 'Helper reported a result; acceptance proof required');
   if (e.action === 'answer') setState(target.id, 'closed', 'Answered');

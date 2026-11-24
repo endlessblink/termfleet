@@ -9,11 +9,9 @@ import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-ad
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
 // reach it from a phone on the same network.
 import http from 'node:http';
-import { createTrialIntegration } from '../trial-control/integration.mjs';
-import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
-import { withNewBaseBot } from './trial-list.mjs';
+import { RecordKeeper } from './chat-record.mjs';
 import { validIds, clearEvents } from './request-clear.mjs';
-import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory, moveApproved } from './trial-bots.mjs';
+import { parseLines } from './chat-store.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -399,7 +397,7 @@ async function idleCleanupPlan({fresh=false}={}) {
       const readRows = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
       readRows(path.join(bots.reqDir(), 'ledger.jsonl'));
       const items = [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
-      const chat = readRows(path.join(bots.folder(owner.id), 'chat.jsonl'));
+      const chat = parseLines(bots.chat(owner.id).text());
       const questionsClear = !projectInteractiveQuestions(chat).some(q => q.status === 'pending') && !chat.some(m => m.role === 'terminal-ask' && m.pane === pane.id && !m.settled);
       return finishedHelperToken({ pane, ownerId: owner.id, helper, enrollment, lifecycle: completionLifecycle(pane, enrollment), items, questionsClear, worktreeClean: () => {
         if (!cleanWorktrees.has(pane.cwd)) cleanWorktrees.set(pane.cwd, cleanHelperWorktree(pane.cwd));
@@ -576,6 +574,8 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
 
+bots.recordKeeper = new RecordKeeper(); // keeps the record's single writer running for a bot whose chat is on the record
+
 // Dormant until the explicitly authorized, durable one-shot preparation call.
 // This uses a fresh private host; it never changes the normal bot launcher.
 const siteConsentRuntime = { pid: process.pid, loadedAt: new Date().toISOString(),
@@ -630,9 +630,10 @@ const strictReviewRows = file => {
   if (fs.statSync(file).size > 32 * 1024 * 1024) throw Error('Review source exceeds bounded read.');
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
 };
+const strictReviewChat = id => parseLines(bots.chat(id).bytes(32 * 1024 * 1024).toString('utf8'));
 const observeContinuationReview = createContinuationReviewObserver({ automatic, bots, currentPanes,
   readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
-  readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')),
+  readChat: strictReviewChat,
   loadItems: () => {
     strictReviewRows(path.join(bots.reqDir(), 'ledger.jsonl'));
     return [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
@@ -792,7 +793,7 @@ async function botEvents() {
         // resume here. Existing/automatic queues are never admitted by this path.
         if (canResumeFileContinuationOwner({ bots, id: summary.id, result,
           paused: automatic.paused, draining: automatic.draining,
-          readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')) })) {
+          readChat: strictReviewChat })) {
           await bots.drain(summary.id);
         }
       }
@@ -923,27 +924,6 @@ automaticInterval(async () => {
 
 // Scheduled messages go out through the same checked path as a typed one.
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
-// Default-off: no private process or provider starts merely by mounting routes.
-const trialDirectory = process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach');
-const approvalFile = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json');
-const trialIntegration = createTrialIntegration({
-  mayStart: () => moveApproved(approvalFile, TRIAL_BOT_ID),
-  directory: trialDirectory,
-  bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
-});
-await trialIntegration.resume().catch(() => console.error('[trial] retained ownership requires verification; ingress remains closed'));
-// S2.6b: any other configured bot gets its own integration (own record folder, own switch), addressed by its id.
-const trialIntegrations = new Map([[TRIAL_BOT_ID, trialIntegration]]);
-for (const extraId of configuredBotIds(process.env.TC_NEW_BASE_BOTS).filter((id) => id !== TRIAL_BOT_ID)) {
-  try {
-    const bot = bots.read(extraId) || (() => { try { return JSON.parse(fs.readFileSync(path.join(bots.dir, 'archived', extraId, 'bot.json'), 'utf8')); } catch { return null; } })();
-    if (!bot?.name) { console.error('[trial] configured bot', extraId, 'was not found; skipped'); continue; }
-    const directory = seedBotRecordDirectory({ root: path.dirname(trialDirectory), botId: extraId, bot });
-    const integration = createTrialIntegration({ mayStart: () => moveApproved(approvalFile, extraId), botId: extraId, botName: bot.name, title: bot.name.replace(/_dev$/, ''), directory, bots, routines, helperClosed: (helper) => hasVerifiedHelperClosure(bots.folder(extraId), helper) });
-    await integration.resume().catch(() => console.error('[trial] retained ownership of', bot.name, 'requires verification; ingress remains closed'));
-    trialIntegrations.set(extraId, integration);
-  } catch (error) { console.error('[trial] could not set up', extraId, error.message); }
-}
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
@@ -1212,14 +1192,6 @@ const handle = async (req, res) => {
     if(await siteConsentHttp(req,res,url))return;
   }
 
-  {
-    const routed = routeTrialUrl(url);
-    if (routed.invalid) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"Unknown bot"}'); return; }
-    const target = routed.botId ? trialIntegrations.get(routed.botId) : trialIntegration;
-    if (routed.botId && !target) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"This bot is not on the new chat base"}'); return; }
-    if (await target.handle(req, res, routed.url)) return;
-  }
-
   if (req.method === 'GET' && url.pathname === '/api/release-installation') {
     res.setHeader('Cache-Control', 'no-store');
     const result = await installedPromotion();
@@ -1343,14 +1315,12 @@ const handle = async (req, res) => {
   // Bots (TF-096). Same sign-in gate as every route below it.
   if (url.pathname === '/api/bots' && req.method === 'GET') {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
-    // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
     if (!globalThis.__usualCache || Date.now() - globalThis.__usualCache.at > 60_000) {
       const first = bots.list()[0]?.id;
       globalThis.__usualCache = { at: Date.now(), minutes: first ? (usualMinutes(durationsFromBots(path.dirname(bots.folder(first))))?.minutes || 0) : 0 };
     }
     const usualForList = { minutes: globalThis.__usualCache.minutes }; // minutes a finished run usually took, read at most once a minute
-    let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
-    try { listed = withNewBaseBots(listed, [...trialIntegrations].map(([botId, integration]) => ({ botId, state: integration.control.read() })), bots.archived(), withNewBaseBot); } catch { /* the plain list stands */ }
+    const listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
     return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
@@ -1502,7 +1472,7 @@ const handle = async (req, res) => {
   // Authenticated, exact saved-reply binding; never accepts a caller-supplied path.
   if (url.pathname === '/api/bot-artifact' && req.method === 'GET') {
     let artifact = null;
-    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')), url.searchParams); } catch {}
+    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewChat(id), url.searchParams); } catch {}
     if (!artifact) return json(res, 404, { error: 'That result is not available in this bot’s workspace.' });
     res.writeHead(200, { 'content-type': artifact.type, 'content-length': artifact.bytes.length,
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/'/g, '%27')}`,
@@ -2392,7 +2362,6 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   draining = true;   // still accepting his messages: bots.closing stops new runs, so they queue (Noam 2 Nov: no refused messages during a restart)
   siteConsentHost?.close(); // revoke exact pending consent on any process replacement
   automatic.beginDrain();
-  await trialIntegration.close().catch(() => console.error('[trial] cleanup unconfirmed; retained ownership requires reconciliation'));
   console.log(`[bridge] stopping (${reason}); ${inFlight} request(s) in flight, ${streams.size} stream(s) open`);
   // Bot replies finish first (the phone keeps working meanwhile); new ones wait for the new bridge.
   if (bots.running.size) console.log(`[bridge] waiting for ${bots.running.size} bot repl${bots.running.size === 1 ? 'y' : 'ies'} to finish`);
@@ -2405,6 +2374,7 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   const deadline = Date.now() + graceMs;
   while (inFlight > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
   server.closeIdleConnections?.();
+  bots.recordKeeper.close();
   process.exit(exitCode);
 }
 process.on('SIGTERM', () => { shutdownGracefully('SIGTERM'); });

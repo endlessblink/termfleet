@@ -1,0 +1,54 @@
+// A private bridge with stand-in providers for one bot, used by the coach proof and the moved-bot guard. Never live data.
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { privateBridgeEnvironment } from './private-bridge-environment.mjs';
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export async function until(what, fn, ms = 60000) { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(60); } throw Error(`TIMED OUT: ${what}`); }
+
+export async function movedBotBridge({ root, id, automatic = false }) {
+  const config = path.join(root, 'config'), req = path.join(root, 'req'), bin = path.join(root, 'bin'), home = path.join(root, 'home'), folder = path.join(config, 'bots', id);
+  for (const d of [config, req, bin, home, path.join(home, '.codex'), path.join(home, '.claude')]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(home, '.codex/auth.json'), '{}'); fs.writeFileSync(path.join(home, '.claude/.credentials.json'), '{}'); // only their presence is checked
+  fs.writeFileSync(path.join(root, 'absent-host-daemon.sock'), ''); // "the terminal service is there"; nothing answers on it
+  const launches = path.join(root, 'launches');
+  // A stand-in Codex: it answers by what it was asked, and records how it was started.
+  fs.writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
+const fs=require('node:fs'),{execFileSync}=require('node:child_process');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;
+const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
+fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said:said.slice(0,400),images:args.filter(a=>a.startsWith('--image='))})+'\\n');
+const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:'standin-'+process.pid});
+const step=(c,r)=>{say({type:'item.started',item:{id:c,type:'command_execution',command:c}});say({type:'item.completed',item:{id:c,type:'command_execution',exit_code:r,status:r?'failed':'completed'}});};
+const answer=t=>{say({type:'item.completed',item:{type:'agent_message',text:t}});say({type:'turn.completed'});};
+if(/HANG/.test(said)){step('ls',0);return setInterval(()=>{},1000);}
+if(/ASKME/.test(said)){step('ls',0);return answer('About: the plan\\n\\n[question]\\nWhich plan should I use?\\n- Plan one\\n- Plan two\\n[/question]');}
+if(/REMEMBER/.test(said)){let out='';try{out=execFileSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-memory.mjs'))},'search','pineapple'],{encoding:'utf8'});}catch(e){out='FAILED '+String(e.stdout||e.message).slice(0,200);}step('termfleet-memory search pineapple',0);return answer('About: memory. Found: '+out.replace(/\\s+/g,' ').slice(0,300));}
+step('grep -c animation',0);answer('About: your message. Stand-in answer '+(said.match(/MARK-[a-z0-9]+/)||['none'])[0]+'.');})();`, { mode: 0o700 });
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexit 9\n`, { mode: 0o700 });
+  const listener = net.createServer(); await new Promise((r) => listener.listen(0, '127.0.0.1', r)); const port = listener.address().port; await new Promise((r) => listener.close(r));
+  const base = `http://127.0.0.1:${port}`;
+  const env = { ...privateBridgeEnvironment(root, { port, config, req, bin, home }), TC_CODEX_BIN: path.join(bin, 'codex'), TC_CLAUDE_BIN: path.join(bin, 'claude'), TERMFLEET_GENTLE_BRAINS: '0', TC_PAUSE_AUTOMATIC_ACTIONS: automatic ? '0' : '1' };
+  process.env.TC_CONFIG_DIR = config;
+  const { createAccount, verify, mintSession } = await import('../../termcontrol/bridge/accounts.mjs');
+  createAccount('owner@example.test', 'fixture-only-password');
+  const cookie = `tc_session=${mintSession(verify('owner@example.test', 'fixture-only-password')).value}`;
+  const state = { out: '', child: null };
+  const api = {
+    base, cookie, config, req, folder, env, home, state,
+    async start() {
+      const child = state.child = spawn(process.execPath, [path.join(repo, 'termcontrol/bridge/server.mjs')], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+      child.stdout.on('data', (d) => { state.out += d; }); child.stderr.on('data', (d) => { state.out += d; });
+      await until('bridge up', async () => { if (child.exitCode !== null) throw Error(`bridge exited: ${state.out.slice(-900)}`); try { await fetch(`${base}/login`); return true; } catch { return false; } });
+    },
+    async stop(signal = 'SIGTERM') { const child = state.child; if (!child || child.exitCode !== null || child.signalCode !== null) return; const gone = new Promise((r) => child.once('close', r)); child.kill(signal); await Promise.race([gone, sleep(20000).then(() => { throw Error('bridge did not stop'); })]); },
+    async http(method, url, body) { const r = await fetch(base + url, { method, redirect: 'manual', headers: { cookie, origin: base, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }); const text = await r.text(); let parsed = null; try { parsed = JSON.parse(text); } catch { /* not json */ } return { status: r.status, text, body: parsed }; },
+    view: async () => (await api.http('GET', `/api/bot?id=${id}`)).body,
+    send: (text, extra = {}) => api.http('POST', '/api/bot/send', { id, text, ...extra }),
+    launches: () => { try { return fs.readFileSync(launches, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } },
+  };
+  return api;
+}

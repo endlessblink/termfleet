@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-24T20:21:53.673Z",
+  "updatedAt": "2026-11-24T20:43:26.675Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21058,6 +21058,27 @@
       "history": [
         {
           "at": "2026-11-24T20:21:53.501Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-202",
+      "title": "A bot's messages have no single door",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "About twenty places open the chat file themselves, so a bot cannot live on the record without a second engine",
+      "rootCause": "",
+      "guard": "chat-store tests and the moved-bot guard",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Chat store piece with a file side and a record side",
+      "history": [
+        {
+          "at": "2026-11-24T20:43:26.673Z",
           "type": "created",
           "note": null
         }
