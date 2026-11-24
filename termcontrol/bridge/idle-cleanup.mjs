@@ -8,6 +8,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {screenPromptAsk} from './asks.mjs';
 import {screenStillAsks} from './bot-events.mjs';
+import { chatStore, parseLines } from './chat-store.mjs';
+
+/** The owner bot's whole chat; a chat that cannot be read throws, so it never counts as "no open questions". */
+export const ownerChatRows = folder => parseLines(chatStore(folder).text());
 
 export function cleanupScreenState(pane,screen) {
   if(typeof screen!=='string'||!screen.trim())return 'unknown';

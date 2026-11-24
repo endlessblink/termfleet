@@ -55,7 +55,7 @@ import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposi
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
-import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree, pruneStaleSidecars } from './idle-cleanup.mjs';
+import { ownerChatRows, cleanupPlan, cleanupScreenState,closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree, pruneStaleSidecars } from './idle-cleanup.mjs';
 import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
@@ -397,7 +397,7 @@ async function idleCleanupPlan({fresh=false}={}) {
       const readRows = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
       readRows(path.join(bots.reqDir(), 'ledger.jsonl'));
       const items = [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
-      const chat = parseLines(bots.chat(owner.id).text());
+      const chat = ownerChatRows(bots.folder(owner.id));
       const questionsClear = !projectInteractiveQuestions(chat).some(q => q.status === 'pending') && !chat.some(m => m.role === 'terminal-ask' && m.pane === pane.id && !m.settled);
       return finishedHelperToken({ pane, ownerId: owner.id, helper, enrollment, lifecycle: completionLifecycle(pane, enrollment), items, questionsClear, worktreeClean: () => {
         if (!cleanWorktrees.has(pane.cwd)) cleanWorktrees.set(pane.cwd, cleanHelperWorktree(pane.cwd));

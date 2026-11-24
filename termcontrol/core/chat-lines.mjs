@@ -1,6 +1,15 @@
-import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Node's own database, loaded only when a chat on the record is read: an older Node (20) has none and must still serve every other bot. */
+function database() {
+  const emit = process.emitWarning;
+  process.emitWarning = (warning, ...rest) => (/SQLite/.test(String(warning)) ? undefined : emit.call(process, warning, ...rest));
+  try { return createRequire(import.meta.url)('node:sqlite').DatabaseSync; }
+  catch { throw new Error(`This chat is on the record, which needs Node 22 or newer (this is ${process.version}).`); }
+  finally { process.emitWarning = emit; }
+}
 
 /**
  * A conversation's chat as exact lines, read straight from the record (never written here). What a caller saved a moment
@@ -14,7 +23,7 @@ export class ChatLines {
     if (this.db) return this.db;
     const file = join(this.directory, 'record.sqlite');
     if (!existsSync(file)) throw new Error('This chat is on the record, but its record is missing.');
-    this.db = new DatabaseSync(file, { readOnly: true });
+    this.db = new (database())(file, { readOnly: true });
     this.db.exec('PRAGMA busy_timeout=2000;');
     return this.db;
   }
