@@ -47,6 +47,9 @@ try {
   const tree = () => fs.readdirSync(b.folder, { recursive: true }).map(String).filter((f) => !f.endsWith('.lock') && fs.existsSync(path.join(b.folder, f))).sort().filter((f) => fs.statSync(path.join(b.folder, f)).isFile()).map((f) => `${f}:${createHash('sha256').update(fs.readFileSync(path.join(b.folder, f))).digest('hex')}`).join('\n');
   // Everything the bot has except its chat: a move or an undo changes none of it, byte for byte.
   const settings = () => tree().split('\n').filter((f) => !/^(chat\.|chat-store|record\/)/.test(f)).join('\n');
+  // The open page keeps its own read mark; it is closed, and nothing may have been written for 2 s, before files are compared.
+  const quiet = async () => { await page.goto('about:blank'); for (let was = tree(), n = 0, since = Date.now(); Date.now() - since < 2000 && n < 60; n++) { await sleep(300); const now = tree(); if (now !== was) { was = now; since = Date.now(); } } };
+  const differs =(one, two) => { const a = one.split('\n'), z = two.split('\n'); return [...a.filter((l) => !z.includes(l)), ...z.filter((l) => !a.includes(l))].map((l) => l.slice(0, 90)); };
   const row = () => page.locator(`.bot-row[data-bot="${BOT}"]`).first();
   // What the open chat shows, and where: the address and every drawn message.
   const open = async () => { await row().click(); await page.locator('.bot-feed [data-mid]').first().waitFor({ timeout: 20000 }); await page.waitForTimeout(1500); return drawn(); };
@@ -57,7 +60,7 @@ try {
 
   step('the bot is in the list before the move', Boolean(await inList()));
   const botsBefore = (await list()).map((x) => x.id).sort();
-  const phoneBefore = await open(); await idle();
+  const phoneBefore = await open(); await idle(); await quiet();
   const before = tree(), text = chatStore(b.folder).text();
   const refused = cli('on', BOT);
   step('without Noam\'s approval the move refuses and nothing changes', refused.status === 1 && /not approved/i.test(refused.err) && tree() === before && !onRecord(b.folder), refused);
@@ -66,7 +69,7 @@ try {
   fs.writeFileSync(path.join(b.config, 'new-base-approved.json'), JSON.stringify({ approvedAt: new Date().toISOString(), screen: 'private-check', bots: '*' }));
   const was = settings(), on = cli('on', BOT);
   step('the move works on the synthetic fixture while the bridge runs', on.status === 0 && on.json.store === 'record' && onRecord(b.folder), on);
-  step('every line is identical after the move and no setting changed', chatStore(b.folder).text() === text && settings() === was);
+  step('every line is identical after the move and no setting changed', chatStore(b.folder).text() === text && settings() === was, { sameChat: chatStore(b.folder).text() === text, changed: differs(was, settings()), wasRows: text.length, isRows: chatStore(b.folder).text().slice(text.length, text.length + 400) });
   const moved = await inList();
   step('after the move the bot is STILL in the same list, as an ordinary row', moved && !moved.trial && JSON.stringify((await list()).map((x) => x.id).sort()) === JSON.stringify(botsBefore), moved);
   step('there is no second chat screen or second chat API', (await b.http('GET', '/app/trial/')).status === 404 && (await b.http('GET', '/api/trial-chat/view')).status === 404 && (await b.http('POST', '/api/trial-chat/switch', { action: 'on' })).status === 404);
@@ -106,11 +109,11 @@ try {
   await type('again MARK-again'); await showsAnswer('MARK-again'); await idle();
   step('the bot answers after the hard kill', true);
 
-  const shown = JSON.stringify((await b.view()).messages), full = chatStore(b.folder).text();
-  await sleep(1500); const own = settings(), off = cli('off', BOT);
+  await quiet(); const shown = JSON.stringify((await b.view()).messages), full = chatStore(b.folder).text();
+  await quiet(); const own = settings(), off = cli('off', BOT);
   step('undo returns the old chat with everything said since', off.status === 0 && off.json.store === 'file' && fs.readFileSync(path.join(b.folder, 'chat.jsonl'), 'utf8') === full && full.startsWith(text) && JSON.stringify((await b.view()).messages) === shown && !fs.existsSync(path.join(b.folder, 'record')), off);
   const back = await inList();
-  step('the bot is back as a normal bot and no setting changed', back && !back.trial && settings() === own, [own, settings()]);
+  step('the bot is back as a normal bot and no setting changed', back && !back.trial && settings() === own, differs(own, settings()));
   await home(390); await open();
   await type('home MARK-home'); await showsAnswer('MARK-home');
   step('after undo the bot answers in the old chat', fs.readFileSync(path.join(b.folder, 'chat.jsonl'), 'utf8').includes('Stand-in answer MARK-home'));
