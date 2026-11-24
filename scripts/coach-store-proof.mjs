@@ -13,7 +13,7 @@ if (!process.env.COACH_PROOF_INSIDE) {
   const node = fs.realpathSync(process.execPath);
   // An empty home (nothing of Noam's is readable there) with only the Node program put back.
   const runtime = path.dirname(path.dirname(node));
-  const r = spawnSync('/usr/bin/bwrap', ['--die-with-parent', '--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', os.userInfo().homedir, '--ro-bind', runtime, runtime, '--dev', '/dev', '--proc', '/proc',
+  const r = spawnSync('/usr/bin/bwrap', ['--die-with-parent', '--unshare-net', '--unshare-pid', '--ro-bind', '/', '/', '--tmpfs', '/tmp', '--tmpfs', '/run', '--tmpfs', os.userInfo().homedir, '--ro-bind', runtime, runtime, '--ro-bind', path.join(os.userInfo().homedir, '.cache/ms-playwright'), '/tmp/home/.cache/ms-playwright', '--dev', '/dev', '--proc', '/proc',
     '--chdir', repo, '--clearenv', '--setenv', 'PATH', `${path.dirname(node)}:/usr/bin:/bin`, '--setenv', 'HOME', '/tmp/home', '--setenv', 'COACH_PROOF_INSIDE', '1', node, fileURLToPath(import.meta.url), copy], { stdio: 'inherit' });
   process.exit(r.status ?? 1);
 }
@@ -35,6 +35,25 @@ const cli = (...args) => { const r = spawnSync(process.execPath, ['scripts/chat-
 const replyTo = async (mark) => until(`reply ${mark}`, async () => (await b.view()).messages.find((m) => m.role === 'bot' && m.text?.includes(mark)), 40000);
 const idle = () => until('idle', async () => (await b.view()).bot.state !== 'working', 40000);
 const rows = () => parseLines(chatStore(b.folder).text());
+// Today's real screen, headless: what the open chat shows, as text, at both widths.
+async function screen(open) {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ headless: true }), shown = {};
+  try {
+    for (const [name, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1400, height: 940 }]]) {
+      const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+      await context.addCookies([{ name: 'tc_session', value: b.cookie.split('=').slice(1).join('='), url: b.base }]);
+      const page = await context.newPage(), errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+      await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
+      await page.goto(b.base); await page.locator(`.bot-row[data-bot="${id}"]`).first().waitFor({ timeout: 20000 });
+      if (name === 'phone' || open) await page.locator(`.bot-row[data-bot="${id}"]`).first().click().catch(() => {});
+      await page.locator('.bot-feed').waitFor({ timeout: 20000 }); await page.waitForTimeout(2500);
+      shown[name] = { path: new URL(page.url()).pathname, rows: (await page.locator('.bot-feed [data-mid]').evaluateAll((els) => els.map((e) => e.dataset.mid))), text: (await page.locator('.bot-feed').innerText()).replace(/\s+/g, ' '), bots: await page.locator('.bot-row').count(), errors };
+      await context.close();
+    }
+  } finally { await browser.close(); }
+  return shown;
+}
 const record = () => fs.readFileSync(path.join(b.folder, 'record/config.json'), 'utf8') && chatStore(b.folder);
 try {
   const original = fs.readFileSync(path.join(b.folder, 'chat.jsonl'), 'utf8');
@@ -42,13 +61,18 @@ try {
   const before = await b.view(), listBefore = (await b.http('GET', '/api/bots')).body.bots.length;
   step(`the coach's chat shows before the move (${before.messages.length} rows on screen)`, before.messages.length > 100);
   await b.send('hello MARK-before'); await replyTo('MARK-before'); await idle();
-  const beforeMove = await b.view();
+  const screenBefore = await screen(true), beforeMove = await b.view();
   const refused = cli('on', id); step('without approval the move refuses and changes nothing', refused.status === 1 && /not approved/.test(refused.err) && !onRecord(b.folder), refused);
   fs.writeFileSync(`${b.config}/new-base-approved.json`, JSON.stringify({ approvedAt: new Date().toISOString(), screen: 'private-proof', bots: [id] }));
   const t0 = Date.now(); const on = cli('on', id); step(`moved while the bridge runs (${Date.now() - t0} ms): ${on.out}`, on.status === 0 && on.json.store === 'record', on);
   step('every line is identical to the old chat', chatStore(b.folder).text() === fs.readFileSync(path.join(b.folder, 'chat.before-record.jsonl'), 'utf8') && chatStore(b.folder).text().startsWith(original));
   const after = await b.view();
   step('the same screen data before and after the move, row for row', JSON.stringify(after.messages) === JSON.stringify(beforeMove.messages));
+  const screenAfter = await screen(true);
+  for (const w of ['phone', 'desktop']) {
+    const was = screenBefore[w], is = screenAfter[w], clock = (s) => s.replace(/\b\d+ ?(s|m|min|h|sec|seconds|minutes)\b( ago)?/g, 'T');
+    step(`${w}: the drawn chat is the same page with the same ${is.rows.length} rows and words, no page errors`, is.path === '/' && was.path === '/' && is.rows.length > 10 && JSON.stringify(is.rows) === JSON.stringify(was.rows) && clock(is.text) === clock(was.text) && is.bots === was.bots && !is.errors.length, { was: [was.path, was.rows.length, was.bots, was.errors], is: [is.path, is.rows.length, is.bots, is.errors] });
+  }
   step('same list, the coach is an ordinary row, no separate page', (await b.http('GET', '/api/bots')).body.bots.length === listBefore && !(await b.http('GET', '/api/bots')).body.bots.find((x) => x.id === id).trial && (await b.http('GET', '/api/trial-chat/view')).status === 404);
 
   let t = Date.now(); await b.send('hello MARK-after'); const reply = await replyTo('MARK-after');
