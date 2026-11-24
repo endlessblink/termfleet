@@ -10,7 +10,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(what, fn, ms = 60000) { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(60); } throw Error(`TIMED OUT: ${what}`); }
 
-export async function movedBotBridge({ root, id, automatic = false, fastTimers = false }) {
+export async function movedBotBridge({ root, id, automatic = false, fastTimers = false, claude = false }) {
   const config = path.join(root, 'config'), req = path.join(root, 'req'), bin = path.join(root, 'bin'), home = path.join(root, 'home'), folder = path.join(config, 'bots', id);
   for (const d of [config, req, bin, home, path.join(home, '.codex'), path.join(home, '.claude')]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(home, '.codex/auth.json'), '{}'); fs.writeFileSync(path.join(home, '.claude/.credentials.json'), '{}'); // only their presence is checked
@@ -21,14 +21,20 @@ export async function movedBotBridge({ root, id, automatic = false, fastTimers =
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;
 const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
 fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:args.filter(a=>a.startsWith('--image='))})+'\\n');
-const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:'standin-'+process.pid});
+const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:args[1]==='resume'?args[2]:'standin-'+process.pid}); // a resumed conversation keeps its id, as in the real one
 const step=(c,r)=>{say({type:'item.started',item:{id:c,type:'command_execution',command:c}});say({type:'item.completed',item:{id:c,type:'command_execution',exit_code:r,status:r?'failed':'completed'}});};
 const answer=t=>{say({type:'item.completed',item:{type:'agent_message',text:t}});say({type:'turn.completed'});};
 if(/HANG/.test(said)){step('ls',0);return setInterval(()=>{},1000);}
 if(/ASKME/.test(said)){step('ls',0);return answer('About: the plan\\n\\n[question]\\nWhich plan should I use?\\n- Plan one\\n- Plan two\\n[/question]');}
 if(/REMEMBER/.test(said)){let out='';try{out=execFileSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-memory.mjs'))},'search','pineapple'],{encoding:'utf8'});}catch(e){out='FAILED '+String(e.stdout||e.message).slice(0,200);}step('termfleet-memory search pineapple',0);return answer('About: memory. Found: '+out.replace(/\\s+/g,' ').slice(0,300));}
 step('grep -c animation',0);answer('About: your message. Stand-in answer '+(said.match(/MARK-[a-z0-9]+/)||['none'])[0]+'.');})();`, { mode: 0o700 });
-  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexit 9\n`, { mode: 0o700 });
+  // A stand-in Claude for a Claude bot; every other bot's check proves it was never started.
+  fs.writeFileSync(path.join(bin, 'claude'), !claude ? `#!/bin/sh\nexit 9\n` : `#!${process.execPath}
+const fs=require('node:fs'),args=process.argv.slice(2),all=args[1]||'',said=(all.split('Noam says:').at(-1).match(/HANG here|MARK-[a-z0-9]+/)||[''])[0];
+fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:[]})+'\\n');
+const say=o=>console.log(JSON.stringify(o)),text='About: your message. Stand-in answer '+(said||'none')+'.';say({type:'system',subtype:'init',session_id:'standin-'+process.pid,model:'stand-in'});
+say({type:'assistant',message:{content:[{type:'tool_use',id:'t1',name:'Bash',input:{command:'ls'}}]}});
+if(said==='HANG here')setInterval(()=>{},1000);else{say({type:'assistant',message:{content:[{type:'text',text}]}});say({type:'result',subtype:'success',result:text,session_id:'standin-'+process.pid});}`, { mode: 0o700 });
   const listener = net.createServer(); await new Promise((r) => listener.listen(0, '127.0.0.1', r)); const port = listener.address().port; await new Promise((r) => listener.close(r));
   const base = `http://127.0.0.1:${port}`;
   const env = { ...privateBridgeEnvironment(root, { port, config, req, bin, home }), TC_CODEX_BIN: path.join(bin, 'codex'), TC_CLAUDE_BIN: path.join(bin, 'claude'), TERMFLEET_GENTLE_BRAINS: '0', TC_PAUSE_AUTOMATIC_ACTIONS: automatic ? '0' : '1',

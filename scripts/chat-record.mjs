@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { moveToRecord, moveToFile } from '../termcontrol/bridge/chat-record.mjs';
 import { chatStore, onRecord, parseLines } from '../termcontrol/bridge/chat-store.mjs';
-import { moveApproved } from '../termcontrol/bridge/trial-bots.mjs';
+import { moveApproved } from '../termcontrol/bridge/move-approval.mjs';
 
 const [action, id] = process.argv.slice(2);
 const config = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');

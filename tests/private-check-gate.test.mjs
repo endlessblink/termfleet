@@ -1,20 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { privateCheckDecision, touched, PRIVATE_CHECK_TESTS, RELEASE_SAFETY_ROWS, releaseSafetyRecipe } from '../scripts/lib/private-check-gate.mjs';
+import { privateCheckDecision, touched, PRIVATE_CHECK_TESTS, PRIVATE_MOVE_STEPS, RELEASE_SAFETY_ROWS, releaseSafetyRecipe } from '../scripts/lib/private-check-gate.mjs';
 
 test('protected files need a marker for this commit; others do not', () => {
   assert.equal(privateCheckDecision({ changedFiles: ['docs/README.md'], headSha: 'abc', exists: () => false }).ok, true);
   const refused = privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs', 'README.md'], headSha: 'abc', exists: () => false });
   assert.equal(refused.ok, false); assert.deepEqual(refused.files, ['termcontrol/bridge/bots.mjs']);
   assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs'], headSha: 'abc', exists: () => true }).ok, false);
-  assert.deepEqual(touched(['scripts/lib/provider-launch-policy.mjs', 'termcontrol/trial-control/switch.mjs', 'docs/x.md']).length, 2);
+  assert.deepEqual(touched(['scripts/lib/provider-launch-policy.mjs', 'termcontrol/core/writer.mjs', 'docs/x.md']).length, 2);
 });
 const head = 'a'.repeat(40);
 const unit = { exitCode: 0, stdout: '# tests 1\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n' };
-const stdout = `ok   a sent message gets the (fake) answer on the new screen\nok   at desktop width the moved bot also opens the new screen\nok   switch off returns the old chat\nok   no page errors\nPrivate move check passed on ${head.slice(0, 10)}.\n`;
+const stdout = `${PRIVATE_MOVE_STEPS.map(step => `ok   ${step}\n`).join('')}Private move check passed on ${head.slice(0, 10)}.\n`;
 const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(),
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
   moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }] });
+
+test('a move receipt missing any single step of the check is refused', () => {
+  for (const step of PRIVATE_MOVE_STEPS) {
+    const value = receipt(); value.moves = [value.moves[0], { ...value.moves[1], stdout: stdout.replace(`ok   ${step}\n`, '') }];
+    assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/core/writer.mjs'], headSha: head, read: () => JSON.stringify(value) }).ok, false, step);
+  }
+});
 
 test('structural continuity families cannot be omitted from canonical release admission', () => {
   const required=[

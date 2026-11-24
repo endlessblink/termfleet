@@ -8,13 +8,36 @@ import { createHash } from 'node:crypto';
 export const PROTECTED = [
   /^termcontrol\/(?:bridge|app)\//,
   /^scripts\//,
-  /^termcontrol\/trial-control\//,
-  /^termcontrol\/trial-chat\//,
+  /^termcontrol\/core\//, // the conversation record
 ];
 export const markerDir = () => process.env.TF_PRIVATE_CHECK_DIR || path.join(os.homedir(), '.local/share/termfleet/private-checks');
 export const markerFile = (sha) => path.join(markerDir(), `${sha}.json`);
 export const touched = (files) => (files || []).filter((f) => PROTECTED.some((re) => re.test(f)));
 export const PRIVATE_MOVE_BOTS = ['92e6640f5c55', '6986898abbcb'];
+// Every step the private move check prints; a receipt missing any of them is refused.
+export const PRIVATE_MOVE_STEPS = [
+  'the bot is in the list before the move',
+  'without Noam\'s approval the move refuses and nothing changes',
+  'an approval for another bot does not move this one',
+  'the move works on the synthetic fixture while the bridge runs',
+  'every line is identical after the move and no setting changed',
+  'after the move the bot is STILL in the same list, as an ordinary row',
+  'there is no second chat screen or second chat API',
+  'the bot row shows on the phone',
+  'tapping it opens the same chat screen with the same messages',
+  'a sent message gets the (fake) answer on the same screen',
+  'at desktop width the moved bot also opens the same screen',
+  'Stop ends the running turn and nothing starts by itself after it',
+  'his next message after Stop is answered once',
+  'after a hard kill a report sent meanwhile is there exactly once',
+  'the bot answers after the hard kill',
+  'undo returns the old chat with everything said since',
+  'the bot is back as a normal bot and no setting changed',
+  'after undo the bot answers in the old chat',
+  'only this bot\'s provider was ever started',
+  'the other bot\'s chat was not touched',
+  'no page errors',
+];
 // S2.29/S2.33: these rows are the executable recipe for the existing release
 // receipt, not another task list or evidence store. Every row names the replaced
 // authority, scope, fault, interruption boundary and actual failure tests.
@@ -32,7 +55,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'Stale generation and rejected literal reply cases are exercised before release.',
     sunset:'Replaces implicit mkdir-on-write and parsing control words inside literal prompt blocks.',
-    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/test/bot-remove.test.mjs','termcontrol/test/bot-menu-clean-asks.test.mjs','termcontrol/trial-control/test/restore-generation.test.mjs','termcontrol/trial-control/test/switch.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
+    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/test/bot-remove.test.mjs','termcontrol/test/bot-menu-clean-asks.test.mjs','termcontrol/test/record-move-authority.test.mjs','termcontrol/test/chat-store.test.mjs','termcontrol/test/moved-bot-guard.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
   {id:'owned-stop',step:'Stopping owned helper work',scope:'Explicit Stop with exact current owner, generation, enrollment and exclusive request assignment.',
     fault:'Missing or changed identity causes a refusal; an interruption request never claims confirmed completion.',
     authority:'ESC only to the exact owned live pane; no close, kill, Enter or unrelated terminal input.',
@@ -102,7 +125,7 @@ export const PRIVATE_CHECK_TESTS = [
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
   'termcontrol/test/bot-state-stores.test.mjs', 'termcontrol/test/bot-stores-module.test.mjs', // S2.24: separate bot stores, one writer, atomic saves
   'termcontrol/test/usage-limits.test.mjs', 'termcontrol/test/claude-run-usage.test.mjs', 'termcontrol/test/usage-alerts.test.mjs',
-  'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/model-picker.test.mjs', 'termcontrol/test/new-base-bot-in-list.test.mjs',
+  'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/model-picker.test.mjs', 'termcontrol/test/move-needs-approval.test.mjs',
   'tests/provider-launch-policy.test.mjs', 'termcontrol/test/bot-caller.test.mjs', 'termcontrol/test/bot-caller-generation.test.mjs', 'termcontrol/test/bot-caller-session-binding.test.mjs', 'termcontrol/test/assignment-scope.test.mjs', 'termcontrol/test/owner-helper-return.test.mjs', 'termcontrol/test/busy-owner-follow.test.mjs',
   ...new Set(RELEASE_SAFETY_ROWS.flatMap(row=>row.tests)),
 ];
@@ -122,7 +145,7 @@ export function validPrivateCheckReceipt(receipt, head) {
     if (moves.length !== 1 || moves[0].exitCode !== 0 || typeof moves[0].stdout !== 'string') return false;
     const out = moves[0].stdout;
     return out.includes(`Private move check passed on ${head.slice(0, 10)}.`)
-      && ['a sent message gets the (fake) answer on the new screen', 'at desktop width the moved bot also opens the new screen', 'switch off returns the old chat', 'no page errors'].every(step => out.split('\n').includes(`ok   ${step}`));
+      && PRIVATE_MOVE_STEPS.every(step => out.split('\n').includes(`ok   ${step}`));
   });
 }
 

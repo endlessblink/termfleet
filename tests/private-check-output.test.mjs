@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { PRIVATE_CHECK_TESTS } from '../scripts/lib/private-check-gate.mjs';
+import { PRIVATE_CHECK_TESTS, PRIVATE_MOVE_STEPS } from '../scripts/lib/private-check-gate.mjs';
 
 for(const phase of ['unit','move'])test(`private-check drains large ${phase} failure diagnostics before exiting`,t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'private-check-large-'));
@@ -78,7 +78,7 @@ test('private-check pins unit and move source to its clean checkout despite an i
   write('scripts/private-move-check.mjs',`import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
     assert.equal(process.env.TC_TEST_SOURCE_ROOT,process.cwd());
     assert.equal(fs.readFileSync(path.join(process.env.TC_TEST_SOURCE_ROOT,'tested-source.txt'),'utf8'),'canonical implementation');
-    for(const step of ['a sent message gets the (fake) answer on the new screen','at desktop width the moved bot also opens the new screen','switch off returns the old chat','no page errors'])console.log('ok   '+step);
+    for(const step of ${JSON.stringify(PRIVATE_MOVE_STEPS)})console.log('ok   '+step);
     console.log('Private move check passed on '+execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim().slice(0,10)+'.');`);
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);

@@ -46,9 +46,29 @@ export class RecordKeeper {
 
 const exact = (text) => text.split('\n').filter(Boolean);
 
+/** One command moves a bot at a time; the mark of a command that died is taken over. */
+function holdMove(folder) {
+  const file = path.join(folder, 'chat-store.moving');
+  for (let n = 0; n < 2; n++) {
+    try { fs.writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 }); return () => fs.rmSync(file, { force: true }); }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const pid = Number(fs.readFileSync(file, 'utf8')) || 0;
+      try { if (pid) process.kill(pid, 0); else throw new Error('dead'); } catch { fs.rmSync(file, { force: true }); continue; }
+      break;
+    }
+  }
+  throw new Error('This chat is being moved by another command. Nothing was changed.');
+}
+
 /** Puts this bot's chat on the record. The old file stays, untouched, as the read-only copy for undo. */
-export async function moveToRecord(folder, { approved = false, botName = path.basename(folder) } = {}) {
+export async function moveToRecord(folder, { approved = false, botName } = {}) {
   if (!approved) throw new Error('Noam has not approved this move. Nothing was changed.');
+  const release = holdMove(folder);
+  try { return await copyToRecord(folder, botName || path.basename(folder)); } finally { release(); }
+}
+
+async function copyToRecord(folder, botName) {
   if (onRecord(folder)) return { ok: true, already: true };
   const directory = path.join(folder, RECORD_DIR), chatFile = path.join(folder, CHAT_FILE);
   // A copy that never became the store holds nothing the chat file does not; it must not keep words he deletes later.
@@ -90,6 +110,11 @@ export async function moveToRecord(folder, { approved = false, botName = path.ba
 
 /** Back to the old file, with everything said on the record included. */
 export function moveToFile(folder) {
+  const release = holdMove(folder);
+  try { return copyToFile(folder); } finally { release(); }
+}
+
+function copyToFile(folder) {
   if (!onRecord(folder)) return { ok: true, already: true };
   const store = chatStore(folder), chatFile = path.join(folder, CHAT_FILE), directory = path.join(folder, RECORD_DIR);
   return withFileMutationLock(store.lock, () => withFileMutationLock(chatFile, () => {

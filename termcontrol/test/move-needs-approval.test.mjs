@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { moveApproved } from '../bridge/trial-bots.mjs';
+import { moveApproved } from '../bridge/move-approval.mjs';
 
 const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'appr-')), 'new-base-approved.json');
 const write = (v) => fs.writeFileSync(file, JSON.stringify(v));

@@ -20,6 +20,8 @@ import { privateCheckDecision } from './lib/private-check-gate.mjs';
 import { fixProofDecision } from './lib/fix-proof.mjs';
 import { privateBridgeEnvironment } from './lib/private-bridge-environment.mjs';
 import { foldBotState } from '../termcontrol/bridge/bot-stores.mjs';
+import { moveToFile } from '../termcontrol/bridge/chat-record.mjs';
+import { STORE_FILE } from '../termcontrol/bridge/chat-store.mjs';
 import { privateProcessSpec,privateHomeMounted } from './lib/private-process-boundary.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -83,9 +85,6 @@ function build() {
     fs.rmSync(p, { recursive: true, force: true });
     fs.symlinkSync(target, p);
   }
-  // Build the second chat link from the exact archived commit, before making
-  // the release immutable. The ignored local dist is never copied as proof.
-  execFileSync(process.execPath, [path.join(tmp, 'termcontrol/trial-chat/build.mjs')], { stdio: 'pipe' });
   fs.writeFileSync(path.join(tmp, 'release-info.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), builtAt: new Date().toISOString() }, null, 1));
   fs.renameSync(tmp, dest);
   } catch (error) { fs.rmSync(tmp, { recursive: true, force: true }); throw error; }
@@ -172,6 +171,25 @@ export function foldForOlderRelease(target, { botsDir = liveBotsDir(), stop = ()
   return folded;
 }
 
+/**
+ * A release from before the chat store reads only chat.jsonl; a bot on the record would look empty there and start a
+ * second, separate chat. Its whole chat goes back into the file first. If that fails, the switch is refused: no words are left behind.
+ */
+export function returnChatsForOlderRelease(target, { botsDir = liveBotsDir() } = {}) {
+  if (!botsDir || !target || fs.existsSync(path.join(target, 'termcontrol/bridge/chat-store.mjs'))) return 0;
+  let returned = 0;
+  for (const root of [botsDir, path.join(botsDir, 'archived')]) {
+    let ids = [];
+    try { ids = fs.readdirSync(root).filter((d) => fs.existsSync(path.join(root, d, STORE_FILE))); } catch { continue; }
+    for (const id of ids) {
+      try { if (!moveToFile(path.join(root, id)).already) returned++; }
+      catch (error) { throw new Error(`Refused: the chat of bot ${id} could not be put back into its file (${error.message}), and the older release cannot read it. Nothing was switched.`); }
+    }
+  }
+  if (returned) say(`Put the chat of ${returned} bot(s) back into the file the older release reads.`);
+  return returned;
+}
+
 function apply(release, links) {
   const text = fs.readFileSync(dropIn, 'utf8');
   const from = currentRelease(text);
@@ -234,6 +252,7 @@ async function ship(yes) {
   }
   say('The live service did not come back healthy; undoing.');
   const prev = JSON.parse(fs.readFileSync(saved, 'utf8'));
+  returnChatsForOlderRelease(currentRelease(prev.dropIn));
   foldForOlderRelease(currentRelease(prev.dropIn));
   apply(currentRelease(prev.dropIn), prev.links);
   throw new Error(await healthy() ? 'Ship failed and was undone; the previous release is live again.' : 'Ship failed AND the undo did not come back healthy - check the service now.');
@@ -246,6 +265,7 @@ async function rollback(yes) {
   const target = currentRelease(prev.dropIn);
   if (!yes) { say(`Would switch back to ${target}. Run again with --yes.`); return; }
   record(`before rolling back to ${path.basename(target)}`);
+  returnChatsForOlderRelease(target);
   foldForOlderRelease(target);
   apply(target, prev.links);
   say(await healthy() ? `Rolled back: ${target} is live.` : 'Rolled back, but the service is not healthy - check it now.');
