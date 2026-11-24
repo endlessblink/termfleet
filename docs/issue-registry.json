@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-24T20:43:26.675Z",
+  "updatedAt": "2026-11-24T21:45:02.719Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21079,6 +21079,48 @@
       "history": [
         {
           "at": "2026-11-24T20:43:26.673Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-203",
+      "title": "State-now never finds the owner's last message",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "state-now looks for roles user or owner, but the chat stores his messages as operator, so a waiting message of his is not shown",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Read operator rows; a test with a waiting owner message",
+      "history": [
+        {
+          "at": "2026-11-24T21:45:02.676Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-204",
+      "title": "Dead leftovers of the dropped trial chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The app page still has a redirect for a flag no server sends; the design gate and the private test environment still name deleted trial folders",
+      "rootCause": "",
+      "guard": "moved-bot-guard: the trial addresses answer 404",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Remove the page lines after Noam approves; then the two names",
+      "history": [
+        {
+          "at": "2026-11-24T21:45:02.718Z",
           "type": "created",
           "note": null
         }
