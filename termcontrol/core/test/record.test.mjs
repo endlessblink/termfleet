@@ -239,7 +239,7 @@ test('reporter save failure is visible and time budget is bounded', async t => {
 test('WAL database is real, numbered schema and incompatible clients refused', async t => {
   const f = await fixture(t); const db = new DatabaseSync(join(f.directory,'record.sqlite'),{readOnly:true});
   assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode,'wal');
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version,4); db.close();
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version,5); db.close();
   const e = f.envelope('owner','message'); e.protocol = 0;
   assert.equal((await f.submit(e)).status,400);
   assert.match(f.logs(),/ready/);
@@ -248,7 +248,7 @@ test('WAL database is real, numbered schema and incompatible clients refused', a
 test('schema upgrade takes a checked consistent backup and preserves existing record', async t => {
   const f = await fixture(t); const e = await f.add('owner','message',{text:'keep me'}); await f.stop();
   const old = new DatabaseSync(join(f.directory,'record.sqlite'));
-  old.exec('DROP INDEX states_current; DROP INDEX entries_related; DROP INDEX entries_projection; ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
+  old.exec('DROP TABLE erasures; DROP INDEX states_current; DROP INDEX entries_related; DROP INDEX entries_projection; ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
   await f.start(); assert.equal((await f.view()).entries[0].id,e.id);
   const backup = new DatabaseSync(join(f.directory,'record.sqlite.before-3.sqlite'),{readOnly:true});
   assert.equal(backup.prepare('PRAGMA integrity_check').get().integrity_check,'ok');

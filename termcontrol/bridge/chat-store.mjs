@@ -12,6 +12,7 @@ import { ChatLines } from '../core/chat-lines.mjs';
 export const CHAT_FILE = 'chat.jsonl';
 export const STORE_FILE = 'chat-store.json';
 export const RECORD_DIR = 'record';
+export const ARCHIVE_FILE = 'chat.before-record.jsonl';
 
 /** Is this bot's chat on the record? Unreadable means refuse, never "the old file after all". */
 export function onRecord(folder) {
@@ -23,7 +24,7 @@ export function onRecord(folder) {
 }
 
 class FileChat {
-  constructor(folder) { this.file = path.join(folder, CHAT_FILE); this.lock = this.file; }
+  constructor(folder, name = CHAT_FILE) { this.file = path.join(folder, name); this.lock = this.file; }
   text() { return fs.readFileSync(this.file, 'utf8'); }
   bytes(max = Infinity) {
     if (fs.statSync(this.file).size > max) throw new Error('History too large.');
@@ -58,6 +59,7 @@ class FileChat {
     fs.renameSync(tmp, this.file);
     return true;
   }
+  erase(rowId, marker) { return this.replace(rowId, () => marker); }
   sync(writable = false) { const fd = fs.openSync(this.file, writable ? 'r+' : 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } }
 }
 
@@ -122,6 +124,14 @@ export class RecordChat {
     if (!old) return false;
     const order = this.lines.lastOrder() + 1;
     this.submit(this.bot, order, 'row-change', { rowId, line: JSON.stringify(change(old)), order });
+    return true;
+  }
+  /** His words are gone, the marker stays: from the record (by its writer) and from the retained copy of the old file. */
+  erase(rowId, marker) {
+    if (!this.lines.all().some((l) => JSON.parse(l).id === rowId)) return false;
+    this.submit(this.owner, this.lines.lastOrder() + 1, 'erase', { rowId, line: JSON.stringify(marker), order: this.lines.lastOrder() + 1 });
+    const copy = new FileChat(path.dirname(this.directory), ARCHIVE_FILE);
+    if (fs.existsSync(copy.file)) copy.erase(rowId, marker);
     return true;
   }
   sync() { /* every write is already on disk before it returns */ }

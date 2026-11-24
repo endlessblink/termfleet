@@ -33,7 +33,9 @@ export class ChatLines {
   take(id, action, payload, into) {
     if (typeof payload?.line !== 'string' || into.seen.has(id)) return;
     into.seen.add(id);
-    if (action === 'row-change') { const last = into.changes.get(payload.rowId); if (!last || last.order < payload.order) into.changes.set(payload.rowId, payload); }
+    // Erased words are dropped from what this reader remembers too.
+    if (action === 'erase') for (const [order, line] of into.lines) if (JSON.parse(line).id === payload.rowId) into.lines.set(order, payload.line);
+    if (action === 'row-change' || action === 'erase') { const last = into.changes.get(payload.rowId); if (!last || last.order < payload.order) into.changes.set(payload.rowId, payload); }
     else into.lines.set(payload.order, payload.line);
   }
 
@@ -47,14 +49,14 @@ export class ChatLines {
     // The inbox is listed before the record is read: an entry moving from one to the other is seen at least once.
     const pending = this.waiting();
     const db = this.open();
-    for (const row of db.prepare("SELECT ordinal,id,kind,payload FROM entries WHERE ordinal>? AND kind IN ('legacy-unknown','owner-message','bot-answer','chat-row','chat-row-change') ORDER BY ordinal").all(this.ordinal)) {
+    for (const row of db.prepare("SELECT ordinal,id,kind,payload FROM entries WHERE ordinal>? AND kind IN ('legacy-unknown','owner-message','bot-answer','chat-row','chat-row-change','chat-row-erase') ORDER BY ordinal").all(this.ordinal)) {
       this.ordinal = row.ordinal;
-      this.take(row.id, row.kind === 'chat-row-change' ? 'row-change' : 'row', JSON.parse(row.payload), this);
+      this.take(row.id, { 'chat-row-change': 'row-change', 'chat-row-erase': 'erase' }[row.kind] || 'row', JSON.parse(row.payload), this);
     }
     this.refused = [];
     for (const row of db.prepare("SELECT id,envelope,error FROM inbox WHERE status='rejected'").all()) {
       const e = JSON.parse(row.envelope);
-      if (typeof e.payload?.line === 'string') { this.refused.push({ id: row.id, error: row.error }); this.take(e.id, e.action, e.payload, this); }
+      if (typeof e.payload?.line === 'string') { this.refused.push({ id: row.id, error: row.error }); if (e.action !== 'erase') this.take(e.id, e.action, e.payload, this); }
     }
     const extra = { lines: new Map(this.lines), seen: new Set(this.seen), changes: new Map(this.changes) };
     for (const e of pending) this.take(e.id, e.action, e.payload, extra);

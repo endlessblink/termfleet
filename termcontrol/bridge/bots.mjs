@@ -2194,7 +2194,7 @@ export class Bots {
     const cancelled = this.unqueue(id, key);
     this.retracted.add(key);
     const gone = { id: msg.id, at: msg.at, role: 'operator', ...(msg.sendId ? { sendId: msg.sendId } : {}), deleted: { at: this.now(), cancelled } };
-    if (!this.chat(id).replace(key, () => gone)) return { error: 'That message is no longer in this chat.' };
+    if (!this.chat(id).erase(key, gone)) return { error: 'That message is no longer in this chat.' };
     // The bot never saw it: the items it carried are dropped, so no one is held to them.
     const items = cancelled ? this.handed.get(key)?.items || [] : [];
     this.handed.delete(key);

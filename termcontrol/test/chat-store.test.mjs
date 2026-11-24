@@ -107,6 +107,52 @@ test('undo writes everything said on the record back into the old chat, and a se
   assert.equal((await moveToRecord(f.folder, { approved: true })).lines, 4); assert.equal(chatStore(f.folder).text(), text);
 });
 
+const filesWith = (dir, word) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name)).filter((f) => fs.readFileSync(f).includes(Buffer.from(word)));
+
+test('delete means delete: his words leave the record, its log, its saved envelope, the waiting inbox and the old copy; the marker stays', async (t) => {
+  const f = fixture(t, [{ id: 'a1', at: 1, role: 'operator', text: 'OLDSECRET סודי' }, { id: 'b1', at: 2, role: 'bot', text: 'kept answer' }]);
+  await moveToRecord(f.folder, { approved: true }); f.keeper();
+  const store = chatStore(f.folder), gone = (id) => ({ id, at: 1, role: 'operator', deleted: { at: 9, cancelled: false } });
+  store.append({ id: 'm1', at: 10, role: 'operator', text: 'NEWSECRET written on the record '.repeat(400) });
+  await until('stored', () => !inbox(f.folder).length);
+  assert.ok(filesWith(f.folder, 'NEWSECRET').length && filesWith(f.folder, 'OLDSECRET').length, 'the words are really there first');
+  const held = chatStore(f.folder).lines.open().prepare('SELECT id FROM entries').iterate(); held.next(); // a reader in the middle of a read
+  assert.equal(store.erase('a1', gone('a1')), true); assert.equal(store.erase('m1', gone('m1')), true); assert.equal(store.erase('nope', gone('nope')), false);
+  assert.equal(store.text().includes('SECRET'), false, 'gone from the chat at once');
+  held.return?.();
+  await until('erased', () => !inbox(f.folder).length && !filesWith(f.folder, 'OLDSECRET').length && !filesWith(f.folder, 'NEWSECRET').length && !filesWith(f.folder, 'סודי').length);
+  assert.deepEqual(parseLines(store.text()).map((r) => [r.id, Boolean(r.deleted)]), [['a1', true], ['b1', false], ['m1', true]]);
+  assert.equal(store.lines.openOwner().size, 0, 'a deleted message waits for nobody');
+  assert.equal(store.lines.refused.length, 0);
+  moveToFile(f.folder); await wait(150);
+  assert.deepEqual(filesWith(f.folder, 'SECRET'), []); assert.deepEqual(fs.readdirSync(f.folder).filter((n) => /record/.test(n) && !/lock/.test(n)), []);
+});
+
+test('said and deleted while no writer runs: the words are gone once it is back', async (t) => {
+  const f = fixture(t); await moveToRecord(f.folder, { approved: true }); await wait(200);
+  const store = chatStore(f.folder);
+  store.append({ id: 'm1', at: 10, role: 'operator', text: 'DOWNSECRET' }); store.erase('m1', { id: 'm1', at: 10, role: 'operator', deleted: { at: 11, cancelled: true } });
+  assert.equal(store.text().includes('DOWNSECRET'), false); f.keeper();
+  await until('erased', () => !inbox(f.folder).length && !filesWith(f.folder, 'DOWNSECRET').length);
+  assert.equal(store.lines.refused.length, 0);
+});
+
+test('nobody else can erase, and nothing else about an entry can change', async (t) => {
+  const f = fixture(t); await moveToRecord(f.folder, { approved: true }); f.keeper();
+  const store = chatStore(f.folder), order = () => store.lines.lastOrder() + 1, marker = JSON.stringify({ id: 'a1', at: 1, role: 'operator', deleted: { at: 1 } });
+  store.submit(store.bot, order(), 'erase', { rowId: 'a1', line: marker, order: order() });
+  store.submit(store.owner, order(), 'erase', { rowId: 'b1', line: JSON.stringify({ id: 'b1', at: 1, role: 'operator', deleted: { at: 1 } }), order: order() });
+  store.submit(store.owner, order(), 'erase', { rowId: 'a1', line: JSON.stringify({ id: 'a1', at: 1, role: 'operator', text: 'rewritten', deleted: { at: 1 } }), order: order() });
+  await until('looked at', () => !inbox(f.folder).length);
+  const errors = store.lines.open().prepare("SELECT error FROM inbox WHERE status='rejected' ORDER BY rowid").all().map((r) => r.error);
+  assert.deepEqual(errors, ['owner erase required', 'only his own words can be erased', 'erase needs the deleted marker of that message']);
+  assert.ok(fs.readFileSync(path.join(f.folder, 'chat.before-record.jsonl'), 'utf8').includes('old words'));
+  assert.ok(store.text().includes('old words') && store.text().includes('old answer'), 'a refused erase hides nothing');
+  const { DatabaseSync } = await import('node:sqlite'); const db = new DatabaseSync(path.join(f.folder, 'record/record.sqlite'));
+  assert.throws(() => db.exec("UPDATE entries SET payload='{}'"), /append-only/); assert.throws(() => db.exec('DELETE FROM erasures') || db.exec("UPDATE entries SET created='x'"), /append-only/);
+  db.close();
+});
+
 test('an unreadable store choice is refused, never quietly the old file', (t) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.folder, 'chat-store.json'), '{"version":1'); assert.throws(() => chatStore(f.folder));

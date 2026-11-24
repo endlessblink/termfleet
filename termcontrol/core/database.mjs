@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, existsSync, chmodSync } from 'node:fs';
 export function openDatabase(path) {
   const db = new DatabaseSync(path);
   chmodSync(path, 0o600);
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; PRAGMA busy_timeout=2000;');
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL; PRAGMA busy_timeout=2000; PRAGMA secure_delete=ON;'); // erased words leave no bytes behind in the file
   const migrations = readdirSync(new URL('./migrations/', import.meta.url)).filter(n => /^\d+.*\.sql$/.test(n)).sort();
   const current = Number(db.prepare('PRAGMA user_version').get().user_version);
   if (current > migrations.length) throw new Error('INCOMPATIBLE_SCHEMA: use a newer core');

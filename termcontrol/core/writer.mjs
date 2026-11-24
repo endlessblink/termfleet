@@ -28,6 +28,7 @@ transaction(db, () => {
   }
 });
 const log = (event, data) => console.log(JSON.stringify({ event, ...data }));
+let scrub = true; // also at start: a writer killed right after an erase leaves the old pages in the log
 const sourceFor = envelope => db.prepare('SELECT * FROM sources WHERE id=?').get(envelope.source);
 
 function ingest(envelope) {
@@ -69,6 +70,7 @@ function drainPending() {
         db.prepare('UPDATE sources SET sequence=? WHERE id=?').run(row.sequence, source.id);
         db.prepare('UPDATE conversations SET receipt_revision=receipt_revision+1 WHERE id=?').run(e.conversation);
       });
+      if (e.action === 'erase' && !error) scrub = true;
       log(error ? 'entry-rejected' : 'entry-committed', { id: e.id, conversation: e.conversation, run: e.run, source: e.source, sequence: e.sequence, error });
       advanced = true;
     }
@@ -91,6 +93,8 @@ function drainFiles() {
     }
   }
   drainPending();
+  // After an erase the write-ahead log still holds the old pages: it is emptied as soon as no reader is in the middle of a read.
+  if (scrub) { try { scrub = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get().busy !== 0; } catch { /* tried again */ } }
 }
 
 const socket = join(directory, 'core.sock');

@@ -9,10 +9,9 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { call } from '../core/client.mjs';
-import { CHAT_FILE, STORE_FILE, RECORD_DIR, RecordChat, chatStore, onRecord, parseLines } from './chat-store.mjs';
+import { CHAT_FILE, STORE_FILE, RECORD_DIR, ARCHIVE_FILE as ARCHIVE, RecordChat, chatStore, onRecord, parseLines } from './chat-store.mjs';
 
 const SERVICE = fileURLToPath(new URL('../core/service.mjs', import.meta.url));
-const ARCHIVE = 'chat.before-record.jsonl';
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 const syncDir = (dir) => { const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } };
 function writeDurable(file, text) {
@@ -52,7 +51,8 @@ export async function moveToRecord(folder, { approved = false, botName = path.ba
   if (!approved) throw new Error('Noam has not approved this move. Nothing was changed.');
   if (onRecord(folder)) return { ok: true, already: true };
   const directory = path.join(folder, RECORD_DIR), chatFile = path.join(folder, CHAT_FILE);
-  if (fs.existsSync(directory)) fs.renameSync(directory, `${directory}.unfinished-${Date.now()}`);
+  // A copy that never became the store holds nothing the chat file does not; it must not keep words he deletes later.
+  for (const name of [directory, `${directory}.unfinished`, `${directory}.leaving`]) fs.rmSync(name, { recursive: true, force: true });
   fs.mkdirSync(path.join(directory, 'inbox'), { recursive: true, mode: 0o700 });
   const conversation = randomUUID(), source = (role, sender) => ({ id: randomUUID(), conversation, run: randomUUID(), sender, role, token: randomUUID() });
   const importer = source('importer', 'old-chat'), owner = source('owner', 'owner'), bot = source('bot', botName);
@@ -82,7 +82,7 @@ export async function moveToRecord(folder, { approved = false, botName = path.ba
       return { ok: true, lines: now.length, addedDuringCopy: now.length - copied.length };
     }, { waitForWriter: true });
   } catch (error) {
-    if (!onRecord(folder)) { core.kill('SIGTERM'); await gone; try { fs.renameSync(directory, `${directory}.unfinished-${Date.now()}`); } catch { /* left for a look */ } }
+    if (!onRecord(folder)) { core.kill('SIGTERM'); await gone; fs.rmSync(directory, { recursive: true, force: true }); }
     throw error;
   } finally { core.kill('SIGTERM'); }
 }
@@ -98,9 +98,12 @@ export function moveToFile(folder) {
     if (fs.readFileSync(chatFile, 'utf8') !== text) throw new Error('The old chat file could not be written. The bot stays on the record.');
     fs.renameSync(path.join(folder, STORE_FILE), path.join(folder, `${STORE_FILE}.returned`)); syncDir(folder);
     store.lines.close();
-    // The writer notices its folder is gone and ends; nothing is deleted.
-    fs.renameSync(directory, `${directory}.returned-${Date.now()}`);
-    fs.renameSync(path.join(folder, ARCHIVE), path.join(folder, `${ARCHIVE}.${Date.now()}`));
+    // The chat file now holds every line, read back identical. The record and the older copy are removed: a second copy
+    // would keep words he deletes later. The writer notices its folder is gone and ends.
+    fs.renameSync(directory, `${directory}.leaving`);
+    fs.rmSync(`${directory}.leaving`, { recursive: true, force: true });
+    fs.rmSync(path.join(folder, ARCHIVE), { force: true });
+    fs.rmSync(path.join(folder, `${STORE_FILE}.returned`), { force: true });
     return { ok: true, lines: exact(text).length, saidOnRecord: exact(text).length - before };
   }, { waitForWriter: true }), { waitForWriter: true });
 }
