@@ -125,3 +125,19 @@ test('shutdown escalates only its own stalled writer and retains the unclean-wor
   if (existsSync(`/proc/${writer}/status`)) assert.match(readFileSync(`/proc/${writer}/status`, 'utf8'), /State:\s+Z/);
   assert.equal(existsSync(join(f.directory, 'runtime-worker.json')), true);
 });
+
+test('a chat the owner stopped reopens after a restart and still takes his next message; held work stays held', async t => {
+  const f = fixture(t);
+  assert.equal((await f.runtime.start()).ok, true);
+  await f.runtime.runner.stop();
+  assert.equal((await f.runtime.verify()).ok, true, 'Stop is not a lost record: ingress stays open for the owner');
+  assert.equal((await f.runtime.stop()).ok, true); assert.equal((await f.runtime.close()).ok, true);
+  const reopened = new TrialRuntime(f.directory);
+  t.after(() => reopened.close());
+  assert.equal((await reopened.start()).ok, true);
+  assert.equal((await reopened.runner.view()).stopped, true, 'reopening never continues by itself');
+  await reopened.runner.resume();
+  const message = await reopened.runner.message('New words after Stop');
+  assert.equal((await reopened.runner.view()).entries.find(entry => entry.id === message.id).state, 'waiting');
+  assert.equal((await reopened.stop()).ok, true); assert.equal((await reopened.close()).ok, true);
+});

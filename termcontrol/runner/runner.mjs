@@ -72,7 +72,7 @@ export class ChatRunner {
       const sequence = Math.max(maxSequence(v.entries),maxSequence(v.rejectedReports),maxSequence(v.pendingReports)) + 1;
       const envelope = { protocol: 1, id: randomUUID(), source: source.id, token: source.token,
         conversation: source.conversation, run: source.run, sequence, created: new Date().toISOString(), action, payload,
-        relatesTo: targetId, expected: target ? { state: target.state, revision: target.state_revision } : action === 'stop' ? { revision: v.revision } : null,
+        relatesTo: targetId, expected: target ? { state: target.state, revision: target.state_revision } : ['stop','resume'].includes(action) ? { revision: v.revision } : null,
         ...extra };
       // Always retain the exact envelope before submission. Inbox replay is idempotent.
       await report(`${this.directory}/inbox`, envelope, { budgetMs: 3000 });
@@ -283,6 +283,16 @@ export class ChatRunner {
         await this.state(this.bot,item,'failed','Held for review after worker exit; not repeated');
       }
     }finally{await release();}
+  }
+
+  // D38: after Stop nothing runs by itself; the owner may continue with new work. Held items stay held.
+  async resume() {
+    await this.stopProcesses(); await this.draining;
+    if((await this.availableView()).stopped) {
+      try { await this.write(this.owner,'resume',{reason:'Owner continued after Stop'}); }
+      catch(error){if(!error.refused||(await this.availableView()).stopped)throw error;}
+    }
+    this.controller=new AbortController();
   }
 
   async stop() {

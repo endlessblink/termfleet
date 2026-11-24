@@ -52,7 +52,7 @@ export function applyEntry(db, e, source, storeAttachment) {
       (target.recipient === source.sender && assignment === source.run), 'target outside source run');
     requireValue(state && e.expected?.revision === state.revision && e.expected?.state === state.state, 'STALE: already answered or state changed');
   } else {
-    requireValue(e.action === 'policy' || (e.action === 'stop' ? e.expected?.revision === conversation.revision : e.expected === null), 'expected null for new entry, revision for Stop');
+    requireValue(e.action === 'policy' || (['stop','resume'].includes(e.action) ? e.expected?.revision === conversation.revision : e.expected === null), 'expected null for new entry, revision for Stop or resume');
   }
   let kind;
   if (ROOTS.has(e.action)) {
@@ -63,7 +63,7 @@ export function applyEntry(db, e, source, storeAttachment) {
   } else {
     kind = ({ state: 'delivery-event', progress: 'progress', answer: 'answer-to-question', dismiss: 'delivery-event',
       proof: 'proof', approve: 'approval', change: 'progress', attachment: 'attachment', receipt: 'delivery-event', result: 'helper-result',
-      attempt: 'delivery-event', stop: 'delivery-event', policy: 'policy', guard: 'guard-notice' })[e.action];
+      attempt: 'delivery-event', stop: 'delivery-event', resume: 'delivery-event', policy: 'policy', guard: 'guard-notice' })[e.action];
     requireValue(kind, 'unknown action');
   }
   if (['state','progress','answer','dismiss','proof','approve','change','attachment','receipt','attempt','result'].includes(e.action)) requireValue(target, 'target required');
@@ -71,7 +71,8 @@ export function applyEntry(db, e, source, storeAttachment) {
     requireValue(['bot','agent'].includes(source.role), 'agent result required');
     requireValue(!conversation.stopped && !TERMINAL.has(state.state), 'late result after Stop or finish');
   }
-  if (['approve','stop','policy'].includes(e.action)) requireValue(source.role === 'owner', 'verified owner gateway required');
+  if (['approve','stop','resume','policy'].includes(e.action)) requireValue(source.role === 'owner', 'verified owner gateway required');
+  if (e.action === 'resume') requireValue(conversation.stopped, 'conversation is not stopped');
   if (e.action === 'answer') requireValue(target.kind === 'question' && state.state === 'waiting-for-answer', 'question already answered');
   if (e.action === 'state') {
     requireValue(STATES.has(p.state), 'invalid state');
@@ -156,6 +157,8 @@ export function applyEntry(db, e, source, storeAttachment) {
     db.prepare('UPDATE conversations SET stopped=1 WHERE id=?').run(e.conversation);
     db.prepare("UPDATE states SET state='held-after-stop',reason='Owner stopped this conversation',revision=revision+1,changed=? WHERE entry IN (SELECT id FROM entries WHERE conversation=?) AND state IN ('waiting','delivered','received','working','waiting-for-answer')").run(e.created, e.conversation);
   }
+  // D38: continuing opens the chat for new work only. Everything held by Stop stays held.
+  if (e.action === 'resume') db.prepare('UPDATE conversations SET stopped=0 WHERE id=?').run(e.conversation);
   if (e.action === 'policy') db.prepare('INSERT INTO policies VALUES(?,?,?,?,?,?)').run(p.name, p.version, JSON.stringify(p.body), source.sender, e.created, e.id);
   db.prepare('UPDATE conversations SET revision=revision+1 WHERE id=?').run(e.conversation);
   return { id: e.id, accepted: true, refused: payload.refused ?? false };

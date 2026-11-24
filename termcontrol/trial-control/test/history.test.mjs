@@ -52,7 +52,7 @@ test('rollback restores old ownership and next Start freshly imports an external
   let integration;
   t.after(async () => { await integration?.close(); rmSync(root, { recursive: true, force: true }); });
   const bots = new Bots({ dir: join(root, 'bots'), panesNow: async () => [] });
-  bots.write({ id: TRIAL_BOT_ID, name: 'health-coach_dev', provider: 'claude', cwd: root, watches: [], sessions: {} });
+  bots.write({ id: TRIAL_BOT_ID, generationId: '00000000-0000-4000-8000-000000000001', name: 'health-coach_dev', provider: 'claude', cwd: root, watches: [], sessions: {} }, { create: true });
   bots.append(TRIAL_BOT_ID, { role: 'operator', text: 'Original synthetic chat' });
   mkdirSync(bots.reqDir(), { recursive: true });
   const ledgerFile = join(bots.reqDir(), 'ledger.jsonl'), ownerWordsFile = join(root, 'owner-words.jsonl');

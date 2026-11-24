@@ -106,3 +106,25 @@ test('kernel chat ownership survives competing processes and releases after owne
   const exited=once(child,'exit');child.kill('SIGKILL');await exited;
   await until(async()=>{await f.runner.drain();return f.launches().length;});assert.equal(f.launches().length,1);assert.equal(f.sent.length,1);
 });
+test('after Stop the owner can continue: held work stays held, his new message is answered once',async t=>{
+  const f=await fixture(t);f.env.HANG_HELPER='1';await f.runner.message('check');const draining=f.runner.drain();await until(()=>f.launches().some(e=>e.role==='helper'));
+  const queued=await f.runner.message('queued');await f.runner.stop();await draining;
+  const launched=f.launches().length;
+  await f.runner.resume();assert.equal((await f.view()).stopped,false);
+  await f.runner.drain();assert.equal(f.launches().length,launched,'continuing starts nothing by itself');
+  assert.equal((await f.view()).entries.find(e=>e.id===queued.id).state,'held-after-stop');
+  const task=(await f.view()).entries.find(e=>e.kind==='agent-hand-off');
+  assert.equal(await f.runner.helperEvent(task.id,{kind:'result',text:'late'}),false,'work from before Stop stays ignored');
+  await f.runner.message('hello');await f.runner.drain();
+  assert.equal(f.sent.length,1);assert.equal(f.launches().length,launched+1);
+  // The record, not this instance, decides: a reopened runner sees the same open chat.
+  const again=new ChatRunner(f.options);await again.open();await again.message('hello');await again.drain();assert.equal(f.sent.length,2);
+});
+test('only the owner can continue a stopped chat, and only a stopped one',async t=>{
+  const f=await fixture(t);
+  const open=await f.view();
+  await assert.rejects(()=>f.runner.write(f.runner.owner,'resume',{reason:'nothing stopped'},null,{expected:{revision:open.revision}}),/not stopped/);
+  await f.runner.stop();const v=await f.view();
+  await assert.rejects(()=>f.runner.write(f.runner.bot,'resume',{reason:'bot'},null,{expected:{revision:v.revision}}),/owner/);
+  assert.equal((await f.view()).stopped,true);
+});

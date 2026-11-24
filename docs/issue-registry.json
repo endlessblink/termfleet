@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-17T06:30:17.495Z",
+  "updatedAt": "2026-11-24T20:00:38.927Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20844,6 +20844,48 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Full private standalone GREEN46252526efbd2c65: same-session app restart, daemon cold restore, retained markers and fresh input. Independent four-capture visual review passes. Policy rejects daemon-smoke for desktop-runtime; recorded as private focused proof, not installed/live-desktop evidence."
+        }
+      ]
+    },
+    {
+      "id": "TF-194",
+      "title": "Import of a bot's history fails on waiting messages",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Importing the real health-coach history stops with IMPORT_ROW_MISMATCH at the first waiting message: waiting messages are plain text, and the time lookup on text returns a built-in function",
+      "rootCause": "",
+      "guard": "termcontrol/core/import/import.test.mjs waiting-text test",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Fix in the importer with a failing test first",
+      "history": [
+        {
+          "at": "2026-11-24T20:00:38.868Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-195",
+      "title": "Stop closes the new-record chat for good",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After Stop no message can ever be sent again in the new-record chat and it refuses to open after a restart; D38 says nothing runs by itself but the owner can continue",
+      "rootCause": "",
+      "guard": "runner, runtime and gateway tests for continuing after Stop",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Owner-only resume in the record, held items stay held",
+      "history": [
+        {
+          "at": "2026-11-24T20:00:38.926Z",
+          "type": "created",
+          "note": null
         }
       ]
     }

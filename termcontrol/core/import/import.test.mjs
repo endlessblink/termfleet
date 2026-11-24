@@ -81,3 +81,25 @@ test('synthetic durable import runs in place and keeps attachment paths valid af
     assert.equal(privateWorkspace(directory), directory);
   } finally { await stop(); }
 });
+
+test('waiting messages saved as plain text import exactly, with no invented time', async t => {
+  const { root, parent } = durableFixture(t);
+  const directory = workspace({ parent }), original = join(root, 'old-bot'); mkdirSync(original, { mode: 0o700 });
+  const botId = 'text-queue-fixture', words = ['I dont see any animations', 'מילה שנייה'];
+  writeFileSync(join(original, 'bot.json'), JSON.stringify({ id: botId, queued: words, blocked: { queued: ['blocked words'] } }));
+  writeFileSync(join(original, 'chat.jsonl'), '');
+  const ledgerFile = join(root, 'ledger.jsonl'); writeFileSync(ledgerFile, '');
+  const backup = capture({ directory, botDirectory: original, ledgerFile, ownerWordsFile: join(root, 'missing-owner-words') });
+  const manifest = prepare({ directory, backup, botId });
+  const stop = await startPrivateCore(directory, manifest);
+  try {
+    await importItems(directory, manifest);
+    const result = await verify(directory, manifest);
+    assert.equal(result.queued, 3);
+    const rows = (await recordItems(directory, manifest)).filter(row => row.kind === 'legacy-unknown');
+    assert.deepEqual(rows.map(row => row.payload.legacy.original), [...words, 'blocked words']);
+    assert.deepEqual(rows.map(row => row.payload.text), [...words, 'blocked words'], 'the words stay readable');
+    assert.ok(rows.every(row => row.payload.legacy.originalTime === null));
+    assert.ok(manifest.entries.every(entry => entry.flags.includes('missing-or-invalid-time: envelope uses snapshot time')));
+  } finally { await stop(); }
+});

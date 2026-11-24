@@ -41,4 +41,11 @@ test('Stop through gateway ends only owned fake process and holds queued message
   const view = (await f.api('/view')).body.view;
   assert.equal(view.stopped, true);
   assert.ok(view.entries.some(e => e.state === 'held-after-stop'));
+  f.runner.env.FIXTURE_HANG = 'no';
+  assert.equal((await f.api('/message', { id: randomUUID(), text: 'carry on', pictures: [] })).status, 200);
+  await until(async () => (await f.api('/view')).body.view.entries.some(e => e.kind === 'bot-answer' && e.state === 'closed'));
+  const after = (await f.api('/view')).body.view;
+  assert.equal(after.stopped, false);
+  assert.equal(after.entries.filter(e => e.kind === 'bot-answer').length, 1, 'only the new message is answered');
+  assert.equal(after.entries.find(e => e.payload.text === 'hold this').state, 'held-after-stop');
 });

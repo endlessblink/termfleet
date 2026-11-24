@@ -97,7 +97,7 @@ export function createTrialChatHandler({ runner, allowMessages = async () => fal
         const pictures = input.pictures.map(picture => ({ ...pictureBytes(picture), name: String(picture.name || 'Picture').slice(0, 200) }));
         const operation = sending.catch(() => {}).then(async () => {
           if (!(await allowMessages())) throw Error('Trial ownership no longer verified');
-          const view = await runner.view(); if (view.stopped) throw Error('Conversation stopped');
+          const view = await runner.view(); if (view.stopped) await runner.resume(); // his new message continues the chat (D38)
           const existing = view.entries.find(e => e.id === input.id);
           if (existing) {
             if (existing.kind !== 'owner-message' || existing.payload.text !== input.text) throw Error('Message identity conflict');

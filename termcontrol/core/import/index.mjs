@@ -64,12 +64,14 @@ export function prepare({ directory, backup, botId }) {
   const seen = new Set();
   const entries = items.map(item => {
     const original = item.original;
+    // A waiting message is saved as plain text; only an object has fields (text has built-in ones such as `at`).
+    const fields = original && typeof original === 'object' ? original : {};
     const flags = ['legacy-kind-unclassified'];
-    const rawTime = original?.at ?? original?.createdAt;
+    const rawTime = fields.at ?? fields.createdAt;
     const time = typeof rawTime === 'number' || typeof rawTime === 'string' ? new Date(rawTime) : null;
     const created = time && Number.isFinite(time.getTime()) ? time.toISOString() : receipt.capturedAt;
     if (!time || !Number.isFinite(time.getTime())) flags.push('missing-or-invalid-time: envelope uses snapshot time');
-    const sender = original?.role ?? original?.actor ?? original?.by ?? (item.store === 'helpers' ? original?.identity?.paneId : null) ?? (item.store === 'owner-words' ? 'owner' : null);
+    const sender = fields.role ?? fields.actor ?? fields.by ?? (item.store === 'helpers' ? fields.identity?.paneId : null) ?? (item.store === 'owner-words' ? 'owner' : null);
     if (typeof sender !== 'string' || !sender) flags.push('sender-not-recorded');
     const senderName = typeof sender === 'string' && sender ? sender : 'legacy-unknown';
     if (!sources.has(senderName)) sources.set(senderName, { ...source, id: randomUUID(), run: randomUUID(), sender: senderName, token: randomUUID() });
@@ -95,7 +97,7 @@ export function prepare({ directory, backup, botId }) {
     const legacy = { ...item, sender, originalTime: rawTime ?? null, attachments };
     const envelope = { protocol: 1, id: randomUUID(), source: writerSource.id, token: writerSource.token, conversation, run: writerSource.run,
       sequence: nextSequence(writerSource.id), created, action: 'legacy', expected: null,
-      payload: { legacy, text: typeof original?.text === 'string' ? original.text : original?.words ?? '', reason: 'Historical import; original status retained in legacy record' } };
+      payload: { legacy, text: typeof original === 'string' ? original : typeof fields.text === 'string' ? fields.text : fields.words ?? '', reason: 'Historical import; original status retained in legacy record' } };
     if (Buffer.byteLength(JSON.stringify(envelope)) > 65536) throw new Error(`ITEM_TOO_LARGE: ${item.locator}`);
     return { locator: item.locator, id: envelope.id, sha256: digest(encode(original)), flags, envelope };
   });

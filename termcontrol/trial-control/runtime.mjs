@@ -79,7 +79,7 @@ export class TrialRuntime {
     this.starting = (async () => {
       const options = this.config();
       if (!this.runner && existsSync(this.marker())) throw Error('Previous worker requires owned-child reconciliation before restart');
-      if (this.runner?.controller.signal.aborted) throw Error('Previous trial worker must finish reconciliation before restart');
+      if (this.runner && this.switchedOff) throw Error('Previous trial worker must finish reconciliation before restart');
       if (this.runner && !this.opened) throw Error('Trial runner initialization incomplete; switch off to recover');
       this.wanted = true; this.spawnCore();
       for (let attempt = 0; attempt < 500; attempt++) {
@@ -90,32 +90,34 @@ export class TrialRuntime {
           const response = await call(this.directory, options.sources.find(source => source.role === 'owner').token, 'GET', '/view?limit=1');
           if (this.ready !== owned) continue;
           if (response.status === 200) {
-            if (response.body.stopped) throw Object.assign(Error('Trial record is stopped'), { stopped: true });
             if (!this.runner) {
               try { await this.verifyHistory(options); } catch (error) { throw Object.assign(error, { fatal: true }); }
               if (this.ready !== owned) continue;
               writeFileSync(this.marker(), JSON.stringify({ version: 1, gatewayPid: process.pid, writerPid: owned.writerPid, state: 'owned-child-reconciliation-required-after-unclean-exit' }), { mode: 0o600, flag: 'wx' });
+              this.switchedOff = false;
               this.runner = new ChatRunner(options);
               await this.runner.open();
               this.opened = true;
             }
             return { ok: true };
           }
-        } catch (error) { if (error.stopped || error.fatal || this.runner) throw error; }
+        } catch (error) { if (error.fatal || this.runner) throw error; }
         await delay(20);
       }
       throw Error('Private core did not become available');
     })().finally(() => { this.starting = null; });
     return this.starting;
   }
+  // A chat its owner stopped is still the verified record: only he can continue it (D38). Being switched off is different.
   async verify() {
-    if (!this.runner || !this.opened || this.runner.controller.signal.aborted || !this.child || !this.ready || this.child.exitCode !== null || !this.wanted) return { ok: false };
+    if (!this.runner || !this.opened || this.switchedOff || !this.child || !this.ready || this.child.exitCode !== null || !this.wanted) return { ok: false };
     const ready = this.ready;
     const response = await call(this.directory, this.runner.owner.token, 'GET', '/view?limit=1');
-    return { ok: this.ready === ready && response.status === 200 && response.body.conversation === this.runner.owner.conversation && !response.body.stopped };
+    return { ok: this.ready === ready && response.status === 200 && response.body.conversation === this.runner.owner.conversation };
   }
   async stop() {
     if (!this.runner) return { ok: !existsSync(this.marker()) };
+    this.switchedOff = true;
     await this.runner.stopProcesses();
     if (!await settled(this.runner.draining)) return { ok: false };
     // Undo holds accepted work for review; the owner's separate Stop stays permanent.
@@ -130,7 +132,7 @@ export class TrialRuntime {
     return { ok: await settled(this.reconciling, 5000) && this.runner.processes.size === 0 };
   }
   async close() {
-    this.wanted = false; clearTimeout(this.restart);
+    this.wanted = false; clearTimeout(this.restart); if (this.runner) this.switchedOff = true;
     let drained = true;
     if (this.runner) { await this.runner.stopProcesses(); drained = await settled(this.runner.draining); }
     if (this.reconciling) drained = await settled(this.reconciling) && drained;
