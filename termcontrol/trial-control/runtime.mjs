@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createInterface } from 'node:readline';
-import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { call } from '../core/client.mjs';
 import { ChatRunner } from '../runner/runner.mjs';
@@ -9,6 +9,30 @@ import { TRIAL_BOT_ID } from './switch.mjs';
 
 const delay = ms => new Promise(resolveDelay => setTimeout(resolveDelay, ms));
 function birth(pid) { const stat = readFileSync(`/proc/${pid}/stat`, 'utf8'); return stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/)[19]; }
+const boot = () => readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+const RECORD = 'TC_TRIAL_RECORD'; // carried by the record core and every direct run of one record, and by nothing else
+// Only a marker that names its owner's birth can prove that owner is gone; anything else stays refused.
+function ownerGone(marker) {
+  let m; try { m = JSON.parse(readFileSync(marker, 'utf8')); } catch { return false; }
+  if (m.version !== 2 || !Number.isSafeInteger(m.gatewayPid) || typeof m.gatewayStart !== 'string' || typeof m.boot !== 'string') return false;
+  if (m.boot !== boot()) return true;
+  try { return birth(m.gatewayPid) !== m.gatewayStart || /State:\s+Z/.test(readFileSync(`/proc/${m.gatewayPid}/status`, 'utf8')); }
+  catch (error) { return ['ENOENT', 'ESRCH'].includes(error.code); }
+}
+function ownRuns(directory) {
+  return readdirSync('/proc').filter(name => /^\d+$/.test(name) && Number(name) !== process.pid).filter(pid => {
+    try { return readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`${RECORD}=${directory}`) && !/State:\s+Z/.test(readFileSync(`/proc/${pid}/status`, 'utf8')); }
+    catch { return false; } // gone, or not ours to read
+  }).map(Number);
+}
+async function endOrphans(directory) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const left = ownRuns(directory); if (!left.length) return;
+    for (const pid of left) try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+    await delay(20);
+  }
+  throw Error('Previous worker requires owned-child reconciliation before restart');
+}
 function writerExited(owned) {
   if (!owned) return true;
   try { return birth(owned.writerPid) !== owned.writerStart || /State:\s+Z/.test(readFileSync(`/proc/${owned.writerPid}/status`, 'utf8')); }
@@ -39,7 +63,7 @@ export class TrialRuntime {
   spawnCore() {
     if (this.child || !this.wanted) return;
     const child = spawn(process.execPath, [new URL('../core/service.mjs', import.meta.url).pathname, this.directory], {
-      stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=192' },
+      stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=192', [RECORD]: this.directory },
     });
     this.child = child; this.ready = null;
     child.stderr.resume(); // No capability/config/provider output in gateway logs.
@@ -74,11 +98,15 @@ export class TrialRuntime {
     writeFileSync(temporary, JSON.stringify({ version: 1, bot: this.botId, snapshot: options.historySnapshot, verifiedAt: new Date().toISOString(), counts }), { mode: 0o600 });
     renameSync(temporary, receiptPath);
   }
-  async start() {
+  async start({ drain = true } = {}) {
     if (this.starting) return this.starting;
     this.starting = (async () => {
       const options = this.config();
-      if (!this.runner && existsSync(this.marker())) throw Error('Previous worker requires owned-child reconciliation before restart');
+      const interrupted = !this.runner && existsSync(this.marker());
+      if (interrupted) {
+        if (!ownerGone(this.marker())) throw Error('Previous worker requires owned-child reconciliation before restart');
+        await endOrphans(this.directory);
+      }
       if (this.runner && this.switchedOff) throw Error('Previous trial worker must finish reconciliation before restart');
       if (this.runner && !this.opened) throw Error('Trial runner initialization incomplete; switch off to recover');
       this.wanted = true; this.spawnCore();
@@ -93,11 +121,16 @@ export class TrialRuntime {
             if (!this.runner) {
               try { await this.verifyHistory(options); } catch (error) { throw Object.assign(error, { fatal: true }); }
               if (this.ready !== owned) continue;
-              writeFileSync(this.marker(), JSON.stringify({ version: 1, gatewayPid: process.pid, writerPid: owned.writerPid, state: 'owned-child-reconciliation-required-after-unclean-exit' }), { mode: 0o600, flag: 'wx' });
+              const marker = JSON.stringify({ version: 2, gatewayPid: process.pid, gatewayStart: birth(process.pid), boot: boot(), writerPid: owned.writerPid, state: 'owned-child-reconciliation-required-after-unclean-exit' });
+              if (interrupted) { const temporary = `${this.marker()}.pending`; writeFileSync(temporary, marker, { mode: 0o600 }); renameSync(temporary, this.marker()); }
+              else writeFileSync(this.marker(), marker, { mode: 0o600, flag: 'wx' });
               this.switchedOff = false;
-              this.runner = new ChatRunner(options);
+              this.runner = new ChatRunner({ ...options, env: { ...(options.env ?? process.env), [RECORD]: this.directory } });
               await this.runner.open();
+              if (interrupted) await this.runner.recoverInterrupted({ previousWorkerExited: true });
               this.opened = true;
+              // Accepted words that nothing ever claimed are answered now, not at his next message.
+              if (drain) void this.runner.drain().catch(() => {});
             }
             return { ok: true };
           }
@@ -116,7 +149,11 @@ export class TrialRuntime {
     return { ok: this.ready === ready && response.status === 200 && response.body.conversation === this.runner.owner.conversation };
   }
   async stop() {
-    if (!this.runner) return { ok: !existsSync(this.marker()) };
+    if (!this.runner) {
+      if (!existsSync(this.marker())) return { ok: true };
+      if (!ownerGone(this.marker())) return { ok: false };
+      try { await this.start({ drain: false }); } catch { return { ok: false }; }
+    }
     this.switchedOff = true;
     await this.runner.stopProcesses();
     if (!await settled(this.runner.draining)) return { ok: false };

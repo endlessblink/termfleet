@@ -128,3 +128,13 @@ test('only the owner can continue a stopped chat, and only a stopped one',async 
   await assert.rejects(()=>f.runner.write(f.runner.bot,'resume',{reason:'bot'},null,{expected:{revision:v.revision}}),/owner/);
   assert.equal((await f.view()).stopped,true);
 });
+test('a message accepted while the previous turn is closing is answered, not left waiting',async t=>{
+  const f=await fixture(t);
+  await f.runner.message('hello');
+  const look=f.runner.drainQueue.bind(f.runner);let late=null;
+  // Deterministic last look: the new message lands after it, before the drain is over.
+  f.runner.drainQueue=async()=>{await look();if(!late){late=await f.runner.message('hello');void f.runner.drain();}};
+  await f.runner.drain();
+  await until(()=>f.sent.length===2);
+  assert.equal((await f.view()).entries.find(e=>e.id===late.id).state,'closed');
+});

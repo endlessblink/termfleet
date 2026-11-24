@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-24T20:00:38.927Z",
+  "updatedAt": "2026-11-24T20:21:53.673Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20857,7 +20857,13 @@
       "symptom": "Importing the real health-coach history stops with IMPORT_ROW_MISMATCH at the first waiting message: waiting messages are plain text, and the time lookup on text returns a built-in function",
       "rootCause": "",
       "guard": "termcontrol/core/import/import.test.mjs waiting-text test",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.538Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Fix in the importer with a failing test first",
       "history": [
@@ -20865,6 +20871,12 @@
           "at": "2026-11-24T20:00:38.868Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.538Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
         }
       ]
     },
@@ -20878,12 +20890,174 @@
       "symptom": "After Stop no message can ever be sent again in the new-record chat and it refuses to open after a restart; D38 says nothing runs by itself but the owner can continue",
       "rootCause": "",
       "guard": "runner, runtime and gateway tests for continuing after Stop",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.587Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Owner-only resume in the record, held items stay held",
       "history": [
         {
           "at": "2026-11-24T20:00:38.926Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.587Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-196",
+      "title": "A message sent as a turn ends is never answered in the new-record chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A message accepted while the previous turn is closing joins a drain that already took its last look, so it waits silently until the next message",
+      "rootCause": "",
+      "guard": "runner lost-wake test",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.630Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Drain looks again when asked during its last look",
+      "history": [
+        {
+          "at": "2026-11-24T20:10:01.881Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.630Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-197",
+      "title": "A hard bridge death locks the new-record chat in both directions",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After the bridge is killed the chat refuses to open and Back to the old chat also refuses, so the bot cannot answer anywhere",
+      "rootCause": "",
+      "guard": "runtime crash-recovery test",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.673Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Prove the dead owner and end only its own direct runs, then hold interrupted work",
+      "history": [
+        {
+          "at": "2026-11-24T20:10:01.916Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.673Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-198",
+      "title": "The new-record runner gives the coach no tools, pictures, memory or proof check",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Every turn and helper runs with tools off in a read-only single shot of at most 120 seconds; pictures are stored but never shown to the model, and no proof checker is wired so a helper result can never be proven",
+      "rootCause": "",
+      "guard": "coach-record-proof prints the model command and the result state",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides: today's bot engine on top of the record, or bring the new runner to parity",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.389Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-199",
+      "title": "Back to the old chat hides everything said in the new chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After undo the old chat keeps all its lines but shows none of the messages exchanged on the new record; they stay only in the record file",
+      "rootCause": "",
+      "guard": "coach-record-proof undo check",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide whether undo must carry new messages back",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.425Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-200",
+      "title": "A moved bot still opens the separate trial screen",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "canvas",
+      "matrixRefs": [],
+      "symptom": "Opening a moved bot leaves the app for a page with one chat, the reason the coach was moved back on 1 Nov; the old view does not read the record",
+      "rootCause": "",
+      "guard": "moved-bot render check on the old screen",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "S2.16 data half, after the mockup is approved",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.463Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-201",
+      "title": "An owner message has waited in the coach queue since 2 Nov",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The saved queue still holds his 2 Nov words and one helper event although later messages were answered; it also blocks the move",
+      "rootCause": "",
+      "guard": "queue settles when its chat turn ends",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Read-only check with the manager before settling it for real",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.501Z",
           "type": "created",
           "note": null
         }

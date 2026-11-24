@@ -83,8 +83,9 @@ the external sender. No mirror is written to old chat files.
 `stop()` immediately aborts owned direct process groups, records the core cut-off,
 and waits for their actual exit. Queued entries become `held-after-stop` in the
 core. Late provider output is ignored; even a late proof check cannot promote
-work after Stop. A stopped instance cannot start more work. Per-item resume is
-not offered by this slice; no automatic resume is claimed.
+work after Stop. A stopped instance starts nothing by itself. His next
+message continues the chat (`resume`, owner only); items held by Stop stay held.
+Per-item resume is not offered by this slice.
 
 The durable inbox retains envelopes before submission. During a core outage the
 live worker waits and resumes reading receipts when the core returns. No provider

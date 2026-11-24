@@ -21,6 +21,9 @@ function fixture(t) {
   return { directory, sources, runtime };
 }
 
+// Worker threads refuse inline programs, so a stand-in bridge is a real file.
+function script(f, source) { const file = join(f.directory, 'gateway.mjs'); writeFileSync(file, source); return file; }
+
 test('default construction starts nothing and invalid scoped config refuses before a spawn', async t => {
   const f = fixture(t);
   assert.equal(f.runtime.child, null);
@@ -140,4 +143,53 @@ test('a chat the owner stopped reopens after a restart and still takes his next 
   const message = await reopened.runner.message('New words after Stop');
   assert.equal((await reopened.runner.view()).entries.find(entry => entry.id === message.id).state, 'waiting');
   assert.equal((await reopened.stop()).ok, true); assert.equal((await reopened.close()).ok, true);
+});
+
+test('after the bridge is killed outright the chat reopens: its own orphan run is ended, interrupted work is held, waiting work is answered once', async t => {
+  const f = fixture(t), bin = join(f.directory, 'claude'), log = join(f.directory, 'launches');
+  writeFileSync(bin, `#!/usr/bin/env node
+const fs=require('node:fs');(async()=>{let input='';for await(const part of process.stdin)input+=part;const p=JSON.parse(input);fs.appendFileSync('${log}',p.context.trigger.payload.text+' '+process.pid+'\\n');
+const event=(kind,body={})=>console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:JSON.stringify({protocol:'tc-run/1',...p.identity,kind,...body})}]}}));
+event('received');if(/hang/.test(p.context.trigger.payload.text))setInterval(()=>{},1000);else event('result',{decision:{reply:'answered'}});})();`, { mode: 0o700 });
+  const bystander = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); t.after(() => bystander.kill('SIGKILL'));
+  const gateway = spawn(process.execPath, [script(f, `
+    import { TrialRuntime } from ${JSON.stringify(new URL('../runtime.mjs', import.meta.url).href)};
+    const r = new TrialRuntime(${JSON.stringify(f.directory)}); await r.start(); await r.runner.message('hang'); void r.runner.drain().catch(() => {});
+    for (;;) { await new Promise(d => setTimeout(d, 50)); if ((await r.runner.view()).entries.some(e => e.state === 'working')) break; }
+    await r.runner.message('still waiting'); console.log('ready'); setInterval(() => {}, 1000);`)],
+    { env: { ...process.env, TC_CLAUDE_BIN: bin }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => gateway.kill('SIGKILL'));
+  await Promise.race([once(gateway.stdout, 'data'), once(gateway, 'exit').then(() => { throw Error('stand-in bridge failed'); })]);
+  const orphan = Number(readFileSync(log, 'utf8').trim().split(' ')[1]);
+  const alive = pid => { try { return !/State:\s+Z/.test(readFileSync(`/proc/${pid}/status`, 'utf8')); } catch { return false; } };
+  const refused = new TrialRuntime(f.directory);
+  await assert.rejects(refused.start(), /reconciliation/, 'a living owner is never taken over');
+  await refused.close();
+  assert.equal(alive(orphan), true);
+  const gone = once(gateway, 'exit'); gateway.kill('SIGKILL'); await gone;
+  assert.equal(alive(orphan), true, 'the fixture leaves a real orphan');
+  const before = process.env.TC_CLAUDE_BIN; process.env.TC_CLAUDE_BIN = bin;
+  t.after(() => { if (before === undefined) delete process.env.TC_CLAUDE_BIN; else process.env.TC_CLAUDE_BIN = before; });
+  const reopened = new TrialRuntime(f.directory); t.after(() => reopened.close());
+  assert.equal((await reopened.start()).ok, true);
+  assert.equal(alive(orphan), false); assert.equal(alive(bystander.pid), true, 'nothing else is touched');
+  let view; for (let i = 0; i < 300; i++) { view = await reopened.runner.view(); if (view.entries.some(e => e.kind === 'bot-answer' && e.state === 'closed')) break; await new Promise(d => setTimeout(d, 20)); }
+  const owned = text => view.entries.find(e => e.kind === 'owner-message' && e.payload.text === text);
+  assert.equal(owned('hang').state, 'failed', 'work that may have happened is held, never repeated');
+  assert.equal(view.entries.filter(e => e.kind === 'bot-answer').length, 1);
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').filter(l => l.startsWith('still waiting')).length, 1);
+  assert.equal((await reopened.stop()).ok, true); assert.equal((await reopened.close()).ok, true, 'and it can be switched off');
+});
+
+test('after the bridge is killed outright Back to the old chat also works, without opening the chat first', async t => {
+  const f = fixture(t);
+  const gateway = spawn(process.execPath, [script(f, `
+    import { TrialRuntime } from ${JSON.stringify(new URL('../runtime.mjs', import.meta.url).href)};
+    const r = new TrialRuntime(${JSON.stringify(f.directory)}); await r.start(); console.log('ready'); setInterval(() => {}, 1000);`)], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => gateway.kill('SIGKILL'));
+  await Promise.race([once(gateway.stdout, 'data'), once(gateway, 'exit').then(() => { throw Error('stand-in bridge failed'); })]);
+  const gone = once(gateway, 'exit'); gateway.kill('SIGKILL'); await gone;
+  const reopened = new TrialRuntime(f.directory); t.after(() => reopened.close());
+  assert.equal((await reopened.stop()).ok, true); assert.equal((await reopened.close()).ok, true);
+  assert.equal(existsSync(join(f.directory, 'runtime-worker.json')), false);
 });

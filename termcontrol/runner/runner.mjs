@@ -205,12 +205,20 @@ export class ChatRunner {
   }
 
   async drain() {
+    this.lookAgain=true;
     if(this.draining)return this.draining;
-    this.draining=(async()=>{
-      const release=await ownChat(this.directory,this.owner.token,()=>this.stopProcesses());
-      if(!release)return;
-      try {await this.drainQueue();}finally{await release();}
-    })().finally(()=>{this.draining=null;});return this.draining;
+    const drain=(async()=>{
+      try {
+        // A message accepted during the last look asks for another one; the check and the end are one step.
+        while(this.lookAgain&&!this.controller.signal.aborted) {
+          this.lookAgain=false;
+          const release=await ownChat(this.directory,this.owner.token,()=>this.stopProcesses());
+          if(!release)return;
+          try {await this.drainQueue();}finally{await release();}
+        }
+      }finally{this.draining=null;}
+    })();
+    this.draining=drain;return drain;
   }
 
   async drainQueue() {
