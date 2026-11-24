@@ -53,7 +53,7 @@ import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
-import { hasVerifiedHelperClosure, recordHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
+import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
@@ -944,69 +944,7 @@ for (const extraId of configuredBotIds(process.env.TC_NEW_BASE_BOTS).filter((id)
     trialIntegrations.set(extraId, integration);
   } catch (error) { console.error('[trial] could not set up', extraId, error.message); }
 }
-// D90 (Noam 31 Oct: "Only production!" "I want to use it on my phone asap"): when the machine's configuration says so,
-// the new chat base takes over this bot at startup, through the same checked switch the page button uses.
-// The attempt and its refusal reasons are written down; nothing is retried in a loop.
-if (process.env.TC_TRIAL_AUTOSTART === '1') {
-  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  try {
-    let ready = await trialIntegration.control.readiness();
-    // A switch cut short by a restart is recovered first (the same "Back to the old chat" step), then tried once more.
-    if (!ready.enabled && (ready.reasons || []).some((r) => /not completed/i.test(r))) {
-      await trialIntegration.control.command('off'); note({ recovered: 'back on the old chat' });
-      ready = await trialIntegration.control.readiness();
-    }
-    if (process.env.TC_TRIAL_AUTOSTART_MODE === 'return-old') { await trialIntegration.control.command('off'); note({ returned: 'old chat', mode: (await trialIntegration.control.readiness()).mode }); }
-    else if (process.env.TC_TRIAL_AUTOSTART_MODE === 'recover-only') note({ recoverOnly: true, mode: ready.mode, canStart: ready.canStart });
-    else if (ready.enabled) note({ already: 'on' });
-    else if (!ready.canStart) note({ refused: ready.reasons });
-    else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
-  } catch (error) { note({ failed: String(error?.message || error).slice(0, 300) }); }
-}
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
-// D90/D97: when the machine's configuration says so, the new chat base takes over the coach as soon as it is idle and ready
-// (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
-// S2.6b: the same loop moves further bots, one at a time in the configured order (TC_NEW_BASE_MOVE_BOTS), each only after the one before it
-// is on and only when the bot is idle and ready. Any failure stops the whole queue; nothing moves in parallel.
-const moveQueue = [...(process.env.TC_NEW_BASE_MOVE === '1' ? [TRIAL_BOT_ID] : []), ...(process.env.TC_NEW_BASE_MOVE === '1' ? configuredBotIds(process.env.TC_NEW_BASE_MOVE_BOTS) : [])].filter((id) => trialIntegrations.has(id));
-if (moveQueue.length) {
-  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  let moving = false, position = 0, lastWhy = '', attempts = 0;
-  automaticInterval(async () => {
-    if (moving || position >= moveQueue.length) return; moving = true;
-    const botId = moveQueue[position], integration = trialIntegrations.get(botId), tag = botId === TRIAL_BOT_ID ? {} : { bot: botId };
-    if (attempts++ === 0) note({ checking: 'first attempt', ...tag });
-    try {
-      // Helpers of this bot whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
-      try {
-        const folder = bots.folder(botId);
-        const inventory = await Promise.race([currentPanes({ fresh: true }), new Promise((r) => setTimeout(() => r(null), 10_000))]);
-        const live = inventory?.panes || [];
-        if (inventory?.daemon) {
-          let list = []; try { list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8')); } catch { /* this bot has no helpers */ }
-          for (const h of list.filter((x) => x && !x.followed && !x.ended && !hasVerifiedHelperClosure(folder, x))) {
-            if (!live.some((p) => p.id === h.paneId && p.alive !== false)) recordHelperClosure(folder, h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
-          }
-        }
-        const botNow = bots.read(botId);
-        if (botNow?.failedProviderSwitch && !botNow.providerSwitch && !bots.running.has(botId)) { delete botNow.failedProviderSwitch; bots.write(botNow); }
-      } catch { /* the move simply waits */ }
-      const ready = await integration.control.readiness();
-      if (ready.enabled) { position++; attempts = 0; lastWhy = ''; return; }
-      // Noam's rule: a bot moves only after he approved the screen it moves to.
-      if (!moveApproved(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json'), botId)) {
-        if (lastWhy !== 'approval') { lastWhy = 'approval'; note({ waiting: ['Noam has not approved the new screen yet; nothing moves until he does.'], ...tag }); }
-        return;
-      }
-      if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why), ...tag }); } return; }
-      note({ moving: 'start', ...tag });
-      await integration.control.command('on');
-      note({ moved: 'on', enabled: (await integration.control.readiness()).enabled, ...tag });
-      position++; attempts = 0; lastWhy = '';
-    } catch (error) { position = moveQueue.length; note({ failed: String(error?.message || error).slice(0, 300), ...(botId === TRIAL_BOT_ID ? {} : { bot: botId }) }); }
-    finally { moving = false; }
-  }, 60_000, 'new-base-move');
-}
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});
