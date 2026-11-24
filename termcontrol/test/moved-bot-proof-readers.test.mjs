@@ -45,5 +45,5 @@ test('seen-proof, state-now, real-reply-quality, the scorecard, link-check and t
   assert.notEqual(node('seen-proof.mjs', '--bot', id, '--expect', 'SEENWORD', '--since', '0', '--no-reply').status, 0);
   assert.match(node('state-now.mjs').out, /CHAT NOT READABLE/); assert.equal(node('real-reply-quality.mjs', '--since', since).status, 1);
   assert.notEqual(run('/usr/bin/python3', path.join(code, 'scripts/real-use-scorecard.py'), '--since', local, '--json').status, 0);
-  assert.ok(scanHelperLinks(bots, { now, host: { version: 1, observedAt: now, paused: false, draining: false } }).unknown.includes(id));
+  assert.match(node('link-check.mjs', '--json').out, new RegExp(`"unknown":\\s*\\[[^\\]]*"${id}"`));
 });

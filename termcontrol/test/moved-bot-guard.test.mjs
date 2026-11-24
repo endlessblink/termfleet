@@ -16,7 +16,7 @@ const id = 'aaaabbbbcccc', POISON = 'DECOYWORD';
 
 test('with the bot moved, every old route is served from the record or refused, and no timer reads, wakes or touches the old chat', { timeout: 110000 }, async (t) => {
   const root = fs.mkdtempSync('/tmp/tc-mg-');
-  const b = await movedBotBridge({ root, id, automatic: true });
+  const b = await movedBotBridge({ root, id, automatic: true, fastTimers: true });
   t.after(async () => { await b.stop('SIGKILL').catch(() => {}); await sleep(200); fs.rmSync(root, { recursive: true, force: true }); });
   fs.mkdirSync(b.folder, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(b.folder, 'bot.json'), JSON.stringify({ id, generationId: '00000000-0000-4000-8000-000000000001', name: 'Moved fixture', cwd: b.home, createdAt: Date.now(), watches: [], job: 'fixture' }));
@@ -33,15 +33,21 @@ test('with the bot moved, every old route is served from the record or refused, 
 
   // Every /api route the server knows, read from its own source, so a new route is covered the day it is added.
   const source = fs.readFileSync(path.join(repo, 'termcontrol/bridge/server.mjs'), 'utf8');
-  const routes = [...new Set([...source.matchAll(/'(\/api\/[a-z0-9/-]+)'/g)].map((m) => m[1].replace(/\/$/, '')))].filter((r) => !['/api/session-events', '/api/live', '/api/bot/delete', '/api/bot-remove', '/api/bot-close', '/api/bot/restore', '/api/open-link', '/api/browser/start', '/api/transcribe/prepare', '/api/cleanup'].includes(r));
+  const routes = [...new Set([...source.matchAll(/'(\/api\/[a-z0-9/-]+)'/g)].map((m) => m[1].replace(/\/$/, '')))];
   assert.ok(routes.length > 60, `the route list was read (${routes.length})`);
   const query = `?id=${id}&bot=${id}&botId=${id}&q=${POISON}&pane=bot:${id}&source=bot:${id}`;
   for (const route of routes) {
-    const got = await Promise.race([b.http('GET', route + query), sleep(6000).then(() => ({ status: 'slow', text: '' }))]);
+    let got;
+    if (route === '/api/session-events') { // a stream that never ends: what it says in its first seconds
+      const stop = new AbortController(), r = await fetch(b.base + route + query, { headers: { cookie: b.cookie }, signal: stop.signal }); let text = '';
+      setTimeout(() => stop.abort(), 1500); try { for await (const part of r.body) text += Buffer.from(part).toString(); } catch { /* stopped */ }
+      got = { status: r.status, text }; assert.equal(r.status, 200);
+    } else got = await b.http('GET', route + query);
     assert.ok(!got.text.replaceAll(`"q":"${POISON}"`, '').includes(POISON) , `GET ${route} must not show the old chat: ${got.text.slice(0, 200)}`);
   }
   for (const [route, body] of [['/api/bot/question/resolve', { id, questionId: 'q1', resolution: 'dismissed' }], ['/api/bot/question/resolve', { id, questionId: 'd2', resolution: 'dismissed' }], ['/api/bot/retract', { id, msgId: 'd1' }], ['/api/bot/retract', { id, msgId: 'o1' }],
     ['/api/bot/retry', { id }], ['/api/bot/update', { id, job: 'still the fixture' }], ['/api/bot/chat-note', { id, text: 'note' }], ['/api/bot/agent-task', { id, text: 'x' }], ['/api/bot/coordinate', { id, text: 'x' }],
+    ['/api/open-link', { url: 'not a link' }], ['/api/browser/start', {}], ['/api/transcribe/prepare', {}], ['/api/cleanup', { items: [] }], ['/api/bot-close', { bot: id, items: [] }],
     ['/api/ask/verdict', { id, botId: id }], ['/api/asks/dismiss', { id, botId: id }], ['/api/trial-chat/message', { id: '00000000-0000-4000-8000-00000000000a', text: 'x', pictures: [] }], ['/api/trial-chat/switch', { action: 'off' }]]) {
     const got = await b.http('POST', route, body);
     assert.ok(!got.text.includes(POISON), `POST ${route}: ${got.text.slice(0, 200)}`);
@@ -54,13 +60,30 @@ test('with the bot moved, every old route is served from the record or refused, 
   assert.equal(chatStore(b.folder).text().includes(POISON), false);
   assert.ok(parseLines(chatStore(b.folder).text()).some((r) => r.role === 'question-resolution' && r.questionId === 'q1'));
 
-  // The engine itself: a turn, then the timers (3 to 30 s ones) run on an idle bot that must not be woken by the decoys.
+  // The engine itself: a turn, then every timer of the bridge (shortened, none skipped) runs on an idle bot that must not be woken by the decoys.
   await b.send('hello MARK-guard'); await until('reply', async () => (await b.view()).messages.some((m) => m.role === 'bot' && m.text?.includes('MARK-guard')));
-  const launched = b.launches().length; await sleep(35000);
+  await sleep(1500);
+  const launched = b.launches().length, ran = () => JSON.parse(fs.readFileSync(path.join(root, 'timers.json'), 'utf8'));
+  await until('every timer ran at least five times', () => Object.values(ran()).every((n) => n >= 5), 60000);
+  t.diagnostic(`timers (ms asked for: times run): ${JSON.stringify(ran())}`);
+  const asked = new Set(Object.keys(ran()).map((k) => Number(k.split(':')[0])));
+  for (const ms of [3000, 5000, 10_000, 15_000, 30_000, 60_000, 300_000, 3_600_000, 10_800_000]) assert.ok(asked.has(ms), `a ${ms} ms timer ran`);
   assert.equal(b.launches().length, launched, 'no timer woke the bot');
   assert.ok(!JSON.stringify(b.launches()).includes(POISON), 'the model never saw the old chat');
   assert.deepEqual(state(), before, 'the old files were not changed, not even their times');
   assert.equal(b.state.out.includes(POISON), false);
+
+  // The routes that take the bot away and bring it back: its chat goes and comes with it, still from the record.
+  const text = chatStore(b.folder).text();
+  const removed = await b.http('POST', '/api/bot-remove', { bot: id }); assert.equal(removed.status, 200, removed.text);
+  assert.ok(!fs.existsSync(b.folder)); assert.equal((await b.http('GET', `/api/bot?id=${id}`)).status, 404);
+  const restored = await b.http('POST', '/api/bot/restore', { id }); assert.equal(restored.status, 200, restored.text);
+  assert.ok(chatStore(b.folder).text().startsWith(text) && !chatStore(b.folder).text().includes(POISON));
+  await b.send('back MARK-restored'); await until('reply after restore', async () => (await b.view()).messages.some((m) => m.role === 'bot' && m.text?.includes('MARK-restored')));
+  await until('the writer of the restored bot took it', () => !fs.readdirSync(path.join(b.folder, 'record/inbox')).length);
+  assert.deepEqual(state(), before);
+  const gone = await b.http('POST', '/api/bot/delete', { id }); assert.equal(gone.status, 200, gone.text);
+  await sleep(1200); assert.ok(!fs.existsSync(path.join(b.folder, 'record')), 'a deleted bot leaves no record behind');
 });
 
 test('nothing opens a bot\'s chat file by itself: the store is the only door in the bridge and in what a bot runs', () => {

@@ -10,7 +10,7 @@ const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function until(what, fn, ms = 60000) { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(60); } throw Error(`TIMED OUT: ${what}`); }
 
-export async function movedBotBridge({ root, id, automatic = false }) {
+export async function movedBotBridge({ root, id, automatic = false, fastTimers = false }) {
   const config = path.join(root, 'config'), req = path.join(root, 'req'), bin = path.join(root, 'bin'), home = path.join(root, 'home'), folder = path.join(config, 'bots', id);
   for (const d of [config, req, bin, home, path.join(home, '.codex'), path.join(home, '.claude')]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(home, '.codex/auth.json'), '{}'); fs.writeFileSync(path.join(home, '.claude/.credentials.json'), '{}'); // only their presence is checked
@@ -20,7 +20,7 @@ export async function movedBotBridge({ root, id, automatic = false }) {
   fs.writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;
 const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
-fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said:said.slice(0,400),images:args.filter(a=>a.startsWith('--image='))})+'\\n');
+fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:args.filter(a=>a.startsWith('--image='))})+'\\n');
 const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:'standin-'+process.pid});
 const step=(c,r)=>{say({type:'item.started',item:{id:c,type:'command_execution',command:c}});say({type:'item.completed',item:{id:c,type:'command_execution',exit_code:r,status:r?'failed':'completed'}});};
 const answer=t=>{say({type:'item.completed',item:{type:'agent_message',text:t}});say({type:'turn.completed'});};
@@ -31,7 +31,10 @@ step('grep -c animation',0);answer('About: your message. Stand-in answer '+(said
   fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nexit 9\n`, { mode: 0o700 });
   const listener = net.createServer(); await new Promise((r) => listener.listen(0, '127.0.0.1', r)); const port = listener.address().port; await new Promise((r) => listener.close(r));
   const base = `http://127.0.0.1:${port}`;
-  const env = { ...privateBridgeEnvironment(root, { port, config, req, bin, home }), TC_CODEX_BIN: path.join(bin, 'codex'), TC_CLAUDE_BIN: path.join(bin, 'claude'), TERMFLEET_GENTLE_BRAINS: '0', TC_PAUSE_AUTOMATIC_ACTIONS: automatic ? '0' : '1' };
+  const env = { ...privateBridgeEnvironment(root, { port, config, req, bin, home }), TC_CODEX_BIN: path.join(bin, 'codex'), TC_CLAUDE_BIN: path.join(bin, 'claude'), TERMFLEET_GENTLE_BRAINS: '0', TC_PAUSE_AUTOMATIC_ACTIONS: automatic ? '0' : '1',
+    // Every timer runs, shortened: none of the private bridge's "off" switches.
+    ...(fastTimers ? { NODE_OPTIONS: `--import ${path.join(repo, 'scripts/lib/fast-timers.mjs')}`, TC_FAST_TIMERS_LOG: path.join(root, 'timers.json'),
+      ...Object.fromEntries(['CANARY', 'TERMINAL_HEALTH', 'WAITING_NOTIFY', 'AUTO_CLEANUP', 'AUTO_SLEEP', 'AGENT_HEALTH', 'WATCHDOG'].map((k) => [`TC_NO_${k}`, ''])) } : {}) };
   process.env.TC_CONFIG_DIR = config;
   const { createAccount, verify, mintSession } = await import('../../termcontrol/bridge/accounts.mjs');
   createAccount('owner@example.test', 'fixture-only-password');
