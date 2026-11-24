@@ -14,6 +14,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Runtime};
 
+#[path = "bot_chat.rs"]
+mod bot_chat;
 #[path = "helper_owner.rs"]
 mod helper_owner;
 #[path = "owner_exclusive_launch.rs"]

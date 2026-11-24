@@ -248,7 +248,8 @@ test('WAL database is real, numbered schema and incompatible clients refused', a
 test('schema upgrade takes a checked consistent backup and preserves existing record', async t => {
   const f = await fixture(t); const e = await f.add('owner','message',{text:'keep me'}); await f.stop();
   const old = new DatabaseSync(join(f.directory,'record.sqlite'));
-  old.exec('DROP TABLE erasures; DROP INDEX states_current; DROP INDEX entries_related; DROP INDEX entries_projection; ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
+  old.exec("DROP TRIGGER entries_no_update; CREATE TRIGGER entries_no_update BEFORE UPDATE ON entries BEGIN SELECT RAISE(ABORT,'append-only record'); END; DROP TABLE erasures;");
+  old.exec('DROP INDEX states_current; DROP INDEX entries_related; DROP INDEX entries_projection; ALTER TABLE conversations DROP COLUMN receipt_revision; PRAGMA user_version=2;'); old.close();
   await f.start(); assert.equal((await f.view()).entries[0].id,e.id);
   const backup = new DatabaseSync(join(f.directory,'record.sqlite.before-3.sqlite'),{readOnly:true});
   assert.equal(backup.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
