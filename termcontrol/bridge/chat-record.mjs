@@ -62,6 +62,7 @@ export async function moveToRecord(folder, { approved = false, botName = path.ba
   let copied;
   try {
     for (let n = 0; ; n++) { try { if ((await call(directory, owner.token, 'GET', '/view?limit=1')).status === 200) break; } catch { /* starting */ } if (n > 400 || core.exitCode !== null) throw new Error('The record could not be started. Nothing was changed.'); await delay(25); }
+    if (!fs.existsSync(chatFile)) fs.writeFileSync(chatFile, '', { mode: 0o600, flag: 'a' }); // a bot nobody has written to yet
     copied = exact(fs.readFileSync(chatFile, 'utf8'));
     for (const [i, line] of copied.entries()) {
       const r = await call(directory, importer.token, 'POST', '/entries', { protocol: 1, id: randomUUID(), source: importer.id, token: importer.token, conversation, run: importer.run, sequence: i + 1,

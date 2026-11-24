@@ -56,7 +56,10 @@ async function launchFixture(t,change=()=>{},reportPolicyFor=()=>null){
   return {text:'The launch request is saved; receipt is unverified.'};
  }});
  bots.ownerWordsBase=path.join(root,'owner');bots.requirementsDir=path.join(root,'requests');bots.preflight=()=>({ok:true});bots.terminalDigest=()=>'';bots.liveNow=()=>null;bots.returnIfReset=()=>{};bots.freshStartIfFull=()=>{};
- const {bot}=bots.create({name:'Private exclusive parent',cwd:root,provider:'codex',fallback:null});bots.send(bot.id,'Check the isolated helper and report the verified result here.',{owner:true,sendId:'original'});
+ const {bot}=bots.create({name:'Private exclusive parent',cwd:root,provider:'codex',fallback:null});
+ // The same cases for a bot whose chat is on the record (moved-bot-exclusive-launch.test.mjs).
+ if(process.env.TC_TEST_CHAT_ON_RECORD==='1'){const{moveToRecord,RecordKeeper}=await import('../bridge/chat-record.mjs');await moveToRecord(bots.folder(bot.id),{approved:true});const keeper=bots.recordKeeper=new RecordKeeper({retryMs:100});t.after(()=>keeper.close());}
+ bots.send(bot.id,'Check the isolated helper and report the verified result here.',{owner:true,sendId:'original'});
  for(let n=0;n<400&&bots.running.has(bot.id);n++)await new Promise(r=>setTimeout(r,5));
  assert.equal(bots.running.has(bot.id),false);return {root,bots,id:bot.id,body,result,duplicate,reportIntent,requestDir};
 }
@@ -186,7 +189,7 @@ for(const mode of ['held','question','error','append-failed','readback-failed'])
  assert.equal(bots.read(f.id).ownerAssignments[f.body.assignmentId].ownerReturnPublication,undefined);
  assert.equal(bots.read(f.id).ownerAssignments[f.body.assignmentId].report.state,'owed');
 });
-test('ordinary answer publication is read back against its original assignment across restart',async t=>{
+test('ordinary answer publication is read back against its original assignment across restart',{skip:process.env.TC_TEST_CHAT_ON_RECORD==='1'&&'this case tampers with the old file itself'},async t=>{
  const f=await ordinaryReturnFixture(t);await f.observe(f.bots)();const bots=f.reopen();await f.returning(bots)();
  for(let n=0;n<300&&bots.running.has(f.id);n++)await new Promise(r=>setTimeout(r,5));
  const receipt=bots.verifiedOwnerReturnPublications?.(f.id)?.[f.body.assignmentId];

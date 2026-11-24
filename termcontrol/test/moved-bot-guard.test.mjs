@@ -64,12 +64,12 @@ test('with the bot moved, every old route is served from the record or refused, 
 });
 
 test('nothing opens a bot\'s chat file by itself: the store is the only door in the bridge and in what a bot runs', () => {
-  const allowed = { 'termcontrol/bridge/chat-store.mjs': 'the door', 'termcontrol/bridge/bot-groups.mjs': 'group chats, a different folder', 'termcontrol/bridge/owner-exclusive-launch.mjs': 'refused first for a moved bot', 'scripts/lib/bot-caller.mjs': 'guarded file read for a bot that is not moved' };
+  const allowed = { 'termcontrol/bridge/chat-store.mjs': 'the door', 'termcontrol/bridge/bot-groups.mjs': 'group chats, a different folder', 'termcontrol/bridge/owner-exclusive-launch.mjs': 'guarded file read for a bot that is not moved', 'scripts/lib/bot-caller.mjs': 'guarded file read for a bot that is not moved' };
   const files = [...fs.readdirSync(path.join(repo, 'termcontrol/bridge')).map((f) => `termcontrol/bridge/${f}`), 'scripts/termfleet-team.mjs', 'scripts/termfleet-memory.mjs', 'scripts/termfleet-asks.mjs', 'scripts/lib/bot-caller.mjs', 'scripts/lib/scope-sources.mjs'].filter((f) => f.endsWith('.mjs'));
   const found = files.filter((f) => fs.readFileSync(path.join(repo, f), 'utf8').split('\n').some((l) => /['"`/]chat\.jsonl['"`]/.test(l.replace(/\/\/.*$/, '').replace(/^\s*\*.*/, ''))));
   assert.deepEqual(found.filter((f) => !allowed[f]), []);
   const launch = fs.readFileSync(path.join(repo, 'termcontrol/bridge/owner-exclusive-launch.mjs'), 'utf8');
-  assert.ok(launch.indexOf("refused('exclusive_launch_chat_on_record'") < launch.indexOf("'chat.jsonl'"), 'the refusal comes before the old file is named');
+  assert.match(launch, /onRecord\(bots\.folder\(id\)\)\?bots\.chat\(id\)\.strictText\(\):readOwnerLaunchSource\(chatFile/, 'the old file is read only for a bot that is not moved');
 });
 
 test('the lock a write holds is the lock of the store it writes to, also when the chat moves while it waits', async (t) => {

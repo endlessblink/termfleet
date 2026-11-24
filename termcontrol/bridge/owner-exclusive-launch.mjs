@@ -198,8 +198,6 @@ export function createExclusiveOwnerLauncher({bots,workspacePath,callerOptions={
   const key=`${caller?.id}:${body.assignmentId}`;if(active.has(key))return refused('exclusive_launch_busy','This assignment already has a launch request. Nothing was replayed.');active.add(key);
   try{
    assertAdmission();
-   // The keeper (desktop) reads the owner's words from the old chat file itself, so it cannot verify a bot whose chat is on the record.
-   if(caller?.id&&onRecord(bots.folder(caller.id)))return refused('exclusive_launch_chat_on_record','This bot\'s chat is on the record, which the keeper cannot read yet. Nothing was started. Do not retry; tell Noam the helper could not be started and why.');
    const profile=buildOwnerLaunchSourceProfile({bots,callerOptions,workspacePath});
    const response=await requestSnapshot({type:'exclusiveOwnerSnapshot',version:1,callerReceiptRef:caller?.callerReceiptRef});assertAdmission();
    // 7 Nov: the keeper answers exclusive_source_unconfigured when this install never gave it the trusted launch source (config helperOwnerSource). That is a
@@ -221,7 +219,9 @@ export function createExclusiveOwnerLauncher({bots,workspacePath,callerOptions={
     const requestId=randomUUID(),tabId=randomUUID(),paneId=`terminal-${tabId}-${randomUUID()}`,deliveryId=`D-${randomBytes(4).toString('hex')}`;
     const sources=ownerLaunchRequestSources({dir:bots.reqDir(),requestIds:claim.requestIds,botId:id,claimId:claim.claimId,paneId,deliveryId});
     const task=ownerLaunchTask({brief:sources.brief,delivery:deliveryId}),framedSha256=hash(task),at=bots.now();
-    const chatSources=ownerLaunchChatSources(readOwnerLaunchSource(chatFile,{jsonl:true}).text,claim.messageId),stop={report:bot.coordinationReportStopId??null,helper:bot.helperStop??null};
+    // The old file keeps its strict read; a moved bot's chat comes from the record (the keeper reads it there too, and checks the same row hashes).
+    const chatText=onRecord(bots.folder(id))?bots.chat(id).strictText():readOwnerLaunchSource(chatFile,{jsonl:true}).text;
+    const chatSources=ownerLaunchChatSources(chatText,claim.messageId),stop={report:bot.coordinationReportStopId??null,helper:bot.helperStop??null};
     const envelope={version:1,kind:'owner-report-exclusive-launch-v1',authorityId:snapshot.authorityId,callerReceiptRef:caller.callerReceiptRef,botId:id,generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,callerSessionId:caller.sessionId,
      ownerAuthorityRevision:bot.ownerAuthorityRevision??0,claimId:claim.claimId,ownerMessageId:claim.messageId,requestIds:[...claim.requestIds],requestId,tabId,paneId,projectId:project.id,checkout:project.cwd,task,deliveryId,framedSha256,claimJson:JSON.stringify(claim),helperStopJson:JSON.stringify(stop.helper),reportStopId:stop.report,...chatSources,requestEventSha256s:sources.requestEventSha256s,createdAt:at,expiresAt:Math.min(grant.expiresAt,at+30000)};
     // Keep the native schema's frozen order, including question rows before owner.
