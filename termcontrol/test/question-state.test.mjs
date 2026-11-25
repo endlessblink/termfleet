@@ -106,8 +106,12 @@ test('a routine sent through the same door closes nothing and is not an answer',
   assert.doesNotMatch(f.said(), /Noam's answer to your question/);
 });
 
-// A copy of a real chat, given by path and never stored here: TF_QUESTION_CHAT=<chat rows, one per line>.
-test('every question of a copied chat: drawn open equals answer accepted', { skip: !process.env.TF_QUESTION_CHAT }, (t) => {
-  const f = bot(t, fs.readFileSync(process.env.TF_QUESTION_CHAT, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
-  console.log('open:', agree(f).length, 'of', f.bots.messages(f.id).filter((r) => r.question).length);
+// The shape of the coach's chat: one question and ten days of routines. A copy of a real chat can be given by path, and is
+// never stored here: TF_QUESTION_CHAT=<chat rows, one per line>.
+test('every question of a chat full of routines: drawn open equals answer accepted', (t) => {
+  const given = process.env.TF_QUESTION_CHAT;
+  const rows = given ? fs.readFileSync(given, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [q('a'), q('b'), owner('m1', 'the blue one', { answerTo: 'a', questionAnswer: { kind: 'text' } }), ...Array.from({ length: 10 }, (_, i) => [routine(`r${i}`), { id: `n${i}`, at: 2, role: 'bot', text: 'Your existing question remains open.' }]).flat()];
+  const f = bot(t, rows), drawn = agree(f);
+  if (given) console.log('open:', drawn.length, 'of', f.bots.messages(f.id).filter((r) => r.question).length);
+  else assert.deepEqual(drawn, ['b']);
 });
