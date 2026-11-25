@@ -289,8 +289,8 @@ test('restart and killed model outcomes retain the full batch as unresolved with
   assert.equal(calls, 1);
   let state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'unresolved');
-  assert.match(state.unresolvedHelperTurns[0].text, /distinct owner instruction/);
-  assert.deepEqual(state.unresolvedHelperTurns[0].eventIds, [accepted.eventId]);
+  assert.match(f.bots.handOffs.held(f.bot.id)[0].text, /distinct owner instruction/);
+  assert.deepEqual(f.bots.handOffs.held(f.bot.id)[0].eventIds, [accepted.eventId]);
   assert.equal(f.bots.retry(f.bot.id).ok, true);
   state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'pending');
@@ -304,7 +304,7 @@ test('restart and killed model outcomes retain the full batch as unresolved with
   restored.drain = () => { throw new Error('must not automatically replay ambiguous work'); };
   restored.resumeInterrupted();
   assert.equal(restored.read(f.bot.id).helperEvents[accepted.eventId].state, 'unresolved');
-  assert.match(restored.read(f.bot.id).unresolvedHelperTurns[0].text, /distinct owner instruction/);
+  assert.match(restored.handOffs.held(f.bot.id)[0].text, /distinct owner instruction/);
 });
 
 test('unchanged Codex result is one durable obligation across working flickers and restart', async (t) => {
@@ -402,7 +402,7 @@ test('publication failure never settles the event and explicit Retry remains vis
   await Bots.prototype.drain.call(f.bots, f.bot.id);
   const state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'unresolved');
-  assert.ok(state.unresolvedHelperTurns[0].text.includes('exact result'));
+  assert.ok(f.bots.handOffs.held(f.bot.id)[0].text.includes('exact result'));
   assert.ok(f.bots.summary(f.bot.id).blocked, 'existing UI exposes the explicit Retry button');
 });
 
@@ -441,7 +441,7 @@ test('preprocessing fault retains event identity and full mixed batch for usable
   await Bots.prototype.drain.call(f.bots, f.bot.id);
   const state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'unresolved');
-  assert.match(state.unresolvedHelperTurns[0].text, /owner words retained/);
+  assert.match(f.bots.handOffs.held(f.bot.id)[0].text, /owner words retained/);
   const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => { throw new Error('must not replay unresolved preprocessing batch'); };
   restored.resumeInterrupted();
@@ -461,7 +461,7 @@ test('provider snapshot cannot automatically replay an unresolved helper batch',
   await f.bots.finishIdleProviderChange(f.bot.id);
   const held = f.bots.read(f.bot.id);
   assert.equal(held.providerSwitch.previous.inflight, undefined);
-  assert.match(held.unresolvedHelperTurns[0].text, /owner payload/);
+  assert.match(f.bots.handOffs.held(f.bot.id)[0].text, /owner payload/);
   assert.equal(f.bots.queues.get(f.bot.id).length, 0);
 });
 
@@ -482,7 +482,7 @@ test('queue claim and publication acknowledgment faults never lose a durable obl
     assert.equal(failed, true, phase);
     const state = f.bots.read(f.bot.id);
     assert.equal(state.helperEvents[accepted.eventId].state, 'unresolved', phase);
-    assert.equal(state.unresolvedHelperTurns.length, 1, phase);
+    assert.equal(f.bots.handOffs.held(f.bot.id).length, 1, phase);
   }
 });
 

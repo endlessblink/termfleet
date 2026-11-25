@@ -220,7 +220,7 @@ for (const change of ['question', 'assignment', 'owner', 'identity', 'unknown', 
     if (['cancelled', 'unresolved', 'executing', 'held', 'exhausted', 'blocked-provider'].includes(change)) {
       const bot = f.bots.read(f.bot.id), event = bot.helperEvents[f.accepted.eventId];
       if (['cancelled', 'unresolved', 'executing'].includes(change)) event.state = change;
-      if (change === 'held') bot.unresolvedHelperTurns = [{ eventIds: [f.accepted.eventId], text: event.queueText, reason: 'Unknown result', at: 4 }];
+      if (change === 'held') f.bots.handOffs.hold(f.bot.id, { eventIds: [f.accepted.eventId], text: event.queueText, reason: 'Unknown result', at: 4 });
       if (change === 'exhausted') event.continuation.attempts = 1;
       if (change === 'blocked-provider') bot.blocked = { code: 'provider-context', ask: 'Explicit retry required' };
       f.bots.writeHelperState(bot);

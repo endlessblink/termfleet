@@ -11,7 +11,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-fb-'));
 function setup() {
   const bots = new Bots({ dir: tmp(), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
   const { bot } = bots.create({ name: 'Quill', cwd: os.tmpdir() });
-  const t0 = 1_000_000_000_000;
+  const t0 = Date.now();
   fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'Home storage view', at: t0, name: 'Codex' }]));
   const woke = [];
   bots.wake = (id, text, why) => { woke.push({ text, why }); return { ok: true }; };

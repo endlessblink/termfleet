@@ -70,7 +70,7 @@ import { appendFileSync, existsSync, writeFileSync as writeFile } from 'node:fs'
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { resolveBotCaller, ownerProviderSnapshotCurrent } from './lib/bot-caller.mjs';
-import { askStart, settleStart } from './lib/start-door.mjs';
+import { askStart, settleStart, noteHandOff } from './lib/start-door.mjs';
 import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../termcontrol/bridge/owner-follow-completion.mjs';
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
@@ -561,6 +561,9 @@ async function main(argv) {
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
     const name = agentLabel(pane.profile?.name || pane.project);
+    // Work sent that is expected back is a hand-off, whether it was read, is still stored, or never arrived.
+    const owes = Boolean(botFolder()) && !flags.observe && (command === 'ask' || reqs.ids.length > 0);
+    if (owes) noteHandOff({ pane: pane.id, kind: 'send', delivery, task: terminalName(null, text) || String(text).trim().slice(0, 120), state: receipt.received ? 'started' : receipt.queued ? 'asked' : 'refused', ...(receipt.received || receipt.queued ? {} : { reason: receipt.message }) });
     if (!receipt.received && !receipt.queued) {
       if (reservation) settleOwnReservation(delivery, 'not-delivered');
       recordInBot({ role: 'handoff', pane: pane.id, to: name, text: `NOT delivered: ${receipt.message}`.slice(0, 600) });
@@ -591,6 +594,7 @@ async function main(argv) {
       if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
+    if (owes && !result.error) noteHandOff({ pane: pane.id, state: 'finished' }); // the answer is in front of the bot: its reply is the report
     if (json) return out(JSON.stringify(result.error ? result : { state: result.state, reply: result.reply, note: result.note || null }, null, 2));
     if (result.error) fail(result.note || result.error, 2);
     if (result.note) out(result.note);
@@ -615,7 +619,7 @@ async function main(argv) {
     const byProject = typeof flags['project-id'] === 'string' ? flags['project-id'] : null;
     const ownWords = byProject && !['task', 'task-file', 'file'].some(key => flags[key] !== undefined);
     const entry = askStart({ form: flags['continuation-scope'] !== undefined ? 'scoped' : ownWords ? 'own-words' : 'task', provider: typeof flags.provider === 'string' ? flags.provider : null,
-      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null });
+      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null, task: terminalName(flags.name, typeof flags.task === 'string' ? flags.task : flags.title) || null });
     if (entry?.refused) fail(`Not started: ${entry.refused}`, 4);
     if (flags['project-id'] !== undefined && !byProject) fail('--project-id needs the id of a saved project.', 2);
     if (byProject) {
@@ -797,6 +801,7 @@ async function main(argv) {
     const { pane } = await target(positional[0], null);
     const why = String(flags.why || pane.title || pane.project || '').slice(0, 300);
     if (!recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: why, cwd: pane.cwd || null, followed: true })) fail('The observation receipt could not be saved; following was not confirmed.', 3);
+    noteHandOff({ pane: pane.id, kind: 'follow', state: 'started', task: why });
     return out(`Observation receipt saved for ${pane.profile?.name || pane.project || pane.id} (${pane.id}). A wake and a checked answer are not confirmed.`);
   }
 
@@ -824,6 +829,7 @@ async function main(argv) {
       return {next:result.count?result.list:null,value:result.count};
     });}catch{fail('The follow change could not be confirmed; it was not acknowledged.',3);}
     if (!count) return out(flags.all === true ? 'You were not following anyone.' : `You were not following ${name}.`);
+    noteHandOff({ pane: flags.all === true ? '*' : paneId, state: 'lost', reason: 'The bot stopped following it.' });
     return out(`Stopped following ${name}${count > 1 && flags.all === true ? ` (${count})` : ''}: its turns will not wake you.`);
   }
 
@@ -864,7 +870,7 @@ async function main(argv) {
     else owned = ownedChildren(panes, caller.paneId);
     const r = await closeOwnTerminal({
       query, panes, owned, resolvePane, stateOf, disposition,
-      recordClosed: dir ? (helper, receipt) => recordHelperClosure(dir, helper, receipt) : undefined,
+      recordClosed: dir ? (helper, receipt) => { noteHandOff({ pane: helper.paneId, state: 'finished' }); return recordHelperClosure(dir, helper, receipt); } : undefined, // it read the result before closing
       request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
     });
     if (json) return out(JSON.stringify(r));

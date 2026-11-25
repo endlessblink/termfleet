@@ -1,6 +1,5 @@
 import { recordStatusTruth } from './status-truth.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
-import { reportOwed } from './owed-reports.mjs';
 import fs from 'node:fs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 import { chatStore } from './chat-store.mjs';
@@ -67,7 +66,8 @@ export function leftOpen(bots, botId, paneId, recordedAt = Date.now()) {
  * yesterday and Noam now uses for something else does not show as "waiting".
  */
 export function helperState(bot, panes, now = Date.now(), { bots } = {}) {
-  const ids = new Set((bot.helpers || []).filter((h) => h?.paneId && followActive(h) && now - Number(h.at || 0) < 12 * 3600_000).map((h) => h.paneId));
+  // Open hand-offs only: a terminal he uses for something else is not work this bot waits for.
+  const ids = new Set((bots?.handOffs ? bots.handOffs.open(bot.id) : (bot.helpers || []).filter((h) => h?.paneId && followActive(h) && now - Number(h.at || 0) < 12 * 3600_000).map((h) => ({ pane: h.paneId }))).map((e) => e.pane).filter(Boolean));
   let waitingOn = 0, helpersAsking = 0, helperNow = '', helperSince = 0, helperProgress = null;
   const startOf = (id) => Math.max(0, ...(bot.helpers || []).filter((h) => h?.paneId === id).map((h) => Number(h.at) || 0));
   for (const id of ids) {
@@ -126,6 +126,8 @@ export function stuckOnScreen(screen) {
 export function codexLifecycleWorks(bot, paneId) {
   return Object.entries(bot?.helperEnrollments || {}).some(([key, e]) => key.includes(paneId) && e && !e.unresolved && !e.initializing);
 }
+
+const viaScreenOf = (bots, b, pane, h) => !h.followAssignment && (pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId));
 
 // The agent's own plain sentence that it cannot go on (R-21927): "Blocked on a config file outside my writable roots".
 const BLOCKED_SAYS = /\b(blocked (on|by)|i am blocked|i'm blocked|cannot (continue|proceed|write|edit)|can't (continue|proceed|write|edit)|outside (the |my )?writable|needs? (your|his|noam's) (approval|permission))\b/i;
@@ -245,6 +247,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     // One entry per terminal: a bot that followed the same agent twice is woken once.
     // S2.39: a reservation written before a send whose sender died is promoted (message arrived) or ended (it did not) from the receiver's own record.
     if (available) { try { bots.settleReservations?.(b.id, { delivered: reservationDelivered(panes, { now }) }); } catch { /* never blocks the sweep */ } }
+    bots.handOffs?.settleOld(b.id);
     const live = new Map();
     for (const h of b.helpers || []) if (h?.paneId && followActive(h)) live.set(h.paneId, h);
     for (const key of [...seen.keys()]) if (key.startsWith(`${b.id}|`) && !live.has(key.slice(b.id.length + 1))) seen.delete(key);
@@ -296,31 +299,40 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (!isCurrentPromptObservation(bots, round)) return;
       // Exact lifecycle publication precedes the aggregate-state fallback, so one
       // ended turn cannot receive both an inferred row and its accepted receipt row.
+      // Work that reached this terminal without a hand-off (he typed there): an entry of its own, never told as lost.
+      if (viaScreenOf(bots, b, pane, h) && !h.followed && state === 'working' && workRun >= (finishedAt ? 2 : 1) && !bots.handOffs.open(b.id, h.paneId).length) bots.handOffs.begin(b.id, { state: 'working', pane: h.paneId, task: h.task, kind: 'more-work', quiet: true, by: 'status' });
+      // The one entry says whether work here is open. Each detector below only writes to it; the first to see the end wins, and only
+      // what that write finished is told to the bot, so two detectors never make two reports.
+      const work = bots.handOffs.open(b.id, h.paneId);
+      const finish = (by) => bots.handOffs.finish(b.id, h.paneId, { by });
       // Codex tells its bot about a finish through its status hook; where that hook cannot run, its terminal state is the only signal there is.
-      const viaScreen = !typedOwnerFollow && (pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId));
+      const viaScreen = viaScreenOf(bots, b, pane, h);
       if (viaScreen && finishedAt && state !== 'idle' && (workRun >= 2 || (bots.messages?.(b.id) || []).some((m) => m.role === 'handoff' && m.pane === h.paneId && Number(m.at) > finishedAt) || (pane && prompted(pane, finishedAt)))) { finishedAt = 0; blocked = false; }
       // The system itself tells Noam, without any model turn (R-21941): one plain row when the agent ends its turn.
-      // A followed agent that is idle with no finish record since it was started is OWED a report, whatever this process saw (restart-proof: the chat record, not memory, decides; R-21941).
-      const { rowSince, rowOwed: owed } = reportOwed({ rows: bots.messages?.(b.id) || [], paneId: h.paneId, follow: h, state, beforeState: before.state });
-      if ((before.state === 'working' || owed) && state === 'idle' && !rowSince) {
+      // Seen ending a turn now, or idle with its hand-off still open: what happened while nobody looked ends it too.
+      const ended = state === 'idle' && work.length > 0 && (before.state === 'working' || work.some((e) => e.state === 'working' || (h.followed && before.state !== 'working' && e.kind === 'follow') || bots.handOffs.idleLong(b.id, e, now)));
+      const done = ended && (viaScreen || typedOwnerFollow) ? finish(before.state === 'working' ? 'screen' : 'idle') : [];
+      // Finished, but this process died before the bot was woken: it is woken now, once.
+      const unwoken = state === 'idle' ? bots.handOffs.unwoken(b.id, h.paneId) : [];
+      const woken = (entries) => { for (const e of entries) bots.handOffs.set(b.id, e.id, 'finished', { wokenAt: now }); };
+      if (ended && !work.some((e) => e.rowAt)) {
+        for (const e of work) { const at = bots.handOffs.all(b.id).find((x) => x.id === e.id); if (at) bots.handOffs.set(b.id, e.id, at.state, { rowAt: now }); }
         const says = agentSays(pane);
         const block = blockedLine(says);
         bots.append(b.id, { role: 'event', system: block ? 'blocked' : 'finished', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · ${block ? 'blocked' : 'finished'}${says ? ` · ${says}` : ''}` });
       }
-      // S2.25: the row is saved before the wake. A kill between the two left a followed agent with its row and no wake, for good. The follow only ends AFTER the wake, so a followed idle agent with a finish row is still owed its wake (chat record decides, no new store).
-      const wakeOwed = viaScreen && reportOwed({ rows: bots.messages?.(b.id) || [], paneId: h.paneId, follow: h, state, beforeState: before.state }).wakeOwed;
-      if (viaScreen && state === 'idle' && (before.state === 'working' || wakeOwed)) {
+      if (viaScreen && unwoken.length) {
         // A follow is for one job: this finished turn ends it, so later turns of that agent stay quiet.
         if (h.followed) {
-          bots.wake(b.id, `The terminal agent you followed ("${label}") has finished its turn, and the follow has now ended. Read its result (termfleet-team read ${h.paneId}) and, only if it is the job you told Noam you would report on, tell him in plain words. Follow it again only if Noam asked you to keep watching it.`, 'helper-finished');
+          bots.wake(b.id, `The terminal agent you followed ("${label}") has finished its turn, and the follow has now ended. Read its result (termfleet-team read ${h.paneId}) and, only if it is the job you told Noam you would report on, tell him in plain words. Follow it again only if Noam asked you to keep watching it.`, 'helper-finished', { handOffs: unwoken }); woken(unwoken);
           bots.endFollow?.(b.id, h.paneId);
-        } else if (!finishedAt) {
+        } else {
           const files = closeCheck(pane, h);
           blocked = files.length > 0;
           finishedAt = now;
           bots.wake(b.id, `The terminal agent you started for "${label}" has finished. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}${bots.read?.(b.id)?.workOrder?.state === 'confirmed' ? `Noam's confirmed done-when checks: ${bots.read(b.id).workOrder.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join(' ')} Report by check and mark each truly met with [met: n]. ${bots.read(b.id).workOrder.checks.some((c) => !c.met) ? `Checks not met yet: ${bots.read(b.id).workOrder.checks.filter((c) => !c.met).map((c) => c.text).join('; ')}. Do not stop at a partial result: continue the work yourself by sending that agent the next step that serves them (termfleet-team send ${h.paneId} "..."), and ask Noam once with one question card only if you are truly blocked. ` : ''}` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work (\"${bots.askedWords?.(b.id, h.at) || ''}\"), and tell Noam in plain words, including anything he asked for that is not done. ` + (blocked
             ? `It cannot be closed yet: it has unsaved work (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}). Have it commit, or leave it; you will be told once, when it can be closed. Do not try to close it before that.`
-            : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished');
+            : `Then close it (termfleet-team close ${h.paneId}) unless you are sending it more work now.`) + leftOpen(bots, b.id, h.paneId), 'helper-finished', { handOffs: unwoken }); woken(unwoken);
         }
       } else if (viaScreen && finishedAt && blocked && state === 'idle' && !closeCheck(pane, h).length) {
         // The one reminder after that: closing has become possible.
@@ -335,8 +347,12 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           const hookSpoke = Object.values(bots.read?.(b.id)?.helperEvents || {}).some((e) => e?.identity?.paneId === h.paneId && Number(e.at) >= idleSince);
           if (idleSince && !silentWoke && !hookSpoke && now - idleSince >= 2 * 60_000) {
             silentWoke = true;
+            finish('silent');
+            const silent = bots.handOffs.unwoken(b.id, h.paneId);
+            if (silent.length) {
             if (h.followed) bots.endFollow?.(b.id, h.paneId);
-            bots.wake(b.id, `The terminal agent you started for "${label}" has finished its turn. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work ("${bots.askedWords?.(b.id, h.at) || ''}"), and tell Noam in plain words, including anything he asked for that is not done.`, 'helper-finished');
+            bots.wake(b.id, `The terminal agent you started for "${label}" has finished its turn. ${agentSays(pane) ? `Its own last line: "${agentSays(pane)}". ` : ''}Read its result (termfleet-team read ${h.paneId}), check it against Noam's own words for this work ("${bots.askedWords?.(b.id, h.at) || ''}"), and tell Noam in plain words, including anything he asked for that is not done.`, 'helper-finished', { handOffs: silent }); woken(silent);
+            }
           }
         } else { idleSince = 0; silentWoke = false; }
       }
@@ -445,6 +461,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (state === 'closed' && away >= 2) seen.delete(key);
       else seen.set(key, { state, away, finishedAt, blocked, workRun, stuck, crashed, overlong, tickAt, blockedSaid, idleSince, silentWoke });
     }
+    // The rule: what gives no sign of life, or is finished and not told, ends as lost and is said once.
+    try { bots.handOffs.sweep(b.id, { panes, available, now, stateOf }); } catch (error) { console.error('[hand-offs]', error.message); }
     try { recordStatusTruth(panes, { now, extra: askMismatch }); } catch { /* evidence only */ }
     // Order watchdog (Noam 2 Nov, "systemic"): a confirmed order with a check still open never sits idle. When nothing works on it and no question waits for Noam, the bot is woken again with the open checks and the last blocker; after 3 tries Noam is told.
     try {
@@ -452,7 +470,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (available && order?.state === 'confirmed' && order.checks?.some((c) => !c.met)) {
         const busy = bots.running?.has?.(b.id) || (bots.pendingQuestionsFor?.(b.id) || []).length > 0
           || [...live.values()].some((h) => ['working', 'waiting', 'stuck'].includes(stateOf(panes.find((p) => p.id === h.paneId))));
-        const msgs = bots.messages?.(b.id) || [];
+        const msgs = (bots.messages?.(b.id) || []).filter((m) => m.role !== 'hand-off' && m.role !== 'start-request');
         const lastAt = Number(msgs.at(-1)?.at) || 0;
         const watch = order.watch || { count: 0, at: 0, told: false };
         if (!busy && lastAt && now - lastAt >= 3 * 60_000 && now - (watch.at || 0) >= 10 * 60_000) {

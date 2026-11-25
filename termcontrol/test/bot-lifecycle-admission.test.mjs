@@ -181,7 +181,7 @@ test('Stop invokes the owned-helper host with cancelled turn identity and preser
 test('screen follow completion after Stop remains visible without waking the stopped owner scope', async t => {
   const { bots, id } = await fixture(t);
   bots.append(id, { role: 'operator', id: 'owner-stop-scope', text: 'Watch this assigned work.' });
-  fs.writeFileSync(path.join(bots.folder(id), 'helpers.json'), JSON.stringify([{ paneId: 'followed-helper', provider: 'claude', at: 1, followed: true }]));
+  fs.writeFileSync(path.join(bots.folder(id), 'helpers.json'), JSON.stringify([{ paneId: 'followed-helper', provider: 'claude', at: Date.now(), followed: true }]));
   let drains = 0;
   bots.drain = () => { drains++; };
   bots.stop(id);

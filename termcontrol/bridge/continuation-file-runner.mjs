@@ -46,7 +46,7 @@ export function createFileContinuationRunner({ bots, observe, findGrant, run, pr
         || bot.queued?.length || bots.queues?.get(id)?.length || side?.busy || side?.pending?.length
         || event?.state !== 'delivered' || (claimId && (event.fileContinuation?.claimId !== claimId
           || event.fileContinuation.state !== 'claimed' || event.fileContinuation.key !== slot.key || event.fileContinuation.attempts !== 1))
-        || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) fail('unsettled-work');
+        || (bots.handOffs?.held(id) || []).some(turn => turn.eventIds?.includes(eventId))) fail('unsettled-work');
       let messages; try { messages = bots.messages(id); } catch { fail('storage-unavailable'); }
       if (projectInteractiveQuestions(messages).some(question => question.status === 'pending')
         || messages.some(message => message.role === 'terminal-ask' && !message.settled)) fail('pending-question');

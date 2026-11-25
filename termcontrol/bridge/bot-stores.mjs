@@ -22,7 +22,7 @@ export const BOT_STORES = [
   WORK_ORDER_STORE,
   // `inflight` (the reply in progress) stays in bot.json: the desktop app reads it there for its launch checks and ships separately.
   { file: 'queue.json', fields: ['queued'] },
-  { file: 'helper-events.json', fields: ['helperEvents', 'helperEnrollments', 'unresolvedHelperTurns'] },
+  { file: 'helper-events.json', fields: ['helperEvents', 'helperEnrollments'] },
 ];
 export const MAIN_FILE = 'bot.json';
 /** Present only while a save that touches more than one file is in progress (or was cut by a crash). */

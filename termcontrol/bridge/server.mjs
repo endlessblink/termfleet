@@ -1075,6 +1075,7 @@ const handle = async (req, res) => {
     catch { return json(res, 401, { ok: false, reason: 'This bot turn could not be confirmed, so nothing was started.' }); }
     try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, reason: 'Invalid start request.' }); }
     if (body?.op === 'ask') return json(res, 200, bots.askStart(caller, body));
+    if (body?.op === 'hand-off') return json(res, 200, { ok: bots.noteHandOff(caller.botId, body) });
     if (body?.op === 'settle' && typeof body.id === 'string') return json(res, 200, { ok: bots.settleStart(caller.botId, body) });
     return json(res, 400, { ok: false, reason: 'Invalid start request.' });
   }
@@ -1260,7 +1261,8 @@ const handle = async (req, res) => {
     // One terminal can receive several instructions: it is timed from the latest one, listed once.
     const latest = new Map();
     for (const h of bots.helpers(botId)) if (h?.paneId && Number(h.at) > 0 && (!latest.has(h.paneId) || Number(h.at) >= Number(latest.get(h.paneId).at))) latest.set(h.paneId, h);
-    const processes = [...latest.values()].filter((h) => !h.ended).map((h) => {
+    const openWork = new Set(bots.handOffs.open(botId).map((e) => e.pane)); // the one reader: the list, the chat and this panel agree
+    const processes = [...latest.values()].filter((h) => openWork.has(h.paneId)).map((h) => {
       const pane = inventory.panes.find((p) => p.id === h.paneId);
       if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting', 'stuck', 'unknown'].includes(stateOf(pane))) return null;
       // The headline is the agent's short plain name; what it is doing right now is its own latest status line, never its raw task prompt.
@@ -1514,11 +1516,12 @@ const handle = async (req, res) => {
         return { ...card, promptState: state === 'active' ? 'active' : 'unknown' };
       }));
       view.bot.helpers ||= [];
+      const openWork = new Set(bots.handOffs.open(view.bot.id).map((e) => e.pane));
       view.bot.helpers = view.bot.helpers.map((h) => {
         const p = panes.find((x) => x.id === h.paneId);
         const card = view.messages.filter((m) => m.role === 'terminal-ask' && m.pane === h.paneId).at(-1);
         const asking = card && !card.settled && card.promptState !== 'unknown';
-        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, liveAt: Number(p?.updatedAt) || Date.parse(p?.updatedAt) || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
+        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : !openWork.has(h.paneId) ? 'idle' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, liveAt: Number(p?.updatedAt) || Date.parse(p?.updatedAt) || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
       });
     }
     // The item ledger owns bot requests; transcript turns include harness reminders and omit older items.

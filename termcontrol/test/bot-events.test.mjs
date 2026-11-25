@@ -228,7 +228,7 @@ test('"finished, close it" is sent once per job, then only once more when closin
   assert.equal(woke.length, 3);
   assert.match(woke[2], /has finished\. [\s\S]*Then close it \(termfleet-team close terminal-h\)/);
   // So is one after the bot hands it more work, even if its status never said working twice.
-  bots.append(bot.id, { role: 'handoff', pane: 'terminal-h', to: 'x', text: 'one more thing' });
+  bots.append(bot.id, { role: 'handoff', pane: 'terminal-h', to: 'x', text: 'one more thing' }); bots.noteHandOff(bot.id, { pane: 'terminal-h', state: 'started', task: 'one more thing' });
   t = Date.now() + 60_000;
   await tick({ turn: 'idle', producing: true }); await tick({ turn: 'idle' });
   assert.equal(woke.length, 4);

@@ -1,5 +1,6 @@
 import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
+import { HandOffs } from './hand-offs.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -467,6 +468,7 @@ export class Bots {
     if (message.structure?.remaining) console.error(`[bots] Message structure issue: ${message.structure.remaining}`);
     const entry = { id: newId(), at: this.now(), ...message };
     this.withChatMutation(id,()=>this.chat(id).append(entry));
+    if (entry.role === 'bot' && !entry.side && !entry.guest && !entry.handOffId) this.handOffs.reported(id, entry.id); // what was in front of the bot is told
     return entry;
   }
 
@@ -528,7 +530,7 @@ export class Bots {
     const chat = this.messages(id);
     const pendingQuestions = projectInteractiveQuestions(chat).filter(q => q.status === 'pending')
       .map(({ id, text }) => ({ id, text, kind: 'bot' }));
-    const last = [...chat].reverse().find((m) => m.role !== 'activity' && m.role !== 'start-request');
+    const last = [...chat].reverse().find((m) => !['activity', 'start-request', 'hand-off'].includes(m.role));
     const readiness = isInternalCheckError(last) ? this.coordinationReadiness(id) : null;
     const internalCheckFailure = readiness ? { messageId: last.id || null,
       guardCodes: readiness.guardCodes, pendingQuestionIds: readiness.pendingQuestionIds } : null;
@@ -539,7 +541,7 @@ export class Bots {
     }
     const replyFailed = last?.role === 'error' && !internalCheckFailure;
     const working = this.running.get(id);
-    const helperDelivery = { unresolved: (bot.unresolvedHelperTurns || []).length,
+    const heldTurns = this.handOffs.held(id), helperDelivery = { unresolved: heldTurns.length, owed: this.handOffs.owed(id).length,
       reports: ownerReportDiagnostics(bot, this.verifiedOwnerReturnPublications(id)),
       continuations: Object.entries(bot.helperEvents || {}).filter(([, event]) => event.continuation && event.continuation.state !== 'resolved')
         .map(([eventId, event]) => ({ eventId, pane: event.identity.paneId, sessionId: event.identity.sessionId,
@@ -564,8 +566,8 @@ export class Bots {
       internalCheckFailure,
       helperDelivery,
       openTasks,
-      blocked: bot.blocked ? { ask: bot.blocked.ask, at: bot.blocked.at } : bot.unresolvedHelperTurns?.length
-        ? { ask: 'Check what happened before retrying the helper result.', at: bot.unresolvedHelperTurns[0].at } : null,
+      blocked: bot.blocked ? { ask: bot.blocked.ask, at: bot.blocked.at } : heldTurns.length
+        ? { ask: 'Check what happened before retrying the helper result.', at: heldTurns[0].at } : null,
       waitingForReset: bot.retry ? bot.retry.at : null,
       health: bot.blocked || pendingQuestions.length ? { level: 'bad', text: 'Needs you' }
         : replyFailed ? { level: 'bad', text: 'Last reply failed' }
@@ -743,9 +745,11 @@ export class Bots {
   memory(id) { return new BotMemory(this.folder(id), { now: this.now }); }
 
   /** Terminal agents this bot started (newest last). */
-  helpers(id) {
-    try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')).slice(-20); } catch { return []; }
-  }
+  helpers(id) { return this.allHelpers(id).slice(-20); }
+  allHelpers(id) { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')); } catch { return []; } }
+
+  /** What became of the work this bot handed off: the one reader and writer (hand-offs.mjs). */
+  get handOffs() { return this.handOffsOf ||= new HandOffs(this); }
 
   /** When a helper's own conversation record was last written; 0 when unknown. */
   recordAt(pane) { return pane.sessionId ? conversationMtime(pane) : 0; }
@@ -1149,18 +1153,19 @@ export class Bots {
     }catch{return true;}
   }
 
-  wake(id, text, kind, { quiet = false, respectOwnerStop = false } = {}) {
+  wake(id, text, kind, { quiet = false, respectOwnerStop = false, handOffs = [] } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Observation can still publish a finish row, but only a newer owner request
     // may resume automatic action for work that the owner explicitly stopped.
     if ((kind?.startsWith('helper-') || kind === 'order-open' || respectOwnerStop) && this.ownerStopBlocks(id))
-      return { ok: true, skipped: 'owner stopped this work' };
+      { for (const e of handOffs) this.handOffs.lose(id, e, { reason: 'Noam stopped this work.', quiet: true }); return { ok: true, skipped: 'owner stopped this work' }; }
     // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
     if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
     if (!quiet) this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
     const queue = this.queues.get(id) || [];
-    queue.push(`[Event, not from Noam] ${text}`);
+    // The mark ties the turn that gets this to the hand-off it is about.
+    queue.push(`[Event, not from Noam] ${text}${handOffs.length ? `\n[hand-off ${handOffs.map((e) => e.id).join(' ')}]` : ''}`);
     this.queues.set(id, queue);
     if (!this.running.has(id)) this.drain(id);
     return { ok: true };
@@ -1216,6 +1221,7 @@ export class Bots {
       parentIdentity: { generationId: bot.generationId, provider: bot.active || bot.provider, ownerMessageId: this.messages(id).findLast(row => row.role === 'operator')?.id || null, stopId: bot.coordinationReportStopId ?? null },
       ...(continuation ? { continuation, enrollmentKey } : {}) } };
     bot.helperEnrollments = { ...bot.helperEnrollments, [enrollmentKey]: enrollment };
+    if (identity.kind === 'completion') this.handOffs.finish(id, identity.paneId, { by: 'record', eventId });
     // Pin the first exact original-helper result in the same durable receipt.
     // A later session/turn can never replace it to acquire this one return.
     for (const claim of [bot.agentTask, bot.ownerTaskReturn, ...Object.values(bot.ownerAssignments || {}).map(record=>record.claim)]) {
@@ -1298,7 +1304,7 @@ export class Bots {
       const bot = this.read(id), event = bot?.helperEvents?.[eventId];
       if (this.closing || this.running.has(id) || !bot || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch
         || bot.failedProviderSwitch || event?.state !== 'delivered' || event.executionCancelled
-        || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) throw Error('Review is not currently admissible.');
+        || this.handOffs.held(id).some(turn => turn.eventIds?.includes(eventId))) throw Error('Review is not currently admissible.');
       return { bot, event };
     };
     const prepare = async () => {
@@ -1415,7 +1421,7 @@ export class Bots {
     if (closed) this.writeHelperState(bot);
     for (const [eventId, event] of Object.entries(bot.helperEvents || {})) {
       if (event.state !== 'delivered' || event.continuation?.attempts !== 0
-        || (bot.unresolvedHelperTurns || []).some(turn => turn.eventIds?.includes(eventId))) continue;
+        || this.handOffs.held(id).some(turn => turn.eventIds?.includes(eventId))) continue;
       const decision = this.helperContinuationDecisions(id, [eventId])[0];
       if (decision?.state !== 'owed' || !this.continuationPermitted(id, event)) continue;
       Object.assign(event.continuation, decision, { observedAt: this.now() });
@@ -1631,21 +1637,26 @@ export class Bots {
     let closed = false;
     for (const event of Object.values(bot?.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
     if (closed) { this.writeHelperState(bot); }
+    // Settled quietly at the rule's start: old, told to nobody, and never woken again.
+    const quiet = new Set(this.handOffs.all(id).filter((e) => e.quiet && e.state === 'lost').map((e) => e.eventId)), settled = new Set(Object.entries(bot?.helperEvents || {}).filter(([key]) => quiet.has(key)).map(([, event]) => event));
     const eligible = [];
     let verdictChanged = false;
     for (const event of Object.values(bot?.helperEvents || {})) {
-      if (!['observed', 'pending'].includes(event.state)) continue;
+      if (!['observed', 'pending'].includes(event.state) || settled.has(event)) continue;
       const failed = this.completionWakeVerdict(id, event);
       if (failed === null) { eligible.push(event); continue; }
       if (event.wakeVerdict?.failed !== failed) { event.wakeVerdict = { failed, since: this.now() }; verdictChanged = true; }
     }
     // S2.67 (2): a finished helper still unwoken after a minute is shown to Noam with the helper's own words; no bot turn is needed.
     for (const event of Object.values(bot?.helperEvents || {})) {
+      if (settled.has(event)) continue;
       if (unwokenNoteDue(event, this.now(), 60000, bot.helperEvents)) {
         const report = String(event.text || '').split(/Result preview[^\n]*\n/)[1]?.split('\nDo not close this terminal')[0]?.trim();
         try {
           this.append(id, { role: 'note', helperEventId: event.identity ? helperEventId(event.identity) : undefined, text: `An agent finished its work, but I have not answered you about it yet (${event.wakeVerdict.failed}). Its own report:\n${report || 'The agent ended its turn without a readable report.'}` });
           event.wakeVerdict.shownAt = this.now(); verdictChanged = true;
+          const key = event.identity && helperEventId(event.identity); // he has it in front of him: a loss is not told twice
+          for (const e of this.handOffs.all(id)) if (e.eventId === key && e.state === 'finished') this.handOffs.set(id, e.id, 'finished', { told: true });
         } catch { /* shown on the next sweep */ }
       }
     }
@@ -1673,8 +1684,6 @@ export class Bots {
 
   holdHelperTurn(id, text, eventIds, reason) {
     const bot = this.read(id);
-    const same = (item) => item && item.text === text && JSON.stringify(item.eventIds) === JSON.stringify(eventIds);
-    if (!(bot.unresolvedHelperTurns || []).some(same)) bot.unresolvedHelperTurns = [...(bot.unresolvedHelperTurns || []), { text, eventIds, reason, at: this.now() }];
     const heldTexts = new Set(eventIds.map((e) => bot.helperEvents?.[e]?.queueText).filter(Boolean));
     bot.queued = (bot.queued || []).filter((t) => !heldTexts.has(t));
     if (!bot.queued.length) delete bot.queued;
@@ -1687,6 +1696,7 @@ export class Bots {
     this.writeHelperState(bot);
     const queue = this.queues.get(id);
     if (queue) this.queues.set(id, queue.filter((t) => !heldTexts.has(t)));
+    this.handOffs.hold(id, { text, eventIds, reason, at: this.now() });
     this.append(id, { role: 'needs-you', text: 'A helper result may already have been acted on. Check what happened, then use Retry to continue; it will not be replayed automatically.' });
   }
 
@@ -1742,6 +1752,7 @@ export class Bots {
       delete waiting.queued; delete waiting.inflight; delete waiting.retry;
       this.writeHelperState(waiting);
     }}
+    this.handOffs.stop(id);
     this.append(id, { role: 'note', text: current?.stop ? 'Stopped. Your waiting messages were cleared.' : 'Stopped. Nothing was running; your waiting messages were cleared.' });
     if (bot && this.stopOwnedHelpers) {
       const snapshot = structuredClone(bot.helperStop);
@@ -1806,7 +1817,7 @@ export class Bots {
     }
     // The one reader decides what is open. A question asked twice is hidden only once it is closed.
     const repeated = new Set(markRepeatedQuestions(messages).filter(m => m.repeated).map(m => m.id));
-    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request'))
+    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && !['start-request', 'hand-off'].includes(message.role)))
       .map(m => m.role === 'bot' && m.question && m.questionResolution && repeated.has(m.id) ? { ...m, repeated: true } : m);
     const chat = all.slice(-MAX_CHAT_RETURNED);
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>
@@ -2455,7 +2466,7 @@ export class Bots {
         || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
         || [bot.helperEvents, bot.helperEnrollments, bot.scopeIntakes].some(value => value && Object.keys(value).length)
-        || bot.unresolvedHelperTurns?.length || fs.existsSync(path.join(this.folder(id), 'helpers.json'))
+        || this.handOffs.held(id).length || fs.existsSync(path.join(this.folder(id), 'helpers.json'))
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)) return false;
       const chat = this.strictTaskChat(id);
       if (chat.length !== 1 || chat[0].role !== 'system' || chat[0].text !== `${bot.name} was created.`) return false;
@@ -2568,11 +2579,12 @@ export class Bots {
    */
   /** New direct-exec helper admission; no historical claim or batch upgrade. */
   /** One start, one entry: asked, then started or refused with its reason. Never drawn; the bot says the reason in its own words. */
-  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null } = {}) {
+  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null, task = null } = {}) {
     const id = caller?.botId, bot = this.read(id), slot = this.running.get(id);
     if (!bot) return { ok: false, reason: 'That bot no longer exists.' };
     const text = (value, n) => typeof value === 'string' && value ? value.slice(0, n) : null;
     const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
+    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '' });
     let reason = null;
     if (caller.issuingTurnId && (!slot || slot.turnId !== caller.issuingTurnId || slot.cancelled)) reason = 'This turn was stopped or is over.';
     // A start from his own words is his authority alone: it waits for his open questions and approvals, his newer message and a pause.
@@ -2592,9 +2604,20 @@ export class Bots {
     return this.withChatMutation(id, () => {
       const row = this.messages(id).findLast((m) => m.id === entryId && m.role === 'start-request');
       if (!row || row.state !== 'asked') return false;
+      const work = this.handOffs.all(id).find((e) => e.startId === entryId);
+      if (work && (state !== 'asked' || pane)) this.handOffs.set(id, work.id, state, { ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(reason && state === 'refused' ? { reason: String(reason).slice(0, 600) } : {}) });
       this.chat(id).replace(entryId, (entry) => ({ ...entry, state, ...(state === 'asked' ? {} : { settledAt: this.now() }), ...(reason ? { reason: String(reason).slice(0, 600) } : {}), ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(assignmentId ? { assignmentId: String(assignmentId).slice(0, 80) } : {}) }));
       return true;
     });
+  }
+
+  /** What a bot's own command says about work it sent, followed, read to the end or closed. */
+  noteHandOff(id, { pane, state, task = '', kind = 'send', delivery = null, reason = null }) {
+    if (typeof pane !== 'string' || !pane || !this.read(id)) return false;
+    if (['asked', 'started', 'refused'].includes(state)) return Boolean(this.handOffs.begin(id, { state, pane: pane.slice(0, 200), task, kind: String(kind).slice(0, 20), delivery: typeof delivery === 'string' ? delivery.slice(0, 40) : null, reason: typeof reason === 'string' ? reason.slice(0, 600) : null }));
+    if (state === 'finished') return this.handOffs.finish(id, pane, { by: 'command', handed: true }).length > 0;
+    if (state === 'lost') { for (const e of this.handOffs.open(id, pane === '*' ? null : pane)) if (pane !== '*' || e.kind === 'follow') this.handOffs.lose(id, e, { reason: reason || 'The bot let it go.', quiet: true }); return true; }
+    return false;
   }
 
   /** A keeper-verified start is started once the keeper's own receipt is seen. */
@@ -3432,6 +3455,7 @@ export class Bots {
           return;
         }
       }
+      this.handOffs.hand(id, (e) => eventIds.includes(e.eventId) || texts.some((t) => t.includes('[hand-off ') && t.includes(e.id)));
       const issuingQuestionSlot=this.running.get(id);
       const issuingIdentity = this.read(id);
       const currentIdentity = () => {
@@ -3719,6 +3743,7 @@ export class Bots {
       });
       const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || quietDiagnostic || (held && !asked.text));
       const answered = this.running.get(id)?.startedAt;
+      if (bot && nothingNew && !result.error && !result.stopped) this.handOffs.reported(id, this.messages(id).findLast((m) => m.role === 'bot' && !m.side)?.id); // it says he has heard it
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
       else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(duplicate ? { duplicate: true } : {}) });
        // Guard: check for hollow messages and poor structure
@@ -4171,7 +4196,7 @@ export class Bots {
   retry(id) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
-    const unresolved = !bot.blocked && !bot.retry ? bot.unresolvedHelperTurns?.[0] : null;
+    const unresolved = !bot.blocked && !bot.retry ? this.handOffs.held(id)[0] : null;
     const text = bot.blocked?.text || bot.retry?.text || unresolved?.text;
     if (!text) return { error: 'There is nothing waiting to retry.' };
     const waiting = bot.blocked?.queued || [];
@@ -4183,7 +4208,7 @@ export class Bots {
     const eventIds = bot.blocked?.eventIds || bot.retry?.eventIds || unresolved?.eventIds || [];
     delete current.blocked;
     delete current.retry;
-    if (unresolved) current.unresolvedHelperTurns.shift();
+    if (unresolved) this.handOffs.release(id, unresolved.entryId);
     if (eventIds.length) {
       for (const eventId of eventIds) {
         current.helperEvents[eventId].state = 'pending';
