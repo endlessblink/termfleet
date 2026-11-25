@@ -105,7 +105,7 @@ test('order watchdog: an open order with nobody working on it wakes the bot, thr
   const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'fast full scan', checks: [{ text: 'full scan with hidden folders done', met: false }] }; bots.write(b);
   const alerts = []; const seen = new Map();
   const look = (now) => checkBotEvents({ bots, seen, now, notify: (n) => alerts.push(n), panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'Access denied on the protected database' }], readAsk: async () => null });
-  await look(t0 + 20 * M); assert.equal(woke.filter((w) => w.why === 'order-open').length, 0, 'not before the order has sat idle 3 minutes');
+  await look(t0 + M); assert.equal(woke.filter((w) => w.why === 'order-open').length, 0, 'not before the order has sat idle 3 minutes');
   bots.append(bot.id, { role: 'bot', text: 'Blocked by access denial.' });
   const quiet = (Date.now() + 4 * M);
   await look(quiet); await look(quiet + 2 * M);

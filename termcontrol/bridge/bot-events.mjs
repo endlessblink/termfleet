@@ -247,7 +247,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     // One entry per terminal: a bot that followed the same agent twice is woken once.
     // S2.39: a reservation written before a send whose sender died is promoted (message arrived) or ended (it did not) from the receiver's own record.
     if (available) { try { bots.settleReservations?.(b.id, { delivered: reservationDelivered(panes, { now }) }); } catch { /* never blocks the sweep */ } }
-    bots.handOffs?.settleOld(b.id);
+    bots.handOffs.kept.delete(b.id); bots.handOffs.settleOld(b.id);
     const live = new Map();
     for (const h of b.helpers || []) if (h?.paneId && followActive(h)) live.set(h.paneId, h);
     for (const key of [...seen.keys()]) if (key.startsWith(`${b.id}|`) && !live.has(key.slice(b.id.length + 1))) seen.delete(key);

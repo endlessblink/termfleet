@@ -38,9 +38,10 @@ export function lostText(entry, ownerText = '') {
 
 /** The entries of one bot, kept in its chat. `bots` is the Bots instance that owns the chat. */
 export class HandOffs {
-  constructor(bots) { this.bots = bots; this.seen = new Map(); this.settledAtStart = new Set(); this.handedNow = new Map(); }
+  constructor(bots) { this.bots = bots; this.seen = new Map(); this.settledAtStart = new Set(); this.handedNow = new Map(); this.kept = new Map(); }
 
-  all(id) { return handOffs(this.bots.messages(id)); }
+  /** Read once and kept until this writer changes one, or the next sweep reads them again. */
+  all(id) { if (!this.kept.has(id)) this.kept.set(id, handOffs(this.bots.messages(id))); return this.kept.get(id); }
   open(id, pane = null) { return this.all(id).filter((e) => isOpen(e) && (!pane || e.pane === pane)); }
   owed(id) { return this.all(id).filter(isOwed); }
 
@@ -50,18 +51,21 @@ export class HandOffs {
   }
   add(id, { at = null, task = '', quiet = false, ...fields }) {
     const kept = Object.fromEntries(Object.entries({ ...fields, quiet: quiet || null }).filter(([, v]) => v !== null && v !== undefined));
-    return this.bots.append(id, { role: 'hand-off', text: '', task: String(task || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...kept, ...(at ? { since: at } : {}) });
+    const row = this.bots.append(id, { role: 'hand-off', text: '', task: String(task || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...kept, ...(at ? { since: at } : {}) });
+    this.kept.delete(id);
+    return row;
   }
 
   /** One change of one entry. Returns the entry when this call made the change, null when it was already there or may not be. */
   set(id, entryId, state, patch = {}) {
     const bots = this.bots;
+    this.kept.delete(id);
     return bots.withChatMutation(id, () => {
       const entry = this.all(id).findLast((e) => e.id === entryId);
       if (!entry || (state !== entry.state && !MAY[entry.state]?.includes(state))) return null;
       if (state === entry.state && !Object.entries(patch).some(([k, v]) => JSON.stringify(entry[k]) !== JSON.stringify(v))) return null;
       const next = { ...entry, ...patch, state, ...(state !== entry.state ? { was: entry.state, changedAt: bots.now() } : {}) };
-      bots.chat(id).replace(entryId, () => next);
+      bots.chat(id).replace(entryId, () => next); this.kept.delete(id);
       return state === entry.state && !Object.keys(patch).length ? null : next;
     });
   }
@@ -106,8 +110,10 @@ export class HandOffs {
     const now = bots.now(), bot = bots.read(id); let count = 0;
     const add = (fields) => { const old = Number.isFinite(fields.at) && fields.at > 0 && now - fields.at > HAND_OFF_BOUND_MS; if (old) count++; this.add(id, old ? { ...fields, state: 'lost', quiet: true, reason: SETTLED_AT_START } : fields); };
     const covered = new Set();
+    bots.withChatMutation(id, () => { // one lock for all of them
     for (const h of bots.allHelpers(id)) if (h?.paneId && !h.ended) { covered.add(h.paneId); add({ state: h.reserved ? 'asked' : 'started', pane: h.paneId, task: h.task, kind: h.followed ? 'follow' : 'new', at: Number(h.at) || null }); }
     for (const [eventId, event] of Object.entries(bot?.helperEvents || {})) if (['observed', 'pending'].includes(event.state) && event.identity?.kind === 'completion') add({ state: 'finished', pane: event.identity.paneId, kind: 'event', eventId, by: 'record', at: Number(event.at) || null });
+    });
     return count;
   }
 
@@ -126,7 +132,7 @@ export class HandOffs {
         if (['working', 'waiting', 'idle'].includes(state)) look.at = now;
         if (state === 'working' && e.state !== 'working') this.set(id, e.id, 'working', { by: 'status' });
         look.idle = state === 'idle' ? look.idle || now : 0;
-        if (now - look.at >= HAND_OFF_BOUND_MS) this.lose(id, e, { cause: e.state === 'asked' ? 'unread' : state === 'closed' ? 'ended' : 'silent', reason: state === 'closed' ? 'Its terminal ended before a result was seen.' : 'It gave no sign of life.' });
+        if (now - look.at >= HAND_OFF_BOUND_MS) this.lose(id, e, { cause: e.state === 'asked' ? (e.kind === 'send' ? 'unread' : 'silent') : state === 'closed' ? 'ended' : 'silent', reason: state === 'closed' ? 'Its terminal ended before a result was seen.' : 'It gave no sign of life.' });
       } else {
         // Its turn may be running, or wait for a plan or for his tap: that wait is already in front of him.
         if (bots.running.has(id) || bot.retry || bot.blocked || (bots.queues.get(id) || []).length) { look.at = now; continue; }
