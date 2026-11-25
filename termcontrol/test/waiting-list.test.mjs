@@ -69,6 +69,7 @@ for (const moved of [false, true]) {
     const f = await setup(t, { rows, moved });
     updateBotState(f.folder, (bot) => { bot.queued = ['I dont see any animations', 'I dont see any animations', '[Closing reply needed] Your last turn ended', `[Event, not from Noam; helper event ${'a'.repeat(64)}] old`, 'and the last one']; return bot; });
     const seen = f.start(); seen.closing = true;
+    assert.equal(seen.summary(f.id).queued, 5); assert.deepEqual(f.entries(seen), [], 'looking writes nothing'); seen.queues.reopen(f.id);
     assert.deepEqual([...(seen.queues.get(f.id) || [])], ['and the last one']);
     assert.deepEqual(f.entries(seen).map((e) => [e.state, Boolean(e.reason)]), [['not-owed', true], ['not-owed', true], ['not-owed', true], ['not-owed', true], ['open', false]]);
     assert.equal(seen.read(f.id).queued, undefined);

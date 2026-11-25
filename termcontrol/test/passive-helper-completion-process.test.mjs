@@ -145,8 +145,7 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
     const status=await read();assert.equal(status.runtime.automatic_actions.paused,false,'unsettled operations pause nothing');
     assert.deepEqual(status.runtime.automatic_actions.retained.map(row=>row.id).sort(),['held','original'],'both stay recorded as unsettled');
   }
-  if(!publish)assert.deepEqual(fs.readFileSync(chat,'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(row=>row.entry==='waiting').map(row=>[row.state,row.words]),[['open','retained queue entry']],'what waited still waits');
-  assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
+  assert.deepEqual(saved.queued,originalBot.queued,'looking at what waits writes nothing');assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
   assert.ok(calls.some(call => call.type === 'listSessions'), 'actual cadence reached the private daemon');
   assert.deepEqual(calls.filter(call => !looks.includes(call.type)), [], 'no input or mutation reached the daemon');
   assert.deepEqual(daemonObservations.filter(row=>['invalid-request','refused'].includes(row.kind)),[], 'every unexpected daemon request is observed and refused');

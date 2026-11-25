@@ -2185,6 +2185,7 @@ export class Bots {
 
   /** Pulls his message out of every place it waits before reaching the bot. True when it was still waiting. */
   unqueue(id, msgId) {
+    this.queues.ready(id);
     const brain = this.handed.get(msgId)?.brain, waiting = this.queues.entries(id);
     const mine = waiting.find(e => e.of === msgId) || (brain == null ? null : waiting.findLast(e => e.words === brain));
     if (mine) {
@@ -3339,6 +3340,7 @@ export class Bots {
   async drainTurns(id) {
     const coordination = this.coordinationTurns?.get(id);
     if (coordination) return this.drainCoordination(id, coordination);
+    this.queues.ready(id);
     while ((this.queues.get(id) || []).length) {
       this.settleTaken(id);
       if (this.closing) return;

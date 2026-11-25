@@ -19,13 +19,17 @@ export class WaitingList {
 
   /** Every entry that is not over, in the order it is to be answered. Read once, and again after a change made here. */
   live(id) {
-    if (!this.kept.has(id)) {
-      this.kept.set(id, []); // reading may look at this list again
-      this.moveOld(id);
-      this.kept.set(id, waitingEntries(this.bots.messages(id)).filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank));
-    }
-    return this.kept.get(id);
+    if (this.kept.has(id)) return this.kept.get(id);
+    const now = waitingEntries(this.bots.messages(id)).filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank);
+    // Rows of the old queue file count as waiting until a start or a change here decides each of them; looking never writes.
+    const old = this.oldRows(id);
+    if (old.length && !this.moving) return [...now, ...old.map((words, i) => ({ id: null, state: 'open', words, rank: i + 1 }))];
+    this.kept.set(id, now);
+    return now;
   }
+  oldRows(id) { const old = this.bots.read(id)?.queued; return Array.isArray(old) ? old.filter((w) => typeof w === 'string') : []; }
+  /** Before any change. */
+  ready(id) { if (this.kept.has(id) || this.moving || !Array.isArray(this.bots.read(id)?.queued)) return; this.moving = true; try { this.moveOld(id); } finally { this.moving = false; this.kept.delete(id); } }
   entries(id, states = ['open']) { return this.live(id).filter((e) => states.includes(e.state)); }
   ids(id, states) { return this.entries(id, states).map((e) => e.id); }
 
@@ -43,6 +47,7 @@ export class WaitingList {
   delete(id) { this.kept.delete(id); }
 
   add(id, words, { of = null, rank = null, state = 'open', ...rest } = {}) {
+    this.ready(id);
     const live = this.live(id), bot = this.bots.read(id);
     const message = of || [...(this.bots.handed || [])].findLast(([, h]) => h.bot === id && h.brain === words)?.[0] || null, event = eventKey(bot, words);
     const row = this.bots.append(id, { role: 'start-request', entry: 'waiting', text: '', state, words: String(words), rank: rank ?? Math.max(0, ...live.map((e) => e.rank)) + 1, ...(message ? { of: message } : {}), ...(event ? { eventId: event } : {}), ...rest });
@@ -52,6 +57,7 @@ export class WaitingList {
   }
   /** Before everything that waits. What a turn took and gives back is the same entry again. */
   front(id, texts) {
+    this.ready(id);
     const back = this.inHand(id).slice();
     let rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - texts.length;
     for (const words of texts) {
@@ -61,6 +67,7 @@ export class WaitingList {
   }
   /** Make the list read exactly this: what is missing is cancelled, what is new is added, the order is kept. */
   set(id, texts) {
+    this.ready(id);
     const open = this.entries(id).slice(), back = this.inHand(id).slice(), take = (from, words) => { const at = from.findIndex((e) => e.words === words); return at < 0 ? null : from.splice(at, 1)[0]; };
     const want = texts.map((words) => ({ words, entry: take(open, words) }));
     for (const e of open) this.change(id, e, 'cancelled');
@@ -86,17 +93,17 @@ export class WaitingList {
     });
   }
   /** End what waits and matches, whatever put it there. */
-  close(id, test, state = 'answered', patch = {}) { let n = 0; for (const e of this.entries(id).slice()) if (test(e)) { this.change(id, e, state, patch); n++; } return n; }
+  close(id, test, state = 'answered', patch = {}) { this.ready(id); let n = 0; for (const e of this.entries(id).slice()) if (test(e)) { this.change(id, e, state, patch); n++; } return n; }
 
   /** Put these into the turn that starts now; then, once the turn is recorded, they are running. */
-  take(id, texts) { const left = this.entries(id).slice(), out = []; for (const words of texts) { const at = left.findIndex((e) => e.words === words); if (at >= 0) { const e = left.splice(at, 1)[0]; this.mine.add(e.id); out.push(this.change(id, e, 'taken')); } } return out; }
+  take(id, texts) { this.ready(id); const left = this.entries(id).slice(), out = []; for (const words of texts) { const at = left.findIndex((e) => e.words === words); if (at >= 0) { const e = left.splice(at, 1)[0]; this.mine.add(e.id); out.push(this.change(id, e, 'taken')); } } return out; }
   /** What a turn of this process holds. What another process left is only for recover(). */
   inHand(id, states = ['taken', 'running']) { return this.entries(id, states).filter((e) => this.mine.has(e.id)); }
   /** A turn of a process that is gone. */
   leftBehind(id) { return this.entries(id, ['taken', 'running']).some((e) => !this.mine.has(e.id)); }
   run(id, turnAt, resumed = false) { for (const e of this.inHand(id, ['taken']).slice()) this.change(id, e, 'running', { turnAt, ...(resumed ? { resumed: true } : {}) }); }
   /** Kept elsewhere for his Retry: no longer waiting. */
-  hold(id) { const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
+  hold(id) { this.ready(id); const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */
   finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { this.change(id, e, state); this.mine.delete(e.id); } }
 
@@ -104,7 +111,7 @@ export class WaitingList {
    * After a restart, from the entries alone: what never reached the model is open again; what was answered is over. Returns the texts of
    * a turn that was cut off (its entries are over: the bridge puts one notice with them back).
    */
-  reopen(id) { this.delete(id); for (const e of this.entries(id, ['taken']).filter((x) => !this.mine.has(x.id))) this.change(id, e, 'open'); }
+  reopen(id) { this.delete(id); this.ready(id); for (const e of this.entries(id, ['taken']).filter((x) => !this.mine.has(x.id))) this.change(id, e, 'open'); }
   recover(id, held = false) {
     const running = this.entries(id, ['running']).filter((e) => !this.mine.has(e.id));
     if (!running.length) return { cut: [], answered: false };
