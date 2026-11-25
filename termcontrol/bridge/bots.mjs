@@ -1003,7 +1003,7 @@ export class Bots {
     const workLedger = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter(item => item.source === `bot:${id}`);
     const openItems = workLedger.filter(item => !item.locked && !['done', 'answered', 'context', 'dropped'].includes(item.status));
     let chat;
-    try { chat = parseLines(this.chat(id).bytes(32 * 1024 * 1024).toString('utf8')); }
+    try { chat = parseLines(this.chat(id).bytes(32 * 1024 * 1024).toString('utf8')).filter((row) => !row.entry); } // the hidden entries are not conversation; what waits travels as `queue`
     catch { throw new Error('Required stored context is damaged, unavailable or too large; switching stopped.'); }
     // A context that cannot be captured in full must NEVER stop the bot from answering (Noam 1 Nov: "it shouldn't happen in any chat ever").
     // Full capture first; then the same without the old provider transcript and attachments; then the plain chat text alone. Each step says what was left out.
@@ -2348,6 +2348,8 @@ export class Bots {
    */
   kick(id) {
     this.stuckSince ??= new Map();
+    // A message of his came before this bot's cut-off turn could be picked up: it is picked up now.
+    if (!this.closing && !this.running.has(id) && this.queues.leftBehind(id)) this.resumeInterrupted(id);
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
@@ -4207,9 +4209,10 @@ export class Bots {
    * After the bridge restarts (a deploy, a crash, the memory guard), a turn that
    * was running is picked up again instead of being lost.
    */
-  resumeInterrupted() {
+  resumeInterrupted(only = null) {
     let resumed = 0;
     for (const { id } of this.list()) {
+      if (only && id !== only) continue;
       let bot = this.read(id);
       if (this.running.has(id)) continue;
       // A transferred answer is a single attempt; consumed/published uncertainty never replays.
@@ -4217,7 +4220,7 @@ export class Bots {
         bot.inflight?.ownerQuestionClaimId===bot.ownerTaskReturn.claimId
         || !bot.inflight && ['accepted','executing','interrupted'].includes(bot.ownerTaskReturn.state)
           && this.queues.entries(id,['open','taken','running']).some(e=>questionTaskDigest(e.words)===bot.ownerTaskReturn.questionDispatch?.textSha256))) continue;
-      const was = this.queues.recover(id);
+      this.queues.reopen(id); let held = false;
       // A retained original intake is not a restart replay grant.
       if(bot?.ownerTaskIntake){
         const receipt=bot.ownerTaskIntake;
@@ -4258,11 +4261,11 @@ export class Bots {
       const previousEvent = [bot?.providerSwitch?.previous?.inflight, bot?.providerSwitch?.previous?.retry].find((item) => item?.eventIds?.length);
       if (previousEvent) {
         this.holdHelperTurn(id, previousEvent.text, previousEvent.eventIds, 'Restart found an uncertain helper turn in provider transfer.');
-        bot = this.read(id);
+        bot = this.read(id); held = true;
       }
       if (bot?.inflight?.eventIds?.length) {
         this.holdHelperTurn(id, bot.inflight.text, bot.inflight.eventIds, 'Restart interrupted execution or publication.');
-        bot = this.read(id);
+        bot = this.read(id); held = true;
       }
       if (bot?.blocked?.code === 'provider-context') continue;
       if (bot?.providerSwitch && !bot.inflight && !this.queues.has(id)) {
@@ -4271,6 +4274,7 @@ export class Bots {
         continue;
       }
       if (!bot || this.running.has(id)) continue;
+      const was = this.queues.recover(id, held);
       // A result that waits for this bot always has its entry, also when the process died between the two writes.
       for (const [key, event] of Object.entries(bot.helperEvents || {})) if (event.state === 'pending' && event.queueText && !this.queues.get(id).includes(event.queueText)
         && !this.handOffs.all(id).some((e) => e.eventId === key && !isOwed(e)) && this.completionEventPermitted(id, event)) this.queues.add(id, event.queueText);

@@ -15,7 +15,7 @@ export const waitingEntries = (rows) => (rows || []).filter((r) => r?.entry === 
 const eventKey = (bot, text) => Object.keys(bot?.helperEvents || {}).find((k) => bot.helperEvents[k].queueText === text) || null;
 
 export class WaitingList {
-  constructor(bots) { this.bots = bots; this.kept = new Map(); }
+  constructor(bots) { this.bots = bots; this.kept = new Map(); this.mine = new Set(); } // mine: in a turn of this process
 
   /** Every entry that is not over, in the order it is to be answered. Read once, and again after a change made here. */
   live(id) {
@@ -52,7 +52,7 @@ export class WaitingList {
   }
   /** Before everything that waits. What a turn took and gives back is the same entry again. */
   front(id, texts) {
-    const back = this.entries(id, ['taken', 'running']).slice();
+    const back = this.inHand(id).slice();
     let rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - texts.length;
     for (const words of texts) {
       const at = back.findIndex((e) => e.words === words), mine = at >= 0 ? back.splice(at, 1)[0] : null;
@@ -61,7 +61,7 @@ export class WaitingList {
   }
   /** Make the list read exactly this: what is missing is cancelled, what is new is added, the order is kept. */
   set(id, texts) {
-    const open = this.entries(id).slice(), back = this.entries(id, ['taken', 'running']).slice(), take = (from, words) => { const at = from.findIndex((e) => e.words === words); return at < 0 ? null : from.splice(at, 1)[0]; };
+    const open = this.entries(id).slice(), back = this.inHand(id).slice(), take = (from, words) => { const at = from.findIndex((e) => e.words === words); return at < 0 ? null : from.splice(at, 1)[0]; };
     const want = texts.map((words) => ({ words, entry: take(open, words) }));
     for (const e of open) this.change(id, e, 'cancelled');
     for (const w of want) if (!w.entry) w.back = take(back, w.words);
@@ -89,27 +89,30 @@ export class WaitingList {
   close(id, test, state = 'answered', patch = {}) { let n = 0; for (const e of this.entries(id).slice()) if (test(e)) { this.change(id, e, state, patch); n++; } return n; }
 
   /** Put these into the turn that starts now; then, once the turn is recorded, they are running. */
-  take(id, texts) { const left = this.entries(id).slice(), out = []; for (const words of texts) { const at = left.findIndex((e) => e.words === words); if (at >= 0) out.push(this.change(id, left.splice(at, 1)[0], 'taken')); } return out; }
-  run(id, turnAt, resumed = false) { for (const e of this.entries(id, ['taken']).slice()) this.change(id, e, 'running', { turnAt, ...(resumed ? { resumed: true } : {}) }); }
+  take(id, texts) { const left = this.entries(id).slice(), out = []; for (const words of texts) { const at = left.findIndex((e) => e.words === words); if (at >= 0) { const e = left.splice(at, 1)[0]; this.mine.add(e.id); out.push(this.change(id, e, 'taken')); } } return out; }
+  /** What a turn of this process holds. What another process left is only for recover(). */
+  inHand(id, states = ['taken', 'running']) { return this.entries(id, states).filter((e) => this.mine.has(e.id)); }
+  /** A turn of a process that is gone. */
+  leftBehind(id) { return this.entries(id, ['taken', 'running']).some((e) => !this.mine.has(e.id)); }
+  run(id, turnAt, resumed = false) { for (const e of this.inHand(id, ['taken']).slice()) this.change(id, e, 'running', { turnAt, ...(resumed ? { resumed: true } : {}) }); }
   /** Kept elsewhere for his Retry: no longer waiting. */
   hold(id) { const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */
-  finish(id, state = 'answered') { for (const e of this.entries(id, ['taken', 'running']).slice()) this.change(id, e, state); }
+  finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { this.change(id, e, state); this.mine.delete(e.id); } }
 
   /**
    * After a restart, from the entries alone: what never reached the model is open again; what was answered is over. Returns the texts of
    * a turn that was cut off (its entries are over: the bridge puts one notice with them back).
    */
-  recover(id) {
-    this.delete(id); // what this process may have read before
-    for (const e of this.entries(id, ['taken']).slice()) this.change(id, e, 'open');
-    const running = this.entries(id, ['running']).slice();
+  reopen(id) { this.delete(id); for (const e of this.entries(id, ['taken']).filter((x) => !this.mine.has(x.id))) this.change(id, e, 'open'); }
+  recover(id, held = false) {
+    const running = this.entries(id, ['running']).filter((e) => !this.mine.has(e.id));
     if (!running.length) return { cut: [], answered: false };
     const rows = this.bots.messages(id), answered = (e) => rows.some((r) => ['bot', 'error'].includes(r.role) && !r.side && r.kept !== true && r.answered === e.turnAt);
     const cut = running.filter((e) => !answered(e));
     for (const e of running) this.change(id, e, cut.includes(e) ? 'moved' : 'answered');
-    const bot = this.bots.read(id), held = new Set(bot?.inflight?.eventIds || []);
-    return { cut: cut.filter((e) => !e.eventId || !held.has(e.eventId)).map((e) => e.words), resumed: cut.some((e) => e.resumed), answered: !cut.length };
+    // A turn about a helper's result is never replayed: it is kept for his Retry (holdHelperTurn).
+    return { cut: held ? [] : cut.map((e) => e.words), resumed: cut.some((e) => e.resumed), answered: !cut.length };
   }
 
   /** The list of before this rule (queue.json): each row becomes an entry once, owed or not by what the chat says. Nothing is asked of him. */

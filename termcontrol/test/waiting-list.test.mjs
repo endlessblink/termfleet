@@ -96,6 +96,16 @@ test('the same words sent twice are two messages; what a turn gives back is the 
   const other = f.start(); assert.deepEqual(other.queues.get(f.id), b.queues.get(f.id), 'another process reads the same list');
 });
 
+test('a message that comes before the cut-off turn is picked up takes nothing away from it', async (t) => {
+  const f = await setup(t), dead = f.start(() => new Promise(() => {}));
+  dead.send(f.id, 'MARK-F', { owner: true, sendId: 'f' }); await tick(60); dead.closing = true;
+  const b = f.start(); b.send(f.id, 'MARK-G', { owner: true, sendId: 'g' }); await f.idle(b);
+  assert.equal(f.times('MARK-G') >= 1, true); assert.equal(f.entries(b, 'running').length, 1, 'still known as cut off');
+  b.kick(f.id); await f.idle(b);
+  assert.match(f.asked.at(-1), /cut off by a restart[\s\S]*MARK-F/); assert.equal(f.entries(b).some((e) => ['open', 'taken', 'running'].includes(e.state)), false);
+  const n = f.asked.length; await f.resume(); assert.equal(f.asked.length, n);
+});
+
 test('a saved request that waits behind a turn is named by its entry, not by a fingerprint of its words', async (t) => {
   const f = await setup(t), b = f.start();
   b.running.set(f.id, { turnId: 'x', startedAt: Date.now() });
