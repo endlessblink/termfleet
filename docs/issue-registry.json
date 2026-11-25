@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-24T23:02:26.707Z",
+  "updatedAt": "2026-11-25T13:12:55.794Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21163,6 +21163,111 @@
       "history": [
         {
           "at": "2026-11-24T23:02:26.706Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-207",
+      "title": "Hourly health check calls the installed app old after the coach switch",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Desktop notification every hour says the TermFleet version is old. False alarm: the hourly check runs in the main project folder, which does not yet hold the shipped coach work, so it compares its own older build with the newer installed one.",
+      "rootCause": "",
+      "guard": "After the coach proof, bring the shipped work into the main project folder; then the hourly check must pass there",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Wait for the coach try by Noam; then merge the shipped branch into the main folder",
+      "history": [
+        {
+          "at": "2026-11-25T10:24:35.067Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-208",
+      "title": "Hourly check warns the terminal keeper has no memory ceiling",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "After opening the app from the dock on 25 Nov 12:24 the hourly check warns: running daemon has NO soft memory ceiling. Shows as a normal desktop warning each hour. Not known whether it is new with release c92d8560 or older and previously hidden behind the stale-dock failure.",
+      "rootCause": "",
+      "guard": "Keeper started from the dock must carry the memory ceiling; hourly check shows no warning",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder checks whether the dock start path applies the ceiling, after the coach proof",
+      "history": [
+        {
+          "at": "2026-11-25T10:35:10.165Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-209",
+      "title": "Coach 10:00 routine failed while the desktop app was closed",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 10:00 the health coach routine was recorded as failed: terminal service is not running, bot could not answer. It ran and answered only at 12:24 when the app was opened. Not known whether the old engine behaved the same with the app closed.",
+      "rootCause": "",
+      "guard": "A routine with the app closed either runs or is clearly retried, never silently failed for hours",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder compares with old behaviour before the next piece",
+      "history": [
+        {
+          "at": "2026-11-25T10:35:10.443Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-210",
+      "title": "A bot question card looks open but its answer is refused as closed",
+      "state": "reported",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach question 49e5c9505978: the screen draws it open (strict rule) while the answer check says closed (typed-reply rule: the automatic routine of 13 Nov 10:00 counted as a typed reply). Same on release 6a4cf841.",
+      "rootCause": "",
+      "guard": "For every question in a copied chat, drawn open must equal answer accepted",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides on the single stored question state; nothing is fixed yet",
+      "history": [
+        {
+          "at": "2026-11-25T13:12:55.760Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-211",
+      "title": "The record keeps a message as failed after a retry answered it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach routine 25 Nov 10:00 was marked failed; the retry answered at 12:24 but the record state still says failed. New with the record (c92d8560). No row lost.",
+      "rootCause": "",
+      "guard": "A failed message whose retry answers must end closed in the record",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Fix together with TF-210 after the manager answers",
+      "history": [
+        {
+          "at": "2026-11-25T13:12:55.793Z",
           "type": "created",
           "note": null
         }
