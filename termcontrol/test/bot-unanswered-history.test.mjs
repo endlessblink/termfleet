@@ -5,7 +5,7 @@ import { Bots } from '../bridge/bots.mjs';
 const q=(id,text)=>({id,role:'bot',text:'',question:{text,options:['Yes','No']}});
 const tail=()=>Array.from({length:310},(_,i)=>({id:'later-'+i,role:'bot',text:'Progress '+i}));
 function view(messages){return Bots.prototype.view.call({read:()=>({}),messages:()=>messages,running:new Set(),queues:new Map(),summary:()=>({})},'fixture').messages;}
-test('history window preserves original open questions, not resolved, withdrawn or repeated cards',()=>{
+test('history window preserves every open question; only Noam closes one, never the words of the bot or asking again',()=>{
  const rows=[q('open','Which independent scope should continue?'),
  q('answered','May I publish the separate artifact?'),{id:'answer',role:'operator',answerTo:'answered',text:'Yes'},
  q('consumed','May I remove the obsolete artifact?'),{id:'deleted-consumed',role:'operator',answerTo:'consumed',text:'Yes',deleted:{cancelled:false}},
@@ -15,9 +15,9 @@ test('history window preserves original open questions, not resolved, withdrawn 
  const result=view(rows);
  assert.ok(result.some(m=>m.id==='open'),'old original open question is returned');
  assert.ok(result.some(m=>m.id==='cancelled'&&!m.withdrawn),'cancelled answer allows original question to remain open');
- for(const id of ['answered','consumed','withdrawn','repeat-old'])assert.equal(result.some(m=>m.id===id),false,id+' must not reopen');
+ for(const id of ['answered','consumed'])assert.equal(result.some(m=>m.id===id),false,id+' must not reopen');
  assert.equal(result.filter(m=>m.id==='open').length,1);
- assert.equal(result.filter(m=>m.id==='repeat-new').length,1,'only current original repeated-question identity is retained');
+ for(const id of ['withdrawn','repeat-old','repeat-new'])assert.equal(result.filter(m=>m.id===id).length,1,id+' is still his to answer');
 });
 test('trimming history cannot remove the operator barrier before a later withdrawal',()=>{
  const rows=[q('old-open','Which independent branch should remain?'),{id:'barrier',role:'operator',text:'An unrelated update'},...tail(),{id:'late-withdrawal',role:'bot',text:'Ignore the question above.'}];
@@ -28,8 +28,8 @@ test('long answered history does not copy every full remaining suffix',()=>{
  rows.slice=function(...args){const out=Array.prototype.slice.apply(this,args);copied+=out.length;return out;};
  view(rows);assert.ok(copied<10000,'full-history classification copied '+copied+' entries');
 });
-test('legacy immediate exact choice is answered, but unrelated or routed replies remain open',()=>{
- const rows=[q('legacy','Choose the reporting scope'),{id:'legacy-a',role:'operator',text:'Yes'},
+test('an owner-typed reply answers the open question, routed replies and text of unknown origin do not',()=>{
+ const rows=[{...q('legacy','Choose the reporting scope'),question:{text:'Choose the reporting scope',options:['All','Some']}},{id:'legacy-a',role:'operator',origin:'owner',text:'The whole report'},
  q('ambiguous','Choose a color'),{id:'other',role:'operator',text:'Please inspect the logs'},
  q('routed','Choose a date'),{id:'routed-a',role:'operator',text:'Yes',answerTo:'some-other-card'},...tail()];
  const result=view(rows);

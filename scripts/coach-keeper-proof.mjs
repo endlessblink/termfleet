@@ -22,7 +22,7 @@ const { movedBotBridge, until, sleep } = await import('./lib/moved-bot-bridge.mj
 const { updateBotState, readBotState } = await import('../termcontrol/bridge/bot-stores.mjs');
 const { moveToRecord } = await import('../termcontrol/bridge/chat-record.mjs');
 const { chatStore, parseLines, onRecord } = await import('../termcontrol/bridge/chat-store.mjs');
-const { pendingChatQuestions } = await import('../termcontrol/bridge/continuation-review-observer.mjs');
+const { pendingChatQuestions } = await import('../termcontrol/bridge/question-state.mjs');
 const { requestDaemon } = await import('./termfleetctl.mjs');
 const { readExclusiveLaunchResult } = await import('../termcontrol/bridge/owner-exclusive-launch.mjs');
 const id = '92e6640f5c55', root = '/tmp/p'; fs.mkdirSync(root, { mode: 0o700 });

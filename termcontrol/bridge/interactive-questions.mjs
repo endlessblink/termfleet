@@ -1,23 +1,11 @@
-import { markQuestionResolutions, markRepeatedQuestions, markWithdrawnQuestions, needsLink } from './bot-questions.mjs';
-import { pendingChatQuestions } from './continuation-review-observer.mjs';
+import { needsLink } from './bot-questions.mjs';
+import { questionStates, withQuestionStates } from './question-state.mjs';
 import { interactiveQuestion, normalizeInteractiveAnswer } from '../app/interactive-question-contract.mjs';
 
-/** Use full durable history before pagination; card and notification use this view. */
+/** Use full durable history before pagination; card, list and notification use this view. */
 export function projectInteractiveQuestions(messages) {
-  const reconciled = markQuestionResolutions(messages);
-  let strictPending = new Set();
-  if (reconciled.some(row => row.questionResolution?.source === 'legacy-exact-choice')) {
-    try { strictPending = new Set(pendingChatQuestions(messages)); }
-    catch { /* Ambiguous history cannot reopen an inferred closed card. */ }
-  }
-  const explicit = reconciled.map(row => {
-    if (row.questionResolution?.source !== 'legacy-exact-choice' || !strictPending.has(row.id)) return row;
-    // An adjacent option string is not an answer to this original question.
-    // Match the retained card and readiness guard without creating an answer.
-    const { questionResolution, ...original } = row;
-    return original;
-  });
-  return markRepeatedQuestions(markWithdrawnQuestions(explicit)).map(interactiveQuestion).filter(Boolean);
+  const unclear = new Set(questionStates(messages).filter(s => s.ambiguous).map(s => s.id));
+  return withQuestionStates(messages).filter(row => !unclear.has(row?.id)).map(interactiveQuestion).filter(Boolean);
 }
 
 /**

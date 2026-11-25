@@ -6,8 +6,8 @@ import path from 'node:path';
 import net from 'node:net';
 import {spawn} from 'node:child_process';
 import {Bots,handoverText} from '../bridge/bots.mjs';
-import {markQuestionResolutions} from '../bridge/bot-questions.mjs';
-import {pendingChatQuestions} from '../bridge/continuation-review-observer.mjs';
+import { withQuestionStates } from '../bridge/question-state.mjs';
+import {pendingChatQuestions} from '../bridge/question-state.mjs';
 import {questionStateContext} from '../bridge/question-context.mjs';
 import {validateInteractiveAnswer} from '../bridge/interactive-questions.mjs';
 
@@ -24,12 +24,12 @@ for(const [name,audit,source]of[
  ['null audit',null,'unknown'],
 ])test(`derived ${name} does not invent owner attribution`,()=>{
  const rows=[{id:'q',role:'bot',question:{text:'Original?',options:['A','B']}},{id:'resolution',role:'question-resolution',questionId:'q',resolution:'dismissed',audit}];
- const before=structuredClone(rows),projected=markQuestionResolutions(rows);
+ const before=structuredClone(rows),projected=withQuestionStates(rows);
  assert.equal(projected[0].questionResolution.source,source);
  assert.equal(projected[0].questionResolution.state,'dismissed');assert.deepEqual(rows,before);
 });
 test('legacy unaudited resolution projection remains compatible',()=>{
- const projected=markQuestionResolutions([{id:'q',role:'bot',question:{text:'Original?',options:['A','B']}},{id:'legacy',role:'question-resolution',questionId:'q',resolution:'dismissed'}]);
+ const projected=withQuestionStates([{id:'q',role:'bot',question:{text:'Original?',options:['A','B']}},{id:'legacy',role:'question-resolution',questionId:'q',resolution:'dismissed'}]);
  assert.equal(projected[0].questionResolution.source,'owner');
 });
 function fixture(t){
@@ -60,7 +60,7 @@ test('EROFS append never confirms a resolution and retains both independent ques
  f.bots.append=()=>{throw Object.assign(Error('private read-only fixture'),{code:'EROFS'});};
  assert.throws(()=>f.bots.resolveQuestion(f.bot.id,f.original.id,'dismissed',trusted),/unconfirmed/i);
  assert.deepEqual(fs.readFileSync(f.file),before);
- for(const id of[f.original.id,other.id])assert.equal(markQuestionResolutions(new Bots({dir:f.bots.dir}).messages(f.bot.id)).find(x=>x.id===id).questionResolution,undefined);
+ for(const id of[f.original.id,other.id])assert.equal(withQuestionStates(new Bots({dir:f.bots.dir}).messages(f.bot.id)).find(x=>x.id===id).questionResolution,undefined);
 });
 
 for(const failure of['fsync','readback'])test(`${failure} uncertainty is not success and retry confirms the same single saved event`,t=>{
@@ -74,7 +74,7 @@ for(const failure of['fsync','readback'])test(`${failure} uncertainty is not suc
  assert.equal(f.bots.messages(f.bot.id).filter(x=>x.role==='question-resolution').length,1);
  assert.deepEqual(new Bots({dir:f.bots.dir}).resolveQuestion(f.bot.id,f.original.id,'dismissed',trusted),{ok:true});
  assert.deepEqual(fs.readFileSync(f.file),uncertain);
- const projected=markQuestionResolutions(new Bots({dir:f.bots.dir}).messages(f.bot.id));
+ const projected=withQuestionStates(new Bots({dir:f.bots.dir}).messages(f.bot.id));
  assert.equal(projected.find(x=>x.id===f.original.id).questionResolution.state,'dismissed');
  assert.equal(projected.find(x=>x.id===other.id).questionResolution,undefined);
 });
@@ -122,7 +122,7 @@ test('audit additions preserve stale-answer and terminal-target protections',t=>
 });
 
 test('explicit reopen is exact, durable, repeat-safe and supports dismiss reopen dismiss cycles',t=>{
- const f=fixture(t),file=()=>fs.readFileSync(f.file),state=()=>markQuestionResolutions(new Bots({dir:f.bots.dir}).messages(f.bot.id)).find(x=>x.id===f.original.id).questionResolution;
+ const f=fixture(t),file=()=>fs.readFileSync(f.file),state=()=>withQuestionStates(new Bots({dir:f.bots.dir}).messages(f.bot.id)).find(x=>x.id===f.original.id).questionResolution;
  assert.ok(f.bots.resolveQuestion(f.bot.id,f.original.id,'reopened',trusted).error);
  f.bots.resolveQuestion(f.bot.id,f.original.id,'dismissed',trusted);
  assert.deepEqual(f.bots.resolveQuestion(f.bot.id,f.original.id,'reopened',trusted),{ok:true});
@@ -146,7 +146,7 @@ test('late reopen cannot erase a genuine answer or explicit answered state',t=>{
   const before=fs.readFileSync(f.file);
   assert.ok(f.bots.resolveQuestion(f.bot.id,f.original.id,'reopened',trusted).error);
   assert.deepEqual(fs.readFileSync(f.file),before);
-  assert.equal(markQuestionResolutions(f.bots.messages(f.bot.id)).find(x=>x.id===f.original.id).questionResolution.state,'answered');
+  assert.equal(withQuestionStates(f.bots.messages(f.bot.id)).find(x=>x.id===f.original.id).questionResolution.state,'answered');
  }
 });
 
@@ -183,7 +183,7 @@ test('explicit historical answered management persists beyond legacy choice and 
  const f=fixture(t),original=f.bots.append(f.bot.id,{role:'bot',question:{text:'Should paper-bot add pictures?',options:['Yes, add pictures','No, keep text only']}});
  const answer=f.bots.append(f.bot.id,{role:'operator',text:'Yes, add pictures'});
  const before=fs.readFileSync(f.file),rows=f.bots.messages(f.bot.id);
- assert.equal(markQuestionResolutions(rows).find(row=>row.id===original.id).questionResolution.source,'legacy-exact-choice');
+ assert.equal(withQuestionStates(rows).find(row=>row.id===original.id).questionResolution,undefined,'a matching word of unknown origin is not his answer');
  assert.ok(pendingChatQuestions(rows).includes(original.id));
  assert.deepEqual(f.bots.resolveQuestion(f.bot.id,original.id,'answered',trusted),{ok:true});
  const reopened=new Bots({dir:f.bots.dir,run:()=>{throw Error('Historical resolution cannot execute');}}),saved=reopened.messages(f.bot.id),resolution=saved.findLast(row=>row.role==='question-resolution'&&row.questionId===original.id);

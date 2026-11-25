@@ -39,10 +39,13 @@ test('reply to a checklist card and to a question card, on phone and PC', { time
         ];
         fs.appendFileSync(path.join(cfg, 'bots', botId, 'chat.jsonl'), cards.map((c) => JSON.stringify(c)).join('\n') + '\n');
       }
+      // A reply to a question card is the answer to it, so the PC gets a question of its own.
+      const qid = phone ? 'q1' : 'q2';
+      if (!phone) fs.appendFileSync(path.join(cfg, 'bots', botId, 'chat.jsonl'), JSON.stringify({ id: 'q2', at: Date.now(), role: 'bot', text: '', question: { text: 'Which format?', options: ['Short', 'Long'] } }) + '\n');
       await p.evaluate((id) => { location.hash = 'bot:' + id; }, botId);
       await p.waitForSelector('[data-card-reply="list1"] .card-reply');
-      await p.waitForSelector('[data-card-reply="q1"] .card-reply');
-      for (const [card, title, words] of [['list1', /List: Which screens to fix first/, phone ? 'do Login first' : 'skip Menu'], ['q1', /Question: Which format\?/, phone ? 'neither, a table' : 'Short but with links']]) {
+      await p.waitForSelector(`[data-card-reply="${qid}"] .card-reply`);
+      for (const [card, title, words] of [['list1', /List: Which screens to fix first/, phone ? 'do Login first' : 'skip Menu'], [qid, /Question: Which format\?/, phone ? 'neither, a table' : 'Short but with links']]) {
         if (phone) await p.locator(`[data-card-reply="${card}"] .card-reply`).tap(); else await p.locator(`[data-card-reply="${card}"]`).click({ button: 'right', position: { x: 20, y: 12 } });
         await p.waitForSelector('.reply-preview:not([hidden])');
         assert.match(await p.locator('.reply-preview').innerText(), title);

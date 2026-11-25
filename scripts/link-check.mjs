@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
-import { pendingChatQuestions } from '../termcontrol/bridge/continuation-review-observer.mjs';
+import { pendingChatQuestions } from '../termcontrol/bridge/question-state.mjs';
 import { chatStore } from '../termcontrol/bridge/chat-store.mjs';
 import { helperEventId } from '../termcontrol/bridge/helper-completions.mjs';
 

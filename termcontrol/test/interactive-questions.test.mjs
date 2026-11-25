@@ -55,16 +55,16 @@ test('persisted answer survives reconnect, rejects another send and leaves concu
   assert.equal(project(restored).at(-1).status, 'pending');
 });
 
-test('dismissal remains distinct from answer and withdrawal; all closed states reject sends', () => {
+test('dismissal remains distinct from answer; closed states reject sends, a withdrawal by the bot closes nothing', () => {
   for (const resolution of ['dismissed', 'answered']) {
     const messages = [q(), { id: 'r1', role: 'question-resolution', questionId: 'q1', resolution }];
     assert.equal(project(messages)[0].status, resolution);
     assert.equal(validate(reload(messages), 'q1', 'Yes').code, 'question-closed');
   }
-  const withdrawn = [q(), { id: 'w1', role: 'bot', text: 'Ignore the question above.' }];
-  assert.equal(project(withdrawn)[0].status, 'withdrawn');
-  assert.equal(validate(withdrawn, 'q1', 'Yes').code, 'question-closed');
-  assert.deepEqual(project([q(), q('q2')]).map(c => c.status), ['withdrawn', 'pending']);
+  const taken = [q(), { id: 'w1', role: 'bot', text: 'Ignore the question above.' }];
+  assert.equal(project(taken)[0].status, 'pending', 'the bot itself closes nothing');
+  assert.equal(validate(taken, 'q1', 'Yes').ok, true);
+  assert.deepEqual(project([q(), q('q2')]).map(c => c.status), ['pending', 'pending']);
 });
 
 test('cancelled/unrelated answers remain pending; adjacent option does not invent an explicit answer', () => {
@@ -153,13 +153,13 @@ test('real send appends one answer and continues once despite distinct send IDs 
   const bots = new Bots(options);
   const { bot } = bots.create({ name: 'Question once', cwd: os.tmpdir() });
   const card = bots.append(bot.id, { role: 'bot', text: '', question: q().question });
-  const first = bots.send(bot.id, 'Tomorrow morning', { answerTo: card.id, sendId: 'answer-first' });
+  const first = bots.send(bot.id, 'Tomorrow morning', { owner: true, answerTo: card.id, sendId: 'answer-first' });
   assert.equal(first.message.answerTo, card.id);
-  assert.ok(bots.send(bot.id, 'Different answer', { answerTo: card.id, sendId: 'answer-second' }).error);
+  assert.ok(bots.send(bot.id, 'Different answer', { owner: true, answerTo: card.id, sendId: 'answer-second' }).error);
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(calls.length, 1, 'exactly one fake continuation, no provider inference');
   const restored = new Bots(options);
-  assert.ok(restored.send(bot.id, 'No', { answerTo: card.id, sendId: 'answer-third' }).error);
+  assert.ok(restored.send(bot.id, 'No', { owner: true, answerTo: card.id, sendId: 'answer-third' }).error);
   const answers = restored.messages(bot.id).filter(message => message.answerTo === card.id);
   assert.equal(answers.length, 1);
   assert.equal(answers[0].id, first.message.id);
@@ -195,10 +195,10 @@ test('fresh process reconciles legacy history without migration or rewriting any
   assert.equal(child.status, 0, child.stderr);
   const result = JSON.parse(child.stdout);
   assert.deepEqual(result.cards.map(card => [card.id, card.status]), [
-    ['legacy', 'pending'], ['dismissed', 'dismissed'], ['withdrawn', 'withdrawn'], ['pending', 'pending'],
+    ['legacy', 'pending'], ['dismissed', 'dismissed'], ['withdrawn', 'pending'], ['pending', 'pending'],
   ]);
   assert.equal(result.cards[0].answer, undefined);
-  assert.deepEqual(result.errors, [null, 'question-closed', 'question-closed', 'unknown-question']);
+  assert.deepEqual(result.errors, [null, 'question-closed', null, 'unknown-question']);
   assert.equal(result.own.answerTo, 'pending');
   assert.equal(result.own.text, 'בשעה תשע');
   assert.equal(result.choice.questionAnswer.optionId, 'pending:1');
@@ -217,7 +217,7 @@ test('typed choice metadata and saved-send replay survive a fresh process with z
     run: async input => { calls.push(input); return { text: 'Recorded.' }; } });
   const { bot } = bots.create({ name: 'Typed replay', cwd: os.tmpdir() });
   const card = bots.append(bot.id, q('typed'));
-  const first = bots.send(bot.id, '', { answerTo: card.id, questionAnswer: { kind: 'choice', optionId: 'typed:1' }, sendId: 'typed-original' });
+  const first = bots.send(bot.id, '', { owner: true, answerTo: card.id, questionAnswer: { kind: 'choice', optionId: 'typed:1' }, sendId: 'typed-original' });
   assert.equal(first.message.text, 'No');
   assert.deepEqual(first.message.questionAnswer, { kind: 'choice', optionId: 'typed:1' });
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
@@ -228,9 +228,9 @@ test('typed choice metadata and saved-send replay survive a fresh process with z
     let calls = 0;
     const bots = new Bots({ dir: process.argv[1], checks: { home: process.argv[1], socket: '/nonexistent-fixture' }, notify: () => {}, run: async () => { calls++; throw Error('unexpected continuation'); } });
     const id = process.argv[2];
-    const replay = bots.send(id,'No',{answerTo:'typed',questionAnswer:{kind:'choice',optionId:'typed:1'},sendId:'typed-original'});
-    const duplicate = bots.send(id,'Yes',{answerTo:'typed',sendId:'typed-different'});
-    const unknown = bots.send(id,'Yes',{answerTo:'absent',sendId:'typed-unknown'});
+    const replay = bots.send(id,'No',{owner:true,answerTo:'typed',questionAnswer:{kind:'choice',optionId:'typed:1'},sendId:'typed-original'});
+    const duplicate = bots.send(id,'Yes',{owner:true,answerTo:'typed',sendId:'typed-different'});
+    const unknown = bots.send(id,'Yes',{owner:true,answerTo:'absent',sendId:'typed-unknown'});
     await new Promise(resolve => setTimeout(resolve,10));
     console.log(JSON.stringify({replay,duplicate,unknown,calls,queued:(bots.queues.get(id)||[]).length}));
   `, dir, bot.id, new URL('../bridge/bots.mjs', import.meta.url).href], { encoding: 'utf8', timeout: 10000 });

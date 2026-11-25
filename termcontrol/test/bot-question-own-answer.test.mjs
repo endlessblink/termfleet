@@ -25,13 +25,13 @@ test('an answer sent for a card is stored with it, and the bot is told which que
   bots.send(bot.id, 'hi');
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await wait(5);
   const card = bots.messages(bot.id).find((m) => m.question);
-  const r = bots.send(bot.id, 'רק אחרי הבדיקות', { answerTo: card.id });
+  const r = bots.send(bot.id, 'רק אחרי הבדיקות', { owner: true, answerTo: card.id });
   assert.equal(r.message.answerTo, card.id);
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await wait(5);
   assert.ok(bots.queues.get(bot.id)?.length === 0 || !bots.queues.get(bot.id)?.length);
   // A stale/unknown card must not turn an attempted answer into an unrelated instruction.
   const before = bots.messages(bot.id);
-  assert.equal(bots.send(bot.id, 'x', { answerTo: 'nope' }).code, 'unknown-question');
+  assert.equal(bots.send(bot.id, 'x', { owner: true, answerTo: 'nope' }).code, 'unknown-question');
   assert.deepEqual(bots.messages(bot.id), before);
 });
 

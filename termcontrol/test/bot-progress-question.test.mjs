@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { recoverProgressQuestion,recoverProgressQuestions,parseQuestion,markQuestionResolutions } from '../bridge/bot-questions.mjs';
+import { recoverProgressQuestion,recoverProgressQuestions,parseQuestion } from '../bridge/bot-questions.mjs';
+import { withQuestionStates } from '../bridge/question-state.mjs';
 const question='Question 1: When you say “add this today” without giving a time, what should Desk do?\n- Save it under today without a time, then confirm the save (recommended)\n- Ask me for a time before saving\n- Keep it as a proposal until I approve the whole day’s plan';
 const final='Waiting for your answer to Question 1.';
 const expected=['Save it under today without a time, then confirm the save','Ask me for a time before saving','Keep it as a proposal until I approve the whole day’s plan'];
@@ -42,10 +43,10 @@ test('projection cannot bypass preview-link protection for visual choices',()=>{
 });
 test('projected original final receives answer and dismissal without changing audit identity',()=>{
   const reply={id:'operator-answer',role:'operator',answerTo:answer.id,text:expected[0]};
-  let out=markQuestionResolutions(recoverProgressQuestions([progress,answer,reply]));
+  let out=withQuestionStates(recoverProgressQuestions([progress,answer,reply]));
   assert.deepEqual(out[1].questionResolution,{state:'answered',source:'answerTo',id:reply.id,text:reply.text});
   const dismissal={id:'owner-dismissal',role:'question-resolution',questionId:answer.id,resolution:'dismissed'};
-  out=markQuestionResolutions(recoverProgressQuestions([progress,answer,dismissal]));
+  out=withQuestionStates(recoverProgressQuestions([progress,answer,dismissal]));
   assert.deepEqual(out[1].questionResolution,{state:'dismissed',source:'owner',id:dismissal.id,text:''});assert.equal(out[2],dismissal);
 });
 test('a genuine new owner turn is the structured-card duplicate boundary',()=>{

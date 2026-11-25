@@ -8,7 +8,7 @@ import {Bots} from '../bridge/bots.mjs';
 import {questionBudgetCurrent,questionContinuationCurrent,questionTaskDigest} from '../../scripts/lib/question-task-binding.mjs';
 import {workflowScopeCurrent} from '../../scripts/lib/bot-caller.mjs';
 import {assignmentClaim,assignmentDigest} from '../../scripts/lib/owner-assignment.mjs';
-import {pendingChatQuestions} from '../bridge/continuation-review-observer.mjs';
+import {pendingChatQuestions} from '../bridge/question-state.mjs';
 import { changeGeneration } from './fixtures/change-generation.mjs';
 
 // Prospective contract only. All saved messages and the injected runner are private fixtures.
@@ -96,7 +96,7 @@ for(const mode of ['legacy-unbound','incidental-text','no-original-authority','d
   if(mode==='dismissed')assert.equal(receipt.code,'question-closed');else assert.equal(receipt.ok,true);
   assert.equal(f.bots.read(f.id).ownerTaskReturn?.claimId,claimId,'existing authority must not silently be renewed or rebound');
   if(f.callers.length>1)assert.equal(f.callers.at(-1).workflowScope??null,null);
-  if(mode==='incidental-text')assert.ok(pendingChatQuestions(f.bots.strictTaskChat(f.id)).includes(f.card.id),'ordinary matching words are not an exact answer');
+  if(mode==='incidental-text')assert.equal(pendingChatQuestions(f.bots.strictTaskChat(f.id)).includes(f.card.id),false,'what he types is his reply, but it never carries the original task authority');
  });
 
 const rewriteChat=(f,transform)=>fs.writeFileSync(path.join(f.bots.folder(f.id),'chat.jsonl'),transform(f.bots.strictTaskChat(f.id)).map(r=>JSON.stringify(r)+'\n').join(''));

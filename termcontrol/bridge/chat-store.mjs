@@ -110,6 +110,7 @@ export class RecordChat {
   /** What the engine just said decides where his messages stand: a step means working, a reply or a failure ends them. */
   settle(row, order) {
     const ends = row.role === 'bot' && !row.side ? ['closed', 'Answered'] : ['error', 'needs-you'].includes(row.role) ? ['failed', 'The bot could not answer'] : row.role === 'note' && row.answered ? ['failed', 'Stopped by Noam'] : null;
+    if (row.kept) return; // held for Retry, not over: the answer to the retry is what closes it
     if (!ends && row.role !== 'activity') return;
     for (const [id, open] of this.lines.openOwner()) {
       const said = JSON.parse(open.line);

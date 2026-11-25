@@ -1,38 +1,11 @@
 import { createHash } from 'node:crypto';
-import { markQuestionResolutions } from './bot-questions.mjs';
+import { pendingChatQuestions } from './question-state.mjs';
 
 // Observation for an advisory, tools-disabled review. No execution permission is
 // returned: missing coverage stays explicit even when an observed list is empty.
 const unknown = reason => ({ state: 'unknown', refs: [], reason });
 const present = value => typeof value === 'string' && value.trim().length > 0;
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-
-// This input is the host's strict whole-chat read, never the paginated UI view.
-// Reuse explicit durable answer/resolution semantics, excluding presentation
-// heuristics (withdrawn/repeated) and legacy implicit choice matching.
-export function pendingChatQuestions(chat) {
-  const seen = new Set(), explicit = [], terminal = [];
-  for (const row of chat) {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Invalid chat row');
-    if (row.role === 'bot' && row.question) {
-      if (!present(row.id) || seen.has(row.id)) throw new Error('Ambiguous question identity');
-      seen.add(row.id);
-      const { questionResolution, ...original } = row;
-      explicit.push(original);
-    } else if (row.role === 'question-resolution' && seen.has(row.questionId)
-      && present(row.id) && ['answered', 'dismissed', 'reopened'].includes(row.resolution)) {
-      explicit.push(row);
-    } else if (row.role === 'operator' && seen.has(row.answerTo) && present(row.id) && present(row.text)
-      && row.deleted?.cancelled !== true && !row.from && !row.replyTo && !row.goAheadTo && !row.listTo) {
-      explicit.push(row);
-    } else if (row.role === 'terminal-ask' && row.settled !== true) {
-      if (!present(row.id)) throw new Error('Missing terminal question identity');
-      terminal.push(row.id);
-    }
-  }
-  return [...new Set([...markQuestionResolutions(explicit)
-    .filter(row => row.role === 'bot' && !row.questionResolution).map(row => row.id), ...terminal])];
-}
 
 export function createContinuationReviewObserver({ automatic, bots, currentPanes, readHelpers,
   readChat, loadItems, readLifecycle, readQuestion, now = Date.now }) {

@@ -1711,6 +1711,11 @@ const handle = async (req, res) => {
               : url.pathname === '/api/bot/profile/accept' ? bots.acceptProfile(body.id, body)
                 : url.pathname === '/api/bot/profile/dismiss' ? bots.dismissProfile(body.id)
             : bots.remove(body.id);
+      // The question closed after his screen was drawn. A tap is not sent and the card comes back as it now is, so the screen
+      // draws it closed. Words he wrote are never dropped: they go to the bot as his message.
+      if (result?.code === 'question-closed') result = body.questionAnswer?.kind === 'text' && body.questionAnswer.text
+        ? bots.send(body.id, body.questionAnswer.text, { owner: true, sendId: body.sendId })
+        : { ok: true, sent: false, code: result.code, question: result.question, notice: result.error };
     } catch (error) { result = { error: error.message || 'That did not work.' }; }
     return json(res, result.error ? 400 : 200, result);
   }

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseQuestion, QUESTION_RULE, needsLink, markWithdrawnQuestions, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
+import { withQuestionStates } from '../bridge/question-state.mjs';
+import { parseQuestion, QUESTION_RULE, needsLink, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
 import { viewHref, resolveView } from '../bridge/question-view.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
 
@@ -78,22 +79,13 @@ test('every bot is told never to ask him to choose between things he cannot see'
 
 // Noam 2026-10-24 (same screen): "אין שום סיבה לחזרה הזו!!!!" — an old card stayed live after
 // the bot said to ignore it, and the same reply came twice.
-test('a question the bot takes back shows as no longer needed', () => {
-  const card = (id, text, options = ['Look A', 'Look B', 'Look C']) => ({ id, role: 'bot', text: '', question: { text, options } });
-  const out = markWithdrawnQuestions([
-    card('q1', 'Which of the three looks do you want for the app?'),
-    { id: 'b1', role: 'bot', text: "I'll send you the updated page when it's ready. Until then, ignore the question above.", question: { text: 'Which of the three looks do you want for the app?', options: ['Look A', 'Look B', 'Look C'] } },
-    card('q2', 'Should dark mode get brighter colors?', ['Yes', 'No']),
-  ]);
-  assert.equal(out[0].withdrawn, true);
-  assert.equal(out[1].withdrawn, true, 'the same card attached to the message that takes it back is withdrawn too');
-  assert.equal(out[2].withdrawn, undefined, 'a new question after it stays live');
-  // he answered first: nothing to withdraw
-  const answered = markWithdrawnQuestions([card('q1', 'Which look?'), { id: 'o', role: 'operator', text: 'Look A' }, { id: 'b', role: 'bot', text: 'Ignore the question above.' }]);
-  assert.equal(answered[0].withdrawn, undefined);
-  // Hebrew and plain "no longer needed"
-  assert.equal(markWithdrawnQuestions([card('q', 'Which look?'), { id: 'b', role: 'bot', text: 'תתעלם מהשאלה למעלה' }])[0].withdrawn, true);
-  assert.equal(markWithdrawnQuestions([card('q', 'Which look?'), { id: 'b', role: 'bot', text: 'That question is no longer needed.' }])[0].withdrawn, true);
+// 25 Nov: only Noam closes a question. The bot's own words never do, so a card and its answer check cannot disagree.
+test('words of the bot that take a question back do not close it', () => {
+  const card = (id, text) => ({ id, role: 'bot', text: '', question: { text, options: ['Look A', 'Look B'] } });
+  for (const text of ['Until then, ignore the question above.', 'תתעלם מהשאלה למעלה', 'That question is no longer needed.']) {
+    const [out] = withQuestionStates([card('q1', 'Which of the looks?'), { id: 'b1', role: 'bot', text }]);
+    assert.equal(out.withdrawn, undefined); assert.equal(out.questionResolution, undefined);
+  }
   assert.match(QUESTION_RULE, /no longer needed/);
 });
 

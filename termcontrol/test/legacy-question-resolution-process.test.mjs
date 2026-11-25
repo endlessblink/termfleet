@@ -11,7 +11,7 @@ test('authenticated historical management settles the legacy-collision blocker d
  const pause=path.join(cfg,'automatic-actions.paused');fs.writeFileSync(pause,'Private question test remains paused.');
  const source=process.env.TF_RESOLUTION_SOURCE||new URL('../',import.meta.url).pathname;
  const botsUrl=fs.realpathSync(path.join(source,'bridge/bots.mjs'));
- const {pendingChatQuestions}=await import(pathToFileURL(path.join(source,'bridge/continuation-review-observer.mjs')));
+ const {pendingChatQuestions}=await import(pathToFileURL(path.join(source,'bridge/question-state.mjs')));
  const wrapper=path.join(root,'private-bots.mjs'),loader=path.join(root,'loader.mjs'),calls=path.join(root,'calls.jsonl');
  fs.writeFileSync(wrapper,`import fs from 'node:fs';import path from 'node:path';import{Bots as Original}from${JSON.stringify(pathToFileURL(botsUrl).href+'?private-question')};export * from${JSON.stringify(pathToFileURL(botsUrl).href+'?private-question')};export class Bots extends Original{constructor(options){super({...options,fill:()=>null,callerIssuer:()=>null,run:async()=>{fs.appendFileSync(${JSON.stringify(calls)},JSON.stringify({fakeInvocation:true})+'\\n');return{text:'Isolated answer received. No external action performed.'};}});this.ownerWordsBase=${JSON.stringify(path.join(root,'owner'))};this.requirementsDir=${JSON.stringify(path.join(root,'requests'))};}preflight(){return{ok:true};}terminalDigest(){return '';}liveNow(){return null;}returnIfReset(){}freshStartIfFull(){}}`);
  fs.writeFileSync(loader,`import{registerHooks}from'node:module';registerHooks({resolve(s,c,next){const r=next(s,c);if(r.url===${JSON.stringify(pathToFileURL(botsUrl).href)})return{url:${JSON.stringify(pathToFileURL(wrapper).href)},shortCircuit:true};return r;}});`);

@@ -19,11 +19,11 @@ for(const [name,reply]of[
  const context=questionStateContext([{id:'q',role:'bot',question:{text:'Which meals?',options:['All meals','Dinner only']}},{id:'reply',...reply}]);
  assert.match(context.text,/"id":"q","state":"pending","answerKnown":false/);
 });
-test('working context accepts exact direct answer and refuses unaudited resolution or ambiguous IDs',()=>{
+test('working context accepts exact direct answer and never takes an unaudited mark for known words, nor ambiguous IDs',()=>{
  const q={id:'q',role:'bot',question:{text:'Which meals?',options:['All meals','Dinner only']}};
  assert.match(questionStateContext([q,{id:'answer',role:'operator',answerTo:'q',text:'All meals'}]).text,/"state":"answered","answerKnown":true/);
  assert.match(questionStateContext([q,{id:'answer',role:'operator',answerTo:'q',text:'All meals'},{id:'late-dismiss',role:'question-resolution',questionId:'q',resolution:'dismissed'}]).text,/"state":"answered","answerKnown":true/);
- assert.match(questionStateContext([q,{id:'resolution',role:'question-resolution',questionId:'q',resolution:'answered'}]).text,/"state":"pending","answerKnown":false/);
+ assert.match(questionStateContext([q,{id:'resolution',role:'question-resolution',questionId:'q',resolution:'answered'}]).text,/"state":"answered","answerKnown":false/);
  assert.match(questionStateContext([q,{...q},{id:'answer',role:'operator',answerTo:'q',text:'All meals'}]).text,/"state":"pending","answerKnown":false/);
 });
 

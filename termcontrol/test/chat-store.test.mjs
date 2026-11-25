@@ -167,3 +167,16 @@ test('nobody but the owner source can store his words', async (t) => {
   assert.equal(store.lines.openOwner().size, 0); store.text(); assert.equal(store.lines.refused.length, 1);
   assert.throws(() => store.strictText(), /unavailable/, 'nothing is decided on a history with a refused line');
 });
+
+test('a message kept for Retry is not failed: the answer to the retry closes it; a real failure still ends it', async (t) => {
+  const f = fixture(t); await moveToRecord(f.folder, { approved: true }); f.keeper();
+  const store = chatStore(f.folder), state = async (id) => { await until('settled', () => !inbox(f.folder).length); return store.lines.open().prepare("SELECT e.payload,s.state FROM states s JOIN entries e ON e.id=s.entry WHERE e.kind='owner-message'").all().find((r) => JSON.parse(JSON.parse(r.payload).line).id === id)?.state; };
+  store.append({ id: 'routine', at: 100, role: 'operator', origin: 'system', text: 'Animation reminder' });
+  store.append({ id: 'n1', at: 101, role: 'needs-you', text: 'The terminal service is not running. Open it, then tap Retry.', kept: true });
+  assert.equal(await state('routine'), 'waiting');
+  store.append({ id: 'r1', at: 200, role: 'bot', text: 'Done.', answered: 150 });
+  assert.equal(await state('routine'), 'closed');
+  store.append({ id: 'm2', at: 300, role: 'operator', text: 'again' }); store.append({ id: 'e2', at: 301, role: 'error', text: 'failed', answered: 300 });
+  assert.equal(await state('m2'), 'failed');
+  assert.equal(store.lines.refused.length, 0);
+});

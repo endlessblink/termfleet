@@ -39,7 +39,7 @@ import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-d
 import { findOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
 import { botRequirementsCommand } from './lib/requirements-command-client.mjs';
 import { resolveBotCaller, readBotCallerMessages } from './lib/bot-caller.mjs';
-import { pendingChatQuestions } from '../termcontrol/bridge/continuation-review-observer.mjs';
+import { pendingChatQuestions } from '../termcontrol/bridge/question-state.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from '../termcontrol/bridge/bot-requirements-command.mjs';
 import { requirementsAdvisory } from './lib/requirements-advisory.mjs';
 import { recordRepairIntake } from './lib/reliability-intake.mjs';

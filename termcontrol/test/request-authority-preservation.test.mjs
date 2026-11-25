@@ -11,7 +11,7 @@ const moduleUrl = name => process.env.TF_AUTHORITY_TEST_MODULE_DIR
   ? pathToFileURL(path.join(process.env.TF_AUTHORITY_TEST_MODULE_DIR, name))
   : new URL(`../bridge/${name}`, import.meta.url);
 const { loadLedger, record } = await import(moduleUrl('requirements.mjs'));
-const { markQuestionResolutions } = await import(moduleUrl('bot-questions.mjs'));
+const { withQuestionStates } = await import(moduleUrl('question-state.mjs'));
 const { promptObservation } = await import(moduleUrl('prompt-lifecycle.mjs'));
 
 test('an unscoped stale archive event cannot retire partial work or clear its missing proof', t => {
@@ -31,13 +31,14 @@ test('an unscoped stale archive event cannot retire partial work or clear its mi
   assert.deepEqual(item.assigned, [{ pane: 'terminal-fixture', delivery: 'D-aabbccdd', at: 2, by: null }]);
 });
 
-test('unrelated owner text and a bot reply leave the original approval question pending', () => {
+test('unrelated owner text, a routine and a bot reply leave the original approval question pending', () => {
   const messages = [
     { id: 'approval', role: 'bot', question: { text: 'May I deploy the change?', options: ['Approve', 'Decline'] } },
-    { id: 'unrelated', role: 'operator', text: 'What is the weather?' },
+    { id: 'unrelated', role: 'operator', origin: 'owner', text: 'What is the weather?' },
+    { id: 'routine', role: 'operator', origin: 'system', text: 'Approve' },
     { id: 'reply', role: 'bot', text: 'Sunny.' },
   ];
-  assert.equal(markQuestionResolutions(messages)[0].questionResolution, undefined);
+  assert.equal(withQuestionStates(messages)[0].questionResolution, undefined);
 });
 
 test('an unreadable screen with an idle sidecar does not prove an approval absent', () => {

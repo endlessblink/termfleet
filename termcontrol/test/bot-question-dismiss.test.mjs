@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import { Bots } from '../bridge/bots.mjs';
-import { markQuestionResolutions } from '../bridge/bot-questions.mjs';
+import { withQuestionStates } from '../bridge/question-state.mjs';
 
 function resolutionFixture(t, messages) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-dismiss-unit-'));
@@ -24,26 +24,26 @@ test('dismissal records an honest resolution, validates input and never answers 
   assert.ok(resolve('q', 'invalid').error);
   assert.ok(resolve('terminal', 'dismissed').error);
   assert.deepEqual(resolve('q', 'dismissed'), { ok: true });
-  assert.equal(markQuestionResolutions(messages)[0].questionResolution.state, 'dismissed');
+  assert.equal(withQuestionStates(messages)[0].questionResolution.state, 'dismissed');
   resolve('q', 'dismissed');
   assert.equal(messages.filter(m => m.role === 'question-resolution').length, 1);
   assert.equal(messages.some(m => m.role === 'operator'), false);
   fixture.append(null, { id: 'other', role: 'bot', question: { text: 'Another?', options: ['Yes'] } });
   resolve('other');
-  assert.equal(markQuestionResolutions(messages).find(m => m.id === 'other').questionResolution.state, 'answered');
+  assert.equal(withQuestionStates(messages).find(m => m.id === 'other').questionResolution.state, 'answered');
 });
 
 test('dismissal arriving after an answer preserves the answer and its audit history', t => {
   for (const answer of [{ id: 'reply', role: 'operator', answerTo: 'q', text: 'Yes' },
-    { id: 'legacy-reply', role: 'operator', text: 'No' },
+    { id: 'typed-reply', role: 'operator', origin: 'owner', text: 'Blue' },
     { id: 'resolved', role: 'question-resolution', questionId: 'q', resolution: 'answered' }]) {
-    const messages = [{ id: 'q', role: 'bot', question: { text: 'Choice?', options: ['Yes', 'No'] } }, answer];
+    const messages = [{ id: 'q', role: 'bot', question: { text: 'Choice?', options: ['Red', 'Blue'] } }, answer];
     const fixture = resolutionFixture(t, messages);
-    const before = structuredClone(markQuestionResolutions(messages)[0].questionResolution);
+    const before = structuredClone(withQuestionStates(messages)[0].questionResolution);
     const original = structuredClone(messages);
     assert.deepEqual(Bots.prototype.resolveQuestion.call(fixture, 'bot', 'q', 'dismissed'), { ok: true });
-    assert.equal(markQuestionResolutions(messages)[0].questionResolution.state, 'answered');
-    assert.deepEqual(markQuestionResolutions(messages)[0].questionResolution, before, 'answer identity, source and text survive stale removal');
+    assert.equal(withQuestionStates(messages)[0].questionResolution.state, 'answered');
+    assert.deepEqual(withQuestionStates(messages)[0].questionResolution, before, 'answer identity, source and text survive stale removal');
     assert.deepEqual(messages, original, 'original answer history stays byte-for-byte equivalent');
     assert.equal(messages.length, 2, 'stale removal does not rewrite a completed answer');
   }

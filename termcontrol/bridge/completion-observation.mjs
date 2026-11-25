@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { pendingChatQuestions } from './continuation-review-observer.mjs';
+import { pendingChatQuestions } from './question-state.mjs';
 import { readActions, botApproval } from './action-log.mjs';
 
 // D102: the production source of "complete evidence" for a finished helper. Every field comes from a store that already records it
