@@ -73,7 +73,7 @@ export function sidePrompt({ bot, evidence = null, questionContext = '', task = 
     // Noam 2026-10-26: the quick answer said it knew nothing about the bot's 8 open tasks while the
     // header showed them. It now gets the same open list and terminal state the bot has.
     `Noam's requests to ${bot.name} that are not finished yet (${openWork.length}):`,
-    openWork.length ? openWork.slice(0, 15).map((w) => `- ${w.id || ''} [${w.status}] ${clip(w.words, 160)}${w.where ? ` (assigned owner: ${clip(w.where, 60)}; receipt: ${clip(w.delivery || 'not recorded', 100)})` : ''}`).join('\n') : '- (none)',
+    openWork.length ? openWork.slice(0, 15).map((w) => `- ${w.id || ''} [${w.status}] ${clip(w.words, 160)}${w.where ? ` (assigned owner: ${clip(w.where, 60)}; message to it: ${w.arrival || 'not recorded'})` : ''}`).join('\n') : '- (none)',
     '',
     terminals ? `Its terminal agents right now:\n${clip(terminals, 1500)}` : 'Its terminal agents right now: (none running)',
     '',

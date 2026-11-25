@@ -21,7 +21,8 @@ export async function recoverBotHelpers({ bots, panes, items, readAsk, readScree
       if (!pane?.alive || pane.sleeping || pane.attention || !pane.sessionId || !['codex', 'claude', 'opencode'].includes(pane.provider)) continue;
       const state = stateOf(pane);
       if (state!=='idle'||pane.turn!=='idle'||pane.pendingTools===true||pane.producing) continue;
-      const work = items.filter((item) => !item.locked && active.has(item.status) && item.source === `bot:${bot.id}` && item.assigned?.at(-1)?.pane === id);
+      const work = items.filter((item) => !item.locked && active.has(item.status) && item.source === `bot:${bot.id}` && item.assigned?.at(-1)?.pane === id
+        && !bots.deliveries?.notArrived(bot.id, item.assigned.at(-1).delivery)); // what never reached it is not its unfinished work
       if (!work.length) continue;
       const last = lastAt(pane);
       const assignedAt = Math.max(...work.map((item) => Number(item.assigned.at(-1).at) || 0), Number(helper.at) || 0);

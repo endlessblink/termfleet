@@ -2880,7 +2880,8 @@ export class Bots {
       const assignments=claim.requestIds.map(id=>({id,...items.get(id)?.assigned?.at(-1)}));
       if(assignments.some(row=>row.pane!==helper.paneId || typeof row.delivery!=='string' || !row.delivery
         || !Number.isSafeInteger(row.at) || row.at<=0
-        || helper.followed && ![helper.followAssignment.deliveryId,`${helper.followAssignment.deliveryId}:queued`].includes(row.delivery)))return false;
+        || helper.followed && ![helper.followAssignment.deliveryId,`${helper.followAssignment.deliveryId}:queued`].includes(row.delivery) // (`:queued` is how rows were marked before the delivery entry)
+        || this.deliveries.notArrived(id,row.delivery)))return false;
       const core={...(claim.questionContinuation ? {questionContinuation:structuredClone(claim.questionContinuation)} : {}),claimId:claim.claimId,messageId:claim.messageId,generationId:claim.generationId,requestIds:[...claim.requestIds],
         issuingTurnId:grant.issuingTurnId,sessionId:grant.sessionId,providerSnapshot:structuredClone(grant.providerSnapshot),expiresAt:grant.expiresAt,
         helper:this.ownerAssignmentHelperCore(helper),assignments,...(claim.ownerBatch ? {ownerBatch:structuredClone(claim.ownerBatch)} : {})};
@@ -4315,7 +4316,7 @@ export class Bots {
       return [...loadRequirements({ dir: this.reqDir() }).items.values()]
         .filter((item) => item.source === `bot:${id}` && !item.locked && !['done', 'ready', 'answered', 'context', 'dropped'].includes(item.status))
         .sort((a, b) => Number(b.at || 0) - Number(a.at || 0))
-        .map((item) => ({ id: item.id, status: item.status, words: item.words, where: item.assigned?.at(-1)?.pane || null, delivery: item.assigned?.at(-1)?.delivery || null }));
+        .map((item) => ({ id: item.id, status: item.status, words: item.words, where: item.assigned?.at(-1)?.pane || null, delivery: item.assigned?.at(-1)?.delivery || null, arrival: this.deliveries?.arrival(id, item.assigned?.at(-1)?.delivery)?.state || null }));
     } catch { return []; }
   }
 

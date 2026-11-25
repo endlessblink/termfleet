@@ -12,6 +12,8 @@ export function linkObservedHelper({ botId, requestId, paneId }, { items, panes,
   if (!item || item.id !== requestId || item.source !== `bot:${botId}`) return refuse('The request does not belong to that bot.');
   const assignment = Array.isArray(item.assigned) ? item.assigned.at(-1) : null;
   if (typeof paneId !== 'string' || !paneId || assignment?.pane !== paneId || typeof assignment.delivery !== 'string' || !assignment.delivery.trim()) return refuse('The latest request assignment does not match that terminal.');
+  // The row says who holds it; whether the message reached that terminal is its delivery entry's word.
+  if (bots.deliveries?.notArrived(botId, assignment.delivery)) return refuse('That terminal has not received the request.');
   const pane = Array.isArray(panes) ? panes.find((entry) => entry?.id === paneId) : null;
   if (!pane || pane.alive !== true || typeof pane.sessionId !== 'string' || !pane.sessionId.trim()) return refuse('That terminal has no verified live conversation.');
   const at = typeof now === 'function' ? now() : now;

@@ -55,6 +55,12 @@ export class Deliveries {
   received(id, { pane = null, since = 0 } = {}) { return this.all(id).filter((e) => withAgent(e) && (!pane || e.pane === pane) && Number(e.receivedAt || e.changedAt || e.at) >= since); }
   /** The message reached its agent, as far as that agent can show it. */
   proven(id, delivery) { const e = this.get(id, delivery); return Boolean(e) && (e.state === 'received' || (!keepsRecord(e.provider) && ['typed', 'unverified'].includes(e.state))); }
+  /** What became of the message an item was handed over with, by the mark the ledger keeps. Null: there is no entry (an older send, or not a bot's). */
+  arrival(id, mark) { const e = typeof mark === 'string' ? this.get(id, mark.slice(0, 10)) : null; return e ? { state: e.state, reason: e.reason || null, with: withAgent(e) } : null; }
+  /** Not with that agent: still on its way, refused or lost. Nothing that agent does or fails to do is about this item. */
+  notArrived(id, mark) { const a = this.arrival(id, mark); return Boolean(a) && !a.with && !(a.state === 'unverified'); }
+  /** Its open work, as its hand-off says: finished or not. Null: no hand-off carries this mark. */
+  finished(id, mark) { const e = typeof mark === 'string' ? this.bots.handOffs.all(id).findLast((x) => x.delivery === mark.slice(0, 10)) : null; return e ? ['finished', 'reported'].includes(e.state) : null; }
   /** This hand-off's message is not with its agent yet: nothing that agent does belongs to it. */
   awaited(id, handOff) { const e = handOff?.delivery ? this.get(id, handOff.delivery) : null; return Boolean(e) && keepsRecord(e.provider) && OPEN.has(e.state); }
 

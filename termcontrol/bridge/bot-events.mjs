@@ -46,7 +46,7 @@ export function gitHead(dir) {
  */
 export function leftOpen(bots, botId, paneId, recordedAt = Date.now()) {
   let items = [];
-  try { items = (bots.openWork?.(botId) || []).filter((w) => w.where === paneId); } catch { items = []; }
+  try { items = (bots.openWork?.(botId) || []).filter((w) => w.where === paneId && !bots.deliveries?.notArrived(botId, w.delivery)); } catch { items = []; }
   const freshCheck = ' Before closing it, check its current assignments with termfleet-asks items; assignments may have changed since this event was recorded. Hand off or finish any unfinished requests it currently holds.';
   if (!items.length) return freshCheck;
   const list = items.slice(0, 8).map((w) => `${w.id} (${w.status}): "${String(w.words || '').replace(/\s+/g, ' ').slice(0, 100)}"`).join('; ');
@@ -214,7 +214,7 @@ function waitingForAssignedWork(bots, botId, pane) {
   try {
     const work = bots.openWork?.(botId);
     if (!Array.isArray(work)) return false;
-    const assigned = work.filter(item => item.where === pane.id);
+    const assigned = work.filter(item => item.where === pane.id && !bots.deliveries?.notArrived(botId, item.delivery));
     return assigned.length > 0 && assigned.every(item => item.status === 'waiting');
   } catch { return false; }
 }

@@ -75,6 +75,9 @@ export function checkStalls({ bots, panes, items = null, now = Date.now(), flagg
   for (const item of ledgerItems) {
     if (item.status !== 'assigned' || !item.assigned?.length) continue;
     const handed = item.assigned.at(-1);
+    const owner = /^bot:([0-9a-f]{12})$/.exec(String(item.source || ''))?.[1];
+    // The row says who holds it. Did it arrive, is it finished: its delivery and hand-off entries say.
+    if (owner && (bots.deliveries?.notArrived(owner, handed.delivery) || bots.deliveries?.finished(owner, handed.delivery))) continue;
     const created = Number(item.at);
     const assigned = Number(handed.at);
     if (!created || !assigned || !Number.isFinite(created) || !Number.isFinite(assigned)
