@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-25T14:48:10.980Z",
+  "updatedAt": "2026-11-25T17:03:48.164Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21301,6 +21301,27 @@
       "history": [
         {
           "at": "2026-11-25T14:00:14.022Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-213",
+      "title": "A leftover waiting row kept a stale provider switch pending; closing the rows let the next restart try it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "fine-tuned, 25 Nov 19:01:02: one system row (Claude could not confirm the carried-over context) and Claude paused for all bots for 10 minutes; no bot turn started",
+      "rootCause": "",
+      "guard": "A restart never acts on an old pending provider switch when nothing of his waits",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "resumeInterrupted and finishIdleProviderChange: when may a pending switch be finished",
+      "history": [
+        {
+          "at": "2026-11-25T17:03:48.163Z",
           "type": "created",
           "note": null
         }
