@@ -4,6 +4,7 @@
  *
  *   asked -> held -> typed -> received      the receiver's OWN conversation record holds this message as its input
  *        \-> refused (with the reason)      \-> lost        not received within DELIVERY_BOUND_MS, or its terminal closed
+ *                                           \-> unverified  that agent keeps no record: whether it read the message cannot be known
  *
  * Typed keys, a command that returned, or an agent that started some turn are never proof. The first writer wins, received and
  * refused are final; a lost one that is found in the receiver's record later becomes received. Half an hour, like a hand-off: long
@@ -16,11 +17,14 @@ import { SETTLED_AT_START } from './hand-offs.mjs';
 
 export const DELIVERY_BOUND_MS = Number(process.env.TERMFLEET_DELIVERY_BOUND_MS) > 0 ? Number(process.env.TERMFLEET_DELIVERY_BOUND_MS) : 30 * 60_000;
 const OPEN = new Set(['asked', 'held', 'typed']);
-const MAY = { asked: ['held', 'typed', 'received', 'refused', 'lost'], held: ['typed', 'received', 'refused', 'lost'], typed: ['received', 'refused', 'lost'], lost: ['received'], received: [], refused: [] };
+const MAY = { asked: ['held', 'typed', 'received', 'refused', 'lost', 'unverified'], held: ['typed', 'received', 'refused', 'lost', 'unverified'], typed: ['received', 'refused', 'lost', 'unverified'], lost: ['received'], received: [], refused: [], unverified: [] };
+export const NOT_CHECKABLE = 'Typed in. This agent keeps no record of its own, so whether it read the message cannot be checked.';
 const TAIL = 4 * 1024 * 1024;
 
 /** Agents whose own conversation record can prove what they read. The others (OpenCode) keep none that can be checked. */
 export const keepsRecord = (provider) => ['claude', 'codex'].includes(provider);
+/** With its agent: shown by that agent's record, or, where none is kept, as far as can be seen (it began a turn). */
+export const withAgent = (e) => e?.state === 'received' || (e?.state === 'unverified' && e.turnStarted === true);
 export const deliveries = (rows) => (rows || []).filter((r) => r?.entry === 'delivery');
 export const validDelivery = (value) => typeof value === 'string' && /^D-[0-9a-f]{8}$/.test(value);
 const word = (value, n) => (typeof value === 'string' && value ? value.replace(/\s+/g, ' ').trim().slice(0, n) : null);
@@ -47,9 +51,9 @@ export class Deliveries {
 
   all(id) { if (!this.kept.has(id)) this.kept.set(id, deliveries(this.bots.messages(id))); return this.kept.get(id); }
   get(id, delivery) { return this.all(id).findLast((e) => e.delivery === delivery) || null; }
-  received(id, { pane = null, since = 0 } = {}) { return this.all(id).filter((e) => e.state === 'received' && (!pane || e.pane === pane) && Number(e.receivedAt || e.at) >= since); }
+  received(id, { pane = null, since = 0 } = {}) { return this.all(id).filter((e) => withAgent(e) && (!pane || e.pane === pane) && Number(e.receivedAt || e.changedAt || e.at) >= since); }
   /** The message reached its agent, as far as that agent can show it. */
-  proven(id, delivery) { const e = this.get(id, delivery); return Boolean(e) && (e.state === 'received' || (!keepsRecord(e.provider) && !e.settledOld && ['typed', 'lost'].includes(e.state))); }
+  proven(id, delivery) { const e = this.get(id, delivery); return Boolean(e) && (e.state === 'received' || (!keepsRecord(e.provider) && ['typed', 'unverified'].includes(e.state))); }
   /** This hand-off's message is not with its agent yet: nothing that agent does belongs to it. */
   awaited(id, handOff) { const e = handOff?.delivery ? this.get(id, handOff.delivery) : null; return Boolean(e) && keepsRecord(e.provider) && OPEN.has(e.state); }
 
@@ -80,13 +84,13 @@ export class Deliveries {
       bots.chat(id).replace(entry.id, () => next); this.kept.delete(id);
       if (state === entry.state) return next;
       const work = bots.handOffs.all(id).filter((e) => e.delivery === delivery);
-      if (state === 'received') {
+      if (withAgent(next)) {
         for (const e of work) bots.handOffs.set(id, e.id, 'started');
         // Followed, without a hand-off of its own: what it is followed for begins now.
         const row = work.length ? null : bots.allHelpers(id).find((h) => h?.sentAs === delivery && !h.ended);
         if (row) bots.handOffs.begin(id, { state: 'started', pane: next.pane, task: row.task, kind: 'follow', delivery });
-        if (next.to && next.words) bots.append(id, { role: 'handoff', pane: next.pane, to: next.to, text: next.words });
-      } else if (['refused', 'lost'].includes(state) && keepsRecord(next.provider)) {
+        if (next.to && next.words) bots.append(id, { role: 'handoff', pane: next.pane, to: next.to, text: next.words, ...(state === 'unverified' ? { unverified: true } : {}) });
+      } else if (['refused', 'lost'].includes(state)) {
         for (const e of work) bots.handOffs.set(id, e.id, 'refused', { reason: next.reason || 'It was not delivered.' });
       }
       return next;
@@ -102,10 +106,13 @@ export class Deliveries {
   }
 
   /** What the bot's own command says. It may say what it did, never that the agent received it: that is looked up here. */
-  note(id, { state, delivery, reason = null, sessionId = null, told = false }) {
-    if (!validDelivery(delivery) || !this.get(id, delivery)) return { ok: false };
+  note(id, { state, delivery, reason = null, sessionId = null, told = false, turnStarted = false }) {
+    const entry = validDelivery(delivery) ? this.get(id, delivery) : null;
+    if (!entry) return { ok: false };
     const patch = { ...(word(reason, 600) ? { reason: word(reason, 600) } : {}), ...(told === true ? { told: true } : {}), ...(word(sessionId, 80) ? { sessionId: word(sessionId, 80) } : {}) };
-    if (['held', 'typed', 'refused'].includes(state)) this.set(id, delivery, state, patch);
+    // It began a turn after the message: all that can ever be seen of an agent without a record. The command says so to the bot.
+    if (state === 'typed' && turnStarted === true && !keepsRecord(entry.provider)) this.set(id, delivery, 'unverified', { ...patch, turnStarted: true, reason: NOT_CHECKABLE, told: true });
+    else if (['held', 'typed', 'refused'].includes(state)) this.set(id, delivery, state, patch);
     if (state === 'received') { this.set(id, delivery, 'typed', patch); this.check(id, delivery); }
     return { ok: true, state: this.get(id, delivery).state };
   }
@@ -144,16 +151,19 @@ export class Deliveries {
       const passed = Math.max(0, now - look.at); look.at = now;
       if (!available) { look.away += passed; look.gone = 0; continue; } // nothing can be seen: the clock waits for the terminal service
       look.gone = pane?.sleeping || (pane && stateOf(pane) !== 'closed') ? 0 : look.gone + 1;
-      if (look.gone >= 2) this.lose(id, e, 'Its terminal closed before its own record showed the message.');
-      else if (now - Number(e.at) - look.away >= DELIVERY_BOUND_MS) this.lose(id, e, !keepsRecord(e.provider) ? 'This agent keeps no record that can show it read the message.' : e.state === 'held' ? 'It was held, and the agent did not read it in time.' : e.state === 'asked' ? 'The send did not finish, and the agent did not read it.' : 'It was typed in, and the agent’s own record does not show it.');
+      const unseen = !keepsRecord(e.provider) && now - Number(e.at) - look.away >= DELIVERY_BOUND_MS;
+      if (!keepsRecord(e.provider) && (look.gone >= 2 || unseen)) this.lose(id, e, NOT_CHECKABLE, 'unverified');
+      else if (look.gone >= 2) this.lose(id, e, 'Its terminal closed before its own record showed the message.');
+      else if (now - Number(e.at) - look.away >= DELIVERY_BOUND_MS) this.lose(id, e, e.state === 'held' ? 'It was held, and the agent did not read it in time.' : e.state === 'asked' ? 'The send did not finish, and the agent did not read it.' : 'It was typed in, and the agent’s own record does not show it.');
     }
   }
-  lose(id, entry, reason) {
-    const lost = this.set(id, entry.delivery, 'lost', { reason });
+  lose(id, entry, reason, state = 'lost') {
+    const lost = this.set(id, entry.delivery, state, { reason });
     this.seen.delete(`${id}|${entry.delivery}`);
-    if (!lost || lost.told || lost.quiet || !keepsRecord(lost.provider)) return lost;
-    this.set(id, entry.delivery, 'lost', { told: true });
-    this.bots.wake(id, `Your message to ${lost.to || 'a terminal agent'} (${lost.pane}) was not received. ${reason} Its first words: "${String(lost.words || '').replace(/\s+/g, ' ').slice(0, 160)}". Noam does not know. Look at that terminal (termfleet-team read ${lost.pane}); if the message still matters, send it again or tell him in one plain sentence. Do not say the agent has it.`, 'message-late', { quiet: true, respectOwnerStop: true });
+    if (!lost || lost.told || lost.quiet) return lost;
+    this.set(id, entry.delivery, state, { told: true });
+    if (state === 'unverified') this.bots.wake(id, `Your message to ${lost.to || 'a terminal agent'} (${lost.pane}): ${reason} Do not send it again for that reason. Do not say it was received or lost; look at that terminal (termfleet-team read ${lost.pane}) if it matters.`, 'message-late', { quiet: true, respectOwnerStop: true });
+    else this.bots.wake(id, `Your message to ${lost.to || 'a terminal agent'} (${lost.pane}) was not received. ${reason} Its first words: "${String(lost.words || '').replace(/\s+/g, ' ').slice(0, 160)}". Noam does not know. Look at that terminal (termfleet-team read ${lost.pane}); if the message still matters, send it again or tell him in one plain sentence. Do not say the agent has it.`, 'message-late', { quiet: true, respectOwnerStop: true });
     return lost;
   }
 }

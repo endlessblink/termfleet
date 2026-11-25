@@ -91,11 +91,20 @@ test('refused keeps its reason and is final; a closed terminal loses the message
   assert.equal(f.entry('D-000000cc').state, 'lost'); assert.equal(f.turns.length, before, 'what the bot was told already is not told again');
 });
 
-test('an agent that keeps no record is never received, and ends quietly', async (t) => {
+test('an agent that keeps no record ends as unverified, never as lost: the bot is told exactly that, once; a begun turn still shows "Handed to"', async (t) => {
   const f = await setup(t, { provider: 'opencode' });
   f.ask(); f.note({ state: 'typed', delivery: 'D-000000aa' }); f.read();
-  await f.look([pane('working', 'opencode')], { n: 40 });
-  assert.equal(f.entry().state, 'lost'); assert.match(f.entry().reason, /keeps no record/); assert.equal(f.turns.some((x) => x.includes('was not received')), false);
+  await f.look([pane('idle', 'opencode')], { n: 40 });
+  assert.equal(f.entry().state, 'unverified'); assert.match(f.entry().reason, /cannot be checked/); assert.equal(f.drawn().length, 0);
+  assert.equal(f.turns.filter((x) => x.includes('cannot be checked')).length, 1); assert.equal(f.turns.some((x) => x.includes('was not received')), false);
+  f.ask('D-000000bb'); f.note({ state: 'typed', delivery: 'D-000000bb', turnStarted: true, told: true });
+  assert.deepEqual([f.entry('D-000000bb').state, f.entry('D-000000bb').reason === f.entry().reason], ['unverified', true]);
+  assert.deepEqual(f.drawn().map((m) => [m.to, m.text, m.unverified]), [['Maya', 'run the tests', true]]); assert.equal(f.work()[1].state, 'started');
+  assert.equal(brokenHandoff("I'll send it to the agent.", f.all(), 0), null);
+  const before = f.turns.length; await f.look([], { n: 60 });
+  assert.equal(f.entry('D-000000bb').state, 'unverified'); assert.equal(f.turns.filter((x) => x.includes('cannot be checked')).length, 1, 'said in the call already');
+  const codex = await setup(t, { provider: 'codex' }); codex.ask(); codex.note({ state: 'typed', delivery: 'D-000000aa', turnStarted: true });
+  assert.equal(codex.entry().state, 'typed', 'an agent with a record is held to it'); assert.equal(codex.drawn().length, 0);
 });
 
 test('nothing is sent when the entry cannot be recorded, and one mark is one entry', async (t) => {

@@ -1,7 +1,7 @@
 import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
 import { HandOffs } from './hand-offs.mjs';
-import { Deliveries } from './deliveries.mjs';
+import { Deliveries, withAgent } from './deliveries.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -174,7 +174,7 @@ export const TAGS_EVERYONE = (text) => /(?:^|[^\p{L}\p{N}_])@(?:all|everyone|כ�
 
 const HANDOFF_PROMISE = /\b(?:i'?ll|i will|i'?m going to)\s+(?:have|get|ask|send|hand|start|open|spin up|put|assign)\b[^.\n]{0,80}\b(?:agent|terminal|helper)s?\b|(?:אעביר|אפתח|אתן ל|אשלח ל|אבקש מ)[^.\n]{0,60}(?:סוכן|טרמינל|מסוף)/i;
 
-const reachedAgent = (x) => (x.entry === 'delivery' ? x.state === 'received' : x.entry === 'hand-off' && x.kind === 'new' && ['started', 'working', 'finished', 'reported'].includes(x.state));
+const reachedAgent = (x) => (x.entry === 'delivery' ? withAgent(x) : x.entry === 'hand-off' && x.kind === 'new' && ['started', 'working', 'finished', 'reported'].includes(x.state));
 
 /** The hand-off a reply promises, when no hand-off was recorded since the turn began; else null. */
 export function brokenHandoff(text, chat, turnStart) {

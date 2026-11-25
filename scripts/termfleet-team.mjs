@@ -60,6 +60,7 @@ import { dirname, join } from 'node:path';
 import {
   fleetPanes, resolvePane, stateOf, stuckNote, recentMessages, delegate, waitForReply, framedMessage,
 } from '../termcontrol/bridge/orchestrate.mjs';
+import { keepsRecord } from '../termcontrol/bridge/deliveries.mjs';
 import { endFollows, endSentFollow } from '../termcontrol/bridge/follows.mjs';
 import { resolveCaller, stageChildTask } from './termfleet-child.mjs';
 import { assertProviderLaunch } from './lib/provider-launch-policy.mjs';
@@ -556,11 +557,13 @@ async function main(argv) {
       fail(sent.message || sent.error);
     }
     noteDelivery({ delivery, state: sent.held ? 'held' : 'typed' });
+    const unchecked = !keepsRecord(pane.provider);
     // Delivered means received: the mark is in its own conversation. A message
     // held for a busy Codex agent goes in, with any others, the moment its turn ends.
     const receipt = sent.held
       ? { received: false, queued: true, notes: [], message: 'the message is saved in its queue. Receipt and a returned answer are not confirmed.' }
       : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, since, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
+    if (unchecked && receipt.reason === 'turn-unproven') { receipt.unverified = true; receipt.message = 'it began a turn, but this agent keeps no record of its own, so whether it read the message cannot be checked. Do not send it again for that reason.'; noteDelivery({ delivery, state: 'typed', turnStarted: true, told: true }); }
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
     // The bridge looks in the receiver's record itself; what it stored is the answer. (Not a bot: there is no entry, only this check.)
@@ -576,9 +579,10 @@ async function main(argv) {
     if (receipt.queued && follows && !asked && !follow(sentAs)) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
-    if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
+    if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), ...(receipt.unverified ? { unverified: true } : {}), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
       : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}`
+      : receipt.unverified ? `Typed into ${name} (${pane.id})${items}: ${receipt.message}`
       : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}`);
     // A bot that waits silently looks stuck (paper-bot_dev sat 10 minutes on "Checking
     // something"): inside a bot, wait at most 20 seconds, then follow the agent instead. A bot
@@ -590,7 +594,7 @@ async function main(argv) {
     if (asked && !waited) endOwnFollow(delivery, 'answered');
     if (waited) {
       // Only held or typed, not read: the follow starts when its entry says received.
-      if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
+      if (receipt.queued && !receipt.unverified) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
     if (owes && !result.error) noteHandOff({ pane: pane.id, state: 'finished' }); // the answer is in front of the bot: its reply is the report
