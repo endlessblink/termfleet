@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contractGate } from '../../scripts/lib/contract-send.mjs';
 const NOW = 2_000_000_000_000;
-const handoff = (text, at, pane = 'p1') => ({ role: 'handoff', pane, text, at });
+const handoff = (text, at, pane = 'p1') => ({ role: 'start-request', entry: 'delivery', state: 'received', pane, words: text, receivedAt: at, at });
 const base = { caller: { kind: 'bot', botId: 'cff7c7441fe8' }, pane: { id: 'p1', turn: 'working', statedTask: 'Adding the in-progress state to the plan store' }, now: NOW, table: { assignmentContract: { canary: ['cff7c7441fe8'], promoted: false } } };
 
 test('the incident: a status question sent into the busy agent is refused and answered from the agent\'s own status line', () => {

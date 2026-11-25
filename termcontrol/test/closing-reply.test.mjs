@@ -50,7 +50,7 @@ test('if the bot stays silent twice, the chat still gets a plain factual update,
 
 test('a recorded handoff cannot make an empty-turn fallback promise execution or a later report', async () => {
   const { bots, prompts } = make([''], (manager, runner, attempt) => {
-    if (attempt === 1) manager.append(runner.id, { role: 'handoff', to: 'fixture-helper', text: 'Dispatch was recorded.' });
+    if (attempt === 1) for (const row of [{ role: 'start-request', entry: 'delivery', state: 'received', pane: 'p', text: '' }, { role: 'handoff', pane: 'p', to: 'fixture-helper', text: 'Dispatch was recorded.' }]) manager.append(runner.id, row);
   });
   const { bot } = bots.create({ name: 'UnverifiedHandoff', cwd: os.tmpdir() });
   bots.send(bot.id, 'inspect the fixture', { owner: true });

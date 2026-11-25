@@ -9,8 +9,10 @@ const OPEN_WINDOW_MS = 60 * 60_000;
 export function contractGate({ caller, pane, chat = [], text, reqIds = [], flags = {}, now = Date.now(), table }) {
   if (caller?.kind !== 'bot' || !featureOn('assignmentContract', { id: caller.botId }, table === undefined ? undefined : (table || {}), { defaultOn: false })) return { action: 'send' };
   const busy = pane?.turn === 'working' || pane?.producing === true;
-  const last = [...chat].reverse().find((m) => m.role === 'handoff' && m.pane === pane?.id && now - Number(m.at) < OPEN_WINDOW_MS && !/^NOT (delivered|sent)/.test(String(m.text)));
-  const open = last ? { id: String(last.at), task: String(last.text).slice(0, 60), operation: 'running' } : null;
+  // What that agent has from this bot: a message it received, or a hand-off that is open. The "Handed to" rows are only a view of it.
+  const at = (m) => Number(m.receivedAt || m.since || m.at);
+  const last = [...chat].reverse().find((m) => m.pane === pane?.id && now - at(m) < OPEN_WINDOW_MS && (m.entry === 'delivery' ? m.state === 'received' : m.entry === 'hand-off' && ['started', 'working'].includes(m.state)));
+  const open = last ? { id: String(at(last)), task: String(last.words || last.task || '').slice(0, 60), operation: 'running' } : null;
   const d = decideSend({ agentBusy: busy, open, incoming: { task: null, newRequest: reqIds.length > 0 || flags.new === true, correction: flags.correction === true, replace: flags.interrupt === true } });
   if (d.action === 'send' || d.action === 'interrupt') return { action: 'send', label: d.label };
   if (d.action === 'queue') return { action: 'queue', label: d.label, message: `Queued, not started: the agent is busy with another assignment. It gets this after that one finishes.` };

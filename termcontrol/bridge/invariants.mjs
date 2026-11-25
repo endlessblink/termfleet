@@ -38,7 +38,7 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
     const url = `/#bot:${b.id}`;
     // 2. An agent the bot follows is idle with no finish row since it started: Noam was told nothing.
     for (const h of bots.helpers?.(b.id) || []) {
-      if (!h?.paneId || !followActive(h) || !h.followed) continue;
+      if (!h?.paneId || !followActive(h, { bots, id: b.id, now }) || !h.followed) continue;
       const key = `finished:${b.id}:${h.paneId}`;
       const pane = panes.find((p) => p.id === h.paneId);
       const rowSince = msgs.some((m) => m.pane === h.paneId && m.system && Number(m.at) > Number(h.at));

@@ -6,24 +6,18 @@
  * Ended entries stay in the list (the chat still shows who it worked with) but
  * never wake the bot or post that agent's prompts again.
  */
-// S2.39: a `reserved` row is written BEFORE input is sent (delivery marker + time). It is inactive: it cannot wake anyone or
-// make an idle agent "owed" a report until the receiver's own record proves the message arrived (settleReserved).
-export const followActive = (h) => !h?.ended && !h?.reserved;
+// A follow written with a message (`sentAs`) is active only once that message's delivery entry says it arrived (deliveries.mjs), and
+// not while the command that sent it still waits for the answer itself (`activeAt`). `reserved` is how such a row was named before.
+export const followActive = (h, { bots = null, id = null, now = Infinity } = {}) => {
+  if (h?.ended || Number(h?.activeAt || 0) > now) return false;
+  const delivery = h?.sentAs || h?.reserved?.delivery;
+  return delivery ? Boolean(bots?.deliveries?.proven(id, delivery)) : !h?.reserved;
+};
 
-/** Pure. A stale reservation becomes a normal follow when `delivered(row)` is true, or ends as not delivered when it is false.
- * Anything else (younger than ttlMs, or evidence unreadable = null) is left alone. Never sends or replays anything. */
-export function settleReserved(list, { now = Date.now(), ttlMs = 3 * 60_000, delivered = () => null } = {}) {
+/** The follow written with this message is over (it was answered, or it never went in). */
+export function endSentFollow(list, delivery, reason, at = Date.now()) {
   let count = 0;
-  const next = (Array.isArray(list) ? list : []).map((h) => {
-    if (!h?.reserved || h.ended) return h;
-    const at = Number(h.reserved.at) || Number(h.at) || 0;
-    if (now - at < ttlMs) return h; // a live sender settles its own reservation first
-    let proof = null;
-    try { proof = delivered(h); } catch { proof = null; }
-    if (proof === true) { count++; const { reserved, ...rest } = h; return { ...rest, promoted: now }; }
-    if (proof === false) { count++; return { ...h, ended: now, endedReason: 'not-delivered' }; }
-    return h;
-  });
+  const next = (Array.isArray(list) ? list : []).map((h) => (h?.sentAs === delivery && !h.ended ? (count++, { ...h, ended: at, endedReason: reason }) : h));
   return { list: next, count };
 }
 

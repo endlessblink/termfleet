@@ -59,7 +59,7 @@ import { ownerChatRows, cleanupPlan, cleanupScreenState,closeIdleTerminals, desc
 import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
-import { deliverHeld, sweepStranded, strandedText, recordHeldQuarantineStatus } from './held-messages.mjs';
+import { deliverHeld, sweepStranded, strandedText, heldMarks, recordHeldQuarantineStatus } from './held-messages.mjs';
 import { agentsByPane } from './inventory.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
 import { adapterFor } from './feed.mjs';
@@ -829,6 +829,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     resolveTarget: async(id)=>(await fleetPanes()).find(p=>p.id===id), log: (m) => console.error('[held]', m), notify:(s)=>{
     const text=strandedText(s);console.error('[held]',text);
     if(!bots.read(s.sender))return;
+    bots.deliveries.told(s.sender,heldMarks(s.rows),text);
     bots.append(s.sender,{role:'stuck',pane:s.pane,text});automatic.run(()=>bots.wake(s.sender,text),{label:'held-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
   // Messages whose terminal is gone or stuck are never left behind silently: the sender is told in words.
@@ -836,6 +837,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     const text = strandedText(s);
     console.error('[held]', text);
     if (!bots.read(s.sender)) return;
+    bots.deliveries.told(s.sender, heldMarks(s.rows), text);
     bots.append(s.sender, { role: 'stuck', pane: s.pane, text });
     automatic.run(()=>bots.wake(s.sender, text),{label:'stranded-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
@@ -1075,6 +1077,7 @@ const handle = async (req, res) => {
     catch { return json(res, 401, { ok: false, reason: 'This bot turn could not be confirmed, so nothing was started.' }); }
     try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, reason: 'Invalid start request.' }); }
     if (body?.op === 'ask') return json(res, 200, bots.askStart(caller, body));
+    if (body?.op === 'delivery') return json(res, 200, bots.noteDelivery(caller.botId, body));
     if (body?.op === 'hand-off') return json(res, 200, { ok: bots.noteHandOff(caller.botId, body) });
     if (body?.op === 'settle' && typeof body.id === 'string') return json(res, 200, { ok: bots.settleStart(caller.botId, body) });
     return json(res, 400, { ok: false, reason: 'Invalid start request.' });

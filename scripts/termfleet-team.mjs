@@ -60,7 +60,7 @@ import { dirname, join } from 'node:path';
 import {
   fleetPanes, resolvePane, stateOf, stuckNote, recentMessages, delegate, waitForReply, framedMessage,
 } from '../termcontrol/bridge/orchestrate.mjs';
-import { endFollows } from '../termcontrol/bridge/follows.mjs';
+import { endFollows, endSentFollow } from '../termcontrol/bridge/follows.mjs';
 import { resolveCaller, stageChildTask } from './termfleet-child.mjs';
 import { assertProviderLaunch } from './lib/provider-launch-policy.mjs';
 import { findOwnerWords, recentOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
@@ -70,7 +70,7 @@ import { appendFileSync, existsSync, writeFileSync as writeFile } from 'node:fs'
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { resolveBotCaller, ownerProviderSnapshotCurrent } from './lib/bot-caller.mjs';
-import { askStart, settleStart, noteHandOff } from './lib/start-door.mjs';
+import { askStart, settleStart, noteHandOff, noteDelivery } from './lib/start-door.mjs';
 import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../termcontrol/bridge/owner-follow-completion.mjs';
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
@@ -84,23 +84,11 @@ function botFolder(env = process.env, callerOptions = {}) {
   const dir = caller.botFolder;
   return existsSync(dir) ? dir : null;
 }
-/** S2.39: settle this send's own reservation row ('promote' = it becomes a normal follow; anything else ends it with that reason). */
-export function settleOwnReservation(delivery, mode, env = process.env) {
+/** The follow written with this send is over: it was answered here, or the message never went in. */
+export function endOwnFollow(delivery, reason, env = process.env) {
   const dir = botFolder(env);
   if (!dir) return false;
-  try {
-    return mutateHelperHistory(join(dir, 'helpers.json'), (list) => {
-      let count = 0;
-      const now = Date.now();
-      const next = list.map((h) => {
-        if (h?.reserved?.delivery !== delivery || h.ended) return h;
-        count++;
-        if (mode === 'promote') { const { reserved, ...rest } = h; return { ...rest, promoted: now }; }
-        return { ...h, ended: now, endedReason: mode };
-      });
-      return { next: count ? next : null, value: count };
-    }) > 0;
-  } catch { return false; }
+  try { return mutateHelperHistory(join(dir, 'helpers.json'), (list) => { const { list: next, count } = endSentFollow(list, delivery, reason); return { next: count ? next : null, value: count }; }) > 0; } catch { return false; }
 }
 export function recordInBot(entry, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
@@ -497,21 +485,31 @@ async function main(argv) {
       const scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery, checkout: pane.cwd, pane });
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not sent: ${error.message}`, 3); }
+    const name = agentLabel(pane.profile?.name || pane.project);
+    // One message, one delivery entry: recorded before any input; whether the agent received it is looked up in its own record.
+    const owes = Boolean(botFolder()) && !flags.observe && (command === 'ask' || reqs.ids.length > 0);
+    const askDelivery = (work = false) => {
+      const entry = noteDelivery({ state: 'asked', delivery, pane: pane.id, provider: pane.provider || null, sessionId: pane.sessionId || null, cwd: pane.cwd || null, to: name, words: text.trim().slice(0, 600), kind: command, owes: work, task: terminalName(null, text) || String(text).trim().slice(0, 120) });
+      if (entry && entry.ok !== true) fail('The message could not be recorded, so nothing was sent.', 3);
+    };
     const ownerCaller=resolveBotCaller();
     if(flags.observe && ownerCaller?.workflowScope?.kind==='owner-request-v1')fail('Owner-request workflows cannot send through observation mode. Nothing was sent.',3);
     if(ownerCaller?.workflowScope?.kind==='owner-request-v1') {
       // This branch precedes Escape, prompt handling, local writes and follow enrollment.
       if(flags.interrupt===true || pictures.length)fail('This owner dispatch does not support interruption or pictures. Nothing was sent.',3);
+      askDelivery();
       const {dispatchOwnerReport}=await import('./lib/owner-report-client.mjs');
       const result=await dispatchOwnerReport({assignmentId:ownerCaller.workflowScope.claimId,paneId:pane.id,
         deliveryId:delivery,requestIds:reqs.ids,text,...(ownerWords?{ownerWordsId:ownerWords.id}:{})});
+      noteDelivery({delivery,state:!result.ok&&result.notSent===true?'refused':'typed',reason:result.message,...(result.ok?{}:{told:true})});
       if(!result.ok)fail(`${result.message}${result.notSent===true?'':' Do not resend automatically.'}`,3);
       return out(json?JSON.stringify({...result,id:pane.id,delivery,items:reqs.ids}):result.message);
     }
     // A bot runs outside the terminals; its messages say which bot sent them.
     const bot = caller.kind === 'bot' ? { id: `bot:${caller.botId}`, bot: caller.name } : null;
     const from = bot || panes.find((p) => p.id === selfId) || (selfId ? { id: selfId } : null);
-    pane = await refreshSendTarget(originalPane);
+    askDelivery(owes);
+    pane = await refreshSendTarget(originalPane).catch((error) => { noteDelivery({ delivery, state: 'refused', reason: error.message, told: true }); throw error; });
     if (flags.interrupt === true && !pane.sleeping) {
       // Esc stops the running turn in Claude, Codex and OpenCode; the message then
       // starts a fresh one instead of waiting in the queue (Grok Bot's "interrupt").
@@ -522,6 +520,7 @@ async function main(argv) {
     // reported first: typed text and Enter went into it and chose "No, exit" (2026-10-23).
     if (['claude', 'codex'].includes(pane.provider) && !pane.sleeping) {
       const startup = trustDecision(await screenOf(pane.id, 40), { cwd: pane.cwd || null });
+      if (startup?.error) noteDelivery({ delivery, state: 'refused', reason: startup.error, told: true });
       if (startup?.error) fail(`NOT sent to ${pane.profile?.name || pane.project} (${pane.id}). ${startup.error}`, 3);
       if (startup?.press) {
         pane = await refreshSendTarget(originalPane);
@@ -539,42 +538,42 @@ async function main(argv) {
     const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
       ? prepareOwnerFollowAssignment({caller:followCaller,bot:readBotJson(followCaller.botFolder),pane,
         requestIds:reqs.ids,framed:framedMessage(text,from,{ownerWords,requirements,delivery}),checkpoint:captureOwnerFollowCheckpoint(pane)}) : null;
-    // S2.39: an ask waits for the answer. The follow that wakes this bot is reserved BEFORE any input is sent, so a kill while waiting
-    // cannot leave a working agent that nobody follows. The reservation is inactive until promoted (below) or proven by the receiver's record.
-    const reservation = command === 'ask' && !flags.observe && !followAssignment && botFolder()
-      ? { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } : null;
-    if (reservation && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: reservation }))
-      fail('The follow could not be saved before sending, so nothing was sent.', 3);
+    // The follow that wakes this bot is written BEFORE any input, so a kill while waiting cannot leave a working agent nobody follows.
+    // It is active only once the delivery entry says the agent received the message, and not while this command waits for the answer itself.
+    const follows = !flags.observe && !followAssignment && Boolean(botFolder());
+    const follow = (extra = {}) => recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, ...extra });
+    const sentAs = process.env.TERMFLEET_BOT_CALLER_TOKEN ? { sentAs: delivery } : {};
+    const asked = command === 'ask' && follows;
+    if (asked && !follow({ ...sentAs, activeAt: Date.now() + 60_000 })) { noteDelivery({ delivery, state: 'refused', reason: 'The follow could not be saved.', told: true }); fail('The follow could not be saved before sending, so nothing was sent.', 3); }
     const since = Date.now();
     const wasBusy = pane.turn === 'working' || pane.producing === true;
     const sent = await delegate(pane, text, { from, ownerWords, requirements, delivery });
     if (sent.error) {
-      if (reservation) settleOwnReservation(delivery, 'not-delivered');
+      // Nothing was typed: refused. An outcome nobody could see stays typed until the agent's own record, or the bound, decides.
+      noteDelivery({ delivery, state: sent.notSent === true ? 'refused' : 'typed', reason: sent.message || sent.error, told: true });
+      if (asked && sent.notSent === true) endOwnFollow(delivery, 'not-delivered');
       recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: 'failed' });
       fail(sent.message || sent.error);
     }
-    // Delivered means received: the mark is in its conversation, or it started a turn. A message
+    noteDelivery({ delivery, state: sent.held ? 'held' : 'typed' });
+    // Delivered means received: the mark is in its own conversation. A message
     // held for a busy Codex agent goes in, with any others, the moment its turn ends.
     const receipt = sent.held
       ? { received: false, queued: true, notes: [], message: 'the message is saved in its queue. Receipt and a returned answer are not confirmed.' }
-      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
+      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, since, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
-    const name = agentLabel(pane.profile?.name || pane.project);
-    // Work sent that is expected back is a hand-off, whether it was read, is still stored, or never arrived.
-    const owes = Boolean(botFolder()) && !flags.observe && (command === 'ask' || reqs.ids.length > 0);
-    if (owes) noteHandOff({ pane: pane.id, kind: 'send', delivery, task: terminalName(null, text) || String(text).trim().slice(0, 120), state: receipt.received ? 'started' : receipt.queued ? 'asked' : 'refused', ...(receipt.received || receipt.queued ? {} : { reason: receipt.message }) });
+    // The bridge looks in the receiver's record itself; what it stored is the answer. (Not a bot: there is no entry, only this check.)
+    if (receipt.received) { const entry = noteDelivery({ delivery, state: 'received', sessionId: receipt.sessionId }); if (entry && entry.state !== 'received') Object.assign(receipt, { received: false, queued: true, message: 'its record could not be confirmed yet.' }); }
     if (!receipt.received && !receipt.queued) {
-      if (reservation) settleOwnReservation(delivery, 'not-delivered');
+      noteDelivery({ delivery, state: receipt.reason === 'trust-prompt' ? 'refused' : 'typed', reason: receipt.message, told: true });
+      if (asked && receipt.reason === 'trust-prompt') endOwnFollow(delivery, 'not-delivered');
       recordInBot({ role: 'handoff', pane: pane.id, to: name, text: `NOT delivered: ${receipt.message}`.slice(0, 600) });
       fail(`NOT delivered to ${name} (${pane.id}). ${receipt.message}`, 3);
     }
     if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
-    // 10 Nov: four messages stored for a sleeping helper each got a "Handed to" row and a follow, so the bot answered Noam as if
-    // the helper was working. A message that was only stored is not handed over: no row, and its follow is only RESERVED
-    // (inactive: it wakes nobody and owes nothing) until the receiver's own record proves the read (S2.39, follows.mjs settleReserved).
-    if (!receipt.queued) recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
-    if (!followAssignment && receipt.queued && !reservation && !flags.observe && botFolder() && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } })) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+    // "Handed to" is drawn by the delivery entry when the agent received it, never for a message that was only held or typed.
+    if (receipt.queued && follows && !asked && !follow(sentAs)) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
     if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
@@ -587,11 +586,11 @@ async function main(argv) {
     const inBot = Boolean(botFolder());
     const limit = inBot ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
-    if (reservation && !(inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`))) settleOwnReservation(delivery, 'answered');
-    if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      // Only stored, not read: no follow is promoted or started; the reservation stays inactive until the read is proven (S2.39).
+    const waited = inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`);
+    if (asked && !waited) endOwnFollow(delivery, 'answered');
+    if (waited) {
+      // Only held or typed, not read: the follow starts when its entry says received.
       if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
-      if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
     if (owes && !result.error) noteHandOff({ pane: pane.id, state: 'finished' }); // the answer is in front of the bot: its reply is the report

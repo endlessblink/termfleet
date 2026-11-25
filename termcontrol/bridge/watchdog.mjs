@@ -33,7 +33,7 @@ const managerOf = (bots) => bots.list().find((b) => /agent[\s_-]*manager/i.test(
 
 /** The bots that started or follow this terminal; the Agent Manager when none does. */
 function chatsFor(bots, paneId) {
-  const owners = bots.list().filter((b) => (b.helpers || []).some((h) => h?.paneId === paneId && followActive(h)));
+  const owners = bots.list().filter((b) => (b.helpers || []).some((h) => h?.paneId === paneId && followActive(h, { bots, id: b.id })));
   if (owners.length) return owners;
   const manager = managerOf(bots);
   return manager ? [manager] : [];

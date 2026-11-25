@@ -75,6 +75,7 @@ export class HandOffs {
   finish(id, pane, { by, eventId = null, handed = false, before = Infinity } = {}) {
     const done = [];
     for (const e of this.all(id)) {
+      if (by !== 'command' && this.bots.deliveries.awaited(id, e)) continue; // its message is not with that agent yet
       if (e.pane !== pane || !(isOpen(e) || (e.state === 'lost' && !e.quiet)) || Number(e.since || e.at) > before) continue;
       const next = this.set(id, e.id, 'finished', { by, ...(eventId ? { eventId } : {}), ...(handed ? { handed: true } : {}) });
       if (next) { done.push(next); if (handed) this.noteHanded(id, next.id); }
@@ -112,7 +113,7 @@ export class HandOffs {
     const add = (fields) => { const old = Number.isFinite(fields.at) && fields.at > 0 && now - fields.at > HAND_OFF_BOUND_MS; if (old) count++; this.add(id, old ? { ...fields, state: 'lost', quiet: true, reason: SETTLED_AT_START } : fields); };
     const covered = new Set();
     bots.withChatMutation(id, () => { // one lock for all of them
-    for (const h of bots.allHelpers(id)) if (h?.paneId && !h.ended) { covered.add(h.paneId); add({ state: h.reserved ? 'asked' : 'started', pane: h.paneId, task: h.task, kind: h.followed ? 'follow' : 'new', at: Number(h.at) || null }); }
+    for (const h of bots.allHelpers(id)) if (h?.paneId && !h.ended) { covered.add(h.paneId); add({ state: h.reserved || h.sentAs ? 'asked' : 'started', pane: h.paneId, task: h.task, kind: h.followed ? 'follow' : 'new', at: Number(h.at) || null }); }
     for (const [eventId, event] of Object.entries(bot?.helperEvents || {})) if (['observed', 'pending'].includes(event.state) && event.identity?.kind === 'completion') add({ state: 'finished', pane: event.identity.paneId, kind: 'event', eventId, by: 'record', at: Number(event.at) || null });
     });
     return count;
@@ -128,7 +129,7 @@ export class HandOffs {
       this.seen.set(key, look);
       if (isOpen(e)) {
         // While the terminal service is away nothing can be seen; the clock waits for it.
-        if (!available) { look.at = now; continue; }
+        if (!available || bots.deliveries.awaited(id, e)) { look.at = now; continue; } // an undelivered message has its own bound (deliveries.mjs)
         const state = e.pane ? stateOf(panes.find((p) => p.id === e.pane)) : 'closed';
         if (['working', 'waiting', 'idle'].includes(state)) look.at = now;
         if (state === 'working' && e.state !== 'working') this.set(id, e.id, 'working', { by: 'status' });

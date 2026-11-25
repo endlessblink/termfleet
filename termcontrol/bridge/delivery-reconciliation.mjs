@@ -1,11 +1,19 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-const MAX_BYTES = 256 * 1024;
+const MAX_BYTES = 256 * 1024, MOST_BYTES = 4 * 1024 * 1024;
 const time = value => typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : NaN;
 const deliveryId = value => typeof value === 'string' && /^D-[0-9a-f]{8}$/.test(value);
 
 function userText(row, provider, sessionId) {
   if (row.sessionId != null && row.sessionId !== sessionId) return null;
+  // Claude reads a message typed while it works as a queued command; its row in the queue itself ("enqueue") proves nothing yet.
+  if (provider === 'claude' && row.type === 'attachment' && row.attachment?.type === 'queued_command') {
+    if (row.session_id != null && row.session_id !== sessionId) return null;
+    const prompt = row.attachment.prompt;
+    return typeof prompt === 'string' ? prompt : Array.isArray(prompt) ? prompt.filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('\n') : null;
+  }
   if (provider === 'codex' && row.type === 'event_msg' && row.payload?.type === 'user_message') return typeof row.payload.message === 'string' ? row.payload.message : null;
   const message = provider === 'codex'
     ? row.type === 'response_item' && row.payload?.type === 'message' ? row.payload : null
@@ -22,7 +30,7 @@ function userText(row, provider, sessionId) {
 export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since, now = Date.now(), bytes = MAX_BYTES }) {
   const after = time(since), until = time(now);
   if (!file || !['codex', 'claude'].includes(provider) || !sessionId || !deliveryId(delivery) || !Number.isFinite(after) || !Number.isFinite(until) || after > until) return null;
-  const limit = Math.min(MAX_BYTES, Math.max(1, Math.trunc(bytes) || MAX_BYTES));
+  const limit = Math.min(MOST_BYTES, Math.max(1, Math.trunc(bytes) || MAX_BYTES));
   let fd;
   try {
     fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
@@ -41,6 +49,7 @@ export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since
     const start = Math.max(0, stat.size - limit);
     const buffer = Buffer.alloc(stat.size - start);
     fs.readSync(fd, buffer, 0, buffer.length, start);
+    if (!buffer.includes(delivery)) return null;
     let cursor = 0;
     if (start > 0) {
       const previous = Buffer.alloc(1); fs.readSync(fd, previous, 0, 1, start - 1);
@@ -65,6 +74,26 @@ export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since
     return null;
   } catch { return null; }
   finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
+/** For a terminal no conversation is linked to: the record changed since the send that holds this message as structured user input. */
+export function freshDeliveryReceipt({ provider, delivery, since, now = Date.now(), cwd = null, home = os.homedir() }) {
+  const dirs = [];
+  if (provider === 'codex') for (const back of [0, 1]) {
+    const d = new Date(now - back * 86400_000);
+    dirs.push(path.join(home, '.codex', 'sessions', String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')));
+  } else if (provider === 'claude' && cwd) dirs.push(path.join(home, '.claude', 'projects', path.resolve(cwd).replace(/[^a-zA-Z0-9]/g, '-')));
+  for (const dir of dirs) {
+    let names = []; try { names = fs.readdirSync(dir).filter(n => n.endsWith('.jsonl')); } catch { continue; }
+    for (const name of names) {
+      const file = path.join(dir, name);
+      try { if (fs.statSync(file).mtimeMs < since - 2000) continue; } catch { continue; }
+      const sessionId = /([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/.exec(name)?.[1];
+      const proof = sessionId && scanDeliveryReceipt({ file, provider, sessionId, delivery, since, now, bytes: 2 * 1024 * 1024 });
+      if (proof) return proof;
+    }
+  }
+  return null;
 }
 
 /** Add receipt evidence only. Task assignment/status authority is never mutated here.

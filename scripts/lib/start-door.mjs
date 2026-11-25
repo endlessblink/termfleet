@@ -38,5 +38,8 @@ export function settleStart(state, { reason = null, pane = null, assignmentId = 
   post({ op: 'settle', id: open.id, state, ...(reason ? { reason: String(reason).replace(/\s+/g, ' ').trim().slice(0, 600) } : {}), ...(pane ? { pane } : {}), ...(assignmentId ? { assignmentId } : {}) }, env);
 }
 
+/** One message to an agent: `asked` before any input, then what was done with it. Null: not a bot; `ok` false: it could not be recorded. */
+export function noteDelivery(note, env = process.env) { return env[BOT_CALLER_TOKEN_ENV] ? post({ op: 'delivery', ...note }, env) || { ok: false } : null; }
+
 /** What a bot's own command says about work it sent, followed, read to the end or closed. Best effort: the sweep sees the rest. */
 export function noteHandOff(note, env = process.env) { if (env[BOT_CALLER_TOKEN_ENV]) post({ op: 'hand-off', ...note }, env); }

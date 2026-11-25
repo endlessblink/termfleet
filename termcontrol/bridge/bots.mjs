@@ -1,6 +1,7 @@
 import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
 import { HandOffs } from './hand-offs.mjs';
+import { Deliveries } from './deliveries.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -48,7 +49,7 @@ import { parseQuestion, recoverProgressQuestions, findMedia, markRepeatedQuestio
 import { parseChecklist, checklistAnswer } from './bot-checklist.mjs';
 import { projectInteractiveQuestions, validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
-import { endFollows, settleReserved } from './follows.mjs';
+import { endFollows } from './follows.mjs';
 import { recordOwnerWords, findOwnerWords } from './owner-words.mjs';
 import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements, messageProblem } from './requirements.mjs';
 import { testingHandoffProblem, readyThisTurn, saveTestingHandoff, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
@@ -173,11 +174,14 @@ export const TAGS_EVERYONE = (text) => /(?:^|[^\p{L}\p{N}_])@(?:all|everyone|כ�
 
 const HANDOFF_PROMISE = /\b(?:i'?ll|i will|i'?m going to)\s+(?:have|get|ask|send|hand|start|open|spin up|put|assign)\b[^.\n]{0,80}\b(?:agent|terminal|helper)s?\b|(?:אעביר|אפתח|אתן ל|אשלח ל|אבקש מ)[^.\n]{0,60}(?:סוכן|טרמינל|מסוף)/i;
 
+const reachedAgent = (x) => (x.entry === 'delivery' ? x.state === 'received' : x.entry === 'hand-off' && x.kind === 'new' && ['started', 'working', 'finished', 'reported'].includes(x.state));
+
 /** The hand-off a reply promises, when no hand-off was recorded since the turn began; else null. */
 export function brokenHandoff(text, chat, turnStart) {
   const m = HANDOFF_PROMISE.exec(String(text || ''));
   if (!m) return null;
-  const handed = (chat || []).some((x) => x.role === 'handoff' && Number(x.at) >= turnStart && !/^NOT /.test(String(x.text || '')));
+  // Work reached an agent: its message was received, or a start went through. A held or typed message is not handed over.
+  const handed = (chat || []).some((x) => Number(x.receivedAt || x.since || x.at) >= turnStart && reachedAgent(x));
   return handed ? null : m[0].trim();
 }
 
@@ -751,6 +755,15 @@ export class Bots {
   /** What became of the work this bot handed off: the one reader and writer (hand-offs.mjs). */
   get handOffs() { return this.handOffsOf ||= new HandOffs(this); }
 
+  /** What became of every message this bot sent to an agent: the one reader and writer (deliveries.mjs). */
+  get deliveries() { return this.deliveriesOf ||= new Deliveries(this); }
+
+  /** A bot's command: `asked` before any input, then what it did. Whether the agent received it is looked up, never claimed. */
+  noteDelivery(id, body) {
+    if (body?.state === 'asked') return { ok: this.deliveries.begin(id, body), state: 'asked' };
+    return this.read(id) ? this.deliveries.note(id, body || {}) : { ok: false };
+  }
+
   /** When a helper's own conversation record was last written; 0 when unknown. */
   recordAt(pane) { return pane.sessionId ? conversationMtime(pane) : 0; }
 
@@ -917,15 +930,6 @@ export class Bots {
   available(provider) {
     const h = this.health()[provider];
     return !h || !h.limitedUntil || h.limitedUntil <= this.now();
-  }
-
-  /** S2.39: promote or end reservations written before a send whose sender may have died. Evidence only; nothing is sent. */
-  settleReservations(id, options = {}) {
-    const file = path.join(this.folder(id), 'helpers.json');
-    try { return mutateHelperHistory(file, list => {
-      const { list: next, count } = settleReserved(list, { now: this.now(), ...options });
-      return { next: count ? next : null, value: count };
-    }); } catch (error) { if (error.helperHistoryReadFailed) return 0; throw error; }
   }
 
   /** End this bot's follow of one terminal (it finished the job it was followed for). */
@@ -4064,7 +4068,8 @@ export class Bots {
     const chat = this.messages(id);
     const since = [];
     for (let k = chat.length - 1; k >= 0 && chat[k].role !== 'operator'; k--) since.unshift(chat[k]);
-    const to = [...new Set(since.filter((e) => e.role === 'handoff' && e.to).map((e) => e.to))];
+    const reached = new Set(since.filter(reachedAgent).map((e) => e.pane));
+    const to = [...new Set(since.filter((e) => e.role === 'handoff' && e.to && reached.has(e.pane)).map((e) => e.to))];
     if (to.length) return `A handoff to ${to.join(' and ')} is recorded, but I have not verified that work started or received a checked result.`;
     return 'I did not manage to write you an answer this time and nothing new was done. Please send it again.';
   }

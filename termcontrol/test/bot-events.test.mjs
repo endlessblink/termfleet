@@ -253,54 +253,32 @@ test('kill between the finish row and the wake: a restarted sweep still wakes th
   assert.equal(woke.length, 1, 'and only once');
 });
 
-// S2.39: the follow is reserved BEFORE an ask sends input. A reservation is inert until the receiver's own record proves the message arrived.
-import { settleReserved, followActive } from '../bridge/follows.mjs';
-import { reservationDelivered } from '../bridge/bot-events.mjs';
+// S2.39, now on the delivery entry: the follow is written BEFORE an ask sends input. It is inert until the receiver's own record proves the message arrived.
+import { followActive } from '../bridge/follows.mjs';
 
-test('a reserved follow is inert; a stale one is promoted only on receiver proof, and ended when the message never arrived', () => {
-  const now = 10 * 60_000, row = (at, delivery = 'D-0000000a') => ({ paneId: 'terminal-n', followed: true, at, reserved: { delivery, at } });
-  assert.equal(followActive(row(now)), false, 'reserved rows never wake or make an idle agent owed');
-  assert.equal(settleReserved([row(now - 1000)], { now, delivered: () => true }).count, 0, 'a live sender settles its own row first');
-  const promoted = settleReserved([row(0)], { now, delivered: () => true });
-  assert.equal(promoted.count, 1); assert.equal(followActive(promoted.list[0]), true); assert.equal(promoted.list[0].reserved, undefined);
-  const ended = settleReserved([row(0)], { now, delivered: () => false });
-  assert.equal(ended.list[0].endedReason, 'not-delivered'); assert.equal(followActive(ended.list[0]), false);
-  assert.equal(settleReserved([row(0)], { now, delivered: () => null }).count, 0, 'unreadable evidence stays unknown');
-  assert.equal(settleReserved([row(0)], { now, delivered: () => { throw Error('x'); } }).count, 0);
+test('a follow written with a message is active only once its delivery entry is received, never while the sender still waits', () => {
+  const bots = { deliveries: { proven: (id, d) => id === 'b' && d === 'D-0000000a' } }, row = { paneId: 'terminal-n', followed: true, sentAs: 'D-0000000a' };
+  assert.equal(followActive(row, { bots, id: 'b' }), true); assert.equal(followActive(row), false);
+  assert.equal(followActive({ ...row, sentAs: 'D-0000000b' }, { bots, id: 'b' }), false);
+  assert.equal(followActive({ ...row, activeAt: 100 }, { bots, id: 'b', now: 99 }), false); assert.equal(followActive({ ...row, activeAt: 100 }, { bots, id: 'b', now: 100 }), true);
+  assert.equal(followActive({ paneId: 'x', reserved: { delivery: 'D-0000000c' } }, { bots, id: 'b' }), false, 'an old reservation without proof stays inert');
 });
 
-test('reservationDelivered reads only the receiver record for the exact marker', () => {
-  const panes = [{ id: 'terminal-n', provider: 'claude', sessionId: 's1' }], h = { paneId: 'terminal-n', reserved: { delivery: 'D-0000000a', at: 5 } };
-  const calls = [];
-  const scan = (a) => { calls.push(a); return a.delivery === 'D-0000000a' ? { offset: 1 } : null; };
-  assert.equal(reservationDelivered(panes, { scan, transcriptPath: () => '/f' })(h), true);
-  assert.equal(calls[0].since, 5); assert.equal(calls[0].sessionId, 's1');
-  assert.equal(reservationDelivered(panes, { scan: () => null, transcriptPath: () => '/f' })(h), false);
-  assert.equal(reservationDelivered(panes, { scan, transcriptPath: () => null })(h), null);
-  assert.equal(reservationDelivered([], { scan, transcriptPath: () => '/f' })(h), false, 'the terminal is gone: nothing to follow');
-  assert.equal(reservationDelivered(panes, { scan, transcriptPath: () => '/f' })({ paneId: 'terminal-n', reserved: { delivery: 'bad' } }), null);
-});
-
-test('end to end in the sweep: a sender killed after reserving and sending is recovered; one killed before sending leaves no follow', async () => {
+test('end to end in the sweep: a sender killed after sending is recovered; one killed before sending leaves no follow', async () => {
   const { bots, bot, woke } = setup();
-  const file = path.join(bots.folder(bot.id), 'helpers.json');
-  const old = Date.now() - 10 * 60_000;
+  const file = path.join(bots.folder(bot.id), 'helpers.json'), record = path.join(bots.folder(bot.id), 'receiver.jsonl'), at = Date.now();
+  bots.receiverRecords = { transcriptPath: (p) => (p.id === 'terminal-a' ? record : null), fresh: () => null };
+  for (const [k, d] of [['a', 'D-0000000a'], ['b', 'D-0000000b']]) bots.noteDelivery(bot.id, { state: 'asked', delivery: d, pane: `terminal-${k}`, provider: 'claude', sessionId: `s-${k}`, owes: true, task: k });
+  fs.writeFileSync(record, JSON.stringify({ type: 'user', sessionId: 's-a', timestamp: new Date().toISOString(), message: { role: 'user', content: 'x [delivery D-0000000a]' } }) + '\n');
   fs.writeFileSync(file, JSON.stringify([
-    { paneId: 'terminal-a', task: 'sent then killed', followed: true, at: old, reserved: { delivery: 'D-0000000a', at: old, sessionId: 's-a', provider: 'claude' } },
-    { paneId: 'terminal-b', task: 'killed before send', followed: true, at: old, reserved: { delivery: 'D-0000000b', at: old, sessionId: 's-b', provider: 'claude' } },
+    { paneId: 'terminal-a', provider: 'claude', task: 'sent then killed', followed: true, at, sentAs: 'D-0000000a' },
+    { paneId: 'terminal-b', provider: 'claude', task: 'killed before send', followed: true, at, sentAs: 'D-0000000b' },
   ]));
-  const proven = new Set(['D-0000000a']);
   const panes = [{ id: 'terminal-a', provider: 'claude', sessionId: 's-a', turn: 'idle' }, { id: 'terminal-b', provider: 'claude', sessionId: 's-b', turn: 'idle' }];
-  const original = bots.settleReservations.bind(bots);
-  bots.settleReservations = (id, options) => original(id, { ...options, delivered: (h) => proven.has(h.reserved.delivery) });
   const seen = new Map();
-  await checkBotEvents({ bots, seen, panes, readAsk: async () => null, answer: async () => ({}) });
-  const rows = JSON.parse(fs.readFileSync(file, 'utf8'));
-  assert.equal(rows.find((r) => r.paneId === 'terminal-b').endedReason, 'not-delivered');
-  assert.equal(rows.find((r) => r.paneId === 'terminal-a').reserved, undefined);
-  assert.equal(woke.length, 0, 'nothing wakes in the same look that promotes');
-  await checkBotEvents({ bots, seen, panes, readAsk: async () => null, answer: async () => ({}) });
-  assert.ok(bots.messages(bot.id).some((m) => m.system === 'finished' && m.pane === 'terminal-a'), 'the finished agent is reported');
-  assert.ok(!bots.messages(bot.id).some((m) => m.pane === 'terminal-b'), 'the never-sent one is not');
+  for (let i = 0; i < 4; i++) await checkBotEvents({ bots, seen, now: at + 1000 + i * 60_000, panes, readAsk: async () => null, answer: async () => ({}) });
+  assert.equal(bots.deliveries.get(bot.id, 'D-0000000a').state, 'received'); assert.equal(bots.deliveries.get(bot.id, 'D-0000000b').state, 'asked');
+  assert.equal(bots.messages(bot.id).filter((m) => m.system === 'finished' && m.pane === 'terminal-a').length, 1, 'the finished agent is reported');
+  assert.ok(!bots.messages(bot.id).some((m) => m.pane === 'terminal-b' && m.system), 'the never-sent one is not');
   assert.equal(woke.length, 1);
 });
