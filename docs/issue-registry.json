@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-25T13:12:55.794Z",
+  "updatedAt": "2026-11-25T14:00:14.023Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21268,6 +21268,27 @@
       "history": [
         {
           "at": "2026-11-25T13:12:55.793Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-212",
+      "title": "A choice card published without its preview link looks open but refuses answers",
+      "state": "reported",
+      "severity": "low",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Same class as TF-210, one case left: after one re-ask a looks/designs card without a link is published, drawn open and refused with preview-required. None on any live bot today.",
+      "rootCause": "",
+      "guard": "A card is never drawn open while its answer is refused",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides: hold the card back, or accept the answer",
+      "history": [
+        {
+          "at": "2026-11-25T14:00:14.022Z",
           "type": "created",
           "note": null
         }
