@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-25T14:00:14.023Z",
+  "updatedAt": "2026-11-25T14:48:10.980Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21136,7 +21136,13 @@
       "symptom": "tests/private-check-output.test.mjs 'private-check preserves actionable failed test output, skips moves and records no success receipt': FIXTURE_STDERR_REASON does not arrive; 2 of 30 runs on unchanged 6a4cf841, 0 of 30 on the branch, failed one real gate run on 25 Nov",
       "rootCause": "",
       "guard": "the same test",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-25T14:48:10.980Z",
+          "note": "Occurrence, not a fix: second failure in a real gate, 25 Nov 16:42 on eae463b0 (1030 pass, 1 fail); the next run on the same commit was 1031/1031. First: 25 Nov 00:50."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Make the stand-in flush its error output before it ends",
       "history": [
@@ -21144,6 +21150,12 @@
           "at": "2026-11-24T23:02:26.665Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-25T14:48:10.980Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrence, not a fix: second failure in a real gate, 25 Nov 16:42 on eae463b0 (1030 pass, 1 fail); the next run on the same commit was 1031/1031. First: 25 Nov 00:50."
         }
       ]
     },
