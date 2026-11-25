@@ -38,7 +38,7 @@ export function questionStates(messages) {
       if (!s || s.ambiguous || !present(row.id)) continue;
       const source = resolutionSource(row);
       if (row.resolution === 'reopened') { if (s.state === 'dismissed' && source !== 'unknown' && Object.hasOwn(row, 'audit')) Object.assign(s, { state: 'pending', source: null, receipt: null, text: '' }); }
-      else if (row.resolution === 'answered' || (row.resolution === 'dismissed' && s.state !== 'answered')) close(s, row.resolution, source, row);
+      else if (row.resolution === 'answered' || (row.resolution === 'dismissed' && s.source !== 'answerTo')) close(s, row.resolution, source, row);
     } else if (row.role === 'operator') {
       if (row.from || row.goAheadTo || row.listTo || row.deleted?.cancelled === true || ![undefined, 'owner'].includes(row.origin)) continue;
       const named = states.get(row.answerTo), quoted = row.origin === 'owner' ? states.get(row.replyTo?.id ?? row.replyTo) : null;

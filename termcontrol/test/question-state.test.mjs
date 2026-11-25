@@ -69,6 +69,8 @@ test('a tap, a dismissal and a reopening are the same for every reader', (t) => 
   const audit = (operation) => ({ version: 1, actor: 'unknown', operation, channel: 'authenticated-control', requestId: '11111111-1111-4111-8111-111111111111' });
   const rows = [q('a'), q('b'), q('c'), owner('m1', 'I don’t know', { answerTo: 'a', questionAnswer: { kind: 'choice', optionId: 'a:1' } }), { id: 'd', at: 4, role: 'question-resolution', questionId: 'b', resolution: 'dismissed', audit: audit('dismissed') }];
   assert.deepEqual(agree(bot(t, rows)), ['c']);
+  const f = bot(t, [q('a'), owner('m1', 'what is this?'), { id: 'd', at: 4, role: 'question-resolution', questionId: 'a', resolution: 'dismissed', audit: audit('dismissed') }]);
+  assert.deepEqual(agree(f), []); assert.equal(f.bots.view(f.id).messages.find((m) => m.id === 'a').questionResolution.state, 'dismissed', 'his explicit dismissal says more than words typed before it');
   assert.deepEqual(agree(bot(t, [...rows, { id: 'r', at: 5, role: 'question-resolution', questionId: 'b', resolution: 'reopened', audit: audit('reopened') }])), ['b', 'c']);
 });
 
