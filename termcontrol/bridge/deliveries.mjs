@@ -23,6 +23,7 @@ const TAIL = 4 * 1024 * 1024;
 
 /** Agents whose own conversation record can prove what they read. The others (OpenCode) keep none that can be checked. */
 export const keepsRecord = (provider) => ['claude', 'codex'].includes(provider);
+export const isWaiting = (e) => OPEN.has(e?.state);
 /** With its agent: shown by that agent's record, or, where none is kept, as far as can be seen (it began a turn). */
 export const withAgent = (e) => e?.state === 'received' || (e?.state === 'unverified' && e.turnStarted === true);
 export const deliveries = (rows) => (rows || []).filter((r) => r?.entry === 'delivery');
