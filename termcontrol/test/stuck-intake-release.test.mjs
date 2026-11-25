@@ -56,7 +56,7 @@ test('Stop with nothing running still says so, clears waiting messages and count
   const result = bots.stop(bot.id);
   assert.equal(result.ok, true);
   assert.equal(result.wasRunning, false);
-  assert.equal(bots.read(bot.id).queued, undefined);
+  assert.equal(bots.queues.get(bot.id).length,0);
   const last = bots.messages(bot.id).at(-1);
   assert.equal(last.role, 'note');
   assert.match(last.text, /Stopped/);

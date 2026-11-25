@@ -61,8 +61,8 @@ for (const mode of ['absent', 'exited', 'unknown-provider', 'unavailable', 'inve
   assert.equal(f.events()[0].state, 'observed');
   assert.equal(f.events()[0].identity.sessionId, f.helper.sessionId);
   assert.match(f.events()[0].text, /Exact private result/);
-  assert.equal(f.bots.queues.get(f.bot.id), undefined);
-  assert.equal(f.bots.read(f.bot.id).queued, undefined);
+  assert.equal(f.bots.queues.get(f.bot.id).length, 0);
+  assert.equal(f.bots.queues.get(f.bot.id).length,0);
   f.restart(); await f.observe(options);
   assert.equal(f.events().length, 1, 'restart cannot duplicate the source result');
   assert.deepEqual(f.forbidden, [], 'receipt observation has no execution or retirement capability');

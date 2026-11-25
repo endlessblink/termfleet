@@ -156,7 +156,6 @@ test('completion has one typed reporting obligation and no ordinary wake', (t) =
   const state = f.bots.read(f.bot.id), saved = state.helperEvents[accepted.eventId];
   assert.equal(wakes, 0, 'completion must use its durable typed obligation exclusively');
   assert.deepEqual(f.bots.queues.get(f.bot.id), [saved.queueText]);
-  assert.deepEqual(state.queued, [saved.queueText]);
   assert.match(saved.queueText, /Check what it really did against Noam's own words/);
   assert.match(saved.queueText, /findings themselves/);
   assert.equal(admit(f).eventId, accepted.eventId);
@@ -249,8 +248,7 @@ test('missing lifecycle turn IDs and partial records are explicit unresolved sou
 
 test('durable queue is recovered once and identity stays through successful publication', async (t) => {
   const f = fixture(t), accepted = admit(f);
-  f.bots.saveQueue(f.bot.id);
-  assert.equal(f.bots.read(f.bot.id).queued.length, 1, 'shutdown does not duplicate an already durable event');
+  assert.equal(f.bots.queues.get(f.bot.id).length, 1, 'shutdown does not duplicate an already durable event');
   const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   restored.drain = () => {};
   restored.resumeInterrupted();
@@ -294,9 +292,10 @@ test('restart and killed model outcomes retain the full batch as unresolved with
   assert.equal(f.bots.retry(f.bot.id).ok, true);
   state = f.bots.read(f.bot.id);
   assert.equal(state.helperEvents[accepted.eventId].state, 'pending');
-  assert.equal(state.queued.length, 1, 'explicit retry obligation is durable before RAM insertion');
+  assert.equal(f.bots.queues.get(f.bot.id).length, 1, 'the explicit retry waits in the one list');
+  const retryText = f.bots.queues.get(f.bot.id)[0]; f.bots.queues.close(f.bot.id, () => true, 'moved');
   // Simulate process loss after atomic queued -> inflight claim, before outcome.
-  state.inflight = { text: state.queued[0], eventIds: [accepted.eventId], at: 1 };
+  state.inflight = { text: retryText, eventIds: [accepted.eventId], at: 1 };
   state.helperEvents[accepted.eventId].state = 'executing';
   delete state.queued;
   f.bots.write(state);
@@ -317,7 +316,7 @@ test('unchanged Codex result is one durable obligation across working flickers a
   f.pane.turn = 'idle'; await f.tick();
   const reopened = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null });
   assert.equal(Object.keys(reopened.read(f.bot.id).helperEvents || {}).length, 1);
-  assert.equal(reopened.read(f.bot.id).queued.length, 1);
+  assert.equal(reopened.queues.get(f.bot.id).length, 1);
   f.lifecycle.cursor = 4;
   f.lifecycle.completions.push({ turnId: 'turn-2', cursor: 4, result: 'same output', source: 'fixture-source:4' });
   await f.tick();
@@ -335,7 +334,7 @@ test('admission is atomic, idempotent, and a failed persistence stays retryable'
   const first = bots.acceptHelperEvent(bot.id, { identity, text: 'result', enrollmentKey: 'helper', enrollment: { cursor: 2 } });
   const second = bots.acceptHelperEvent(bot.id, { identity, text: 'result', enrollmentKey: 'helper', enrollment: { cursor: 2 } });
   assert.equal(first.eventId, second.eventId);
-  assert.equal(bots.read(bot.id).queued.length, 1);
+  assert.equal(bots.queues.get(bot.id).length, 1);
 });
 
 test('registration ignores prior completed history and newer active work prevents close advice', async (t) => {
@@ -427,7 +426,7 @@ test('post-rename acceptance fault is reconciled on the next poll without restar
     return saved;
   };
   await assert.rejects(f.tick(), /fsync outcome fault/);
-  assert.equal(f.bots.queues.get(f.bot.id), undefined);
+  assert.equal(f.bots.queues.get(f.bot.id).length, 0);
   await f.tick();
   assert.equal(f.bots.queues.get(f.bot.id).length, 1);
   assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents).length, 1);
@@ -451,7 +450,7 @@ test('preprocessing fault retains event identity and full mixed batch for usable
 
 test('provider snapshot cannot automatically replay an unresolved helper batch', async (t) => {
   const f = fixture(t), accepted = admit(f), state = f.bots.read(f.bot.id);
-  const text = state.queued[0] + '\nowner payload';
+  const text = f.bots.queues.get(f.bot.id)[0] + '\nowner payload'; f.bots.queues.close(f.bot.id, () => true, 'moved');
   state.providerSwitch = { previous: { inflight: { text, eventIds: [accepted.eventId] } } };
   delete state.queued;
   state.helperEvents[accepted.eventId].state = 'executing';
@@ -508,7 +507,7 @@ test('a pending provider transfer cannot dispatch initial completion or merge mo
   assert.equal(second, undefined, 'provider verification cannot run from an unadmitted completion');
   const retained = f.bots.read(f.bot.id);
   assert.equal(retained.helperEvents[first.eventId].state, 'pending');
-  assert.equal(retained.queued.length, 1);
+  assert.equal(f.bots.queues.get(f.bot.id).length, 1);
   assert.equal(retained.inflight, undefined);
 });
 

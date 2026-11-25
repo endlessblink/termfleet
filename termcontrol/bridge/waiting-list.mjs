@@ -1,0 +1,142 @@
+/**
+ * The waiting list: everything a bot still has to take into a turn. Each waiting message is ONE entry in that bot's chat with ONE state,
+ * and this file is the only reader and the only writer of it. There is no other list: not a file, not a copy in memory, not a fingerprint.
+ *
+ *   open -> taken -> running -> answered     the turn it was put into ended
+ *      \-> cancelled (he stopped or deleted it)   \-> moved (kept for Retry or a plan reset)      not-owed (with the reason)
+ *
+ * `taken` is in a turn that has not reached the model, so after a restart it is open again. `running` reached the model: after a restart
+ * it is answered when its reply is in the chat, and otherwise the turn was cut off. The words are kept only while they may be needed.
+ */
+import { handOffs, isOwed } from './hand-offs.mjs';
+
+const LIVE = new Set(['open', 'taken', 'running']);
+export const waitingEntries = (rows) => (rows || []).filter((r) => r?.entry === 'waiting');
+const eventKey = (bot, text) => Object.keys(bot?.helperEvents || {}).find((k) => bot.helperEvents[k].queueText === text) || null;
+
+export class WaitingList {
+  constructor(bots) { this.bots = bots; this.kept = new Map(); }
+
+  /** Every entry that is not over, in the order it is to be answered. Read once, and again after a change made here. */
+  live(id) {
+    if (!this.kept.has(id)) {
+      this.kept.set(id, []); // reading may look at this list again
+      this.moveOld(id);
+      this.kept.set(id, waitingEntries(this.bots.messages(id)).filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank));
+    }
+    return this.kept.get(id);
+  }
+  entries(id, states = ['open']) { return this.live(id).filter((e) => states.includes(e.state)); }
+  ids(id, states) { return this.entries(id, states).map((e) => e.id); }
+
+  /** The waiting texts. Changing this array changes the entries. */
+  get(id) {
+    const list = this.entries(id).map((e) => e.words), self = this, own = (name, value) => Object.defineProperty(list, name, { value, enumerable: false });
+    own('push', (...texts) => { for (const t of texts) self.add(id, t); Array.prototype.push.apply(list, texts); return list.length; });
+    own('unshift', (...texts) => { self.front(id, texts); Array.prototype.unshift.apply(list, texts); return list.length; });
+    own('splice', (...args) => { const gone = Array.prototype.splice.apply(list, args); self.set(id, [...list]); return gone; });
+    return list;
+  }
+  keys() { return this.bots.list().map((b) => b.id).filter((id) => this.entries(id).length)[Symbol.iterator](); }
+  get size() { return [...this.keys()].length; }
+  has(id) { return this.entries(id).length > 0; }
+  delete(id) { this.kept.delete(id); }
+
+  add(id, words, { of = null, rank = null, state = 'open', ...rest } = {}) {
+    const live = this.live(id), bot = this.bots.read(id);
+    const message = of || [...(this.bots.handed || [])].findLast(([, h]) => h.bot === id && h.brain === words)?.[0] || null, event = eventKey(bot, words);
+    const row = this.bots.append(id, { role: 'start-request', entry: 'waiting', text: '', state, words: String(words), rank: rank ?? Math.max(0, ...live.map((e) => e.rank)) + 1, ...(message ? { of: message } : {}), ...(event ? { eventId: event } : {}), ...rest });
+    if (!row) throw new Error('The waiting message could not be saved.');
+    this.kept.set(id, [...live, row].filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank));
+    return row;
+  }
+  /** Before everything that waits. What a turn took and gives back is the same entry again. */
+  front(id, texts) {
+    const back = this.entries(id, ['taken', 'running']).slice();
+    let rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - texts.length;
+    for (const words of texts) {
+      const at = back.findIndex((e) => e.words === words), mine = at >= 0 ? back.splice(at, 1)[0] : null;
+      if (mine) this.change(id, mine, 'open', { rank: rank++ }); else this.add(id, words, { rank: rank++ });
+    }
+  }
+  /** Make the list read exactly this: what is missing is cancelled, what is new is added, the order is kept. */
+  set(id, texts) {
+    const open = this.entries(id).slice(), back = this.entries(id, ['taken', 'running']).slice(), take = (from, words) => { const at = from.findIndex((e) => e.words === words); return at < 0 ? null : from.splice(at, 1)[0]; };
+    const want = texts.map((words) => ({ words, entry: take(open, words) }));
+    for (const e of open) this.change(id, e, 'cancelled');
+    for (const w of want) if (!w.entry) w.back = take(back, w.words);
+    let next = Infinity;
+    for (const w of want.slice().reverse()) { w.rank = w.entry && w.entry.rank < next ? w.entry.rank : next === Infinity ? Math.max(0, ...this.live(id).map((e) => e.rank)) + want.length : next - 1; next = w.rank; }
+    for (const w of want) {
+      if (w.entry) { if (w.entry.rank !== w.rank) this.change(id, w.entry, 'open', { rank: w.rank }); }
+      else if (w.back) this.change(id, w.back, 'open', { rank: w.rank });
+      else this.add(id, w.words, { rank: w.rank });
+    }
+    return this;
+  }
+
+  change(id, entry, state, patch = {}) {
+    const bots = this.bots;
+    return bots.withChatMutation(id, () => {
+      const { words, ...bare } = { ...entry, ...patch, state, changedAt: bots.now() };
+      const next = LIVE.has(state) ? { ...bare, words } : bare; // an ended one keeps no words
+      if (bots.chat(id).replace(entry.id, () => next) === false && bots.read(id)) throw new Error('The waiting message could not be saved.');
+      this.kept.set(id, [...this.live(id).filter((e) => e.id !== entry.id), next].filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank));
+      return next;
+    });
+  }
+  /** End what waits and matches, whatever put it there. */
+  close(id, test, state = 'answered', patch = {}) { let n = 0; for (const e of this.entries(id).slice()) if (test(e)) { this.change(id, e, state, patch); n++; } return n; }
+
+  /** Put these into the turn that starts now; then, once the turn is recorded, they are running. */
+  take(id, texts) { const left = this.entries(id).slice(), out = []; for (const words of texts) { const at = left.findIndex((e) => e.words === words); if (at >= 0) out.push(this.change(id, left.splice(at, 1)[0], 'taken')); } return out; }
+  run(id, turnAt, resumed = false) { for (const e of this.entries(id, ['taken']).slice()) this.change(id, e, 'running', { turnAt, ...(resumed ? { resumed: true } : {}) }); }
+  /** Kept elsewhere for his Retry: no longer waiting. */
+  hold(id) { const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
+  /** The turn is over, or what it held moved to Retry. */
+  finish(id, state = 'answered') { for (const e of this.entries(id, ['taken', 'running']).slice()) this.change(id, e, state); }
+
+  /**
+   * After a restart, from the entries alone: what never reached the model is open again; what was answered is over. Returns the texts of
+   * a turn that was cut off (its entries are over: the bridge puts one notice with them back).
+   */
+  recover(id) {
+    this.delete(id); // what this process may have read before
+    for (const e of this.entries(id, ['taken']).slice()) this.change(id, e, 'open');
+    const running = this.entries(id, ['running']).slice();
+    if (!running.length) return { cut: [], answered: false };
+    const rows = this.bots.messages(id), answered = (e) => rows.some((r) => ['bot', 'error'].includes(r.role) && !r.side && r.kept !== true && r.answered === e.turnAt);
+    const cut = running.filter((e) => !answered(e));
+    for (const e of running) this.change(id, e, cut.includes(e) ? 'moved' : 'answered');
+    const bot = this.bots.read(id), held = new Set(bot?.inflight?.eventIds || []);
+    return { cut: cut.filter((e) => !e.eventId || !held.has(e.eventId)).map((e) => e.words), resumed: cut.some((e) => e.resumed), answered: !cut.length };
+  }
+
+  /** The list of before this rule (queue.json): each row becomes an entry once, owed or not by what the chat says. Nothing is asked of him. */
+  moveOld(id) {
+    const bots = this.bots, bot = bots.read(id), old = Array.isArray(bot?.queued) ? bot.queued : null;
+    if (!old) return;
+    bots.handOffs.settleOld(id); // which results are settled is known first
+    const rows = bots.messages(id), done = new Set(waitingEntries(rows).filter((e) => Number.isInteger(e.oldRow)).map((e) => e.oldRow));
+    const lastOwner = rows.findLast((r) => r.role === 'operator' && !r.deleted), answeredAfter = (r) => rows.slice(rows.indexOf(r) + 1).some((x) => (x.role === 'bot' && !x.side) || (x.role === 'operator' && x.origin === 'owner' && x.id !== r.id && rows.slice(rows.indexOf(x) + 1).some((y) => y.role === 'bot' && !y.side)));
+    const claimed = new Set();
+    old.forEach((words, i) => {
+      if (done.has(i) || typeof words !== 'string') return;
+      const event = eventKey(bot, words);
+      let reason = null, of = null;
+      if (/helper event [0-9a-f]{64}/.test(words.slice(0, 200)) || event) {
+        const told = event && handOffs(rows).some((e) => e.eventId === event && !isOwed(e));
+        if (!event || bot.helperEvents[event].state !== 'pending' || told) reason = 'The result it is about was settled.';
+      } else {
+        const row = rows.findLast((r) => r.role === 'operator' && r.text && !r.deleted && words.includes(r.text));
+        of = row?.id || null;
+        if (row ? claimed.has(row.id) : false) reason = 'The same message waits once.';
+        else if (row ? answeredAfter(row) : /^\[[^\]]{3,60}\]/.test(words) || (lastOwner && answeredAfter(lastOwner))) reason = row ? 'The bot answered after this message.' : 'It belongs to a turn that is over.';
+        if (row) claimed.add(row.id);
+      }
+      this.add(id, words, { oldRow: i, ...(of ? { of } : {}), ...(reason ? { state: 'not-owed', reason } : {}) });
+    });
+    for (const e of waitingEntries(bots.messages(id))) if (e.state === 'not-owed' && e.words) this.change(id, e, 'not-owed');
+    const now = bots.read(id); delete now.queued; bots.write(now);
+  }
+}

@@ -121,7 +121,7 @@ test('real authenticated coordination route fixes sender and returns metadata on
   assert.equal(fs.readFileSync(path.join(f.root, 'requirements', 'ledger.jsonl'), 'utf8').trim().split('\n').length, 1, 'coordination cannot capture another owner request');
 });
 
-for (const state of ['running', 'inflight', 'retry', 'providerSwitch', 'failedProviderSwitch', 'blocked', 'queued', 'memoryQueue', 'generation', 'provider', 'owner']) {
+for (const state of ['running', 'inflight', 'retry', 'providerSwitch', 'failedProviderSwitch', 'blocked', 'memoryQueue', 'generation', 'provider', 'owner']) {
   test(`coordination refuses changed preflight: ${state}`, t => {
     const f = fixture(t), bot = f.bots.read(f.id), before = f.bots.messages(f.id);
     if (state === 'owner') f.bots.append(f.id, { role: 'operator', id: 'new-owner', text: 'New scope' });
@@ -129,9 +129,9 @@ for (const state of ['running', 'inflight', 'retry', 'providerSwitch', 'failedPr
     else if (state === 'memoryQueue') f.bots.queues.set(f.id, ['other work']);
     else if (state === 'generation') changeGeneration(f.bots, bot, 'other-generation');
     else if (state === 'provider') { bot.active = 'claude'; f.bots.write(bot); }
-    else { bot[state] = state === 'queued' ? ['other work'] : { text: 'other work' }; f.bots.write(bot); }
+    else { bot[state] = { text: 'other work' }; f.bots.write(bot); }
     assert.equal(f.bots.send(f.id, 'Coordinate once', { from, expected, requestIds, sendId: 'fresh-coordinate-once' }).code, 'coordination-state-changed');
-    assert.deepEqual(f.bots.messages(f.id), state === 'owner' ? [...before, f.bots.messages(f.id).at(-1)] : before);
+    assert.deepEqual(f.bots.messages(f.id).filter(m => !m.entry), state === 'owner' ? [...before, f.bots.messages(f.id).at(-1)] : before);
   });
 }
 for (const outcome of [{ killed: true }, { limit: 'fixture limit' }, { error: 'fixture error' }, { text: 'Done' }]) {
@@ -222,7 +222,7 @@ for (const mode of ['clean', 'unrelated', 'stop', 'closing', 'generation']) test
   f.bots.send(f.id, 'Coordinate once', { from, expected, requestIds, sendId: 'coord-before-owner' });
   const owner = f.bots.send(f.id, 'Here is my newer instruction', { owner: true, sendId: 'new-owner-during-coord' });
   assert.equal(owner.ok, true);
-  const persisted = f.bots.read(f.id).queued;
+  const persisted = [...f.bots.queues.get(f.id)];
   assert.ok(persisted?.length);
   assert.deepEqual(persisted, f.bots.queues.get(f.id));
   if (mode === 'unrelated') f.bots.queues.get(f.id).push('unrelated automatic work');
@@ -233,7 +233,7 @@ for (const mode of ['clean', 'unrelated', 'stop', 'closing', 'generation']) test
   assert.equal(f.bots.messages(f.id).some(row => row.role === 'bot' && /Stale bounded result/.test(row.text || '')), false, 'new owner input invalidates publication even when cancellation returns text');
   assert.equal(handoffs, mode === 'clean' ? 1 : 0);
   if (mode === 'clean') assert.deepEqual(handed, persisted);
-  assert.deepEqual(f.bots.read(f.id).queued, mode === 'stop' ? undefined : persisted);
+  assert.deepEqual(f.bots.queues.get(f.id), mode === 'stop' ? [] : mode === 'unrelated' ? [...persisted, 'unrelated automatic work'] : persisted);
 });
 
 test('coordination refuses absent, empty, duplicate, missing and foreign request scopes before append', t => {

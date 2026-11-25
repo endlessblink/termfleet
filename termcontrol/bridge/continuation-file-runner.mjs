@@ -11,8 +11,7 @@ export function canResumeFileContinuationOwner({ bots, id, result, paused, drain
   try {
     if (!result?.newOwnerMessageId || !Array.isArray(result.newOwnerQueue) || !result.newOwnerQueue.length
       || paused || draining || bots.running.has(id)
-      || JSON.stringify(bots.queues.get(id)) !== JSON.stringify(result.newOwnerQueue)
-      || JSON.stringify(bots.read(id)?.queued) !== JSON.stringify(result.newOwnerQueue)) return false;
+      || JSON.stringify(bots.queues.get(id)) !== JSON.stringify(result.newOwnerQueue)) return false;
     const rows = readChat(id);
     if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) return false;
     return rows.findLast(row => row.role === 'operator')?.id === result.newOwnerMessageId;
@@ -43,7 +42,7 @@ export function createFileContinuationRunner({ bots, observe, findGrant, run, pr
       if (cancelled || bots.closing || bots.running.get(id) !== slot || bots.continuationReviews?.has(id)
         || !bot || bot.provider !== 'claude' || (bot.active && bot.active !== 'claude')
         || bot.blocked || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
-        || bot.queued?.length || bots.queues?.get(id)?.length || side?.busy || side?.pending?.length
+        || bots.queues?.get(id)?.length || side?.busy || side?.pending?.length
         || event?.state !== 'delivered' || (claimId && (event.fileContinuation?.claimId !== claimId
           || event.fileContinuation.state !== 'claimed' || event.fileContinuation.key !== slot.key || event.fileContinuation.attempts !== 1))
         || (bots.handOffs?.held(id) || []).some(turn => turn.eventIds?.includes(eventId))) fail('unsettled-work');

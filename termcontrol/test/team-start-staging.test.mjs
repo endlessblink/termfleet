@@ -55,7 +55,7 @@ test('default launch identity survives repeated follows and restart into exact p
  const saved=restarted.read(bot.id),events=Object.values(saved.helperEvents||{});
  assert.equal(events.length,1);assert.equal(events[0].identity.incarnation,String(original.at));
  assert.equal(events[0].identity.turnId,completion.turnId);assert.equal(events[0].state,'observed');
- assert.equal(saved.queued,undefined);assert.equal(restarted.queues.get(bot.id),undefined);
+ assert.equal(saved.queued,undefined);assert.equal(restarted.queues.get(bot.id).length, 0);
  assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),helpers,'observation cannot rewrite ownership to fit');
 });
 

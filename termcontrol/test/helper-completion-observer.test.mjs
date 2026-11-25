@@ -26,9 +26,9 @@ test('paused passive completion stores ordered exact receipts once across restar
  const f=fixture(t);await f.observe();
  let events=Object.values(f.bots.read(f.bot.id).helperEvents);
  assert.deepEqual(events.map(e=>[e.identity.turnId,e.state]),[['turn-1','observed'],['turn-2','observed']]);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);assert.equal(f.bots.queues.get(f.bot.id).length, 0);
  f.restart();await f.observe();events=Object.values(f.bots.read(f.bot.id).helperEvents);
- assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });
 
 test('passive observation cannot wake or reconcile even while the automatic gate is open', async t => {
@@ -67,10 +67,10 @@ test('unknown blockers, pause, cancellation and a new owner never dispatch obser
 
 test('exact known private admission preserves order and rechecks cancellation after preflight',async t=>{
  const f=fixture(t);await f.observe();f.authorize();f.flags.paused=false;f.bots.reconcileHelperEvents(f.bot.id);
- assert.equal(f.bots.read(f.bot.id).queued.length,2);
+ assert.equal(f.bots.queues.get(f.bot.id).length,2);
  let calls=0;f.bots.terminalDigest=()=>'';f.bots.liveNow=()=>null;f.bots.withSideNotes=(_id,text)=>text;f.bots.returnIfReset=()=>{};f.bots.freshStartIfFull=()=>{};
  f.bots.preflight=()=>{f.flags.paused=true;return {ok:true};};f.bots.turn=async()=>{calls++;return {text:'unexpected'};};
- await Bots.prototype.drain.call(f.bots,f.bot.id);assert.equal(calls,0);assert.equal(f.bots.read(f.bot.id).queued.length,2);
+ await Bots.prototype.drain.call(f.bots,f.bot.id);assert.equal(calls,0);assert.equal(f.bots.queues.get(f.bot.id).length,2);
  assert.ok(Object.values(f.bots.read(f.bot.id).helperEvents).every(e=>e.state==='pending'));
 });
 
@@ -82,9 +82,9 @@ test('passive producer preserves original enrollment through duplicate follow ob
  assert.equal(events.length,2,'original observation emits both actual lifecycle completions');
  assert.ok(events.every(e=>e.identity.incarnation===String(original.at)&&e.state==='observed'));
  assert.deepEqual(f.helper,original);assert.deepEqual(follow,followBefore);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);assert.equal(f.bots.queues.get(f.bot.id).length, 0);
  f.restart();await f.observe();events=Object.values(f.bots.read(f.bot.id).helperEvents||{});assert.equal(events.length,2);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });
 for(const mode of ['duplicate-original','replacement-original','changed-original-session','changed-follow-session','foreign-follow-turn','foreign-follow-generation','follow-only-duplicates'])test(`passive duplicate normalization refuses ${mode}`,async t=>{
  const f=fixture(t);Object.assign(f.helper,{provider:'codex',sessionId:f.pane.sessionId,parentCaller:{generationId:f.bot.generationId,issuingTurnId:'original-parent-turn'}});
@@ -101,5 +101,5 @@ for(const mode of ['duplicate-original','replacement-original','changed-original
  const events=Object.values(f.bots.read(f.bot.id).helperEvents||{});
  assert.equal(events.length,mode==='foreign-follow-turn'?2:0);
  if(mode==='foreign-follow-turn')assert.ok(events.every(event=>event.state==='observed'),'a different follow parent permits receipts only');
- assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });

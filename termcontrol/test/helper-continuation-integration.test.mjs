@@ -185,7 +185,7 @@ test('late host authority schedules a delivered unfinished obligation once acros
   assert.equal(reopened.reconcileHelperContinuations(f.bot.id).queued, 1);
   assert.equal(reopened.reconcileHelperContinuations(f.bot.id).queued, 0);
   assert.equal(f.state().continuation.attempts, 1);
-  assert.equal(reopened.read(f.bot.id).queued.length, 1);
+  assert.equal(reopened.queues.get(f.bot.id).length, 1);
   assert.equal(reopened.queues.get(f.bot.id).length, 1);
   const restored = new Bots({ completionObservation: fixtureCompletionObservation, dir: f.dir, fill: () => null,
     continuationObservation: (_id, event) => ({ identity: event.identity, activeTurn: null, automaticAllowed: allowed }) });

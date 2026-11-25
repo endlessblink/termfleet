@@ -93,7 +93,7 @@ registerHooks({ resolve(specifier, context, nextResolve) {
   assert.equal((await send({ args: ['answered', own.id, 'Fixture answer delivered.'] })).status, 200);
   assert.deepEqual(fs.readFileSync(path.join(dir, 'ledger.jsonl')), bytes, 'duplicate command must not append another status');
   assert.equal(fs.readFileSync(pause, 'utf8'), 'fixture pause');
-  assert.deepEqual(readBotState(path.dirname(botFile)).queued, ['retained work']); // S2.24: joined from the bot's stores
+  assert.equal(readBotState(path.dirname(botFile)).queued, undefined);
   await stop(); await start();
   assert.equal(loadLedger({ dir }).items.get(own.id).status, 'answered');
   // The CLI process cannot create the canonical lock, reproducing the reported

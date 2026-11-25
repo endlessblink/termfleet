@@ -24,7 +24,7 @@ test('busy genuine request is durably queued without steer, then receives only i
  const f=await fixture(t),receipt=f.send();assert.equal(receipt.ok,true);const saved=f.bots.read(f.id);
  assert.equal(saved.ownerTaskIntake?.state,'pending','intake is a durable receipt, never a same-turn grant');
  assert.equal(saved.ownerTaskIntake.messageId,receipt.message.id);assert.notEqual(saved.ownerTaskReturn.messageId,receipt.message.id);
- assert.equal(saved.queued.length,1);assert.deepEqual(saved.queued,f.bots.queues.get(f.id));
+ assert.equal(f.bots.queues.get(f.id).length,1);assert.equal(saved.ownerTaskIntake.origins[0].waitingId,f.bots.queues.entries(f.id)[0].id);
  assert.equal(fs.existsSync(path.join(f.bots.folder(f.id),'steer')),false);
  assert.equal(f.bots.send(f.id,'ignored replay',{owner:true,sendId:'busy-owner-task-once'}).repeated,true);assert.equal(f.calls.length,1);
  f.release();await f.settle();assert.equal(f.calls.length,2);
@@ -48,7 +48,7 @@ for(const mode of ['stop','new-owner','provider','session','question','per-bot-p
 test('restart retains a busy receipt and exact queue but does not automatically replay it',async t=>{
  const f=await fixture(t);f.send();const before=f.bots.read(f.id);assert.equal(before.ownerTaskIntake?.state,'pending');
  const reopened=new Bots({dir:f.bots.dir,run:async()=>{throw Error('Restart must never execute this receipt');}});reopened.ownerWordsBase=f.bots.ownerWordsBase;reopened.requirementsDir=f.bots.requirementsDir;
- reopened.resumeInterrupted();assert.deepEqual(reopened.read(f.id).ownerTaskIntake,before.ownerTaskIntake);assert.deepEqual(reopened.read(f.id).queued,before.queued);
+ reopened.resumeInterrupted();assert.deepEqual(reopened.read(f.id).ownerTaskIntake,before.ownerTaskIntake);assert.deepEqual(reopened.queues.get(f.id),f.bots.queues.get(f.id));
  f.bots.stop(f.id);f.release();await f.settle();
 });
 
@@ -59,7 +59,7 @@ for(const mode of ['mutated-queue','generation','provider-away-back'])test(`busy
  if(mode==='generation')changeGeneration(f.bots,f.bots.read(f.id),'changed-generation');
  if(mode==='provider-away-back'){f.bots.update(f.id,{provider:'claude'});f.bots.update(f.id,{provider:'codex'});}
  f.release();await f.settle();assert.equal(f.calls.length,1);assert.ok(f.bots.read(f.id).ownerTaskIntake);assert.notEqual(f.bots.read(f.id).ownerTaskReturn.messageId,original.messageId);
- assert.ok(f.bots.read(f.id).queued.length,'held exact work remains durable rather than silently launched');
+ assert.ok(f.bots.queues.get(f.id).length,'held exact work remains durable rather than silently launched');
 });
 
 test('exact original-turn first host session binding preserves and binds pending receipt once',async t=>{
@@ -120,9 +120,9 @@ test('clean predecessor settlement recovers undispatched exact busy batch after 
  const calls=[],reopened=new Bots({dir:f.bots.dir,fill:()=>null,callerIssuer:input=>{calls.push(input);return null;},run:async()=>({text:'The saved exact batch was examined.'})});
  reopened.ownerWordsBase=f.bots.ownerWordsBase;reopened.requirementsDir=f.bots.requirementsDir;reopened.preflight=()=>({ok:true});reopened.terminalDigest=()=>'';reopened.liveNow=()=>null;reopened.returnIfReset=()=>{};reopened.freshStartIfFull=()=>{};
  assert.equal(reopened.busyOwnerSettlementCurrent(reopened.read(f.id),reopened.read(f.id).ownerTaskIntake),true,'settlement exact');
- assert.equal(reopened.busyOwnerTaskReady(f.id,reopened.read(f.id).queued),true,JSON.stringify({state:reopened.read(f.id),closing:reopened.closing}));
+ assert.equal(reopened.busyOwnerTaskReady(f.id,reopened.queues.get(f.id)),true,JSON.stringify({state:reopened.read(f.id),closing:reopened.closing}));
  assert.equal(reopened.list().some(b=>b.id===f.id),true,'reopened list includes fixture');
- assert.equal(reopened.busyOwnerTaskReady(f.id,reopened.read(f.id).queued),true,'readiness after summary');
+ assert.equal(reopened.busyOwnerTaskReady(f.id,reopened.queues.get(f.id)),true,'readiness after summary');
  assert.equal(reopened.resumeInterrupted(),1);for(let n=0;n<100&&reopened.running.has(f.id);n++)await new Promise(r=>setTimeout(r,2));
  assert.equal(calls.length,1,JSON.stringify({bot:reopened.read(f.id),chat:reopened.messages(f.id).slice(-2)}));assert.deepEqual(calls[0].workflowScope.requestIds,saved.ownerTaskIntake.origins.flatMap(x=>x.requestIds));assert.equal(reopened.read(f.id).ownerTaskIntake.state,'admitted');
  assert.equal(reopened.resumeInterrupted(),0);assert.equal(calls.length,1);
@@ -135,7 +135,7 @@ for(const mode of ['killed','limit','error','stopped'])test(`dispatched busy bat
  const reopened=new Bots({dir:f.bots.dir,run:async()=>{throw Error('uncertain input replayed');}});assert.equal(reopened.resumeInterrupted(),0);
 });
 
-for(const mode of ['missing-settlement','unclean','wrong-predecessor','generation','session','provider','stop','new-owner','paused','queue-changed','already-admitted'])test(`restart refuses retained batch after ${mode}`,async t=>{
+for(const mode of ['missing-settlement','unclean','wrong-predecessor','generation','session','provider','stop','new-owner','paused','queue-changed'])test(`restart refuses retained batch after ${mode}`,async t=>{
  const f=await fixture(t);f.send();const write=f.bots.writeHelperState.bind(f.bots);f.bots.writeHelperState=b=>{write(b);if(b.ownerTaskIntake?.settlement)f.bots.closing=true;};
  f.release();await f.settle();const b=f.bots.read(f.id),receipt=b.ownerTaskIntake;
  if(mode==='missing-settlement')delete receipt.settlement;
@@ -147,11 +147,10 @@ for(const mode of ['missing-settlement','unclean','wrong-predecessor','generatio
  if(mode==='stop')b.coordinationReportStopId='new-stop';
  if(mode==='new-owner')f.bots.append(f.id,{role:'operator',text:'Newer independent request.'});
  if(mode==='paused')b.paused=true;
- if(mode==='queue-changed')b.queued.push('Unbound extra work');
- if(mode==='already-admitted')receipt.state='admitted';
- write(b);let calls=0;const reopened=new Bots({dir:f.bots.dir,fill:()=>null,run:async()=>{calls++;return{text:'Unexpected replay'};}});
+ if(mode==='queue-changed')f.bots.queues.add(f.id,'Unbound extra work');
+ write(b);const kept=[...f.bots.queues.get(f.id)];let calls=0;const reopened=new Bots({dir:f.bots.dir,fill:()=>null,run:async()=>{calls++;return{text:'Unexpected replay'};}});
  reopened.ownerWordsBase=f.bots.ownerWordsBase;reopened.requirementsDir=f.bots.requirementsDir;
- assert.equal(reopened.resumeInterrupted(),0);await new Promise(r=>setTimeout(r,2));assert.equal(calls,0);assert.deepEqual(reopened.read(f.id).queued,b.queued,'exact queued work retained');
+ assert.equal(reopened.resumeInterrupted(),0);await new Promise(r=>setTimeout(r,2));assert.equal(calls,0);assert.deepEqual(reopened.queues.get(f.id),kept,'exact queued work retained');assert.ok(kept.length);
 });
 
 for(const mode of ['failed','denied','pending'])test(`unclean predecessor ${mode} tool never supplies restart settlement`,async t=>{

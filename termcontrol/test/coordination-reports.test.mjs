@@ -41,7 +41,7 @@ for(const change of ['digest','tamper','duplicate','owner','generation','provide
  if(change==='session'){bot.sessions.codex='replacement';f.bots.write(bot);}
  if(change==='pause'){bot.paused=true;f.bots.write(bot);}
  if(change==='question')f.bots.append(f.id,{role:'bot',text:'Choose',question:{text:'Choose',options:['Yes','No']}});
- if(change==='queue'){bot.queued=['New work'];f.bots.write(bot);}
+ if(change==='queue')f.bots.queues.add(f.id,'New work');
  if(change==='Stop')f.bots.stop(f.id);
  if(change==='scope'){const file=path.join(f.bots.reqDir(),'ledger.jsonl');fs.writeFileSync(file,fs.readFileSync(file,'utf8').replaceAll('owner-original','foreign-owner'));}
  if(change==='dropped')record([{e:'status',id:'R-1',status:'dropped',note:'Cancelled'}],{dir:f.bots.reqDir()});

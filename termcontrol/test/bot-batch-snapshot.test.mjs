@@ -27,7 +27,7 @@ test('changed helper session changes snapshot identity',async()=>{
   assert.notDeepEqual(before.identity.sessions,after.identity.sessions);
 });
 test('durable queue and main or side work always block',async()=>{
-  for(const change of [f=>{f.raw.queued=['waiting'];},f=>{f.raw.inflight={text:'pending'};},f=>{f.bots.running.set(ID,{});},f=>{f.bots.queues.set(ID,['waiting']);},f=>{f.bots.sides.set(ID,{busy:true});},f=>{f.bots.sides.set(ID,{pending:[{}]});},f=>{f.bots.sides.set(ID,{inflight:[{}]});}]){
+  for(const change of [f=>{f.raw.inflight={text:'pending'};},f=>{f.bots.running.set(ID,{});},f=>{f.bots.queues.set(ID,['waiting']);},f=>{f.bots.sides.set(ID,{busy:true});},f=>{f.bots.sides.set(ID,{pending:[{}]});},f=>{f.bots.sides.set(ID,{inflight:[{}]});}]){
     const f=fixture();change(f);assert.ok((await f.snapshot(ID)).blocked);
   }
 });

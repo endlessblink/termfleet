@@ -74,7 +74,6 @@ for(const [name,change]of[
   ['fallback enabled',f=>f.write(b=>b.fallback='claude')],
   ['configured Claude',f=>f.write(b=>b.provider='claude')],
   ['changed generation',f=>f.write(b=>b.generationId='new-generation')],
-  ['durable queue',f=>f.write(b=>b.queued=['unrelated'])],
   ['memory queue',f=>f.bots.queues.set(f.id,['unrelated'])],
   ['running turn',f=>f.bots.running.set(f.id,{task:'unrelated'})],
   ['inflight work',f=>f.write(b=>b.inflight={text:'unrelated'})],
@@ -153,7 +152,7 @@ test('restart consumes an uncertain agent task without reexecuting it',t=>{
   f.bots.list=()=>[{id:f.id}];f.bots.drain=()=>{throw Error('No replay');};
   assert.equal(f.bots.resumeInterrupted(),0);
   assert.equal(f.bots.read(f.id).agentTask.state,'interrupted');assert.equal(f.bots.read(f.id).inflight,undefined);
-  assert.deepEqual(f.bots.read(f.id).queued,['unrelated work']);
+  assert.deepEqual(f.bots.queues.get(f.id),['unrelated work']);
 });
 
 test('new authenticated owner input is durably retained and continues after the single agent attempt',async t=>{
@@ -163,7 +162,7 @@ test('new authenticated owner input is durably retained and continues after the 
   let drains=0;f.bots.drain=()=>{drains++;};
   const sent=f.bots.send(f.id,'Read the new authorized owner fixture.',{owner:true,sendId:'new-owner-fixture'});
   assert.equal(sent.ok,true);assert.equal(sent.queued,true);
-  assert.equal(f.bots.read(f.id).queued.length,1);
+  assert.equal(f.bots.queues.get(f.id).length,1);
   finish({text:'Old agent result'});await settle(f);
   assert.equal(drains,1);assert.equal(f.bots.messages(f.id).some(row=>row.text==='Old agent result'),false);
   assert.equal(f.bots.read(f.id).agentTask.state,'cancelled');

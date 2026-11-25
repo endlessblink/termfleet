@@ -1,7 +1,8 @@
 import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
-import { HandOffs } from './hand-offs.mjs';
+import { HandOffs, isOwed } from './hand-offs.mjs';
 import { Deliveries, withAgent } from './deliveries.mjs';
+import { WaitingList } from './waiting-list.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -346,7 +347,7 @@ export class Bots {
     this.continuationReviewObservation = continuationReviewObservation;
     this.continuationReviews = new Map(); // independent, tools-disabled advice; never the normal work queue
     this.running = new Map();   // id -> { activity, startedAt }
-    this.queues = new Map();    // id -> [text]
+    this.queues = new WaitingList(this); // what waits: the open entries of each bot's chat (waiting-list.mjs)
     this.waitedFor = new Map(); // id -> [{ msgId, items }] of Noam's messages queued while a turn ran
     this.closing = false;       // the service is restarting: finish running replies, start no new ones
     this.resumed = new Set();   // bots whose interrupted turn is being re-run (only once)
@@ -623,7 +624,7 @@ export class Bots {
         || (bot.active || bot.provider) !== expected.provider
         || this.closing || this.running.has(id) || this.verifyingProviders?.has(id)
         || bot.inflight || bot.retry || bot.providerSwitch || bot.failedProviderSwitch || bot.blocked
-        || (bot.queued && (!Array.isArray(bot.queued) || bot.queued.length)) || (this.queues.get(id) || []).length
+        || (this.queues.get(id) || []).length
         || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length || this.sides.get(id)?.inflight?.length
         || this.echoes.get(id)?.size
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)) return refused;
@@ -1366,12 +1367,11 @@ export class Bots {
 
   queueHelperReview(bot, eventId, event) {
     // Callers have revalidated current authority. Reserve the existing single
-    // review budget in the same durable write as its exact queue entry.
+    // review budget durably; its waiting entry follows, and a restart in between adds it (a pending event always waits).
     event.continuation.attempts = 1;
     event.continuation.phase = 'review';
     event.queueText = `[Internal continuation review; helper event ${eventId}] Your prior reply ended with assigned work still open. Read the exact current assignment, helper session and result before acting. Continue the next authorized safe step, or retain a real existing question/approval or an explicit evidence gap. A final status reply alone does not settle this obligation. Do not replay uncertain delivery, close a terminal, or bypass a pause/owner correction. If there is no material result or genuine question to report, output NOTHING_NEW; do not send Noam a diagnostic status.\n\n${event.text}`;
     event.state = 'pending';
-    bot.queued = [...(bot.queued || []), event.queueText];
     return event.queueText;
   }
 
@@ -1380,8 +1380,6 @@ export class Bots {
     // A verdict belongs to the one finished task this turn handled; anything less clear stores nothing.
     if (checks.length) applyTaskChecks(bot.helperEvents, eventIds, checks, this.now());
     const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
-    bot.queued = (bot.queued || []).filter(text => !oldTexts.has(text));
-    if (!bot.queued.length) delete bot.queued;
     for (const eventId of eventIds) {
       const event = bot.helperEvents?.[eventId];
       if (!event) continue;
@@ -1398,6 +1396,7 @@ export class Bots {
     }
     delete bot.inflight;
     this.writeHelperState(bot);
+    this.queues.close(id, e => oldTexts.has(e.words));
     const queue = this.queues.get(id) || [];
     for (const text of enqueue) if (!queue.includes(text)) queue.push(text);
     this.queues.set(id, queue);
@@ -1483,7 +1482,7 @@ export class Bots {
         budget=bot?.questionTaskBudgets?.[b?.budgetId],chat=this.strictTaskChat(id);
       if(!b || !budget || this.running.has(id) || this.closing || bot.paused || bot.inflight || bot.blocked || bot.retry
         || bot.providerSwitch || bot.failedProviderSwitch || this.verifyingProviders?.has(id)
-        || bot.queued?.length || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
+        || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
         || fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length
         || claim.state!=='produced-unverified' || g.state!=='granted' || g.expiresAt<=this.now()
@@ -1668,8 +1667,6 @@ export class Bots {
     if (!eligible.length) return;
     for (const event of eligible) {
       event.state = 'pending';
-      bot.queued ||= [];
-      if (!bot.queued.includes(event.queueText)) bot.queued.push(event.queueText);
     }
     if (this.writeHelperState(bot) !== true) return false;
     const queue = this.queues.get(id) || [];
@@ -1689,8 +1686,6 @@ export class Bots {
   holdHelperTurn(id, text, eventIds, reason) {
     const bot = this.read(id);
     const heldTexts = new Set(eventIds.map((e) => bot.helperEvents?.[e]?.queueText).filter(Boolean));
-    bot.queued = (bot.queued || []).filter((t) => !heldTexts.has(t));
-    if (!bot.queued.length) delete bot.queued;
     for (const eventId of eventIds) if (bot.helperEvents?.[eventId]) bot.helperEvents[eventId].state = 'unresolved';
     if (bot.inflight?.eventIds?.some((e) => eventIds.includes(e))) delete bot.inflight;
     for (const kind of ['inflight', 'retry']) {
@@ -1728,7 +1723,7 @@ export class Bots {
     if (bot) {
       bot.coordinationReportStopId = crypto.randomUUID();
       bot.helperStop = { botId: id, generationId: bot.generationId, stopId: bot.coordinationReportStopId, at: this.now(), ownerMessageId, scopes };
-      if(bot.ownerTaskIntake?.state==='pending') {bot.ownerTaskIntake.state='cancelled';delete bot.queued;this.busyOwnerAdmissions?.delete(id);}
+      if(bot.ownerTaskIntake?.state==='pending') {bot.ownerTaskIntake.state='cancelled';this.busyOwnerAdmissions?.delete(id);}
       this.writeHelperState(bot);
     }
     for (const claim of [bot?.agentTask,bot?.ownerTaskReturn,...Object.values(bot?.ownerAssignments || {}).map(record=>record.claim)]) if (claim?.helperReturn && ['granted','claimed'].includes(claim.helperReturn.state)) {
@@ -1736,10 +1731,8 @@ export class Bots {
     }
     if ((current?.coordination || current?.agentTask) && bot) {
       // Explicit Stop cancels newer waiting input too; do not resurrect its
-      // durable coordination-era queue during the next service restart.
+      // coordination-era waiting messages during the next service restart.
       current.newOwnerQueue = null;
-      delete bot.queued;
-      this.write(bot);
     }
     const cancellable = e => ['observed', 'pending'].includes(e.state) || e.continuation && !['resolved', 'superseded', 'reassigned', 'cancelled'].includes(e.continuation.state);
     if (Object.values(bot?.helperEvents || {}).some(cancellable)) {
@@ -1749,11 +1742,10 @@ export class Bots {
         if (e.state !== 'delivered') e.state = 'cancelled';
         if (e.continuation) Object.assign(e.continuation, { state: 'cancelled', reason: 'Explicit Stop cancelled automatic continuation.' });
       }
-      bot.queued = (bot.queued || []).filter((text) => !Object.values(bot.helperEvents).some((e) => e.queueText === text));
       this.writeHelperState(bot);
     }
     {const waiting = this.read(id); if (waiting) {
-      delete waiting.queued; delete waiting.inflight; delete waiting.retry;
+      delete waiting.inflight; delete waiting.retry;
       this.writeHelperState(waiting);
     }}
     this.handOffs.stop(id);
@@ -2005,7 +1997,7 @@ export class Bots {
       && (bot.fallback === null || PROVIDERS.includes(bot.fallback) && bot.fallback !== bot.provider)
       && !this.closing && !this.running.has(id) && !this.verifyingProviders?.has(id)
       && !bot.inflight && !bot.blocked && !bot.retry && !bot.providerSwitch && !bot.failedProviderSwitch
-      && !bot.queued?.length && !this.queues.get(id)?.length && !this.sides.get(id)?.busy
+      && !this.queues.get(id)?.length && !this.sides.get(id)?.busy
       && !this.sides.get(id)?.pending?.length && !this.sides.get(id)?.inflight?.length && !this.echoes.get(id)?.size
       && (!fs.existsSync(steerDir(this.folder(id))) || !fs.readdirSync(steerDir(this.folder(id))).length)
       && !pendingChatQuestions(this.strictTaskChat(id)).length;
@@ -2079,26 +2071,22 @@ export class Bots {
       // a later ordinary turn after the restricted process has actually stopped.
       const prior = restrictedTurn.newOwnerQueue || [];
       const ownQueueOnly = owner && restrictedTurn.newOwnerQueue !== null
-        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(prior)
-        && JSON.stringify(this.read(id)?.queued || []) === JSON.stringify(prior);
+        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(prior);
       const receipt = this.queueForLater(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain,
         items: (items || []).map(item => item.id) }, null);
       const queued = this.queues.get(id) || [];
-      restrictedTurn.newOwnerQueue = ownQueueOnly && receipt.state === 'queued'
-        && JSON.stringify(this.read(id)?.queued || []) === JSON.stringify(queued) ? [...queued] : null;
+      restrictedTurn.newOwnerQueue = ownQueueOnly && receipt.state === 'queued' ? [...queued] : null;
       return { ok: receipt.state === 'queued', message: msg, queued: receipt.state === 'queued', receipt };
     }
     const coordinating = (this.running.get(id)?.coordination || this.running.get(id)?.agentTask) ? this.running.get(id) : null;
     if (coordinating && owner) {
       const prior = coordinating.newOwnerQueue || [];
       const exact = coordinating.newOwnerQueue !== null
-        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(prior)
-        && JSON.stringify(this.read(id)?.queued || []) === JSON.stringify(prior);
+        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(prior);
       const receipt = this.queueForLater(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain,
         items: (items || []).map(item => item.id) }, null);
       const queued = this.queues.get(id) || [];
-      coordinating.newOwnerQueue = exact && receipt.state === 'queued'
-        && JSON.stringify(this.read(id)?.queued || []) === JSON.stringify(queued) ? [...queued] : null;
+      coordinating.newOwnerQueue = exact && receipt.state === 'queued' ? [...queued] : null;
       coordinating.newOwnerMessageId = msg.id;
       coordinating.stop?.();
       return { ok: receipt.state === 'queued', message: msg, queued: receipt.state === 'queued', receipt };
@@ -2197,11 +2185,10 @@ export class Bots {
 
   /** Pulls his message out of every place it waits before reaching the bot. True when it was still waiting. */
   unqueue(id, msgId) {
-    const brain = this.handed.get(msgId)?.brain;
-    const queue = this.queues.get(id) || [];
-    const i = brain == null ? -1 : queue.lastIndexOf(brain);
-    if (i >= 0) {
-      queue.splice(i, 1);
+    const brain = this.handed.get(msgId)?.brain, waiting = this.queues.entries(id);
+    const mine = waiting.find(e => e.of === msgId) || (brain == null ? null : waiting.findLast(e => e.words === brain));
+    if (mine) {
+      this.queues.change(id, mine, 'cancelled');
       this.waitedFor.set(id, (this.waitedFor.get(id) || []).filter((w) => w.msgId !== msgId));
       return true;
     }
@@ -2216,12 +2203,6 @@ export class Bots {
         try { fs.unlinkSync(path.join(dir, name)); return true; } catch { /* the running turn just took it */ }
       }
     } catch { /* no steer inbox */ }
-    const bot = this.read(id);
-    if (brain != null && bot?.queued?.includes(brain)) {
-      bot.queued.splice(bot.queued.lastIndexOf(brain), 1);
-      this.write(bot);
-      return true;
-    }
     return false;
   }
 
@@ -2344,6 +2325,7 @@ export class Bots {
     try { fs.appendFileSync(path.join(this.folder(id), 'turn-timing.jsonl'), `${JSON.stringify({ at: this.now(), stage: 'drain-start', queued: (this.queues.get(id) || []).length })}\n`, { mode: 0o600 }); } catch { /* timing log only */ }
     try {
       await this.drainTurns(id);
+      this.settleTaken(id);
       // A pause whose work the bot has since answered is stale: a newer real reply clears it,
       // so the "Needs you" card never outlives the problem.
       const bot = this.read(id);
@@ -2355,6 +2337,7 @@ export class Bots {
     }
     catch (error) {
       const task = this.running.get(id)?.task || '';
+      this.queues.finish(id, 'moved');
       this.holdProviderWork(id, task, `Work paused before continuing: ${String(error.message || error)}`);
     }
   }
@@ -2404,7 +2387,7 @@ export class Bots {
       return;
     }
     if (bot) {
-      bot.blocked = { code: 'provider-context', build: codeVersion(), ask: error, text, queued: (this.queues.get(id) || []).splice(0), at: this.now(), target: bot.failedProviderSwitch?.target || null };
+      bot.blocked = { code: 'provider-context', build: codeVersion(), ask: error, text, queued: this.queues.hold(id), at: this.now(), target: bot.failedProviderSwitch?.target || null };
       delete bot.inflight; // Explicit Retry owns this work, never an automatic restart loop.
       delete bot.retry;
       this.write(bot);
@@ -2466,7 +2449,6 @@ export class Bots {
         || bot.sessions?.codex != null || bot.sessions?.claude?.started
         || this.closing || this.running.has(id) || this.verifyingProviders?.has(id)
         || bot.inflight || bot.retry || bot.blocked || bot.providerSwitch || bot.failedProviderSwitch
-        || (bot.queued !== undefined && (!Array.isArray(bot.queued) || bot.queued.length))
         || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
         || [bot.helperEvents, bot.helperEnrollments, bot.scopeIntakes].some(value => value && Object.keys(value).length)
@@ -2643,7 +2625,7 @@ export class Bots {
         ||grant?.state!=='granted'||grant.expiresAt<=this.now()||!this.ownerReturnScope(id,claim)||caller.issuingTurnId!==slot?.turnId
         ||slot.cancelled||slot.agentTask||slot.coordination||slot.returnBlocked||slot.evidenceFailed||(slot.pendingTools?.size&&!(slot.pendingTools.size===1&&failedToolKind(slot.toolCommands?.get([...slot.pendingTools][0]))==='start'))
         ||this.closing||bot.paused===true||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
-        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
+        ||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
         ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length))return null;
       const row=chat.find(row=>row.id===claim.messageId),receipt=findOwnerWords(claim.messageId,this.ownerWordsBase?{base:this.ownerWordsBase}:{});
       if(!row||!receipt||receipt.botId!==id||receipt.text!==row.text||receipt.at!==row.at)return null;
@@ -2663,7 +2645,7 @@ export class Bots {
         || grant?.state!=='granted' || grant.expiresAt<=this.now() || !this.ownerReturnScope(id,claim)
         || caller.issuingTurnId!==slot?.turnId || slot.cancelled || slot.agentTask || slot.coordination || slot.returnBlocked || slot.evidenceFailed
         || this.closing || bot.paused===true || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch || this.verifyingProviders?.has(id)
-        || bot.queued?.length || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
+        || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size || pendingChatQuestions(chat).length
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)
         || JSON.stringify(body.requestIds)!==JSON.stringify(claim.requestIds)
@@ -2836,7 +2818,7 @@ export class Bots {
         ||caller.workflowScope?.kind!=='owner-request-v1'||!workflowScopeCurrent(caller,bot,chat,{ownerWordsBase:this.ownerWordsBase})
         ||!slot||slot.turnId!==caller.issuingTurnId||slot.cancelled||slot.coordination||slot.returnBlocked||slot.evidenceFailed
         ||this.closing||bot.paused||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
-        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
+        ||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
         ||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
         ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
         ||a.botId!==id||a.generationId!==caller.generationId||intent.core.callerSessionId!==caller.sessionId
@@ -2862,7 +2844,7 @@ export class Bots {
       if(!projection||!validReportOnlyGrant(intent)||record.report?.state!=='owed'||record.receiverRevocation
         ||(record.receiverAttempt && !(attemptId&&record.receiverAttempt.id===attemptId&&record.receiverAttempt.state==='claimed'))
         ||this.running.has(id)||bot.inflight||this.closing||bot.paused||bot.blocked||bot.retry||bot.providerSwitch||bot.failedProviderSwitch||this.verifyingProviders?.has(id)
-        ||bot.queued?.length||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
+        ||this.queues.get(id)?.length||this.sides.get(id)?.busy||this.sides.get(id)?.pending?.length
         ||this.sides.get(id)?.inflight?.length||this.echoes.get(id)?.size||pendingChatQuestions(chat).length
         ||(fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
         ||a.botId!==id||a.claimId!==assignmentId||a.generationId!==bot.generationId
@@ -2986,7 +2968,7 @@ export class Bots {
         || grant.generationId !== bot.generationId || (ownerWorkflow ? !ownerProviderSnapshotCurrent(bot,grant) || !grant.sessionId : grant.provider !== bot.provider || bot.active !== 'codex' || bot.fallback != null)
         || !grant.issuingTurnId || bot.paused === true || this.closing || this.running.has(id) || this.verifyingProviders?.has(id)
         || bot.inflight || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
-        || bot.queued?.length || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
+        || this.queues.get(id)?.length || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
         || (fs.existsSync(steerDir(this.folder(id))) && fs.readdirSync(steerDir(this.folder(id))).length)) return false;
       const chat = this.strictTaskChat(id);
@@ -3026,7 +3008,7 @@ export class Bots {
           : claim.state === 'accepted')
         && bot.inflight?.agentTaskClaimId === slot.claimId
         && bot.paused !== true && !bot.blocked && !bot.retry && !bot.providerSwitch && !bot.failedProviderSwitch
-        && !this.verifyingProviders?.has(id) && !this.queues.get(id)?.length && !bot.queued?.length
+        && !this.verifyingProviders?.has(id) && !this.queues.get(id)?.length
         && (slot.ownerWorkflow ? this.ownerReturnScope(id,claim,slot.ownerAssignmentId) : !this.strictTaskChat(id).some(row => row.role === 'operator'))
         && pendingChatQuestions(this.strictTaskChat(id)).length === 0;
     } catch { return false; }
@@ -3129,7 +3111,7 @@ export class Bots {
         && !this.echoes.get(id)?.size && (!fs.existsSync(steerDir(this.folder(id))) || !fs.readdirSync(steerDir(this.folder(id))).length)
         && this.strictTaskChat(id).findLast(row => row.role === 'operator')?.id === slot.newOwnerMessageId
         && !pendingChatQuestions(this.strictTaskChat(id)).length
-        && JSON.stringify(this.queues.get(id)) === JSON.stringify(queued) && JSON.stringify(current.queued) === JSON.stringify(queued)) this.drain(id);
+        && JSON.stringify(this.queues.get(id)) === JSON.stringify(queued)) this.drain(id);
     }
   }
 
@@ -3241,7 +3223,6 @@ export class Bots {
       && bot?.generationId === expected.generationId && (bot.active || bot.provider) === expected.provider
       && !this.closing && !this.running.has(id) && !this.verifyingProviders?.has(id)
       && !bot.inflight && !bot.retry && !bot.providerSwitch && !bot.failedProviderSwitch && !bot.blocked
-      && (!bot.queued || (Array.isArray(bot.queued) && bot.queued.length === 0))
       && !(this.queues.get(id) || []).length
       && !this.sides.get(id)?.busy && !this.sides.get(id)?.pending?.length && !this.sides.get(id)?.inflight?.length
       && !this.echoes.get(id)?.size && (!fs.existsSync(steerDir(this.folder(id))) || fs.readdirSync(steerDir(this.folder(id))).length === 0)
@@ -3254,7 +3235,7 @@ export class Bots {
     this.coordinationTurns.delete(id);
     const queue = this.queues.get(id) || [];
     if (queue.length !== 1 || queue[0] !== policy.text) return;
-    this.queues.set(id, []);
+    this.queues.close(id, () => true); // one attempt, whatever becomes of it
     if (!this.coordinationReady(id, this.read(id), policy.expected) || !this.coordinationRequests(id, policy.requestIds)) return;
     const bot = this.read(id), check = this.preflight(bot);
     let pending = true;
@@ -3324,8 +3305,7 @@ export class Bots {
         && (!fs.existsSync(steerDir(this.folder(id))) || fs.readdirSync(steerDir(this.folder(id))).length === 0)
         && this.messages(id).findLast(message => message.role === 'operator')?.id === ownTurn.newOwnerMessageId
         && !projectInteractiveQuestions(this.messages(id)).some(question => question.status === 'pending')
-        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(queued)
-        && JSON.stringify(current.queued || []) === JSON.stringify(queued);
+        && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(queued);
       if (exactOwnerQueue) this.drain(id);
     }
   }
@@ -3345,28 +3325,27 @@ export class Bots {
     return this.read(id)?.ownerTaskIntake;
   }
 
-  // 9 Nov (Noam: "no terminal was opened, nothing happened"): an internal nudge the bot queued for itself (e.g. "[Closing reply needed]" after an
-  // empty reply) made the queue longer than the saved receipt, so the receipt gate never opened and his messages waited for ever.
-  // The gate compares only the owner's own texts; bracketed internal nudges that are not one of the receipt's origins are not his words.
-  ownerQueueOnly(id, intake, list = this.queues.get(id) || []) {
-    const origins = intake?.origins || [];
-    const isOrigin = text => origins.some(origin => origin.brainSha256 === assignmentDigest(text));
-    const seen = new Set(); // the same owner message queued twice (a restart or a held pass re-added it) is still one request
-    return list.filter(text => !(/^\[[^\]]{3,60}\]/.test(String(text)) && !isOrigin(text)) && !(isOrigin(text) && (seen.has(text) || !seen.add(text))));
+  /** Is it exactly these messages of his that wait? Every origin names its waiting entry; the bot's own notes to itself are not his words. */
+  ownerEntriesReady(id, receipt) {
+    const origins = (receipt?.origins || []).map(o => o.waitingId);
+    const all = this.queues.entries(id, ['open', 'taken']), his = new Set(all.filter(e => origins.includes(e.id)).map(e => e.words));
+    const due = all.filter(e => origins.includes(e.id) || (!/^\[[^\]]{3,60}\]/.test(String(e.words)) && !his.has(e.words)));
+    return origins.length > 0 && origins.every(x => typeof x === 'string') && JSON.stringify(due.map(e => e.id)) === JSON.stringify(origins);
   }
 
   async drainTurns(id) {
     const coordination = this.coordinationTurns?.get(id);
     if (coordination) return this.drainCoordination(id, coordination);
     while ((this.queues.get(id) || []).length) {
-      if (this.closing) { this.saveQueue(id); return; }
+      this.settleTaken(id);
+      if (this.closing) return;
       // Noam 2026-10-31: "make the bot actually do something". The receipt waits for an in-memory admission that a restart loses.
       let intake=this.read(id)?.ownerTaskIntake;
       if(intake?.state==='pending')intake=this.releaseStaleIntake(id)||intake;
       const pendingOwner=intake?.state==='pending';
-      if(intake && intake.state!=='admitted' && (pendingOwner || (this.queues.get(id)||[]).some(text=>assignmentDigest(text)===intake.brainSha256))
-        && !this.busyOwnerTaskReady(id,this.ownerQueueOnly(id,intake)))return;
-      const waiting = this.queues.get(id).splice(0);
+      if(intake && intake.state!=='admitted' && (pendingOwner || this.queues.entries(id).some(e=>e.id===intake.origins?.[0]?.waitingId))
+        && !this.busyOwnerTaskReady(id))return;
+      const waiting = [...this.queues.get(id)];
       const state = this.read(id);
       const diagnostic = text => Object.values(state?.helperEvents || {}).find(event => event.state === 'pending' && event.continuation?.phase === 'review' && event.queueText === text);
       // Revalidate after queueing and immediately before claiming a review. A
@@ -3380,8 +3359,9 @@ export class Bots {
       const pausedReviews = waiting.filter(text => !staleTexts.has(text) && (unadmitted(text)
         || (diagnostic(text) && !this.continuationPermitted(id, diagnostic(text)))));
       const texts = waiting.filter(text => !staleTexts.has(text) && !pausedReviews.includes(text));
-      this.queues.get(id).push(...pausedReviews);
+      this.queues.close(id, e => staleTexts.has(e.words));
       if (!texts.length) return; // Pause never consumes a diagnostic review.
+      this.queues.take(id, texts);
       const diagnosticOnly = texts.every(text => Boolean(diagnostic(text)));
       const ownerAtStart = this.messages(id).findLast(message => message.role === 'operator')?.id || null;
       const eventIds = helperEventIds(this.read(id), texts);
@@ -3425,25 +3405,23 @@ export class Bots {
         }
         const marked = this.read(id);
         if (eventIds.some(eventId => !this.completionEventPermitted(id, marked.helperEvents?.[eventId]))) {
-          const queue = this.queues.get(id) || [];
-          for (const entry of texts) if (!queue.includes(entry)) queue.push(entry);
-          this.queues.set(id, queue);
+          this.queues.front(id, texts);
           this.running.delete(id);
-          this.saveQueue(id);
           return;
         }
         if(pendingOwner) {
-          if(!this.promoteBusyOwnerTask(id,this.ownerQueueOnly(id,this.read(id)?.ownerTaskIntake,texts))) {
+          if(!this.promoteBusyOwnerTask(id)) {
             this.queues.set(id,[...texts,...(this.queues.get(id)||[])]);this.running.delete(id);return;
           }
           // Promotion replaced the durable claim; do not overwrite it with the
           // pre-admission snapshot when recording this exact normal turn.
           Object.assign(marked,this.read(id));
         }
-        if (marked.queued) { marked.queued = marked.queued.filter(t => !texts.includes(t)); if (!marked.queued.length) delete marked.queued; }
+        const cutBefore = this.resumed.has(id);
         marked.inflight = { text, at: this.now(), ...(eventIds.length ? { eventIds } : {}), ...(this.resumed.delete(id) ? { resumed: true } : {}) };
         for (const eventId of eventIds) marked.helperEvents[eventId].state = 'executing';
         if (eventIds.length) this.writeHelperState(marked); else this.write(marked);
+        this.queues.run(id, this.running.get(id).startedAt, cutBefore);
       }
       const questionClaim=this.read(id)?.ownerTaskReturn,handed=questionClaim?.questionContinuation && this.handed.get(questionClaim.messageId);
       if(questionClaim?.state==='accepted' && texts.length===1 && handed?.brain===texts[0]
@@ -3482,7 +3460,7 @@ export class Bots {
       }
       if (result?.providerSwitchFailed) { this.holdProviderWork(id, texts.join('\n\n'), result.error); return; }
       // Killed from outside: during a restart keep the turn for after it; otherwise re-run it once now.
-      if (result?.killed && this.closing) { this.running.delete(id); this.saveQueue(id); return; }
+      if (result?.killed && this.closing) { this.running.delete(id); return; }
       if (eventIds.length && (result?.killed || result?.limit || result?.error || result?.stopped)) {
         this.holdHelperTurn(id, this.read(id)?.inflight?.text || text, this.read(id)?.inflight?.eventIds || eventIds, 'Model execution outcome is uncertain.');
         this.running.delete(id);
@@ -3491,7 +3469,7 @@ export class Bots {
       if (result?.killed && !this.read(id)?.inflight?.resumed) {
         this.append(id, { role: 'system', text: 'The reply was cut off, so it is starting again.' });
         result = await this.turn(id, `(You were cut off while working on this; check what already happened before redoing anything.)\n\n${text}`);
-        if (result?.killed && this.closing) { this.running.delete(id); this.saveQueue(id); return; }
+        if (result?.killed && this.closing) { this.running.delete(id); return; }
       }
       // Out of credits: move to the next plan that is free, at most once per plan.
       for (let tries = 0; result?.limit && tries < PROVIDERS.length; tries++) {
@@ -3935,27 +3913,29 @@ export class Bots {
   retainBusyOwnerTask(id, msg, items, brain) {
     const bot=this.read(id), slot=this.running.get(id), requestIds=items.map(item=>item.id);
     const prior=bot.ownerTaskIntake?.state==='pending'?bot.ownerTaskIntake:null;
-    const origin={messageId:msg.id,messageSha256:assignmentDigest(msg),requestIds,brainSha256:assignmentDigest(brain)};
+    const origin={messageId:msg.id,messageSha256:assignmentDigest(msg),requestIds};
     const receipt={version:1,state:'pending',receiptId:prior?.receiptId||crypto.randomUUID(),messageId:msg.id,
-      generationId:bot.generationId,priorTurnId:slot.turnId,requestIds,brainSha256:assignmentDigest(brain),
+      generationId:bot.generationId,priorTurnId:slot.turnId,requestIds,
       providerSnapshot:{configuredProvider:bot.provider,activeProvider:bot.active,fallback:bot.fallback},
       sessionId:bot.sessions?.codex ?? null,stopId:bot.coordinationReportStopId ?? null,at:prior?.at??msg.at,expiresAt:prior?.expiresAt??this.now()+24*60*60*1000,
       origins:[...(prior?.origins||[]),origin]};
     try {
       // Preserve each signed origin separately; only the exact contiguous batch
       // may later acquire a fresh execution claim.
-      const queue=[...(this.queues.get(id)||[]),brain];
-      bot.ownerTaskIntake=receipt;bot.queued=[...(bot.queued||[]),brain];
+      origin.waitingId=this.queues.add(id,brain,{of:msg.id}).id;
+      bot.ownerTaskIntake=receipt;
       this.writeHelperState(bot);
       const saved=this.read(id);
-      if(JSON.stringify(saved.ownerTaskIntake)!==JSON.stringify(receipt) || JSON.stringify(saved.queued)!==JSON.stringify(bot.queued))throw Error('Receipt readback failed');
-      this.queues.set(id,queue);this.busyOwnerAdmissions ??= new Map();
+      if(JSON.stringify(saved.ownerTaskIntake)!==JSON.stringify(receipt))throw Error('Receipt readback failed');
+      this.busyOwnerAdmissions ??= new Map();
       this.busyOwnerAdmissions.set(id,{receiptId:receipt.receiptId,priorTurnId:slot.turnId,ready:false});
       return {ok:true,message:msg,queued:true,receipt:{state:'queued',message_id:msg.id,request_ids:requestIds}};
-    }catch{return{ok:false,held:true,message:msg,error:'Your request is saved; its queued workflow receipt could not be confirmed.'};}
+    }catch{
+      for(const e of this.queues.entries(id).filter(e=>e.id===origin.waitingId))this.queues.change(id,e,'cancelled'); // he is told: nothing starts from it
+      return{ok:false,held:true,message:msg,error:'Your request is saved; its queued workflow receipt could not be confirmed.'};}
   }
 
-  busyOwnerTaskReady(id, texts) {
+  busyOwnerTaskReady(id) {
     try {
       const bot=this.read(id), receipt=bot?.ownerTaskIntake, admission=this.busyOwnerAdmissions?.get(id);
       if(receipt?.state!=='pending' || !(admission?.ready && admission.receiptId===receipt.receiptId || this.busyOwnerSettlementCurrent(bot,receipt))
@@ -3964,8 +3944,7 @@ export class Bots {
         || bot.inflight || bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch
         || this.verifyingProviders?.has(id) || this.sides.get(id)?.busy || this.sides.get(id)?.pending?.length
         || this.sides.get(id)?.inflight?.length || this.echoes.get(id)?.size
-        || !receipt.origins?.length || receipt.origins.length!==texts.length || JSON.stringify(this.ownerQueueOnly(id,receipt,bot.queued||[]))!==JSON.stringify(texts)
-        || receipt.origins.some((origin,index)=>assignmentDigest(texts[index])!==origin.brainSha256)
+        || !this.ownerEntriesReady(id,receipt)
         || (fs.existsSync(steerDir(this.folder(id)))&&fs.readdirSync(steerDir(this.folder(id))).length)
         || pendingChatQuestions(this.strictTaskChat(id)).length)return false;
       return this.ownerReturnScope(id,{messageId:receipt.messageId,requestIds:receipt.origins.flatMap(origin=>origin.requestIds),
@@ -3985,8 +3964,8 @@ export class Bots {
       && settled.stopId===receipt.stopId && Number.isSafeInteger(settled.at) && settled.at<=this.now();
   }
 
-  promoteBusyOwnerTask(id, texts) {
-    if(!this.busyOwnerTaskReady(id,texts))return false;
+  promoteBusyOwnerTask(id) {
+    if(!this.busyOwnerTaskReady(id))return false;
     const bot=this.read(id), receipt=bot.ownerTaskIntake;
     const claim={version:1,claimId:crypto.randomUUID(),messageId:receipt.messageId,generationId:receipt.generationId,
       requestIds:receipt.origins.flatMap(origin=>origin.requestIds),ownerBatch:this.busyOwnerBatch(receipt),state:'accepted',taskAssignmentVersion:1,
@@ -4019,17 +3998,12 @@ export class Bots {
     return receipt;
   }
 
-  /** Use the existing restart queue when the mid-turn inbox cannot be written. */
+  /** The waiting list, when the mid-turn inbox cannot be written. */
   queueForLater(id, entry, reply) {
     const texts = nextTurnText([{ ...entry, reply }]);
-    const queue = this.queues.get(id) || [];
-    for (const text of texts) if (!queue.includes(text)) queue.push(text);
-    this.queues.set(id, queue);
     try {
-      const bot = this.read(id);
-      if (!bot) throw new Error('bot removed');
-      bot.queued = [...new Set([...(bot.queued || []), ...texts])];
-      this.write(bot);
+      if (!this.read(id)) throw new Error('bot removed');
+      for (const text of texts) if (!this.queues.get(id).includes(text)) this.queues.add(id, text, { of: entry.msgId || null });
     } catch { return { state: 'failed', reason: 'queue_write_failed', message_id: entry.msgId }; }
     return { state: 'queued', message_id: entry.msgId, request_ids: entry.items || [] };
   }
@@ -4175,9 +4149,9 @@ export class Bots {
     bot.blocked = { ask: problem.ask, code: problem.code, text, at: this.now(), ...(eventIds.length ? { eventIds } : {}) };
     for (const eventId of eventIds) bot.helperEvents[eventId].state = 'held';
     if (eventIds.length) {
-      bot.queued = (bot.queued || []).filter((t) => !eventIds.some((e) => bot.helperEvents[e].queueText === t));
       this.writeHelperState(bot);
     } else this.write(bot);
+    this.queues.finish(id, 'moved'); // kept in `blocked` for Retry
     this.append(id, { role: 'needs-you', text: problem.ask, kept: true }); // kept for Retry: his message is not over
     if (bot.notify !== false) { try { this.notify({ title: `${bot.name} needs you`, body: problem.ask, url: `/#bot:${id}` }); } catch { /* never block a bot on a notification */ } }
   }
@@ -4219,7 +4193,6 @@ export class Bots {
         current.helperEvents[eventId].state = 'pending';
         current.helperEvents[eventId].queueText = text;
       }
-      current.queued = [...(current.queued || []), text, ...waiting];
       this.writeHelperState(current);
     } else this.write(current);
     const queue = this.queues.get(id) || [];
@@ -4242,24 +4215,24 @@ export class Bots {
       if (bot?.ownerTaskReturn?.questionContinuation && (
         bot.inflight?.ownerQuestionClaimId===bot.ownerTaskReturn.claimId
         || !bot.inflight && ['accepted','executing','interrupted'].includes(bot.ownerTaskReturn.state)
-          && bot.queued?.some(text=>questionTaskDigest(text)===bot.ownerTaskReturn.questionDispatch?.textSha256))) continue;
+          && this.queues.entries(id,['open','taken','running']).some(e=>questionTaskDigest(e.words)===bot.ownerTaskReturn.questionDispatch?.textSha256))) continue;
+      const was = this.queues.recover(id);
       // A retained original intake is not a restart replay grant.
       if(bot?.ownerTaskIntake){
         const receipt=bot.ownerTaskIntake;
         if(receipt.state==='pending'){
-          if(this.busyOwnerSettlementCurrent(bot,receipt) && this.busyOwnerTaskReady(id,this.ownerQueueOnly(id,receipt,bot.queued||[]))){
-            this.queues.set(id,[...bot.queued]);this.drain(id);resumed++;
-          } else if (!bot.inflight && (bot.queued || []).length && this.now() - Number(receipt.at || 0) > 5 * 60_000
+          if(this.busyOwnerSettlementCurrent(bot,receipt) && this.busyOwnerTaskReady(id)){
+            this.drain(id);resumed++;
+          } else if (!bot.inflight && this.queues.has(id) && this.now() - Number(receipt.at || 0) > 5 * 60_000
             && !readPrompts(this.folder(id)).some((p) => Number(p.at) >= Number(receipt.at || 0))) {
             // Noam 2 Nov ("doesnt do anything"): the turn for this message never started (nothing was ever sent to the model after it), so there is nothing to replay; release it and run the message.
             bot.ownerTaskIntake = { ...receipt, state: 'cancelled', releasedAt: this.now(), releasedBecause: 'the turn never started before the restart' };
             this.writeHelperState(bot);
-            this.queues.set(id, [...bot.queued]); this.drain(id); resumed++;
+            this.drain(id); resumed++;
           }
           continue;
         }
-        if(bot.inflight?.workflowScope?.originMessageId===receipt.messageId
-          || (bot.queued||[]).some(text=>receipt.origins?.some(origin=>assignmentDigest(text)===origin.brainSha256)))continue;
+        if(bot.inflight?.workflowScope?.originMessageId===receipt.messageId)continue;
       }
       for(const record of Object.values(bot?.ownerAssignments || {}))if(record.ack?.state==='pending'){record.ack.state='interrupted';this.writeHelperState(bot);}
       if (bot?.ownerTaskReturn?.state === 'executing') {
@@ -4291,28 +4264,25 @@ export class Bots {
         bot = this.read(id);
       }
       if (bot?.blocked?.code === 'provider-context') continue;
-      if (bot?.providerSwitch && !bot.inflight && !bot.queued?.length) {
+      if (bot?.providerSwitch && !bot.inflight && !this.queues.has(id)) {
         setImmediate(() => this.finishIdleProviderChange(id));
         resumed++;
         continue;
       }
-      if ((!bot?.inflight && !bot?.queued?.length) || this.running.has(id)) continue;
-      const { inflight, queued = [] } = bot;
-      delete bot.inflight;
-      // Durable event entries remain until the atomic queued -> inflight claim.
-      bot.queued = queued.filter((t) => helperEventIds(bot, [t]).length);
-      if (!bot.queued.length) delete bot.queued;
-      this.write(bot);
-      const queue = this.queues.get(id) || [];
-      queue.unshift(...queued);
-      if (inflight?.resumed) {
+      if (!bot || this.running.has(id)) continue;
+      // A result that waits for this bot always has its entry, also when the process died between the two writes.
+      for (const [key, event] of Object.entries(bot.helperEvents || {})) if (event.state === 'pending' && event.queueText && !this.queues.get(id).includes(event.queueText)
+        && !this.handOffs.all(id).some((e) => e.eventId === key && !isOwed(e)) && this.completionEventPermitted(id, event)) this.queues.add(id, event.queueText);
+      const { inflight } = bot, cut = inflight && !was.answered ? inflight.text : was.cut.join('\n\n');
+      if (inflight) { delete bot.inflight; this.write(bot); }
+      if (cut && (inflight?.resumed || was.resumed)) {
         this.append(id, { role: 'error', text: `${bot.name} was cut off twice by restarts and could not finish. Ask again when you are ready.` });
-      } else if (inflight) {
+      } else if (cut) {
         this.append(id, { role: 'system', text: `${bot.name} was cut off by a restart and is picking up where it was.` });
-        queue.unshift(`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${inflight.text}`);
+        this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`]);
         this.resumed.add(id);
       }
-      this.queues.set(id, queue);
+      const queue = this.queues.get(id);
       if (!queue.length) continue;
       this.drain(id);
       resumed++;
@@ -4320,37 +4290,22 @@ export class Bots {
     return resumed;
   }
 
-  /** Messages that arrived during a restart wait in bot.json and are answered after it. */
-  saveQueue(id) {
-    const queue = this.queues.get(id) || [];
-    const waiting = queue.slice();
-    if (!waiting.length) return;
+  /** A turn that is over has answered what it took; what it could not finish is kept in `blocked` or `retry`. */
+  settleTaken(id) {
+    if (this.running.has(id)) return;
     const bot = this.read(id);
-    if (!bot) throw new Error('Cannot persist queued messages for a missing bot.');
-    // Persist first. A read/write failure must retain the exact original memory queue.
-    // Copy bot state too: a failed write must not append twice through a cached object.
-    if(bot.ownerTaskIntake?.state==='pending' && JSON.stringify(bot.queued)===JSON.stringify(waiting))return;
-    const alreadyDurable = new Set(Object.values(bot.helperEvents || {}).map((e) => e.queueText));
-    const queued = [...(bot.queued || []), ...waiting.filter((text) => !alreadyDurable.has(text) || !bot.queued?.includes(text))];
-    if (this.write({ ...bot, queued }) !== true) throw new Error('Cannot persist queued messages for the current bot generation.');
-    const persisted = this.read(id);
-    if (!persisted || persisted.id !== bot.id || persisted.generationId !== bot.generationId
-      || JSON.stringify(persisted.queued) !== JSON.stringify(queued)) throw new Error('Queued message persistence could not be verified.');
-    // Repeated owner messages are distinct arrivals; remove only the saved prefix.
-    if (this.queues.get(id) === queue && waiting.every((text, i) => queue[i] === text)) {
-      queue.splice(0, waiting.length);
-    }
+    if (bot?.inflight && this.closing) return; // cut off by this restart: the next process picks it up from the entries
+    this.queues.finish(id, bot?.retry || bot?.blocked ? 'moved' : 'answered');
   }
 
   /**
-   * A restart: start no new replies, let the running ones finish (up to maxMs), save what waits.
+   * A restart: start no new replies, let the running ones finish (up to maxMs). What waits is in the chat already.
    * A reply still running at the end keeps its inflight note, so it is re-run after the restart.
    */
   async closeDown({ maxMs = 5 * 60 * 1000, pause = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
     this.closing = true;
     const deadline = this.now() + maxMs;
     while (this.running.size && this.now() < deadline) await pause(500);
-    for (const id of this.queues.keys()) this.saveQueue(id);
     return { unfinished: [...this.running.keys()] };
   }
 
@@ -4375,7 +4330,8 @@ export class Bots {
     if (this.read(id)?.providerSwitch) {
       const transferError = await this.verifyProviderChange(id);
       if (transferError) return transferError;
-      const waiting = (this.queues.get(id) || []).splice(0);
+      const waiting = [...(this.queues.get(id) || [])];
+      this.queues.take(id, waiting); this.queues.run(id, this.running.get(id)?.startedAt);
       if (waiting.length) {
         section('transfer-waiting');
         text += `\n\n[Messages received while the transfer was being verified, in arrival order. Apply these before continuing any earlier work:]\n${waiting.join('\n\n')}`;
@@ -4388,7 +4344,6 @@ export class Bots {
           if (eventIds.length) {
             current.inflight.eventIds = eventIds;
             for (const e of merged) current.helperEvents[e].state = 'executing';
-            current.queued = (current.queued || []).filter((t) => !waiting.includes(t));
             this.writeHelperState(current);
           } else this.write(current);
         }

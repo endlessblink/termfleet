@@ -33,11 +33,11 @@ try {
   fs.mkdirSync(requests, { recursive: true, mode: 0o700 });
   fs.writeFileSync(path.join(data, 'workspace.json'), JSON.stringify({ groups: [{ id: 'private-project', name: 'Private project', projectRoot: project }], tabs: [] }));
   fs.writeFileSync(path.join(b.folder, 'bot.json'), JSON.stringify({ id, name: 'Start door', generationId: '11111111-1111-4111-8111-111111111112', cwd: project, createdAt: Date.now(), ...(o.bot || {}) }));
-  fs.writeFileSync(path.join(b.folder, 'chat.jsonl'), [{ id: 'first', at: 1, role: 'note', text: 'start' }, ...(o.rows || [])].map((r) => JSON.stringify(r)).join('\n') + '\n', { mode: 0o600 });
+  fs.writeFileSync(path.join(b.folder, 'chat.jsonl'), [{ id: 'first', at: 1, role: 'note', text: 'start' }, ...(o.leftover ? [{ id: 'old', at: 2, role: 'operator', origin: 'owner', text: 'an old message from 2 Nov' }, { id: 'oldb', at: 3, role: 'bot', text: 'I answered that.' }] : []), ...(o.rows || [])].map((r) => JSON.stringify(r)).join('\n') + '\n', { mode: 0o600 });
   fs.writeFileSync(`${b.config}/bots/provider-state.json`, JSON.stringify({ version: 1, bots: { [id]: { provider: 'codex', active: 'codex', fallback: null, model: null, sessions: { codex: null, claude: { id: '11111111-1111-4111-8111-111111111113', started: false } } } } }));
   if (o.helpers) fs.writeFileSync(path.join(b.folder, 'helpers.json'), JSON.stringify(o.helpers), { mode: 0o600 });
   if (o.moved) await moveToRecord(b.folder, { approved: true });
-  // The coach's shape: a saved row that is never run, because its old intake was cancelled.
+  // The coach's shape: a saved row of the old queue, answered long ago.
   if (o.leftover) updateBotState(b.folder, (bot) => { const old = 'an old message from 2 Nov', brainSha256 = assignmentDigest(old); bot.queued = [old]; bot.ownerTaskIntake = { version: 1, state: 'cancelled', messageId: 'old', brainSha256, origins: [{ messageId: 'old', brainSha256 }] }; return bot; });
   fs.writeFileSync(path.join(root, 'command.json'), JSON.stringify({ script: 'termfleet-team.mjs', cwd: project, args: [], ...o.command }, (k, v) => (v === '$PROJECT' ? project : v)));
   // A stand-in app: it listens, takes a request, and says what the real one says.
@@ -59,7 +59,7 @@ try {
   let helpers = []; try { helpers = JSON.parse(fs.readFileSync(path.join(b.folder, 'helpers.json'), 'utf8')); } catch { /* none */ }
   console.log(JSON.stringify({ status: result.status, out: result.out, err: result.err, entries: rows.filter((r) => r.role === 'start-request' && !r.entry), shown: view.messages.filter((m) => m.role === 'start-request').length,
     handoffs: rows.filter((r) => r.role === 'handoff').map((r) => r.text), helpers: helpers.filter((h) => h.paneId === 'terminal-standin').length, requests: taken.map((r) => ({ provider: r.provider, cwd: r.cwd === project ? 'project' : r.cwd, near: r.near === project, task: r.task + read(r.task) })),
-    prompt: b.launches().at(-1)?.prompt || '', last: list?.lastText ?? list?.last ?? null, queued: (() => { try { return JSON.parse(fs.readFileSync(path.join(b.folder, 'queue.json'), 'utf8')).data.queued; } catch { return []; } })() }));
+    prompt: b.launches().at(-1)?.prompt || '', last: list?.lastText ?? list?.last ?? null, queued: rows.filter((r) => r.entry === 'waiting' && r.oldRow === 0) }));
 } finally { clearInterval(app); await b.stop().catch(() => {}); await sleep(200); fs.rmSync(root, { recursive: true, force: true }); }
   process.exit(0);
 }
@@ -77,7 +77,7 @@ test('the same start, with and without a leftover saved row, on the old file and
   const all = []; for (const o of [{}, { leftover: true }, { moved: true }, { moved: true, leftover: true }]) all.push(await run({ ...start(), ...o }));
   for (const r of all) assert.deepEqual(answer(r), answer(all[0]));
   assert.deepEqual(answer(all[0]), { status: 0, started: 1, helpers: 1, handoffs: ['Look at the project and report one line'], entries: [['started', null, 'terminal-standin']], shown: 0 }, all[0].err);
-  assert.equal(all[1].queued.length, 1, 'the leftover row itself is untouched');
+  assert.deepEqual([all[1], all[3]].map((r) => r.queued.map((e) => [e.state, e.reason])), [[['not-owed', 'The bot answered after this message.']], [['not-owed', 'The bot answered after this message.']]], 'the leftover row is closed by the rule, and nothing is asked');
   for (const r of all) assert.doesNotMatch(r.prompt, /termfleet-team start --provider codex --project-id/, 'no second command is taught');
 });
 

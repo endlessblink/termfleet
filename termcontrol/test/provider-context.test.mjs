@@ -334,7 +334,7 @@ test('35 arrivals during stalled validation survive shutdown in order, including
   const arrivals = Array.from({ length: 35 }, (_, i) => i === 34 ? 'arrival-0' : `arrival-${i}`);
   f.bots.queues.set(f.bot.id, arrivals.slice());
   await f.bots.closeDown({ maxMs: 0 });
-  assert.deepEqual(f.bots.read(f.bot.id).queued, arrivals);
+  assert.deepEqual(f.bots.queues.get(f.bot.id), arrivals);
   f.controls.pause = null;
   const restarted = new Bots(f.options);
   restarted.reqDir = f.bots.reqDir;
@@ -389,7 +389,7 @@ test('receipt completing during graceful shutdown keeps every waiting instructio
     release();
     await new Promise(resolve => setImmediate(resolve));
   } });
-  assert.deepEqual(f.bots.read(f.bot.id).queued, arrivals);
+  assert.deepEqual(f.bots.queues.get(f.bot.id), arrivals);
   assert.equal(f.calls.filter(call => !call.validation).length, 0);
 });
 

@@ -9,7 +9,6 @@ import { WORK_ORDER_STORE } from './work-order.mjs';
  * 500 KB on a busy bot), rewritten in full on every save, and two commands rewrote that file from outside the lock.
  *
  *   bot.json            settings and everything not listed below
- *   queue.json          the conversation's line: the messages that wait for an answer
  *   work-order.json     the Work Order (file and fields owned by work-order.mjs)
  *   helper-events.json  helper events, enrollments and unresolved helper turns
  *
@@ -21,9 +20,9 @@ import { WORK_ORDER_STORE } from './work-order.mjs';
 export const BOT_STORES = [
   WORK_ORDER_STORE,
   // `inflight` (the reply in progress) stays in bot.json: the desktop app reads it there for its launch checks and ships separately.
-  { file: 'queue.json', fields: ['queued'] },
   { file: 'helper-events.json', fields: ['helperEvents', 'helperEnrollments'] },
 ];
+const OLD_QUEUE = 'queue.json';
 export const MAIN_FILE = 'bot.json';
 /** Present only while a save that touches more than one file is in progress (or was cut by a crash). */
 export const COMMIT_FILE = 'stores.commit.json';
@@ -61,6 +60,8 @@ function snapshot(read) {
     for (const field of store.fields) delete main[field];
     Object.assign(main, part.data);
   }
+  // The waiting messages of a release from before the waiting list (waiting-list.mjs turns them into entries, once): read, never written.
+  if (revs[OLD_QUEUE] != null) { const old = storePart(text(OLD_QUEUE)); if (Array.isArray(old?.data.queued) && old.rev === revs[OLD_QUEUE] && !('queued' in main)) main.queued = old.data.queued; }
   return { bot: main, stateRev, parts, legacy: false, settled };
 }
 

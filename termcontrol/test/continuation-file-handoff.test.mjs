@@ -22,6 +22,5 @@ test('handoff rejects mixed, changed, or still-running work', () => {
   for (const change of [
     value => value.bots.running.set('fixture', {}),
     value => value.bots.queues.set('fixture', ['Old automatic work', 'New owner work']),
-    value => { value.bots.read = () => ({ queued: ['Different saved work'] }); },
   ]) { const value = fixture(); change(value); assert.equal(canResumeFileContinuationOwner(value), false); }
 });

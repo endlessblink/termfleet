@@ -2391,7 +2391,7 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   const { unfinished } = await bots.closeDown({ maxMs: Number(process.env.TC_RESTART_WAIT_MS) || 5 * 60 * 1000 });
   if (unfinished.length) console.log(`[bridge] ${unfinished.length} bot reply still running; it is re-run after the restart`);
   stopping = true;   // only now is new admission refused
-  for (const id of bots.queues.keys()) bots.saveQueue(id);
+  
   server.close();
   for (const res of streams) { try { res.write('retry: 1000\n\n'); res.end(); } catch { /* already gone */ } }
   const deadline = Date.now() + graceMs;
