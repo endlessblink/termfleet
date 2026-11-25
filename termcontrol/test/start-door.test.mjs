@@ -57,7 +57,7 @@ try {
   const view = await b.view(), rows = parseLines(chatStore(b.folder).text());
   const list = (await b.http('GET', '/api/bots')).body.bots.find((x) => x.id === id);
   let helpers = []; try { helpers = JSON.parse(fs.readFileSync(path.join(b.folder, 'helpers.json'), 'utf8')); } catch { /* none */ }
-  console.log(JSON.stringify({ status: result.status, out: result.out, err: result.err, entries: rows.filter((r) => r.role === 'start-request'), shown: view.messages.filter((m) => m.role === 'start-request').length,
+  console.log(JSON.stringify({ status: result.status, out: result.out, err: result.err, entries: rows.filter((r) => r.role === 'start-request' && !r.entry), shown: view.messages.filter((m) => m.role === 'start-request').length,
     handoffs: rows.filter((r) => r.role === 'handoff').map((r) => r.text), helpers: helpers.filter((h) => h.paneId === 'terminal-standin').length, requests: taken.map((r) => ({ provider: r.provider, cwd: r.cwd === project ? 'project' : r.cwd, near: r.near === project, task: r.task + read(r.task) })),
     prompt: b.launches().at(-1)?.prompt || '', last: list?.lastText ?? list?.last ?? null, queued: (() => { try { return JSON.parse(fs.readFileSync(path.join(b.folder, 'queue.json'), 'utf8')).data.queued; } catch { return []; } })() }));
 } finally { clearInterval(app); await b.stop().catch(() => {}); await sleep(200); fs.rmSync(root, { recursive: true, force: true }); }

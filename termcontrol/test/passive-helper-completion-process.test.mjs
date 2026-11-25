@@ -141,7 +141,7 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
     assert.equal(finished.length,1,JSON.stringify({reason:'exact durable finish must reach the chat despite a retained polling operation',event,enrollments:saved.helperEnrollments,generation:saved.generationId,appended,output}));
     assert.equal(finished[0].helperCompletionId, Object.keys(saved.helperEvents).find(id=>saved.helperEvents[id]===event));
     assert.equal(finished[0].text,'Agent · turn ended; result unverified.');
-    assert.ok(appended.filter(row=>row.role!=='hand-off').every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)),JSON.stringify(appended));
+    assert.ok(appended.filter(row=>row.entry!=='hand-off').every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)),JSON.stringify(appended));
     const status=await read();assert.equal(status.runtime.automatic_actions.paused,false,'unsettled operations pause nothing');
     assert.deepEqual(status.runtime.automatic_actions.retained.map(row=>row.id).sort(),['held','original'],'both stay recorded as unsettled');
   }

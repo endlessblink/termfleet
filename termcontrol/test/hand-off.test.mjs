@@ -32,7 +32,7 @@ async function setup(t, { moved = false, helpers = [], events = null, rows = [],
     const list = helpers.concat(JSON.parse(fs.existsSync(path.join(folder, 'helpers.json')) ? fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8') : '[]'));
     fs.writeFileSync(path.join(folder, 'helpers.json'), JSON.stringify([...list, { paneId: pane, provider: 'claude', task, at: clock.now }]), { mode: 0o600 });
   };
-  return { bots, id: bot.id, clock, turns, look, start, idle, seen, entries: () => bots.messages(bot.id).filter((m) => m.role === 'hand-off'), entry: (i) => bots.messages(bot.id).filter((m) => m.role === 'hand-off')[i] || {}, said: () => bots.messages(bot.id).filter((m) => m.role === 'bot' && m.handOffId) };
+  return { bots, id: bot.id, clock, turns, look, start, idle, seen, entries: () => bots.messages(bot.id).filter((m) => m.entry === 'hand-off'), entry: (i) => bots.messages(bot.id).filter((m) => m.entry === 'hand-off')[i] || {}, said: () => bots.messages(bot.id).filter((m) => m.role === 'bot' && m.handOffId) };
 }
 const pane = (turn, id = 'terminal-a') => ({ id, provider: 'claude', turn, alive: true });
 
@@ -45,7 +45,7 @@ for (const moved of [false, true]) {
     await f.look([pane('idle')]);
     const [e] = f.entries(); assert.equal(e.state, 'reported');
     assert.equal(f.bots.messages(f.id).find((m) => m.id === e.reportId)?.text.includes('הכול תקין'), true);
-    assert.equal(f.bots.view(f.id).messages.some((m) => m.role === 'hand-off'), false, 'never drawn');
+    assert.equal(f.bots.view(f.id).messages.some((m) => m.entry === 'hand-off'), false, 'never drawn');
     for (let i = 0; i < 40; i++) await f.look([]); // long after, its terminal gone
     assert.equal(f.said().length, 0); assert.equal(f.turns.length, 1);
   });
@@ -127,9 +127,9 @@ test('every hand-off of copied bots ends reported or lost, and nothing is said',
   const dir = fs.mkdtempSync('/tmp/tc-hoc-'); t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.cpSync(given, path.join(dir, 'bots'), { recursive: true });
   const bots = new Bots({ dir: path.join(dir, 'bots'), fill: () => null, notify: () => {}, checks: { home: dir, socket: '/nonexistent' }, run: async () => { throw Error('no turn may run'); } }); bots.requirementsDir = path.join(dir, 'req'); bots.drain = () => {};
-  const count = {}, rows = (id) => bots.messages(id).filter((m) => !['hand-off'].includes(m.role)).length, was = Object.fromEntries(bots.list().map((b) => [b.id, rows(b.id)]));
+  const count = {}, rows = (id) => bots.messages(id).filter((m) => m.entry !== 'hand-off').length, was = Object.fromEntries(bots.list().map((b) => [b.id, rows(b.id)]));
   for (let i = 0; i < 2; i++) await checkBotEvents({ bots, seen: new Map(), panes: [], readAsk: async () => null, notify: () => { throw Error('no notification'); }, closeCheck: () => [] });
-  for (const b of bots.list()) { const e = bots.messages(b.id).filter((m) => m.role === 'hand-off'); count[b.name] = e.length; assert.ok(e.every((x) => x.state === 'lost' && x.quiet), b.name); assert.equal(rows(b.id), was[b.id], `${b.name}: nothing was said`); }
+  for (const b of bots.list()) { const e = bots.messages(b.id).filter((m) => m.entry === 'hand-off'); count[b.name] = e.length; assert.ok(e.every((x) => x.state === 'lost' && x.quiet), b.name); assert.equal(rows(b.id), was[b.id], `${b.name}: nothing was said`); }
   assert.ok(Object.values(count).reduce((a, n) => a + n, 0) > 0, 'the old open ones have an end');
   console.log('settled quietly', JSON.stringify(count), Object.values(count).reduce((a, n) => a + n, 0));
 });

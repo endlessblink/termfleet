@@ -530,7 +530,7 @@ export class Bots {
     const chat = this.messages(id);
     const pendingQuestions = projectInteractiveQuestions(chat).filter(q => q.status === 'pending')
       .map(({ id, text }) => ({ id, text, kind: 'bot' }));
-    const last = [...chat].reverse().find((m) => !['activity', 'start-request', 'hand-off'].includes(m.role));
+    const last = [...chat].reverse().find((m) => !['activity', 'start-request'].includes(m.role));
     const readiness = isInternalCheckError(last) ? this.coordinationReadiness(id) : null;
     const internalCheckFailure = readiness ? { messageId: last.id || null,
       guardCodes: readiness.guardCodes, pendingQuestionIds: readiness.pendingQuestionIds } : null;
@@ -1817,7 +1817,7 @@ export class Bots {
     }
     // The one reader decides what is open. A question asked twice is hidden only once it is closed.
     const repeated = new Set(markRepeatedQuestions(messages).filter(m => m.repeated).map(m => m.id));
-    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && !['start-request', 'hand-off'].includes(message.role)))
+    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request'))
       .map(m => m.role === 'bot' && m.question && m.questionResolution && repeated.has(m.id) ? { ...m, repeated: true } : m);
     const chat = all.slice(-MAX_CHAT_RETURNED);
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>
@@ -2602,7 +2602,7 @@ export class Bots {
   settleStart(id, { id: entryId, state, reason = null, pane = null, assignmentId = null }) {
     if (!['asked', 'started', 'refused'].includes(state) || !this.read(id)) return false;
     return this.withChatMutation(id, () => {
-      const row = this.messages(id).findLast((m) => m.id === entryId && m.role === 'start-request');
+      const row = this.messages(id).findLast((m) => m.id === entryId && m.role === 'start-request' && !m.entry);
       if (!row || row.state !== 'asked') return false;
       const work = this.handOffs.all(id).find((e) => e.startId === entryId);
       if (work && (state !== 'asked' || pane)) this.handOffs.set(id, work.id, state, { ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(reason && state === 'refused' ? { reason: String(reason).slice(0, 600) } : {}) });

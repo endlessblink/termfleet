@@ -470,7 +470,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       if (available && order?.state === 'confirmed' && order.checks?.some((c) => !c.met)) {
         const busy = bots.running?.has?.(b.id) || (bots.pendingQuestionsFor?.(b.id) || []).length > 0
           || [...live.values()].some((h) => ['working', 'waiting', 'stuck'].includes(stateOf(panes.find((p) => p.id === h.paneId))));
-        const msgs = (bots.messages?.(b.id) || []).filter((m) => m.role !== 'hand-off' && m.role !== 'start-request');
+        const msgs = (bots.messages?.(b.id) || []).filter((m) => m.role !== 'start-request');
         const lastAt = Number(msgs.at(-1)?.at) || 0;
         const watch = order.watch || { count: 0, at: 0, told: false };
         if (!busy && lastAt && now - lastAt >= 3 * 60_000 && now - (watch.at || 0) >= 10 * 60_000) {

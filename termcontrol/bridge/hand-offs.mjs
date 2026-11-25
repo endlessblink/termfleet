@@ -11,13 +11,14 @@
  * he does not wait for nothing. A lost one that still finishes is finished, and then reported.
  */
 export const HAND_OFF_BOUND_MS = Number(process.env.TERMFLEET_HAND_OFF_BOUND_MS) > 0 ? Number(process.env.TERMFLEET_HAND_OFF_BOUND_MS) : 30 * 60_000;
+// The entry is kept in the hidden row kind of the start door, which the release before this one already hides: an undo draws nothing new.
 export const HAND_OFF_STATES = ['asked', 'started', 'working', 'finished', 'reported', 'refused', 'lost'];
 export const SETTLED_AT_START = "settled at the rule's start";
 const IDLE_IS_FINISHED_MS = 2 * 60_000; // an idle agent that was never seen working
 const OPEN = new Set(['asked', 'started', 'working']);
 const MAY = { asked: ['started', 'working', 'finished', 'refused', 'lost'], started: ['working', 'finished', 'refused', 'lost'], working: ['finished', 'lost'], finished: ['reported', 'lost'], lost: ['finished', 'reported'], reported: [], refused: [] };
 
-export const handOffs = (rows) => (rows || []).filter((r) => r?.role === 'hand-off');
+export const handOffs = (rows) => (rows || []).filter((r) => r?.entry === 'hand-off');
 export const isOpen = (entry) => OPEN.has(entry?.state);
 export const openHandOffs = (rows, pane = null) => handOffs(rows).filter((e) => isOpen(e) && (!pane || e.pane === pane));
 /** Neither open nor waiting to be told: nothing more is owed. */
@@ -51,7 +52,7 @@ export class HandOffs {
   }
   add(id, { at = null, task = '', quiet = false, ...fields }) {
     const kept = Object.fromEntries(Object.entries({ ...fields, quiet: quiet || null }).filter(([, v]) => v !== null && v !== undefined));
-    const row = this.bots.append(id, { role: 'hand-off', text: '', task: String(task || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...kept, ...(at ? { since: at } : {}) });
+    const row = this.bots.append(id, { role: 'start-request', entry: 'hand-off', text: '', task: String(task || '').replace(/\s+/g, ' ').trim().slice(0, 200), ...kept, ...(at ? { since: at } : {}) });
     this.kept.delete(id);
     return row;
   }
