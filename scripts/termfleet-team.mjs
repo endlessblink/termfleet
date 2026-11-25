@@ -22,10 +22,8 @@
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
-//   termfleet-team start --provider codex --project-id ID [--json]
-//                                            original-owner launch: host frames the current request;
-//                                            reserved card is not task receipt; never retry automatically
-//   termfleet-team start --provider P --task T [--cwd D] [--title X]
+//   termfleet-team start --provider P --task T [--cwd D | --project-id ID] [--title X]
+//                                            --project-id ID without a task starts from Noam's own request words
 //                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
 //                                            answers Codex's hook review for TermFleet's own hooks, and
@@ -72,6 +70,7 @@ import { appendFileSync, existsSync, writeFileSync as writeFile } from 'node:fs'
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { resolveBotCaller, ownerProviderSnapshotCurrent } from './lib/bot-caller.mjs';
+import { askStart, settleStart } from './lib/start-door.mjs';
 import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../termcontrol/bridge/owner-follow-completion.mjs';
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
@@ -258,7 +257,11 @@ export function requirementIds(flags, text, { env = process.env, selfId = null, 
 const BOT_WAIT_S = Number(process.env.TERMFLEET_BOT_WAIT_S) || 20;
 const here = dirname(fileURLToPath(import.meta.url));
 const out = (text) => writeSync(1, `${text}\n`);
-const fail = (text, code = 1) => { writeSync(2, `${text}\n`); process.exit(code); };
+const fail = (text, code = 1) => { settleStart('refused', { reason: text }); writeSync(2, `${text}\n`); process.exit(code); };
+/** The terminal exists but something about it could not be saved: the entry says it started, and why that is not the whole story. */
+const failCreated = (pane, text, code) => { settleStart('started', { pane, reason: text }); writeSync(2, `${text}\n`); process.exit(code); };
+// The keeper said no before anything was published, only because it cannot verify launches here.
+const KEEPER_CANNOT_VERIFY = new Set(['exclusive_launch_not_configured', 'exclusive_launch_snapshot_unavailable']);
 
 // On/off switches never take the next word: `--dry-run "text"` once swallowed the text,
 // so the switch was off and a test message went to a real terminal (2026-10-21).
@@ -609,14 +612,37 @@ async function main(argv) {
   }
 
   if (command === 'start') {
-    const ownerLaunchCaller=resolveBotCaller();
-    if (ownerLaunchCaller?.workflowScope?.kind === 'owner-request-v1') {
-      const supported=new Set(['provider','project-id','json']);
-      if(positional.length||Object.keys(flags).some(key=>!supported.has(key))||flags.provider!=='codex'||typeof flags['project-id']!=='string')
-        fail('Prospective report launch supports only: termfleet-team start --provider codex --project-id <project> [--json]. Task, path and advanced launch options are unsupported; no staging or child was created.',3);
-      const {startOwnerAssignment}=await import('./lib/owner-report-client.mjs');
-      const receipt=await startOwnerAssignment(ownerLaunchCaller.workflowScope.claimId,flags['project-id']);
-      out(JSON.stringify(receipt));if(!receipt.ok)process.exit(3);return;
+    const byProject = typeof flags['project-id'] === 'string' ? flags['project-id'] : null;
+    const ownWords = byProject && !['task', 'task-file', 'file'].some(key => flags[key] !== undefined);
+    const entry = askStart({ form: flags['continuation-scope'] !== undefined ? 'scoped' : ownWords ? 'own-words' : 'task', provider: typeof flags.provider === 'string' ? flags.provider : null,
+      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null });
+    if (entry?.refused) fail(`Not started: ${entry.refused}`, 4);
+    if (flags['project-id'] !== undefined && !byProject) fail('--project-id needs the id of a saved project.', 2);
+    if (byProject) {
+      if (flags.cwd !== undefined || flags['continuation-scope'] !== undefined) fail('--project-id chooses the folder: leave out --cwd and --continuation-scope.', 2);
+      try { const { resolveProject } = await import('../termcontrol/bridge/projects.mjs'), { readWorkspace } = await import('../termcontrol/bridge/inventory.mjs'); flags.cwd = resolveProject(readWorkspace(), byProject).cwd; flags.near = flags.cwd; }
+      catch (error) { fail(`Not started: ${error.message}`, 2); }
+    }
+    if (ownWords) {
+      // The task is Noam's own request words, nothing else. In a turn that holds his claim the keeper verifies the launch itself;
+      // where it cannot (it has no launch source, or cannot see this turn), the same words start through the ordinary launch.
+      const scope = botFolder() ? resolveBotCaller()?.workflowScope : null, claimed = scope?.kind === 'owner-request-v1' ? scope : null;
+      if (claimed && flags.provider === 'codex' && flags.req === undefined) {
+        const { startOwnerAssignment } = await import('./lib/owner-report-client.mjs');
+        const receipt = await startOwnerAssignment(claimed.claimId, byProject);
+        if (receipt.ok || !KEEPER_CANNOT_VERIFY.has(receipt.code)) {
+          // A reserved card is not a started terminal: the entry stays asked until the keeper's own receipt is seen.
+          if (receipt.ok) settleStart('asked', { pane: receipt.paneId, assignmentId: claimed.claimId, reason: receipt.message });
+          else if (receipt.notSent === true || receipt.received === false && receipt.state !== 'unknown') settleStart('refused', { reason: receipt.message });
+          else settleStart('asked', { reason: receipt.message });
+          out(JSON.stringify(receipt)); if (!receipt.ok) process.exit(3); return;
+        }
+      }
+      const ids = claimed?.requestIds?.length ? claimed.requestIds : requirementIds(flags, '', { selfId }).ids || untakenItems({ selfId }).map(item => item.id);
+      if (!ids.length) fail('Not started: no request of his to start from. Name it with --req R-<n>, or give the work with --task.', 2);
+      const brief = briefItems(ids); if (brief.error) fail(brief.error);
+      flags.req = ids.join(','); flags.task = brief.named.map(item => item.words).join('\n\n');
+      if (typeof flags.why !== 'string') flags.why = 'a start by project with his own request words';
     }
     const taskInputs = ['task', 'task-file', 'file'].filter(key => flags[key] !== undefined);
     if (taskInputs.length !== 1) fail('Start needs exactly one of --task, --task-file or --file.', 2);
@@ -722,10 +748,10 @@ async function main(argv) {
       if (ownDir && !scoped && (run.status !== 0 || made.ok !== true
         || !['codex', 'claude', 'opencode', 'shell'].includes(made.provider)
         || flags.provider && made.provider !== flags.provider))
-        fail(`Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
+        failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
       if (worktreeMeta?.worktree) {
         const { recordWorktreeOwner } = await import('./lib/branch-disposition.mjs');
-        if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) fail(`Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
+        if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
       }
       if (startName) {
         try {
@@ -736,7 +762,7 @@ async function main(argv) {
       const registered = recordHelper({ paneId: made.childPaneId, provider: scoped ? 'codex' : made.provider || null, task: String(flags.task || flags.title || '').slice(0, 300), cwd: flags.cwd || null,
         ...(worktreeMeta || {}),
         completionEnrollment: { kind: 'new-session', registeredAt: enrollmentStartedAt } });
-      if (ownDir && !registered) fail(`Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
+      if (ownDir && !registered) failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
       recordInBot({ role: 'handoff', pane: made.childPaneId, to: 'a new terminal agent', text: String(flags.task || flags.title || '').slice(0, 600) });
       if (taskText && flags['no-wait'] !== true) {
         const started = await confirmStarted(made.childPaneId, { token: `[delivery ${delivery}]`, timeoutMs: (Number(flags['start-timeout']) || 90) * 1000, deps: receiptDeps() });
@@ -747,6 +773,7 @@ async function main(argv) {
           fail(`The new terminal (${made.childPaneId}) did NOT start its task. ${started.message}`, 3);
         }
         if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: made.childPaneId, delivery, by: caller.kind === 'bot' ? `bot:${caller.botId}` : selfId || null })));
+        settleStart('started', { pane: made.childPaneId });
         out(`It started its task${reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : ''}.`);
         // The task file cannot carry a picture; once it is running, each one is pasted in on its own.
         if (startPictures.length) {
@@ -759,6 +786,8 @@ async function main(argv) {
         }
       }
     }
+    if (made.childPaneId && run.status === 0) settleStart('started', { pane: made.childPaneId });
+    else settleStart('refused', { reason: 'The start command ended without a confirmed terminal. Check the map before starting again.' });
     process.exit(run.status ?? 1);
   }
 

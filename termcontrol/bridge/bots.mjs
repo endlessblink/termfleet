@@ -528,7 +528,7 @@ export class Bots {
     const chat = this.messages(id);
     const pendingQuestions = projectInteractiveQuestions(chat).filter(q => q.status === 'pending')
       .map(({ id, text }) => ({ id, text, kind: 'bot' }));
-    const last = [...chat].reverse().find((m) => m.role !== 'activity');
+    const last = [...chat].reverse().find((m) => m.role !== 'activity' && m.role !== 'start-request');
     const readiness = isInternalCheckError(last) ? this.coordinationReadiness(id) : null;
     const internalCheckFailure = readiness ? { messageId: last.id || null,
       guardCodes: readiness.guardCodes, pendingQuestionIds: readiness.pendingQuestionIds } : null;
@@ -1806,7 +1806,7 @@ export class Bots {
     }
     // The one reader decides what is open. A question asked twice is hidden only once it is closed.
     const repeated = new Set(markRepeatedQuestions(messages).filter(m => m.repeated).map(m => m.id));
-    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id)))
+    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request'))
       .map(m => m.role === 'bot' && m.question && m.questionResolution && repeated.has(m.id) ? { ...m, repeated: true } : m);
     const chat = all.slice(-MAX_CHAT_RETURNED);
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>
@@ -2567,6 +2567,47 @@ export class Bots {
    * No public endpoint may accept the third argument from its request body.
    */
   /** New direct-exec helper admission; no historical claim or batch upgrade. */
+  /** One start, one entry: asked, then started or refused with its reason. Never drawn; the bot says the reason in its own words. */
+  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null } = {}) {
+    const id = caller?.botId, bot = this.read(id), slot = this.running.get(id);
+    if (!bot) return { ok: false, reason: 'That bot no longer exists.' };
+    const text = (value, n) => typeof value === 'string' && value ? value.slice(0, n) : null;
+    const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
+    let reason = null;
+    if (caller.issuingTurnId && (!slot || slot.turnId !== caller.issuingTurnId || slot.cancelled)) reason = 'This turn was stopped or is over.';
+    // A start from his own words is his authority alone: it waits for his open questions and approvals, his newer message and a pause.
+    else if (form === 'own-words') {
+      let open = null; try { open = pendingChatQuestions(this.strictTaskChat(id)); } catch { reason = 'His open questions could not be read.'; }
+      if (open?.length) reason = 'A question or approval is still waiting for Noam.';
+      else if (bot.paused === true) reason = 'This bot is paused.';
+      else if (this.queues.get(id)?.length || this.sides.get(id)?.pending?.length) reason = 'A newer message from Noam is waiting.';
+    }
+    if (reason) { this.settleStart(id, { id: entry.id, state: 'refused', reason }); return { ok: false, id: entry.id, reason }; }
+    return { ok: true, id: entry.id };
+  }
+
+  /** The first started or refused stands. `asked` may be given again to add where it is reserved. */
+  settleStart(id, { id: entryId, state, reason = null, pane = null, assignmentId = null }) {
+    if (!['asked', 'started', 'refused'].includes(state) || !this.read(id)) return false;
+    return this.withChatMutation(id, () => {
+      const row = this.messages(id).findLast((m) => m.id === entryId && m.role === 'start-request');
+      if (!row || row.state !== 'asked') return false;
+      this.chat(id).replace(entryId, (entry) => ({ ...entry, state, ...(state === 'asked' ? {} : { settledAt: this.now() }), ...(reason ? { reason: String(reason).slice(0, 600) } : {}), ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(assignmentId ? { assignmentId: String(assignmentId).slice(0, 80) } : {}) }));
+      return true;
+    });
+  }
+
+  /** A keeper-verified start is started once the keeper's own receipt is seen. */
+  settleVerifiedStarts(id) {
+    const bot = this.read(id);
+    for (const [assignmentId, record] of Object.entries(bot?.ownerAssignments || {})) {
+      const pane = record.launchObservation?.nativeReceipt?.paneId;
+      if (!pane) continue;
+      const row = this.messages(id).findLast((m) => m.role === 'start-request' && m.assignmentId === assignmentId && m.state === 'asked');
+      if (row) this.settleStart(id, { id: row.id, state: 'started', pane });
+    }
+  }
+
   exclusiveOwnerLaunchCurrent(caller,assignmentId) {
     try {
       const id=caller?.id,bot=this.read(id),slot=this.running.get(id),claim=bot?.ownerTaskReturn,grant=claim?.helperReturn,chat=this.strictTaskChat(id);
@@ -4388,8 +4429,6 @@ export class Bots {
     const workflowClaim = current?.ownerWorkflow || current?.ownerReturnClaimId ? (current?.ownerAssignmentId ? assignmentClaim(bot,current.ownerAssignmentId) : bot.ownerTaskReturn) : current?.agentTask ? bot.agentTask : null;
     const workflowScope = workflowClaim ? {kind: current?.ownerWorkflow || current?.ownerReturnClaimId ? 'owner-request-v1' : 'agent-task-v1',
       claimId:workflowClaim.claimId,originMessageId:workflowClaim.messageId,requestIds:workflowClaim.requestIds ? [...workflowClaim.requestIds] : []} : null;
-    if(current?.ownerReturnClaimId&&!current.ownerWorkflow)
-      text+='\n\n[For an initial helper for this exact request, use `termfleet-team start --provider codex --project-id <saved-project-id>`. The host frames the canonical request words. A reserved visible card is not task receipt; never automatically retry an unconfirmed launch.]';
     bot.inflight = { ...(bot.inflight || { text, at: this.now() }), issuingTurnId: turnId, ...(workflowScope ? {workflowScope} : {}) };
     this.write(bot);
     this.recordEvidence(id, { action_id: turnId, source_id: `${turnId}:start`, kind: 'turn', state: 'started' });

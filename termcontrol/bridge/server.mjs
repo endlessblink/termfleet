@@ -1067,6 +1067,18 @@ const handle = async (req, res) => {
 
   // This is an attributed agent command, not a browser owner action. Never use
   // a cookie, body-selected bot/folder, or localhost alone as write authority.
+  // The one start door: a bot's command asks, then says what became of it (scripts/lib/start-door.mjs).
+  if (url.pathname === '/api/bot/start' && req.method === 'POST') {
+    if (!isLocalhost || !isLocalConnection) return json(res, 403, { ok: false, reason: 'Local bot command required.' });
+    let caller, body;
+    try { caller = resolveBotCaller({ [BOT_CALLER_TOKEN_ENV]: req.headers['x-termfleet-bot-caller'] }, botCallerOptions); if (!caller) throw Error('missing caller'); }
+    catch { return json(res, 401, { ok: false, reason: 'This bot turn could not be confirmed, so nothing was started.' }); }
+    try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, reason: 'Invalid start request.' }); }
+    if (body?.op === 'ask') return json(res, 200, bots.askStart(caller, body));
+    if (body?.op === 'settle' && typeof body.id === 'string') return json(res, 200, { ok: bots.settleStart(caller.botId, body) });
+    return json(res, 400, { ok: false, reason: 'Invalid start request.' });
+  }
+
   if(url.pathname==='/api/bot/assignment/start'&&req.method==='POST'){
     if(!isLocalhost||!isLocalConnection)return json(res,403,{ok:false,code:'exclusive_launch_local_required',received:false});
     let caller,body;

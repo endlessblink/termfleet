@@ -46,7 +46,7 @@ async function launchFixture(t,change=()=>{},reportPolicyFor=()=>null){
  let result,duplicate,caller,body,reportIntent;
  const bots=new Bots({dir:path.join(root,'bots'),fill:()=>null,providerGate:()=>{},callerIssuer:input=>issueBotCaller(input,authority),run:async(runner,_text,{onEvent})=>{
   onEvent({session:randomUUID()});if(result!==undefined)return {text:'No further work was requested.'};
-  assert.match(_text,/termfleet-team start --provider codex --project-id <saved-project-id>/);assert.match(_text,/reserved visible card is not task receipt/);
+  assert.doesNotMatch(_text,/termfleet-team start --provider codex --project-id/,'one command only: nothing second is taught');
   caller=resolveBotCaller({TERMFLEET_BOT_CALLER_TOKEN:runner.callerToken},authority);body={assignmentId:bots.read(caller.id).ownerTaskReturn.claimId,projectId:'private-project'};
   const now=Date.now();fs.writeFileSync(path.join(requestDir,'.listener'),String(now),{mode:0o600});fs.writeFileSync(path.join(requestDir,'.project-launch'),JSON.stringify({version:2,updatedAt:now,ownerExclusiveLaunchVersion:1}),{mode:0o600});
   const launch=createExclusiveOwnerLauncher({bots,workspacePath,callerOptions:authority,reportPolicyFor,listenerReady:()=>exclusiveLaunchListenerReady(workspacePath),requestSnapshot:async request=>{
