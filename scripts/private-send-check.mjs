@@ -41,7 +41,7 @@ const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const BOT = '6986898abbcb', PANE = 'terminal-00000000-0000-4000-8000-0000000000aa-0000-4000-8000-0000000000aa';
 const log = (s) => console.log(s), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const step = (name, cond, detail) => { if (!cond) throw new Error(`FAILED: ${name} ${detail ? JSON.stringify(detail).slice(0, 900) : ''}`); log(`ok   ${name}`); };
-let b, daemon, ok = false;
+let b, daemon, app, ok = false;
 try {
   if (!fs.existsSync(service)) throw new Error(`The terminal service is not installed at ${service}.`);
   const { movedBotBridge, until } = await import(pathToFileURL(path.join(repo, 'scripts/lib/moved-bot-bridge.mjs')).href);
@@ -183,6 +183,28 @@ try {
     // 5. One live writer per conversation: a second card may not open it while the first holds it.
     const second = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}bb`, cwd: root, launch: { version: 1, provider: 'codex', task: 'Second card.', model: null, resume: conversation } }).catch((e) => ({ error: String(e.message) }));
     step('[changed service] a second card holding the same conversation is refused', /conversation_has_other_owner/.test(JSON.stringify(second)), second);
+    // 5b. A closed card: the helper finished and its card was closed. The bot's send makes the app open a new visible card that
+    // continues the same conversation (the app runs here privately, on a hidden screen, with this check's own folders and service).
+    const resumed = fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1);
+    const done = team('send', PANE, 'EXIT now');
+    await until('resumed helper gone', () => !fs.existsSync(`/proc/${resumed.pid}`), 15000);
+    await request({ type: 'killSession', id: PANE, userRequested: true }).catch(() => null);
+    const appLog = fs.openSync(path.join(root, 'app.log'), 'w');
+    // Inside the sealed check a hidden screen needs: a writable temp folder, its socket folder made first, and the generic graphics
+    // driver (the card's own driver crashes the virtual screen there).
+    fs.mkdirSync('/tmp/.X11-unix', { recursive: true, mode: 0o1777 });
+    app = spawn('xvfb-run', ['-a', service], { env: { ...b.env, PATH: `${helperBin}:/usr/bin:/bin`, HELPER_STATE: state, TMPDIR: '/tmp',
+      __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/50_mesa.json' }, stdio: ['ignore', appLog, appLog], detached: true });
+    await until('the private app takes requests', () => fs.existsSync(path.join(b.env.XDG_DATA_HOME, 'terminal-workspace', 'child-requests', '.intake-heartbeat')), 30000);
+    const seen2 = deliveries().length, runs2 = states().length, sends2 = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n').length;
+    await b.send(`SENDHELPER ${PANE}`);
+    const closedSend = await until('bot send to the closed card', () => { const all = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n'); return all.length > sends2 ? JSON.parse(all.at(-1)) : null; }, 120000);
+    step('[changed service] the helper is finished and its card closed', done.status === 0 && !(await request({ type: 'listSessions' })).value?.sessions?.some((s) => s.id === PANE), done.stderr.slice(-300));
+    step('[changed service] the bot\'s send to a closed card opens a new card that continues it', closedSend.status === 0 && /in a new card/.test(closedSend.out), closedSend);
+    const runs = states().slice(runs2);
+    step('[changed service] the new card continues the same conversation, and no other helper started', runs.length === 1 && runs[0].mode === 'resume' && runs[0].started === conversation, runs);
+    const after2 = await until('delivery received in the new card', () => deliveries().slice(seen2).find((e) => e.state === 'received') || null, 30000).catch(() => null);
+    step('[changed service] that delivery is received, proven by the conversation\'s own record', after2?.proof?.sessionId === conversation, deliveries().slice(seen2));
     // 6. Claude under his rule: a finished Claude helper's resume is refused until his rule allows it, then allowed.
     const claudeHelper = path.join(helperBin, 'claude'); fs.writeFileSync(claudeHelper, `#!${process.execPath}\n${fs.readFileSync(native, 'utf8')}`, { mode: 0o700 });
     const cid = '0b5ee1a0-0000-4000-8000-0000000000cc', claudePane = `${PANE.slice(0, -2)}cc`;
@@ -198,12 +220,14 @@ try {
 } catch (error) {
   console.error(error.stack || String(error));
   try { console.error(fs.readFileSync(path.join(root, 'service.log'), 'utf8').slice(-1500)); } catch { /* no log */ }
+  try { console.error('app:', fs.readFileSync(path.join(root, 'app.log'), 'utf8').slice(-1500)); } catch { /* no app run */ }
   try { const v = await b.view(); console.error('view:', JSON.stringify({ state: v.bot?.state, why: v.bot?.blocked || v.bot?.paused || null, rows: v.messages.slice(-6).map((m) => [m.role, String(m.text || '').slice(0, 160)]) })); } catch (e) { console.error('no view', e.message); }
   try { console.error('helper runs:', fs.readFileSync(path.join(root, 'helper-state.jsonl'), 'utf8')); } catch { /* none */ }
   try { console.error('bot turns:', JSON.stringify((b?.launches() || []).map((l) => l.said)), '\nbridge:', String(b?.state?.out || '').slice(-1500)); } catch { /* no bridge */ }
   process.exitCode = 1;
 } finally {
   try { await b?.stop(); } catch { /* already gone */ }
+  try { if (app?.pid) process.kill(-app.pid, 'SIGTERM'); } catch { /* already gone */ }
   try { daemon?.kill('SIGTERM'); } catch { /* already gone */ }
   await sleep(300);
   if (!ok) process.exitCode = 1;
