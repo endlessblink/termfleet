@@ -34,8 +34,8 @@ test('a reply that says it waits for him with no question card is held before it
   assert.equal(f.entries().filter((e) => ['open', 'taken', 'running'].includes(e.state)).length, 0, 'nothing is left waiting');
 });
 
-test('a correction that fails again is never shown: his message is kept for Retry, plainly', async (t) => {
-  const f = setup(t, ['I am waiting for your answer on the colour.', 'Waiting for you to pick a colour.']);
+test('a correction that fails a hard check again (an internal status word) is never shown: his message is kept for Retry, plainly', async (t) => {
+  const f = setup(t, ['The export is in_progress.', 'The export button is still in_progress.']);
   f.bots.send(f.id, 'Please choose a colour for the export button.', { owner: true, sendId: 'm1' }); await f.idle();
   assert.equal(f.shown().length, 0, `no reply that failed the checks is shown: ${JSON.stringify(f.shown().map((m) => m.text))}`);
   assert.equal(f.prompts.length, 2, 'one correction, no loop');
@@ -98,4 +98,16 @@ test('a "longer than usual" note owes one reply while its hand-off runs; a secon
   f.bots.wake(f.id, `Automatic helper recovery: ${pane} was idle with unfinished assigned work.`, undefined, { about: { pane, kind: 'recovery' } }); await f.idle();
   assert.equal(f.shown().length, 1, 'work that is over owes no recovery reply');
   assert.deepEqual(f.entries().map((x) => x.owes), ['reply', 'none', 'none']);
+});
+
+test('a correction that fails a judgement check again (claim, ready, promise, wait, long) is shown once, the failed check stored on it, with no further turn (manager, 26 Nov)', async (t) => {
+  const f = setup(t, ['I am waiting for your answer on the colour.', 'Waiting for you to pick a colour, the blue one is my choice.']);
+  f.bots.send(f.id, 'Please choose a colour for the export button.', { owner: true, sendId: 'm1' }); await f.idle();
+  assert.equal(f.prompts.length, 2, 'one correction, no further turn');
+  const shown = f.shown();
+  assert.equal(shown.length, 1, `the correction is shown once: ${JSON.stringify(shown.map((m) => m.text))}`);
+  assert.match(shown[0].text, /blue one/);
+  assert.equal(shown[0].failedCheck, 'wait', 'the failed check is stored on the shown reply');
+  assert.equal(f.bots.messages(f.id).filter((m) => m.role === 'needs-you').length, 0, 'no Retry card');
+  assert.ok(f.bots.messages(f.id).some((m) => m.publication?.draft === 'I am waiting for your answer on the colour.'), 'the first draft stays held in the record');
 });

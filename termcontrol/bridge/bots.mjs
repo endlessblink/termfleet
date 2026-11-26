@@ -179,6 +179,9 @@ const HANDOFF_PROMISE = /\b(?:i'?ll|i will|i'?m going to)\s+(?:have|get|ask|send
 const reachedAgent = (x) => (x.entry === 'delivery' ? withAgent(x) : x.entry === 'hand-off' && x.kind === 'new' && ['started', 'working', 'finished', 'reported'].includes(x.state));
 
 /** The hand-off a reply promises, when no hand-off was recorded since the turn began; else null. */
+/** Checks that judge a reply's claims rather than its form (manager, 26 Nov): a correction failing one of them a second time is shown. */
+export const JUDGEMENT_CHECKS = new Set(['claim', 'ready', 'promise', 'wait', 'long']);
+
 export function brokenHandoff(text, chat, turnStart) {
   const m = HANDOFF_PROMISE.exec(String(text || ''));
   if (!m) return null;
@@ -1695,9 +1698,10 @@ export class Bots {
    * (or, with `second: 'show'`, the caller shows its own facts instead). Returns 'held', 'blocked' or 'second'.
    */
   holdForCorrection(id, { draft, reason, stage, instruction, turnId = null, second = 'block' }) {
+    // A judgement check (manager, 26 Nov): its second failure is the correction itself, shown once; it is not held again.
+    if (this.queues.correcting(id) && second === 'show') return 'second';
     this.holdReply(id, { draft, reason, stage, turnId });
     if (this.queues.correcting(id)) {
-      if (second === 'show') return 'second';
       const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || '';
       this.block(id, words, { code: 'reply-checks', ask: 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.' });
       return 'blocked';
@@ -3655,6 +3659,7 @@ export class Bots {
       const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
         // S2.96: a question card in the wrong language is rewritten too (the contract below never saw replies that carry a card).
         || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.question) : null);
+      let failedCheck = null;
       // S1.7: every reply is checked before it shows, result and card replies too, and the four claim checks (a promised hand-off, "ready",
       // "waiting for you", "fixed") with them. A reply that fails is held, never shown; one correction answers for it (holdForCorrection).
       if (bot && asked && !held && !result.error && !result.stopped && !listed?.checklist && String(asked.text || '').trim()) {
@@ -3663,9 +3668,11 @@ export class Bots {
         const problem = accessProblem || replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running })
           || this.replyClaimProblem(id, asked.text, { question: asked.question, startedAt: this.running.get(id)?.startedAt || 0, media: findMedia(asked.text).media.length });
         if (problem) {
-          held = this.holdForCorrection(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, instruction: problem.instruction, turnId: issuingQuestionSlot?.turnId });
-          asked.text = '';
-          delete asked.question;
+          // Hard checks (internal words, dead Allow, language, ids, access, empty …): a second failure is never shown, Retry. Judgement
+          // checks (claim, ready, promise, wait, long): the second failure shows the correction once, the failed check stored on it.
+          const outcome = this.holdForCorrection(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, instruction: problem.instruction, turnId: issuingQuestionSlot?.turnId, second: JUDGEMENT_CHECKS.has(problem.kind) ? 'show' : 'block' });
+          if (outcome === 'second') failedCheck = problem.kind;
+          else { held = outcome; asked.text = ''; delete asked.question; }
         }
         const fresh = this.read(id);
         if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
@@ -3712,7 +3719,7 @@ export class Bots {
       if (silent && !held && asked?.text) this.queues.keepUnshown(id, asked.text, nothingNew ? 'nothing new' : 'owed no reply and nothing new');
       if (bot && nothingNew && !result.error && !result.stopped) this.handOffs.reported(id, this.messages(id).findLast((m) => m.role === 'bot' && !m.side)?.id); // it says he has heard it
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
-      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}) });
+      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(failedCheck ? { failedCheck } : {}) });
        // Guard: check for hollow messages and poor structure
        if (bot && !silent && !result.error && asked.text) {
          const msg = asked.text;
