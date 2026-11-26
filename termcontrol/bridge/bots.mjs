@@ -2670,8 +2670,10 @@ export class Bots {
     const rows = this.messages(id);
     const last = rows.filter((r) => r.role === 'start-request' && !r.entry && r.state === 'started' && r.pane && (r.requestIds || []).some((x) => ids.includes(x))).at(-1);
     if (!last) return null;
-    const refused = rows.filter((r) => r.entry === 'delivery' && r.pane === last.pane && r.state === 'refused' && Number(r.changedAt || r.at) >= Number(last.at)).at(-1);
-    if (refused) return { couldNot: `could not be continued: ${String(refused.reason || 'the send was refused').slice(0, 300)}` };
+    // The latest follow-up about this request, to whichever of its helpers it went: when it was refused, the new helper carries why.
+    const about = (r) => r.entry === 'delivery' && (r.pane === last.pane || (r.requestIds || []).some((x) => ids.includes(x)));
+    const latest = rows.filter((r) => about(r) && ['refused', 'typed', 'received'].includes(r.state)).sort((a, z) => Number(a.changedAt || a.at) - Number(z.changedAt || z.at)).at(-1);
+    if (latest?.state === 'refused') return { couldNot: `could not be continued: ${String(latest.reason || 'the send was refused').slice(0, 300)}` };
     const helper = this.helpers(id).filter((h) => h.paneId === last.pane).at(-1);
     if (!helper) return null;
     // Only a helper whose work is over is replaced; a second one beside a helper still working on it is parallel work, not a replacement.

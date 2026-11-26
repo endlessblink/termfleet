@@ -157,3 +157,22 @@ test('send door: a request a helper already worked on goes back to that helper; 
   const work = b.messages(f.id).findLast((m) => m.entry === 'hand-off' && m.startId === r2.id);
   assert.match(work?.couldNotContinue || '', /^could not be continued: Its card was closed/);
 });
+
+test('send door: a refused follow-up to an earlier helper of the request is carried by the next new helper, even with a later one beside it', async (t) => {
+  const f = setup(t), b = f.first;
+  b.send(f.id, 'Please repair the import REQ-S4.', { owner: true, sendId: 'm1' }); await f.idle(b);
+  const req = f.items(b, 'REQ-S4'), early = 'terminal-00000000-0000-4000-8000-0000000000f1-0000-4000-8000-0000000000f1', later = 'terminal-00000000-0000-4000-8000-0000000000f2-0000-4000-8000-0000000000f2';
+  fs.writeFileSync(path.join(b.folder(f.id), 'helpers.json'), JSON.stringify([{ paneId: early, provider: 'codex', sessionId: '01a218b1-4484-7d33-afef-53fd40f380b1', task: 'import', at: Date.now(), ended: Date.now() }]));
+  f.during((bots, slot) => {
+    const first = f.ask(bots, slot, req); bots.settleStart(f.id, { id: first.id, state: 'started', pane: early });
+    bots.noteDelivery(f.id, { state: 'asked', delivery: 'D-000000f1', pane: early, provider: 'codex', to: 'a helper', words: 'Next step.', kind: 'send', owes: true, task: 'import', requestIds: req });
+    bots.noteDelivery(f.id, { state: 'refused', delivery: 'D-000000f1', reason: 'The terminal service did not continue it.' });
+    const second = f.ask(bots, slot, req); bots.settleStart(f.id, { id: second.id, state: 'started', pane: later });
+    return { second, third: f.ask(bots, slot, req) };
+  });
+  b.send(f.id, 'Go on with REQ-S4.', { owner: true, sendId: 'm2' }); await f.idle(b);
+  const r = f.seen.at(-1);
+  assert.equal(r.third.ok, true, 'the later helper still works on it, so another may start beside it');
+  const work = b.messages(f.id).findLast((m) => m.entry === 'hand-off' && m.startId === r.third.id);
+  assert.match(work?.couldNotContinue || '', /^could not be continued: The terminal service did not continue it/);
+});
