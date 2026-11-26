@@ -2822,12 +2822,22 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
+    // TF-222: age alone never removes a terminal on his map, or one holding a conversation that can be resumed. When the map cannot
+    // be read, nothing is pruned this time.
+    let Some(keep) = prune_keepers(dir) else {
+        return 0;
+    };
     let mut removed = 0usize;
+    let mut logged = std::collections::HashSet::new();
     for entry in entries.flatten() {
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        let stem = name.split('.').next().unwrap_or_default();
+        if keep.contains(stem) {
+            continue;
+        }
         // Only per-session artifacts are prunable; the lifecycle log, its rotated
         // generation, and the terminal matrix are directory-level state.
         let is_session_file = name.ends_with(".scrollback")
@@ -2845,9 +2855,58 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
         }
         if fs::remove_file(&path).is_ok() {
             removed += 1;
+            if logged.insert(stem.to_string()) {
+                if let Some(id) = decode_id(stem) {
+                    let mut event = PtySessionEvent::new(&id, "pruned");
+                    event.reason = Some(format!("untouched for {PERSISTED_SESSION_RETENTION_DAYS} days, not on the map, no resumable conversation"));
+                    append_lifecycle_event(dir, &event);
+                }
+            }
         }
     }
     removed
+}
+
+/// Encoded ids (file-name stems) the retention pass must keep: every terminal the workspace map references, and every saved terminal
+/// whose description carries a provider conversation or the agent-terminal kind. None when the map exists but cannot be read.
+fn prune_keepers(dir: &Path) -> Option<std::collections::HashSet<String>> {
+    let mut keep = std::collections::HashSet::new();
+    if let Some(workspace) = dir.parent().map(|root| root.join("workspace.json")) {
+        if workspace.exists() {
+            let value: serde_json::Value = serde_json::from_slice(&fs::read(&workspace).ok()?).ok()?;
+            let state = value.get("state").unwrap_or(&value);
+            fn leaves(node: &serde_json::Value, out: &mut Vec<String>) {
+                if node.get("type").and_then(|t| t.as_str()) == Some("terminal") {
+                    if let Some(id) = node.get("id").and_then(|i| i.as_str()) { out.push(id.to_string()); }
+                }
+                if let Some(children) = node.get("children").and_then(|c| c.as_array()) {
+                    for child in children { leaves(child, out); }
+                }
+            }
+            for tab in state.get("tabs").and_then(|t| t.as_array()).into_iter().flatten() {
+                let Some(tab_id) = tab.get("id").and_then(|i| i.as_str()) else { continue };
+                let mut panes = Vec::new();
+                if let Some(layout) = tab.get("splitLayout") { leaves(layout, &mut panes); }
+                for pane in panes { keep.insert(encode_id(&format!("terminal-{tab_id}-{pane}"))); }
+            }
+        }
+    }
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(stem) = name.strip_suffix(".meta.json") else { continue };
+        let Ok(meta) = fs::read(&path).map(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).unwrap_or_default()) else { continue };
+        let conversation = meta.get("providerSessionId").and_then(|v| v.as_str()).is_some_and(|v| !v.is_empty());
+        let agent = meta.get("recoveryKind").and_then(|v| v.as_str()) == Some("agent-terminal");
+        if conversation || agent { keep.insert(stem.to_string()); }
+    }
+    Some(keep)
+}
+
+fn decode_id(stem: &str) -> Option<String> {
+    if stem.len() % 2 != 0 { return None; }
+    let bytes: Option<Vec<u8>> = (0..stem.len()).step_by(2).map(|i| u8::from_str_radix(&stem[i..i + 2], 16).ok()).collect();
+    String::from_utf8(bytes?).ok()
 }
 
 pub fn append_lifecycle_audit(id: &str, kind: &str, reason: Option<&str>) {
@@ -7194,6 +7253,39 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retention_pass_keeps_map_terminals_and_resumable_conversations_and_logs_each_removal() {
+        // TF-222: age alone never removes a terminal on his map, or one holding a conversation that can be resumed.
+        let root = std::env::temp_dir().join(format!("tw-retention-keep-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("sessions");
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        std::fs::write(root.join("workspace.json"), br#"{"state":{"tabs":[{"id":"tab1","splitLayout":{"type":"split","children":[{"type":"terminal","id":"paneA"},{"type":"terminal","id":"paneB"}]}}]}}"#).expect("map");
+        let on_map = "terminal-tab1-paneA";
+        let resumable = "terminal-gone-paneR";
+        let unreferenced = "terminal-gone-paneX";
+        for id in [on_map, resumable, unreferenced] {
+            std::fs::write(super::scrollback_path(&dir, id), b"saved text").expect("scrollback");
+            let meta = if id == resumable { r#"{"providerSessionId":"01a21988-2f29-7de3-afd0-f349ab67e462","recoveryKind":"shell"}"# } else { r#"{"recoveryKind":"shell"}"# };
+            std::fs::write(super::meta_path(&dir, id), meta).expect("meta");
+        }
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs((super::PERSISTED_SESSION_RETENTION_DAYS + 1) * 86_400);
+        for id in [on_map, resumable, unreferenced] {
+            for path in [super::scrollback_path(&dir, id), super::meta_path(&dir, id)] {
+                std::fs::File::open(&path).expect("open").set_modified(old).expect("age");
+            }
+        }
+        let removed = super::prune_persisted_state(&dir);
+        assert_eq!(removed, 2, "only the unreferenced terminal's two files go");
+        assert!(super::scrollback_path(&dir, on_map).exists(), "a terminal on his map is kept");
+        assert!(super::scrollback_path(&dir, resumable).exists(), "a terminal holding a resumable conversation is kept");
+        assert!(!super::scrollback_path(&dir, unreferenced).exists());
+        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("removal logged");
+        assert!(log.contains(unreferenced) && log.contains("pruned"), "the removal is logged with its id");
+        assert!(!log.contains(on_map) && !log.contains(resumable));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
