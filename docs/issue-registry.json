@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T20:06:45.365Z",
+  "updatedAt": "2026-11-26T20:47:25.241Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21630,6 +21630,27 @@
       "history": [
         {
           "at": "2026-11-26T20:06:45.364Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-222",
+      "title": "Startup cleanup can delete a saved terminal that is on his map or holds a resumable conversation",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "At every terminal-service start, saved terminal files nothing wrote to for 30 days are deleted by file age alone. No check against the map (workspace) or a resumable agent conversation; the code assumes a restorable terminal rewrites its files, which a saved, not-running card does not. On 26 Nov the switch removed 156 such terminals (none on the map afterwards; whether any was on it before cannot be proven, no fingerprint was taken).",
+      "rootCause": "",
+      "guard": "A daemon test: a saved terminal older than the retention window that is on the map, or whose meta names a provider conversation, survives startup; an unreferenced one is removed.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Make the retention pass skip any session the workspace references or whose meta carries a resumable conversation, and record each removal in the lifecycle log; ships with the second desktop release.",
+      "history": [
+        {
+          "at": "2026-11-26T20:47:25.239Z",
           "type": "created",
           "note": null
         }
