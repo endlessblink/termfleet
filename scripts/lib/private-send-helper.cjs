@@ -14,7 +14,14 @@ const lock = fs.openSync(path.join(locks, `${id}.lock`), 'w');
 if (process.env.HELPER_STATE) fs.appendFileSync(process.env.HELPER_STATE, JSON.stringify({ started: id, mode, args, pid: process.pid, at: Date.now() }) + '\n');
 process.stdout.write(`HELPER-READY ${id}\n> `);
 const rl = readline.createInterface({ input: process.stdin });
+const subs = [];
 rl.on('line', (line) => {
+  // A sub-agent, as Codex starts one: its own conversation file, naming this conversation as its parent, kept open in this process.
+  if (/SPAWN subagent/.test(line)) {
+    const sub = crypto.randomUUID(), subFile = path.join(dir, `rollout-${new Date().toISOString().replace(/[:.]/g, '-')}-${sub}.jsonl`);
+    fs.writeFileSync(subFile, JSON.stringify({ timestamp: new Date().toISOString(), type: 'session_meta', payload: { id: sub, session_id: id, parent_thread_id: id, forked_from_id: id } }) + '\n');
+    subs.push(fs.openSync(subFile, 'a'));
+  }
   // A finish is recorded like any message (so its send is proven), then the agent ends its own process a moment later.
   if (/EXIT now/.test(line)) setTimeout(() => { fs.closeSync(lock); fs.rmSync(path.join(locks, `${id}.lock`), { force: true }); process.exit(0); }, 1500);
   fs.writeSync(out, JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'user_message', message: line } }) + '\n');

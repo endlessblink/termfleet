@@ -23,6 +23,7 @@ if (!process.env.TF_PRIVATE_PROCESS_ROOT) {
   const outer = fs.mkdtempSync('/tmp/tf-send-');
   try {
     fs.mkdirSync(path.join(outer, 'service'), { mode: 0o700 }); fs.copyFileSync(installed, path.join(outer, 'service', 'termfleet')); fs.chmodSync(path.join(outer, 'service', 'termfleet'), 0o700);
+    if (process.env.TF_TERMINAL_SERVICE_BIN) fs.writeFileSync(path.join(outer, 'service', 'changed'), installed); // a privately built service: the send-door proof runs too
     process.env.TF_PRIVATE_PROCESS_ROOT = outer;
     enterPrivateHarness('tf-send-');
   } finally { fs.rmSync(outer, { recursive: true, force: true }); }
@@ -30,7 +31,7 @@ if (!process.env.TF_PRIVATE_PROCESS_ROOT) {
 }
 const root = enterPrivateHarness('tf-send-');
 if (!root) process.exit(process.exitCode ?? 1);
-const service = path.join(root, 'service', 'termfleet');
+const service = path.join(root, 'service', 'termfleet'), changed = fs.existsSync(path.join(root, 'service', 'changed'));
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 // The Claude fixture bot: a Codex bot's owner-message turn allows only the owner dispatch, which the send door will take up.
 const BOT = '6986898abbcb', PANE = 'terminal-00000000-0000-4000-8000-0000000000aa-0000-4000-8000-0000000000aa';
@@ -70,6 +71,14 @@ try {
   const plain = team('send', PANE, 'Plain private send.');
   step('a plain send reaches the helper and is read as received from its own record', plain.status === 0 && /received/.test(plain.stdout) && rollout().includes('Plain private send.'), { out: plain.stdout, err: plain.stderr.slice(-600) });
 
+  // 1b. A helper with a sub-agent beside its own conversation (22 of 58 real refusals on 25-26 Nov): still its own, received.
+  if (changed) {
+    const spawned = team('send', PANE, 'SPAWN subagent');
+    await sleep(500);
+    const withSub = team('send', PANE, 'A follow-up while its sub-agent runs.');
+    step('[changed service] a helper with its own sub-agent receives a follow-up', spawned.status === 0 && withSub.status === 0 && rollout().includes('A follow-up while its sub-agent runs.'), { spawn: spawned.stderr.slice(-300), out: withSub.stdout, err: withSub.stderr.slice(-400) });
+  }
+
   // 2. A bot's send through the bridge: asked, then received by the helper's record.
   await b.start();
   const deliveries = () => parseLines(chatStore(b.folder).text()).filter((r) => r.entry === 'delivery');
@@ -101,6 +110,30 @@ try {
   step('nothing reached the finished helper\'s record', rollout().split('\n').length === lines && !rollout().includes('Send to a finished helper.'));
   // Today the refusal comes before the bridge is asked, so no entry stores its reason: the send door's step 1 records it.
   log(`note the refusal is ${after.some((e) => e.state === 'refused' && e.reason) ? 'stored with its reason' : 'NOT stored in the chat record (it happens before the bridge is asked)'}: ${String(again.err || '').trim().slice(0, 120)}`);
+  if (changed) {
+    // 4. The finished helper continues its own conversation in its own card: same conversation, no new helper.
+    const before = fs.readFileSync(state, 'utf8').trim().split('\n').length;
+    const resumed = await request({ type: 'ensureManagedAgentSession', id: PANE, cwd: root, launch: { version: 1, provider: 'codex', task: 'Continue: the follow-up after the finish.', model: null, resume: conversation } });
+    step('[changed service] the finished helper is resumed in its own card', resumed?.id === PANE, resumed);
+    const again = await until('resumed helper ready', () => { const all = fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); return all.length > before ? all.at(-1) : null; }, 15000);
+    step('[changed service] it continues the same conversation, and no other helper started', again.mode === 'resume' && again.started === conversation && fs.readFileSync(state, 'utf8').trim().split('\n').length === before + 1, again);
+    fs.writeFileSync(path.join(status, `pane-${PANE}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
+    await sleep(800);
+    const afterResume = team('send', PANE, 'Send after the resume.');
+    step('[changed service] a send after the resume is received in the same conversation', afterResume.status === 0 && rollout().includes('Send after the resume.'), { out: afterResume.stdout, err: afterResume.stderr.slice(-400) });
+    // 5. One live writer per conversation: a second card may not open it while the first holds it.
+    const second = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}bb`, cwd: root, launch: { version: 1, provider: 'codex', task: 'Second card.', model: null, resume: conversation } }).catch((e) => ({ error: String(e.message) }));
+    step('[changed service] a second card holding the same conversation is refused', /conversation_has_other_owner/.test(JSON.stringify(second)), second);
+    // 6. Claude under his rule: a finished Claude helper's resume is refused until his rule allows it, then allowed.
+    const claudeHelper = path.join(helperBin, 'claude'); fs.copyFileSync(helper, claudeHelper); fs.chmodSync(claudeHelper, 0o700);
+    const cid = '0b5ee1a0-0000-4000-8000-0000000000cc', claudePane = `${PANE.slice(0, -2)}cc`;
+    const denied = await request({ type: 'ensureManagedAgentSession', id: claudePane, cwd: root, launch: { version: 1, provider: 'claude', task: 'Continue.', model: null, resume: cid } }).catch((e) => ({ error: String(e.message) }));
+    step('[changed service] a Claude helper resume is refused without his rule', /denied|owner-approval-required/i.test(JSON.stringify(denied)), denied);
+    const rules = path.join(home, '.local/share/terminal-workspace/provider-policy'); fs.mkdirSync(rules, { recursive: true });
+    fs.writeFileSync(path.join(rules, 'owner-rules.json'), JSON.stringify({ claudeResumeFinishedHelpers: true }));
+    const allowed = await request({ type: 'ensureManagedAgentSession', id: `${claudePane.slice(0, -2)}dd`, cwd: root, launch: { version: 1, provider: 'claude', task: 'Continue.', model: null, resume: cid } }).catch((e) => ({ error: String(e.message) }));
+    step('[changed service] with his rule, the Claude helper resume is allowed', allowed?.type === 'ensureSession', allowed);
+  }
   ok = true;
   log('Private send check passed.');
 } catch (error) {
