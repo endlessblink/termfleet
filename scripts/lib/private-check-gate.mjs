@@ -140,6 +140,8 @@ export function validPrivateCheckReceipt(receipt, head) {
   const total = count('tests'), pass = count('pass'), fail = count('fail'), cancelled = count('cancelled'), skipped = count('skipped'), todo = count('todo');
   if (!(total > 0 && pass === total && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0)) return false;
   if (!Array.isArray(receipt.moves) || receipt.moves.length !== PRIVATE_MOVE_BOTS.length) return false;
+  // The real-use rehearsal (scripts/real-use-rehearsal.mjs): every message of his judged, none failed.
+  if (receipt.rehearsal?.exitCode !== 0 || !/ 0 failures, \d+ s\s*$/.test(String(receipt.rehearsal.stdout || ''))) return false;
   return PRIVATE_MOVE_BOTS.every(botId => {
     const moves = receipt.moves.filter(move => move.botId === botId);
     if (moves.length !== 1 || moves[0].exitCode !== 0 || typeof moves[0].stdout !== 'string') return false;

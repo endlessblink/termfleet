@@ -48,8 +48,13 @@ for (const botId of PRIVATE_MOVE_BOTS) {
   console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
   moves.push({ botId, exitCode: mv.status, stdout: mv.stdout });
 }
+// S1.7 (TF-215/216): the last 4 weeks of his real traffic, by its shape, played against this commit on copies of every bot.
+// Stand-in agents and a virtual clock; his records are only read. One failed verdict and nothing is recorded.
+const rehearsal = spawnSync(process.execPath, ['scripts/real-use-rehearsal.mjs'], { cwd: repo, env: { ...env, PATH: process.env.PATH }, encoding: 'utf8', timeout: 1_200_000 });
+if (rehearsal.status !== 0) await reportFailure(rehearsal, 'Real-use rehearsal');
+console.log((rehearsal.stdout || '').trim().split('\n').at(-1));
 const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
-  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves };
+  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves, rehearsal: { exitCode: rehearsal.status, stdout: rehearsal.stdout } };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }
 fs.mkdirSync(markerDir(), { recursive: true });

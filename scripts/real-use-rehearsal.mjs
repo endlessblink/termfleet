@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+// Real-use rehearsal (S1.7): before a ship, the last weeks of Noam's real traffic are played again, by its shape, against the bridge
+// code that is about to go live, on fresh copies of every bot, with stand-in agents on a virtual clock. Nothing live is written, no
+// cloud model is called, nothing is drawn on his screen. Each of his messages gets a verdict in the scorecard's terms.
+//
+//   node scripts/real-use-rehearsal.mjs [--source <checkout>] [--trace <file>] [--save-trace <file>] [--bot <id>] [--days 28] [--json <out>]
+//
+// --source  the code under test (default: this checkout). The traffic is read from the live records (read-only) unless --trace
+//           names a file saved by an earlier run. Exit 1 when any verdict fails.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { realTrace } from './lib/rehearsal-trace.mjs';
+
+const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const arg = (name, def = null) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
+const source = path.resolve(arg('source', repo)), only = arg('bot'), days = Number(arg('days', 28));
+const SWEEP = 30_000, GAP = 45 * 60_000, DRAIN = 90 * 60_000, BOUND = 3 * 60_000;
+const load = (f) => import(pathToFileURL(path.join(source, f)).href);
+
+// One clock for everything the bridge reads. It jumps from event to event, and between jumps it runs at real speed, so a wait
+// that the bridge measures against it (a lock, a retry) still ends.
+const realNow = Date.now.bind(Date), clock = { base: 0, real: realNow(), get t() { return this.base + (realNow() - this.real); }, set t(v) { this.base = v; this.real = realNow(); } };
+const settle = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+
+const traceFile = arg('trace');
+const trace = traceFile ? JSON.parse(fs.readFileSync(traceFile, 'utf8')) : await realTrace({
+  botsDir: path.join(os.homedir(), '.config/termcontrol/bots'), releasesDir: path.join(os.homedir(), '.cache/termfleet/releases'), days,
+  readState: (await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/bot-stores.mjs')).href)).readBotState });
+if (arg('save-trace')) fs.writeFileSync(arg('save-trace'), JSON.stringify(trace));
+Date.now = () => clock.t;
+if (process.env.REHEARSAL_TRACE) { const st = globalThis.setTimeout, seenAt = new Set(); globalThis.setTimeout = (fn, ms, ...a) => { if (ms > 300) { const where = new Error().stack.split('\n').slice(2, 5).join(' | '); if (!seenAt.has(where)) { seenAt.add(where); console.error('LONG TIMER', ms, where); } } return st(fn, ms, ...a); }; }
+
+const { Bots } = await load('termcontrol/bridge/bots.mjs');
+const { checkBotEvents } = await load('termcontrol/bridge/bot-events.mjs');
+const { recoverBotHelpers } = await load('termcontrol/bridge/helper-recovery.mjs');
+const { loadStrictRequirementsLedger } = await load('termcontrol/bridge/bot-requirements-command.mjs');
+const { moveToRecord, RecordKeeper } = await load('termcontrol/bridge/chat-record.mjs');
+
+/** Compress a real timeline: a quiet stretch longer than GAP counts as GAP. */
+function compress(times) {
+  const map = new Map(); let last = null, v = 0;
+  for (const t of [...new Set(times)].sort((a, b) => a - b)) { v += last == null ? 0 : Math.min(t - last, GAP); map.set(t, v); last = t; }
+  return (t) => map.get(t);
+}
+
+async function play(b) {
+  // In memory when it can be: the bridge makes every write durable, and on a disk that is most of the run time.
+  const root = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'tf-rehearsal-')), dir = path.join(root, 'bots'), home = path.join(root, 'home');
+  for (const f of ['.codex', '.claude']) fs.mkdirSync(path.join(home, f), { recursive: true });
+  const start = 1_800_000_000_000, events = b.events;
+  const v = compress(events.map((e) => e.at)), restarts = [], cutDone = new Set();
+  clock.t = start; clock.began = realNow();
+  const log = { runs: [], sides: [], nudges: [], checks: [], unlinked: new Set() };
+  const panes = new Map(); let paneN = 0;
+  // Which of the replayed messages an entry is: its marker M-<n> (a turn can start before send() returns).
+  // Only an entry of his message itself (`of`), never a note that quotes it.
+  const byN = new Map(), nOfRow = new Map(), nOf = (e) => {
+    // A message of his that reached a running turn and was left for the next one comes back wrapped in his words, without `of`.
+    // An entry that carries his message but does not name it (`of`) is counted: the list should always say whose it is.
+    if (!e.of) { const n = !/^\[Event, not from Noam/.test(String(e.words || '')) ? Number(/\bM-(\d+) (?:message|scheduled reminder)\./.exec(String(e.words || ''))?.[1]) || null : null; if (n) log.unlinked.add(`${e.id}:${String(e.words).replace(/\s+/g, ' ').replace(/M-\d+/g, 'M-n').slice(0, 40)}`); return n; }
+    if (!nOfRow.has(e.of)) { const n = Number(/^M-(\d+) (?:message|scheduled reminder)\.$/.exec(String(current?.messages(current.list()[0].id).findLast((r) => r.id === e.of)?.text || ''))?.[1]) || null; if (n) nOfRow.set(e.of, n); return n; }
+    return nOfRow.get(e.of);
+  };
+  const turnOf = (bots, id) => bots.queues.entries(id, ['taken', 'running']).map((e) => byN.get(nOf(e))).find(Boolean);
+  let pending = []; // { at, fire, turn }
+  const make = () => {
+    const bots = new Bots({ dir, checks: { home, socket: '/nonexistent' }, notify: () => {},
+      fill: (bot) => (turnOf(bots, bot.id)?.turn?.fresh ? 18 : null),
+      side: async () => { log.sides.push({ at: clock.t }); return { text: 'About: a quick answer while it works. Stand-in side answer.' }; },
+      run: (runner, text, options = {}) => {
+        // A plan switch first asks the other provider to confirm the carried-over context: a working provider confirms it.
+        if (options.extras?.validateHandoff) {
+          const sw = bots.read(bots.list()[0].id).providerSwitch, context = sw && JSON.parse(fs.readFileSync(path.join(bots.folder(bots.list()[0].id), sw.file), 'utf8'));
+          options.onEvent?.({ session: `standin-${clock.t}` }); log.checks.push({ at: clock.t });
+          return Promise.resolve({ text: JSON.stringify(context?.receipt || {}) });
+        }
+        const id = bots.list()[0].id, taken = bots.queues.entries(id, ['taken', 'running']).map(nOf).filter(Boolean);
+        const turnId = bots.running.get(id)?.turnId, again = turnId && log.runs.some((r) => r.turnId === turnId);
+        // The bridge may ask again inside one turn (a reply it sends back to be rewritten): that is the same turn, and quick.
+        const ev = taken.map((x) => byN.get(x))[0], dur = again ? 5_000 : ev?.turn?.dur ?? 20_000, run = { at: clock.t, taken, turnId, again };
+        if (!taken.length) run.why = (bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words).replace(/\s+/g, ' ').slice(0, 90))[0]) || String(text).replace(/\s+/g, ' ').slice(-120);
+        log.runs.push(run);
+        // Its real turn was cut by a restart: the same point of this turn is cut once (a resumed turn runs to its end).
+        if (!again && ev?.turn?.cut != null && !cutDone.has(ev)) { cutDone.add(ev); inputs.push({ at: clock.t + ev.turn.cut, restart: true }); inputs.sort((a, z) => a.at - z.at); }
+        const saved = bots.read(id);
+        if ((saved.active || saved.provider) === 'codex') options.onEvent?.({ session: saved.sessions?.codex || `standin-${clock.t}` });
+        // The helpers its real turn started, at the same point of the turn.
+        for (const h of again ? [] : ev?.helpers || []) pending.push({ at: clock.t + h.after, fire: () => {
+          const ask = bots.askStart({ botId: id, issuingTurnId: turnId }, { form: 'task', provider: 'codex', task: `Helper work ${paneN + 1}` });
+          if (!ask.ok) return;
+          const pane = `terminal-00000000-0000-4000-8000-${String(++paneN).padStart(12, '0')}-0000-4000-8000-000000000000`;
+          bots.settleStart(id, { id: ask.id, state: 'started', pane });
+          const file = path.join(bots.folder(id), 'helpers.json'); let list = []; try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first */ }
+          list.push({ paneId: pane, provider: 'codex', task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list));
+          const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
+          panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}` });
+        } });
+        return new Promise((resolve) => pending.push({ turn: true, at: clock.t + dur, fire: () => resolve({ text: `About: your message. Stand-in answer ${taken.length ? 'to ' + taken.map((x) => 'M-' + x).join(', ') : 'to a note ' + log.runs.length}.${ev?.turn?.question ? '\n\n[question]\nWhich way should I go?\n- One way\n- The other way\n[/question]' : ''}` }) }));
+      } });
+    bots.requirementsDir = path.join(root, 'req'); bots.ownerWordsBase = root; bots.preflight = () => ({ ok: true }); bots.terminalDigest = () => ''; bots.liveNow = () => null;
+    return bots;
+  };
+  // A fresh copy of the bot: its plan, backup plan and store; the chat begins empty.
+  let current = make();
+  const { bot } = current.create({ name: 'Rehearsal', cwd: root, provider: b.provider || 'codex', fallback: b.fallback && b.fallback !== b.provider ? b.fallback : null });
+  const id = bot.id; { const s = current.read(id); s.active = b.active || s.provider; current.write(s); }
+  let keeper = null;
+  if (b.record) { await moveToRecord(current.folder(id), { approved: true }); keeper = new RecordKeeper({ retryMs: 50 }); keeper.keep(current.folder(id)); current = make(); }
+  const paneList = () => [...panes.values()].map((p) => ({ id: p.id, provider: 'codex', alive: true, sessionId: p.session, runtimeRunId: p.session,
+    turn: clock.t < p.ends ? 'working' : 'idle', producing: p.blips.some((t) => t > clock.t - SWEEP && t <= clock.t), updatedAt: clock.t, stalledForMs: 0 }));
+  const seen = new Map();
+  const sweep = async () => {
+    try {
+      await recoverBotHelpers({ bots: current, panes: paneList(), items: [...loadStrictRequirementsLedger(current.reqDir()).items.values()], readAsk: async () => null,
+        readScreen: async () => '› ', nudge: async (pane) => { log.nudges.push({ at: clock.t, pane: pane.id }); return { ok: true }; }, log: () => {} });
+    } catch { /* no ledger yet */ }
+    if (process.env.REHEARSAL_TRACE) console.error('  recover done');
+    // (`head`: the code-change watch reads git; no rehearsed bot watches a folder.)
+    await checkBotEvents({ bots: current, panes: paneList(), available: true, seen, readAsk: async () => null, readScreen: async () => '› ', answer: async () => ({}), closeCheck: () => [], head: () => null });
+    current.retryDue?.();
+  };
+  // The input: his messages and routines, Stop, and the bridge restarts, on the compressed clock.
+  const inputs = events.map((e) => ({ at: start + v(e.at), e })).sort((a, z) => a.at - z.at);
+  const sent = [], stats = { sweeps: 0, sweepMs: 0 }; let n = 0, nextSweep = start; const end = (inputs.at(-1)?.at ?? start) + DRAIN;
+  for (let guard = 0; guard < 2_000_000; guard++) {
+    const busy = current.running.size || (current.queues.get(id) || []).length || pending.length || [...panes.values()].some((p) => clock.t < p.ends + 2 * SWEEP)
+      || current.handOffs.all(id).some((e) => ['asked', 'started', 'working', 'finished'].includes(e.state));
+    const nextInput = inputs[0]?.at ?? Infinity, nextBlip = Math.min(Infinity, ...[...panes.values()].flatMap((p) => p.blips.filter((t) => t > clock.t)));
+    const to = busy ? Math.min(nextSweep, nextInput, ...pending.map((x) => x.at)) : Math.min(nextInput, nextBlip, end + 1);
+    if (to > clock.t) clock.t = to;
+    if (clock.t > end || (process.env.REHEARSAL_STOP_MS && realNow() - clock.began > Number(process.env.REHEARSAL_STOP_MS))) break;
+    for (const x of pending.filter((p) => p.at <= clock.t)) { pending.splice(pending.indexOf(x), 1); x.fire(); await settle(); }
+    while (inputs[0] && inputs[0].at <= clock.t) {
+      const i = inputs.shift();
+      if (i.restart) { // A hard stop: the turn in hand never ends. A new process picks up after 3 s, as server.mjs does.
+        restarts.push(clock.t);
+        current.closing = true; pending = pending.filter((p) => !p.turn);
+        current = make(); const fresh = current; pending.push({ at: clock.t + 3_000, fire: () => fresh.resumeInterrupted() }); continue;
+      }
+      if (i.e.kind === 'stop') { current.stop(id); continue; }
+      byN.set(++n, i.e);
+      const r = current.send(id, `M-${n} ${i.e.kind === 'routine' ? 'scheduled reminder' : 'message'}.`, i.e.kind === 'routine' ? { sendId: `auto-${n}` } : { owner: true, sendId: `s-${n}` });
+      if (r?.message?.id) sent.push({ id: r.message.id, at: clock.t, kind: i.e.kind, n });
+      await settle();
+    }
+    if (!busy || clock.t >= nextSweep) { const s0 = realNow(); await sweep(); stats.sweeps++; stats.sweepMs += realNow() - s0; nextSweep = clock.t + SWEEP; }
+    await settle();
+    if (process.env.REHEARSAL_DEBUG && guard % 500 === 0) console.error(`step ${guard} virtual ${Math.round((clock.t - start) / 60_000)}/${Math.round((end - start) / 60_000)} min, sweeps ${stats.sweeps} (${stats.sweepMs} ms), busy ${Boolean(busy)}, runs ${log.runs.length}, inputs left ${inputs.length}`);
+  }
+  const rows = current.messages(id);
+  if (process.env.REHEARSAL_DUMP) fs.writeFileSync(process.env.REHEARSAL_DUMP, rows.map((r) => JSON.stringify({ ...r, at: r.at - start })).join('\n'));
+  keeper?.close();
+  fs.rmSync(root, { recursive: true, force: true });
+  return { b, rows, log, sent, panes, restarts };
+}
+
+/** The verdict, per message of his, in the scorecard's terms; and what the chat shows that nothing caused. */
+function judge({ b, rows, log, sent, panes, restarts }) {
+  // A reply names the start of its turn; the clock runs on between that start and the model call, by a few milliseconds.
+  const fails = [], replyTo = (run) => rows.find((r) => r.role === 'bot' && !r.side && Number(r.answered) <= run.at && run.at - Number(r.answered) < 2_000);
+  let lastFirst = -1;
+  for (const m of sent) {
+    const runs = log.runs.filter((r) => !r.again && r.taken.includes(m.n)), first = runs[0];
+    const stopped = rows.some((r) => r.entry === 'waiting' && r.of === m.id && r.state === 'cancelled');
+    if (!runs.length) { if (!stopped) fails.push({ kind: 'silent', msg: m.n, what: `a ${m.kind} message never reached the bot` }); continue; }
+    if (runs.length > 1 && !restarts.some((t) => t >= first.at && t <= runs.at(-1).at)) fails.push({ kind: 'answered-twice', msg: m.n, what: `taken into ${runs.length} turns` });
+    const idx = log.runs.filter((r) => !r.again).indexOf(first);
+    if (idx < lastFirst) fails.push({ kind: 'out-of-order', msg: m.n, what: 'answered before a message that came earlier' });
+    lastFirst = Math.max(lastFirst, idx);
+    // Started late: the bot had no turn of its own running for longer than the bridge's own alarm, and did not take it.
+    const before = log.runs.filter((r) => !r.again && r.at < first.at), freeAt = Math.max(m.at, ...before.map((r) => replyTo(r)?.at ?? r.at));
+    if (first.at - freeAt > BOUND && !restarts.some((t) => t > m.at && t <= first.at)) fails.push({ kind: 'slow-start', msg: m.n, what: `waited ${Math.round((first.at - freeAt) / 60_000)} min while the bot was free` });
+    // (A routine whose answer has nothing new is kept quiet on purpose: no reply is right for it.)
+    if (m.kind !== 'routine' && !replyTo(first) && !restarts.some((t) => t >= first.at)) fails.push({ kind: 'no-reply', msg: m.n, what: 'taken into a turn, but no reply was written', turnAt: first.at, sentAt: m.at });
+  }
+  // Results: a helper that finished is reported, or said lost in words; never left finished and untold.
+  for (const e of rows.filter((r) => r.entry === 'hand-off' && r.state === 'finished')) fails.push({ kind: 'stuck-result', msg: null, what: 'a finished helper result was never reported' });
+  // Status that says working when the work is over: a progress line, a quiet or overlong note, or a recovery nudge after the helper ended.
+  for (const p of panes.values()) {
+    const over = p.ends + 2 * SWEEP;
+    const said = rows.filter((r) => r.at > over && ((r.role === 'event' && String(r.text).startsWith(`Helper ${p.n} ·`) && /· running \d+ min$/.test(r.text))
+      || (r.role === 'stuck' && r.pane === p.id) || (r.role === 'event' && String(r.text).includes(p.id) && /has been working for|no recorded activity/.test(r.text))));
+    for (const r of said) fails.push({ kind: 'false-working', msg: null, what: `"${String(r.text).replace(/Helper \d+/, 'a helper').replace(/terminal-[0-9a-f-]+/, 'its terminal').slice(0, 70)}" after that helper had finished` });
+    for (const x of log.nudges.filter((x) => x.pane === p.id && x.at > over)) fails.push({ kind: 'false-working', msg: null, what: 'a recovery nudge to a helper that had finished' });
+  }
+  // A row nobody caused: an error, except one that follows a restart.
+  for (const r of rows.filter((r) => r.role === 'error')) if (!restarts.some((t) => r.at >= t && r.at - t < 5 * 60_000)) fails.push({ kind: 'error-row', msg: null, what: String(r.text).replace(/M-\d+/g, 'M-n').slice(0, 90) });
+  // The invariant: nothing waits open with no path to run.
+  const open = rows.filter((r) => r.entry === 'waiting' && ['open', 'taken', 'running'].includes(r.state));
+  if (open.length) fails.push({ kind: 'waits-forever', msg: null, what: `${open.length} waiting entr${open.length === 1 ? 'y' : 'ies'} still open at the end with nothing running` });
+  const states = Object.fromEntries(Object.entries(Object.groupBy(rows.filter((r) => r.entry === 'waiting'), (r) => r.state)).map(([k, x]) => [k, x.length]));
+  const why = Object.entries(Object.groupBy(log.runs.filter((r) => !r.taken.length), (r) => String(r.why).replace(/\d+/g, 'N').slice(0, 70))).map(([k, x]) => `${x.length} × ${k}`).sort((a, z) => parseInt(z) - parseInt(a)).slice(0, 8);
+  const unlinkedHis = Object.entries(Object.groupBy([...log.unlinked], (x) => x.split(':').slice(1).join(':'))).map(([k, x]) => `${x.length} × ${k}`);
+  return { bot: b.id, unlinkedEntries: unlinkedHis, messages: sent.length, turns: log.runs.filter((r) => !r.again).length, asksAgain: log.runs.filter((r) => r.again).length, turnsWithoutHisMessage: log.runs.filter((r) => !r.again && !r.taken.length).length, otherTurns: why, sides: log.sides.length, helpers: panes.size, waiting: states, fails };
+}
+
+const began = realNow(), results = [];
+for (const b of trace.bots.filter((x) => (!only || x.id === only) && x.events.length)) {
+  let r; try { r = judge(await play(b)); } catch (error) { r = { bot: b.id, fails: [{ kind: 'crash', what: String(error.stack || error).slice(0, 400) }] }; }
+  results.push(r);
+  const kinds = Object.entries(Object.groupBy(r.fails, (f) => f.kind)).map(([k, x]) => `${k} ${x.length}`).join(', ');
+  console.log(`${r.fails.length ? 'FAIL' : 'ok  '} ${b.id} messages ${r.messages ?? '-'} turns ${r.turns ?? '-'} helpers ${r.helpers ?? '-'}${kinds ? ' · ' + kinds : ''}`);
+}
+const total = results.reduce((s, r) => s + r.fails.length, 0);
+console.log(`rehearsal of ${source}: ${results.length} bots, ${results.reduce((s, r) => s + (r.messages || 0), 0)} messages, ${total} failures, ${Math.round((realNow() - began) / 1000)} s`);
+if (arg('json')) fs.writeFileSync(arg('json'), JSON.stringify({ source, at: new Date(realNow()).toISOString(), results }, null, 1));
+process.exit(total ? 1 : 0);
