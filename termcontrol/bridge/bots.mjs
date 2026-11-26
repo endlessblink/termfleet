@@ -2628,13 +2628,17 @@ export class Bots {
     const cause = slot && !slot.coordination && !slot.agentTask && !slot.ownerWorkflow ? slot.cause || { kind: 'none' } : null;
     const stale = cause?.kind === 'message' && ids.length ? this.staleFindings(id, ids, text(cwd, 400) || bot.cwd) : null;
     const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', ...(ids.length ? { requestIds: ids } : {}), ...(stale ? { stale } : {}), form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
-    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '', ...(cause ? { for: cause } : {}) });
+    // Send door, step 3 (approved desktop release, 26 Nov): continue, never replace. A request a helper already worked on goes back to
+    // that helper; a new one starts only when continuing it was tried and refused, and then it carries why.
+    const prior = form === 'own-words' ? null : this.continueFirst(id, ids);
+    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '', ...(cause ? { for: cause } : {}), ...(prior?.couldNot ? { couldNotContinue: prior.couldNot } : {}) });
     let reason = null;
     if (caller.issuingTurnId && (!slot || slot.turnId !== caller.issuingTurnId || slot.cancelled)) reason = 'This turn was stopped or is over.';
     else if (cause?.kind === 'none') reason = 'Nothing was started: this turn was not started by a message of Noam or by one of his routines. You may read and report; new work waits for his word.';
     else if (cause?.kind === 'routine' && ids.length) reason = "Nothing was started: this turn belongs to a routine, which may start only its own job, not work on Noam's requests. Say what you found; he decides when he writes.";
     else if (cause?.kind === 'message' && ids.some((x) => !this.hisRequest(id, x))) reason = 'Nothing was started: name only open requests of Noam from this chat.';
     else if (cause && cause.kind !== 'message' && form === 'own-words') reason = 'Nothing was started: a start in his own words needs a turn started by his message.';
+    else if (prior?.pane) reason = `Nothing was started: a helper already worked on this request. Continue it: termfleet-team send ${prior.pane} "<the next step>" --req ${ids.join(',')}. A new helper starts only if continuing it is refused.`;
     // A start from his own words is his authority alone: it waits for his open questions and approvals, his newer message and a pause.
     else if (form === 'own-words') {
       let open = null; try { open = pendingChatQuestions(this.strictTaskChat(id)); } catch { reason = 'His open questions could not be read.'; }
@@ -2657,6 +2661,27 @@ export class Bots {
     if (cause.kind === 'routine' && ids.length) return "Nothing was sent: this turn belongs to a routine, which may send only its own job, not work on Noam's requests. Say what you found; he decides when he writes.";
     if (cause.kind === 'message' && ids.some((x) => !this.hisRequest(id, x))) return 'Nothing was sent: name only open requests of Noam from this chat.';
     return null;
+  }
+
+  /** The helper that last worked on one of these requests, when it should be continued instead ({ pane }), or why it could not be
+   * ({ couldNot }), or null when no helper worked on them. Continuing was refused once it has a refused send recorded after its start. */
+  continueFirst(id, ids) {
+    if (!ids.length) return null;
+    const rows = this.messages(id);
+    const last = rows.filter((r) => r.role === 'start-request' && !r.entry && r.state === 'started' && r.pane && (r.requestIds || []).some((x) => ids.includes(x))).at(-1);
+    if (!last) return null;
+    const refused = rows.filter((r) => r.entry === 'delivery' && r.pane === last.pane && r.state === 'refused' && Number(r.changedAt || r.at) >= Number(last.at)).at(-1);
+    if (refused) return { couldNot: `could not be continued: ${String(refused.reason || 'the send was refused').slice(0, 300)}` };
+    const helper = this.helpers(id).filter((h) => h.paneId === last.pane).at(-1);
+    if (!helper) return null;
+    // Only a helper whose work is over is replaced; a second one beside a helper still working on it is parallel work, not a replacement.
+    const work = this.handOffs.all(id).filter((e) => e.pane === last.pane).at(-1);
+    if (!helper.ended && !['finished', 'reported', 'lost'].includes(work?.state)) return null;
+    // Known not to be continuable: no request is left waiting on a send that can only be refused.
+    if (helper.provider === 'claude') return { couldNot: 'could not be continued: it is a Claude helper, and his rule lets the terminal service revive a Claude agent only when it was running when the service stopped' };
+    if (helper.provider !== 'codex') return { couldNot: `could not be continued: a ${helper.provider || 'plain'} helper cannot be continued` };
+    if (!helper.sessionId) return { couldNot: 'could not be continued: it has no saved conversation' };
+    return { pane: last.pane };
   }
 
   /** One of his open requests in this chat. */

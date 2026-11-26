@@ -552,7 +552,11 @@ async function spawnCommand(options) {
     const freshness = capsuleFreshness(retainedManifest);
     if (!freshness.ok) fail(`handoff source changed before queue publication: ${freshness.reason}`,2);
   }
-  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, createdAt: Date.now() };
+  // --resume <conversation>: the new card continues a finished helper's own conversation (its old card was closed). Codex only from
+  // the send door; the terminal service checks that no live process holds that conversation.
+  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handoff && !projectId ? options.resume : undefined;
+  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
+  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
   // Write then rename, so the app never reads a half-written request.
   writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600 });
   renameSync(`${requestPath}.tmp`, requestPath);

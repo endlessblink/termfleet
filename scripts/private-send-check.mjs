@@ -23,7 +23,6 @@ if (!process.env.TF_PRIVATE_PROCESS_ROOT) {
   const outer = fs.mkdtempSync('/tmp/tf-send-');
   try {
     fs.mkdirSync(path.join(outer, 'service'), { mode: 0o700 }); fs.copyFileSync(installed, path.join(outer, 'service', 'termfleet')); fs.chmodSync(path.join(outer, 'service', 'termfleet'), 0o700);
-    if (process.env.TF_TERMINAL_SERVICE_BIN) fs.writeFileSync(path.join(outer, 'service', 'changed'), installed); // a privately built service: the send-door proof runs too
     process.env.TF_PRIVATE_PROCESS_ROOT = outer;
     enterPrivateHarness('tf-send-');
   } finally { fs.rmSync(outer, { recursive: true, force: true }); }
@@ -31,7 +30,8 @@ if (!process.env.TF_PRIVATE_PROCESS_ROOT) {
 }
 const root = enterPrivateHarness('tf-send-');
 if (!root) process.exit(process.exitCode ?? 1);
-const service = path.join(root, 'service', 'termfleet'), changed = fs.existsSync(path.join(root, 'service', 'changed'));
+const service = path.join(root, 'service', 'termfleet');
+let changed = false; // whether this service can continue a finished helper's conversation (asked of the service itself, below)
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 // The Claude fixture bot: a Codex bot's owner-message turn allows only the owner dispatch, which the send door will take up.
 const BOT = '6986898abbcb', PANE = 'terminal-00000000-0000-4000-8000-0000000000aa-0000-4000-8000-0000000000aa';
@@ -54,6 +54,10 @@ try {
   daemon = spawn(service, ['--terminal-workspace-daemon'], { env: { ...b.env, PATH: `${helperBin}:/usr/bin:/bin`, HELPER_STATE: state }, stdio: ['ignore', serviceLog, serviceLog] });
   await until('private terminal service', () => fs.existsSync(socket), 15000);
   const request = (payload) => new Promise((resolve, reject) => { const s = net.createConnection(socket); let out = ''; s.setEncoding('utf8'); s.on('data', (c) => (out += c)); s.on('end', () => { try { resolve(JSON.parse(out)); } catch { reject(new Error(out)); } }); s.on('error', reject); s.end(JSON.stringify(payload)); });
+  // A service that can continue a conversation rejects a malformed one; an older service does not know the field at all.
+  const probe = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}ff`, cwd: root, launch: { version: 1, provider: 'codex', task: 'probe', model: null, resume: 'not-a-conversation' } }).catch((e) => ({ error: String(e.message) }));
+  changed = /managed_agent_resume_invalid/.test(JSON.stringify(probe));
+  log(`note this terminal service ${changed ? 'can' : 'cannot'} continue a finished helper's conversation`);
   const started = await request({ type: 'ensureManagedAgentSession', id: PANE, cwd: root, launch: { version: 1, provider: 'codex', task: 'Private send check task.', model: null } });
   step('the private service launches the stand-in helper as a managed agent', started?.id === PANE, started);
   const helperRun = await until('helper ready', () => { try { return fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1); } catch { return null; } }, 15000);
@@ -61,6 +65,8 @@ try {
   const status = path.join(b.env.XDG_DATA_HOME, 'terminal-workspace', 'agent-status');
   fs.mkdirSync(status, { recursive: true });
   fs.writeFileSync(path.join(status, `pane-${PANE}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
+  // The helper is this bot's own, as a start through the door records it.
+  fs.writeFileSync(path.join(b.folder, 'helpers.json'), JSON.stringify([{ paneId: PANE, provider: 'codex', sessionId: conversation, cwd: root, task: 'Private send check task.', at: Date.now() }]));
   const lock = path.join(home, '.codex', 'thread-writer-locks', `${conversation}.lock`);
   const holdsLock = (pid) => { try { return fs.readdirSync(`/proc/${pid}/fd`).some((fd) => { try { return fs.readlinkSync(`/proc/${pid}/fd/${fd}`) === lock; } catch { return false; } }); } catch { return false; } };
   step('the conversation writer lock is held while the helper runs', fs.existsSync(lock) && holdsLock(helperRun.pid));
@@ -100,27 +106,24 @@ try {
   const lines = rollout().split('\n').length;
   const late = team('send', PANE, 'Send to a finished helper.');
   step('a send to a finished helper is refused and says nothing was sent', late.status !== 0 && /NOT sent|not sent|unavailable|closed|No terminal matches/i.test(late.stdout + late.stderr), { out: late.stdout, err: late.stderr.slice(-400) });
-  // The bot's own send to the finished helper: refused, nothing typed, nothing resent.
-  const seen = deliveries().length, sendsBefore = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n').length;
+  // The bot's own send to the finished helper. With the changed service it continues the helper's own conversation in its own card
+  // (send door, step 2); with the installed one it is refused, and the refusal is now stored at the door (step 4).
+  const seen = deliveries().length, runsBefore = fs.readFileSync(state, 'utf8').trim().split('\n').length, sendsBefore = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n').length;
   await b.send(`SENDHELPER ${PANE}`);
-  const again = await until('second bot send', () => { const all = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n'); return all.length > sendsBefore ? JSON.parse(all.at(-1)) : null; }, 60000);
-  step('the bot\'s send to the finished helper is refused', again.status !== 0, again);
+  const again = await until('second bot send', () => { const all = fs.readFileSync(path.join(root, 'sends.jsonl'), 'utf8').trim().split('\n'); return all.length > sendsBefore ? JSON.parse(all.at(-1)) : null; }, 90000);
   const after = deliveries().slice(seen);
-  step('no delivery to the finished helper is typed or received', !after.some((e) => ['typed', 'received'].includes(e.state)), after);
-  step('nothing reached the finished helper\'s record', rollout().split('\n').length === lines && !rollout().includes('Send to a finished helper.'));
-  // Today the refusal comes before the bridge is asked, so no entry stores its reason: the send door's step 1 records it.
-  log(`note the refusal is ${after.some((e) => e.state === 'refused' && e.reason) ? 'stored with its reason' : 'NOT stored in the chat record (it happens before the bridge is asked)'}: ${String(again.err || '').trim().slice(0, 120)}`);
   if (changed) {
-    // 4. The finished helper continues its own conversation in its own card: same conversation, no new helper.
-    const before = fs.readFileSync(state, 'utf8').trim().split('\n').length;
-    const resumed = await request({ type: 'ensureManagedAgentSession', id: PANE, cwd: root, launch: { version: 1, provider: 'codex', task: 'Continue: the follow-up after the finish.', model: null, resume: conversation } });
-    step('[changed service] the finished helper is resumed in its own card', resumed?.id === PANE, resumed);
-    const again = await until('resumed helper ready', () => { const all = fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l)); return all.length > before ? all.at(-1) : null; }, 15000);
-    step('[changed service] it continues the same conversation, and no other helper started', again.mode === 'resume' && again.started === conversation && fs.readFileSync(state, 'utf8').trim().split('\n').length === before + 1, again);
-    fs.writeFileSync(path.join(status, `pane-${PANE}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
-    await sleep(800);
-    const afterResume = team('send', PANE, 'Send after the resume.');
-    step('[changed service] a send after the resume is received in the same conversation', afterResume.status === 0 && rollout().includes('Send after the resume.'), { out: afterResume.stdout, err: afterResume.stderr.slice(-400) });
+    step('[changed service] the bot\'s send to its finished helper continues it', again.status === 0 && /Continued the finished helper in its own card/.test(again.out), again);
+    const run = fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    step('[changed service] the same conversation goes on in the same card, and no other helper started', run.length === runsBefore + 1 && run.at(-1).mode === 'resume' && run.at(-1).started === conversation, run.slice(-2));
+    step('[changed service] the delivery is received, proven by that conversation\'s own record', after.some((e) => e.state === 'received' && e.proof?.sessionId === conversation), after);
+  } else {
+    step('the bot\'s send to the finished helper is refused', again.status !== 0, again);
+    step('no delivery to the finished helper is typed or received', !after.some((e) => ['typed', 'received'].includes(e.state)), after);
+    step('nothing reached the finished helper\'s record', rollout().split('\n').length === lines && !rollout().includes('Send to a finished helper.'));
+    step('the refusal is stored at the door with its reason', after.some((e) => e.state === 'refused' && e.reason), after);
+  }
+  if (changed) {
     // 5. One live writer per conversation: a second card may not open it while the first holds it.
     const second = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}bb`, cwd: root, launch: { version: 1, provider: 'codex', task: 'Second card.', model: null, resume: conversation } }).catch((e) => ({ error: String(e.message) }));
     step('[changed service] a second card holding the same conversation is refused', /conversation_has_other_owner/.test(JSON.stringify(second)), second);

@@ -466,6 +466,16 @@ async function main(argv) {
       const sender = process.env.TERMFLEET_BOT_NAME ? { id: `bot:${process.env.TERMFLEET_BOT_ID || ''}`, bot: process.env.TERMFLEET_BOT_NAME } : (selfId ? { id: selfId } : null);
       return out(framedMessage(text, sender, { ownerWords, requirements, delivery }));
     }
+    // Send door, steps 2 and 4 (approved desktop release, 26 Nov): a send to this bot's finished helper continues that helper's own
+    // conversation (same hand-off, no new helper); a refusal is recorded at the door with its reason, never only printed.
+    const live = await fleetPanes(), found = resolvePane(live, who, { selfId });
+    if ((found.error || ['closed'].includes(stateOf(found.pane))) && botFolder() && !flags.observe) {
+      const { continueFinishedHelper } = await import('./lib/continue-helper.mjs');
+      const result = await continueFinishedHelper({ who, text, command, reqs, delivery, ownerWords, requirements, found, selfId,
+        caller, noteDelivery, recordHelper, framedMessage, requestDaemon, here, stageChildTask });
+      if (!result.ok) fail(result.message, 3);
+      return out(json ? JSON.stringify({ ok: true, id: result.pane, delivery, continued: true, received: result.received }) : result.message);
+    }
     const { pane: originalPane, panes } = await target(who, selfId);
     let pane = originalPane;
     // A plain shell terminal has no agent to receive and queue a message; typing text into it

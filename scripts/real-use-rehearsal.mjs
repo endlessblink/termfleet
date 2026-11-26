@@ -8,6 +8,7 @@
 // --source  the code under test (default: this checkout). The traffic is read from the live records (read-only) unless --trace
 //           names a file saved by an earlier run. Exit 1 when any verdict fails.
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -130,7 +131,7 @@ async function play(b) {
           const pane = `terminal-00000000-0000-4000-8000-${String(++paneN).padStart(12, '0')}-0000-4000-8000-000000000000`;
           bots.settleStart(id, { id: ask.id, state: 'started', pane });
           const file = path.join(bots.folder(id), 'helpers.json'); let list = []; try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first */ }
-          list.push({ paneId: pane, provider: 'codex', task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list));
+          list.push({ paneId: pane, provider: 'codex', sessionId: randomUUID(), task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list)); // a real helper has its conversation
           const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
           if (h.pane) replayOf.set(h.pane, pane);
           panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}`,
@@ -259,13 +260,20 @@ function judge({ b, rows, log, sent, panes, restarts }) {
   for (const p of panes.values()) if (p.onFindings && !p.stale) fails.push({ kind: 'stale-unmarked', msg: null, what: `a helper continued a request on day-old saved findings without being told to re-read first` });
   // TF-217: a helper replaced instead of continued. A new helper for the same request, started in the turn about the one that just
   // finished or went idle, while that one was still there to receive the follow-up.
-  for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }
+  for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind) && !rows.some((h) => h.entry === 'hand-off' && h.pane === p.id && h.couldNotContinue)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }
   // S1.7, one record per fact: a visible reply from a turn whose entries owe no reply and that produced nothing new (no question card,
   // list or picture, no helper started or sent work).
   for (const run of log.runs.filter((r) => !r.again && !r.owes)) {
     const r = replyTo(run); if (!r || r.question || r.checklist || (r.media || []).length) continue;
     if (rows.some((h) => h.entry === 'hand-off' && Number(h.at) >= run.at && Number(h.at) <= Number(r.at) && h.state !== 'refused')) continue;
     fails.push({ kind: 'repeated-status', msg: null, what: `a ${run.kind} turn that owed no reply showed a status reply with nothing new` });
+  }
+  // Send door, step 3: a new helper for a request right after a follow-up to the helper that worked on it was refused, with no stored
+  // "could not be continued" on the new hand-off: the request was replaced instead of continued, or the reason was lost.
+  for (const p of panes.values()) {
+    const refusedBefore = log.sends.some((sd) => sd.outcome === 'refused' && sd.at < p.at && p.at - sd.at < 2 * 3_600_000 && sd.reqs.some((r) => p.reqs.includes(r)));
+    const told = rows.some((h) => h.entry === 'hand-off' && h.pane === p.id && h.couldNotContinue);
+    if (refusedBefore && !told) fails.push({ kind: 'refused-follow-new-start', msg: null, what: `a new helper started for a request right after a follow-up to its helper was refused, without saying it could not be continued` });
   }
   // Work sent to a helper from a turn not owed to him (no message of his in its chain): visible and red until the send door checks it.
   for (const sd of log.sends.filter((x) => x.reqs.length && x.root !== 'owner')) fails.push({ kind: 'unowed-send', msg: null, what: `work sent to a helper from a ${sd.kind} turn owed to ${sd.root === 'routine' ? 'a routine' : 'no message of his'}` });

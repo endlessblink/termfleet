@@ -11,6 +11,9 @@ if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify({ timestamp: d.t
 const out = fs.openSync(file, 'a');
 const locks = path.join(home, '.codex', 'thread-writer-locks'); fs.mkdirSync(locks, { recursive: true });
 const lock = fs.openSync(path.join(locks, `${id}.lock`), 'w');
+// Like Codex, a task given at launch (a new start, or `resume <id> <task>`) is the conversation's next user message.
+const launchTask = mode === 'resume' ? args[at + 2] : args[0];
+if (launchTask) fs.writeSync(out, JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'user_message', message: launchTask } }) + '\n');
 if (process.env.HELPER_STATE) fs.appendFileSync(process.env.HELPER_STATE, JSON.stringify({ started: id, mode, args, pid: process.pid, at: Date.now() }) + '\n');
 process.stdout.write(`HELPER-READY ${id}\n> `);
 const rl = readline.createInterface({ input: process.stdin });

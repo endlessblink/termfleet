@@ -132,3 +132,28 @@ test('send door: a turn owed to nothing sends nothing; a turn owed to his messag
   assert.equal(f.seen.at(-1).ok, true, 'his own message: his open request may go');
   assert.equal(deliveryOf(b, 4)?.state, 'asked');
 });
+
+// Send door, step 3 (approved desktop release, 26 Nov): continue, never replace.
+test('send door: a request a helper already worked on goes back to that helper; a new one starts only after continuing it was refused, and says why', async (t) => {
+  const f = setup(t), b = f.first;
+  b.send(f.id, 'Please repair the export REQ-S3.', { owner: true, sendId: 'm1' }); await f.idle(b);
+  const req = f.items(b, 'REQ-S3'), pane = 'terminal-00000000-0000-4000-8000-0000000000e1-0000-4000-8000-0000000000e1';
+  fs.writeFileSync(path.join(b.folder(f.id), 'helpers.json'), JSON.stringify([{ paneId: pane, provider: 'codex', sessionId: '01a218b1-4484-7d33-afef-53fd40f380b0', task: 'export', at: Date.now(), ended: Date.now() }]));
+  let n = 0;
+  f.during((bots, slot) => {
+    n++;
+    if (n === 1) { const first = f.ask(bots, slot, req); bots.settleStart(f.id, { id: first.id, state: 'started', pane }); return { first, again: f.ask(bots, slot, req) }; }
+    bots.noteDelivery(f.id, { state: 'asked', delivery: 'D-000000e1', pane, provider: 'codex', to: 'a helper', words: 'Next step.', kind: 'send', owes: true, task: 'export', requestIds: req });
+    bots.noteDelivery(f.id, { state: 'refused', delivery: 'D-000000e1', reason: 'Its card was closed and a card continuing it could not be opened.' });
+    return { after: f.ask(bots, slot, req) };
+  });
+  b.send(f.id, 'Go on with REQ-S3.', { owner: true, sendId: 'm2' }); await f.idle(b);
+  const r1 = f.seen.find((x) => x?.again);
+  assert.equal(r1.first.ok, true);
+  assert.equal(r1.again.ok, false, 'a second helper for the same request is refused'); assert.match(r1.again.reason, new RegExp(`Continue it: termfleet-team send ${pane}`));
+  b.send(f.id, 'Then start a fresh one for REQ-S3.', { owner: true, sendId: 'm3' }); await f.idle(b);
+  const r2 = f.seen.at(-1).after;
+  assert.equal(r2.ok, true, 'continuing was refused, so a new helper may start');
+  const work = b.messages(f.id).findLast((m) => m.entry === 'hand-off' && m.startId === r2.id);
+  assert.match(work?.couldNotContinue || '', /^could not be continued: Its card was closed/);
+});
