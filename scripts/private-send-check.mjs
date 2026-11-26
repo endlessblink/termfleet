@@ -70,6 +70,9 @@ try {
   const states = () => { try { return fs.readFileSync(state, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
   const home = b.env.HOME, status = path.join(b.env.XDG_DATA_HOME, 'terminal-workspace', 'agent-status');
   fs.mkdirSync(status, { recursive: true });
+  // As on his machine: the helpers' folder is one Codex already trusts (his settings list about 80 such folders).
+  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+  fs.appendFileSync(path.join(home, '.codex', 'config.toml'), `\n[projects."${root}"]\ntrust_level = "trusted"\n`);
   const rolloutOf = (id) => { const dir = path.join(home, '.codex', 'sessions'); try { for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith(`${id}.jsonl`)) return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { /* none yet */ } return ''; };
   const team = (...args) => spawnSync(process.execPath, [path.join(repo, 'scripts/termfleet-team.mjs'), ...args], { env: { ...b.env }, encoding: 'utf8', timeout: 60000 });
 
@@ -113,6 +116,20 @@ try {
   // 1. The plain path: the real command, the real service, the helper's own record.
   const plain = team('send', PANE, 'Plain private send.');
   step('a plain send reaches the helper and is read as received from its own record', plain.status === 0 && /received/.test(plain.stdout) && rollout().includes('Plain private send.'), { out: plain.stdout, err: plain.stderr.slice(-600) });
+
+  // 1a. A helper in a folder Codex has not trusted yet asks "Trust this folder?" first. Inside a folder he trusts projects in, the
+  // send answers it and the message is received; nothing typed before that is taken as the message.
+  {
+    const fresh = path.join(root, 'new-project'), freshPane = `${PANE.slice(0, -2)}dd`, n = states().length;
+    fs.mkdirSync(fresh, { recursive: true });
+    const made = await request({ type: 'ensureManagedAgentSession', id: freshPane, cwd: fresh, launch: { version: 1, provider: 'codex', task: 'New-folder task.', model: null } });
+    await sleep(1500);
+    const run = states()[n] || null;
+    fs.writeFileSync(path.join(status, `pane-${fnv(freshPane)}.json`), JSON.stringify({ paneId: freshPane, source: 'codex', sessionId: run?.started, cwd: fresh, updatedAt: Date.now(), state: 'idle' }));
+    const answered = spawnSync(process.execPath, [path.join(repo, 'scripts/termfleet-team.mjs'), 'send', freshPane, 'A message to a helper in a new folder.'], { env: { ...b.env, TERMFLEET_TRUST_ROOTS: root }, encoding: 'utf8', timeout: 60000 });
+    step('a helper asking "Trust this folder?" in a folder he trusts projects in: the send answers it, and the message is received', made?.id === freshPane && answered.status === 0 && rolloutOf(run?.started).includes('A message to a helper in a new folder.'), { out: answered.stdout.slice(-300), err: answered.stderr.slice(-400) });
+    await request({ type: 'killSession', id: freshPane, userRequested: true }).catch(() => null);
+  }
 
   // 1b. A helper with a sub-agent beside its own conversation (22 of 58 real refusals on 25-26 Nov): still its own, received.
   if (changed) {

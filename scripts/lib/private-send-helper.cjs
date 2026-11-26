@@ -19,9 +19,16 @@ const endTools = () => { for (const t of tools) { try { t.kill('SIGKILL'); } cat
 process.on('exit', endTools);
 // Like Codex, a task given at launch (a new start, or `resume <id> <task>`) is the conversation's next user message.
 const launchTask = mode === 'resume' ? args[at + 2] : args[0];
-if (launchTask) fs.writeSync(out, JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'user_message', message: launchTask } }) + '\n');
+const startTask = () => { if (launchTask) fs.writeSync(out, JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'user_message', message: launchTask } }) + '\n'); };
 if (process.env.HELPER_STATE) fs.appendFileSync(process.env.HELPER_STATE, JSON.stringify({ started: id, mode, args, pid: process.pid, at: Date.now() }) + '\n');
-process.stdout.write(`HELPER-READY ${id}\n> `);
+// Like Codex: a folder its settings do not mark trusted asks first ("Trust this folder?"), and nothing else is read until it is
+// answered. 1 trusts it and is saved, so it is asked once per folder; 2 quits.
+const config = path.join(home, '.codex', 'config.toml');
+const trusted = () => { try { return fs.readFileSync(config, 'utf8').includes(`[projects."${process.cwd()}"]\ntrust_level = "trusted"`); } catch { return false; } };
+let asking = !trusted();
+if (!asking) startTask();
+if (asking) process.stdout.write(`Trust this folder?\n${process.cwd()}\n\n› 1. Trust and continue\n  2. Quit\n`);
+else process.stdout.write(`HELPER-READY ${id}\n> `);
 // Like Codex's full-screen input: keys arrive raw. A pasted block (bracketed paste) keeps its newlines inside one message, and Enter
 // sends what was typed or pasted; Escape alone is the interrupt key and types nothing.
 const rl = new (require('node:events').EventEmitter)();
@@ -41,6 +48,11 @@ process.stdin.on('data', (chunk) => {
 });
 const subs = [];
 rl.on('line', (line) => {
+  if (asking) {
+    if (line.trim() === '1') { fs.mkdirSync(path.dirname(config), { recursive: true }); fs.appendFileSync(config, `\n[projects."${process.cwd()}"]\ntrust_level = "trusted"\n`); asking = false; startTask(); process.stdout.write(`\x1b[2J\x1b[HHELPER-READY ${id}\n> `); }
+    else if (line.trim() === '2') process.exit(0);
+    return; // anything else typed into the question is not a message
+  }
   // A sub-agent, as Codex starts one: its own conversation file, naming this conversation as its parent, kept open in this process.
   if (/SPAWN subagent/.test(line)) {
     const sub = crypto.randomUUID(), subFile = path.join(dir, `rollout-${new Date().toISOString().replace(/[:.]/g, '-')}-${sub}.jsonl`);
