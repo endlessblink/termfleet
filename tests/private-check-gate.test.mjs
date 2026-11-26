@@ -19,6 +19,7 @@ const stdout = `${PRIVATE_MOVE_STEPS.map(step => `ok   ${step}\n`).join('')}Priv
 const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(),
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
   moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }],
+  sendCheck: { exitCode: 0, steps: 13, notes: [] },
   suite: { ok: true, tests: 3700, failing: 40, baselineSha256: knownFailures, baselineCount: 40, rerun: 0, reasons: [] },
   rehearsal: { policy: 'ratchet-v1', liveRelease: '/x/unify-live', head: { 'replaced-helper': 3 }, live: { 'replaced-helper': 5, silent: 2 } } });
 
@@ -89,6 +90,10 @@ test('protected release requires parsed same-revision complete private evidence'
     { ...receipt(), unit: { ...unit, stdout: unit.stdout.replace('# tests 1','# tests 2').replace('# skipped 0','# skipped 1') } },
     { ...receipt(), tests: [] },
     { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: true }] },
+    // The real send into a terminal (manager, 26 Nov): missing, failed or cut short, nothing ships.
+    { ...receipt(), sendCheck: undefined },
+    { ...receipt(), sendCheck: { exitCode: 1, steps: 13, notes: [] } },
+    { ...receipt(), sendCheck: { exitCode: 0, steps: 4, notes: [] } },
     { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: false }, { botId: '6986898abbcb', passed: true }] },
     // The real-use rehearsal (S1.7): missing, or with any failed verdict, nothing ships.
     { ...receipt(), rehearsal: undefined },

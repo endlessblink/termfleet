@@ -19,7 +19,7 @@ export async function movedBotBridge({ root, id, automatic = false, fastTimers =
   // A stand-in Codex: it answers by what it was asked, and records how it was started.
   fs.writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
 const fs=require('node:fs'),{execFileSync}=require('node:child_process');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;
-const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|STARTHELPER now|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
+const args=process.argv.slice(2),all=stdin||args.at(-1),said=(all.split('Noam says:').at(-1).match(/HANG here|ASKME now|REMEMBER please|STARTHELPER now|SENDHELPER terminal-[0-9a-f-]+|MARK-[a-z0-9]+/)||[''])[0]; // the message comes before everything the prompt adds to it
 fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:args.filter(a=>a.startsWith('--image='))})+'\\n');
 const say=o=>console.log(JSON.stringify(o));say({type:'thread.started',thread_id:args[1]==='resume'?args[2]:require('node:crypto').randomUUID()}); // a resumed conversation keeps its id, as in the real one
 const step=(c,r)=>{say({type:'item.started',item:{id:c,type:'command_execution',command:c}});say({type:'item.completed',item:{id:c,type:'command_execution',exit_code:r,status:r?'failed':'completed'}});};
@@ -30,12 +30,18 @@ if(/STARTHELPER/.test(said)){await new Promise(r=>setTimeout(r,400));const r=req
   fs.writeFileSync(${JSON.stringify(path.join(root, 'start.json'))},JSON.stringify({status:r.status,out:r.stdout,err:r.stderr.slice(-600),at:Date.now()}));
   if(!r.status)for(let n=0;n<150&&!fs.existsSync(${JSON.stringify(path.join(root, 'started'))});n++)await new Promise(r=>setTimeout(r,100)); // the turn goes on while the app takes the start
   step('termfleet-team start --provider codex',r.status||0);return answer('About: the helper. '+(r.status?'It was not started.':'It is reserved; its receipt is not verified.'));}
+if(/SENDHELPER/.test(said)){const pane=said.split(' ')[1];const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-team.mjs'))},'send',pane,'Please continue the private check.','--no-req','private send check'],{encoding:'utf8',env:process.env,timeout:60000});
+  fs.appendFileSync(${JSON.stringify(path.join(root, 'sends.jsonl'))},JSON.stringify({pane,status:r.status,out:(r.stdout||'').slice(-400),err:(r.stderr||'').slice(-600),at:Date.now()})+'\\n');
+  step('termfleet-team send',r.status||0);return answer('About: the helper. '+(r.status?'It was not sent.':'It was sent.'));}
 if(/REMEMBER/.test(said)){let out='';try{out=execFileSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-memory.mjs'))},'search','pineapple'],{encoding:'utf8'});}catch(e){out='FAILED '+String(e.stdout||e.message).slice(0,200);}step('termfleet-memory search pineapple',0);return answer('About: memory. Found: '+out.replace(/\\s+/g,' ').slice(0,300));}
 step('grep -c animation',0);answer('About: your message. Stand-in answer '+(said.match(/MARK-[a-z0-9]+/)||['none'])[0]+'.');})();`, { mode: 0o700 });
   // A stand-in Claude for a Claude bot; every other bot's check proves it was never started.
   fs.writeFileSync(path.join(bin, 'claude'), !claude ? `#!/bin/sh\nexit 9\n` : `#!${process.execPath}
-const fs=require('node:fs'),args=process.argv.slice(2),all=args[1]||'',said=(all.split('Noam says:').at(-1).match(/HANG here|MARK-[a-z0-9]+/)||[''])[0];
+const fs=require('node:fs'),args=process.argv.slice(2),all=args[1]||'',said=(all.split('Noam says:').at(-1).match(/HANG here|SENDHELPER terminal-[0-9a-f-]+|MARK-[a-z0-9]+/)||[''])[0];
 fs.appendFileSync(${JSON.stringify(launches)},JSON.stringify({args:args.map(a=>a.slice(0,120)),said,prompt:all,images:[]})+'\\n');
+if(/SENDHELPER/.test(said)){const pane=said.split(' ')[1];const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts/termfleet-team.mjs'))},'send',pane,'Please continue the private check.','--no-req','private send check'],{encoding:'utf8',env:process.env,timeout:60000});
+  fs.appendFileSync(${JSON.stringify(path.join(root, 'sends.jsonl'))},JSON.stringify({pane,status:r.status,out:(r.stdout||'').slice(-400),err:(r.stderr||'').slice(-600),at:Date.now()})+'\\n');
+  const t='About: the helper. '+(r.status?'It was not sent.':'It was sent.'),o=x=>console.log(JSON.stringify(x));o({type:'system',subtype:'init',session_id:'standin-'+process.pid,model:'stand-in'});o({type:'assistant',message:{content:[{type:'text',text:t}]}});o({type:'result',subtype:'success',result:t,session_id:'standin-'+process.pid});process.exit(0);}
 const say=o=>console.log(JSON.stringify(o)),text='About: your message. Stand-in answer '+(said||'none')+'.';say({type:'system',subtype:'init',session_id:'standin-'+process.pid,model:'stand-in'});
 say({type:'assistant',message:{content:[{type:'tool_use',id:'t1',name:'Bash',input:{command:'ls'}}]}});
 if(said==='HANG here')setInterval(()=>{},1000);else{say({type:'assistant',message:{content:[{type:'text',text}]}});say({type:'result',subtype:'success',result:text,session_id:'standin-'+process.pid});}`, { mode: 0o700 });

@@ -76,6 +76,12 @@ for (const botId of PRIVATE_MOVE_BOTS) {
   console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
   moves.push({ botId, exitCode: mv.status, stdout: mv.stdout });
 }
+// The real send into a terminal (manager, 26 Nov): a private terminal service, a managed stand-in helper keeping the real receiver
+// record, a private bridge. Every send-door step is judged here, not only by the rehearsal's stand-in, which never types.
+const sendRun = spawnSync(process.execPath, ['scripts/private-send-check.mjs'], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
+if (sendRun.status !== 0) await reportFailure(sendRun, 'Private send check');
+const sendCheck = { exitCode: sendRun.status, steps: (sendRun.stdout.match(/^ok /gm) || []).length, notes: (sendRun.stdout.match(/^note .*$/gm) || []).map((l) => l.slice(5, 300)) };
+console.log(`Private send check: ${sendCheck.steps} steps passed.`);
 // S1.7 (TF-215/216): the last 4 weeks of his real traffic, by its shape, played against this commit on copies of every bot.
 // Stand-in agents and a virtual clock; his records are only read. One failed verdict and nothing is recorded.
 // A ratchet: the same traffic is played against the live release and against this commit; see rehearsalRatchetHolds.
@@ -97,7 +103,7 @@ const kinds = [...new Set([...Object.keys(rehearsal.head), ...Object.keys(rehear
 console.log(`Real-use rehearsal (this commit / live): ${kinds.map((k) => `${k} ${rehearsal.head[k] || 0}/${rehearsal.live[k] || 0}`).join(', ') || 'no failures'}`);
 if (!rehearsalRatchetHolds(rehearsal)) await reportFailure({ status: 1, stdout: '', stderr: `The rehearsal ratchet does not hold: ${REHEARSAL_ZERO.filter((k) => rehearsal.head[k]).map((k) => `${k} must be 0`).concat(kinds.filter((k) => (rehearsal.head[k] || 0) > (rehearsal.live[k] || 0)).map((k) => `${k} grew past the live release`)).join('; ')}.` }, 'Real-use rehearsal');
 const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
-  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, suite, moves, rehearsal, pressure: { atStart: pressureAtStart, atEnd: readPressure(), limits: GATE_PRESSURE, checked: pressureLimits === GATE_PRESSURE } };
+  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, suite, moves, sendCheck, rehearsal, pressure: { atStart: pressureAtStart, atEnd: readPressure(), limits: GATE_PRESSURE, checked: pressureLimits === GATE_PRESSURE } };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }
 fs.mkdirSync(markerDir(), { recursive: true });

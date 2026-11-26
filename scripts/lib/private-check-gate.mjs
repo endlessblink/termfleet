@@ -135,6 +135,8 @@ export function pressureRefusal(p, limits = GATE_PRESSURE) {
   const over = [['CPU', p?.cpuSome, limits.cpuSome], ['disk', p?.ioFull, limits.ioFull]].filter(([, v, max]) => Number(v) > max);
   return over.length ? `The machine is too busy to run the gate (${over.map(([name, v, max]) => `${name} pressure ${Number(v).toFixed(1)}%, limit ${max}%`).join('; ')}). Nothing was run; try again when it is quieter.` : null;
 }
+/** The private send check's steps (scripts/private-send-check.mjs); a receipt with fewer did not run all of them. */
+export const PRIVATE_SEND_STEPS = 13;
 export const PRIVATE_CHECK_TESTS = [
   'termcontrol/test/provider-context.test.mjs', 'termcontrol/test/provider-context-runtime.test.mjs', 'termcontrol/test/provider-switch-never-stuck.test.mjs',
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
@@ -168,6 +170,8 @@ export function validPrivateCheckReceipt(receipt, head) {
   const total = count('tests'), pass = count('pass'), fail = count('fail'), cancelled = count('cancelled'), skipped = count('skipped'), todo = count('todo');
   if (!(total > 0 && pass === total && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0)) return false;
   if (!Array.isArray(receipt.moves) || receipt.moves.length !== PRIVATE_MOVE_BOTS.length) return false;
+  // The real send into a terminal, privately (scripts/private-send-check.mjs).
+  if (receipt.sendCheck?.exitCode !== 0 || !(receipt.sendCheck.steps >= PRIVATE_SEND_STEPS)) return false;
   // The whole suite against the stored list of known failures, as it is in this checkout.
   if (!wholeSuiteHolds(receipt.suite)) return false;
   // The real-use rehearsal (scripts/real-use-rehearsal.mjs), as a ratchet against the live release.
