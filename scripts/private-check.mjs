@@ -80,8 +80,9 @@ for (const botId of PRIVATE_MOVE_BOTS) {
 // record, a private bridge. Every send-door step is judged here, not only by the rehearsal's stand-in, which never types.
 const sendRun = spawnSync(process.execPath, ['scripts/private-send-check.mjs'], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
 if (sendRun.status !== 0) await reportFailure(sendRun, 'Private send check');
-const sendCheck = { exitCode: sendRun.status, steps: (sendRun.stdout.match(/^ok /gm) || []).length, notes: (sendRun.stdout.match(/^note .*$/gm) || []).map((l) => l.slice(5, 300)) };
-console.log(`Private send check: ${sendCheck.steps} steps passed.`);
+const sendCheck = { exitCode: sendRun.status, steps: (sendRun.stdout.match(/^ok /gm) || []).length, notes: (sendRun.stdout.match(/^note .*$/gm) || []).map((l) => l.slice(5, 300)),
+  knownFailures: (sendRun.stdout.match(/^known .*$/gm) || []).map((l) => l.slice(6, 400)) };
+console.log(`Private send check: ${sendCheck.steps} steps passed${sendCheck.knownFailures.length ? `; ${sendCheck.knownFailures.length} known failure of the installed terminal service (listed): ${sendCheck.knownFailures.join(' | ')}` : ''}.`);
 // S1.7 (TF-215/216): the last 4 weeks of his real traffic, by its shape, played against this commit on copies of every bot.
 // Stand-in agents and a virtual clock; his records are only read. One failed verdict and nothing is recorded.
 // A ratchet: the same traffic is played against the live release and against this commit; see rehearsalRatchetHolds.

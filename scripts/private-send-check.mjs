@@ -8,6 +8,7 @@
 //   3. When the helper has finished (its process ended), a send is refused with its reason stored, and nothing is typed or resent.
 //   4. The conversation's writer lock is held while the helper runs and released when it ends (the one-writer rule's evidence).
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
@@ -23,6 +24,8 @@ if (!process.env.TF_PRIVATE_PROCESS_ROOT) {
   const outer = fs.mkdtempSync('/tmp/tf-send-');
   try {
     fs.mkdirSync(path.join(outer, 'service'), { mode: 0o700 }); fs.copyFileSync(installed, path.join(outer, 'service', 'termfleet')); fs.chmodSync(path.join(outer, 'service', 'termfleet'), 0o700);
+    // Which service this is: its exact bytes, and whether it is the installed one (known failures are tied to that, nothing else).
+    fs.writeFileSync(path.join(outer, 'service', 'identity.json'), JSON.stringify({ sha256: crypto.createHash('sha256').update(fs.readFileSync(installed)).digest('hex'), installed: !process.env.TF_TERMINAL_SERVICE_BIN }));
     process.env.TF_PRIVATE_PROCESS_ROOT = outer;
     enterPrivateHarness('tf-send-');
   } finally { fs.rmSync(outer, { recursive: true, force: true }); }
@@ -63,20 +66,47 @@ try {
   const probe = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}ff`, cwd: root, launch: { version: 1, provider: 'codex', task: 'probe', model: null, resume: 'not-a-conversation' } }).catch((e) => ({ error: String(e.message) }));
   changed = /managed_agent_resume_invalid/.test(JSON.stringify(probe));
   log(`note this terminal service ${changed ? 'can' : 'cannot'} continue a finished helper's conversation`);
+  const states = () => { try { return fs.readFileSync(state, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+  const home = b.env.HOME, status = path.join(b.env.XDG_DATA_HOME, 'terminal-workspace', 'agent-status');
+  fs.mkdirSync(status, { recursive: true });
+  const rolloutOf = (id) => { const dir = path.join(home, '.codex', 'sessions'); try { for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith(`${id}.jsonl`)) return fs.readFileSync(path.join(dir, f), 'utf8'); } catch { /* none yet */ } return ''; };
+  const team = (...args) => spawnSync(process.execPath, [path.join(repo, 'scripts/termfleet-team.mjs'), ...args], { env: { ...b.env }, encoding: 'utf8', timeout: 60000 });
+
+  // 0. The real shape (a node launcher with the native codex under it), on its own card. On the installed service its refusal is
+  // accepted only as a stored, named known failure of that exact service (scripts/lib/private-send-known.json); the check fails if
+  // that step passes while listed, if the installed service changed while it is listed, or if it fails any other way.
+  const identity = JSON.parse(fs.readFileSync(path.join(root, 'service', 'identity.json'), 'utf8'));
+  const known = JSON.parse(fs.readFileSync(path.join(repo, 'scripts/lib/private-send-known.json'), 'utf8'));
+  if (identity.installed) for (const k of known) if (k.service !== identity.sha256) throw new Error(`FAILED: known failure ${k.id} is listed for terminal service ${k.service.slice(0, 12)}, but the installed one is ${identity.sha256.slice(0, 12)}. Check it again on this service and update the list.`);
+  const realPane = `${PANE.slice(0, -2)}ee`, before0 = states().length;
+  const realStart = await request({ type: 'ensureManagedAgentSession', id: realPane, cwd: root, launch: { version: 1, provider: 'codex', task: 'Real-shaped check task.', model: null } });
+  step('the private service launches a real-shaped helper (launcher with the native codex under it)', realStart?.id === realPane, realStart);
+  const realRun = await until('real-shaped helper ready', () => states()[before0] || null, 15000);
+  fs.writeFileSync(path.join(status, `pane-${realPane}.json`), JSON.stringify({ paneId: realPane, source: 'codex', sessionId: realRun.started, cwd: root, updatedAt: Date.now(), state: 'idle' }));
+  const realSend = team('send', realPane, 'Real-shaped private send.');
+  const realOk = realSend.status === 0 && /received/.test(realSend.stdout) && rolloutOf(realRun.started).includes('Real-shaped private send.');
+  const listed = identity.installed ? known.find((k) => k.step === 'real-shaped-plain-send' && k.service === identity.sha256) : null;
+  if (realOk && listed) throw new Error(`FAILED: known failure ${listed.id} now passes on this service. Remove it from the list.`);
+  if (realOk) log('ok   [real shape] a plain send reaches a launcher + native Codex helper and is read as received from its own record');
+  else if (listed && realSend.stderr.includes(listed.error)) {
+    log(`known [real shape] ${listed.id}: ${listed.reason}`);
+    log(`note known failure ${listed.id} on terminal service ${identity.sha256.slice(0, 12)}: the steps below use a one-process stand-in and prove the bridge and CLI path only, not a real send`);
+  } else throw new Error(`FAILED: [real shape] a plain send reaches a launcher + native Codex helper ${JSON.stringify({ out: realSend.stdout, err: realSend.stderr.slice(-600) }).slice(0, 900)}`);
+  await request({ type: 'killSession', id: realPane, userRequested: true }).catch(() => null);
+  if (!realOk) fs.writeFileSync(helper, `#!${process.execPath}\n${fs.readFileSync(native, 'utf8')}`, { mode: 0o700 });
+
+  const before1 = states().length;
   const started = await request({ type: 'ensureManagedAgentSession', id: PANE, cwd: root, launch: { version: 1, provider: 'codex', task: 'Private send check task.', model: null } });
   step('the private service launches the stand-in helper as a managed agent', started?.id === PANE, started);
-  const helperRun = await until('helper ready', () => { try { return fs.readFileSync(state, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).at(-1); } catch { return null; } }, 15000);
-  const conversation = helperRun.started, home = b.env.HOME;
-  const status = path.join(b.env.XDG_DATA_HOME, 'terminal-workspace', 'agent-status');
-  fs.mkdirSync(status, { recursive: true });
+  const helperRun = await until('helper ready', () => states()[before1] || null, 15000);
+  const conversation = helperRun.started;
   fs.writeFileSync(path.join(status, `pane-${PANE}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
   // The helper is this bot's own, as a start through the door records it.
   fs.writeFileSync(path.join(b.folder, 'helpers.json'), JSON.stringify([{ paneId: PANE, provider: 'codex', sessionId: conversation, cwd: root, task: 'Private send check task.', at: Date.now() }]));
   const lock = path.join(home, '.codex', 'thread-writer-locks', `${conversation}.lock`);
   const holdsLock = (pid) => { try { return fs.readdirSync(`/proc/${pid}/fd`).some((fd) => { try { return fs.readlinkSync(`/proc/${pid}/fd/${fd}`) === lock; } catch { return false; } }); } catch { return false; } };
   step('the conversation writer lock is held while the helper runs', fs.existsSync(lock) && holdsLock(helperRun.pid));
-  const rollout = () => { const dir = path.join(home, '.codex', 'sessions'); for (const f of fs.readdirSync(dir, { recursive: true })) if (String(f).endsWith(`${conversation}.jsonl`)) return fs.readFileSync(path.join(dir, f), 'utf8'); return ''; };
-  const team = (...args) => spawnSync(process.execPath, [path.join(repo, 'scripts/termfleet-team.mjs'), ...args], { env: { ...b.env }, encoding: 'utf8', timeout: 60000 });
+  const rollout = () => rolloutOf(conversation);
 
   // 1. The plain path: the real command, the real service, the helper's own record.
   const plain = team('send', PANE, 'Plain private send.');

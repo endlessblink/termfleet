@@ -1,0 +1,10 @@
+[
+  {
+    "id": "KS-1",
+    "step": "real-shaped-plain-send",
+    "service": "8e91f1e23ab47bcc7d13fa7866cab870d99ebbb7a5789096c5b09037addc6290",
+    "error": "agent_input_provider_ambiguous_or_changed",
+    "reason": "The installed terminal service takes the Codex launcher as the agent, while a send names the real Codex program under it, so a follow-up into a real Codex helper is refused. The fix is in the second desktop release (launcher/native patch).",
+    "since": "2026-11-26"
+  }
+]
