@@ -45,9 +45,14 @@ try {
   seedPrivateMoveFixture(root, BOT);
   b = await movedBotBridge({ root, id: BOT, claude: true });
   // The stand-in helper is named codex in its own folder, on the service's path only (the bot's own stand-in is the other codex).
+  // Shaped like a real Codex helper in his terminals (read 26 Nov, 22:45): the terminal starts the node launcher `codex`; under it
+  // runs the native program, also named codex, which holds the conversation files and writer locks (and its sub-agents' too).
   const helperBin = path.join(root, 'helperbin'), helper = path.join(helperBin, 'codex'), state = path.join(root, 'helper-state.jsonl');
-  fs.mkdirSync(helperBin, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(helper, `#!${process.execPath}\n${fs.readFileSync(path.join(repo, 'scripts/lib/private-send-helper.cjs'), 'utf8')}`, { mode: 0o700 });
+  const nativeDir = path.join(root, 'helpernative'), native = path.join(nativeDir, 'codex-native.cjs');
+  fs.mkdirSync(helperBin, { recursive: true, mode: 0o700 }); fs.mkdirSync(nativeDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(native, fs.readFileSync(path.join(repo, 'scripts/lib/private-send-helper.cjs'), 'utf8'), { mode: 0o600 });
+  fs.symlinkSync(process.execPath, path.join(nativeDir, 'codex')); // its command line starts with a program named codex, as the real one's does
+  fs.writeFileSync(helper, `#!${process.execPath}\n${fs.readFileSync(path.join(repo, 'scripts/lib/private-send-launcher.cjs'), 'utf8')}`, { mode: 0o700 });
   const runtime = b.env.XDG_RUNTIME_DIR, socket = path.join(runtime, 'terminal-workspace', 'daemon.sock');
   b.env.TERMFLEET_DAEMON_SOCKET = socket; // the bridge, the bot's turns and the helper command all talk to the private service
   const serviceLog = fs.openSync(path.join(root, 'service.log'), 'w');
@@ -128,7 +133,7 @@ try {
     const second = await request({ type: 'ensureManagedAgentSession', id: `${PANE.slice(0, -2)}bb`, cwd: root, launch: { version: 1, provider: 'codex', task: 'Second card.', model: null, resume: conversation } }).catch((e) => ({ error: String(e.message) }));
     step('[changed service] a second card holding the same conversation is refused', /conversation_has_other_owner/.test(JSON.stringify(second)), second);
     // 6. Claude under his rule: a finished Claude helper's resume is refused until his rule allows it, then allowed.
-    const claudeHelper = path.join(helperBin, 'claude'); fs.copyFileSync(helper, claudeHelper); fs.chmodSync(claudeHelper, 0o700);
+    const claudeHelper = path.join(helperBin, 'claude'); fs.writeFileSync(claudeHelper, `#!${process.execPath}\n${fs.readFileSync(native, 'utf8')}`, { mode: 0o700 });
     const cid = '0b5ee1a0-0000-4000-8000-0000000000cc', claudePane = `${PANE.slice(0, -2)}cc`;
     const denied = await request({ type: 'ensureManagedAgentSession', id: claudePane, cwd: root, launch: { version: 1, provider: 'claude', task: 'Continue.', model: null, resume: cid } }).catch((e) => ({ error: String(e.message) }));
     step('[changed service] a Claude helper resume is refused without his rule', /denied|owner-approval-required/i.test(JSON.stringify(denied)), denied);
