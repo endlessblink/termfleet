@@ -8,6 +8,7 @@
 // process is really gone.
 import fs from "node:fs";
 import net from "node:net";
+import { takeFingerprint } from "./lib/terminal-fingerprint.mjs";
 
 const SOCKET = `${process.env.XDG_RUNTIME_DIR || `/run/user/${process.getuid()}`}/terminal-workspace/daemon.sock`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -50,6 +51,17 @@ async function socketAnswers() {
 
 const before = ownedProcesses();
 if (!before.length) console.log("no TermFleet processes running");
+// Release procedure (manager, 26 Nov): before any switch, every saved terminal is fingerprinted (size and digest) so the read-back
+// can prove nothing was lost. Nothing is stopped without a stored fingerprint.
+if (before.length) {
+  try {
+    const taken = takeFingerprint({ reason: "stop-all" });
+    console.log(`TERMFLEET_TERMINALS_FINGERPRINTED ${taken.count} saved terminals: ${taken.file}`);
+  } catch (error) {
+    console.error(`TERMFLEET_STOP_ALL_REFUSED the saved terminals could not be fingerprinted, so nothing was stopped: ${error.message}`);
+    process.exit(1);
+  }
+}
 for (const { pid, command } of before) console.log(`stopping ${pid}  ${command}`);
 for (const { pid } of before) {
   try {
