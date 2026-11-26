@@ -4,7 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
@@ -71,13 +71,19 @@ export async function moveToRecord(folder, { approved = false, botName } = {}) {
 async function copyToRecord(folder, botName) {
   if (onRecord(folder)) return { ok: true, already: true };
   const directory = path.join(folder, RECORD_DIR), chatFile = path.join(folder, CHAT_FILE);
-  // A copy that never became the store holds nothing the chat file does not; it must not keep words he deletes later.
+  // A copy that never became the store holds nothing the chat file does not; it must not keep words he deletes later. A killed
+  // move's record service ends with its command (TC_CORE_PARENT_PID); it is waited for, never raced.
+  const lock = path.join(directory, 'writer.lock');
+  for (let n = 0; fs.existsSync(lock) && spawnSync('flock', ['--nonblock', lock, 'true']).status !== 0; n++) {
+    if (n > 150) throw new Error('A record service of an earlier move still runs for this chat. Nothing was changed; try again.');
+    await new Promise((r) => setTimeout(r, 100));
+  }
   for (const name of [directory, `${directory}.unfinished`, `${directory}.leaving`]) fs.rmSync(name, { recursive: true, force: true });
   fs.mkdirSync(path.join(directory, 'inbox'), { recursive: true, mode: 0o700 });
   const conversation = randomUUID(), source = (role, sender) => ({ id: randomUUID(), conversation, run: randomUUID(), sender, role, token: randomUUID() });
   const importer = source('importer', 'old-chat'), owner = source('owner', 'owner'), bot = source('bot', botName);
   writeDurable(path.join(directory, 'config.json'), JSON.stringify({ sources: [importer, owner, bot] }));
-  const core = spawn(process.execPath, [SERVICE, directory], { stdio: 'ignore' });
+  const core = spawn(process.execPath, [SERVICE, directory], { stdio: 'ignore', env: { ...process.env, TC_CORE_PARENT_PID: String(process.pid) } });
   const gone = new Promise((r) => core.once('close', r));
   let copied;
   try {

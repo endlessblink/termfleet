@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { Bots } from '../bridge/bots.mjs';
@@ -75,6 +75,21 @@ test('two commands at once move a chat once, and a move killed half way leaves t
   assert.ok(chatStore(folder).text().startsWith(text) && chatStore(folder).text().includes('said after the killed move'));
   assert.deepEqual(await moveToRecord(folder, { approved: true }), { ok: true, already: true });
   assert.equal(fs.existsSync(path.join(folder, 'chat-store.moving')), false);
+});
+
+test('a move killed after its record service started leaves no record service behind, so the next move never races it', async (t) => {
+  const { bots } = fixture(t), folder = bots.folder(id), module = fileURLToPath(new URL('../bridge/chat-record.mjs', import.meta.url));
+  for (let i = 0; i < 2000; i++) bots.append(id, { role: 'event', text: `line ${i}` });
+  const lock = path.join(folder, 'record', 'writer.lock'), free = () => spawnSync('flock', ['--nonblock', lock, 'true']).status === 0;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `import {moveToRecord} from ${JSON.stringify(module)};await moveToRecord(${JSON.stringify(folder)},{approved:true});`], { stdio: 'ignore' });
+  for (let i = 0; i < 400 && !(fs.existsSync(lock) && !free()); i++) await new Promise((r) => setTimeout(r, 10)); // its writer is running
+  if (onRecord(folder)) return t.skip('the move finished before it could be killed');
+  assert.equal(free(), false, 'the killed move had started its record service');
+  child.kill('SIGKILL'); await once(child, 'close');
+  let gone = false; for (let i = 0; i < 60 && !(gone = free()); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(gone, true, 'the record service of a killed move ends with it (within 3 s)');
+  await moveToRecord(folder, { approved: true });
+  assert.ok(chatStore(folder).text().includes('line 1999'));
 });
 
 test('going back to a release that cannot read the record first puts every moved chat back; if it cannot, nothing is switched', async (t) => {
