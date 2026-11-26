@@ -33,7 +33,7 @@ import { failedToolKind } from './tool-failure.mjs';
 import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
 import { replyHint, ANSWER_SHAPE, dropWaitingLine, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
-import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from './helper-continuation.mjs';
+import { captureContinuation, evaluateContinuation } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -47,7 +47,7 @@ import { stalledFor, conversationMtime } from './session-status.mjs';
 import { asksForFile } from '../../scripts/termfleet-asks.mjs';
 import { uploadDir } from './uploads.mjs';
 import { skillPrompt } from './skills.mjs';
-import { parseQuestion, recoverProgressQuestions, findMedia, markRepeatedQuestions, markRepeatedTerminalAsks, needsLink, sameQuestion, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
+import { parseQuestion, recoverProgressQuestions, findMedia, markRepeatedQuestions, markRepeatedTerminalAsks, needsLink, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
 import { parseChecklist, checklistAnswer } from './bot-checklist.mjs';
 import { projectInteractiveQuestions, validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
@@ -355,10 +355,6 @@ export class Bots {
     this.echoes = new Map();    // id -> Set of 'bot:<id>' / 'group:<id>' where Noam tagged it; its next answer is shown there too
     this.groups = new BotGroups({ dir: path.join(dir, 'groups'), now: this.now, botExists: (id) => Boolean(this.read(id)) });
     this.live = { at: 0, ids: null }; // running terminals, refreshed in the background (a turn never waits for it)
-    this.waitNudged = new Map(); // id -> when it was last told it claimed to wait with no card open
-    this.handoffNudged = new Map(); // id -> when it was last told to keep a hand-off promise
-    this.conditionNudged = new Map(); // id -> when it was last told a 'ready' missed his stated conditions
-    this.claimNudged = new Map(); // id -> when it was last asked to show a "fixed" claim working
   }
 
   folder(id) {
@@ -1156,7 +1152,7 @@ export class Bots {
     }catch{return true;}
   }
 
-  wake(id, text, kind, { quiet = false, respectOwnerStop = false, handOffs = [] } = {}) {
+  wake(id, text, kind, { quiet = false, respectOwnerStop = false, handOffs = [], owes = null, about = null } = {}) {
     const bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Observation can still publish a finish row, but only a newer owner request
@@ -1166,10 +1162,19 @@ export class Bots {
     // S2.4: the wake-rule list decides. A kind switched off is shown to Noam only and costs no turn.
     if (!(this.wakeRules ||= createWakeRules({ dir: this.dir })).wakes(kind)) return { ok: true, skipped: 'wake rule off' };
     if (!quiet) this.append(id, { role: 'event', text: String(text).slice(0, 2000) });
-    const queue = this.queues.get(id) || [];
     // The mark ties the turn that gets this to the hand-off it is about.
-    queue.push(`[Event, not from Noam] ${text}${handOffs.length ? `\n[hand-off ${handOffs.map((e) => e.id).join(' ')}]` : ''}`);
-    this.queues.set(id, queue);
+    const words = `[Event, not from Noam] ${text}${handOffs.length ? `\n[hand-off ${handOffs.map((e) => e.id).join(' ')}]` : ''}`;
+    // S1.7: what a note owes is stored where it is written. A terminal's question to Noam owes a reply. A "longer than usual" or recovery
+    // note owes one only while the hand-off it is about still runs by its stored state, and only once per hand-off and kind (the fact
+    // "it slipped" is told once); any other note owes none.
+    if (about?.pane) {
+      const running = this.handOffs.all(id).filter((e) => e.pane === about.pane && ['started', 'working'].includes(e.state)).at(-1);
+      owes = running && !running.toldNotes?.[about.kind] ? 'reply' : 'none';
+      if (owes === 'reply') this.handOffs.set(id, running.id, running.state, { toldNotes: { ...running.toldNotes, [about.kind]: this.now() } });
+    }
+    // A note carrying a helper's finished result (a hand-off finished and not yet reported to him) owes a reply, however it was seen.
+    if (!owes && handOffs.some((e) => this.handOffs.all(id).findLast((x) => x.id === e.id)?.state === 'finished')) owes = 'reply';
+    if (owes) this.queues.add(id, words, { owes }); else (this.queues.get(id) || []).push(words);
     if (!this.running.has(id)) this.drain(id);
     return { ok: true };
   }
@@ -1679,6 +1684,38 @@ export class Bots {
     if (JSON.stringify(bot.helperEnrollments?.[key]) === JSON.stringify(enrollment)) return;
     bot.helperEnrollments = { ...bot.helperEnrollments, [key]: enrollment };
     this.writeHelperState(bot);
+  }
+
+  /**
+   * S1.7: a reply that fails a check is never shown. The draft stays in the record, the turn's entries end `held`, and one correction
+   * waits first, owing what they owed. A correction that fails too is not corrected again: his words are kept for Retry, plainly
+   * (or, with `second: 'show'`, the caller shows its own facts instead). Returns 'held', 'blocked' or 'second'.
+   */
+  holdForCorrection(id, { draft, reason, stage, instruction, turnId = null, second = 'block' }) {
+    this.holdReply(id, { draft, reason, stage, turnId });
+    if (this.queues.correcting(id)) {
+      if (second === 'show') return 'second';
+      const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || '';
+      this.block(id, words, { code: 'reply-checks', ask: 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.' });
+      return 'blocked';
+    }
+    this.queues.holdForCorrection(id, instruction);
+    return 'held';
+  }
+
+  /** S1.7: the four claim checks, run before a reply shows (they used to run after it and ask for a second reply). */
+  replyClaimProblem(id, text, { question = null, startedAt = 0, media = 0 } = {}) {
+    const promise = brokenHandoff(text, this.messages(id), startedAt);
+    if (promise) return { kind: 'promise', instruction: `[Reply contract] Your reply was not shown to Noam. It said "${promise}", but no terminal got that work in this turn. Hand it over now (termfleet-team start or send) and then write the reply, or write it again saying plainly that you will not. Do not repeat other work.` };
+    if (claimsReady(text)) {
+      const asks = this.messages(id).filter((m) => m.role === 'operator' && m.text).slice(-30).map((m) => m.text);
+      const unmet = unmetConditions(extractConditions(asks), { reply: text, shown: media + Math.max((question?.optionLinks || []).filter(Boolean).length, question?.options?.length || 0) });
+      if (unmet.length) return { kind: 'ready', instruction: `[Reply contract] Your reply was not shown to Noam. It calls something ready, but it does not meet what he asked for. ${unmet.join(' ')} Fix that first, or write the reply again saying plainly that it is not ready yet.` };
+    }
+    if (waitingWithoutCard(text, { hasQuestion: Boolean(question), rows: withQuestionStates(this.messages(id)) })) return { kind: 'wait', instruction: '[Reply contract] Your reply was not shown to Noam. It says you wait for his answer, but no question card is open for him. Write the reply again: either ask the one real question as a card with its options, or say plainly what is actually happening.' };
+    const claim = unprovenClaim(text, { media });
+    if (claim) return { kind: 'claim', instruction: `[Reply contract] Your reply was not shown to Noam. It said "${claim}". Did you see the result he asked for, working where he uses it (his app, his phone, his screen)? Passing tests or a parser check is not that. If yes, write the reply again with a screenshot of that real result attached. If not, write it again saying plainly that it is built but not checked yet.` };
+    return null;
   }
 
   holdHelperTurn(id, text, eventIds, reason) {
@@ -3364,8 +3401,6 @@ export class Bots {
       this.queues.close(id, e => staleTexts.has(e.words));
       if (!texts.length) return; // Pause never consumes a diagnostic review.
       this.queues.take(id, texts);
-      const diagnosticOnly = texts.every(text => Boolean(diagnostic(text)));
-      const ownerAtStart = this.messages(id).findLast(message => message.role === 'operator')?.id || null;
       const eventIds = helperEventIds(this.read(id), texts);
       if (eventIds.length) this.running.set(id, { task: texts.join('\n\n'), eventIds, startedAt: this.now(), steps: [] });
       // His messages that waited behind a turn which replied after they arrived (Noam 2026-10-24:
@@ -3542,60 +3577,32 @@ export class Bots {
       let held = false;
       if (bot && asked?.question) {
         const fresh = this.read(id);
-        const again = fresh?.heldQuestion && sameQuestion(fresh.heldQuestion, asked.question);
-        if (fresh && needsLink(asked.question) && !again) {
-          this.holdReply(id, { draft: result.text, reason: 'The question asks you to compare results without links to open them.', stage: 'question-links', turnId: issuingQuestionSlot?.turnId });
-          fresh.heldQuestion = { text: asked.question.text, options: asked.question.options };
-          this.write(fresh);
-          const queue = this.queues.get(id) || [];
-          queue.unshift(heldCardNote(asked.question));
-          this.queues.set(id, queue);
+        if (fresh && needsLink(asked.question)) {
+          held = this.holdForCorrection(id, { draft: result.text, reason: 'The question asks you to compare results without links to open them.', stage: 'question-links', instruction: heldCardNote(asked.question), turnId: issuingQuestionSlot?.turnId });
           asked.question = null;
-          held = true;
-        } else if (fresh?.heldQuestion) { delete fresh.heldQuestion; this.write(fresh); }
+        }
+        if (fresh?.heldQuestion) { delete fresh.heldQuestion; this.write(fresh); }
       }
       // Providers that do not run Stop hooks still cannot publish an unchecked fix report.
-      if (asked && !result.error && !result.stopped) {
+      if (asked && !held && !result.error && !result.stopped) {
         const since = this.running.get(id)?.startedAt || this.now() - 30 * 60_000;
         const requestIds = new Set(this.running.get(id)?.requestIds || []);
         const markedReady = readyThisTurn([...loadRequirements({ dir: this.reqDir() }).items.values()], id, since).some(item => requestIds.has(item.id));
         const problem = testingHandoffProblem(asked.text, { botId: id, since, markedReady, requestText: texts.join('\n\n') });
-        if (problem) {
-          this.holdReply(id, { draft: result.text, reason: problem, stage: 'testing-handoff', turnId: issuingQuestionSlot?.turnId });
-          const fresh = this.read(id);
-          const attempts = (fresh.heldTestingHandoff || 0) + 1;
-          fresh.heldTestingHandoff = attempts;
-          this.write(fresh);
-          if (eventIds.length) {
-            this.holdHelperTurn(id, this.read(id)?.inflight?.text || text, this.read(id)?.inflight?.eventIds || eventIds, `Reply publication was held: ${problem}`);
-            this.queueLeftSteer(id);
-            this.running.delete(id);
-            continue;
-          }
-          if (attempts <= 2) {
-            this.queues.get(id).unshift(`[Testing handoff blocked] ${problem} Correct the reply now. The unchecked report was not shown to Noam.`);
-          } else {
-            this.append(id, { role: 'error', text: 'The testing report is held because its link or testing instructions could not be verified. The work remains open.' });
-          }
-          this.queueLeftSteer(id);
-          this.running.delete(id);
-          continue;
-        }
-        saveTestingHandoff(asked.text, id, since, { dir: this.reqDir() });
+        // TF-217 part 4: a held report about a helper's result keeps that result owed; the correction reports it, once (no Retry move).
+        if (problem) held = this.holdForCorrection(id, { draft: result.text, reason: problem, stage: 'testing-handoff', instruction: `[Testing handoff blocked] ${problem} Correct the reply now. The unchecked report was not shown to Noam.`, turnId: issuingQuestionSlot?.turnId });
+        else saveTestingHandoff(asked.text, id, since, { dir: this.reqDir() });
         const fresh = this.read(id);
-        if (fresh.heldTestingHandoff) { delete fresh.heldTestingHandoff; this.write(fresh); }
+        if (fresh?.heldTestingHandoff) { delete fresh.heldTestingHandoff; this.write(fresh); }
       }
       // A turn that ends with nothing to read (only actions) is asked once for a closing reply; nothing shows until it answers (R-21475).
-      if (bot && asked && !result.error && !result.stopped && !eventIds.length && !asked.question && !listed?.checklist && !String(asked.text || '').trim() && !findMedia('').media.length) {
+      if (bot && asked && !held && !nothingNew && !result.error && !result.stopped && !eventIds.length && !asked.question && !listed?.checklist && !String(asked.text || '').trim() && !findMedia('').media.length) {
+        // A second empty reply shows the bridge's own facts of the turn instead (below).
+        const second = this.holdForCorrection(id, { draft: '', reason: 'The turn ended without a written reply.', stage: 'closing-reply', second: 'show', turnId: issuingQuestionSlot?.turnId,
+          instruction: '[Closing reply needed] Your last turn ended without any written reply. Write the closing reply to Noam now: what you did, what is still running or waiting, and what happens next. Do not repeat the work.' });
+        if (second !== 'second') held = second;
         const fresh = this.read(id);
-        if (fresh && !fresh.heldEmptyReply) {
-          fresh.heldEmptyReply = true;
-          this.write(fresh);
-          const queue = this.queues.get(id) || [];
-          queue.unshift('[Closing reply needed] Your last turn ended without any written reply. Write the closing reply to Noam now: what you did, what is still running or waiting, and what happens next. Do not repeat the work.');
-          this.queues.set(id, queue);
-          held = true;
-        } else if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
+        if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
       } else if (bot && asked && String(asked.text || '').trim()) {
         const fresh = this.read(id);
         if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
@@ -3645,31 +3652,20 @@ export class Bots {
       const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
         // S2.96: a question card in the wrong language is rewritten too (the contract below never saw replies that carry a card).
         || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.question) : null);
-      if (bot && asked && !result.error && !result.stopped && (accessProblem || (!asked.question && !eventIds.length)) && !listed?.checklist && String(asked.text || '').trim()) {
+      // S1.7: every reply is checked before it shows, result and card replies too, and the four claim checks (a promised hand-off, "ready",
+      // "waiting for you", "fixed") with them. A reply that fails is held, never shown; one correction answers for it (holdForCorrection).
+      if (bot && asked && !held && !result.error && !result.stopped && !listed?.checklist && String(asked.text || '').trim()) {
         const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
-        const problem = accessProblem || replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running });
-        const fresh = this.read(id);
-        if (problem && fresh) {
-          this.holdReply(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, turnId: issuingQuestionSlot?.turnId });
-          // A second invalid prompt must remain rejected: a retry is not proof
-          // that the user's requested content exists in the accepted reply.
-          if (fresh.heldLanguage && problem.kind === 'prompt') {
-            delete fresh.heldLanguage; this.write(fresh);
-            this.running.delete(id);
-            return;
-          }
-          if (!fresh.heldLanguage) {
-          fresh.heldLanguage = true;
-          this.write(fresh);
-          const queue = this.queues.get(id) || [];
-          queue.unshift(problem.instruction);
-          this.queues.set(id, queue);
+        const problem = accessProblem || replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running })
+          || this.replyClaimProblem(id, asked.text, { question: asked.question, startedAt: this.running.get(id)?.startedAt || 0, media: findMedia(asked.text).media.length });
+        if (problem) {
+          held = this.holdForCorrection(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, instruction: problem.instruction, turnId: issuingQuestionSlot?.turnId });
           asked.text = '';
-          if (accessProblem) delete asked.question;
-          held = true;
-          } else { delete fresh.heldLanguage; this.write(fresh); }
-        } else if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
+          delete asked.question;
+        }
+        const fresh = this.read(id);
+        if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
       }
       // A bot that needs another folder asks with [access: /folder]; the reply turns into an Allow / Not now card (R-21773).
       if (bot && asked && !result.error && !result.stopped && !asked.question && String(asked.text || '').trim()) {
@@ -3701,30 +3697,19 @@ export class Bots {
         }
         if (completion.allowed.length) { try { this.requestsClosed?.(id, completion.allowed); } catch (error) { console.error('[done]', error.message); } }
       }
-      // The same reply twice in a row (no message from him in between) is kept but not shown.
-      let duplicate = false;
-      if (bot && asked && !asked.question && !listed?.checklist && asked.text && !findMedia(asked.text).media.length) {
-        const chat = this.messages(id);
-        for (let k = chat.length - 1; k >= 0; k--) {
-          const e = chat[k];
-          if (e.role === 'operator') break;
-          if (e.role === 'bot' && e.text && !e.side && !e.duplicate) { duplicate = nearDuplicate(e.text, asked.text); break; }
-        }
-      }
       // Pictures, GIFs and videos it made show right in the chat (Noam 2026-10-24).
       const shown = asked && !result.error ? findMedia(asked.text) : { media: [] };
       if (shown.media.length) asked.text = shown.text;
-      const continuationDecisions = this.helperContinuationDecisions(id, eventIds, asked?.question);
-      const quietDiagnostic = continuationDecisions.length > 0 && continuationDecisions.every(decision => decision.state === 'owed') && quietDiagnosticReply({
-        diagnosticOnly, ownerChanged: ownerAtStart !== (this.messages(id).findLast(message => message.role === 'operator')?.id || null),
-        hasQuestion: Boolean(asked?.question || listed?.checklist), hasMedia: shown.media.length > 0,
-        error: Boolean(result.error), stopped: Boolean(result.stopped), text: asked?.text || '',
-      });
-      const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || quietDiagnostic || (held && !asked.text));
+      // S1.7, one reader: a reply shows when an entry the turn took still owes one, or when the turn itself produced something new
+      // (a question card, a list, a picture, a finished request, a helper started or sent work). Otherwise it is kept in the record.
       const answered = this.running.get(id)?.startedAt;
+      const producedNew = Boolean(asked?.question || listed?.checklist || shown.media.length || finishedIds.length
+        || this.handOffs.all(id).some((e) => Number(e.at) >= (answered || Infinity) && e.state !== 'refused'));
+      const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || Boolean(held) || (!this.queues.owed(id) && !producedNew));
+      if (silent && !held && asked?.text) this.queues.keepUnshown(id, asked.text, nothingNew ? 'nothing new' : 'owed no reply and nothing new');
       if (bot && nothingNew && !result.error && !result.stopped) this.handOffs.reported(id, this.messages(id).findLast((m) => m.role === 'bot' && !m.side)?.id); // it says he has heard it
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
-      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(duplicate ? { duplicate: true } : {}) });
+      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}) });
        // Guard: check for hollow messages and poor structure
        if (bot && !silent && !result.error && asked.text) {
          const msg = asked.text;
@@ -3732,41 +3717,14 @@ export class Bots {
          if (hollow) {
            console.error(`[${bot.name}] Hollow message: ${hollow}`);
          }
-         // Told Noam it would hand this to an agent, and did not (10 of 20 such promises in a week).
-         const promise = brokenHandoff(msg, this.messages(id), answered || 0);
-         if (promise && this.now() - (this.handoffNudged.get(id) || 0) > 10 * 60_000) {
-           this.handoffNudged.set(id, this.now());
-           this.wake(id, `You just told Noam "${promise}", but no terminal got that work in this turn. Hand it over now (termfleet-team start or send), or tell him plainly that you will not.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
-         }
-         // "Ready" must meet what he explicitly asked for (count, options to choose from, a named skill).
-         if (claimsReady(msg) && this.now() - (this.conditionNudged.get(id) || 0) > 10 * 60_000) {
-           const asks = this.messages(id).filter((m) => m.role === 'operator' && m.text).slice(-30).map((m) => m.text);
-           const unmet = unmetConditions(extractConditions(asks), { reply: msg, shown: shown.media.length + Math.max((asked.question?.optionLinks || []).filter(Boolean).length, asked.question?.options?.length || 0) });
-           if (unmet.length) {
-             this.conditionNudged.set(id, this.now());
-             console.error(`[${bot.name}] Ready without his conditions: ${unmet.join(' ')}`);
-             this.wake(id, `You just told Noam something is ready, but it does not meet what he asked for. ${unmet.join(' ')} Fix that now or tell him plainly it is not ready yet; do not call it ready until it is.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
-           }
-         }
-         // S2.87: "waiting for your answer" needs a card that carries the question; checked here, not by the model.
-         if (waitingWithoutCard(msg, { hasQuestion: Boolean(asked?.question), rows: withQuestionStates(this.messages(id)) }) && this.now() - (this.waitNudged.get(id) || 0) > 10 * 60_000) {
-           this.waitNudged.set(id, this.now());
-           console.error(`[${bot.name}] Said it waits for Noam, but no question card is open`);
-           this.wake(id, `You just told Noam you are waiting for his answer, but no question card is open for him. Either ask the one real question now, with its options, or say plainly what is actually happening. Do not say you wait unless a card with that question exists.`, undefined, { quiet: true });
-         }
-         const claim = unprovenClaim(msg, { media: shown.media.length });
-         if (claim && this.now() - (this.claimNudged.get(id) || 0) > 10 * 60_000) {
-           this.claimNudged.set(id, this.now());
-           console.error(`[${bot.name}] Unproven claim: ${claim}`);
-           this.wake(id, `You just told Noam "${claim}". Did you see the result he actually asked for, built from his own words, working where he uses it, after any install or restart (his app, his phone, his screen)? Passing tests or a parser check is not that. If yes, send him a screenshot of that real result now (attach the picture file). If not, tell him plainly that it is built but not checked yet, and check it.`, undefined, { quiet: true }); // S2.87: a nudge for the model, never chat text
-         }
+         // The promise, ready, wait and claim checks run before the reply shows (replyClaimProblem), never after it.
        }
       // Tagged elsewhere: the same answer also shows there, under this bot's name.
-      if (bot && echo.length && !result.stopped && !silent && !duplicate) {
+      if (bot && echo.length && !result.stopped && !silent) {
         this.postEcho(id, echo, result.error ? { role: 'error', text: result.error } : { role: 'bot', text: [asked.text, asked.question ? [asked.question.text, asked.question.link && /^https?:/.test(asked.question.link) ? `Open to compare: ${asked.question.link}` : ''].filter(Boolean).join('\n') : '', listed?.checklist ? `${listed.checklist.title || 'A list for you'} (tick it in my own chat):\n${listed.checklist.rows.map((r) => `- ${r.label}`).join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Done, with nothing to add.' });
       }
       const [echoKind, echoAt] = (echo[0] || '').split(':');
-      if (bot && bot.notify !== false && !result.stopped && !silent && !duplicate) {
+      if (bot && bot.notify !== false && !result.stopped && !silent) {
         try { this.notify({ title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` }); } catch { /* never block a bot on a notification */ }
       }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).
@@ -4177,7 +4135,7 @@ export class Bots {
         this.append(id, { role: 'error', text: `${bot.name} was cut off twice by restarts and could not finish. Ask again when you are ready.` });
       } else if (cut) {
         this.append(id, { role: 'system', text: `${bot.name} was cut off by a restart and is picking up where it was.` });
-        this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`], { cause: was.cause });
+        this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`], { cause: was.cause, owes: was.owes });
         this.resumed.add(id);
       }
       const queue = this.queues.get(id);

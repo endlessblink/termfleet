@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { withQuestionStates } from '../bridge/question-state.mjs';
-import { parseQuestion, QUESTION_RULE, needsLink, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
+import { parseQuestion, QUESTION_RULE, needsLink, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
 import { viewHref, resolveView } from '../bridge/question-view.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
 
@@ -98,14 +98,6 @@ test('the page shows a withdrawn card as no longer needed with its buttons off, 
   assert.match(page, /bot-q-optlink/);
 });
 
-test('a reply that repeats the one just before it is caught; a different one is not', () => {
-  const a = 'Got it. The current colors stay in light mode, and the changes are only to the structure, spacing, button separation and amount of text. For dark mode, the agent will offer two or three more fun color options instead of the muddy brown, and add them to the same comparison page.';
-  const b = 'Got it: the current colors stay in light mode, and the changes are only to the structure, spacing, button separation and amount of text. For dark mode the agent will offer two or three more fun color options instead of the muddy brown and add them to the same comparison page.';
-  assert.equal(nearDuplicate(a, b), true);
-  assert.equal(nearDuplicate(a, 'The food screen is now part of the comparison too.'), false);
-  assert.equal(nearDuplicate('', ''), false);
-});
-
 test('a waiting message the bot already answered is handed on with the answer, not as new', () => {
   const note = alreadyAnsweredNote('Got it. The current colors stay.');
   assert.match(note, /already replied/);
@@ -123,7 +115,7 @@ async function makeBots(run) {
 }
 const settle = async (bots, id) => { for (let i = 0; i < 4000 && (bots.running.has(id) || (bots.queues.get(id) || []).length); i++) await new Promise((r) => setTimeout(r, 5)); };
 
-test('a card about looks with no link is held back and the bot is told to add the link first', async () => {
+test('a card about looks with no link is held back, with its reply, and the bot is told to add the link first (S1.7: never shown in part)', async () => {
   const prompts = [];
   const replies = [
     'Three looks are ready.\n[question]\nWhich of the three looks do you want?\n- Look A\n- Look B\n- Look C\n[/question]',
@@ -134,13 +126,13 @@ test('a card about looks with no link is held back and the bot is told to add th
   bots.send(bot.id, 'show me the looks');
   await settle(bots, bot.id);
   const shown = bots.messages(bot.id).filter((m) => m.role === 'bot');
-  assert.equal(shown[0].text, 'Three looks are ready.');
-  assert.equal(shown[0].question, undefined, 'the card without a link is not shown');
+  assert.equal(shown.length, 1, 'the held reply is not shown, not even its text');
   assert.match(prompts[1], /cannot see/);
-  assert.equal(shown[1].question.link, 'https://example.com/looks');
+  assert.equal(shown[0].question.link, 'https://example.com/looks');
+  assert.ok(bots.messages(bot.id).some((m) => m.publication?.stage === 'question-links'), 'the held draft stays in the record');
 });
 
-test('a held card sent again still without a link is shown, so nothing is lost', async () => {
+test('a held card sent again still without a link is not shown: his message is kept for Retry, so nothing is lost (S1.7)', async () => {
   const card = '[question]\nWhich design do you want?\n- First design\n- Second design\n[/question]';
   let n = 0;
   const bots = await makeBots(async () => { n++; return { text: card }; });
@@ -148,8 +140,9 @@ test('a held card sent again still without a link is shown, so nothing is lost',
   bots.send(bot.id, 'go');
   await settle(bots, bot.id);
   assert.equal(n, 2);
-  const cards = bots.messages(bot.id).filter((m) => m.question);
-  assert.equal(cards.length, 1);
+  assert.equal(bots.messages(bot.id).filter((m) => m.question).length, 0);
+  assert.ok(bots.messages(bot.id).some((m) => m.role === 'needs-you' && m.kept));
+  assert.equal(bots.messages(bot.id).filter((m) => m.publication?.stage === 'question-links').length, 1, 'the draft is kept in the record (the same draft once)');
 });
 
 test('messages answered by the turn they waited behind are not answered again', async () => {

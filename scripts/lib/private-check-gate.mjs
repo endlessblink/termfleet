@@ -132,7 +132,7 @@ export const PRIVATE_CHECK_TESTS = [
 
 // The rehearsal gate is a ratchet (manager, 26 Nov): what was fixed stays at 0, and no other kind of failure may grow past the live
 // release. Both counts are stored with the receipt. A kind joins REHEARSAL_ZERO when the piece that fixes it ships.
-export const REHEARSAL_ZERO = ['crash', 'silent', 'answered-twice', 'out-of-order', 'slow-start', 'no-reply', 'stuck-result', 'error-row', 'waits-forever', 'unasked-work', 'stale-unmarked', 'false-working'];
+export const REHEARSAL_ZERO = ['crash', 'silent', 'answered-twice', 'out-of-order', 'slow-start', 'no-reply', 'stuck-result', 'error-row', 'waits-forever', 'unasked-work', 'stale-unmarked', 'false-working', 'repeated-status'];
 export function rehearsalRatchetHolds(r) {
   if (!r || r.policy !== 'ratchet-v1' || typeof r.liveRelease !== 'string' || !r.head || !r.live || typeof r.head !== 'object' || typeof r.live !== 'object') return false;
   if (REHEARSAL_ZERO.some((k) => (r.head[k] || 0) !== 0)) return false;

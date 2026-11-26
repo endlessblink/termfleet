@@ -4,6 +4,7 @@
  *
  *   open -> taken -> running -> answered     the turn it was put into ended
  *      \-> cancelled (he stopped or deleted it)   \-> moved (kept for Retry or a plan reset)      not-owed (with the reason)
+ *                                             \-> held (its reply failed a check; one correction answers for it)
  *
  * `taken` is in a turn that has not reached the model, so after a restart it is open again. `running` reached the model: after a restart
  * it is answered when its reply is in the chat, and otherwise the turn was cut off. The words are kept only while they may be needed.
@@ -19,6 +20,10 @@ const RANK = { none: 0, routine: 1, message: 2 };
 export const NO_CAUSE = Object.freeze({ kind: 'none' });
 /** A turn's cause: the strongest cause among the entries it took. */
 export const turnCause = (entries) => (entries || []).map((e) => e?.cause).filter((c) => c && RANK[c.kind] != null).sort((a, b) => RANK[b.kind] - RANK[a.kind])[0] || NO_CAUSE;
+// One record per fact (S1.7): whether an entry is owed a reply is stored once, when it is added. His message, a routine and a helper's
+// result not yet reported to him owe one; every note the bridge adds by itself owes none. A correction of a held reply carries the
+// held entries' debt, because the held reply never reached him. Entries from before this rule owe by where they came from.
+export const owesReply = (e) => (e?.owes ? e.owes === 'reply' : Boolean(e?.of || e?.eventId));
 const TERMINAL = /\bterminal-[0-9a-f]{8}(?:-[0-9a-f]{4,12}){4,}\b/;
 export const waitingEntries = (rows) => (rows || []).filter((r) => r?.entry === 'waiting');
 const eventKey = (bot, text) => Object.keys(bot?.helperEvents || {}).find((k) => bot.helperEvents[k].queueText === text) || null;
@@ -55,11 +60,11 @@ export class WaitingList {
   has(id) { return this.entries(id).length > 0; }
   delete(id) { this.kept.delete(id); }
 
-  add(id, words, { of = null, rank = null, state = 'open', cause = null, ...rest } = {}) {
+  add(id, words, { of = null, rank = null, state = 'open', cause = null, owes = null, ...rest } = {}) {
     this.ready(id);
     const live = this.live(id), bot = this.bots.read(id);
     const message = of || [...(this.bots.handed || [])].findLast(([, h]) => h.bot === id && h.brain === words)?.[0] || null, event = eventKey(bot, words);
-    const row = this.bots.append(id, { role: 'start-request', entry: 'waiting', text: '', state, words: String(words), rank: rank ?? Math.max(0, ...live.map((e) => e.rank)) + 1, ...(message ? { of: message } : {}), ...(event ? { eventId: event } : {}), cause: cause || this.causeOf(id, String(words), message, event, bot), ...rest });
+    const row = this.bots.append(id, { role: 'start-request', entry: 'waiting', text: '', state, words: String(words), rank: rank ?? Math.max(0, ...live.map((e) => e.rank)) + 1, ...(message ? { of: message } : {}), ...(event ? { eventId: event } : {}), cause: cause || this.causeOf(id, String(words), message, event, bot), owes: owes || this.owesOf(id, String(words), message, event, bot), ...rest });
     if (!row) throw new Error('The waiting message could not be saved.');
     this.kept.set(id, [...live, row].filter((e) => LIVE.has(e.state)).sort((a, b) => a.rank - b.rank));
     return row;
@@ -74,14 +79,22 @@ export class WaitingList {
     return (mark && forOf((e) => e.id === mark)) || (pane && forOf((e) => e.pane === pane))
       || bots.running.get(id)?.cause || bots.lastCause?.get(id) || NO_CAUSE;
   }
+  /** Read once, when the entry is added: his message or a routine owe a reply; a helper's result does until it was reported to him. */
+  owesOf(id, words, message, event, bot) {
+    if (message) return this.bots.messages(id).some((x) => x.id === message && x.role === 'operator') ? 'reply' : 'none';
+    // A note the bridge wrote ("[Event, not from Noam] …", "[Reply contract] …") owes none; his own words put back owe a reply.
+    if (!event) return /^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(words) ? 'none' : 'reply';
+    const pane = bot?.helperEvents?.[event]?.identity?.paneId, told = this.bots.handOffs.all(id).filter((e) => e.eventId === event || (pane && e.pane === pane)).at(-1);
+    return told?.state === 'reported' ? 'none' : 'reply'; // TF-214: a second turn about a result he was already told owes nothing
+  }
   /** Before everything that waits. What a turn took and gives back is the same entry again. */
-  front(id, texts, { cause = null } = {}) {
+  front(id, texts, { cause = null, owes = null } = {}) {
     this.ready(id);
     const back = this.inHand(id).slice();
     let rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - texts.length;
     for (const words of texts) {
       const at = back.findIndex((e) => e.words === words), mine = at >= 0 ? back.splice(at, 1)[0] : null;
-      if (mine) this.change(id, mine, 'open', { rank: rank++ }); else this.add(id, words, { rank: rank++, cause });
+      if (mine) this.change(id, mine, 'open', { rank: rank++ }); else this.add(id, words, { rank: rank++, cause, owes });
     }
   }
   /** Make the list read exactly this: what is missing is cancelled, what is new is added, the order is kept. */
@@ -141,6 +154,22 @@ export class WaitingList {
   hold(id) { this.ready(id); const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */
   finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { this.change(id, e, state); this.mine.delete(e.id); } }
+  /** Whether the turn in hand owes a reply, and whether it is itself a correction of a held reply. */
+  owed(id) { const took = this.inHand(id); return !took.length || took.some(owesReply); } // a turn with no entry in hand: shown, as before
+  correcting(id) { return this.inHand(id).some((e) => e.correctionOf); }
+  /** A reply of the turn in hand that was not shown (nothing owed it, nothing new): kept on its entries, in the record. */
+  keepUnshown(id, text, why) { for (const e of this.inHand(id).slice()) this.change(id, e, e.state, { unshown: { text: String(text).slice(0, 4000), why, at: this.bots.now() } }); }
+  /**
+   * The reply of the turn in hand failed a check and was not shown. Its entries end `held`; one correction waits before everything,
+   * owing what they owed, and keeps his words for Retry should the correction fail too. Returns the correction entry.
+   */
+  holdForCorrection(id, instruction) {
+    this.ready(id);
+    const took = this.inHand(id).slice(), owes = took.some(owesReply) ? 'reply' : 'none', words = took.map((e) => e.words).filter(Boolean);
+    for (const e of took) { this.change(id, e, 'held'); this.mine.delete(e.id); }
+    const rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - 1;
+    return this.add(id, instruction, { rank, cause: turnCause(took), owes, correctionOf: took.map((e) => e.id), heldWords: words.join('\n\n').slice(0, 20_000) });
+  }
 
   /**
    * After a restart, from the entries alone: what never reached the model is open again; what was answered is over. Returns the texts of
@@ -154,7 +183,7 @@ export class WaitingList {
     const cut = running.filter((e) => !answered(e));
     for (const e of running) this.change(id, e, cut.includes(e) ? 'moved' : 'answered');
     // A turn about a helper's result is never replayed: it is kept for his Retry (holdHelperTurn).
-    return { cut: held ? [] : cut.map((e) => e.words), resumed: cut.some((e) => e.resumed), answered: !cut.length, cause: turnCause(cut) };
+    return { cut: held ? [] : cut.map((e) => e.words), resumed: cut.some((e) => e.resumed), answered: !cut.length, cause: turnCause(cut), owes: cut.some(owesReply) ? 'reply' : 'none' };
   }
 
   /** The list of before this rule (queue.json): each row becomes an entry once, owed or not by what the chat says. Nothing is asked of him. */

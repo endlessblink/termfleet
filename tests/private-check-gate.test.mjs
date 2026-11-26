@@ -20,7 +20,7 @@ const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: 
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
   moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }],
   suite: { ok: true, tests: 3700, failing: 40, baselineSha256: knownFailures, baselineCount: 40, rerun: 0, reasons: [] },
-  rehearsal: { policy: 'ratchet-v1', liveRelease: '/x/unify-live', head: { 'repeated-status': 3 }, live: { 'repeated-status': 5, silent: 2 } } });
+  rehearsal: { policy: 'ratchet-v1', liveRelease: '/x/unify-live', head: { 'replaced-helper': 3 }, live: { 'replaced-helper': 5, silent: 2 } } });
 
 test('a move receipt missing any single step of the check is refused', () => {
   for (const step of PRIVATE_MOVE_STEPS) {
@@ -96,8 +96,11 @@ test('protected release requires parsed same-revision complete private evidence'
     { ...receipt(), suite: undefined },
     { ...receipt(), suite: { ...receipt().suite, ok: false } },
     { ...receipt(), suite: { ...receipt().suite, baselineSha256: 'b'.repeat(64) } },
-    { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'repeated-status': 6 } } },
+    { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'replaced-helper': 6 } } },
     { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'unasked-work': 1 }, live: { 'unasked-work': 4 } } },
+    // S1.7: a status reply that no entry owed must be zero, not only fewer than live.
+    { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'repeated-status': 1 }, live: { 'repeated-status': 120 } } },
     { ...receipt(), rehearsal: { ...receipt().rehearsal, policy: 'none' } }]) assert.equal(decide(value).ok, false);
   assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs'], headSha: head, read: () => '{bad json' }).ok, false);
 });
+

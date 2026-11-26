@@ -50,7 +50,7 @@ export async function recoverBotHelpers({ bots, panes, items, readAsk, readScree
       const receipt = { pane: id, sessionId: pane.sessionId, reason: state, episode, delivered, at: now, error: delivered ? null : result?.error || 'delivery unconfirmed' };
       const status = delivered ? 'nudge delivered; resumption is not yet confirmed' : `nudge failed: ${receipt.error}`;
       bots.append(bot.id, { role: 'helper-recovery', ...receipt, text: `Your ${state} terminal ${id}: ${status}.` });
-      bots.wake(bot.id, `Automatic helper recovery: ${id} was ${state} with unfinished assigned work; ${status}. Read its result and verify progress. Preserve this conversation and its work. If it remains blocked, inspect the cause before replacing it; never answer Noam's approvals yourself.`);
+      bots.wake(bot.id, `Automatic helper recovery: ${id} was ${state} with unfinished assigned work; ${status}. Read its result and verify progress. Preserve this conversation and its work. If it remains blocked, inspect the cause before replacing it; never answer Noam's approvals yourself.`, undefined, { about: { pane: id, kind: 'recovery' } });
       log(`[helper recovery] ${JSON.stringify(receipt)}`);
       receipts.push(receipt);
     }

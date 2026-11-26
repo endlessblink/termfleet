@@ -105,12 +105,20 @@ async function play(b) {
         // The bridge may ask again inside one turn (a reply it sends back to be rewritten): that is the same turn, and quick.
         const ev = taken.map((x) => byN.get(x))[0], words = bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words || '')).join('\n') || String(text);
         const kind = ev ? (ev.kind === 'routine' ? 'routine' : 'owner') : wakeKind(words);
-        const wake = !ev && !again ? (forced.length ? forced.shift() : wakeNear(kind)) : null, about = [...panes.values()].find((p) => words.includes(p.id));
+        // S1.7: a correction of a held reply is written like a real agent would: the same answer without what the check refused.
+        // It is not one of the real background turns, so it takes none of their places.
+        const correcting = /Your reply was not shown to Noam|^\[Testing handoff blocked\]|^\[Closing reply needed\]/m.test(words), correction = !ev && correcting;
+        const wake = !ev && !again && !correction ? (forced.length ? forced.shift() : wakeNear(kind)) : null, about = [...panes.values()].find((p) => words.includes(p.id));
         // Whose work this turn is: his message, a schedule, or (for a turn he did not start) the work it follows up.
         const root = kind === 'owner' ? 'owner' : kind === 'routine' ? 'routine' : about?.root || lastRoot || 'none';
         if (!again) lastRoot = root;
-        const plan = ev ? { ...ev.turn, helpers: ev.helpers } : wake || {};
-        const dur = again ? 5_000 : plan.dur ?? 20_000, run = { at: clock.t, taken, turnId, again, kind, root };
+        const plan = ev ? { ...ev.turn, helpers: ev.helpers, ...(correcting ? { says: [] } : {}) } : wake || {};
+        // S1.7: whether the entries of this turn owe a reply, as stored on them (before the stored field: his message or a result did).
+        const owes = bots.queues.entries(id, ['taken', 'running']).some((e) => (e.owes ? e.owes === 'reply' : Boolean(e.of || e.eventId)));
+        // A correction answers for the entries whose reply was held (they end `held`, never shown): his messages among them.
+        const heldIds = new Set(bots.queues.entries(id, ['taken', 'running']).flatMap((e) => e.correctionOf || []));
+        const answers = heldIds.size ? bots.messages(id).filter((r) => r.entry === 'waiting' && heldIds.has(r.id)).map(nOf).filter(Boolean) : [];
+        const dur = again ? 5_000 : plan.dur ?? 20_000, run = { at: clock.t, taken, turnId, again, kind, root, owes, answers };
         if (!taken.length) run.why = (bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words).replace(/\s+/g, ' ').slice(0, 90))[0]) || String(text).replace(/\s+/g, ' ').slice(-120);
         log.runs.push(run);
         // Its real turn was cut by a restart: the same point of this turn is cut once (a resumed turn runs to its end).
@@ -232,7 +240,7 @@ function judge({ b, rows, log, sent, panes, restarts }) {
     const before = log.runs.filter((r) => !r.again && r.at < first.at), freeAt = Math.max(m.at, ...before.map((r) => replyTo(r)?.at ?? r.at));
     if (first.at - freeAt > BOUND && !restarts.some((t) => t > m.at && t <= first.at)) fails.push({ kind: 'slow-start', msg: m.n, what: `waited ${Math.round((first.at - freeAt) / 60_000)} min while the bot was free` });
     // (A routine whose answer has nothing new is kept quiet on purpose: no reply is right for it.)
-    if (m.kind !== 'routine' && !replyTo(first) && !restarts.some((t) => t >= first.at)) fails.push({ kind: 'no-reply', msg: m.n, what: 'taken into a turn, but no reply was written', turnAt: first.at, sentAt: m.at });
+    if (m.kind !== 'routine' && !replyTo(first) && !log.runs.some((r) => !r.again && (r.answers || []).includes(m.n) && replyTo(r)) && !restarts.some((t) => t >= first.at)) fails.push({ kind: 'no-reply', msg: m.n, what: 'taken into a turn, but no reply was written', turnAt: first.at, sentAt: m.at });
   }
   // Results: a helper that finished is reported, or said lost in words; never left finished and untold.
   for (const e of rows.filter((r) => r.entry === 'hand-off' && r.state === 'finished')) fails.push({ kind: 'stuck-result', msg: null, what: 'a finished helper result was never reported' });
@@ -254,12 +262,18 @@ function judge({ b, rows, log, sent, panes, restarts }) {
   // TF-217: a helper replaced instead of continued. A new helper for the same request, started in the turn about the one that just
   // finished or went idle, while that one was still there to receive the follow-up.
   for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }
-  // TF-217: status answers with no new fact. A visible reply from a turn that neither a message of his nor a new helper result started.
-  for (const run of log.runs.filter((r) => !r.again && ['chained', 'recovery'].includes(r.kind))) { const r = replyTo(run); if (r) fails.push({ kind: 'repeated-status', msg: null, what: `a ${run.kind === 'recovery' ? 'recovery' : 'follow-up'} turn wrote another status reply with no new message or result` }); }
+  // S1.7, one record per fact: a visible reply from a turn whose entries owe no reply and that produced nothing new (no question card,
+  // list or picture, no helper started or sent work).
+  for (const run of log.runs.filter((r) => !r.again && !r.owes)) {
+    const r = replyTo(run); if (!r || r.question || r.checklist || (r.media || []).length) continue;
+    if (rows.some((h) => h.entry === 'hand-off' && Number(h.at) >= run.at && Number(h.at) <= Number(r.at) && h.state !== 'refused')) continue;
+    fails.push({ kind: 'repeated-status', msg: null, what: `a ${run.kind} turn that owed no reply showed a status reply with nothing new` });
+  }
   // Work sent to a helper from a turn not owed to him (no message of his in its chain): visible and red until the send door checks it.
   for (const sd of log.sends.filter((x) => x.reqs.length && x.root !== 'owner')) fails.push({ kind: 'unowed-send', msg: null, what: `work sent to a helper from a ${sd.kind} turn owed to ${sd.root === 'routine' ? 'a routine' : 'no message of his'}` });
   // A row nobody caused: an error, except one that follows a restart.
-  for (const r of rows.filter((r) => r.role === 'error')) if (!restarts.some((t) => r.at >= t && r.at - t < 5 * 60_000)) fails.push({ kind: 'error-row', msg: null, what: String(r.text).replace(/M-\d+/g, 'M-n').slice(0, 90) });
+  // A held draft (its record, shown as one quiet "held back to be rewritten" step) is not an error he sees.
+  for (const r of rows.filter((r) => r.role === 'error' && !r.publication)) if (!restarts.some((t) => r.at >= t && r.at - t < 5 * 60_000)) fails.push({ kind: 'error-row', msg: null, what: String(r.text).replace(/M-\d+/g, 'M-n').slice(0, 90) });
   // The invariant: nothing waits open with no path to run.
   const open = rows.filter((r) => r.entry === 'waiting' && ['open', 'taken', 'running'].includes(r.state));
   if (open.length) fails.push({ kind: 'waits-forever', msg: null, what: `${open.length} waiting entr${open.length === 1 ? 'y' : 'ies'} still open at the end with nothing running` });

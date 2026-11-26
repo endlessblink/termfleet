@@ -159,12 +159,6 @@ export const withdrawsQuestion = (text) => WITHDRAWS.test(String(text || ''));
 // answers are the same and half the words match.
 const words = (s) => String(s || '').toLowerCase().replace(/^\s*question\s*\d+\s*[:.)-]\s*/i, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').split(/\s+/).filter(Boolean);
 const overlap = (a, b) => { const A = new Set(words(a)), B = new Set(words(b)); if (!A.size || !B.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(A.size, B.size); };
-/** A reply that says nearly the same as the one before it (Noam 2026-10-24: "אין שום סיבה לחזרה הזו!!!!"). */
-export function nearDuplicate(a, b) {
-  const A = words(a), B = words(b);
-  if (A.length < 6 || B.length < 6) return false;
-  return overlap(a, b) >= 0.8;
-}
 const sameAnswers = (a = [], b = []) => a.length === b.length && a.every((o, i) => words(o).join(' ') === words(b[i]).join(' '));
 export function sameQuestion(a, b) {
   if (!a || !b) return false;
