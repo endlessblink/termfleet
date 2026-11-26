@@ -83,10 +83,16 @@ export class HandOffs {
     return done;
   }
 
-  /** The work handed to this terminal is over (finished, reported or lost) and nothing new is open there: when it ended, else null. */
+  /** For status, a terminal's work is the hand-offs its agent actually received (TF-219). A start or send that was refused or lost
+   * never reached it, and a send it has not received yet is not work there either. An entry the rule closed at its own start (old work
+   * nobody saw end) says nothing about the work. */
+  received(id, e) {
+    if (e.reason === SETTLED_AT_START || e.state === 'refused') return false;
+    return !(e.delivery && e.state === 'asked' && !this.bots.deliveries?.arrival(id, e.delivery)?.with);
+  }
+  /** The work this terminal received is over (finished, reported or lost) and nothing new is open there: when it ended, else null. */
   overAt(id, pane) {
-    // An entry the rule closed at its own start (old work nobody saw end) says nothing about the work: it is not counted.
-    const here = this.all(id).filter((e) => e.pane === pane && e.reason !== SETTLED_AT_START);
+    const here = this.all(id).filter((e) => e.pane === pane && this.received(id, e));
     if (!here.length || here.some(isOpen)) return null;
     const last = here.at(-1);
     return ['finished', 'reported', 'lost'].includes(last.state) ? Number(last.changedAt || last.at) || 0 : null;

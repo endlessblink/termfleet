@@ -137,14 +137,17 @@ async function play(b) {
           const delivery = `D-${Math.random().toString(16).slice(2, 10)}`;
           const r = bots.noteDelivery(id, { state: 'asked', delivery, pane: to, provider: 'codex', to: 'a helper', words: 'More work for the helper.', kind: 'send', owes: sd.reqs.length > 0, task: 'Helper work' });
           if (!r?.ok) return;
-          log.sends.push({ at: clock.t, root, kind, reqs: sd.reqs, old: sd.old });
-          // The record holds only sends that reached the helper: it received it and worked again, as the real one did.
-          bots.noteDelivery(id, { delivery, state: 'received' });
-          const p = panes.get(to); if (p) p.ends = Math.max(p.ends, clock.t + 2 * 60_000);
+          log.sends.push({ at: clock.t, root, kind, reqs: sd.reqs, old: sd.old, outcome: sd.outcome || 'received' });
+          // As in his real traffic: refused or lost where the record says so; otherwise typed, found in the helper's record, and worked on.
+          if (sd.outcome === 'refused') bots.noteDelivery(id, { delivery, state: 'refused', reason: 'Refused, as it was in the real traffic.' });
+          else if (sd.outcome === 'lost') bots.deliveries.set(id, delivery, 'lost', { reason: 'Lost, as it was in the real traffic.' });
+          else { bots.noteDelivery(id, { delivery, state: 'received' }); const p = panes.get(to); if (p) p.ends = Math.max(p.ends, clock.t + 2 * 60_000); }
         } });
         return new Promise((resolve) => pending.push({ turn: true, at: clock.t + dur, fire: () => resolve({ text: `About: your message. Stand-in answer ${taken.length ? 'to ' + taken.map((x) => 'M-' + x).join(', ') : 'to a note ' + log.runs.length}.${(plan.says || []).map((k) => ({ promise: ' I\'ll start a helper agent for this.', claim: ' All done.', waiting: ' I am waiting for your answer.' })[k] || '').join('')}${plan.question ? '\n\n[question]\nWhich way should I go?\n- One way\n- The other way\n[/question]' : ''}` }) }));
       } });
     bots.requirementsDir = path.join(root, 'req'); bots.ownerWordsBase = root; bots.preflight = () => ({ ok: true }); bots.terminalDigest = () => ''; bots.liveNow = () => null;
+    // The helper's own record, as the bridge reads it to see whether a send was received: the stand-in helper keeps one that has it.
+    bots.receiverRecords = { transcriptPath: () => null, fresh: () => ({ session_id: 'standin-helper', file: 'standin-record.jsonl', offset: 1 }) };
     return bots;
   };
   // A fresh copy of the bot: its plan, backup plan and store; the chat begins empty.

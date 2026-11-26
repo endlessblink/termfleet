@@ -62,10 +62,13 @@ export function botTrace(folder, settings, since, restarts = [], captured = new 
     const start = Number(reply.answered); if (!start || start < since || own.has(start)) continue;
     wakes.push({ at: start, kind: trigger(rows, start), dur: clamp(reply.at - start, 5_000, 20 * 60_000), ...shape(reply, says), helpers: helpersIn(start, reply), sends: sendsIn(start, reply) });
   }
+  // Sends that reached the helper leave a hand-off row; sends that were refused or lost leave only their delivery entry, which says so.
   function sendsIn(start, reply) {
-    return rows.filter((h) => h.role === 'handoff' && h.pane && h.at >= start && h.at <= reply.at && !isStart(h)).map((h) => {
+    const reached = rows.filter((h) => h.role === 'handoff' && h.pane && h.at >= start && h.at <= reply.at && !isStart(h)).map((h) => ({ h, outcome: 'received' }));
+    const failed = rows.filter((d) => d.role === 'start-request' && d.entry === 'delivery' && d.kind === 'send' && d.pane && d.at >= start && d.at <= reply.at && ['refused', 'lost'].includes(d.state)).map((d) => ({ h: d, outcome: d.state }));
+    return [...reached, ...failed].sort((a, b) => a.h.at - b.h.at).map(({ h, outcome }) => {
       const reqs = [...new Set([...reqsOf(h), ...(assigned.get(h.pane) || [])])];
-      return { after: clamp(h.at - start, 0, 20 * 60_000), pane: h.pane, reqs, old: reqs.length > 0 && reqs.every((id) => (captured.get(id) ?? Infinity) < start - 12 * 3_600_000) };
+      return { after: clamp(h.at - start, 0, 20 * 60_000), pane: h.pane, reqs, outcome, old: reqs.length > 0 && reqs.every((id) => (captured.get(id) ?? Infinity) < start - 12 * 3_600_000) };
     });
   }
   function helpersIn(start, reply) {
