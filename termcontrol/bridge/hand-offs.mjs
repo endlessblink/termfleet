@@ -171,8 +171,25 @@ export class HandOffs {
   }
 
   /** A turn that may already have acted on a result is never replayed; he decides with Retry. */
-  held(id) { return this.all(id).filter((e) => e.held).map((e) => ({ ...e.held, entryId: e.id })); }
+  held(id) { this.settleRemovedHolds(id); return this.all(id).filter((e) => e.held).map((e) => ({ ...e.held, entryId: e.id })); }
+  /** TF-221 (manager, 27 Nov): holds left by the publication-hold Retry rule, deleted on 26 Nov, are settled once per bot, quietly: no new
+   * row, the result counts as told (each was reported in a later turn), and the held text stays on the entry. A hold whose text holds any
+   * message of his is never settled here; it waits for his own tap. */
+  settleRemovedHolds(id) {
+    this.settledHolds ||= new Set();
+    if (this.settledHolds.has(id)) return 0;
+    this.settledHolds.add(id);
+    const his = this.bots.messages(id).filter((m) => m.role === 'operator' && typeof m.text === 'string' && m.text.trim().length >= 8).map((m) => m.text.trim());
+    let settled = 0;
+    for (const e of this.all(id).filter((x) => x.held && /^Reply publication was held/.test(String(x.held.reason || '')))) {
+      const text = String(e.held.text || '');
+      if (his.some((words) => text.includes(words))) continue;
+      if (this.set(id, e.id, e.state, { held: null, told: true, settledHold: { how: 'rule removed', reason: e.held.reason, at: e.held.at, text, settledAt: this.bots.now() } })) settled++;
+    }
+    return settled;
+  }
   hold(id, held) {
+    this.settleRemovedHolds(id);
     if (this.held(id).some((h) => h.text === held.text && JSON.stringify(h.eventIds) === JSON.stringify(held.eventIds))) return;
     const entry = this.all(id).find((e) => held.eventIds.includes(e.eventId)) || this.begin(id, { state: 'finished', kind: 'event', eventId: held.eventIds[0], by: 'record' });
     if (entry) this.set(id, entry.id, entry.state, { held, told: true });
