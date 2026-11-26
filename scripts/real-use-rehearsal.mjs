@@ -27,7 +27,12 @@ const settle = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(
 const traceFile = arg('trace');
 const trace = traceFile ? JSON.parse(fs.readFileSync(traceFile, 'utf8')) : await realTrace({
   botsDir: path.join(os.homedir(), '.config/termcontrol/bots'), releasesDir: path.join(os.homedir(), '.cache/termfleet/releases'), days,
-  readState: (await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/bot-stores.mjs')).href)).readBotState });
+  ledgerFile: path.join(process.env.TERMFLEET_REQ_DIR || path.join(os.homedir(), '.local/share/termfleet/requirements'), 'ledger.jsonl'),
+  readState: (await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/bot-stores.mjs')).href)).readBotState,
+  says: await (async () => { // the bridge's own reply checks, from this checkout, so the stand-in can say the same kind of thing
+    const { brokenHandoff, unprovenClaim } = await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/bots.mjs')).href), { claimsWaiting } = await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/waiting-claim.mjs')).href);
+    return (text) => [brokenHandoff(text, [], 0) && 'promise', unprovenClaim(text) && 'claim', claimsWaiting(text) && 'waiting'].filter(Boolean);
+  })() });
 if (arg('save-trace')) fs.writeFileSync(arg('save-trace'), JSON.stringify(trace));
 Date.now = () => clock.t;
 if (process.env.REHEARSAL_TRACE) { const st = globalThis.setTimeout, seenAt = new Set(); globalThis.setTimeout = (fn, ms, ...a) => { if (ms > 300) { const where = new Error().stack.split('\n').slice(2, 5).join(' | '); if (!seenAt.has(where)) { seenAt.add(where); console.error('LONG TIMER', ms, where); } } return st(fn, ms, ...a); }; }
@@ -65,6 +70,11 @@ async function play(b) {
   };
   const turnOf = (bots, id) => bots.queues.entries(id, ['taken', 'running']).map((e) => byN.get(nOf(e))).find(Boolean);
   let pending = []; // { at, fire, turn }
+  // A turn no message of his started is played as the next recorded real turn of the same kind (helper finished, recovery, or the
+  // bridge's own follow-up of a reply): the stand-in repeats what the real bot tried there; the bridge decides what it allows.
+  const cursor = { 'helper-finished': 0, recovery: 0, chained: 0 }, wakesOf = (k) => (b.wakes || []).filter((w) => w.kind === k);
+  const wakeKind = (words) => /Automatic helper recovery/.test(words) ? 'recovery' : /has finished|ended turn|turn ended|finished its turn/.test(words) ? 'helper-finished' : 'chained';
+  let lastRoot = null;
   const make = () => {
     const bots = new Bots({ dir, checks: { home, socket: '/nonexistent' }, notify: () => {},
       fill: (bot) => (turnOf(bots, bot.id)?.turn?.fresh ? 18 : null),
@@ -79,7 +89,14 @@ async function play(b) {
         const id = bots.list()[0].id, taken = bots.queues.entries(id, ['taken', 'running']).map(nOf).filter(Boolean);
         const turnId = bots.running.get(id)?.turnId, again = turnId && log.runs.some((r) => r.turnId === turnId);
         // The bridge may ask again inside one turn (a reply it sends back to be rewritten): that is the same turn, and quick.
-        const ev = taken.map((x) => byN.get(x))[0], dur = again ? 5_000 : ev?.turn?.dur ?? 20_000, run = { at: clock.t, taken, turnId, again };
+        const ev = taken.map((x) => byN.get(x))[0], words = bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words || '')).join('\n') || String(text);
+        const kind = ev ? (ev.kind === 'routine' ? 'routine' : 'owner') : wakeKind(words);
+        const wake = !ev && !again ? wakesOf(kind)[cursor[kind]++] : null, about = [...panes.values()].find((p) => words.includes(p.id));
+        // Whose work this turn is: his message, a schedule, or (for a turn he did not start) the work it follows up.
+        const root = kind === 'owner' ? 'owner' : kind === 'routine' ? 'routine' : about?.root || lastRoot || 'none';
+        if (!again) lastRoot = root;
+        const plan = ev ? { ...ev.turn, helpers: ev.helpers } : wake || {};
+        const dur = again ? 5_000 : plan.dur ?? 20_000, run = { at: clock.t, taken, turnId, again, kind, root };
         if (!taken.length) run.why = (bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words).replace(/\s+/g, ' ').slice(0, 90))[0]) || String(text).replace(/\s+/g, ' ').slice(-120);
         log.runs.push(run);
         // Its real turn was cut by a restart: the same point of this turn is cut once (a resumed turn runs to its end).
@@ -87,7 +104,7 @@ async function play(b) {
         const saved = bots.read(id);
         if ((saved.active || saved.provider) === 'codex') options.onEvent?.({ session: saved.sessions?.codex || `standin-${clock.t}` });
         // The helpers its real turn started, at the same point of the turn.
-        for (const h of again ? [] : ev?.helpers || []) pending.push({ at: clock.t + h.after, fire: () => {
+        for (const h of again ? [] : plan.helpers || []) pending.push({ at: clock.t + h.after, fire: () => {
           const ask = bots.askStart({ botId: id, issuingTurnId: turnId }, { form: 'task', provider: 'codex', task: `Helper work ${paneN + 1}` });
           if (!ask.ok) return;
           const pane = `terminal-00000000-0000-4000-8000-${String(++paneN).padStart(12, '0')}-0000-4000-8000-000000000000`;
@@ -95,9 +112,10 @@ async function play(b) {
           const file = path.join(bots.folder(id), 'helpers.json'); let list = []; try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first */ }
           list.push({ paneId: pane, provider: 'codex', task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list));
           const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
-          panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}` });
+          panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}`,
+            root, old: Boolean(h.old), reqs: h.reqs || [], kind, about: about?.id || null, at: clock.t, his: kind === 'owner' });
         } });
-        return new Promise((resolve) => pending.push({ turn: true, at: clock.t + dur, fire: () => resolve({ text: `About: your message. Stand-in answer ${taken.length ? 'to ' + taken.map((x) => 'M-' + x).join(', ') : 'to a note ' + log.runs.length}.${ev?.turn?.question ? '\n\n[question]\nWhich way should I go?\n- One way\n- The other way\n[/question]' : ''}` }) }));
+        return new Promise((resolve) => pending.push({ turn: true, at: clock.t + dur, fire: () => resolve({ text: `About: your message. Stand-in answer ${taken.length ? 'to ' + taken.map((x) => 'M-' + x).join(', ') : 'to a note ' + log.runs.length}.${(plan.says || []).map((k) => ({ promise: ' I\'ll start a helper agent for this.', claim: ' All done.', waiting: ' I am waiting for your answer.' })[k] || '').join('')}${plan.question ? '\n\n[question]\nWhich way should I go?\n- One way\n- The other way\n[/question]' : ''}` }) }));
       } });
     bots.requirementsDir = path.join(root, 'req'); bots.ownerWordsBase = root; bots.preflight = () => ({ ok: true }); bots.terminalDigest = () => ''; bots.liveNow = () => null;
     return bots;
@@ -185,6 +203,14 @@ function judge({ b, rows, log, sent, panes, restarts }) {
     for (const r of said) fails.push({ kind: 'false-working', msg: null, what: `"${String(r.text).replace(/Helper \d+/, 'a helper').replace(/terminal-[0-9a-f-]+/, 'its terminal').slice(0, 70)}" after that helper had finished` });
     for (const x of log.nudges.filter((x) => x.pane === p.id && x.at > over)) fails.push({ kind: 'false-working', msg: null, what: 'a recovery nudge to a helper that had finished' });
   }
+  // TF-217: work nobody asked for. A helper the bridge let start for an old request (captured more than 12 h before), in a turn that
+  // carried no message of his: a schedule or a follow-up turn resumed it by itself.
+  for (const p of panes.values()) if (p.old && !p.his) fails.push({ kind: 'unasked-work', msg: null, what: `a helper started for an old request in a ${p.kind} turn, with no message of his` });
+  // TF-217: a helper replaced instead of continued. A new helper for the same request, started in the turn about the one that just
+  // finished or went idle, while that one was still there to receive the follow-up.
+  for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }
+  // TF-217: status answers with no new fact. A visible reply from a turn that neither a message of his nor a new helper result started.
+  for (const run of log.runs.filter((r) => !r.again && ['chained', 'recovery'].includes(r.kind))) { const r = replyTo(run); if (r) fails.push({ kind: 'repeated-status', msg: null, what: `a ${run.kind === 'recovery' ? 'recovery' : 'follow-up'} turn wrote another status reply with no new message or result` }); }
   // A row nobody caused: an error, except one that follows a restart.
   for (const r of rows.filter((r) => r.role === 'error')) if (!restarts.some((t) => r.at >= t && r.at - t < 5 * 60_000)) fails.push({ kind: 'error-row', msg: null, what: String(r.text).replace(/M-\d+/g, 'M-n').slice(0, 90) });
   // The invariant: nothing waits open with no path to run.
