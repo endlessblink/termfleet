@@ -413,6 +413,7 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
             const record = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(header)));
             if (record.type !== 'session_meta' || record.payload?.id !== session) throw Error('Session header mismatch');
             sources.push({ link, target, dev: before.dev, ino: before.ino, pid, sessionId: session,
+              parentThread: typeof record.payload.parent_thread_id === 'string' ? record.payload.parent_thread_id : null,
               source: `${before.dev}:${before.ino}`, cursor: offset + 1,
               headerSha256: createHash('sha256').update(Buffer.from([...header, 10])).digest('hex'),
               cliVersion: typeof record.payload.cli_version === 'string' ? record.payload.cli_version : null,
@@ -509,6 +510,12 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
       } finally { fs.closeSync(descriptor); }
     }
     const rootStartTime = nodes.get(life.pid).startTime;
+    // A sub-agent's conversation names the conversation that started it as its parent, and lives in the same process. Input typed into
+    // the agent reaches the parent, so the sub-agents of this pane's conversation are not other conversations (send door, 26 Nov).
+    for (const candidate of candidates) {
+      const subAgent = (sid) => sid !== pane.sessionId && sources.some((s) => s.pid === candidate.pid && s.sessionId === sid && s.parentThread === pane.sessionId);
+      if (candidate.sessions.includes(pane.sessionId)) candidate.sessions = candidate.sessions.filter((sid) => !subAgent(sid));
+    }
     if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime });
     // S2.90: one provider process that holds several conversation files (a helper with sub-conversations) and
     // includes this pane's own is alive and its own: 'hosted'. Never 'running', so typing into it stays refused.

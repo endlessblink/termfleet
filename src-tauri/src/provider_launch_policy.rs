@@ -28,6 +28,16 @@ fn owner_allows_resume(root: &Path) -> bool {
 /// Claude helper while his usage is below the limit. Before it, the start command's gate allowed a helper and this
 /// service then refused it (11 of 11 on 11 Nov, 4 of 4 on 12 Nov), so every agent-started task fell to Codex.
 /// The rule is a file his answer creates: provider-policy/owner-rules.json with {"claudeNewHelpersBelowLimit": true}.
+/// Proposed with the send door (26 Nov; needs Noam's own answer before it exists): the service may resume a Claude helper's
+/// conversation after that helper finished, in its own card, to continue the same work. It never allows a new Claude start.
+/// The rule is a file his answer creates: provider-policy/owner-rules.json with {"claudeResumeFinishedHelpers": true}.
+fn owner_allows_finished_resume(root: &Path) -> bool {
+    std::fs::read_to_string(root.join("provider-policy/owner-rules.json")).ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|rules| rules.get("claudeResumeFinishedHelpers").and_then(|v| v.as_bool()))
+        .unwrap_or(false)
+}
+
 fn owner_allows_new_helpers(root: &Path) -> bool {
     std::fs::read_to_string(root.join("provider-policy/owner-rules.json")).ok()
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
@@ -90,6 +100,7 @@ pub fn check_command(command: Option<&str>, root: &Path, reviving_live_agent: bo
     if !command.is_some_and(is_claude_command) { return Ok(()); }
     let resume = command.is_some_and(|c| c.split_whitespace().any(|t| t == "--resume"));
     if reviving_live_agent && resume && owner_allows_resume(root) { return Ok(()); }
+    if !reviving_live_agent && resume && owner_allows_finished_resume(root) { return Ok(()); }
     if !reviving_live_agent && !resume && owner_allows_new_helpers(root) {
         let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
             .map(|elapsed| elapsed.as_millis() as u64).unwrap_or(0);
@@ -130,6 +141,20 @@ mod tests {
         for command in ["codex exec 'use claude'", "bash", "echo claude", "opencode"] {
             assert!(!is_claude_command(command), "{command}");
         }
+    }
+    #[test]
+    fn a_finished_claude_helper_resume_is_denied_until_his_own_rule_allows_it() {
+        // Send door (26 Nov): his rule R-25659 is unchanged; continuing a finished Claude helper is a separate permission, off.
+        let root = std::env::temp_dir().join(format!("tf-provider-policy-{}", uuid::Uuid::new_v4()));
+        assert!(check_command(Some("claude --resume"), &root, false).is_err(), "no rule file: denied");
+        std::fs::create_dir_all(root.join("provider-policy")).unwrap();
+        std::fs::write(root.join("provider-policy/owner-rules.json"), r#"{"claudeResumeLiveAgents":true}"#).unwrap();
+        assert!(check_command(Some("claude --resume"), &root, false).is_err(), "his revive rule does not cover a finished helper");
+        assert!(check_command(Some("claude --resume"), &root, true).is_ok(), "his revive rule still revives a live agent after a restart");
+        std::fs::write(root.join("provider-policy/owner-rules.json"), r#"{"claudeResumeFinishedHelpers":true}"#).unwrap();
+        assert!(check_command(Some("claude --resume"), &root, false).is_ok());
+        assert!(check_command(Some("claude"), &root, false).is_err(), "never a new Claude start");
+        let _ = std::fs::remove_dir_all(root);
     }
     #[test]
     fn denial_is_audited_and_non_claude_needs_no_storage() {

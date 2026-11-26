@@ -101,6 +101,10 @@ pub struct ManagedAgentLaunch {
     pub provider: String,
     pub task: String,
     pub model: Option<String>,
+    /// Continue this exact provider conversation (a finished helper's) instead of starting a new one. Only for Codex and Claude, only
+    /// in the card that ran it, and only when no live process holds that conversation (one writer per conversation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<String>,
     #[cfg(test)]
     #[serde(skip)]
     test_program: Option<String>,
@@ -240,6 +244,9 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         }
         if !complete { return Err("agent_input_session_unknown".into()); }
         let header: serde_json::Value = serde_json::from_slice(&header).map_err(|_| "agent_input_session_unknown")?;
+        // A sub-agent of the bound conversation keeps its own file open in the same process; it names the bound one as its parent.
+        if header["type"] == "session_meta" && header["payload"]["id"].as_str() != Some(input.session_id.as_str())
+            && header["payload"]["parent_thread_id"].as_str() == Some(input.session_id.as_str()) { continue; }
         if header["type"] != "session_meta" || header["payload"]["id"].as_str() != Some(input.session_id.as_str())
             || !name.ends_with(&format!("-{}.jsonl", input.session_id)) { return Err("agent_input_session_changed".into()); }
         let after = fs::metadata(&path).map_err(|_| "agent_input_session_unknown")?;
@@ -260,7 +267,10 @@ fn verify_managed_codex_input(_: &AgentSessionInput) -> Result<(), String> { Err
 
 impl ManagedAgentLaunch {
     pub fn new(provider: &str, task: &str, model: Option<String>) -> Self {
-        Self { version: 1, provider: provider.into(), task: task.into(), model, #[cfg(test)] test_program: None }
+        Self { version: 1, provider: provider.into(), task: task.into(), model, resume: None, #[cfg(test)] test_program: None }
+    }
+    pub fn resuming(provider: &str, conversation: &str, task: &str) -> Self {
+        Self { resume: Some(conversation.into()), ..Self::new(provider, task, None) }
     }
     fn validate(&self) -> Result<(), String> {
         if self.version != 1 || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
@@ -268,12 +278,18 @@ impl ManagedAgentLaunch {
             || self.model.as_ref().is_some_and(|model| self.provider != "claude" || model.is_empty()
                 || model.len() > 80 || !model.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.')))
         { return Err("managed_agent_launch_invalid".into()); }
+        if let Some(id) = &self.resume {
+            if !matches!(self.provider.as_str(), "codex" | "claude") || uuid::Uuid::parse_str(id).is_err() { return Err("managed_agent_resume_invalid".into()); }
+        }
         Ok(())
     }
     fn command(&self) -> CommandBuilder {
         #[cfg(test)]
         if let Some(program) = &self.test_program { return CommandBuilder::new(program); }
         let mut command = CommandBuilder::new(&self.provider);
+        if let Some(id) = &self.resume {
+            if self.provider == "codex" { command.arg("resume"); command.arg(id); } else { command.arg("--resume"); command.arg(id); }
+        }
         if self.provider == "opencode" { command.arg("--prompt"); }
         if let Some(model) = &self.model {
             command.arg("--model"); command.arg(model);
@@ -1408,15 +1424,19 @@ impl PtyManager {
                         || entry.handoff_operation_id.is_some() || entry.protected_source_operation.is_some()
                     { return Err("fresh_shell_requires_exact_ended_unreserved_managed_run".into()); }
                 } else if entry.managed_agent.is_some() {
-                    if entry.ended.load(Ordering::Acquire)
-                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(None))
-                    { return Err("managed_agent_ended_no_automatic_relaunch".into()); }
-                    if managed.is_some() && entry.managed_agent.as_ref() != managed {
+                    let ended = entry.ended.load(Ordering::Acquire)
+                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(None));
+                    // An explicit resume of the same provider continues a finished run in its own card; nothing else relaunches.
+                    let resumes = managed.is_some_and(|launch| launch.resume.is_some()
+                        && entry.managed_agent.as_ref().is_some_and(|previous| previous.provider == launch.provider));
+                    if ended && !resumes { return Err("managed_agent_ended_no_automatic_relaunch".into()); }
+                    if !ended && resumes { return Err("managed_agent_resume_requires_ended_run".into()); }
+                    if !resumes && managed.is_some() && entry.managed_agent.as_ref() != managed {
                         return Err("managed_agent_launch_changed".into());
                     }
                 } else if managed.is_some() { return Err("managed_agent_existing_runtime_unsupported".into()); }
             } else if shell_after.is_some() { return Err("fresh_shell_original_run_unavailable".into()); }
-            else if managed.is_some() && self.persist_dir.as_ref().is_some_and(|dir| meta_path(dir, &id).exists()) {
+            else if managed.is_some_and(|launch| launch.resume.is_none()) && self.persist_dir.as_ref().is_some_and(|dir| meta_path(dir, &id).exists()) {
                 return Err("managed_agent_retained_runtime_no_automatic_relaunch".into());
             }
         }
@@ -1628,8 +1648,15 @@ impl PtyManager {
 
         // After restore resolution but before opening a PTY. Existing live
         // sessions returned above are reattached without disrupting their process.
+        if let Some(conversation) = managed.and_then(|launch| launch.resume.as_ref().map(|id| (launch.provider.clone(), id.clone()))) {
+            // One live writer per conversation, checked across every live process (the rule the cockpit already applies).
+            if crate::commands::agent_conversation_has_other_owner(conversation.0, conversation.1, id.clone()).unwrap_or(true) {
+                return Err("managed_agent_conversation_has_other_owner".into());
+            }
+        }
+        let managed_command = managed.map(|launch| if launch.resume.is_some() && launch.provider == "claude" { "claude --resume".to_string() } else { launch.provider.clone() });
         crate::provider_launch_policy::check_command(
-            managed.map(|launch|launch.provider.as_str()).or(command.as_deref()),
+            managed_command.as_deref().or(command.as_deref()),
             &dirs::home_dir().ok_or("provider policy home unavailable")?
                 .join(".local/share/terminal-workspace"),
             REVIVING_LIVE_AGENT.with(|flag| flag.get()),
@@ -4075,9 +4102,23 @@ fn discard_partial_replay_prefix(base_offset: u64, data: String) -> (u64, String
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_resume_launch_continues_the_named_conversation_and_only_for_codex_or_claude() {
+        let id = "01a218b1-4484-7d33-afef-53fd40f380b0";
+        let codex = super::ManagedAgentLaunch::resuming("codex", id, "Continue.");
+        assert!(codex.validate().is_ok());
+        let argv: Vec<String> = codex.command().get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(argv, vec!["codex", "resume", id, "Continue."]);
+        let claude: Vec<String> = super::ManagedAgentLaunch::resuming("claude", id, "Continue.").command().get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(claude, vec!["claude", "--resume", id, "Continue."]);
+        assert!(super::ManagedAgentLaunch::resuming("opencode", id, "Continue.").validate().is_err());
+        assert!(super::ManagedAgentLaunch::resuming("codex", "not-a-conversation", "Continue.").validate().is_err());
+        let old: super::ManagedAgentLaunch = serde_json::from_value(serde_json::json!({"version":1,"provider":"codex","task":"x","model":null})).unwrap();
+        assert_eq!(old.resume, None, "an older bridge's launch is still accepted and never resumes");
+    }
+    #[test]
     fn managed_launch_rejects_option_shaped_tasks_without_vendor_execution() {
         for task in ["--help"," -c bad","\n--resume"] {
-            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,test_program:None};
+            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,resume:None,test_program:None};
             assert!(launch.validate().is_err());
         }
     }
@@ -4095,7 +4136,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=super::PtyManager::with_persistence_dir(dir.join("sessions"));
         manager.ensure_managed_agent("private-siblings".into(),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
         let first=loop {
             if let (Ok(first),Ok(second))=(std::fs::read_to_string(dir.join("first")),std::fs::read_to_string(dir.join("second"))) {
@@ -4140,7 +4181,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=std::sync::Arc::new(super::PtyManager::with_persistence_dir(dir.join("sessions")));
         manager.ensure_managed_agent(format!("private-managed-{}",uuid::Uuid::new_v4()),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let summary=manager.list_sessions().into_iter().next().unwrap();
         let pid=summary.pid.unwrap();
         let stat=std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
