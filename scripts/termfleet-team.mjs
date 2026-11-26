@@ -476,7 +476,8 @@ async function main(argv) {
       if (!result.ok) fail(result.message, 3);
       return out(json ? JSON.stringify({ ok: true, id: result.pane, delivery, continued: true, received: result.received }) : result.message);
     }
-    const { pane: originalPane, panes } = await target(who, selfId);
+    if (found.error) fail(found.error);
+    const originalPane = found.pane, panes = live;
     let pane = originalPane;
     // A plain shell terminal has no agent to receive and queue a message; typing text into it
     // as commands is a safety bug. Refuse the send entirely.
