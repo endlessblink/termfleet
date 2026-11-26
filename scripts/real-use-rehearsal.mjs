@@ -131,7 +131,11 @@ async function play(b) {
           const pane = `terminal-00000000-0000-4000-8000-${String(++paneN).padStart(12, '0')}-0000-4000-8000-000000000000`;
           bots.settleStart(id, { id: ask.id, state: 'started', pane });
           const file = path.join(bots.folder(id), 'helpers.json'); let list = []; try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first */ }
-          list.push({ paneId: pane, provider: 'codex', sessionId: randomUUID(), task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list)); // a real helper has its conversation
+          list.push({ paneId: pane, provider: 'codex', task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list));
+          // As a real helper: its record has no conversation id at start; its terminal's status shows one once it runs, and the
+          // bridge binds it on its 30 s pass.
+          const conversation = randomUUID();
+          pending.push({ at: clock.t + 30_000, fire: () => bots.bindHelperConversations?.(id, [{ id: pane, provider: 'codex', sessionId: conversation }]) });
           const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
           if (h.pane) replayOf.set(h.pane, pane);
           panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}`,
