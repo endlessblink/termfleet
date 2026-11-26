@@ -47,7 +47,7 @@ try {
   const { movedBotBridge, until } = await import(pathToFileURL(path.join(repo, 'scripts/lib/moved-bot-bridge.mjs')).href);
   const { chatStore, parseLines } = await import(pathToFileURL(path.join(repo, 'termcontrol/bridge/chat-store.mjs')).href);
   seedPrivateMoveFixture(root, BOT);
-  b = await movedBotBridge({ root, id: BOT, claude: true });
+  b = await movedBotBridge({ root, id: BOT, claude: true, automatic: true }); // automatic actions on: the helper-id binding is one
   // The stand-in helper is named codex in its own folder, on the service's path only (the bot's own stand-in is the other codex).
   // Shaped like a real Codex helper in his terminals (read 26 Nov, 22:45): the terminal starts the node launcher `codex`; under it
   // runs the native program, also named codex, which holds the conversation files and writer locks (and its sub-agents' too).
