@@ -83,6 +83,13 @@ export class HandOffs {
     return done;
   }
 
+  /** The work handed to this terminal is over (finished, reported or lost) and nothing new is open there: when it ended, else null. */
+  overAt(id, pane) {
+    const here = this.all(id).filter((e) => e.pane === pane);
+    if (!here.length || here.some(isOpen)) return null;
+    const last = here.at(-1);
+    return ['finished', 'reported', 'lost'].includes(last.state) ? Number(last.changedAt || last.at) || 0 : null;
+  }
   /** Finished as seen on the terminal, and the bot has not been told to look. (A finish from the agent's own record is delivered by its event.) */
   unwoken(id, pane) { return this.all(id).filter((e) => e.pane === pane && e.state === 'finished' && !e.handed && !e.wokenAt && !e.eventId && !e.held && ['screen', 'idle', 'silent'].includes(e.by)); }
 

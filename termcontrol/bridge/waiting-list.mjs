@@ -102,6 +102,22 @@ export class WaitingList {
   /** A turn of a process that is gone. */
   leftBehind(id) { return this.entries(id, ['taken', 'running']).some((e) => !this.mine.has(e.id)); }
   run(id, turnAt, resumed = false) { for (const e of this.inHand(id, ['taken']).slice()) this.change(id, e, 'running', { turnAt, ...(resumed ? { resumed: true } : {}) }); }
+  /**
+   * A note to the bot about a terminal (still working, longer than usual, quiet, recovery) written after the work handed to that terminal
+   * was over is not owed: nothing is said, it never reaches the model. A result (helper event) or a note carrying its hand-off is untouched.
+   */
+  settleAboutOver(id) {
+    let n = 0;
+    for (const e of this.entries(id).slice()) {
+      const words = String(e.words || '');
+      if (!words.startsWith('[Event, not from Noam]') || e.eventId || /\[hand-off [^\]]+\]/.test(words)) continue;
+      const pane = /\bterminal-[0-9a-f]{8}(?:-[0-9a-f]{4,12}){4,}\b/.exec(words)?.[0];
+      const ended = pane ? this.bots.handOffs.overAt(id, pane) : null;
+      if (ended == null || !(Number(e.at) >= ended)) continue;
+      this.change(id, e, 'not-owed', { reason: 'The terminal it is about had already finished its work.' }); n++;
+    }
+    return n;
+  }
   /** Kept elsewhere for his Retry: no longer waiting. */
   hold(id) { this.ready(id); const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */

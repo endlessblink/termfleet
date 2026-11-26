@@ -393,7 +393,9 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       }
       // Crashed (no progress while "working"): the bot is told once to replace it, Noam sees one line.
       let { crashed = false } = before;
-      if (state === 'stuck' && !asking && !crashed && !h.followed && !recoveryHandled(b.id, pane)) {
+      // The work handed to it is over: what the terminal looks like now is not work (TF-216).
+      const handedOver = bots.handOffs?.overAt?.(b.id, h.paneId) != null;
+      if (state === 'stuck' && !asking && !crashed && !handedOver && !h.followed && !recoveryHandled(b.id, pane)) {
         crashed = true;
         const minutes = Math.round((Number(pane.stalledForMs) || 0) / 60_000);
         // Silence alone is not a crash (a long tool call is silent too): say what is known, never order a close.
@@ -404,7 +406,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // The system, not the model, reports progress: the agent's own latest step every 5 minutes while it runs (R-21942).
       let { tickAt = 0 } = before;
       const waitingOnAssignedWork = state === 'working' && waitingForAssignedWork(bots, b.id, pane);
-      if (state === 'working' && !asking && !waitingOnAssignedWork && Number(h.at) > 0) {
+      if (state === 'working' && !asking && !waitingOnAssignedWork && !handedOver && Number(h.at) > 0) {
         const lastTick = tickAt || Number(h.at);
         if (now - lastTick >= 5 * 60_000) {
           tickAt = now;
@@ -423,7 +425,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       blockedSaid = saysBlocked || (state === 'working' ? null : blockedSaid);
       // Running far longer than such work usually takes (twice the usual, at least 30 minutes): the bot reads it once and decides; Noam is not asked (R-21839).
       let { overlong = false } = before;
-      if (state === 'working' && !asking && !waitingOnAssignedWork && !overlong && Number(h.at) > 0) {
+      if (state === 'working' && !asking && !waitingOnAssignedWork && !handedOver && !overlong && Number(h.at) > 0) {
         const usual = usualMinutes(durationsFromBots(path.dirname(bots.folder(b.id))));
         const ranMin = Math.round((now - Number(h.at)) / 60_000);
         if (usual && ranMin >= 30 && ranMin >= usual.minutes * 2) {

@@ -86,7 +86,7 @@ test('a queued message with nothing running is picked up by the system once an o
 });
 
 // Noam 2026-11-02 16:00 (bot "bots", message never answered): after a restart a pending intake whose turn NEVER started (nothing recorded as sent to the model) kept its queued message forever.
-test('after a restart a pending intake whose turn never started is released and its queued message runs; one whose turn did start is left alone', async () => {
+test('after a restart a receipt left from before (TF-215) holds nothing: the waiting message runs', async () => {
   const { bots, prompts } = make(['Working on it.']);
   const { bot } = bots.create({ name: 'Restarted', cwd: os.tmpdir() });
   const b = bots.read(bot.id);
@@ -96,12 +96,5 @@ test('after a restart a pending intake whose turn never started is released and 
   bots.resumeInterrupted();
   await settle(bots, bot.id, 1, prompts);
   assert.equal(prompts.length, 1, 'the message ran after the restart');
-  assert.equal(bots.read(bot.id).ownerTaskIntake.state, 'cancelled');
-  // a turn that did start must never be replayed
-  const { bots: b2, prompts: p2 } = make(['x']);
-  const { bot: bot2 } = b2.create({ name: 'Started', cwd: os.tmpdir() });
-  const c = b2.read(bot2.id); c.ownerTaskIntake = { state: 'pending', receiptId: 'r2', at: Date.now() - 6 * 60_000, generationId: c.generationId }; c.queued = ['already sent']; b2.write(c);
-  recordPrompt(b2.folder(bot2.id), { turnId: 't1', text: 'sent to the model', at: Date.now() - 5 * 60_000 });
-  b2.resumeInterrupted(); await wait(100);
-  assert.equal(p2.length, 0, 'no replay of a turn that started');
+  // (A turn that did start is known by its waiting entry, not by a receipt: waiting-list.test.mjs.)
 });

@@ -107,13 +107,13 @@ test('a message that comes before the cut-off turn is picked up takes nothing aw
   const n = f.asked.length; await f.resume(); assert.equal(f.asked.length, n);
 });
 
-test('a saved request that waits behind a turn is named by its entry, not by a fingerprint of its words', async (t) => {
+test('a message that waits behind a turn is its entry, named by his message, and nothing else is kept', async (t) => {
   const f = await setup(t), b = f.start();
   b.running.set(f.id, { turnId: 'x', startedAt: Date.now() });
   const msg = b.append(f.id, { role: 'operator', origin: 'owner', text: 'do it' });
-  assert.equal(b.retainBusyOwnerTask(f.id, msg, [{ id: 'R-1' }], 'do it').ok, true);
-  const intake = b.read(f.id).ownerTaskIntake, entry = f.entries(b, 'open')[0];
-  assert.ok(entry); assert.equal(intake.origins[0].waitingId, entry.id); assert.equal(entry.of, msg.id); assert.doesNotMatch(JSON.stringify(intake), /brainSha256/);
+  assert.equal(b.waitInLine(f.id, msg, [{ id: 'R-1' }], 'do it').ok, true);
+  const entry = f.entries(b, 'open')[0];
+  assert.ok(entry); assert.equal(entry.of, msg.id); assert.equal(b.read(f.id).ownerTaskIntake, undefined);
 });
 
 test('no other place keeps what waits', () => {
