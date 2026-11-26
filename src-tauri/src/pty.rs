@@ -176,6 +176,17 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         let name=if matches!(basename,"node"|"nodejs"){argv_word(&mut command)?}else{first};
         Ok(crate::pane_process::provider_for_process_name(&name))
     }
+    // The `codex` command is a node launcher; the agent is the native codex it starts, which holds the conversation (as the bridge's
+    // presence reads it). A launcher that holds no conversation itself and has exactly one child, a native codex, is not a second agent.
+    fn codex_launcher_of(pid:u32,children:&std::collections::HashSet<u32>)->bool {
+        let node=|pid:u32|File::open(format!("/proc/{pid}/cmdline")).ok().and_then(|mut f|argv_word(&mut f).ok())
+            .and_then(|first|Path::new(&first).file_name().and_then(|n|n.to_str()).map(|n|matches!(n,"node"|"nodejs")));
+        let holds_conversation=fs::read_dir(format!("/proc/{pid}/fd")).map(|fds|fds.flatten().any(|fd|fs::read_link(fd.path())
+            .is_ok_and(|target|target.to_string_lossy().contains("/.codex/sessions/")))).unwrap_or(true);
+        let only=(children.len()==1).then(||*children.iter().next().unwrap());
+        node(pid)==Some(true) && !holds_conversation
+            && only.is_some_and(|child|node(child)==Some(false) && provider_name(child).ok().flatten()==Some("codex"))
+    }
     let root = stat(input.pid)?;
     let provider = stat(input.provider_pid)?;
     if root.1 != input.root_start_time || provider.1 != input.provider_start_time { return Err("agent_input_process_changed".into()); }
@@ -200,7 +211,6 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         if sampled.len()>=256 || Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
         let sample=stat(pid)?;
         let provider=provider_name(pid)?;
-        if provider.is_some() && !parent_provider { candidates.push((pid,provider)); }
         sampled.insert(pid,sample);
         let mut tasks=0;
         let mut children=std::collections::HashSet::new();
@@ -215,7 +225,9 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
             }
         }
         if tasks==0{return Err("agent_input_process_tree_unknown".into());}
-        pending.extend(children.into_iter().map(|child|(child,parent_provider || provider.is_some())));
+        let launcher=!parent_provider && provider==Some("codex") && codex_launcher_of(pid,&children);
+        if provider.is_some() && !parent_provider && !launcher { candidates.push((pid,provider)); }
+        pending.extend(children.into_iter().map(|child|(child,parent_provider || (provider.is_some() && !launcher))));
     }
     if candidates!=vec![(input.provider_pid,Some("codex"))]{return Err("agent_input_provider_ambiguous_or_changed".into());}
     let mut identity = None;
