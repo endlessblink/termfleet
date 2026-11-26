@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-25T17:03:48.164Z",
+  "updatedAt": "2026-11-26T08:50:31.953Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21324,6 +21324,83 @@
           "at": "2026-11-25T17:03:48.163Z",
           "type": "created",
           "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-214",
+      "title": "Coach reported the same finished test twice",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 20:05:17 the coach reported the GPT terminal test done; the log flagged it as an unproven claim, the bot re-checked and sent a second answer with the same conclusion at 20:06:19. Also one English row: Agent turn ended; result unverified. First real hand-off through the new entries otherwise worked in 1 min 45 s.",
+      "rootCause": "",
+      "guard": "One finished hand-off yields one answer to him; a self-check that confirms the claim adds no second answer",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder reads why the claim was unproven at the first answer although the result had been read",
+      "history": [
+        {
+          "at": "2026-11-25T18:07:11.083Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-215",
+      "title": "Owner message sent while the bot was busy was never answered",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 23:44 coach chat: second message 3 s after the first got 'waiting more than 3 minutes without starting' and no answer ever; 26 Nov 10:00 routine reminder also waiting 45+ min unstarted",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder read-only diagnosis from the record",
+      "history": [
+        {
+          "at": "2026-11-26T08:44:04.029Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T08:50:31.915Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Proven: freshStartIfFull nulls sessions.codex at every coach turn (>10%); busy-owner receipt is sealed to that session, so promoteBusyOwnerTask fails, entry handed back, drain returns; releaseStaleIntake never frees it (settlement check ignores session and expiry). Coach blocked now; restart would free it. Belongs to one-waiting-list (second waiting store). Report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        }
+      ]
+    },
+    {
+      "id": "TF-216",
+      "title": "Finished terminal agent result never read; chat shows still working for 10 hours",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 23:51 Codex helper turn ended; coach never read or reported it; rows say still working 585 min; nudge failed: input identity unavailable; English system rows shown in a Hebrew chat",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder read-only diagnosis from the record",
+      "history": [
+        {
+          "at": "2026-11-26T08:44:04.383Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T08:50:31.953Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Result never read: same block as TF-215. False 'still working': progress tick/overlong wake/helper recovery read momentary pane state or ledger, never the hand-off entry (finished 21:51:50); Codex record ends 21:51:48. Belongs to hand-off entry foundation (3 readers left). Same report."
         }
       ]
     }
