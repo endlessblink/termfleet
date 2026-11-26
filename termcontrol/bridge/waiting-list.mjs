@@ -82,8 +82,11 @@ export class WaitingList {
   /** Read once, when the entry is added: his message or a routine owe a reply; a helper's result does until it was reported to him. */
   owesOf(id, words, message, event, bot) {
     if (message) return this.bots.messages(id).some((x) => x.id === message && x.role === 'operator') ? 'reply' : 'none';
-    // A note the bridge wrote ("[Event, not from Noam] …", "[Reply contract] …") owes none; his own words put back owe a reply.
-    if (!event) return /^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(words) ? 'none' : 'reply';
+    // Notes the bridge writes say so where they are written (wake, holdForCorrection). Anything else put back is his own words, and a
+    // text that only looks like a note is never trusted to hide a reply.
+    if (!event) return 'reply';
+    // The bridge's own review of a result it already reported ("[Internal continuation review; helper event …]") owes nothing.
+    if (!/^\[Event, not from Noam; helper event /.test(words)) return 'none';
     const pane = bot?.helperEvents?.[event]?.identity?.paneId, told = this.bots.handOffs.all(id).filter((e) => e.eventId === event || (pane && e.pane === pane)).at(-1);
     return told?.state === 'reported' ? 'none' : 'reply'; // TF-214: a second turn about a result he was already told owes nothing
   }

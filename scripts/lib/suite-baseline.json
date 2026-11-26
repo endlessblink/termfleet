@@ -204,14 +204,6 @@
   "test": "phone size: the choice has working links, the old card is no longer needed, the repeat shows once"
  },
  {
-  "file": "termcontrol/test/question-links.test.mjs",
-  "test": "a card about looks with no link is held back and the bot is told to add the link first"
- },
- {
-  "file": "termcontrol/test/question-links.test.mjs",
-  "test": "messages answered by the turn they waited behind are not answered again"
- },
- {
   "file": "termcontrol/test/redesign-mobile.test.mjs",
   "test": "dense local themes, stable avatar nodes, map grouping and wide chat survive refresh"
  },

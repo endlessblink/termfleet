@@ -24,7 +24,8 @@ test('the stalled-requests nudge wakes the bot quietly', () => {
   assert.deepEqual(calls[0][3], { quiet: true, respectOwnerStop: true });
 });
 
-test('the three self-check nudges in the bot are quiet', () => {
+test('the self-checks never ask for a second reply after one was shown: they run before it shows (S1.7, replaces the quiet S2.87 nudges)', () => {
   const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
-  assert.equal((src.match(/undefined, \{ quiet: true \}\); \/\/ S2\.87/g) || []).length, 3);
+  assert.equal((src.match(/undefined, \{ quiet: true \}\); \/\/ S2\.87/g) || []).length, 0, 'no after-showing nudge is left');
+  assert.match(src, /replyClaimProblem\(id, asked\.text/, 'the promise, ready, wait and claim checks run on the reply before it shows');
 });

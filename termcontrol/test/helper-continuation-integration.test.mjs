@@ -34,7 +34,7 @@ test('safe-next-step premature stop gets one durable parent continuation and ver
   let turns = 0;
   f.bots.turn = async (_id, text) => {
     turns++;
-    if (turns === 1) return { text: 'in_progress. Tests pass; isolated repair remains.' };
+    if (turns === 1) return { text: 'Not done yet: Tests pass; isolated repair remains.' };
     assert.match(text, /continuation/i);
     assert.equal(f.state().continuation.attempts, 1, 'budget is durable before execution');
     f.append({ e: 'status', id: 'R-1', at: 3, status: 'done', evidence: '/tmp/synthetic-test-output', open: [] });
@@ -51,7 +51,7 @@ test('safe-next-step premature stop gets one durable parent continuation and ver
 test('internal reminder no-change status stays quiet and anti-loop budget retains owed work', async t => {
   const f = fixture(t);
   let turns = 0;
-  f.bots.turn = async () => ({ text: ++turns === 1 ? 'in_progress. The requested repair remains.' : 'No update.' });
+  f.bots.turn = async () => ({ text: ++turns === 1 ? 'Not done yet: The requested repair remains.' : 'No update.' });
   await f.drain();
   assert.equal(turns, 2);
   assert.equal(f.state().continuation.state, 'owed');
@@ -107,7 +107,7 @@ test('changed assignment is not mistaken for verified resumption or resolution',
 test('host pause gate preserves obligation without automatically running another turn', async t => {
   const f = fixture(t, { gate: () => false });
   let turns = 0;
-  f.bots.turn = async () => { turns++; return { text: 'in_progress. Safe work remains.' }; };
+  f.bots.turn = async () => { turns++; return { text: 'Not done yet: Safe work remains.' }; };
   await f.drain();
   assert.equal(turns, 1);
   assert.equal(f.state().continuation.state, 'owed');

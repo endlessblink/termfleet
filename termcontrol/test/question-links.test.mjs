@@ -185,20 +185,19 @@ test('a waiting message the busy turn did not take is answered normally, with no
   assert.doesNotMatch(prompts[1], /already replied/);
 });
 
-test('a near-identical second reply in a row is hidden', async () => {
+test('a second status reply that nothing owed is kept in the record, not shown (S1.7: replaces the near-duplicate rule)', async () => {
   const same = 'Got it. The current colors stay in light mode, and the changes are only to the structure, spacing and amount of text.';
   let n = 0;
   const bots = await makeBots(async () => { n++; return { text: n === 1 ? same : `${same.replace('Got it.', 'Got it:')}` }; });
   const { bot } = bots.create({ name: 'Dup', cwd: os.tmpdir() });
   bots.send(bot.id, 'one');
   await settle(bots, bot.id);
-  bots.queues.set(bot.id, ['[Event, not from Noam] the helper finished']);
-  bots.drain(bot.id);
+  bots.wake(bot.id, 'a note the bridge wrote', undefined, { quiet: true });
   await settle(bots, bot.id);
-  const shown = bots.messages(bot.id).filter((m) => m.role === 'bot' && !m.duplicate);
+  assert.equal(n, 2, 'the note reached the model');
+  const shown = bots.messages(bot.id).filter((m) => m.role === 'bot');
   assert.equal(shown.length, 1);
-  const page = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.match(page, /m\.duplicate/);
+  assert.ok(bots.messages(bot.id).some((m) => m.entry === 'waiting' && m.owes === 'none' && /structure, spacing/.test(m.unshown?.text || '')), 'kept on its entry');
 });
 
 test('a terminal agent\'s question with links in its answers shows them on the card, chat and Agents view alike', async () => {

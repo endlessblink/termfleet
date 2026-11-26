@@ -1172,9 +1172,12 @@ export class Bots {
       owes = running && !running.toldNotes?.[about.kind] ? 'reply' : 'none';
       if (owes === 'reply') this.handOffs.set(id, running.id, running.state, { toldNotes: { ...running.toldNotes, [about.kind]: this.now() } });
     }
-    // A note carrying a helper's finished result (a hand-off finished and not yet reported to him) owes a reply, however it was seen.
-    if (!owes && handOffs.some((e) => this.handOffs.all(id).findLast((x) => x.id === e.id)?.state === 'finished')) owes = 'reply';
-    if (owes) this.queues.add(id, words, { owes }); else (this.queues.get(id) || []).push(words);
+    // A note carrying a helper's finished result owes a reply, however it was seen: a 'helper-finished' note, or one whose hand-off is
+    // finished and not yet reported. TF-214: when every hand-off it carries was already reported to him, it owes nothing.
+    const stateOf = (e) => this.handOffs.all(id).findLast((x) => x.id === e.id)?.state;
+    if (!owes && (handOffs.some((e) => stateOf(e) === 'finished') || (kind === 'helper-finished' && !(handOffs.length && handOffs.every((e) => stateOf(e) === 'reported'))))) owes = 'reply';
+    // Every other note the bridge writes here owes nothing, stored where it is written (never guessed later from its words).
+    this.queues.add(id, words, { owes: owes || 'none' });
     if (!this.running.has(id)) this.drain(id);
     return { ok: true };
   }
