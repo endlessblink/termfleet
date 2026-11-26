@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T08:50:31.953Z",
+  "updatedAt": "2026-11-26T09:11:40.062Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21351,7 +21351,7 @@
     {
       "id": "TF-215",
       "title": "Owner message sent while the bot was busy was never answered",
-      "state": "triaged",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -21373,13 +21373,41 @@
           "from": "reported",
           "to": "triaged",
           "note": "Proven: freshStartIfFull nulls sessions.codex at every coach turn (>10%); busy-owner receipt is sealed to that session, so promoteBusyOwnerTask fails, entry handed back, drain returns; releaseStaleIntake never frees it (settlement check ignores session and expiry). Coach blocked now; restart would free it. Belongs to one-waiting-list (second waiting store). Report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        },
+        {
+          "at": "2026-11-26T09:11:32.339Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Reproduced by termcontrol/test/busy-message-waits.test.mjs: red by assertion on ad6cabb7"
+        },
+        {
+          "at": "2026-11-26T09:11:32.475Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Guard test written first; verify-fix proof recorded on 5d05510100"
+        },
+        {
+          "at": "2026-11-26T09:11:39.812Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Commit 5d055101"
+        },
+        {
+          "at": "2026-11-26T09:11:39.896Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 09:06Z as unify-5d05510100. Coach answered 2660, helper result 2699 and the routine in one turn at 09:10:21Z; 10 stale notes not-owed. Not yet proven in his own real use; report: docs/handoffs/coach-slice1-report-2026-11-24.md"
         }
       ]
     },
     {
       "id": "TF-216",
       "title": "Finished terminal agent result never read; chat shows still working for 10 hours",
-      "state": "triaged",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -21401,6 +21429,34 @@
           "from": "reported",
           "to": "triaged",
           "note": "Result never read: same block as TF-215. False 'still working': progress tick/overlong wake/helper recovery read momentary pane state or ledger, never the hand-off entry (finished 21:51:50); Codex record ends 21:51:48. Belongs to hand-off entry foundation (3 readers left). Same report."
+        },
+        {
+          "at": "2026-11-26T09:11:32.578Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Reproduced by termcontrol/test/busy-message-waits.test.mjs: red by assertion on ad6cabb7"
+        },
+        {
+          "at": "2026-11-26T09:11:32.650Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Guard test written first; verify-fix proof recorded on 5d05510100"
+        },
+        {
+          "at": "2026-11-26T09:11:39.976Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Commit 5d055101"
+        },
+        {
+          "at": "2026-11-26T09:11:40.062Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 09:06Z as unify-5d05510100. Coach answered 2660, helper result 2699 and the routine in one turn at 09:10:21Z; 10 stale notes not-owed. Not yet proven in his own real use; report: docs/handoffs/coach-slice1-report-2026-11-24.md"
         }
       ]
     }
