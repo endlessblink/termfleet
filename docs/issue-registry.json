@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T20:47:25.241Z",
+  "updatedAt": "2026-11-26T22:14:47.577Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21651,6 +21651,27 @@
       "history": [
         {
           "at": "2026-11-26T20:47:25.239Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-223",
+      "title": "Agent result card and the bot's answer say the same thing twice, with no structure, a raw folder path, and no clear 'where it stands / what is next'",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 23:48 desktop, health coach: the 'agent task' card shows the agent's words as one dense paragraph ending in a raw path, labelled 'not checked yet', and directly below it the bot's answer repeats the same facts in a second unstructured block. Noam: 'זה עוד עיצוב גרוע. אין שום מבנה לדיווח + טקסט חוזר על עצמו' and 'גם לא באמת ברור לי איפה דברים עומדים ומה הלאה'.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "one 'what he sees' piece with TF-220 and TF-221: mockups of the question card, needs-you panel and result report, phone and desktop, for his approval before any visible change",
+      "history": [
+        {
+          "at": "2026-11-26T22:14:47.576Z",
           "type": "created",
           "note": null
         }
