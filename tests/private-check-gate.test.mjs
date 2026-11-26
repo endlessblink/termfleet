@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { privateCheckDecision, touched, PRIVATE_CHECK_TESTS, PRIVATE_MOVE_STEPS, RELEASE_SAFETY_ROWS, releaseSafetyRecipe } from '../scripts/lib/private-check-gate.mjs';
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
+// The stored list's checksum, computed here (as suite-gate.mjs does) so this file also runs against a release from before the list.
+const knownFailures = (() => { try { return createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(new URL('../scripts/lib/suite-baseline.json', import.meta.url), 'utf8')))).digest('hex'); } catch { return 'a'.repeat(64); } })();
 
 test('protected files need a marker for this commit; others do not', () => {
   assert.equal(privateCheckDecision({ changedFiles: ['docs/README.md'], headSha: 'abc', exists: () => false }).ok, true);
@@ -15,6 +19,7 @@ const stdout = `${PRIVATE_MOVE_STEPS.map(step => `ok   ${step}\n`).join('')}Priv
 const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(),
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
   moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }],
+  suite: { ok: true, tests: 3700, failing: 40, baselineSha256: knownFailures, baselineCount: 40, rerun: 0, reasons: [] },
   rehearsal: { policy: 'ratchet-v1', liveRelease: '/x/unify-live', head: { 'repeated-status': 3 }, live: { 'repeated-status': 5, silent: 2 } } });
 
 test('a move receipt missing any single step of the check is refused', () => {
@@ -87,6 +92,10 @@ test('protected release requires parsed same-revision complete private evidence'
     { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: false }, { botId: '6986898abbcb', passed: true }] },
     // The real-use rehearsal (S1.7): missing, or with any failed verdict, nothing ships.
     { ...receipt(), rehearsal: undefined },
+    // The whole suite (S1.7): missing, failed, or judged against another list of known failures, nothing ships.
+    { ...receipt(), suite: undefined },
+    { ...receipt(), suite: { ...receipt().suite, ok: false } },
+    { ...receipt(), suite: { ...receipt().suite, baselineSha256: 'b'.repeat(64) } },
     { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'repeated-status': 6 } } },
     { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'unasked-work': 1 }, live: { 'unasked-work': 4 } } },
     { ...receipt(), rehearsal: { ...receipt().rehearsal, policy: 'none' } }]) assert.equal(decide(value).ok, false);

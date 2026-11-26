@@ -38,6 +38,26 @@ try {
 if (r.status !== 0) await reportFailure(r, 'Private check');
 const summary = (r.stdout || '').split('\n').filter((l) => /^# (pass|fail)/.test(l)).join(' ');
 console.log(summary);
+// The whole bridge suite (S1.7): the list above is only the fast first stage. Known failures are a stored, named list that can only
+// shrink; see scripts/lib/suite-gate.mjs.
+const { suiteFiles, suiteResults, judgeSuite, baselineSha256, BASELINE_FILE, REPORTER, key: suiteKey } = await import('./lib/suite-gate.mjs');
+const suiteRoot = fs.mkdtempSync('/tmp/tf-suite-');
+let suite;
+try {
+  const suiteEnv = { ...privateProcessEnvironment(suiteRoot), TC_TEST_SOURCE_ROOT: repo };
+  const runTap = (files) => { const spec = privateProcessSpec(process.execPath, ['--test', '--test-concurrency=4', `--test-reporter=${REPORTER}`, ...files], { root: suiteRoot, env: suiteEnv, cwd: repo });
+    return spawnSync(spec.command, spec.args, { ...spec.options, stdio: 'pipe', encoding: 'utf8', timeout: 1_800_000, maxBuffer: 512 * 1024 * 1024 }); };
+  const list = JSON.parse(fs.readFileSync(path.join(repo, BASELINE_FILE), 'utf8'));
+  const results = suiteResults(runTap(suiteFiles(repo)).stdout), listed = new Set(list.map(suiteKey));
+  const fresh = [...results].filter(([k, s]) => s !== 'pass' && !listed.has(k)).map(([k]) => k);
+  const rerun = fresh.length ? suiteResults(runTap([...new Set(fresh.map((k) => k.split('::')[0]))]).stdout) : new Map();
+  let liveList = null;
+  try { const { currentRelease } = await import('./tf-release.mjs'); const live = process.env.TF_REHEARSAL_LIVE || currentRelease(); if (live) liveList = JSON.parse(fs.readFileSync(path.join(live, BASELINE_FILE), 'utf8')); } catch { liveList = null; }
+  const verdict = judgeSuite(results, list, { rerun, liveList });
+  suite = { ok: verdict.ok, tests: verdict.tests, failing: verdict.failing, baselineSha256: baselineSha256(list), baselineCount: list.length, rerun: fresh.length, reasons: verdict.reasons.slice(0, 60) };
+} finally { fs.rmSync(suiteRoot, { recursive: true, force: true }); }
+console.log(`Whole suite: ${suite.tests} tests, ${suite.failing} failing, on the list of ${suite.baselineCount} known failures${suite.rerun ? ` (${suite.rerun} rerun once)` : ''}.`);
+if (!suite.ok) await reportFailure({ status: 1, stdout: '', stderr: `The whole suite does not hold:\n${suite.reasons.join('\n')}` }, 'Whole suite');
 // Synthetic fixtures only: list, switch on, open the new screen, send a fake
 // answer and switch off for each supported identity. No real bot data is copied.
 const moves = [];
@@ -69,7 +89,7 @@ const kinds = [...new Set([...Object.keys(rehearsal.head), ...Object.keys(rehear
 console.log(`Real-use rehearsal (this commit / live): ${kinds.map((k) => `${k} ${rehearsal.head[k] || 0}/${rehearsal.live[k] || 0}`).join(', ') || 'no failures'}`);
 if (!rehearsalRatchetHolds(rehearsal)) await reportFailure({ status: 1, stdout: '', stderr: `The rehearsal ratchet does not hold: ${REHEARSAL_ZERO.filter((k) => rehearsal.head[k]).map((k) => `${k} must be 0`).concat(kinds.filter((k) => (rehearsal.head[k] || 0) > (rehearsal.live[k] || 0)).map((k) => `${k} grew past the live release`)).join('; ')}.` }, 'Real-use rehearsal');
 const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
-  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves, rehearsal };
+  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, suite, moves, rehearsal };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }
 fs.mkdirSync(markerDir(), { recursive: true });

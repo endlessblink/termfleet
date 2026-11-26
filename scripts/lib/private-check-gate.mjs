@@ -138,6 +138,11 @@ export function rehearsalRatchetHolds(r) {
   if (REHEARSAL_ZERO.some((k) => (r.head[k] || 0) !== 0)) return false;
   return Object.entries(r.head).every(([k, n]) => Number.isInteger(n) && n >= 0 && n <= (r.live[k] || 0));
 }
+export function wholeSuiteHolds(s) {
+  if (!s || s.ok !== true || !Number.isInteger(s.tests) || s.tests <= 0) return false;
+  try { return s.baselineSha256 === createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(new URL('./suite-baseline.json', import.meta.url), 'utf8')))).digest('hex'); }
+  catch { return false; }
+}
 export function validPrivateCheckReceipt(receipt, head) {
   if (!/^[0-9a-f]{40,64}$/.test(head || '') || receipt?.version !== 1 || receipt.kind !== 'termfleet-private-check'
     || receipt.head !== head || receipt.scope !== 'isolated-fake-provider' || !Number.isFinite(Date.parse(receipt.at))) return false;
@@ -148,6 +153,8 @@ export function validPrivateCheckReceipt(receipt, head) {
   const total = count('tests'), pass = count('pass'), fail = count('fail'), cancelled = count('cancelled'), skipped = count('skipped'), todo = count('todo');
   if (!(total > 0 && pass === total && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0)) return false;
   if (!Array.isArray(receipt.moves) || receipt.moves.length !== PRIVATE_MOVE_BOTS.length) return false;
+  // The whole suite against the stored list of known failures, as it is in this checkout.
+  if (!wholeSuiteHolds(receipt.suite)) return false;
   // The real-use rehearsal (scripts/real-use-rehearsal.mjs), as a ratchet against the live release.
   if (!rehearsalRatchetHolds(receipt.rehearsal)) return false;
   return PRIVATE_MOVE_BOTS.every(botId => {

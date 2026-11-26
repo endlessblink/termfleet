@@ -11,7 +11,8 @@ for(const phase of ['unit','move'])test(`private-check drains large ${phase} fai
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const repo=path.join(root,'repo'),receipts=path.join(root,'receipts');
   const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
-  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs'])write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/suite-gate.mjs','scripts/lib/suite-reporter.mjs'])write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  write('scripts/lib/suite-baseline.json','[]\n');
   const output=`const flush=(stream,text)=>new Promise((resolve,reject)=>stream.write(text,error=>error?reject(error):resolve()));
     await flush(process.stdout,'x'.repeat(240000)+'\\nFINAL_STDOUT_DIAGNOSTIC\\n');
     await flush(process.stderr,'y'.repeat(240000)+'\\nFINAL_STDERR_DIAGNOSTIC\\n');`;
@@ -69,8 +70,9 @@ test('private-check pins unit and move source to its clean checkout despite an i
   const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
   fs.mkdirSync(foreign);fs.writeFileSync(path.join(foreign,'tested-source.txt'),'foreign implementation');
   write('tested-source.txt','canonical implementation');
-  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/private-bridge-environment.mjs'])
+  for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/private-bridge-environment.mjs','scripts/lib/suite-gate.mjs','scripts/lib/suite-reporter.mjs'])
     write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
+  write('scripts/lib/suite-baseline.json','[]\n');
   for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
     ? `import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
        test('executes canonical implementation',()=>{assert.equal(process.env.TC_TEST_SOURCE_ROOT,process.cwd());assert.equal(fs.readFileSync(path.join(process.env.TC_TEST_SOURCE_ROOT,'tested-source.txt'),'utf8'),'canonical implementation');});`
@@ -94,6 +96,6 @@ test('private-check pins unit and move source to its clean checkout despite an i
   assert.equal(result.status,0,result.stdout+result.stderr);
   const files=fs.readdirSync(receipts);assert.equal(files.length,1);
   const receipt=JSON.parse(fs.readFileSync(path.join(receipts,files[0]),'utf8'));
-  assert.equal(receipt.moves.length,2); assert.equal(receipt.rehearsal.policy,'ratchet-v1');
+  assert.equal(receipt.moves.length,2); assert.equal(receipt.rehearsal.policy,'ratchet-v1'); assert.equal(receipt.suite.ok,true);
   assert.equal(fs.readFileSync(path.join(foreign,'tested-source.txt'),'utf8'),'foreign implementation');
 });
