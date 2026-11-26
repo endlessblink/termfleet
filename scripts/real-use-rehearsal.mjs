@@ -55,9 +55,9 @@ async function play(b) {
   const root = fs.mkdtempSync(path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(), 'tf-rehearsal-')), dir = path.join(root, 'bots'), home = path.join(root, 'home');
   for (const f of ['.codex', '.claude']) fs.mkdirSync(path.join(home, f), { recursive: true });
   const start = 1_800_000_000_000, events = b.events;
-  const v = compress(events.map((e) => e.at)), restarts = [], cutDone = new Set();
+  const v = compress([...events.map((e) => e.at), ...(b.wakes || []).map((w) => w.at)]), restarts = [], cutDone = new Set();
   clock.t = start; clock.began = realNow();
-  const log = { runs: [], sides: [], nudges: [], checks: [], unlinked: new Set() };
+  const log = { runs: [], sides: [], nudges: [], checks: [], unlinked: new Set(), sends: [] }, replayOf = new Map(); // real terminal -> its replayed one
   const panes = new Map(); let paneN = 0;
   // Which of the replayed messages an entry is: its marker M-<n> (a turn can start before send() returns).
   // Only an entry of his message itself (`of`), never a note that quotes it.
@@ -72,9 +72,23 @@ async function play(b) {
   let pending = []; // { at, fire, turn }
   // A turn no message of his started is played as the next recorded real turn of the same kind (helper finished, recovery, or the
   // bridge's own follow-up of a reply): the stand-in repeats what the real bot tried there; the bridge decides what it allows.
-  const cursor = { 'helper-finished': 0, recovery: 0, chained: 0 }, wakesOf = (k) => (b.wakes || []).filter((w) => w.kind === k);
+  // Matched by time: the unused recorded turn of the same kind nearest to now on the compressed clock, within an hour.
+  const usedWakes = new Set(), wakeNear = (k) => {
+    let best = null; for (const w of b.wakes || []) { if (w.kind !== k || usedWakes.has(w)) continue; const d = Math.abs(start + v(w.at) - clock.t); if (d <= 60 * 60_000 && (!best || d < best.d)) best = { w, d }; }
+    if (best) usedWakes.add(best.w); return best?.w || null;
+  };
   const wakeKind = (words) => /Automatic helper recovery/.test(words) ? 'recovery' : /has finished|ended turn|turn ended|finished its turn/.test(words) ? 'helper-finished' : 'chained';
   let lastRoot = null;
+  // A recorded turn of his bot that this replay did not cause by itself within 10 minutes (its trigger is not replayed: a closing
+  // reply, a left-over mid-turn message, a check of his) is raised as a neutral note at that time; the bridge turns it into a turn.
+  const forced = [], raised = new Set();
+  const raiseMissing = () => {
+    for (const w of b.wakes || []) {
+      if (usedWakes.has(w) || raised.has(w) || start + v(w.at) + 10 * 60_000 > clock.t || start + v(w.at) + 60 * 60_000 < clock.t) continue;
+      raised.add(w); usedWakes.add(w); forced.push(w);
+      current.wake(id, { 'helper-finished': 'Rehearsal note: the terminal agent you started has finished.', recovery: 'Automatic helper recovery: a helper was idle.', chained: 'Rehearsal note: a follow-up.' }[w.kind] || 'Rehearsal note.', undefined, { quiet: true });
+    }
+  };
   const make = () => {
     const bots = new Bots({ dir, checks: { home, socket: '/nonexistent' }, notify: () => {},
       fill: (bot) => (turnOf(bots, bot.id)?.turn?.fresh ? 18 : null),
@@ -91,7 +105,7 @@ async function play(b) {
         // The bridge may ask again inside one turn (a reply it sends back to be rewritten): that is the same turn, and quick.
         const ev = taken.map((x) => byN.get(x))[0], words = bots.queues.entries(id, ['taken', 'running']).map((e) => String(e.words || '')).join('\n') || String(text);
         const kind = ev ? (ev.kind === 'routine' ? 'routine' : 'owner') : wakeKind(words);
-        const wake = !ev && !again ? wakesOf(kind)[cursor[kind]++] : null, about = [...panes.values()].find((p) => words.includes(p.id));
+        const wake = !ev && !again ? (forced.length ? forced.shift() : wakeNear(kind)) : null, about = [...panes.values()].find((p) => words.includes(p.id));
         // Whose work this turn is: his message, a schedule, or (for a turn he did not start) the work it follows up.
         const root = kind === 'owner' ? 'owner' : kind === 'routine' ? 'routine' : about?.root || lastRoot || 'none';
         if (!again) lastRoot = root;
@@ -112,8 +126,21 @@ async function play(b) {
           const file = path.join(bots.folder(id), 'helpers.json'); let list = []; try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* the first */ }
           list.push({ paneId: pane, provider: 'codex', task: `Helper work ${paneN}`, name: `Helper ${paneN}`, at: clock.t }); fs.writeFileSync(file, JSON.stringify(list));
           const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
+          if (h.pane) replayOf.set(h.pane, pane);
           panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}`,
             root, old: Boolean(h.old), reqs: h.reqs || [], kind, about: about?.id || null, at: clock.t, his: kind === 'owner' });
+        } });
+        // Work it sent to a helper it had already started goes through the bridge's own admission for a send (the step the send command
+        // asks before anything is typed). Nothing is typed here; the bridge decides whether such a send is let through.
+        for (const sd of again ? [] : plan.sends || []) pending.push({ at: clock.t + sd.after, fire: () => {
+          const to = replayOf.get(sd.pane); if (!to) return;
+          const delivery = `D-${Math.random().toString(16).slice(2, 10)}`;
+          const r = bots.noteDelivery(id, { state: 'asked', delivery, pane: to, provider: 'codex', to: 'a helper', words: 'More work for the helper.', kind: 'send', owes: sd.reqs.length > 0, task: 'Helper work' });
+          if (!r?.ok) return;
+          log.sends.push({ at: clock.t, root, kind, reqs: sd.reqs, old: sd.old });
+          // The record holds only sends that reached the helper: it received it and worked again, as the real one did.
+          bots.noteDelivery(id, { delivery, state: 'received' });
+          const p = panes.get(to); if (p) p.ends = Math.max(p.ends, clock.t + 2 * 60_000);
         } });
         return new Promise((resolve) => pending.push({ turn: true, at: clock.t + dur, fire: () => resolve({ text: `About: your message. Stand-in answer ${taken.length ? 'to ' + taken.map((x) => 'M-' + x).join(', ') : 'to a note ' + log.runs.length}.${(plan.says || []).map((k) => ({ promise: ' I\'ll start a helper agent for this.', claim: ' All done.', waiting: ' I am waiting for your answer.' })[k] || '').join('')}${plan.question ? '\n\n[question]\nWhich way should I go?\n- One way\n- The other way\n[/question]' : ''}` }) }));
       } });
@@ -163,6 +190,7 @@ async function play(b) {
       if (r?.message?.id) sent.push({ id: r.message.id, at: clock.t, kind: i.e.kind, n });
       await settle();
     }
+    if (!current.running.size) raiseMissing();
     if (!busy || clock.t >= nextSweep) { const s0 = realNow(); await sweep(); stats.sweeps++; stats.sweepMs += realNow() - s0; nextSweep = clock.t + SWEEP; }
     await settle();
     if (process.env.REHEARSAL_DEBUG && guard % 500 === 0) console.error(`step ${guard} virtual ${Math.round((clock.t - start) / 60_000)}/${Math.round((end - start) / 60_000)} min, sweeps ${stats.sweeps} (${stats.sweepMs} ms), busy ${Boolean(busy)}, runs ${log.runs.length}, inputs left ${inputs.length}`);
@@ -211,6 +239,8 @@ function judge({ b, rows, log, sent, panes, restarts }) {
   for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }
   // TF-217: status answers with no new fact. A visible reply from a turn that neither a message of his nor a new helper result started.
   for (const run of log.runs.filter((r) => !r.again && ['chained', 'recovery'].includes(r.kind))) { const r = replyTo(run); if (r) fails.push({ kind: 'repeated-status', msg: null, what: `a ${run.kind === 'recovery' ? 'recovery' : 'follow-up'} turn wrote another status reply with no new message or result` }); }
+  // Work sent to a helper from a turn not owed to him (no message of his in its chain): visible and red until the send door checks it.
+  for (const sd of log.sends.filter((x) => x.reqs.length && x.root !== 'owner')) fails.push({ kind: 'unowed-send', msg: null, what: `work sent to a helper from a ${sd.kind} turn owed to ${sd.root === 'routine' ? 'a routine' : 'no message of his'}` });
   // A row nobody caused: an error, except one that follows a restart.
   for (const r of rows.filter((r) => r.role === 'error')) if (!restarts.some((t) => r.at >= t && r.at - t < 5 * 60_000)) fails.push({ kind: 'error-row', msg: null, what: String(r.text).replace(/M-\d+/g, 'M-n').slice(0, 90) });
   // The invariant: nothing waits open with no path to run.

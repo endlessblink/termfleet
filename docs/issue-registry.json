@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T11:46:25.542Z",
+  "updatedAt": "2026-11-26T12:12:56.209Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21504,6 +21504,27 @@
       "history": [
         {
           "at": "2026-11-26T11:16:15.662Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-219",
+      "title": "A refused or lost send to a finished helper makes its terminal count as working again",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "handOffs.overAt reads only the latest entry for a terminal. A send that never reached the helper (refused or lost) becomes that latest entry, so the earlier finished work no longer counts as over, and flicker writes 'still working' lines again. Rehearsal: 11 of 12 false lines on in-control followed such a send. Freelance-desk had about 10 refused sends to finished helpers on 26 Nov morning.",
+      "rootCause": "",
+      "guard": "real-use rehearsal false-working verdict",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder: overAt ignores hand-off entries of a send that never reached the agent (refused, or lost before received) when deciding whether a terminal's work is over; guard test first.",
+      "history": [
+        {
+          "at": "2026-11-26T12:12:56.208Z",
           "type": "created",
           "note": null
         }

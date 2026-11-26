@@ -38,6 +38,9 @@ export function botTrace(folder, settings, since, restarts = [], captured = new 
   const rows = chatRows(folder).filter((r) => Number(r.at) > 0).sort((a, b) => a.at - b.at);
   const fresh = (() => { try { return fs.readFileSync(path.join(folder, 'fresh-start.log'), 'utf8').split('\n').map((l) => Date.parse(l.split(' ')[0])).filter(Number.isFinite); } catch { return []; } })();
   const replies = rows.filter((r) => r.role === 'bot' && !r.side);
+  // A hand-off row starts a helper when it is the first for its terminal; a later one sends that helper more work.
+  const firstFor = new Map(); for (const h of rows) if (h.role === 'handoff' && h.pane && !firstFor.has(h.pane)) firstFor.set(h.pane, h);
+  const isStart = (h) => firstFor.get(h.pane) === h || h.to === 'a new terminal agent';
   const events = [];
   for (const r of rows) {
     if (Number(r.at) < since) continue;
@@ -50,22 +53,28 @@ export function botTrace(folder, settings, since, restarts = [], captured = new 
       const turn = reply ? { dur: clamp(reply.at - start, 5_000, 20 * 60_000), question: Boolean(reply.question), fresh: fresh.some((t) => t >= start - 3_000 && t <= start + 5_000), ...(cut ? { cut: cut - start } : {}) } : null;
       // Helpers that turn started, when they ended, and every time after that the old system saw the terminal "working" again.
       const helpers = !reply ? [] : helpersIn(start, reply);
-      events.push({ at: r.at, kind: routine ? 'routine' : r.answerTo ? 'answer' : 'owner', turn: turn && { ...turn, ...shape(reply, says) }, helpers, ...(reply ? { start } : {}) });
+      events.push({ at: r.at, kind: routine ? 'routine' : r.answerTo ? 'answer' : 'owner', turn: turn && { ...turn, ...shape(reply, says) }, helpers, sends: reply ? sendsIn(start, reply) : [], ...(reply ? { start } : {}) });
     } else if (r.role === 'note' && /^Stopped/.test(String(r.text || ''))) events.push({ at: r.at, kind: 'stop' });
   }
   // Turns no message of his started (a helper finished, a recovery, the bridge's own check of a reply): replayed by kind, in order.
   const own = new Set(events.map((e) => e.start).filter(Boolean)), wakes = [];
   for (const reply of replies) {
     const start = Number(reply.answered); if (!start || start < since || own.has(start)) continue;
-    wakes.push({ at: start, kind: trigger(rows, start), dur: clamp(reply.at - start, 5_000, 20 * 60_000), ...shape(reply, says), helpers: helpersIn(start, reply) });
+    wakes.push({ at: start, kind: trigger(rows, start), dur: clamp(reply.at - start, 5_000, 20 * 60_000), ...shape(reply, says), helpers: helpersIn(start, reply), sends: sendsIn(start, reply) });
+  }
+  function sendsIn(start, reply) {
+    return rows.filter((h) => h.role === 'handoff' && h.pane && h.at >= start && h.at <= reply.at && !isStart(h)).map((h) => {
+      const reqs = [...new Set([...reqsOf(h), ...(assigned.get(h.pane) || [])])];
+      return { after: clamp(h.at - start, 0, 20 * 60_000), pane: h.pane, reqs, old: reqs.length > 0 && reqs.every((id) => (captured.get(id) ?? Infinity) < start - 12 * 3_600_000) };
+    });
   }
   function helpersIn(start, reply) {
-    return rows.filter((h) => h.role === 'handoff' && h.pane && h.at >= start && h.at <= reply.at).map((h) => {
+    return rows.filter((h) => h.role === 'handoff' && h.pane && h.at >= start && h.at <= reply.at && isStart(h)).map((h) => {
         const done = rows.find((e) => e.at > h.at && e.pane === h.pane && (e.system === 'finished' || e.helperCompletionId));
         const ended = done ? done.at : null;
         const blips = ended ? rows.filter((e) => e.at > ended + 60_000 && (String(e.text || '').includes(h.pane) || (isTick(e) && rows.some((w) => Math.abs(w.at - e.at) < 2_000 && String(w.text || '').includes(h.pane))))).map((e) => e.at - ended) : [];
         const reqs = [...new Set([...reqsOf(h), ...(assigned.get(h.pane) || [])])];
-        return { after: clamp(h.at - start, 0, 20 * 60_000), runs: ended ? clamp(ended - h.at, 30_000, 6 * 3_600_000) : null, blips: [...new Set(blips.map((b) => Math.round(b / 1000) * 1000))],
+        return { pane: h.pane, after: clamp(h.at - start, 0, 20 * 60_000), runs: ended ? clamp(ended - h.at, 30_000, 6 * 3_600_000) : null, blips: [...new Set(blips.map((b) => Math.round(b / 1000) * 1000))],
           reqs, old: reqs.length > 0 && reqs.every((id) => (captured.get(id) ?? Infinity) < start - 12 * 3_600_000) };
       });
   }
