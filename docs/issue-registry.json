@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T09:11:40.062Z",
+  "updatedAt": "2026-11-26T11:16:15.663Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21457,6 +21457,48 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Shipped 26 Nov 09:06Z as unify-5d05510100. Coach answered 2660, helper result 2699 and the routine in one turn at 09:10:21Z; 10 stale notes not-owed. Not yet proven in his own real use; report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        }
+      ]
+    },
+    {
+      "id": "TF-217",
+      "title": "A scheduled routine made a bot resume an old request by itself and chain five helpers",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 07:00-08:40 Freelance-desk_dev: after the 07:00 routine the bot picked up the old request 'it keeps losing context' (R-23879) unasked, started 5 Codex helpers in a row because each finished helper refused follow-ups (agent_input_provider_ambiguous_or_changed), posted about 12 status answers, then stopped on a folder-access question",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "feed into the real-use rehearsal; belongs to the rule: only an owner message or his schedule may act, and to send-door (follow-up into a finished helper)",
+      "history": [
+        {
+          "at": "2026-11-26T10:01:18.398Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-218",
+      "title": "A waiting entry that carries his message does not always say which message it is",
+      "state": "reported",
+      "severity": "low",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Real-use rehearsal on 5d055101 (4 weeks of traffic, 12 bots): 23 waiting entries hold his words without naming his message: 13 cut-off turns picked up again, 5 messages left from a busy turn after the quick answer, 4 with saved question states, 1 typed answer to a question. Answered correctly, but the list cannot say whose they are, so a later reader (or a rule like TF-215's) can lose track of them.",
+      "rootCause": "",
+      "guard": "scripts/real-use-rehearsal.mjs counts them (unlinkedEntries); not a failing verdict yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder: every path that puts his words back into the list passes of: <his message id> (front() for a cut-off turn, the left-over mid-turn message, the question answer); then make the rehearsal fail on any.",
+      "history": [
+        {
+          "at": "2026-11-26T11:16:15.662Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
