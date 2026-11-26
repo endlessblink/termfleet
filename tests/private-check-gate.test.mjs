@@ -14,7 +14,8 @@ const unit = { exitCode: 0, stdout: '# tests 1\n# pass 1\n# fail 0\n# cancelled 
 const stdout = `${PRIVATE_MOVE_STEPS.map(step => `ok   ${step}\n`).join('')}Private move check passed on ${head.slice(0, 10)}.\n`;
 const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(),
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
-  moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }] });
+  moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }],
+  rehearsal: { exitCode: 0, stdout: 'ok   x messages 4\nrehearsal of /x: 12 bots, 400 messages, 0 failures, 132 s\n' } });
 
 test('a move receipt missing any single step of the check is refused', () => {
   for (const step of PRIVATE_MOVE_STEPS) {
@@ -83,6 +84,10 @@ test('protected release requires parsed same-revision complete private evidence'
     { ...receipt(), unit: { ...unit, stdout: unit.stdout.replace('# tests 1','# tests 2').replace('# skipped 0','# skipped 1') } },
     { ...receipt(), tests: [] },
     { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: true }] },
-    { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: false }, { botId: '6986898abbcb', passed: true }] }]) assert.equal(decide(value).ok, false);
+    { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: false }, { botId: '6986898abbcb', passed: true }] },
+    // The real-use rehearsal (S1.7): missing, or with any failed verdict, nothing ships.
+    { ...receipt(), rehearsal: undefined },
+    { ...receipt(), rehearsal: { exitCode: 0, stdout: 'rehearsal of /x: 12 bots, 400 messages, 3 failures, 132 s\n' } },
+    { ...receipt(), rehearsal: { exitCode: 1, stdout: 'rehearsal of /x: 12 bots, 400 messages, 0 failures, 132 s\n' } }]) assert.equal(decide(value).ok, false);
   assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs'], headSha: head, read: () => '{bad json' }).ok, false);
 });
