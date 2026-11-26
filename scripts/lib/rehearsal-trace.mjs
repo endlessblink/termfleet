@@ -5,6 +5,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+/**
+ * Which recorded real turn a background turn of the replay plays (S1.7, manager 26 Nov): always one of the same kind. A note the
+ * replay raised for a real turn it did not cause carries that turn's mark and plays exactly it; any other background turn plays the
+ * unused real turn of its own kind nearest in time, within an hour. A turn never takes a real turn of another kind, so the same saved
+ * trace gives the same starts on every version, however many background turns that version makes.
+ */
+export const WAKE_MARK = /\[rehearsal wake (\d+)\]/;
+export function pickWake({ wakes = [], used, kind, words = '', now, at = (w) => w.at, within = 60 * 60_000, raised = new Set() }) {
+  const marked = WAKE_MARK.exec(words);
+  if (marked) { const w = wakes[Number(marked[1])]; if (w && w.kind === kind && !used.has(w)) { used.add(w); return w; } return null; }
+  let best = null;
+  for (const w of wakes) { if (w.kind !== kind || used.has(w) || raised.has(w)) continue; /* a raised one waits for its own note */ const d = Math.abs(at(w) - now); if (d <= within && (!best || d < best.d)) best = { w, d }; }
+  if (best) used.add(best.w);
+  return best?.w || null;
+}
+
 export function chatRows(folder) {
   const db = path.join(folder, 'record', 'record.sqlite');
   if (fs.existsSync(db)) {

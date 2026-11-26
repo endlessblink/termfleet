@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { realTrace } from './lib/rehearsal-trace.mjs';
+import { realTrace, pickWake } from './lib/rehearsal-trace.mjs';
 
 const repo = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const arg = (name, def = null) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
@@ -73,20 +73,18 @@ async function play(b) {
   // A turn no message of his started is played as the next recorded real turn of the same kind (helper finished, recovery, or the
   // bridge's own follow-up of a reply): the stand-in repeats what the real bot tried there; the bridge decides what it allows.
   // Matched by time: the unused recorded turn of the same kind nearest to now on the compressed clock, within an hour.
-  const usedWakes = new Set(), wakeNear = (k) => {
-    let best = null; for (const w of b.wakes || []) { if (w.kind !== k || usedWakes.has(w)) continue; const d = Math.abs(start + v(w.at) - clock.t); if (d <= 60 * 60_000 && (!best || d < best.d)) best = { w, d }; }
-    if (best) usedWakes.add(best.w); return best?.w || null;
-  };
+  const usedWakes = new Set(), wakeNear = (k, words) => pickWake({ wakes: b.wakes || [], used: usedWakes, raised, kind: k, words, now: clock.t, at: (w) => start + v(w.at) });
   const wakeKind = (words) => /Automatic helper recovery/.test(words) ? 'recovery' : /has finished|ended turn|turn ended|finished its turn/.test(words) ? 'helper-finished' : 'chained';
   let lastRoot = null;
   // A recorded turn of his bot that this replay did not cause by itself within 10 minutes (its trigger is not replayed: a closing
   // reply, a left-over mid-turn message, a check of his) is raised as a neutral note at that time; the bridge turns it into a turn.
-  const forced = [], raised = new Set();
+  const raised = new Set();
   const raiseMissing = () => {
     for (const w of b.wakes || []) {
       if (usedWakes.has(w) || raised.has(w) || start + v(w.at) + 10 * 60_000 > clock.t || start + v(w.at) + 60 * 60_000 < clock.t) continue;
-      raised.add(w); usedWakes.add(w); forced.push(w);
-      current.wake(id, { 'helper-finished': 'Rehearsal note: the terminal agent you started has finished.', recovery: 'Automatic helper recovery: a helper was idle.', chained: 'Rehearsal note: a follow-up.' }[w.kind] || 'Rehearsal note.', undefined, { quiet: true });
+      raised.add(w);
+      const mark = ` [rehearsal wake ${(b.wakes || []).indexOf(w)}]`;
+      current.wake(id, ({ 'helper-finished': 'Rehearsal note: the terminal agent you started has finished.', recovery: 'Automatic helper recovery: a helper was idle.', chained: 'Rehearsal note: a follow-up.' }[w.kind] || 'Rehearsal note.') + mark, w.kind === 'helper-finished' ? 'helper-finished' : undefined, { quiet: true });
     }
   };
   const make = () => {
@@ -108,7 +106,7 @@ async function play(b) {
         // S1.7: a correction of a held reply is written like a real agent would: the same answer without what the check refused.
         // It is not one of the real background turns, so it takes none of their places.
         const correcting = /Your reply was not shown to Noam|^\[Testing handoff blocked\]|^\[Closing reply needed\]/m.test(words), correction = !ev && correcting;
-        const wake = !ev && !again && !correction ? (forced.length ? forced.shift() : wakeNear(kind)) : null, about = [...panes.values()].find((p) => words.includes(p.id));
+        const wake = !ev && !again && !correction ? wakeNear(kind, words) : null, about = [...panes.values()].find((p) => words.includes(p.id));
         // Whose work this turn is: his message, a schedule, or (for a turn he did not start) the work it follows up.
         const root = kind === 'owner' ? 'owner' : kind === 'routine' ? 'routine' : about?.root || lastRoot || 'none';
         if (!again) lastRoot = root;
