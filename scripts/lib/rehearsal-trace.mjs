@@ -87,12 +87,12 @@ export async function realTrace({ botsDir, releasesDir, ledgerFile = null, days 
   const since = Date.now() - days * 864e5, bots = [];
   const restarts = (() => { try { return fs.readdirSync(releasesDir).filter((n) => n.startsWith('unify-')).map((n) => fs.statSync(path.join(releasesDir, n)).mtimeMs).filter((t) => t >= since).sort((a, b) => a - b); } catch { return []; } })();
   // When each of his requests was captured (ids and times only), from the requirements ledger.
-  const captured = new Map(), assigned = new Map();
-  try { for (const l of fs.readFileSync(ledgerFile, 'utf8').split('\n')) { if (!l) continue; let r; try { r = JSON.parse(l); } catch { continue; } if (r.e === 'capture' && r.id && !captured.has(r.id)) captured.set(r.id, Number(r.at)); if (r.e === 'assign' && r.id && r.pane) assigned.set(r.pane, [...(assigned.get(r.pane) || []), r.id]); } } catch { /* no ledger */ }
+  const captured = new Map(), assigned = new Map(), findings = new Set();
+  try { for (const l of fs.readFileSync(ledgerFile, 'utf8').split('\n')) { if (!l) continue; let r; try { r = JSON.parse(l); } catch { continue; } if (r.e === 'capture' && r.id && !captured.has(r.id)) captured.set(r.id, Number(r.at)); if (r.e === 'assign' && r.id && r.pane) assigned.set(r.pane, [...(assigned.get(r.pane) || []), r.id]); if (r.e === 'status' && r.id && r.evidence) findings.add(r.id); } } catch { /* no ledger */ }
   const plans = (() => { try { return JSON.parse(fs.readFileSync(path.join(botsDir, 'provider-state.json'), 'utf8')).bots || {}; } catch { return {}; } })();
   for (const id of fs.readdirSync(botsDir).filter((x) => /^[0-9a-f]{12}$/.test(x)).sort()) {
     let settings; try { settings = { ...readState(path.join(botsDir, id)), ...(plans[id] || {}) }; } catch { continue; }
     bots.push({ id, ...botTrace(path.join(botsDir, id), settings, since, restarts, captured, assigned, says) });
   }
-  return { since, days, restarts, bots };
+  return { since, days, restarts, bots, findings: [...findings] };
 }

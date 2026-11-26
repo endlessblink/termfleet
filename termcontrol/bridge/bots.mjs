@@ -2,7 +2,8 @@ import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
 import { HandOffs, isOwed } from './hand-offs.mjs';
 import { Deliveries, withAgent } from './deliveries.mjs';
-import { WaitingList } from './waiting-list.mjs';
+import { WaitingList, turnCause } from './waiting-list.mjs';
+import { lastCommitAt } from './code-age.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -2567,14 +2568,22 @@ export class Bots {
    */
   /** New direct-exec helper admission; no historical claim or batch upgrade. */
   /** One start, one entry: asked, then started or refused with its reason. Never drawn; the bot says the reason in its own words. */
-  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null, task = null } = {}) {
+  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null, task = null, requestIds = [] } = {}) {
     const id = caller?.botId, bot = this.read(id), slot = this.running.get(id);
     if (!bot) return { ok: false, reason: 'That bot no longer exists.' };
     const text = (value, n) => typeof value === 'string' && value ? value.slice(0, n) : null;
-    const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
-    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '' });
+    // TF-217 (Noam: an old request is never resumed blindly): the turn's stored cause decides; flows with their own scope keep it.
+    const ids = Array.isArray(requestIds) ? [...new Set(requestIds.map(String).filter((x) => /^R-\d+$/.test(x)))] : [];
+    const cause = slot && !slot.coordination && !slot.agentTask && !slot.ownerWorkflow ? slot.cause || { kind: 'none' } : null;
+    const stale = cause?.kind === 'message' && ids.length ? this.staleFindings(id, ids, text(cwd, 400) || bot.cwd) : null;
+    const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', ...(ids.length ? { requestIds: ids } : {}), ...(stale ? { stale } : {}), form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
+    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '', ...(cause ? { for: cause } : {}) });
     let reason = null;
     if (caller.issuingTurnId && (!slot || slot.turnId !== caller.issuingTurnId || slot.cancelled)) reason = 'This turn was stopped or is over.';
+    else if (cause?.kind === 'none') reason = 'Nothing was started: this turn was not started by a message of Noam or by one of his routines. You may read and report; new work waits for his word.';
+    else if (cause?.kind === 'routine' && ids.length) reason = "Nothing was started: this turn belongs to a routine, which may start only its own job, not work on Noam's requests. Say what you found; he decides when he writes.";
+    else if (cause?.kind === 'message' && ids.some((x) => !this.hisRequest(id, x))) reason = 'Nothing was started: name only open requests of Noam from this chat.';
+    else if (cause && cause.kind !== 'message' && form === 'own-words') reason = 'Nothing was started: a start in his own words needs a turn started by his message.';
     // A start from his own words is his authority alone: it waits for his open questions and approvals, his newer message and a pause.
     else if (form === 'own-words') {
       let open = null; try { open = pendingChatQuestions(this.strictTaskChat(id)); } catch { reason = 'His open questions could not be read.'; }
@@ -2583,7 +2592,22 @@ export class Bots {
       else if (this.queues.get(id)?.length || this.sides.get(id)?.pending?.length) reason = 'A newer message from Noam is waiting.';
     }
     if (reason) { this.settleStart(id, { id: entry.id, state: 'refused', reason }); return { ok: false, id: entry.id, reason }; }
-    return { ok: true, id: entry.id };
+    return { ok: true, id: entry.id, ...(stale ? { stale } : {}) };
+  }
+
+  /** One of his open requests in this chat. */
+  hisRequest(id, requestId) {
+    try { const it = loadRequirements({ dir: this.reqDir() }).items.get(requestId); return it?.source === `bot:${id}` && !['done', 'dropped', 'context'].includes(it.status); } catch { return false; }
+  }
+
+  /** Findings saved for these requests are older than the last change of the code (the start's folder), or than a day: work on them
+   * starts by re-reading the current state. Null when nothing was saved for them. */
+  staleFindings(id, ids, folder) {
+    let items; try { items = loadRequirements({ dir: this.reqDir() }).items; } catch { return null; }
+    const findingsAt = Math.max(0, ...ids.map((x) => items.get(x)).filter((it) => it?.evidence).map((it) => Number(it.statusRecordedAt || it.statusAt) || 0));
+    if (!findingsAt) return null;
+    const codeAt = lastCommitAt(folder);
+    return (codeAt && codeAt > findingsAt) || this.now() - findingsAt > 24 * 3_600_000 ? { findingsAt, codeAt, ids } : null;
   }
 
   /** The first started or refused stands. `asked` may be given again to add where it is reserved. */
@@ -3363,7 +3387,10 @@ export class Bots {
       const text = this.withSideNotes(id, (digest ? `${digest}\n\n` : '') + (eventIds.length ? this.openQuestionNote(id) : '') + (since ? `${alreadyAnsweredNote(since.text)}\n\n` : '') + (texts.length === 1 ? texts[0] : texts.map((t, i) => `(${i + 1}) ${t}`).join('\n\n')));
       const echo = [...(this.echoes.get(id) || [])];
       this.echoes.delete(id);
-      this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds });
+      // TF-217: what this turn is owed to, from the entries it took (stored on them once); kept for what the bridge adds during and after it.
+      // (An entry from before this rule has no stored cause: it is read from where it came, by the same rule as a new one.)
+      const cause = turnCause(this.queues.inHand(id, ['taken']).map((e) => e.cause ? e : { ...e, cause: this.queues.causeOf(id, String(e.words || ''), e.of || null, e.eventId || null, this.read(id)) })); (this.lastCause ??= new Map()).set(id, cause);
+      this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds, cause });
       this.returnIfReset(id);
       this.freshStartIfFull(id);
       {
@@ -3939,9 +3966,8 @@ export class Bots {
     let left = [];
     try { left = takeSteer(this.folder(id)); } catch { left = []; }
     if (!left.length) return;
-    const queue = this.queues.get(id) || [];
-    queue.push(...nextTurnText(left));
-    this.queues.set(id, queue);
+    // His own messages that reached a turn and were left for the next one: owed to his message.
+    for (const words of nextTurnText(left)) this.queues.add(id, words, { cause: { kind: 'message' } });
   }
 
   /** Questions the side responder answered, put in front of the bot's next turn so its memory stays whole. */
@@ -4151,7 +4177,7 @@ export class Bots {
         this.append(id, { role: 'error', text: `${bot.name} was cut off twice by restarts and could not finish. Ask again when you are ready.` });
       } else if (cut) {
         this.append(id, { role: 'system', text: `${bot.name} was cut off by a restart and is picking up where it was.` });
-        this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`]);
+        this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`], { cause: was.cause });
         this.resumed.add(id);
       }
       const queue = this.queues.get(id);
@@ -4250,7 +4276,11 @@ export class Bots {
     if (ownerReturnScope && !this.ownerReturnScope(id,ownerReturnScope,this.running.get(id)?.ownerAssignmentId)) return {error:'The original owner request binding could not be confirmed.'};
     const requestScope = coordinationScope?.requestIds || ownerReturnScope?.requestIds;
     const open = this.openWork(id).filter(item => !requestScope || requestScope.includes(item.id));
-    if (open.length) {
+    const hisTurn = !this.running.get(id) || this.running.get(id).coordination || this.running.get(id).cause?.kind === 'message';
+    if (open.length && !hisTurn && !requestScope) {
+      section('open-requests');
+      text = `${text}\n\n[Noam has ${open.length} open request${open.length === 1 ? '' : 's'} in this chat. This turn was not started by a message of his, so they are background here: each needs his word before any work on it. Do not start or continue work on them in this turn; say what you know if this turn is about them.]`;
+    } else if (open.length) {
       const shown = open.slice(0, 15).map((w) => `- ${w.id} [${w.status}] ${String(w.words || '').replace(/\s+/g, ' ').slice(0, 180)}${w.where ? ` (handed to ${w.where})` : ''}`).join('\n');
       section('open-requests');
       text = `${text}\n\n[Your open requests from Noam: ${open.length}${open.length > 15 ? ' (newest 15 shown; `termfleet-asks items` lists all)' : ''}. ${requestScope ? 'Only these exact requests belong to this bounded check. Other history remains outside this turn; do not change or republish it. Before ending, each scoped request must be accounted for:' : 'You own every one. Before ending this turn, each must be moving:'} handed to a working terminal, finished and marked, asked about, or marked dropped/context if it is not a task. Never tell Noam you do not know what is open.\n${shown}]`;
@@ -4261,7 +4291,7 @@ export class Bots {
       if(retained.length){section('existing-assignments');text+=`\n\n[Existing task assignments, host identity metadata only. Process the newest owner input first. Cancellation or changed task scope must be retained; do not acknowledge those tasks. If an original task is still authorized and this input only follows its progress, explicitly acknowledge its exact claim with termfleet-team review-assignment <claimId> during this turn. This gates its already admitted unused return, grants no new permission, and cannot bypass questions, denials, pause or cancellation.]\n${JSON.stringify(retained)}`;}
     }
     const extras = coordinationScope ? { card: '', handover: '[This is a bounded coordination check. The current attributed request set restricts this attempt; prior conversation is context, never a new task or approval. Return only the short observed result or exact blocker.]' }
-      : { card: this.memory(id).card(), handover: bot.handover || freshStartHandover(bot, this.messages(id), text) };
+      : { card: this.memory(id).card(), handover: ((h) => hisTurn ? h : String(h || '').replace(/Noam's unfinished requests, in his words:\n(?:- .*(?:\n|$))*\n?/, ''))(bot.handover || freshStartHandover(bot, this.messages(id), text)) };
     if (this.actionEvidence) {
       const evidence = retrieveActionEvidence({ bot_id: id, requests: open, query: filters => this.actionEvidence.queryActionEvidence(filters), now: this.now() });
       section('action-evidence');

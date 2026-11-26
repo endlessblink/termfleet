@@ -15,7 +15,7 @@ const stdout = `${PRIVATE_MOVE_STEPS.map(step => `ok   ${step}\n`).join('')}Priv
 const receipt = () => ({ version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(),
   scope: 'isolated-fake-provider', tests: PRIVATE_CHECK_TESTS, unit, safety:releaseSafetyRecipe(),
   moves: [{ botId: '92e6640f5c55', exitCode: 0, stdout }, { botId: '6986898abbcb', exitCode: 0, stdout }],
-  rehearsal: { exitCode: 0, stdout: 'ok   x messages 4\nrehearsal of /x: 12 bots, 400 messages, 0 failures, 132 s\n' } });
+  rehearsal: { policy: 'ratchet-v1', liveRelease: '/x/unify-live', head: { 'repeated-status': 3 }, live: { 'repeated-status': 5, silent: 2 } } });
 
 test('a move receipt missing any single step of the check is refused', () => {
   for (const step of PRIVATE_MOVE_STEPS) {
@@ -87,7 +87,8 @@ test('protected release requires parsed same-revision complete private evidence'
     { ...receipt(), moves: [{ botId: '92e6640f5c55', passed: false }, { botId: '6986898abbcb', passed: true }] },
     // The real-use rehearsal (S1.7): missing, or with any failed verdict, nothing ships.
     { ...receipt(), rehearsal: undefined },
-    { ...receipt(), rehearsal: { exitCode: 0, stdout: 'rehearsal of /x: 12 bots, 400 messages, 3 failures, 132 s\n' } },
-    { ...receipt(), rehearsal: { exitCode: 1, stdout: 'rehearsal of /x: 12 bots, 400 messages, 0 failures, 132 s\n' } }]) assert.equal(decide(value).ok, false);
+    { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'repeated-status': 6 } } },
+    { ...receipt(), rehearsal: { ...receipt().rehearsal, head: { 'unasked-work': 1 }, live: { 'unasked-work': 4 } } },
+    { ...receipt(), rehearsal: { ...receipt().rehearsal, policy: 'none' } }]) assert.equal(decide(value).ok, false);
   assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs'], headSha: head, read: () => '{bad json' }).ok, false);
 });

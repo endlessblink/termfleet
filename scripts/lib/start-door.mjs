@@ -27,7 +27,7 @@ export function askStart(request, env = process.env) {
   const reply = post({ op: 'ask', ...request }, env);
   if (!reply?.id) return { refused: reply?.reason || 'The start could not be recorded, so nothing was started.' };
   if (reply.ok !== true) return { refused: reply.reason || 'The start was refused.' };
-  open = { id: reply.id };
+  open = { id: reply.id, ...(reply.stale ? { stale: reply.stale } : {}) };
   env[START_ENTRY_ENV] = reply.id; // a command this one calls belongs to the same entry
   return open;
 }

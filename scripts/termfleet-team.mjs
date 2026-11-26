@@ -621,8 +621,14 @@ async function main(argv) {
   if (command === 'start') {
     const byProject = typeof flags['project-id'] === 'string' ? flags['project-id'] : null;
     const ownWords = byProject && !['task', 'task-file', 'file'].some(key => flags[key] !== undefined);
+    // The requests this start serves go with the ask: the bridge decides by the turn's cause (TF-217) and says whether saved findings are stale.
+    const askedIds = (() => { try {
+      const words = typeof flags.task === 'string' ? flags.task : ['task-file', 'file'].map((k) => typeof flags[k] === 'string' ? readFileSync(flags[k], 'utf8') : '').join('\n');
+      const owner = flags['owner-words'] === undefined ? null : findOwnerWords(String(flags['owner-words']), { botId: caller.kind === 'bot' ? caller.botId : null });
+      return requirementIds(flags, words, { selfId, ownerWords: owner }).ids || [];
+    } catch { return []; } })();
     const entry = askStart({ form: flags['continuation-scope'] !== undefined ? 'scoped' : ownWords ? 'own-words' : 'task', provider: typeof flags.provider === 'string' ? flags.provider : null,
-      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null, task: terminalName(flags.name, typeof flags.task === 'string' ? flags.task : flags.title) || null });
+      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null, task: terminalName(flags.name, typeof flags.task === 'string' ? flags.task : flags.title) || null, requestIds: askedIds });
     if (entry?.refused) fail(`Not started: ${entry.refused}`, 4);
     if (flags['project-id'] !== undefined && !byProject) fail('--project-id needs the id of a saved project.', 2);
     if (byProject) {
@@ -708,6 +714,8 @@ async function main(argv) {
     const reqs = taskText ? requirementIds(flags, taskText, { selfId, ownerWords }) : { ids: [] };
     if (reqs.error) fail(reqs.error);
     const delivery = taskText ? newDeliveryId() : null;
+    // Saved findings older than the last change of the code: the helper re-reads the current state before it continues (TF-217).
+    if (taskText && entry?.stale) taskText = `Saved findings for ${entry.stale.ids.join(', ')} are older than the last code change${entry.stale.codeAt ? ` (${new Date(entry.stale.codeAt).toISOString().slice(0, 16)}Z)` : ' or than a day'}: re-read the current state first, then continue.\n\n${taskText}`;
     if (taskText) {
       if (flags['continuation-scope'] !== undefined) {
         const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error);

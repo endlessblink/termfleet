@@ -85,7 +85,8 @@ export class HandOffs {
 
   /** The work handed to this terminal is over (finished, reported or lost) and nothing new is open there: when it ended, else null. */
   overAt(id, pane) {
-    const here = this.all(id).filter((e) => e.pane === pane);
+    // An entry the rule closed at its own start (old work nobody saw end) says nothing about the work: it is not counted.
+    const here = this.all(id).filter((e) => e.pane === pane && e.reason !== SETTLED_AT_START);
     if (!here.length || here.some(isOpen)) return null;
     const last = here.at(-1);
     return ['finished', 'reported', 'lost'].includes(last.state) ? Number(last.changedAt || last.at) || 0 : null;

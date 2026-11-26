@@ -82,15 +82,18 @@ test('private-check pins unit and move source to its clean checkout despite an i
     console.log('Private move check passed on '+execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim().slice(0,10)+'.');`);
   write('scripts/real-use-rehearsal.mjs',`import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';
     assert.equal(fs.readFileSync(path.join(process.cwd(),'tested-source.txt'),'utf8'),'canonical implementation');
+    const at=process.argv.indexOf('--json');fs.writeFileSync(process.argv[at+1],JSON.stringify({results:[{fails:[]}]}));
     console.log('rehearsal of fixture: 1 bots, 1 messages, 0 failures, 0 s');`);
+  write('scripts/tf-release.mjs','export const currentRelease=()=>null;');
+  const live=path.join(root,'live');fs.mkdirSync(path.join(live,'termcontrol/bridge'),{recursive:true});fs.writeFileSync(path.join(live,'termcontrol/bridge/bots.mjs'),'');
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
   }
-  const env={...process.env,TC_TEST_SOURCE_ROOT:foreign,TF_PRIVATE_CHECK_DIR:receipts};delete env.NODE_TEST_CONTEXT;
+  const env={...process.env,TC_TEST_SOURCE_ROOT:foreign,TF_PRIVATE_CHECK_DIR:receipts,TF_REHEARSAL_LIVE:path.join(root,'live')};delete env.NODE_TEST_CONTEXT;
   const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
   assert.equal(result.status,0,result.stdout+result.stderr);
   const files=fs.readdirSync(receipts);assert.equal(files.length,1);
   const receipt=JSON.parse(fs.readFileSync(path.join(receipts,files[0]),'utf8'));
-  assert.equal(receipt.moves.length,2); assert.equal(receipt.rehearsal.exitCode,0);
+  assert.equal(receipt.moves.length,2); assert.equal(receipt.rehearsal.policy,'ratchet-v1');
   assert.equal(fs.readFileSync(path.join(foreign,'tested-source.txt'),'utf8'),'foreign implementation');
 });

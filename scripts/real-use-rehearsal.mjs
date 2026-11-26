@@ -57,7 +57,7 @@ async function play(b) {
   const start = 1_800_000_000_000, events = b.events;
   const v = compress([...events.map((e) => e.at), ...(b.wakes || []).map((w) => w.at)]), restarts = [], cutDone = new Set();
   clock.t = start; clock.began = realNow();
-  const log = { runs: [], sides: [], nudges: [], checks: [], unlinked: new Set(), sends: [] }, replayOf = new Map(); // real terminal -> its replayed one
+  const log = { runs: [], sides: [], nudges: [], checks: [], unlinked: new Set(), sends: [] }, replayOf = new Map(), seeded = { findings: new Set() }; // real terminal -> its replayed one
   const panes = new Map(); let paneN = 0;
   // Which of the replayed messages an entry is: its marker M-<n> (a turn can start before send() returns).
   // Only an entry of his message itself (`of`), never a note that quotes it.
@@ -119,7 +119,7 @@ async function play(b) {
         if ((saved.active || saved.provider) === 'codex') options.onEvent?.({ session: saved.sessions?.codex || `standin-${clock.t}` });
         // The helpers its real turn started, at the same point of the turn.
         for (const h of again ? [] : plan.helpers || []) pending.push({ at: clock.t + h.after, fire: () => {
-          const ask = bots.askStart({ botId: id, issuingTurnId: turnId }, { form: 'task', provider: 'codex', task: `Helper work ${paneN + 1}` });
+          const ask = bots.askStart({ botId: id, issuingTurnId: turnId }, { form: 'task', provider: 'codex', task: `Helper work ${paneN + 1}`, requestIds: h.reqs || [] });
           if (!ask.ok) return;
           const pane = `terminal-00000000-0000-4000-8000-${String(++paneN).padStart(12, '0')}-0000-4000-8000-000000000000`;
           bots.settleStart(id, { id: ask.id, state: 'started', pane });
@@ -128,7 +128,7 @@ async function play(b) {
           const ends = clock.t + (h.runs == null ? 10 * 60_000 : Math.min(h.runs, GAP)), blip = compress([0, ...h.blips]);
           if (h.pane) replayOf.set(h.pane, pane);
           panes.set(pane, { id: pane, n: paneN, ends, blips: h.blips.map((x) => ends + blip(x)), session: `helper-${paneN}`,
-            root, old: Boolean(h.old), reqs: h.reqs || [], kind, about: about?.id || null, at: clock.t, his: kind === 'owner' });
+            root, old: Boolean(h.old), reqs: h.reqs || [], kind, about: about?.id || null, at: clock.t, his: kind === 'owner', stale: Boolean(ask.stale), onFindings: (h.reqs || []).some((r) => seeded.findings.has(r)) });
         } });
         // Work it sent to a helper it had already started goes through the bridge's own admission for a send (the step the send command
         // asks before anything is typed). Nothing is typed here; the bridge decides whether such a send is let through.
@@ -151,6 +151,16 @@ async function play(b) {
   let current = make();
   const { bot } = current.create({ name: 'Rehearsal', cwd: root, provider: b.provider || 'codex', fallback: b.fallback && b.fallback !== b.provider ? b.fallback : null });
   const id = bot.id; { const s = current.read(id); s.active = b.active || s.provider; current.write(s); }
+  // The requests his real starts named exist in this chat as his open requests, captured a day before the replay begins; those that had
+  // saved findings have them from then too. A start names them, and the bridge judges it as it would live.
+  {
+    const ids = [...new Set([...events.flatMap((e) => [...(e.helpers || []), ...(e.sends || [])]), ...(b.wakes || []).flatMap((w) => [...w.helpers, ...(w.sends || [])])].flatMap((h) => h.reqs || []))];
+    const at = start - 24 * 3_600_000 - 60_000, withFindings = new Set(trace.findings || []), req = current.reqDir();
+    fs.mkdirSync(req, { recursive: true });
+    fs.appendFileSync(path.join(req, 'ledger.jsonl'), ids.map((rid) => [JSON.stringify({ v: 1, e: 'capture', id: rid, n: Number(rid.slice(2)), words: 'An earlier request of his.', msgId: 'earlier', at, project: 'rehearsal', source: `bot:${id}`, askN: null, part: 1, of: 1, kind: 'sentence', topics: [] }),
+      ...(withFindings.has(rid) ? [JSON.stringify({ v: 1, e: 'status', id: rid, status: 'partial', note: 'saved findings', evidence: 'findings.md', by: 'rehearsal', at: at + 1, recordedAt: at + 1 })] : [])].join('\n')).join('\n') + (ids.length ? '\n' : ''));
+    seeded.findings = new Set(ids.filter((rid) => withFindings.has(rid)));
+  }
   let keeper = null;
   if (b.record) { await moveToRecord(current.folder(id), { approved: true }); keeper = new RecordKeeper({ retryMs: 50 }); keeper.keep(current.folder(id)); current = make(); }
   const paneList = () => [...panes.values()].map((p) => ({ id: p.id, provider: 'codex', alive: true, sessionId: p.session, runtimeRunId: p.session,
@@ -233,7 +243,11 @@ function judge({ b, rows, log, sent, panes, restarts }) {
   }
   // TF-217: work nobody asked for. A helper the bridge let start for an old request (captured more than 12 h before), in a turn that
   // carried no message of his: a schedule or a follow-up turn resumed it by itself.
-  for (const p of panes.values()) if (p.old && !p.his) fails.push({ kind: 'unasked-work', msg: null, what: `a helper started for an old request in a ${p.kind} turn, with no message of his` });
+  // (The rule: a turn owed to his message may start work on any of his open requests in this chat; a routine only its own job, which
+  // names no request; a turn owed to nothing starts nothing. Which turn is owed to what is followed here through the chain.)
+  for (const p of panes.values()) if (p.root === 'none' || (p.root === 'routine' && p.reqs.length)) fails.push({ kind: 'unasked-work', msg: null, what: p.root === 'none' ? `a helper started in a ${p.kind} turn that no message or routine of his started` : `a routine's ${p.kind} turn started a helper for his requests` });
+  // Work continued on saved findings more than a day old (or older than the code) without the mark to re-read the current state first.
+  for (const p of panes.values()) if (p.onFindings && !p.stale) fails.push({ kind: 'stale-unmarked', msg: null, what: `a helper continued a request on day-old saved findings without being told to re-read first` });
   // TF-217: a helper replaced instead of continued. A new helper for the same request, started in the turn about the one that just
   // finished or went idle, while that one was still there to receive the follow-up.
   for (const p of panes.values()) { const a = p.about && panes.get(p.about); if (a && p.reqs.some((r) => a.reqs.includes(r)) && ['helper-finished', 'recovery'].includes(p.kind)) fails.push({ kind: 'replaced-helper', msg: null, what: `a ${p.kind} turn started a new helper for the same request instead of continuing the one it was about` }); }

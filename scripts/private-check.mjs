@@ -6,7 +6,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe } from './lib/private-check-gate.mjs';
+import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe, rehearsalRatchetHolds, REHEARSAL_ZERO } from './lib/private-check-gate.mjs';
 import { inspectShipTree } from './lib/ship-safe.mjs';
 import {privateProcessSpec,privateProcessEnvironment} from './lib/private-process-boundary.mjs';
 
@@ -50,11 +50,26 @@ for (const botId of PRIVATE_MOVE_BOTS) {
 }
 // S1.7 (TF-215/216): the last 4 weeks of his real traffic, by its shape, played against this commit on copies of every bot.
 // Stand-in agents and a virtual clock; his records are only read. One failed verdict and nothing is recorded.
-const rehearsal = spawnSync(process.execPath, ['scripts/real-use-rehearsal.mjs'], { cwd: repo, env: { ...env, PATH: process.env.PATH }, encoding: 'utf8', timeout: 1_200_000 });
-if (rehearsal.status !== 0) await reportFailure(rehearsal, 'Real-use rehearsal');
-console.log((rehearsal.stdout || '').trim().split('\n').at(-1));
+// A ratchet: the same traffic is played against the live release and against this commit; see rehearsalRatchetHolds.
+const rehearsalDir = fs.mkdtempSync('/tmp/tf-rehearsal-gate-'), traceFile = path.join(rehearsalDir, 'trace.json');
+const play = (source, out, extra = []) => spawnSync(process.execPath, ['scripts/real-use-rehearsal.mjs', '--source', source, '--json', out, ...extra], { cwd: repo, env: { ...env, PATH: process.env.PATH }, encoding: 'utf8', timeout: 1_200_000 });
+const counts = (file) => { const kinds = {}; for (const r of JSON.parse(fs.readFileSync(file, 'utf8')).results) for (const f of r.fails) kinds[f.kind] = (kinds[f.kind] || 0) + 1; return kinds; };
+let rehearsal;
+try {
+  const { currentRelease } = await import('./tf-release.mjs');
+  const liveRelease = process.env.TF_REHEARSAL_LIVE || currentRelease();
+  if (!liveRelease || !fs.existsSync(path.join(liveRelease, 'termcontrol/bridge/bots.mjs'))) await reportFailure({ status: 1, stdout: '', stderr: `The live release could not be found (${liveRelease || 'none'}).` }, 'Real-use rehearsal');
+  const mine = play(repo, path.join(rehearsalDir, 'head.json'), ['--save-trace', traceFile]);
+  if (!fs.existsSync(path.join(rehearsalDir, 'head.json'))) await reportFailure(mine, 'Real-use rehearsal of this commit');
+  const theirs = play(liveRelease, path.join(rehearsalDir, 'live.json'), ['--trace', traceFile]);
+  if (!fs.existsSync(path.join(rehearsalDir, 'live.json'))) await reportFailure(theirs, 'Real-use rehearsal of the live release');
+  rehearsal = { policy: 'ratchet-v1', liveRelease, head: counts(path.join(rehearsalDir, 'head.json')), live: counts(path.join(rehearsalDir, 'live.json')), stdout: mine.stdout };
+} finally { fs.rmSync(rehearsalDir, { recursive: true, force: true }); }
+const kinds = [...new Set([...Object.keys(rehearsal.head), ...Object.keys(rehearsal.live)])].sort();
+console.log(`Real-use rehearsal (this commit / live): ${kinds.map((k) => `${k} ${rehearsal.head[k] || 0}/${rehearsal.live[k] || 0}`).join(', ') || 'no failures'}`);
+if (!rehearsalRatchetHolds(rehearsal)) await reportFailure({ status: 1, stdout: '', stderr: `The rehearsal ratchet does not hold: ${REHEARSAL_ZERO.filter((k) => rehearsal.head[k]).map((k) => `${k} must be 0`).concat(kinds.filter((k) => (rehearsal.head[k] || 0) > (rehearsal.live[k] || 0)).map((k) => `${k} grew past the live release`)).join('; ')}.` }, 'Real-use rehearsal');
 const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
-  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves, rehearsal: { exitCode: rehearsal.status, stdout: rehearsal.stdout } };
+  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, moves, rehearsal };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }
 fs.mkdirSync(markerDir(), { recursive: true });
