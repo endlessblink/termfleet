@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T12:44:49.905Z",
+  "updatedAt": "2026-11-26T13:00:41.178Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21540,7 +21540,7 @@
     {
       "id": "TF-219",
       "title": "A refused or lost send to a finished helper makes its terminal count as working again",
-      "state": "reported",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -21555,6 +21555,41 @@
           "at": "2026-11-26T12:12:56.208Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-26T13:00:40.952Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:40.997Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.086Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.132Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.177Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
         }
       ]
     }
