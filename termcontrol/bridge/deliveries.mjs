@@ -10,6 +10,7 @@
  * refused are final; a lost one that is found in the receiver's record later becomes received. Half an hour, like a hand-off: long
  * enough for an agent that reads its input only after a long step, short enough that nobody waits for nothing.
  */
+import os from 'node:os';
 import path from 'node:path';
 import { adapterFor } from './feed.mjs';
 import { scanDeliveryReceipt, freshDeliveryReceipt } from './delivery-reconciliation.mjs';
@@ -31,6 +32,9 @@ export const validDelivery = (value) => typeof value === 'string' && /^D-[0-9a-f
 const word = (value, n) => (typeof value === 'string' && value ? value.replace(/\s+/g, ' ').trim().slice(0, n) : null);
 
 /** Does the receiver's own record hold this message as input it read? */
+/** TermFleet's own child-task store, where a closed card's message is handed over as a file. */
+export const childTaskStore = (env = process.env) => path.join(env.XDG_DATA_HOME?.trim() || path.join(os.homedir(), '.local', 'share'), 'terminal-workspace', 'child-tasks');
+
 export function receiverProof(entry, pane = null, { transcriptPath = (p) => adapterFor(p)?.transcriptPath(p), fresh = freshDeliveryReceipt, now = Date.now() } = {}) {
   const provider = entry.provider || pane?.provider, since = Number(entry.since || entry.at) || 0;
   if (!keepsRecord(provider) || !validDelivery(entry.delivery)) return null;
@@ -39,7 +43,8 @@ export function receiverProof(entry, pane = null, { transcriptPath = (p) => adap
     let file = null; try { file = transcriptPath({ ...(pane || {}), id: entry.pane, cwd: pane?.cwd || entry.cwd, provider, sessionId }); } catch { file = null; }
     if (!file) continue;
     mapped = true;
-    const proof = scanDeliveryReceipt({ file, provider, sessionId, delivery: entry.delivery, since, now, bytes: TAIL });
+    const proof = scanDeliveryReceipt({ file, provider, sessionId, delivery: entry.delivery, since, now, bytes: TAIL,
+      ...(entry.taskFile ? { taskFile: entry.taskFile, taskDigest: entry.taskDigest, taskStore: childTaskStore() } : {}) });
     if (proof) return proof;
   }
   // No conversation is linked to this terminal: the mark is random and was typed into it alone, so the record that has it as input is its own.
@@ -65,11 +70,13 @@ export class Deliveries {
   awaited(id, handOff) { const e = handOff?.delivery ? this.get(id, handOff.delivery) : null; return Boolean(e) && keepsRecord(e.provider) && OPEN.has(e.state); }
 
   /** Before any input. False: it could not be recorded, so nothing may be sent. */
-  begin(id, { pane, delivery, provider = null, sessionId = null, cwd = null, to = null, words = null, kind = 'send', owes = false, task = null, requestIds = [] }) {
+  begin(id, { pane, delivery, provider = null, sessionId = null, cwd = null, to = null, words = null, kind = 'send', owes = false, task = null, requestIds = [], taskFile = null, taskDigest = null }) {
     if (!this.bots.read(id) || typeof pane !== 'string' || !pane || !validDelivery(delivery)) return false;
     this.settleOld(id);
     if (this.get(id, delivery)) return false;
-    this.add(id, { state: 'asked', pane: pane.slice(0, 200), delivery, ...(Array.isArray(requestIds) && requestIds.length ? { requestIds: requestIds.filter((x) => /^R-\d+$/.test(String(x))).slice(0, 40) } : {}), provider: word(provider, 20), sessionId: word(sessionId, 80), cwd: typeof cwd === 'string' ? cwd.slice(0, 400) : null, to: word(to, 200), words: typeof words === 'string' ? words.trim().slice(0, 600) : null, kind: word(kind, 20) });
+    // A message handed over as a task file: its exact path and content digest, stored when the send is asked (closed-card continue).
+    const handed = typeof taskFile === 'string' && path.isAbsolute(taskFile) && /^[0-9a-f]{64}$/.test(String(taskDigest)) ? { taskFile: taskFile.slice(0, 600), taskDigest } : {};
+    this.add(id, { state: 'asked', ...handed, pane: pane.slice(0, 200), delivery, ...(Array.isArray(requestIds) && requestIds.length ? { requestIds: requestIds.filter((x) => /^R-\d+$/.test(String(x))).slice(0, 40) } : {}), provider: word(provider, 20), sessionId: word(sessionId, 80), cwd: typeof cwd === 'string' ? cwd.slice(0, 400) : null, to: word(to, 200), words: typeof words === 'string' ? words.trim().slice(0, 600) : null, kind: word(kind, 20) });
     if (owes) this.bots.handOffs.begin(id, { state: 'asked', pane: pane.slice(0, 200), task: word(task, 200) || '', kind: 'send', delivery });
     return true;
   }
@@ -109,7 +116,8 @@ export class Deliveries {
     const entry = this.get(id, delivery);
     if (!entry || entry.settledOld || !(OPEN.has(entry.state) || entry.state === 'lost')) return entry?.state === 'received';
     const proof = receiverProof(entry, pane, { now: Math.max(this.bots.now(), Date.now()), ...(this.bots.receiverRecords || {}) });
-    return Boolean(proof && this.set(id, delivery, 'received', { proof: { sessionId: proof.session_id, file: path.basename(proof.file || ''), offset: proof.offset } }));
+    // "Told to read the file" is recorded as such: the agent was given the file that holds the message, not shown that it read it.
+    return Boolean(proof && this.set(id, delivery, 'received', { proof: { sessionId: proof.session_id, file: path.basename(proof.file || ''), offset: proof.offset, ...(proof.toldToRead ? { how: 'told to read the file' } : {}) } }));
   }
 
   /** What the bot's own command says. It may say what it did, never that the agent received it: that is looked up here. */

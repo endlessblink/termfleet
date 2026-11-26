@@ -13,10 +13,10 @@
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { spawn as launch, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { paneSidecarPath, statusDir } from "./lib/agent-status-paths.mjs";
 import { ancestors, argv as procArgv, isProviderProcess } from "./lib/single-chat-owner.mjs";
 import { resolveCodexPaneId } from "./lib/codex-pane-owner.mjs";
@@ -252,9 +252,10 @@ export function stageChildTask(text) {
 function resolveTask(options) {
   const given = ["task", "task-file", "dropoff"].filter((key) => options[key] !== undefined);
   if (given.length !== 1) fail(`give exactly one of --task, --task-file, --dropoff\n${USAGE}`);
-  const stash = (text, label) => {
-    // Long text never rides on a command line: the child reads it from a private file.
-    const file = stageChildTask(text);
+  const stash = (text, label, staged = null) => {
+    // Long text never rides on a command line: the child reads it from a private file. A file already staged in that store is used
+    // as it is (its exact path is what a receipt names: the send door's closed-card continue).
+    const file = staged || stageChildTask(text);
     // A bare "Read <file>" pointer names no work, so the card had nothing to show as the
     // helper's Goal and fell back to the agent's own guess (report 2026-10-14). The goal
     // rides in front of the pointer, where the opening-request reader finds it.
@@ -308,7 +309,9 @@ function resolveTask(options) {
     if (!existsSync(file) || !statSync(file).isFile()) fail(`--task-file not found: ${file}`);
     const text = readFileSync(file, "utf8").trim();
     if (!text) fail("--task-file is empty");
-    return stash(text, options.title ?? text.split("\n")[0].slice(0, 80));
+    const store = join(dataRoot(), "child-tasks");
+    const staged = dirname(file) === store && basename(file).startsWith(HELPER_TASK_PREFIX) && !lstatSync(file).isSymbolicLink() ? file : null;
+    return stash(text, options.title ?? text.split("\n")[0].slice(0, 80), staged);
   }
   const text = options.task.trim();
   if (!text) fail("--task is empty");

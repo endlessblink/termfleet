@@ -204,7 +204,7 @@ try {
     const runs = states().slice(runs2);
     step('[changed service] the new card continues the same conversation, and no other helper started', runs.length === 1 && runs[0].mode === 'resume' && runs[0].started === conversation, runs);
     const after2 = await until('delivery received in the new card', () => deliveries().slice(seen2).find((e) => e.state === 'received') || null, 30000).catch(() => null);
-    step('[changed service] that delivery is received, proven by the conversation\'s own record', after2?.proof?.sessionId === conversation, deliveries().slice(seen2));
+    step('[changed service] the new card was told to read the stored task file, proven by the conversation\'s own record and recorded as that (not as read in full)', after2?.proof?.sessionId === conversation && after2?.proof?.how === 'told to read the file' && /child-tasks\//.test(after2?.taskFile || ''), deliveries().slice(seen2));
     // 6. Claude under his rule: a finished Claude helper's resume is refused until his rule allows it, then allowed.
     const claudeHelper = path.join(helperBin, 'claude'); fs.writeFileSync(claudeHelper, `#!${process.execPath}\n${fs.readFileSync(native, 'utf8')}`, { mode: 0o700 });
     const cid = '0b5ee1a0-0000-4000-8000-0000000000cc', claudePane = `${PANE.slice(0, -2)}cc`;

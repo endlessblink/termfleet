@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -27,7 +28,20 @@ function userText(row, provider, sessionId) {
 /** The caller must select this file from the exact provider/session, never a cwd scan.
  * Only bounded structured user-input records are inspected; no text is returned.
  */
-export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since, now = Date.now(), bytes = MAX_BYTES }) {
+/** The send door's closed-card continue (manager, 26 Nov): a message handed over as a task file counts as "told to read the file" only
+ * when that exact file is in TermFleet's own child-task store (no link), and its content still matches the digest stored when the
+ * send was asked and carries this delivery's mark. Never any file with the mark, and never the mark on a visible goal line. */
+export function taskFileHolds({ taskFile, taskDigest, taskStore, delivery }) {
+  try {
+    if (typeof taskFile !== 'string' || !path.isAbsolute(taskFile) || !/^[0-9a-f]{64}$/.test(String(taskDigest)) || typeof taskStore !== 'string') return false;
+    if (path.dirname(taskFile) !== taskStore || fs.realpathSync(path.dirname(taskFile)) !== fs.realpathSync(taskStore)) return false;
+    if (!fs.lstatSync(taskFile).isFile()) return false;
+    const content = fs.readFileSync(taskFile);
+    return crypto.createHash('sha256').update(content).digest('hex') === taskDigest && content.includes(`[delivery ${delivery}]`);
+  } catch { return false; }
+}
+
+export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since, now = Date.now(), bytes = MAX_BYTES, taskFile = null, taskDigest = null, taskStore = null }) {
   const after = time(since), until = time(now);
   if (!file || !['codex', 'claude'].includes(provider) || !sessionId || !deliveryId(delivery) || !Number.isFinite(after) || !Number.isFinite(until) || after > until) return null;
   const limit = Math.min(MOST_BYTES, Math.max(1, Math.trunc(bytes) || MAX_BYTES));
@@ -49,7 +63,8 @@ export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since
     const start = Math.max(0, stat.size - limit);
     const buffer = Buffer.alloc(stat.size - start);
     fs.readSync(fd, buffer, 0, buffer.length, start);
-    if (!buffer.includes(delivery)) return null;
+    const told = typeof taskFile === 'string' && buffer.includes(taskFile) && taskFileHolds({ taskFile, taskDigest, taskStore, delivery });
+    if (!buffer.includes(delivery) && !told) return null;
     let cursor = 0;
     if (start > 0) {
       const previous = Buffer.alloc(1); fs.readSync(fd, previous, 0, 1, start - 1);
@@ -70,6 +85,8 @@ export function scanDeliveryReceipt({ file, provider, sessionId, delivery, since
       for (const token of text.matchAll(/\[delivery (D-[0-9a-f]{8})\]/g)) {
         if (token[1] === delivery) return { session_id: sessionId, file, offset, observed_at: observed };
       }
+      // Told to read the file that holds the message: not the message received in full.
+      if (told && text.includes(taskFile)) return { session_id: sessionId, file, offset, observed_at: observed, toldToRead: true };
     }
     return null;
   } catch { return null; }
