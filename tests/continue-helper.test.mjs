@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import * as continuing from '../scripts/lib/continue-helper.mjs';
+// Loaded softly, so a release without the rule fails by assertion, not by a missing file.
+const continuing = await import('../scripts/lib/continue-helper.mjs').catch(() => ({}));
 
 test('a finished Codex helper with its saved conversation can be continued; Claude, unknown and unsaved ones say why not', (t) => {
   assert.equal(typeof continuing.continueRefusal, 'function', 'the send door has one rule for continuing a finished helper');
