@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T18:56:29.009Z",
+  "updatedAt": "2026-11-26T20:06:45.365Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21609,6 +21609,27 @@
       "history": [
         {
           "at": "2026-11-26T18:56:29.009Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-221",
+      "title": "Phone: a stale 'Needs you / retry the helper result' panel covers the bottom of the chat with a blank area and internal wording",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 22:05 phone, Freelance-desk: after his 'Not now' (18:28) and the bot's correct reply (18:29), the bottom of the chat is a large empty panel saying 'Needs you: Check what happened before retrying the helper result' and 'The current request is not attached to a message in this chat'; no message box visible. The Retry state is left over from this morning's held result (old rule, deleted today for new cases). Noam: 'שבור'.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder: settle leftover Retry states of the deleted rule on all bots; the panel's look goes with TF-220 in the questions piece",
+      "history": [
+        {
+          "at": "2026-11-26T20:06:45.364Z",
           "type": "created",
           "note": null
         }
