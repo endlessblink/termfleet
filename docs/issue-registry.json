@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T12:12:56.209Z",
+  "updatedAt": "2026-11-26T12:44:49.905Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21463,7 +21463,7 @@
     {
       "id": "TF-217",
       "title": "A scheduled routine made a bot resume an old request by itself and chain five helpers",
-      "state": "triaged",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -21485,6 +21485,34 @@
           "from": "reported",
           "to": "triaged",
           "note": "Reproduced by the real-use rehearsal (commit after fe85a597) on 5d055101: 8 helpers started for old requests with no message of his, 19 helpers replaced instead of continued, 12 status replies with no new fact, on 8 bots. Foundations: unasked work = 'a start only reads' / start door (only his message or his schedule's own request may start work; the fresh-start carry-over puts old requests in every turn); replaced = one send door (follow-up refused: agent input identity) plus a continue-not-replace rule at the start door; repeated status = one record per fact (bridge follow-up and recovery turns that carry no new fact). Report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        },
+        {
+          "at": "2026-11-26T12:44:49.762Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.802Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.858Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.905Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
         }
       ]
     },
