@@ -120,6 +120,21 @@ export function releaseSafetyRecipe(rows = RELEASE_SAFETY_ROWS, tests = PRIVATE_
       || !Array.isArray(row.tests)||!row.tests.length||row.tests.some(file=>!tests.includes(file)))) return null;
   return {version:1,recipeSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),checkedRows:rows.map(row=>row.id)};
 }
+// The gate runs only when the machine is not starved, and always gently (manager, 26 Nov). Load average is the wrong measure here:
+// on 24 cores a load of 5-8 is an ordinary working day of IO wait. Pressure (PSI) says whether work actually waits: the gate refuses
+// when CPU `some avg60` or IO `full avg60` is above these stored limits. Measured 26 Nov 18:10 on his ordinary day: CPU 0, IO 12-13.
+export const GATE_PRESSURE = Object.freeze({ cpuSome: 25, ioFull: 30 });
+export const GATE_NICE = 10;
+/** The pressure averages over the last minute, from /proc/pressure; null where the kernel does not report them. */
+export function readPressure(read = (f) => fs.readFileSync(f, 'utf8')) {
+  const avg60 = (file, kind) => { try { const m = new RegExp(`^${kind} .*avg60=([0-9.]+)`, 'm').exec(read(file)); return m ? Number(m[1]) : null; } catch { return null; } };
+  return { cpuSome: avg60('/proc/pressure/cpu', 'some'), ioFull: avg60('/proc/pressure/io', 'full') };
+}
+/** A plain refusal when the machine is too starved to run the gate, else null. */
+export function pressureRefusal(p, limits = GATE_PRESSURE) {
+  const over = [['CPU', p?.cpuSome, limits.cpuSome], ['disk', p?.ioFull, limits.ioFull]].filter(([, v, max]) => Number(v) > max);
+  return over.length ? `The machine is too busy to run the gate (${over.map(([name, v, max]) => `${name} pressure ${Number(v).toFixed(1)}%, limit ${max}%`).join('; ')}). Nothing was run; try again when it is quieter.` : null;
+}
 export const PRIVATE_CHECK_TESTS = [
   'termcontrol/test/provider-context.test.mjs', 'termcontrol/test/provider-context-runtime.test.mjs', 'termcontrol/test/provider-switch-never-stuck.test.mjs',
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',

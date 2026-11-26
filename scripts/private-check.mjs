@@ -6,10 +6,18 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe, rehearsalRatchetHolds, REHEARSAL_ZERO } from './lib/private-check-gate.mjs';
+import os from 'node:os';
+import { readPressure, pressureRefusal, GATE_PRESSURE, GATE_NICE, markerDir, markerFile, PRIVATE_CHECK_TESTS as TESTS, PRIVATE_MOVE_BOTS, validPrivateCheckReceipt, releaseSafetyRecipe, rehearsalRatchetHolds, REHEARSAL_ZERO } from './lib/private-check-gate.mjs';
 import { inspectShipTree } from './lib/ship-safe.mjs';
 import {privateProcessSpec,privateProcessEnvironment} from './lib/private-process-boundary.mjs';
 
+// Not on a starved machine, and gentle priority always (every test process inherits it). TF_GATE_PRESSURE_OFF exists only for the
+// gate's own fixture tests (they run inside a gate); the pressure at start and end and the limits are stored in the receipt.
+const pressureLimits = process.env.TF_GATE_PRESSURE_OFF === '1' ? { cpuSome: Infinity, ioFull: Infinity } : GATE_PRESSURE, pressureAtStart = readPressure();
+const busy = pressureRefusal(pressureAtStart, pressureLimits);
+if (busy) { console.error(busy); process.exit(3); }
+try { os.setPriority(Math.max(os.getPriority(), GATE_NICE)); } catch { /* already gentler */ }
+console.log(`Machine pressure at start: CPU ${pressureAtStart.cpuSome}%, disk ${pressureAtStart.ioFull}% (limits ${GATE_PRESSURE.cpuSome}%, ${GATE_PRESSURE.ioFull}%); running at gentle priority.`);
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const head = execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (!inspectShipTree(repo).ok) { console.error('Commit first: the check is recorded for an exact clean commit.'); process.exit(2); }
@@ -89,7 +97,7 @@ const kinds = [...new Set([...Object.keys(rehearsal.head), ...Object.keys(rehear
 console.log(`Real-use rehearsal (this commit / live): ${kinds.map((k) => `${k} ${rehearsal.head[k] || 0}/${rehearsal.live[k] || 0}`).join(', ') || 'no failures'}`);
 if (!rehearsalRatchetHolds(rehearsal)) await reportFailure({ status: 1, stdout: '', stderr: `The rehearsal ratchet does not hold: ${REHEARSAL_ZERO.filter((k) => rehearsal.head[k]).map((k) => `${k} must be 0`).concat(kinds.filter((k) => (rehearsal.head[k] || 0) > (rehearsal.live[k] || 0)).map((k) => `${k} grew past the live release`)).join('; ')}.` }, 'Real-use rehearsal');
 const receipt = { version: 1, kind: 'termfleet-private-check', head, at: new Date().toISOString(), scope: 'isolated-fake-provider', safety,
-  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, suite, moves, rehearsal };
+  tests: TESTS, unit: { exitCode: r.status, stdout: r.stdout }, suite, moves, rehearsal, pressure: { atStart: pressureAtStart, atEnd: readPressure(), limits: GATE_PRESSURE, checked: pressureLimits === GATE_PRESSURE } };
 if (execFileSync('git', ['-C', repo, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== head || !inspectShipTree(repo).ok
   || !validPrivateCheckReceipt(receipt, head)) { console.error('Private check evidence incomplete or repository changed; nothing recorded.'); process.exit(1); }
 fs.mkdirSync(markerDir(), { recursive: true });

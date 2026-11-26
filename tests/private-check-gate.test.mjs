@@ -104,3 +104,18 @@ test('protected release requires parsed same-revision complete private evidence'
   assert.equal(privateCheckDecision({ changedFiles: ['termcontrol/bridge/bots.mjs'], headSha: head, read: () => '{bad json' }).ok, false);
 });
 
+
+test('the gate refuses to start when the machine is starved (CPU or disk pressure), plainly, and always runs gently (manager, 26 Nov)', async () => {
+  const gate = await import('../scripts/lib/private-check-gate.mjs');
+  assert.equal(typeof gate.pressureRefusal, 'function', 'the gate reads pressure before it starts');
+  assert.deepEqual({ ...gate.GATE_PRESSURE }, { cpuSome: 25, ioFull: 30 });
+  assert.match(gate.pressureRefusal({ cpuSome: 0, ioFull: 41.5 }) || '', /too busy.*disk pressure 41\.5%, limit 30%.*Nothing was run/);
+  assert.match(gate.pressureRefusal({ cpuSome: 60, ioFull: 1 }) || '', /CPU pressure 60\.0%/);
+  assert.equal(gate.pressureRefusal({ cpuSome: 0, ioFull: 12.8 }), null, 'an ordinary working day (load 6, disk 12%) runs');
+  const psi = { '/proc/pressure/cpu': 'some avg10=1.00 avg60=2.50 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n', '/proc/pressure/io': 'some avg10=18.43 avg60=13.51 avg300=8.45 total=7\nfull avg10=16.52 avg60=12.24 avg300=7.66 total=6\n' };
+  assert.deepEqual(gate.readPressure((f) => psi[f]), { cpuSome: 2.5, ioFull: 12.24 });
+  const check = fs.readFileSync(new URL('../scripts/private-check.mjs', import.meta.url), 'utf8');
+  assert.match(check, /os\.setPriority\(Math\.max\(os\.getPriority\(\), GATE_NICE\)\)/, 'every test process inherits gentle priority');
+  assert.ok(check.indexOf('pressureRefusal(pressureAtStart') < check.indexOf("spawnSync(spec.command"), 'pressure is read before anything runs');
+  assert.doesNotMatch(check, /loadavg/, 'load average is not the measure');
+});

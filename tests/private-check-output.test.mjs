@@ -26,7 +26,7 @@ for(const phase of ['unit','move'])test(`private-check drains large ${phase} fai
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]){
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
   }
-  const env={...process.env,TF_PRIVATE_CHECK_DIR:receipts};delete env.NODE_TEST_CONTEXT;
+  const env={...process.env,TF_GATE_PRESSURE_OFF:'1',TF_PRIVATE_CHECK_DIR:receipts};delete env.NODE_TEST_CONTEXT;
   const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8',maxBuffer:2*1024*1024});
   assert.equal(result.status,1);
   const combined=result.stdout+result.stderr;
@@ -50,7 +50,7 @@ test('private-check preserves actionable failed test output, skips moves and rec
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'}); assert.equal(result.status,0,result.stderr);
   }
-  const env={...process.env,TF_PRIVATE_CHECK_DIR:receipts,PRIVATE_TEST_MOVES:moves};
+  const env={...process.env,TF_GATE_PRESSURE_OFF:'1',TF_PRIVATE_CHECK_DIR:receipts,PRIVATE_TEST_MOVES:moves};
   delete env.NODE_TEST_CONTEXT;
   const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
   assert.equal(result.status,1);
@@ -91,7 +91,7 @@ test('private-check pins unit and move source to its clean checkout despite an i
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'});assert.equal(result.status,0,result.stderr);
   }
-  const env={...process.env,TC_TEST_SOURCE_ROOT:foreign,TF_PRIVATE_CHECK_DIR:receipts,TF_REHEARSAL_LIVE:path.join(root,'live')};delete env.NODE_TEST_CONTEXT;
+  const env={...process.env,TF_GATE_PRESSURE_OFF:'1',TC_TEST_SOURCE_ROOT:foreign,TF_PRIVATE_CHECK_DIR:receipts,TF_REHEARSAL_LIVE:path.join(root,'live')};delete env.NODE_TEST_CONTEXT;
   const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
   assert.equal(result.status,0,result.stdout+result.stderr);
   const files=fs.readdirSync(receipts);assert.equal(files.length,1);
