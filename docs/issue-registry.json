@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T13:00:41.178Z",
+  "updatedAt": "2026-11-26T18:56:29.009Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21590,6 +21590,27 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        }
+      ]
+    },
+    {
+      "id": "TF-220",
+      "title": "Question card on the phone is unreadable: text and choices cut off, internal terminal name as its title, English in a Hebrew chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 20:56 phone, health coach: a terminal question card overflows the screen to the right (question, link and both choices cut mid-sentence, no wrapping), its heading is the raw terminal name with file names, and it is in English. Noam: 'עיצוב מזעזע'. He cannot read the choices he is asked to pick.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "questions-and-approvals piece, next after the desktop release; show him before/after pictures before any visible change ships",
+      "history": [
+        {
+          "at": "2026-11-26T18:56:29.009Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
