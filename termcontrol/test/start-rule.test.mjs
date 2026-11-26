@@ -176,3 +176,26 @@ test('send door: a refused follow-up to an earlier helper of the request is carr
   const work = b.messages(f.id).findLast((m) => m.entry === 'hand-off' && m.startId === r.third.id);
   assert.match(work?.couldNotContinue || '', /^could not be continued: The terminal service did not continue it/);
 });
+
+// Send door (manager, 26 Nov): a real helper's record has no conversation id when it starts; it is bound once, from its terminal's
+// status, and the continue rule reads it from there. Without it a finished helper could never be continued.
+test('a helper\'s conversation id is bound once from its terminal\'s status, and then the finished helper can be continued', async (t) => {
+  const f = setup(t), b = f.first;
+  b.send(f.id, 'Please repair the calendar REQ-S5.', { owner: true, sendId: 'm1' }); await f.idle(b);
+  const req = f.items(b, 'REQ-S5'), pane = 'terminal-00000000-0000-4000-8000-0000000000a5-0000-4000-8000-0000000000a5';
+  const id1 = '01a21988-2f29-7de3-afd0-f349ab67e462', id2 = '01a21988-e9a1-7fe0-b920-5372ec428758';
+  fs.writeFileSync(path.join(b.folder(f.id), 'helpers.json'), JSON.stringify([{ paneId: pane, provider: 'codex', task: 'calendar', at: Date.now() }]));
+  const bind = (panes) => (typeof b.bindHelperConversations === 'function' ? b.bindHelperConversations(f.id, panes) : 0);
+  bind([{ id: pane, provider: 'codex', sessionId: id1 }]);
+  assert.equal(b.helpers(f.id).at(-1).sessionId, id1, 'the id seen in its status is stored on the helper record');
+  bind([{ id: pane, provider: 'codex', sessionId: id2 }]);
+  assert.equal(b.helpers(f.id).at(-1).sessionId, id1, 'bound once: a later, different id does not replace it');
+  bind([{ id: pane, provider: 'claude', sessionId: id2 }]);
+  const list = JSON.parse(fs.readFileSync(path.join(b.folder(f.id), 'helpers.json'), 'utf8')); list[0].ended = Date.now();
+  fs.writeFileSync(path.join(b.folder(f.id), 'helpers.json'), JSON.stringify(list));
+  f.during((bots, slot) => { const first = f.ask(bots, slot, req); bots.settleStart(f.id, { id: first.id, state: 'started', pane }); return { again: f.ask(bots, slot, req) }; });
+  b.send(f.id, 'Go on with REQ-S5.', { owner: true, sendId: 'm2' }); await f.idle(b);
+  const r = f.seen.at(-1);
+  assert.equal(r.again.ok, false, 'its work is over and its conversation is known, so it is continued, not replaced');
+  assert.match(r.again.reason, new RegExp(`Continue it: termfleet-team send ${pane}`));
+});

@@ -938,6 +938,24 @@ export class Bots {
     return !h || !h.limitedUntil || h.limitedUntil <= this.now();
   }
 
+  /** A helper's conversation id, bound once (manager, 26 Nov): the first time the bridge sees it in that terminal's status, it is
+   * stored on the helper's latest record for that terminal and never re-derived. The continue rule reads it from there. Only a record
+   * without an id is filled, and only from a terminal of the same agent kind; a different id later changes nothing. */
+  bindHelperConversations(id, panes = []) {
+    const seen = new Map((Array.isArray(panes) ? panes : []).filter((p) => p?.id && typeof p.sessionId === 'string' && /^[0-9a-f-]{36}$/i.test(p.sessionId)).map((p) => [p.id, p]));
+    if (!seen.size) return 0;
+    try { return mutateHelperHistory(path.join(this.folder(id), 'helpers.json'), (list) => {
+      let count = 0;
+      const latest = new Map(); list.forEach((row, i) => { if (row?.paneId) latest.set(row.paneId, i); });
+      const next = list.map((row, i) => {
+        const pane = seen.get(row?.paneId);
+        if (!pane || latest.get(row.paneId) !== i || row.sessionId || (row.provider && pane.provider && row.provider !== pane.provider)) return row;
+        count++; return { ...row, sessionId: pane.sessionId, sessionBoundAt: this.now() };
+      });
+      return { next: count ? next : null, value: count };
+    }); } catch { return 0; }
+  }
+
   /** End this bot's follow of one terminal (it finished the job it was followed for). */
   endFollow(id, paneId, completion = null) {
     const file = path.join(this.folder(id), 'helpers.json');

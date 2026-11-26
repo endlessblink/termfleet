@@ -821,6 +821,8 @@ const invariantTimer = setInterval(async () => {
   catch (error) { console.error('[invariants]', error.message); }
 }, 60_000);
 invariantTimer.unref?.();
+// A helper's conversation id is bound once, from its terminal's status, onto its helper record (the continue rule reads it there).
+automaticInterval(() => currentPanes().then(({ panes }) => { for (const b of bots.list()) bots.bindHelperConversations(b.id, panes); }), 30_000, 'helper-conversations');
 // Messages held for a Codex agent that was mid-turn go in together once that turn ends (held-messages.mjs).
 automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(async ({ panes, daemon }) => {
   if(automatic.paused)return;
