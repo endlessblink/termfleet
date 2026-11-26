@@ -16,6 +16,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { enterPrivateHarness } from './lib/private-process-boundary.mjs';
 import { seedPrivateMoveFixture } from './lib/private-move-fixture.mjs';
+import { fnv } from './lib/agent-status-paths.mjs';
 
 // The installed terminal service lives under the real home, which the private boundary hides: a copy goes into the private folder
 // first (outside the boundary), and the check runs that copy.
@@ -82,7 +83,7 @@ try {
   const realStart = await request({ type: 'ensureManagedAgentSession', id: realPane, cwd: root, launch: { version: 1, provider: 'codex', task: 'Real-shaped check task.', model: null } });
   step('the private service launches a real-shaped helper (launcher with the native codex under it)', realStart?.id === realPane, realStart);
   const realRun = await until('real-shaped helper ready', () => states()[before0] || null, 15000);
-  fs.writeFileSync(path.join(status, `pane-${realPane}.json`), JSON.stringify({ paneId: realPane, source: 'codex', sessionId: realRun.started, cwd: root, updatedAt: Date.now(), state: 'idle' }));
+  fs.writeFileSync(path.join(status, `pane-${fnv(realPane)}.json`), JSON.stringify({ paneId: realPane, source: 'codex', sessionId: realRun.started, cwd: root, updatedAt: Date.now(), state: 'idle' }));
   const realSend = team('send', realPane, 'Real-shaped private send.');
   const realOk = realSend.status === 0 && /received/.test(realSend.stdout) && rolloutOf(realRun.started).includes('Real-shaped private send.');
   const listed = identity.installed ? known.find((k) => k.step === 'real-shaped-plain-send' && k.service === identity.sha256) : null;
@@ -100,9 +101,10 @@ try {
   step('the private service launches the stand-in helper as a managed agent', started?.id === PANE, started);
   const helperRun = await until('helper ready', () => states()[before1] || null, 15000);
   const conversation = helperRun.started;
-  fs.writeFileSync(path.join(status, `pane-${PANE}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
+  fs.writeFileSync(path.join(status, `pane-${fnv(PANE)}.json`), JSON.stringify({ paneId: PANE, source: 'codex', sessionId: conversation, cwd: root, updatedAt: Date.now(), state: 'idle' }));
   // The helper is this bot's own, as a start through the door records it.
-  fs.writeFileSync(path.join(b.folder, 'helpers.json'), JSON.stringify([{ paneId: PANE, provider: 'codex', sessionId: conversation, cwd: root, task: 'Private send check task.', at: Date.now() }]));
+  // As a real start records it: no conversation id yet. The bridge binds it from the terminal's status (below).
+  fs.writeFileSync(path.join(b.folder, 'helpers.json'), JSON.stringify([{ paneId: PANE, provider: 'codex', cwd: root, task: 'Private send check task.', at: Date.now() }]));
   const lock = path.join(home, '.codex', 'thread-writer-locks', `${conversation}.lock`);
   const holdsLock = (pid) => { try { return fs.readdirSync(`/proc/${pid}/fd`).some((fd) => { try { return fs.readlinkSync(`/proc/${pid}/fd/${fd}`) === lock; } catch { return false; } }); } catch { return false; } };
   step('the conversation writer lock is held while the helper runs', fs.existsSync(lock) && holdsLock(helperRun.pid));
@@ -122,6 +124,8 @@ try {
 
   // 2. A bot's send through the bridge: asked, then received by the helper's record.
   await b.start();
+  const bound = await until('conversation id bound', () => { try { return JSON.parse(fs.readFileSync(path.join(b.folder, 'helpers.json'), 'utf8')).at(-1)?.sessionId || null; } catch { return null; } }, 75000).catch(() => null);
+  step('the bridge binds the helper\'s conversation id from its terminal\'s status, as for a real helper', bound === conversation, { bound, conversation });
   const deliveries = () => parseLines(chatStore(b.folder).text()).filter((r) => r.entry === 'delivery');
   const before = deliveries().length;
   const asked = await b.send(`SENDHELPER ${PANE}`);
