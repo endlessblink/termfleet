@@ -759,7 +759,14 @@ export class Bots {
 
   /** A bot's command: `asked` before any input, then what it did. Whether the agent received it is looked up, never claimed. */
   noteDelivery(id, body) {
-    if (body?.state === 'asked') return { ok: this.deliveries.begin(id, body), state: 'asked' };
+    if (body?.state === 'asked') {
+      // The send door, step 1 (manager, 26 Nov): a send is let through by the turn's stored cause, under the rule a start has.
+      const reason = this.sendRefusal(id, body);
+      if (!reason) return { ok: this.deliveries.begin(id, body), state: 'asked' };
+      const begun = this.deliveries.begin(id, { ...body, owes: false });
+      if (begun) this.deliveries.set(id, body.delivery, 'refused', { reason });
+      return { ok: false, state: 'refused', reason };
+    }
     return this.read(id) ? this.deliveries.note(id, body || {}) : { ok: false };
   }
 
@@ -2637,6 +2644,19 @@ export class Bots {
     }
     if (reason) { this.settleStart(id, { id: entry.id, state: 'refused', reason }); return { ok: false, id: entry.id, reason }; }
     return { ok: true, id: entry.id, ...(stale ? { stale } : {}) };
+  }
+
+  /** Why the turn now running may not send this, or null: his message allows his open requests; a routine only its own job; nothing,
+   * nothing. Flows with their own scope (coordination, an agent task, his owner workflow) keep their own checks. */
+  sendRefusal(id, { requestIds = [] } = {}) {
+    const slot = this.running.get(id);
+    const cause = slot && !slot.coordination && !slot.agentTask && !slot.ownerWorkflow ? slot.cause || { kind: 'none' } : null;
+    if (!cause) return null;
+    const ids = Array.isArray(requestIds) ? [...new Set(requestIds.map(String).filter((x) => /^R-\d+$/.test(x)))] : [];
+    if (cause.kind === 'none') return 'Nothing was sent: this turn was not started by a message of Noam or by one of his routines. You may read and report; new work waits for his word.';
+    if (cause.kind === 'routine' && ids.length) return "Nothing was sent: this turn belongs to a routine, which may send only its own job, not work on Noam's requests. Say what you found; he decides when he writes.";
+    if (cause.kind === 'message' && ids.some((x) => !this.hisRequest(id, x))) return 'Nothing was sent: name only open requests of Noam from this chat.';
+    return null;
   }
 
   /** One of his open requests in this chat. */

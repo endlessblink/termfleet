@@ -105,3 +105,30 @@ test('a turn not owed to his message gets his unfinished requests as background,
   assert.doesNotMatch(routine, /You own every one|must be moving|Noam's unfinished requests, in his words/);
   assert.match(routine, /needs his word/);
 });
+
+// Send door, step 1 (manager, 26 Nov): a send asks the bridge first, under the same rule as a start, with the reason stored.
+const asked = (bots, requestIds, n) => bots.noteDelivery(bots.list()[0].id, { state: 'asked', delivery: `D-0000000${n}`, pane: 'terminal-00000000-0000-4000-8000-000000000001-0000-4000-8000-000000000001', provider: 'codex', to: 'a helper', words: 'More work.', kind: 'send', owes: requestIds.length > 0, task: 'work', requestIds });
+const deliveryOf = (bots, n) => bots.messages(bots.list()[0].id).findLast((m) => m.entry === 'delivery' && m.delivery === `D-0000000${n}`);
+
+test('send door: a routine turn may not send work on his requests; the refusal is stored and nothing is typed', async (t) => {
+  const f = setup(t), b = f.first;
+  b.send(f.id, 'Please repair the backup script REQ-S1.', { owner: true, sendId: 'm1' }); await f.idle(b);
+  const old = f.items(b, 'REQ-S1');
+  f.during((bots) => ({ his: asked(bots, old, 1), own: asked(bots, [], 2) }));
+  b.send(f.id, 'Daily routine: sort the notes.', { sendId: 'auto-s1' }); await f.idle(b);
+  const r = f.seen.at(-1);
+  assert.equal(r.his.ok, false, 'a routine does not send work on his request'); assert.match(r.his.reason, /routine/i);
+  assert.equal(deliveryOf(b, 1)?.state, 'refused', 'the refusal is stored on the delivery entry'); assert.match(deliveryOf(b, 1)?.reason || '', /routine/i);
+  assert.equal(r.own.ok, true, 'its own job may go');
+});
+
+test('send door: a turn owed to nothing sends nothing; a turn owed to his message may send for his open requests', async (t) => {
+  const f = setup(t), b = f.first;
+  f.during((bots) => asked(bots, [], 3));
+  b.wake(f.id, 'Automatic helper recovery: a terminal was idle.', undefined, { quiet: true }); await f.idle(b);
+  assert.equal(f.seen.at(-1).ok, false); assert.equal(deliveryOf(b, 3)?.state, 'refused');
+  f.during((bots) => asked(bots, f.items(bots, 'REQ-S2'), 4));
+  b.send(f.id, 'Please send the fix to the helper, REQ-S2.', { owner: true, sendId: 'm2' }); await f.idle(b);
+  assert.equal(f.seen.at(-1).ok, true, 'his own message: his open request may go');
+  assert.equal(deliveryOf(b, 4)?.state, 'asked');
+});

@@ -65,11 +65,11 @@ export class Deliveries {
   awaited(id, handOff) { const e = handOff?.delivery ? this.get(id, handOff.delivery) : null; return Boolean(e) && keepsRecord(e.provider) && OPEN.has(e.state); }
 
   /** Before any input. False: it could not be recorded, so nothing may be sent. */
-  begin(id, { pane, delivery, provider = null, sessionId = null, cwd = null, to = null, words = null, kind = 'send', owes = false, task = null }) {
+  begin(id, { pane, delivery, provider = null, sessionId = null, cwd = null, to = null, words = null, kind = 'send', owes = false, task = null, requestIds = [] }) {
     if (!this.bots.read(id) || typeof pane !== 'string' || !pane || !validDelivery(delivery)) return false;
     this.settleOld(id);
     if (this.get(id, delivery)) return false;
-    this.add(id, { state: 'asked', pane: pane.slice(0, 200), delivery, provider: word(provider, 20), sessionId: word(sessionId, 80), cwd: typeof cwd === 'string' ? cwd.slice(0, 400) : null, to: word(to, 200), words: typeof words === 'string' ? words.trim().slice(0, 600) : null, kind: word(kind, 20) });
+    this.add(id, { state: 'asked', pane: pane.slice(0, 200), delivery, ...(Array.isArray(requestIds) && requestIds.length ? { requestIds: requestIds.filter((x) => /^R-\d+$/.test(String(x))).slice(0, 40) } : {}), provider: word(provider, 20), sessionId: word(sessionId, 80), cwd: typeof cwd === 'string' ? cwd.slice(0, 400) : null, to: word(to, 200), words: typeof words === 'string' ? words.trim().slice(0, 600) : null, kind: word(kind, 20) });
     if (owes) this.bots.handOffs.begin(id, { state: 'asked', pane: pane.slice(0, 200), task: word(task, 200) || '', kind: 'send', delivery });
     return true;
   }

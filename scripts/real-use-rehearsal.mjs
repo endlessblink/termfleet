@@ -141,7 +141,7 @@ async function play(b) {
         for (const sd of again ? [] : plan.sends || []) pending.push({ at: clock.t + sd.after, fire: () => {
           const to = replayOf.get(sd.pane); if (!to) return;
           const delivery = `D-${Math.random().toString(16).slice(2, 10)}`;
-          const r = bots.noteDelivery(id, { state: 'asked', delivery, pane: to, provider: 'codex', to: 'a helper', words: 'More work for the helper.', kind: 'send', owes: sd.reqs.length > 0, task: 'Helper work' });
+          const r = bots.noteDelivery(id, { state: 'asked', delivery, pane: to, provider: 'codex', to: 'a helper', words: 'More work for the helper.', kind: 'send', owes: sd.reqs.length > 0, task: 'Helper work', requestIds: sd.reqs });
           if (!r?.ok) return;
           log.sends.push({ at: clock.t, root, kind, reqs: sd.reqs, old: sd.old, outcome: sd.outcome || 'received' });
           // As in his real traffic: refused or lost where the record says so; otherwise typed, found in the helper's record, and worked on.

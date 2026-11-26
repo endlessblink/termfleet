@@ -490,8 +490,8 @@ async function main(argv) {
     // One message, one delivery entry: recorded before any input; whether the agent received it is looked up in its own record.
     const owes = Boolean(botFolder()) && !flags.observe && (command === 'ask' || reqs.ids.length > 0);
     const askDelivery = (work = false) => {
-      const entry = noteDelivery({ state: 'asked', delivery, pane: pane.id, provider: pane.provider || null, sessionId: pane.sessionId || null, cwd: pane.cwd || null, to: name, words: text.trim().slice(0, 600), kind: command, owes: work, task: terminalName(null, text) || String(text).trim().slice(0, 120) });
-      if (entry && entry.ok !== true) fail('The message could not be recorded, so nothing was sent.', 3);
+      const entry = noteDelivery({ state: 'asked', delivery, pane: pane.id, provider: pane.provider || null, sessionId: pane.sessionId || null, cwd: pane.cwd || null, to: name, words: text.trim().slice(0, 600), kind: command, owes: work, task: terminalName(null, text) || String(text).trim().slice(0, 120), requestIds: reqs.ids });
+      if (entry && entry.ok !== true) fail(entry.reason || 'The message could not be recorded, so nothing was sent.', 3);
     };
     const ownerCaller=resolveBotCaller();
     if(flags.observe && ownerCaller?.workflowScope?.kind==='owner-request-v1')fail('Owner-request workflows cannot send through observation mode. Nothing was sent.',3);
