@@ -1778,6 +1778,33 @@ body.show-removed .bots-home .removed-bots{display:block!important}
 .bot-head-actions .head-new,.bot-head-actions .head-search,.bot-head-actions .head-manage{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--q-mid);font:13.5px var(--ui);cursor:pointer}
 .bot-head-actions .head-new{padding:0 12px;background:var(--accent);color:#1a1a1a}
 .bot-head-actions .head-more{display:none}
+/* TF-221 look / v3 waiting strip (approved R-34998, mockup.html "משהו שמחכה לך") */
+.bot-attention:has(>.wait-strip){display:block;flex:1 0 100%;grid-column:1/-1;width:100%;box-sizing:border-box;max-width:none;margin:0;padding:0 4px 8px;border:0;border-radius:0;background:none;box-shadow:none}
+.wait-strip{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;line-height:1.4;color:var(--muted)}
+.wait-strip .ask-g{flex:none;color:#dcb875;font-size:11px}
+.wait-strip .ws-text{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wait-strip .ws-btn,.wait-strip [data-help-dismiss]{flex:none;float:none;display:grid;place-items:center;width:36px;height:36px;min-height:36px;margin:0;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.wait-strip .ws-btn:hover{background:var(--q-hover,var(--surface-2));color:var(--text)}
+.wait-strip .ws-btn svg{width:18px;height:18px}
+.ws-details{margin:2px 0 0;padding-inline-start:19px;font-size:13px;color:var(--muted)}.ws-details p{margin:4px 0}
+/* TF-220 / v3 question card (approved R-34998, mockup.html "שאלה מסוכן") */
+.bot-term-ask.v3-ask{background:var(--surface);border:1px solid var(--line-strong,var(--line));border-radius:12px;padding:16px 16px 14px;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.v3-ask .ask-who{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.v3-ask .ask-g,.term-ask-pinned .ask-g{color:#dcb875;font-size:11px}
+.v3-ask .ask-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v3-ask .ask-info{margin-inline-start:auto;flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.v3-ask .ask-info svg{width:16px;height:16px}
+.v3-ask .ask-info:hover,.v3-ask[data-more] .ask-info{background:var(--q-hover,var(--surface-2));color:var(--text)}
+.v3-ask .ask-q{font-size:16.5px;line-height:1.45;margin:0 0 14px;text-wrap:balance}.v3-ask .ask-q b{font-weight:500}
+.v3-ask :is(.q-opts,.term-ask-opts){display:grid;gap:8px}
+.v3-ask :is(.q-opt,[data-term-choice]){width:100%;max-width:100%;min-height:48px;padding:12px 14px;border-radius:8px;text-align:start;white-space:normal;font-size:15px;overflow-wrap:anywhere;box-sizing:border-box}
+.v3-ask:not([data-more]) :is(.ask-more,.q-own-open,.q-own-form,.term-ask-via-bot,.q-hint),.v3-ask:not([data-more])>a[href^="#"]{display:none!important}
+.v3-ask>*,.v3-ask .qform,.v3-ask .q-opts{min-width:0;max-width:100%}
+.v3-ask .ask-q .msg-link{white-space:normal;word-break:break-all}
+.v3-ask .ask-q,.v3-ask .ask-q b{font-size:16.5px!important;font-weight:500!important;line-height:1.45!important}
+.v3-ask:not([data-more]) :is(.term-ask-links,.ask-q .link-copy){display:none!important}
+.v3-ask :is(.q-opt,[data-term-choice]),.v3-ask .q-opt .q-label{font-weight:400!important;font-size:15px}
+.v3-ask .ask-more{margin:10px 0 0;color:var(--muted);font-size:14px}.v3-ask .ask-more p{margin:0 0 6px}
 /* TF-229 (approved phone-top-bar.html): on the phone, back, avatar, the full name with its brain, the accent plus without a box, and one "more" */
 @media(max-width:760px){body.bot-view .bot-head-actions :is(.work-toggle,.head-search,.head-manage,.bot-menu-button){display:none}
 .bot-head-actions .head-more{display:grid;place-items:center;width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:8px;background:none;color:var(--q-mid)}
@@ -4703,18 +4730,21 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     if(card){const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center',behavior:'instant'});const place=chatPlace(main,false);heldPlace=place.row?{...place,after:main.scrollTop}:null;}
     else{const details=help.querySelector('details');if(details)details.open=true;help.focus({preventScroll:true});help.scrollIntoView({block:'nearest',behavior:'instant'});}
   };
-  help.onclick=event=>{if(event.target.closest('[data-help-dismiss]')){try{dismissAttention(localStorage,id,currentStatusKey);help.hidden=true;}catch(e){note(ui('Could not save this preference. ','לא ניתן לשמור את ההעדפה. ')+e.message,true);}return;}if(event.target.closest('[data-help-open]'))openAttention();};
+  help.onclick=event=>{{const eye=event.target.closest('[data-help-details]');if(eye){const d=help.querySelector('.ws-details');if(d){d.hidden=!d.hidden;eye.setAttribute('aria-expanded',String(!d.hidden));}return;}}if(event.target.closest('[data-help-dismiss]')){try{dismissAttention(localStorage,id,currentStatusKey);help.hidden=true;}catch(e){note(ui('Could not save this preference. ','לא ניתן לשמור את ההעדפה. ')+e.message,true);}return;}if(event.target.closest('[data-help-open]'))openAttention();};
   main.addEventListener('click',event=>{const button=event.target.closest('[data-internal-question-jump]');if(button)openAttention(button.dataset.internalQuestionJump);});
   const showAttention=(bot,messages)=>{
     const projected=botAttention(bot,{questions:unansweredChatQuestions(messages),messages,full:true});
     currentDiagnostic=botDiagnostics(bot);
     currentAttention=projected?.diagnosticOnly?null:projected;
-    currentStatusKey=attentionStatusKey(bot,currentAttention);
+    // v3 waiting strip: every waiting line can be put away; one without its own status key is keyed by what it says.
+    currentStatusKey=attentionStatusKey(bot,currentAttention) || (currentAttention && currentAttention.kind!=='question'?`attention:${currentAttention.kind||''}:${JSON.stringify(currentAttention.text||'')}`:null);
     // A question or incomplete refresh must not erase a dismissed technical update.
     // S2.99: an open question is not repeated in a box at the bottom; the thin 'questions waiting' line below is the whole signal.
     if(currentAttention?.kind==='question'){help.hidden=true;help.innerHTML='';help.dataset.signature='';return;}
     help.hidden=!currentAttention || Boolean(currentStatusKey && dismissedAttention(localStorage,id,currentStatusKey));if(!currentAttention){help.innerHTML='';help.dataset.signature='';return;}
-    const a=currentAttention,html=`<strong>${esc(ui(...a.label))}</strong>${currentStatusKey?`<button type="button" data-help-dismiss>${esc(ui('Hide this update','הסתרת העדכון'))}</button>`:''}<p dir="auto">${esc(ui(...a.text))}</p>${a.target?`<button type="button" data-help-open>${esc(ui(...a.action))}</button>`:''}${a.details.length?`<details><summary>${esc(ui('Status details','פרטי המצב'))}</summary>${a.details.map(detail=>`<p dir="auto">${esc(detail)}</p>`).join('')}</details>`:''}`;
+    // TF-221 look / "what he sees" v3 (approved R-34998): what waits is one full line above the message box: the diamond, one short line, an eye
+    // that shows it and an X that puts it away. The status details stay one tap away under it.
+    const a=currentAttention,hide=cui('Hide this update','הסתרת העדכון'),html=`<div class="wait-strip" title="${esc(cui(...a.label))}"><span class="ask-g" role="img" aria-label="${esc(cui('Waiting for you','מחכה לך'))}">◆</span><span class="ws-text" dir="auto">${esc(cui(...a.text))}</span>${a.target?`<button type="button" class="ws-btn" data-help-open aria-label="${esc(cui(...a.action))}" title="${esc(cui(...a.action))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>`:a.details.length?`<button type="button" class="ws-btn" data-help-details aria-expanded="false" aria-label="${esc(cui('Status details','פרטי המצב'))}" title="${esc(cui('Status details','פרטי המצב'))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg></button>`:''}${currentStatusKey?`<button type="button" class="ws-btn" data-help-dismiss aria-label="${esc(hide)}" title="${esc(hide)}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`:''}</div>${a.details.length?`<div class="ws-details" hidden>${a.details.map(detail=>`<p dir="auto">${esc(detail)}</p>`).join('')}</div>`:''}`;
     if(help.dataset.signature!==html){help.dataset.signature=html;help.innerHTML=html;}
   };
   let dismissingQuestions=false;
@@ -6368,16 +6398,25 @@ function pinnedTermAsks(messages){
   // one tap opens the full card, and it stays visible as a bar so an approval never scrolls away.
   let open=false;try{open=sessionStorage.getItem('termcontrol-pin-open')==='open';}catch{}
   const first=String(live[0].text||'').replace(/\s+/g,' ').trim(),more=live.length>1?ui(` (+${live.length-1})`,` (+${live.length-1})`):'';
-  return `<details class="term-ask-pinned"${open?' open':''} role="region" aria-label="${esc(ui('Waiting for your answer','ממתין לתשובה שלך'))}"><summary><span class="pin-warn" aria-hidden="true">⚠</span><span class="pin-text" dir="auto">${esc(ui('Waiting for your answer: ','ממתין לתשובה שלך: '))}${esc(first.length>70?first.slice(0,69)+'…':first)}${esc(more)}</span><span class="pin-go">${esc(ui('Answer','לענות'))}</span></summary>${live.map(termAskHtml).join('')}</details>`;
+  return `<details class="term-ask-pinned"${open?' open':''} role="region" aria-label="${esc(ui('Waiting for your answer','ממתין לתשובה שלך'))}"><summary><span class="pin-warn ask-g" aria-hidden="true">◆</span><span class="pin-text" dir="auto">${esc(ui(`${askWorkName(live[0])} is asking`,`${askWorkName(live[0])} שואל`))}${esc(more)}</span><span class="pin-go">${esc(ui('Answer','לענות'))}</span></summary>${live.map(termAskHtml).join('')}</details>`;
 }
+// TF-220 / "what he sees" v3 question card (approved R-34998): the agent's short work name (the terminal's own card title when the
+// list has it, else the first quoted phrase or clause of the brief, never the whole brief), the diamond, and one info icon that holds
+// the why, the link to the terminal and "another answer".
+const askWorkName=m=>{const card=(lastFleetData?.panes||[]).find(p=>p.id===m.pane);const t=String(card?.cardTitle||card?.title||'').replace(/\s+/g,' ').trim();if(t && t.length<=45)return t;
+  const raw=String(m.label||'').replace(/^\s*[\p{L}]+\s*:\s*/u,'');const quoted=/["\u201c\u201d\u201e]([^"\u201c\u201d\u201e]{3,60})["\u201c\u201d]/.exec(raw)?.[1];
+  let w=(quoted||raw.split(/[.,;:(\n]/)[0]||'').replace(/\s+/g,' ').trim();if(w.length>40)w=w.slice(0,40).replace(/\s+\S*$/,'')+'\u2026';return w || ui('A helper','\u05e1\u05d5\u05db\u05df');};
+const askHead=m=>`<p class="ask-who" dir="auto"><span class="ask-g" role="img" aria-label="${esc(ui('Waiting for you','\u05de\u05d7\u05db\u05d4 \u05dc\u05da'))}" title="${esc(ui('Waiting for you','\u05de\u05d7\u05db\u05d4 \u05dc\u05da'))}">\u25c6</span><span class="ask-name">${esc(askWorkName(m))}</span><button type="button" class="ask-info" aria-expanded="false" aria-label="${esc(ui('Details, link and another answer','\u05e4\u05e8\u05d8\u05d9\u05dd, \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d5\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d0\u05d7\u05e8\u05ea'))}" title="${esc(ui('Details, link and another answer','\u05e4\u05e8\u05d8\u05d9\u05dd, \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d5\u05ea\u05e9\u05d5\u05d1\u05d4 \u05d0\u05d7\u05e8\u05ea'))}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></button></p>`;
+const askMore=m=>`<div class="ask-more" dir="auto">${m.detail?`<p>${inlineRich(m.detail)}</p>`:''}<p><a href="#${esc(m.pane)}">${esc(ui('Open the terminal','\u05dc\u05e4\u05ea\u05d5\u05d7 \u05d0\u05ea \u05d4\u05de\u05e1\u05d5\u05e3'))}</a></p></div>`;
+document.addEventListener('click',e=>{const b=e.target.closest?.('.ask-info');if(!b)return;const card=b.closest('[data-term-ask]');if(!card)return;const open=!card.hasAttribute('data-more');card.toggleAttribute('data-more',open);b.setAttribute('aria-expanded',String(open));});
 function termAskHtml(m){
   const done=termAskResult(m),options=m.options || [];termAskCards[m.id]=m;
   if(m.terminalClosed || m.settled)return `<div class="bot-note ended" data-term-ask="${esc(m.id)}" dir="auto">${esc(m.terminalClosed?ui('That terminal has been closed.','המסוף הזה נסגר.'):ui('No longer open in the terminal.','כבר לא פתוח במסוף.'))}</div>`;
   if(m.promptState==='unknown')return `<div class="bot-note" data-term-ask="${esc(m.id)}" dir="auto">${esc(ui('Checking whether this terminal question is still open.','בודקים אם השאלה הזו עדיין פתוחה במסוף.'))}</div>`;
-  if(m.kind==='question' && options.length)return `<div class="bot-term-ask" data-term-ask="${esc(m.id)}" data-pane="${esc(m.pane)}" data-ask="${esc(m.askId)}" role="group" aria-label="${esc(ui('A terminal is waiting for you','מסוף ממתין לך'))}"><p class="term-ask-from" dir="auto">${esc(ui(`Terminal "${m.label || 'agent'}" is asking you`,`המסוף "${m.label || 'סוכן'}" שואל אותך`))}</p><p class="q-title" dir="auto"><b>${inlineRich(m.text)}</b></p>${m.detail?`<p dir="auto">${inlineRich(m.detail)}</p>`:''}${qFormHtml(askFromTermCard(m),{key:'card:'+m.id})}</div>`;
+  if(m.kind==='question' && options.length)return `<div class="bot-term-ask v3-ask" data-term-ask="${esc(m.id)}" data-pane="${esc(m.pane)}" data-ask="${esc(m.askId)}" role="group" aria-label="${esc(ui('A terminal is waiting for you','מסוף ממתין לך'))}">${askHead(m)}<p class="q-title ask-q" dir="auto"><b>${inlineRich(m.text)}</b></p>${askMore(m)}${qFormHtml(askFromTermCard(m),{key:'card:'+m.id})}</div>`;
   // A card the terminal has moved on from never looks answerable (Noam 2026-10-24: dead buttons on an empty card).
   const ended=!done && m.settled,off=done || ended;
-  return `<div class="bot-term-ask${ended?' ended':''}" data-term-ask="${esc(m.id)}" data-pane="${esc(m.pane)}" data-ask="${esc(m.askId)}" role="group" aria-label="${esc(ui('A terminal is waiting for you','מסוף ממתין לך'))}"><p class="term-ask-from" dir="auto">${esc(ended?ui(`Terminal "${m.label || 'agent'}" asked`,`המסוף "${m.label || 'סוכן'}" שאל`):ui(`Terminal "${m.label || 'agent'}" is waiting for you`,`המסוף "${m.label || 'סוכן'}" ממתין לך`))}</p><p dir="auto"><b>${esc(m.text)}</b></p>${m.detail?`<p class="term-ask-detail" dir="auto">${esc(m.detail)}</p>`:''}${options.length?`<div class="term-ask-opts">${options.map(o=>`<button type="button" data-term-choice="${esc(o.key)}" dir="auto"${off?' disabled':''}>${esc(o.label)}</button>`).join('')}</div>`:ended?'':m.kind==='question'?`<form class="term-ask-via-bot"><textarea rows="2" maxlength="4000" dir="auto" required aria-label="${esc(ui('Your answer','התשובה שלך'))}" placeholder="${esc(ui('Type your answer; the bot passes it on','כתבו את התשובה; הבוט מעביר אותה'))}"></textarea><button type="submit">${esc(ui('Send my answer','שליחת התשובה'))}</button></form>`:`<a href="#${esc(m.pane)}">${ui('Open the terminal to answer','לפתוח את המסוף כדי לענות')}</a>`}<p class="askresult" role="status" aria-live="polite">${esc(done || (ended?ui('No longer open in the terminal.','כבר לא פתוח במסוף.'):''))}</p></div>`;
+  return `<div class="bot-term-ask${ended?' ended':''}${off?'':' v3-ask'}" data-term-ask="${esc(m.id)}" data-pane="${esc(m.pane)}" data-ask="${esc(m.askId)}" role="group" aria-label="${esc(ui('A terminal is waiting for you','מסוף ממתין לך'))}">${off?`<p class="term-ask-from" dir="auto">${esc(ui(`Terminal "${m.label || 'agent'}" asked`,`המסוף "${m.label || 'סוכן'}" שאל`))}</p><p dir="auto"><b>${esc(m.text)}</b></p>`:`${askHead(m)}<p class="ask-q" dir="auto"><b>${esc(m.text)}</b></p>${askMore(m)}`}${options.length?`<div class="term-ask-opts">${options.map(o=>`<button type="button" data-term-choice="${esc(o.key)}" dir="auto"${off?' disabled':''}>${esc(o.label)}</button>`).join('')}</div>`:ended?'':m.kind==='question'?`<form class="term-ask-via-bot"><textarea rows="2" maxlength="4000" dir="auto" required aria-label="${esc(ui('Your answer','התשובה שלך'))}" placeholder="${esc(ui('Type your answer; the bot passes it on','כתבו את התשובה; הבוט מעביר אותה'))}"></textarea><button type="submit">${esc(ui('Send my answer','שליחת התשובה'))}</button></form>`:`<a href="#${esc(m.pane)}">${ui('Open the terminal to answer','לפתוח את המסוף כדי לענות')}</a>`}<p class="askresult" role="status" aria-live="polite">${esc(done || (ended?ui('No longer open in the terminal.','כבר לא פתוח במסוף.'):''))}</p></div>`;
 }
 async function answerTermAsk(button){
   const box=button.closest('[data-term-ask]');if(!box || box.dataset.sending)return;
