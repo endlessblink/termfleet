@@ -1834,6 +1834,28 @@ body.show-removed .bots-home .removed-bots{display:block!important}
 .fleet-tabs .tab-need,.fleet-tabs .tab-need-term{inset-inline-start:25px}
 .fleet-content :is(.fleet-search-open,.new-folder-row,.waiting-panel>summary,.usage-line>summary){width:40px;min-width:40px;padding:0}
 .fleet-content>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=bots]>.fleet-tools>.fleet-search-open,.fleet-content[data-tab=health]>.fleet-tools>.fleet-search-open{justify-content:center;padding:0;min-width:40px}
+/* v3 header A (approved R-34998, header-directions.html "א"): one row of today's icons (tabs, search, the accent plus without a box,
+   one "more" that holds new group and the bell and carries the dot); under the row a divider in two halves, Claude and Codex. */
+.fleet-content>.fleet-tools,.fleet-content[data-tab=bots]>.fleet-tools,.fleet-content[data-tab=health]>.fleet-tools{grid-row:1;grid-column:2/-1;margin:0;padding-inline:0 8px}
+.fleet-content>.fleet-tools>.fleet-search-open{margin-inline-start:auto}
+.fleet-content:has(>.fleet-tools.searching)>.fleet-tabs{display:none}
+.fleet-content>.fleet-tools.searching{grid-column:1/-1;padding-inline:8px}
+.fleet-content .fleet-new-group{display:none}
+.fleet-content .fleet-primary.fleet-new-bot{width:40px;height:44px;margin:0;background:none!important;color:var(--accent)}
+.fleet-content .fleet-primary.fleet-new-bot svg{width:20px;height:20px}
+.fleet-more{position:relative}
+.fleet-content:has(>.waiting-panel) .fleet-more::after{content:"";position:absolute;top:11px;inset-inline-end:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.fleet-content>.waiting-panel:not([open]){display:none}
+.fleet-content>.waiting-panel[open]{grid-row:3;grid-column:1/-1;margin:4px 8px 8px}
+.fleet-content>.usage-line{grid-row:2;grid-column:1/-1;margin:0;padding:0 8px}
+.fleet-content:has(>.usage-line)::after{display:none}
+.fleet-content>.fleetbar{grid-row:3}
+.fleet-content>.usage-line>summary{display:block!important;width:auto!important;min-width:0!important;min-height:0;height:14px;padding:6px 0!important;gap:0;border-radius:4px}
+.fleet-content>.usage-line>summary:hover,.fleet-content>.usage-line>summary:focus-visible{background:none}
+.usage-rule,.fleet-content>.usage-line>summary>.usage-rule{display:flex!important;flex:1 1 auto;gap:6px;width:100%;min-width:0;direction:ltr}
+.usage-half{flex:1 1 0;min-width:24px;height:2px;border-radius:2px;background:var(--line);overflow:hidden;direction:ltr}
+.usage-half b{display:block;height:100%;background:var(--q-mid,var(--muted))}
+.usage-half.low b{background:#dcb875}
 .waiting-panel>summary{position:relative;gap:0}
 .waiting-panel .waiting-count{position:absolute;top:9px;inset-inline-start:25px;width:7px;height:7px;padding:0;box-sizing:content-box;border:2px solid var(--bg);border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
 
@@ -2630,7 +2652,25 @@ function limitCard(){
 }
 document.addEventListener('click',event=>{const b=event.target.closest?.('.claude-approval-btn');if(b){event.preventDefault();event.stopPropagation();void claudeApprovalCall(Number(b.dataset.claudeHours));}},true);
 void claudeApprovalCall();setInterval(()=>void claudeApprovalCall(),60000);
-const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) || !list.length)return '';const brief=p=>`<span class="usage-brief"><span class="usage-name">${esc(p.label)}</span>${p.known && p.windows.length?p.windows.map(w=>`<b class="${w.remainingPercent<=20?'low':''}" style="--p:${Math.max(0,Math.min(100,Number(w.remainingPercent)||0))}" title="${esc(p.label)} ${w.remainingPercent}%">${w.remainingPercent}%</b>`).join('<i aria-hidden="true">·</i>'):`<span class="usage-unknown">${ui('unknown','לא ידוע')}</span>`}</span>`;const open=sessionStorage.getItem('termcontrol-usage-open')==='open';return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left: 5 hours, then week. Tap for reset times','כמה נשאר מהמנוי: 5 שעות, ואז שבוע. הקשה לזמני האיפוס')}">${list.map(brief).join('')}<svg class="usage-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(p=>`<div class="usage-row" title="${p.observedAt?ui(`Read from this computer, updated ${new Date(p.observedAt).toLocaleString(usageLocale())}`,`נקרא מהמחשב, עודכן ${new Date(p.observedAt).toLocaleString(usageLocale())}`):ui('Nothing recorded on this computer yet','עוד לא נרשם במחשב')}"><span class="usage-name">${esc(p.label)}</span><span class="usage-windows">${p.known?p.windows.map(usageWindow).join(''):`<span class="usage-window">${ui('unknown','לא ידוע')}</span>`}</span></div>`).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
+const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) || !list.length)return '';
+  // v3 header A (approved R-34998): under the row, a divider split into one half per account, filled by the share left; the tighter
+  // 5-hour window when present, else the week; amber at 20% or less; an empty track when not known now. The press shows the numbers.
+  const nameOf=p=>p.id==='codex'?'Codex':p.label;
+  const pick=ws=>(ws||[]).find(w=>w.kind==='fiveHour') || (ws||[]).find(w=>w.kind==='weekly') || null;
+  const wname=w=>w.kind==='fiveHour'?ui('5 hours','5 שעות'):ui('week','שבוע');
+  const at=ms=>new Date(ms).toLocaleTimeString(usageLocale(),{hour:'2-digit',minute:'2-digit'});
+  const half=p=>{const w=p.known?pick(p.windows):null,pct=w?Math.max(0,Math.min(100,Number(w.remainingPercent)||0)):null;
+    const said=w?ui(`${nameOf(p)}: ${pct}% left (${wname(w)})`,`${nameOf(p)}: נשאר ${pct}% (${wname(w)})`):ui(`${nameOf(p)}: not known now`,`${nameOf(p)}: לא ידוע כרגע`);
+    return `<span class="usage-half${w?(pct<=20?' low':''):' unknown'}" data-account="${esc(p.id)}" role="img" aria-label="${esc(said)}" title="${esc(said)}">${w?`<b style="width:${pct}%"></b>`:''}</span>`;};
+  const detail=p=>{const w=p.known?pick(p.windows):null,last=w?null:pick(p.last);
+    const reset=x=>x?.renewed?ui('just renewed','התחדש עכשיו'):x?.resetsAt?ui(`resets ${resetClock(x.resetsAt)}`,`מתאפס ${resetClock(x.resetsAt)}`):ui('reset time unknown','זמן איפוס לא ידוע');
+    const read=p.observedAt?ui(`read ${at(p.observedAt)}`,`נקרא ${at(p.observedAt)}`):'';
+    const parts=w?[ui(`${w.remainingPercent}% left`,`נשאר ${w.remainingPercent}%`),wname(w),read,reset(w)]
+      :last && p.observedAt?[ui('not known now','לא ידוע כרגע'),ui(`last known ${last.remainingPercent}% at ${at(p.observedAt)}`,`ידוע לאחרונה ${last.remainingPercent}% ב־${at(p.observedAt)}`),wname(last),reset(last)]
+      :[p.observedAt?ui('not known now','לא ידוע כרגע'):ui('nothing recorded on this computer yet','עוד לא נרשם במחשב')];
+    return `<div class="usage-row"><span class="usage-name">${esc(nameOf(p))}</span><span class="usage-windows"><span class="usage-window${w && w.remainingPercent<=20?' low':''}">${parts.filter(Boolean).map(esc).join(' · ')}</span></span></div>`;};
+  const open=sessionStorage.getItem('termcontrol-usage-open')==='open';
+  return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left. Tap for numbers and reset times','כמה נשאר מהמנוי. הקשה למספרים ולזמני האיפוס')}"><span class="usage-rule">${list.map(half).join('')}</span></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(detail).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
 const stallAge = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
 const statusHtml = (pane) => {
   const unknown = avatarState(pane)==='unknown';
@@ -2913,8 +2953,8 @@ const FM_PATH={plus:'M12 6v12M6 12h12',group:'M9 6a3 3 0 100 6 3 3 0 000-6zM3.5 
 const FM_SETS={
   create:()=>[['plus',ui('New bot','בוט חדש'),'bots','.new-bot'],['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['plus',ui('New agent','סוכן חדש'),'terminals','.global-new-agent'],(document.querySelector('.fleet-content')?.dataset.tab==='terminals'?['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder']:['fplus',ui('New folder','תיקייה חדשה'),'bots','[data-key=new-folder-row-bots]']),['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']],
   manage:()=>[['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],'-',['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
-  bots:()=>[['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
-  terminals:()=>[['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']]
+  bots:()=>[['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],'-',['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
+  terminals:()=>[['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']]
 };
 function fleetAct(tab,sel){
   const go=()=>{
@@ -2933,7 +2973,7 @@ function openFleetMenu(kind,anchor){
   const set=(kind==='tab'?FM_SETS[tab==='terminals'?'terminals':'bots']:FM_SETS[kind])();
   const heading=kind==='create'?ui('Create','יצירה'):kind==='manage'?ui('Manage','ניהול'):'';
   const m=document.createElement('div');m.className='fleet-menu';m.setAttribute('role','menu');
-  m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
+  m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills')) || (it[3]==='.waiting-panel>summary' && !document.querySelector('.waiting-panel'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
   document.body.append(m);anchor.setAttribute('data-fm-open','');
   const r=anchor.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';
   m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(r.right-m.offsetWidth)))+'px';

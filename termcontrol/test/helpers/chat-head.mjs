@@ -12,5 +12,11 @@ export async function openSnapshot(page) {
   await page.click('.bot-head-actions .head-more');
   await page.click('.head-more-menu [data-more=snapshot]');
 }
+/** v3 header A (R-34998): the bell (waiting for you) lives inside the list's "more"; opening it opens the waiting panel. */
+export async function openWaiting(page) {
+  await page.click('.fleet-more');
+  await page.locator('.fleet-menu [role=menuitem]', { hasText: /Waiting for you|ממתין לך/ }).click();
+  await page.waitForFunction(() => document.querySelector('.waiting-panel')?.open === true, null, { timeout: 5000 });
+}
 /** Present on every screen size once a bot chat's bar is drawn. */
 export const CHAT_HEAD = '.bot-head-actions .head-new';

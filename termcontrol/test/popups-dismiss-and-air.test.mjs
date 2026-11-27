@@ -1,3 +1,4 @@
+import { openWaiting } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,13 +35,13 @@ async function harness(run) {
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
   assert.equal(await page.locator('.fleet-more').count() > 0, true, 'the three-dots button exists');
-  await page.waitForSelector('.fleet-content>.waiting-panel', { timeout: 5000 }).catch(() => {});
-  assert.equal(await page.locator('.fleet-content>.waiting-panel').isVisible(), true, 'the bell stays in lane one');
-  await page.click('.waiting-panel>summary');
+  // v3 header A (R-34998): the bell lives inside "more"; the panel opens from there.
+  await page.waitForSelector('.fleet-content>.waiting-panel', { state: 'attached', timeout: 5000 }).catch(() => {});
+  await openWaiting(page);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
   await page.mouse.click(700, 500);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'outside press closes it');
-  await page.click('.waiting-panel>summary');
+  await openWaiting(page);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'Escape closes it');
 }));
