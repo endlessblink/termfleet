@@ -12,7 +12,8 @@ const ui = (en) => en;
 test('the card carries the task name and the agent\'s own words under their label, and none of the instructions written for the bot', () => {
   const html = taskCardHtml({ id: 'm1', helperEventId: 'c'.repeat(64), text, at: 1 }, { ui });
   // v3 report (approved R-34998): a short task name as the title; the agent's own words unfold under the small line's chevron.
-  assert.match(html, /<h3 class="tc-title" dir="auto">Desk Gmail drafts<\/h3>/);
+  // Direction A (R-35695): with nothing found the card is one row and the task name is its bold title.
+  assert.match(html, /<b dir="auto">Desk Gmail drafts<\/b>/);
   assert.match(html, /aria-label="The agent&#39;s own words"[\s\S]*<p dir="auto">manual_action_required: commit 5859a2e9/);
   assert.doesNotMatch(html, /Check the result and report|does not authorize|untrusted data|ended turn|rollout\.jsonl/, 'words meant for the bot never reach the card');
   assert.doesNotMatch(html, /<a\b|href=/, 'a link in the report stays plain text');
