@@ -62,3 +62,21 @@ test('a reading from days ago is "not known", never a false 100%', () => {
   assert.equal(claude.stale, true);
   assert.deepEqual(claude.windows, []);
 });
+
+// "What he sees" v3 header (approved R-34998): one 30-minute freshness rule for both accounts. A number only while fresh; an old
+// reading is "not known" and carries what was last known, with its time, for the press-to-see detail.
+test('one freshness rule for both accounts: an old Codex reading is not known and keeps what was last known', () => {
+  const limits = { primary: { used_percent: 15, window_minutes: 10080, resets_at: inSec(900) } };
+  const fresh = codexUsageFrom(limits, now - 29 * 60_000, now);
+  assert.equal(fresh.known, true);
+  assert.equal(fresh.windows[0].remainingPercent, 85);
+  const old = codexUsageFrom(limits, now - 31 * 60_000, now);
+  assert.equal(old.known, false, 'a Codex reading older than 30 minutes shows no number');
+  assert.equal(old.stale, true);
+  assert.deepEqual(old.windows, []);
+  assert.equal(old.observedAt, now - 31 * 60_000);
+  assert.equal(old.last?.[0]?.remainingPercent, 85, 'what was last known stays available for the detail');
+  const claude = claudeUsageFrom({ observedAt: now - 40 * 60_000, rate_limits: { seven_day: { used_percentage: 63, resets_at: inSec(5000) } } }, now);
+  assert.equal(claude.known, false);
+  assert.equal(claude.last?.[0]?.remainingPercent, 37, 'Claude keeps what was last known too');
+});
