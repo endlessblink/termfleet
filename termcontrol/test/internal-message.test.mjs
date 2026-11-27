@@ -9,7 +9,7 @@ test('durable helper result event is drawn as its task card, escaped, and never 
  const before=JSON.stringify(message),html=render(message);
  // Approved chat design (17 Nov): the stored row of a finished task is one outlined card with the task name as its title.
  assert.ok(html);assert.match(html,/^<section class="tc rep" data-state="unchecked"/);
- assert.match(html,/<h3 dir="auto">LONG PRIVATE TASK<\/h3>/);assert.match(html,/Not checked yet/);
+ assert.match(html,/<h3 class="tc-title" dir="auto">LONG PRIVATE TASK<\/h3>/);assert.match(html,/not checked yet/);
  assert.doesNotMatch(html,/<unsafe>|ended turn|exact-turn/);assert.equal(JSON.stringify(message),before);
  for(const other of [{...message,helperEventId:'not-an-event'},{...message,role:'operator'},{...message,question:{text:'Approve?'}}])assert.equal(render(other),null);
 });
