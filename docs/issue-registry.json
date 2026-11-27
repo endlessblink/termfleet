@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T11:56:39.226Z",
+  "updatedAt": "2026-11-27T12:24:43.697Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21777,6 +21777,27 @@
       "history": [
         {
           "at": "2026-11-27T11:56:39.225Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-229",
+      "title": "Phone chat top bar is crowded: seven controls, the bot name cut to two letters, two 'more' menus side by side",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Freelance-desk chat at 375 px (his phone screenshot 27 Nov 14:22, 'the top of the screen looks bad'): back, avatar + name cut to 'Fr…', snapshot toggle, a clipped filled New button, search, manage and the bot menu, so two 'more' menus sit next to each other.",
+      "rootCause": "",
+      "guard": "Headless screenshot at 375 px: the full bot name is readable, one 'more' menu holds search, snapshot, manage and bot settings, and nothing is clipped; checked against the mockup phone-top-bar.html.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Mockup docs/design/what-he-sees-2026-11-27/phone-top-bar.html awaits his approval; once approved it joins the version 3 build. Not built.",
+      "history": [
+        {
+          "at": "2026-11-27T12:24:43.696Z",
           "type": "created",
           "note": null
         }
