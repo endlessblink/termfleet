@@ -1,0 +1,110 @@
+# DRAFT: decisions since 1 Nov, and today's requests linked to the plan (27 Nov 2026)
+
+**Status: DRAFT, not a decision.**
+- Nothing in decisions.md changes until the manager has read this and Noam has seen it.
+- Written for D39: "every new TermFleet/TermControl request is linked to a decision in this plan, or flagged as a gap, the same day".
+
+**Sources (read-only):**
+- The request ledger (~/.local/share/termfleet/requirements/ledger.jsonl, `capture` rows).
+- This plan folder, CLAUDE.md/AGENTS.md, and docs/handoffs/.
+
+**How his words are found:**
+- His words are quoted exactly, with their request id.
+- Only rows from sessions where he types are used. Text by agents, peer messages and pasted reports in the same sessions is left out.
+- A button answer has no captured words and no request id. It is listed under "not found", with where it is written down.
+
+## 1. Decisions after 1 Nov (D106 is the last row in decisions.md)
+
+| Date | His words (request id) | What was decided | Where it is recorded now |
+|---|---|---|---|
+| 2 Nov | "do a strctural review and suggest a structural plan." (R-22047) | A structural review and plan page (read-only). | exceptions.md E-10 |
+| 4 Nov | "My request: everything must be structural - No patches ever" (R-23616) | Reliability made structural across agents. | exceptions.md E-12 |
+| 6 Nov | "so lets add this e2e in a structural way …" (R-24609) | S3.1, deliberately last, after Slice 2. | tasks.md S3.1 |
+| 6 Nov | "structural fix" (R-24759) | Agents that were running when the terminal service stopped come back by themselves (service-side revival). | tasks.md S2.42 |
+| 6 Nov | Not found as words: his choice was by button. R-24846 holds only the viewer's context. | "Map only, focus mode": the map is the only home, and a terminal opens full-window and returns to the map. | tasks.md S2.44 ("Noam chose 'Map only, focus mode'; R-24846") |
+| 7–8 Nov | "everything feels too squashed together, no spacing or air to breath." (R-25117); "this is still super noisey, create three mockups please" (R-25156); "create mockup for that new design with all fucntionality" (R-25188); "create three mockus with the exact look of the app with something that freels more liek the refrence" (R-25254) | Bot list spacing, three quieter mockups, and the agent chat rebuilt to mockup C. | exceptions.md E-13 to E-16 |
+| 9 Nov | "I need a proper lane that ctaches all of these e2e" (R-25606) | A catch-all lane. Every terminal on the map traces to an owner; "closing needs his button". | tasks.md S2.75/S2.76 |
+| 9 Nov | "needs to enable folders in the agents view / labels I can fold, use impacable design" (R-25946) | Foldable folders in the agents view. | exceptions.md E-17 |
+| 10 Nov | "these question never gotten to the agent + it is designed really badly and needs a mockup - the visual terminal" (R-26071); "there are still so many issues here..." (R-26155) | A terminal question card mockup (S2.98), and the quiet bot chat decided question by question (S2.99). | exceptions.md E-18, E-19; tasks.md S2.98, S2.99 (his decisions inside the S2.99 note) |
+| 11 Nov | "add this issues to termfleet's lane - break it down to strcutral tasks based on investigation and research." (R-26960) | Codex hook trust: research first, then one approval per hook change. | tasks.md S2.100–S2.103 |
+| 12 Nov | "we need to make sure it never gets stuck for any reason relaiably. /investigate" (R-27298) | One startup watch for every agent-started terminal. | tasks.md S2.106 (built 7e438e03; first recorded action 27 Nov, refused; see TF-231) |
+| 17 Nov | "יש המוני בעיות כרגע בtermfleet- תעבור על כולם ותציע תוכנית עבודה" (R-30277) | A bot-to-helper hand-off wakes a sleeping helper and delivers. | exceptions.md E-20 |
+| 17 Nov | Not found as words: no request id holds the choice. | "keep today's quiet look and add the missing pieces (task card with steps, done-today list, full width)". This amends D105 ("1c, Work timeline"). | tasks.md S1.0 progress note only |
+| 24 Nov | "כרגע התוכנה שבורה בהמון ממדים - גם עיצובית, גם ברמה המעשית דברים נשברים, לא עובדים, לא מתקשרים וכו." (R-32403); "השאלה היא איך אפשר לייצב את הכל כדי להפוך את הכלי לאמין וככלי הראשי שלי (כמו שהוא היה פעם)" (R-32404). The freeze itself he approved by button, and the ledger notes it: "he approved by button". | The freeze: no new features and no patches; only Slice 1 up to S1.7 on one bot (health-coach); bots and the phone chat are the core; one builder at a time; design gets one ordered pass after the foundation is proven. | CLAUDE.md and AGENTS.md ("FREEZE — in force since 24 Nov 2026 (Noam, button answer R-32404)"). Not in the plan folder. |
+| 26 Nov | Not found as words: the file says "The rule, as approved". No request id is given there or found in the ledger. | The start rule: after his message, a helper may start for his open requests in that chat; after a routine, only for that routine's own job; otherwise nothing starts ("no blind resume of old requests"). | docs/handoffs/start-rule-refusals-2026-11-26.md; coach-slice1-report-2026-11-24.md. Not in the plan folder. |
+| 27 Nov | "מאשר לבנות" (R-34998) | Approval to build version 3 + header A + the phone top bar (by the manager's account, R-34998 answered his question about those). | Request ledger; design-approved record |
+| 27 Nov | "מאשר את שורת התזכורת" (R-35066) | Approval of the routine row. | Request ledger; design-approved record |
+| 27 Nov | Not found as words (see section 4). | Finished helpers leave the map; a terminal he opened himself "is a different story"; "this needs to be broken down better". | Only the manager's report of his answer |
+| 27 Nov | "למה לשנות את איך שהטרמינלים נראים או עובדים כרגע?" (R-35268) | No decision taken. It is a question, recorded against D34 and the freeze in section 2. | Request ledger |
+| 27 Nov | "יש לנו מיפוי של כל המערכת ומה הדרך הנכונה שבה היא באמת תעבוד ותהיה אמינה מכל זווית?" (R-35312) | No decision taken. It is a question, answered by the manager's page plan-vs-today-2026-11-27.md. | Request ledger; docs/handoffs/plan-vs-today-2026-11-27.md |
+
+## 2. Today's TermFleet requests, each linked to a decision or marked GAP
+- Covered means a decision exists for it. It does not mean it works: see the manager's page for what was seen working.
+- Only rows from today in his TermFleet sessions are listed. Requests for other projects are left out.
+
+| Request | His words | Covered by | Note |
+|---|---|---|---|
+| R-34660 | "זה עוד עיצוב גרוע." | D73 (at least three mockups), D106 (mockup first) | |
+| R-34661 | "אין שום מבנה לדיווח + טקסט חוזר על עצמון וכו..." | D105 update (each agent task is ONE card: title, steps, verdict line), D17 | |
+| R-34666 | "גם לא באמת ברור לי איפה דברים עומדים ומה הלאה" | D105 (right panel: NEEDS YOU / IN PROGRESS / DONE TODAY) | The "where we stand" rule (6) exists only in CLAUDE.md |
+| R-34669 | "אז תעצב לי לאישור" | D106 | |
+| R-34670 | "ובוא נעדכן את הדסקטופ ונתקדם" | GAP | No decision says how desktop releases fit the 24 Nov freeze |
+| R-34671 | "למה אתה לא מראה לי עיצובים של כל דבר שלא נראה טוב שאני מביא לך?" | D106 ("Always a mockup first") | |
+| R-34681 | "ועוד בעיה לא ברור מה הולך פה" | GAP | The object is not recorded with the words |
+| R-34682 | "צריך להיות סופר קל לראות כמה נשאר בכל אחד מהחשבונות מבחינת תקציב שימור אולי כאן איפשהו?" | D11/D66 (true usage), D86 (80% notice), PLAN-SUMMARY Slice 2 (per-bot budget) | |
+| R-34683 | "כל האזור הזה גם דורש עיצוב מחדש" | D73, D106 | The object is not recorded with the words |
+| R-34684 | "תשתמש בimpacble design skills" | D104 | |
+| R-34686 | "דחפת יותר מדי טקסט לכל מקום" | D17 (bot replies only) | GAP for screens: no decision limits text on screens |
+| R-34687 | "איפה שאפשר להעביר משהו עם אייקון זה עדיף" | GAP | No decision on icons |
+| R-34688 | "זה לשגת לגמרי ממה שיש עכשיו במקום לעצב את זה מחדש שזה לא מה שאני רוצה" | D103 ("I liked the shapes we had before"), 17 Nov quiet-look choice (tasks.md S1.0) | |
+| R-34754 | "לא נראה ששום דבר רץ" | D88 ("working" needs proof), D43/R16 | |
+| R-34763 | "אני חושב שאת זה אפשר לדייק עוד יותר." | GAP | The object is not recorded with the words |
+| R-34764 | "אולי תראה לי כמה כיוונים עיצוביים מינימליסטיים" | D73 | |
+| R-34765 | "זה צריך להיות בשפה שאני מדבר בה עם הבוט" | GAP | No decision on the language of shown text. D99 covers direction only. |
+| R-34840 | "אז איפה אנחנו עומדים עכשיו בדיוק?" | GAP in the plan | The rule exists only in CLAUDE.md (rule 6) |
+| R-34911 | "מה אמור להיות אחרת?" | n/a (a question) | |
+| R-34912 | "זו עדיין תצוגה מזעזעת ולא קריאה ומעורבבת בין שפות ועדיין אין לי מושג איפה הדברים עומדים עם הבוט הזה ומה שהוא עשה" | D99 (mixed Hebrew/English), D17, D105 | |
+| R-34929 | "לא הבנתי." | n/a | |
+| R-34930 | "הרבה מהבעיה עיצובית לא רק תוכנית." | GAP | No decision orders design against the freeze's "design after the foundation" |
+| R-34931 | "אם עיצבת משהו - תמיד תראה את זה בדפדפן בצד" | GAP in the plan | It exists as an agent working rule, not as a decision |
+| R-34991 | "המסך למעלה נראה רע" | D73, D106 | Issue TF-229 |
+| R-34998 | "מאשר לבנות" | D106 (approval) | |
+| R-35066 | "מאשר את שורת התזכורת" | D106 (approval); D4 (kind stamped when written) | |
+| R-35067 | "למה צריך כל פעם את השורות אישור האלו?" | D106 | Open conflict 2 |
+| R-35079 | "נשמרים המון טרמינלים מתים על המפה שאי אפשר להדליק ולא ברור למה הם נשארים שם" | D23 (closes a bot-started helper once its result is recorded; his own terminals only with his tap), D34 (map cards read the one record), S2.44, S2.76 | Issue TF-230 |
+| R-35094 | "שום כפתור במבפה לא עובד על הטרמינלים" | S2.44 ("a terminal that cannot load offers a way to start it like a new map card"), D34 | Issue TF-230 |
+| R-35099 | "הם סתם שאריות שאי אפשר לעשות איתם כלום" | D23, S2.76 | Issue TF-230 |
+| R-35100 | "הטרמינלים עדיין נתקעים על זה כשזה אמור לא להיות סיבה לתקיעה בשום שלב" | D22, D88, S2.106 | Issue TF-231. The root cause is recorded: the automatic answer is refused in the bridge. |
+| R-35101 | "אלה כמה בעיות עקרוניות ויסודיות מאוד..." | D85, D96 | |
+| R-35102 | "לא ברור על מה היתה כל עבודת הייצוב עד עכשיו אם לא על דברים כאלו" | GAP | The freeze limits work to Slice 1 (the bot core); no decision places terminal and map reliability inside or outside it |
+| R-35195 | "לא הבנתי למה שזה לא יהיה כמו שזה היום?" | D18 (approved = locked), D103 (the old shapes stay) | |
+| R-35213 | "הוא מדבר על להוכיח את הבוטים, אבל הם לא מוכחים בשום שלב, הם עדיין שבורים, עדיין לא שמישים, עדיין לא קריאים." | PLAN-SUMMARY ("It counts as done only when your real chats show it"), D90, D97 | |
+| R-35214 | "אני לא מבין איזה הוכחה בדיוק יכולה להיות במצב כזה." | same as R-35213 | |
+| R-35268 | "למה לשנות את איך שהטרמינלים נראים או עובדים כרגע?" | D34 ("Keep the terminals" now means only the terminal engine), D9, the 24 Nov freeze | |
+| R-35272 | "מה זה ייתן לי שיהיה לי את הריבועים הקטנים האלו?" | GAP | The object is not recorded with the words |
+| R-35311 | "אבל אני מרגיש ששוב אנחנו מסתכלים על המיקרו במקום על המאקרו." | D85 ("again it feels like we are doing symptoms"), D96 | |
+| R-35312 | "יש לנו מיפוי של כל המערכת ומה הדרך הנכונה שבה היא באמת תעבוד ותהיה אמינה מכל זווית?" | D96 (source-of-truth-map.md), PLAN-SUMMARY | The map rows are incomplete: Domain 3 has no writer column; one is drafted in the shared notes |
+
+## 3. Open conflicts for him to settle (not settled here)
+1. **The folder-trust question.**
+   - D22: "A list Noam approves … says which prompts are answered automatically, e.g. trust a known project folder … Any prompt not on the list becomes a card per D5 #3."
+   - Today, by button, he chose "bring it to me as a question" (no request id; see section 4).
+   - Which one stands is his decision.
+2. **Approving a design by button.**
+   - D106 needs "Noam's own VERIFIED words approving it".
+   - D52 with R19 covers button approvals of single actions: "An approval tap approves one exact action and target, once".
+   - Today he asked "למה צריך כל פעם את השורות אישור האלו?" (R-35067) and answered by button "Yes, a button is enough" (no request id).
+   - Whether D106 changes is his decision.
+
+## 4. Not found: words cited today with no request id in the ledger
+- "חשבתי על אפשרות להחזיר אם צריך, אבל בעיקר שיעלמו מהמפה אם הם לא נחוצים יותר לא? והבוטים יוכלו לשחזר אותם אם צריך. אם מדובר בטרמינל שאני פתחתי אז זה סיפור אחר. צריך לפרק את זה טוב יותר": quoted by the manager. No capture today.
+- "לא הבנתי. אתה רוצה לבטל את הגישה לטרמינלים?": quoted by the manager. No capture today. R-34929 "לא הבנתי." at 13:50 is a different message.
+- Button answers, none captured:
+  - "Build exactly this", ~14:10, in a builder session;
+  - "Now, before the rest", the map fix;
+  - "Yes, a button is enough";
+  - "bring it to me as a question", folder trust.
+- 17 Nov "keep today's quiet look": recorded only in the tasks.md S1.0 note.
+- 24 Nov freeze approval: a button. R-32404 holds his question, and the ledger status note says "he approved by button".
+- 26 Nov start rule: "as approved", with no request id.
+- 6 Nov "Map only, focus mode": a button. R-24846 holds only the viewer's context.
