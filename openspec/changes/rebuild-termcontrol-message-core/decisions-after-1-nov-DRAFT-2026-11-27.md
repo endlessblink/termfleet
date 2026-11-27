@@ -11,7 +11,7 @@
 **How his words are found:**
 - His words are quoted exactly, with their request id.
 - Only rows from sessions where he types are used. Text by agents, peer messages and pasted reports in the same sessions is left out.
-- A button answer has no captured words and no request id. It is listed under "not found", with where it is written down.
+- An answer given through a question card, whether a press or typed text, has no captured words and no request id. It is listed under "not found", with where it is written down.
 
 ## 1. Decisions after 1 Nov (D106 is the last row in decisions.md)
 
@@ -96,10 +96,12 @@
    - Today he asked "למה צריך כל פעם את השורות אישור האלו?" (R-35067) and answered by button "Yes, a button is enough" (no request id).
    - Whether D106 changes is his decision.
 
-## 4. Not found: words cited today with no request id in the ledger
-- "חשבתי על אפשרות להחזיר אם צריך, אבל בעיקר שיעלמו מהמפה אם הם לא נחוצים יותר לא? והבוטים יוכלו לשחזר אותם אם צריך. אם מדובר בטרמינל שאני פתחתי אז זה סיפור אחר. צריך לפרק את זה טוב יותר": quoted by the manager. No capture today.
-- "לא הבנתי. אתה רוצה לבטל את הגישה לטרמינלים?": quoted by the manager. No capture today. R-34929 "לא הבנתי." at 13:50 is a different message.
-- Button answers, none captured:
+## 4. Not found: words with no request id in the ledger
+**The finding:** anything he answers through a question card, pressed or typed into its free-text field, is not captured with his words. The manager confirmed that the first two items below are verbatim from his question-card answers, typed into the free-text field.
+
+- "חשבתי על אפשרות להחזיר אם צריך, אבל בעיקר שיעלמו מהמפה אם הם לא נחוצים יותר לא? והבוטים יוכלו לשחזר אותם אם צריך. אם מדובר בטרמינל שאני פתחתי אז זה סיפור אחר. צריך לפרק את זה טוב יותר": typed into a question card (manager's session). No ledger row.
+- "לא הבנתי. אתה רוצה לבטל את הגישה לטרמינלים?": typed into a question card (manager's session). No ledger row. R-34929 "לא הבנתי." at 13:50 is a different message.
+- Question-card answers, none captured:
   - "Build exactly this", ~14:10, in a builder session;
   - "Now, before the rest", the map fix;
   - "Yes, a button is enough";
@@ -108,3 +110,56 @@
 - 24 Nov freeze approval: a button. R-32404 holds his question, and the ledger status note says "he approved by button".
 - 26 Nov start rule: "as approved", with no request id.
 - 6 Nov "Map only, focus mode": a button. R-24846 holds only the viewer's context.
+
+## 5. Map and terminals: what he already decided, and its state
+**Sources:**
+- Task texts as the manager read them; quotes are from tasks.md.
+- "Today's branch" is the work on codex/coach-single-record, 27 Nov. None of it is installed.
+
+### S2.42 (R-24759, 6 Nov, "structural fix")
+- **Decided:** agents that were running when the terminal service stopped come back by themselves. The fix moves revival into the service: "sunset: retires the window-triggered first resume as the only path".
+- **State: open.**
+  - Found on 6 Nov: liveSessions stayed 0 for four minutes after a restart.
+  - Today, after the 13:40 start, 1 terminal was live of about 500 saved, and one shell helper was lost at 09:48.
+- **What today's branch duplicates:** press-to-resume (restore, then attach, from the card's Connect). It is one more revival that the window starts. It does not duplicate S2.42's service-side revival, but it keeps revival in the window, which S2.42 retires as the only path.
+
+### S2.44 (6 Nov, his "Map only, focus mode")
+- **Decided:** "a terminal that cannot load offers a way to start it like a new map card".
+- **State:**
+  - The note says "Can't-load card now offers Try again (reattach in place) … Not shipped yet" (since 7 Nov).
+  - In this branch's code the focus view's can't-load card does offer "Try again" (TerminalCanvas.tsx, commit ec0eb047). I did not check whether that is in the installed version.
+- **What today's branch duplicates:** press-to-resume is the same behaviour on the map card's Connect, a second path beside S2.44's "Try again". It should be one path.
+
+### S2.76 (R-25606, 9 Nov)
+- **Decided:** every terminal on the map traces to a request of his or a recorded owner. A dead terminal, or one with no owner, is listed and shown once in plain words, and "closing needs his button".
+- **State:**
+  - The list is shipped (unasked-terminals.json).
+  - Since 9 Nov, a dead terminal with an owner is no longer listed.
+  - Still open: "show the list to him once in plain words" and "a way to record an owner when an agent starts a terminal".
+- **What today's branch duplicates:**
+  - The stored outcome per terminal duplicates the dead-terminal state the S2.76 sweep already computes. The manager has agreed it does not ship.
+  - The `by` field on close requests and sleep records who ended a terminal, not who started it, so it does not cover S2.76's missing owner-at-start.
+
+### S2.106 (R-27298, 12 Nov)
+- **Decided:** the startup watch.
+- **State:**
+  - It is in the code, scheduled in every bridge release since 12 Nov 09:55.
+  - First recorded action 27 Nov 15:54, refused. It has never been seen working.
+  - Root cause in TF-231: it acts only on terminals with no conversation id, and agent input refuses any write without one.
+- **What today's branch duplicates:** nothing. TF-231 was design only and has been rewritten to the standing rules.
+
+### D23
+- **Decided:** "it closes a bot-started helper once its result is recorded, closes Noam's own terminals only with his tap".
+- **State:** not built (Slice 3, "Later" group 5.3).
+- **What today's branch duplicates:**
+  - The stored outcome ("closed by its agent", "asleep") describes the helper's end state, which D23's supervisor owns.
+  - Press-to-resume would bring back helpers that D23 says leave the map once their result is recorded.
+
+### How D23 and S2.76 fit together: a clarification, not a conflict
+- **The manager's reading:**
+  - A helper that finishes normally is closed by the supervisor (D23).
+  - A dead terminal, or one with no owner, is shown to him and closed by his button (S2.76).
+- **The builder reads them the same way, with one case neither covers as written:** a helper that has an owner but died without a recorded result.
+  - D23 does not close it, because no result is recorded.
+  - S2.76 has not listed it since 9 Nov, because it has an owner.
+  - Several of today's dead "Agent: …" cards may be in that case. Not settled here.
