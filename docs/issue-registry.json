@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T14:08:31.589Z",
+  "updatedAt": "2026-11-27T17:30:00.426Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21852,6 +21852,27 @@
           "at": "2026-11-27T16:10:00.000Z",
           "type": "corrected",
           "note": "Rewritten on the manager's read of decisions.md (R-35352): the original text said 'never auto-trusted', against D22; the live startup-watch log shows the answer was decided and its write failed."
+        }
+      ]
+    },
+    {
+      "id": "TF-232",
+      "title": "Reply-check instructions to the coach are written into his chat and drawn there as a message (against D72)",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "26 Nov 20:32Z–21:50Z the coach's record got 7 chat rows of role error with publication rejected (4 in the 24 h before), each 'Reply held: [Reply contract] …' addressed to the bot ('Your last reply was too long…', 'Your reply was not shown to Noam…'). 4 fall while bridge release 65a89b75 (folder 22:02 local) was live and 3 after df511474 (23:23 local); both evening ships only carry the start/send-door changes, while writing and drawing these rows date from c0e3a85f (4 Nov) and the reply checks that produce more of them from f43ecf5b (piece 2, live from release eb1ea980 at 19:17). index.html draws m.role==='error' && m.publication?.state==='rejected' through messageHtml('error', …). Whether each row is on his screen is read from the code, not seen. D72: nothing internal in his view.",
+      "rootCause": "",
+      "guard": "Private render of a chat holding a rejected publication row: his view shows no text addressed to the bot (at most one plain line in his language, per the approved design); the bot's held draft stays in the record.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Writing only, no build: decide with the manager where a held reply's notice belongs (record only, or one approved line); then a red render test on the real app page before any change.",
+      "history": [
+        {
+          "at": "2026-11-27T17:30:00.425Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
