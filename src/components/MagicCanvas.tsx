@@ -4308,9 +4308,6 @@ function CanvasNodeViewImpl({
       void reconnectSavedAgentPanes(
         [{ ...currentTab, terminals: [currentTerminal] }],
         [],
-        [],
-        undefined,
-        { restoreNow: true },
         )
         .then((result) => {
           // Re-read after recovery because a verified owner rebind changes the

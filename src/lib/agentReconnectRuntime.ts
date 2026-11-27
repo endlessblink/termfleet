@@ -231,7 +231,6 @@ export async function reconnectSavedAgentPanes(
   intentionallyClosedSessionIds: Iterable<string>,
   closedProviderSessionIds: Iterable<string> = [],
   onlyDaemonSessionIds?: Iterable<string>,
-  options: { restoreNow?: boolean } = {},
 ): Promise<AgentReconnectResult> {
   const requestedIds = onlyDaemonSessionIds
     ? new Set(onlyDaemonSessionIds)
@@ -269,25 +268,6 @@ export async function reconnectSavedAgentPanes(
   const result = await reconnectStoppedAgents(
     targets.map((target) => target.daemonSessionId),
     {
-      // TF-230: an explicit press brings the pane back now, straight into its own saved conversation: the recovery manifest
-      // names that conversation, the restore lifts a closed mark (he pressed it, so it is reviewed), and the card's own attach
-      // that follows lets the terminal service cold-restore the pane into the provider's resume. Nothing is typed into a shell.
-      ...(options.restoreNow ? {
-        restoreNow: async (daemonSessionId: string, target: AgentRecoveryTarget) => {
-          await invoke("daemon_update_agent_recovery_manifest", {
-            payload: {
-              id: daemonSessionId,
-              cwd: byDaemonSessionId.get(daemonSessionId)?.cwd || null,
-              provider: target.provider,
-              launchProfile: "terminal",
-              providerSessionId: target.sessionId,
-              restoreStatus: "pending",
-            },
-          });
-          await invoke("daemon_restore_session", { id: daemonSessionId, reviewed: true });
-          return true;
-        },
-      } : {}),
       readRunningIdentity: readExactPaneAgentIdentity,
       readRecovery: async (daemonSessionId): Promise<AgentRecoveryTarget | null> => {
         const target = byDaemonSessionId.get(daemonSessionId);

@@ -41,9 +41,6 @@ export interface AgentReconnectDependencies {
     paneId: string,
     target: AgentRecoveryTarget,
   ) => Promise<boolean>;
-  /** TF-230: present only for an explicit press on a map card. Brings the pane back now, straight into its own saved
-   *  conversation (the service cold-restores it; nothing is typed into a shell). Throws with the service's reason on refusal. */
-  restoreNow?: (paneId: string, target: AgentRecoveryTarget) => Promise<boolean>;
 }
 
 export interface AgentReconnectFailure {
@@ -204,16 +201,6 @@ export async function reconnectStoppedAgents(
       // daemon respawns the pane straight into its own `codex resume` /
       // `claude --resume` process on cold restore, so the pane reconnects once
       // and the scrollback stays free of injected resume commands.
-      if (dependencies.restoreNow) {
-        // TF-230 (his words 27 Nov: dead terminals cannot be switched on): a press brings it back now, in that card.
-        if (await dependencies.restoreNow(paneId, recovery)) {
-          claimedConversations.add(conversationKey);
-          pendingConfirmations.push({ paneId, recovery, alreadyRunning: false });
-        } else {
-          result.failed.push({ paneId, reason: "The terminal service did not bring it back" });
-        }
-        continue;
-      }
       result.pendingColdRestore.push(paneId);
     } catch (error) {
       result.failed.push({ paneId, reason: errorMessage(error) });
