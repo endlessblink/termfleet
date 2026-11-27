@@ -126,6 +126,7 @@ pub fn run() {
             commands::daemon_unsubscribe_session,
             commands::daemon_get_session_cwd,
             commands::daemon_kill_session,
+            commands::daemon_record_press,
             commands::daemon_restore_session,
             commands::daemon_list_sessions,
             commands::daemon_list_session_events,

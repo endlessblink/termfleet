@@ -18,9 +18,10 @@ async function stillRunning(paneId) {
 }
 
 /** Stop a terminal in the daemon as an intentional close (it is not brought back on restart). */
-async function stopInDaemon(paneId) {
+async function stopInDaemon(paneId, by = 'unknown') {
   try {
-    const res = await requestDaemon({ type: 'killSession', id: paneId, user_requested: true }, defaultDaemonSocket());
+    // TF-230: the service stores who closed it, so the map card can say so instead of guessing.
+    const res = await requestDaemon({ type: 'killSession', id: paneId, user_requested: true, by }, defaultDaemonSocket());
     return res?.ok === true && (await stillRunning(paneId)) === false;
   } catch { return false; }
 }

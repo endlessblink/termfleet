@@ -2231,6 +2231,14 @@ const NODE_MIN_SIZE = {
 };
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.2;
+/** TF-230: one service event per press on a map card (what was pressed, what the app did). Never blocks the press. */
+function recordCardPress(id: string, action: string, result: string) {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+  void import("@tauri-apps/api/core")
+    .then(({ invoke }) => invoke("daemon_record_press", { id, action, result }))
+    .catch(() => undefined);
+}
+
 const READABLE_TERMINAL_ZOOM = 1;
 const FOCUS_TERMINAL_ZOOM = 1;
 const MAP_TERMINAL_MAX_RENDER_SCALE = 2;
@@ -4258,6 +4266,7 @@ function CanvasNodeViewImpl({
       setCanvasNotice(
         "This card is not linked to a live terminal any more — open the terminal from its tab.",
       );
+      recordCardPress(`terminal-${currentTab.id}-${currentRestoredNodePaneId}`, "connect", "no terminal behind the card");
       return;
     }
     const targetPaneId = currentTerminal?.paneId ?? terminalPaneId;
@@ -4319,6 +4328,8 @@ function CanvasNodeViewImpl({
           // proved the button worked but said nothing about why the chat did
           // not come back, which is what turned every round of this into
           // guesswork from screenshots.
+          // TF-230: the press and what came of it are written to the service's own log, so "nothing happens" is readable.
+          recordCardPress(currentTerminal.id, "connect", `resumed ${result.resumed.length}, running ${result.alreadyRunning.length}, no saved chat ${result.missingRecovery.length}, gone ${result.missingSession.length}, elsewhere ${result.ownedElsewhere.length}, waits for relaunch ${result.pendingColdRestore.length}, failed ${result.failed.length}${result.failed[0]?.reason ? " (" + result.failed[0].reason + ")" : ""}`);
           traceTerminalLatency("frontend.map.connect.reconnect", {
             nodeId: node.id,
             terminalId: currentTerminal.id,
@@ -4362,6 +4373,7 @@ function CanvasNodeViewImpl({
         })
         .catch((error) => {
           const reason = error instanceof Error ? error.message : String(error);
+          recordCardPress(currentTerminal.id, "connect", `failed: ${String(reason)}`);
           traceTerminalLatency("frontend.map.connect.reconnect", {
             nodeId: node.id,
             terminalId: currentTerminal.id,

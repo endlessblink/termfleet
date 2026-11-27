@@ -174,7 +174,8 @@ export async function sleepPane(pane, { ask, paths = defaults, now = Date.now(),
     project: pane.project || null, title: pane.profile?.name || pane.title || pane.goal || null, sleptAt: now, freedBytes, why,
   });
   let res;
-  try { res = await ask({ type: 'killSession', id: pane.id, user_requested: false }); } catch (error) { res = { ok: false, error: error.message }; }
+  // TF-230: the sleeper's close is stored as "asleep", so the map card offers to resume it instead of looking dead.
+  try { res = await ask({ type: 'killSession', id: pane.id, user_requested: false, by: 'sleep', asleep: true }); } catch (error) { res = { ok: false, error: error.message }; }
   const running = await stillRunning(pane.id, ask).catch(() => null);
   if (res?.ok !== true || running !== false) {
     clearSleep(pane.id, paths);
