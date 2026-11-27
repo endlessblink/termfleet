@@ -21763,22 +21763,27 @@
     },
     {
       "id": "TF-228",
-      "title": "An approval he gives by button in the Claude app cannot be recorded, so he is asked twice",
+      "title": "Open decision for him: should a button answer be enough to approve a design? (today D106 requires his own verified words)",
       "state": "reported",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
-      "symptom": "27 Nov ~14:10 he answered 'Build exactly this' to the version 3 + header A button question in a builder session; the design-approved record accepts only a request id or verified own words, and button answers in a Claude app session get neither (his earlier v3/header A button answers are missing from the ledger too). The manager now has to ask him to type the same approval again.",
-      "rootCause": "",
-      "guard": "Test: a button answer to an approval question in a Claude app session lands in the request ledger with an id that design-approved accepts.",
+      "symptom": "27 Nov ~14:10 he answered 'Build exactly this' by button to the version 3 + header A question in a builder session, and the design gate asked for typed words. That is his own rule working, not a fault: D106 'an edit to the app's screens ... is refused unless an approval marker exists, valid 24 hours, naming a mockup file that exists and Noam's own VERIFIED words approving it'. The other approval rule is D52 with R19: 'screen takeover, spending and deleting are rows in the policy list that always require Noam's button approval, recorded in the record' / 'An approval tap approves one exact action and target, once; stale or repeated taps are refused'. What is open: his answer today (R-35067 'why are these approval lines needed every time?' and the button 'Yes, a button is enough') would change D106; that is his decision to confirm knowingly, not ours to build around.",
+      "rootCause": "Not a defect: the design gate follows D106 as written.",
+      "guard": "None until he decides. If he amends D106, the change is recorded as a decision first; any button approval then follows D52/R19 (one exact action, once, recorded in the record).",
       "evidence": [],
       "owner": "termfleet",
-      "nextAction": "Capture AskUserQuestion answers (question, chosen label, session, time) into the request ledger from the PostToolUse hook, marked as a button answer.",
+      "nextAction": "Wait for his decision on amending D106 (the manager puts it to him). Do NOT build the hook-and-seal capture design.",
       "history": [
         {
           "at": "2026-11-27T11:56:39.225Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-27T16:10:00.000Z",
+          "type": "corrected",
+          "note": "Rewritten on the manager's read of decisions.md (R-35353): the original text called D106 a fault on our side."
         }
       ]
     },
@@ -21826,22 +21831,27 @@
     },
     {
       "id": "TF-231",
-      "title": "A helper stops silently at Codex's folder-trust question instead of asking him",
+      "title": "A helper stayed at Codex's folder-trust question: the standing policy answer was decided but its write into the terminal failed",
       "state": "reported",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
-      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) started in a folder not in ~/.codex/config.toml's trusted list and sat at Codex's trust prompt; nothing reached his card or phone; the service counted it as a live session, not a waiting agent.",
-      "rootCause": "",
-      "guard": "Test: a helper at the folder-trust prompt becomes one question on its card and his phone (trust this folder / do not), never a silent stop and never auto-trusted.",
+      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) sat at Codex's folder-trust prompt. The standing rule is D22: 'A list Noam approves ... says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.' plus D88: 'a helper that has not sent its first event within 2 minutes shows \"not started yet\" with the reason (for example a trust prompt, no hook, process missing) and a Stop, never \"Working on it\"'. The live startup watch (S2.106, 7e438e03) did apply it: ~/.config/termcontrol/startup-watch.jsonl 15:54 action 'answered' choice 1 ok:false twice ('Answered Codex's folder-trust question with Yes: .../life-boat is inside /media/endlessblink/data/my-projects, where Noam already trusts his projects'), then 15:56 'not-started', waitingFor noam. So the answer was right by D22 and the write into the terminal failed.",
+      "rootCause": "Not read yet: why the startup watch's answer write into the Codex terminal returned ok:false.",
+      "guard": "Test: a stand-in Codex terminal at the folder-trust prompt in a folder on the D22 list is answered once and logged; a refused write is logged with its reason and the card shows 'not started yet' with that reason and a Stop (D88).",
       "evidence": [],
       "owner": "termfleet",
-      "nextAction": "Design only (his button decision): detect the trust prompt like other terminal questions and route it to him; no build yet.",
+      "nextAction": "Find why the answer write failed (read-only first). Note: his button answer today ('bring it to me as a question') conflicts with D22's automatic answer for known folders; that is his to settle, not ours. No new design.",
       "history": [
         {
           "at": "2026-11-27T14:08:31.588Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-27T16:10:00.000Z",
+          "type": "corrected",
+          "note": "Rewritten on the manager's read of decisions.md (R-35352): the original text said 'never auto-trusted', against D22; the live startup-watch log shows the answer was decided and its write failed."
         }
       ]
     }
