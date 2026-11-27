@@ -67,7 +67,8 @@ test('actual adapter crash after a durable receiver append settles on startup wi
   const child = spawnSync(process.execPath, ['--input-type=module', '-e', script, f.root], { encoding: 'utf8' });
   assert.equal(child.status, 23, child.stderr);
   const before = fs.readFileSync(path.join(f.folder, 'chat.jsonl'), 'utf8');
-  const row = JSON.parse(before.trim()); assert.equal(row.origin, 'system'); assert.match(row.sendId, /^auto-/);
+  // TF-224: a routine's automatic send is stored as that routine's row, not as "system".
+  const row = JSON.parse(before.trim()); assert.equal(row.origin, reference.kind === 'routine' ? 'routine' : 'system'); assert.match(row.sendId, /^auto-/);
   const exports = await import(moduleUrl);
   const barrier = startup(f.root, exports);
   const settled = barrier.status().deliveries[0];
@@ -93,6 +94,11 @@ test('receiver identity is exact, targeted and fail-closed for legacy, held, cor
   const pending = { kind: 'delivery', reference: prepared.reference };
   const write = value => fs.writeFileSync(path.join(f.folder, 'chat.jsonl'), JSON.stringify(value) + '\n');
   write(row); assert.equal(resolve(pending), 'bot-message:fixture-message');
+  // TF-224: the routine's own row (origin routine) is the receipt too; rows stored before the change (origin system) still count.
+  write({ ...row, origin: 'routine', routine: { id: 'fixture-routine' } }); assert.equal(resolve(pending), 'bot-message:fixture-message');
+  const room = prepareAutomaticBotDelivery(pane, text, { ...reference, kind: 'room' }, { id, generationId });
+  fs.writeFileSync(path.join(f.folder, 'chat.jsonl'), JSON.stringify({ ...row, origin: 'routine', sendId: room.sendId }) + '\n');
+  assert.equal(resolve({ kind: 'delivery', reference: room.reference }), null, 'a room send is never receipted by a routine row');
   for (const change of [{ origin: 'owner' }, { role: 'coordination' }, { text: text + ' changed' }, { sendId: 'legacy-send' },
     { deleted: { at: 1 } }, { scopeRequested: true }, { held: true }, { id: null }]) {
     write({ ...row, ...change }); assert.equal(resolve(pending), null, JSON.stringify(change));

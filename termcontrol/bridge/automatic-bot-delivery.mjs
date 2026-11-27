@@ -7,6 +7,9 @@ import { chatStore, parseLines } from './chat-store.mjs';
 const digest = text => createHash('sha256').update(text).digest('hex');
 const validSource = reference => ['routine', 'room'].includes(reference?.kind)
   && typeof reference.source_id === 'string' && reference.source_id.trim().length > 0;
+/** The routine an automatic send came from (TF-224): source_id is `<routine id>:<due time>`. */
+export const routineOf = reference => reference?.kind === 'routine' && typeof reference.source_id === 'string' && reference.source_id.includes(':')
+  ? { id: reference.source_id.slice(0, reference.source_id.lastIndexOf(':')) } : null;
 const validId = id => typeof id === 'string' && /^[0-9a-f]{12}$/.test(id);
 const sendIdentity = (reference, receiver) => 'auto-' + digest(JSON.stringify([
   reference.kind, reference.source_id, reference.pane_id,
@@ -47,7 +50,7 @@ export function createAutomaticBotDeliveryResolver({ botsDir, held = createHeldD
       const matches = rows.filter(row => row.sendId === receiver.send_id);
       if (matches.length !== 1) return null;
       const row = matches[0];
-      if (typeof row.id !== 'string' || !row.id || row.role !== 'operator' || row.origin !== 'system'
+      if (typeof row.id !== 'string' || !row.id || row.role !== 'operator' || !(row.origin === 'system' || (reference.kind === 'routine' && row.origin === 'routine'))
         || rows.filter(other => other.id === row.id).length !== 1
         || row.deleted || row.held || row.scopeRequested || typeof row.text !== 'string'
         || digest(row.text) !== receiver.text_sha256 || !current()) return null;

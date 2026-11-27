@@ -27,6 +27,9 @@ import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
+/** What he typed himself (TF-225): his language, the contract labels, a question card's language and access cards follow his own last
+ * message, never a routine's, the system's or an agent's row (those are operator rows too). Rows stored before origins existed count as his. */
+export const ownWords = (messages) => (messages || []).findLast((m) => m?.role === 'operator' && (m.origin === 'owner' || m.origin == null))?.text || '';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
 import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
@@ -1944,7 +1947,7 @@ export class Bots {
   }
 
   /** Adds the operator's message and starts (or queues) the bot's turn. */
-  send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null, typed = owner } = {}) {
+  send(id, text, { images = [], files = [], owner = false, from = null, expected = null, requestIds = null, answerTo = null, questionAnswer = null, replyTo = null, replyMedia = null, listTo = null, choices = null, sendId = null, scopeIntent = null, typed = owner, routine = null } = {}) {
     let bot = this.read(id);
     if (!bot) return { error: 'That bot no longer exists.' };
     // Noam's one tap on the read-back: confirm the order, or drop it so he can say what to change.
@@ -1963,6 +1966,8 @@ export class Bots {
       this.write(bot);
     }
     // Only the authenticated host route supplies this fixed agent identity.
+    // TF-224: a routine names itself, so its instruction is stored as the routine's row, never as his or the system's.
+    const sentBy = !owner && from === null && typeof routine?.id === 'string' && routine.id.trim() ? { id: routine.id.trim().slice(0, 120) } : null;
     // A distinct role keeps coordination out of every original-owner lookup.
     const coordination = from !== null;
     if (coordination && (from?.kind !== 'agent' || from.id !== 'termfleet-repair' || from.name !== 'TermFleet repair'
@@ -2073,7 +2078,7 @@ export class Bots {
     const replyingTo = openNow.filter(q => replied ? q.id === replied.id : !consentQuestion(q.question)), typedReply = replyingTo.length > 0;
     if (typedReply) asked = replyingTo.at(-1).row;
     const questionTransfer = owner && acceptedAnswer && asked && !coordination && scopeIntent === null && !pictures.length && !attached.length ? this.prepareQuestionTransfer(id,asked) : null;
-    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
+    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (sentBy ? 'routine' : String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(sentBy ? { routine: sentBy } : {}), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
     const restrictedTurn = this.running.get(id)?.restrictedFileContinuation === true ? this.running.get(id) : null;
     if (restrictedTurn) {
       if (owner) restrictedTurn.newOwnerMessageId = msg.id;
@@ -3723,14 +3728,14 @@ export class Bots {
       // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
       const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
         // S2.96: a question card in the wrong language is rewritten too (the contract below never saw replies that carry a card).
-        || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.question) : null);
+        || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(ownWords(this.messages(id)), asked.question) : null);
       let failedCheck = null;
       // S1.7: every reply is checked before it shows, result and card replies too, and the four claim checks (a promised hand-off, "ready",
       // "waiting for you", "fixed") with them. A reply that fails is held, never shown; one correction answers for it (holdForCorrection).
       if (bot && asked && !held && !result.error && !result.stopped && !listed?.checklist && String(asked.text || '').trim()) {
         const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
-        const problem = accessProblem || replyProblem(this.messages(id).findLast((message) => message.role === 'operator')?.text || '', asked.text, { running })
+        const problem = accessProblem || replyProblem(ownWords(this.messages(id)), asked.text, { running })
           || this.replyClaimProblem(id, asked.text, { question: asked.question, startedAt: this.running.get(id)?.startedAt || 0, media: findMedia(asked.text).media.length });
         if (problem) {
           // Hard checks (internal words, dead Allow, language, ids, access, empty …): a second failure is never shown, Retry. Judgement
@@ -3747,7 +3752,7 @@ export class Bots {
         const taken = takeAccessBlocks(asked.text);
         if (taken.paths.length) {
           asked.text = taken.text;
-          const hebrew = languageOf(this.messages(id).findLast((message) => message.role === 'operator')?.text || '') === 'he';
+          const hebrew = languageOf(ownWords(this.messages(id))) === 'he';
           const folders = [...new Set(taken.paths.map((folder) => validAccessPath(folder)).filter((folder) => folder && !(bot.extraRoots || []).includes(folder)))];
           // A folder that can never be opened (the rewrite above did not remove it) is said plainly, never left as a raw line or a silent nothing.
           const refused = taken.paths.filter((folder) => !validAccessPath(folder));
@@ -4297,7 +4302,7 @@ export class Bots {
         text += `\n\n${proposeInstruction}`;
       }
     }
-    { const hint = replyHint(this.messages(id).findLast((m) => m.role === 'operator')?.text || ''); if (hint) { section('reply-hint'); text += `\n\n${hint}`; } }
+    { const hint = replyHint(ownWords(this.messages(id))); if (hint) { section('reply-hint'); text += `\n\n${hint}`; } }
     const questionTurn = this.running.get(id);
     if (questionTurn) questionTurn.questionContextRevision = questionContext.revision;
     // Noam 2026-10-26: the header showed 8 open tasks the bot never worked on and could not name.

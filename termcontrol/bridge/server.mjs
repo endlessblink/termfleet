@@ -132,7 +132,7 @@ function installedPromotion() {
 }
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
-import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt } from './automatic-bot-delivery.mjs';
+import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt, routineOf } from './automatic-bot-delivery.mjs';
 import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
 import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
 import { createHelperCompletionPublisher } from './helper-completion-publication.mjs';
@@ -907,7 +907,7 @@ function sendAutomaticDelivery(pane,text,reference) {
       || reference.provider!==pane.provider || reference.session_id!==pane.sessionId)) {
       return {error:'Automatic delivery target conversation is unverified.',notSent:true};
     }
-    return botTarget ? bots.send(pane.id.slice(4),text,{sendId:prepared.sendId}) : sendToPane(pane,text);
+    return botTarget ? bots.send(pane.id.slice(4),text,{sendId:prepared.sendId,routine:routineOf(reference)}) : sendToPane(pane,text);
   },{receipt:result=>{
       // This proves acceptance into the exact bot chat, not that a model read it.
       return botTarget ? automaticBotDeliveryReceipt(result,reference,bots.dir) : null;
