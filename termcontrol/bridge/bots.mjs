@@ -75,6 +75,7 @@ import { chatStore, parseLines } from './chat-store.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
 import { takeReportBlock, applyTaskReport, providerReading } from './task-check.mjs';
+import { takeAskRewrite, askRewritePatch } from './ask-rewrite.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
 const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
@@ -3735,6 +3736,15 @@ export class Bots {
         // R-35010: the report lines (found / missing / next, or an older [checked:]) leave the reply and are stored on the task.
         const reported = takeReportBlock(asked.text);
         if (reported.report) { taskChecks = reported.report; asked.text = reported.text; }
+        // R-35009: a terminal question rewritten for Noam: the block leaves the reply and the rewrite is stored on that question.
+        const rewritten = takeAskRewrite(asked.text);
+        if (rewritten.rewrites.length) {
+          asked.text = rewritten.text;
+          for (const rw of rewritten.rewrites) {
+            const fit = askRewritePatch(this.messages(id), rw);
+            if (fit) try { this.withChatMutation(id, () => chatStore(this.folder(id)).replace(fit.id, (card) => ({ ...card, ...fit.patch }))); } catch { /* the card keeps "show as written" */ }
+          }
+        }
       }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.

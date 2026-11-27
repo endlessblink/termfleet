@@ -126,6 +126,8 @@ export function codexLifecycleWorks(bot, paneId) {
   return Object.entries(bot?.helperEnrollments || {}).some(([key, e]) => key.includes(paneId) && e && !e.unresolved && !e.initializing);
 }
 
+// R-35009: the helper's own card name on his map ("Agent: השלמת בדיקות המאמן" -> "השלמת בדיקות המאמן"), stored on its question so the card never shows the raw brief.
+export const cardNameOf = (pane) => { const t = String(pane?.title || '').replace(/\s+/g, ' ').replace(/^(agent|helper|terminal)\s*:\s*/i, '').trim(); return t && !/^terminal$/i.test(t) ? t.slice(0, 60) : null; };
 const viaScreenOf = (bots, b, pane, h) => !h.followAssignment && (pane?.provider !== 'codex' || !codexLifecycleWorks(bots.read?.(b.id) || b, h.paneId));
 
 // The agent's own plain sentence that it cannot go on (R-21927): "Blocked on a config file outside my writable roots".
@@ -372,8 +374,9 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
           settleTerminalAsk(bots, b.id, open.id, { askId: fresh.askId, text: fresh.text, options: fresh.options, detail: fresh.detail }, false);
         } else if (ask?.id) {
           if (open) settleTerminalAsk(bots, b.id, open.id, {});
-          open = bots.append(b.id, { ...terminalAskMessage(h.paneId, label, ask), promptState: 'active', provider: pane.provider, sessionId: pane.sessionId });
-          bots.wake(b.id, `Your terminal agent for "${label}" is waiting for Noam: "${String(ask.title || '').slice(0, 160)}". The prompt and its buttons are pinned at the bottom of his chat with you until he answers, his phone was notified${ask.kind === 'question' ? '' : ', and he is reminded after 5 minutes'}; his tap goes straight to that terminal. Tell him in one or two plain sentences what it is about and what you recommend. Never answer it yourself, and send nothing to that terminal while it waits.`, 'helper-asks', { owes: 'reply' }); // S1.7: his terminal's question owes him a reply
+          open = bots.append(b.id, { ...terminalAskMessage(h.paneId, label, ask), promptState: 'active', provider: pane.provider, sessionId: pane.sessionId, cardName: cardNameOf(pane) });
+          const rewriteAsk = (ask.options || []).length ? `Rewrite it for Noam in his language so his card can show it: end your reply with [ask-rewrite: ${ask.id}] on its own line, then one short plain question, then exactly ${(ask.options || []).length} lines starting with "- ", one short answer each, in the terminal's order, then [/ask-rewrite]. ` : '';
+          bots.wake(b.id, `Your terminal agent for "${label}" is waiting for Noam: "${String(ask.title || '').slice(0, 160)}". ${rewriteAsk}The prompt and its buttons are pinned at the bottom of his chat with you until he answers, his phone was notified${ask.kind === 'question' ? '' : ', and he is reminded after 5 minutes'}; his tap goes straight to that terminal. Tell him in one or two plain sentences what it is about and what you recommend. Never answer it yourself, and send nothing to that terminal while it waits.`, 'helper-asks', { owes: 'reply' }); // S1.7: his terminal's question owes him a reply
           alert({ title: `${b.name}: a terminal is waiting for you`, body: `"${label}" asks: ${String(ask.title || '').slice(0, 160)}`, url: `/#bot:${b.id}` });
         }
         // Unanswered: remind him after 5 minutes, then every 15, up to MAX_REMINDERS times.

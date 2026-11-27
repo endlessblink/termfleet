@@ -18,5 +18,10 @@ export async function openWaiting(page) {
   await page.locator('.fleet-menu [role=menuitem]', { hasText: /Waiting for you|ממתין לך/ }).click();
   await page.waitForFunction(() => document.querySelector('.waiting-panel')?.open === true, null, { timeout: 5000 });
 }
+/** R-35009: before the bot's rewrite, a terminal question shows who is asking and "show as written"; press it on every such card. */
+export async function showAsWritten(page, scope = '[data-term-ask]') {
+  await page.locator(`${scope} .ask-asis`).first().waitFor({ timeout: 15000 }).catch(() => {});
+  for (const b of await page.locator(`${scope}:not([data-asis]) .ask-asis`).all()) if (await b.isVisible()) await b.click();
+}
 /** Present on every screen size once a bot chat's bar is drawn. */
 export const CHAT_HEAD = '.bot-head-actions .head-new';

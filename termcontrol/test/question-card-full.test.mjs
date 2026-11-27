@@ -5,6 +5,7 @@
 // PC size: every choice with its description, pick-several ticked here (no send per tap) and sent
 // in one Submit with any own words, an own answer for a single choice, and every question of a
 // several-question prompt listed.
+import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -143,6 +144,7 @@ test('Needs you answers pick-several, own answers and several-question prompts i
       await p.route('**/api/send', async (route) => { sent.push(JSON.parse(route.request().postData())); await route.fulfill({ json: { ok: true, sentAt: Date.now() } }); });
       await p.goto(base + '/#inbox');
       const card = p.locator('.inbox-card[data-pane="terminal-health"]');
+      await showAsWritten(p);
       await card.locator('.q-opt').first().waitFor({ timeout: 15000 });
 
       // Every choice and description shown, never "answer in the chat".
@@ -208,6 +210,7 @@ test('a bot chat shows a terminal\'s pick-several question in full and answers i
       await p.evaluate(() => sessionStorage.setItem('termcontrol-pin-open', 'open'));  // the pinned question starts collapsed (#11 2026-10-27)
       await p.goto(base + '/#bot:' + id);
       const box = p.locator('.bot-term-ask');
+      await showAsWritten(p);
       await box.locator('.q-opt').first().waitFor({ timeout: 15000 });
       const text = await box.innerText();
       for (const o of OPTIONS) { assert.ok(text.includes(o.label)); assert.ok(text.includes(o.detail)); }
