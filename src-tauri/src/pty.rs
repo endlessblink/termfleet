@@ -2829,6 +2829,7 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
     };
     let mut removed = 0usize;
     let mut logged = std::collections::HashSet::new();
+    let mut archive_dir: Option<Option<std::path::PathBuf>> = None;
     for entry in entries.flatten() {
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
@@ -2853,12 +2854,26 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
         if modified >= cutoff {
             continue;
         }
-        if fs::remove_file(&path).is_ok() {
+        // TF-227: never delete his words. An expired file is moved, byte for byte, into sessions-archive/pruned-<run>/ on the same
+        // disk; the pruned event names where it went. A file that cannot be moved stays where it is.
+        let Some(archive) = archive_dir.get_or_insert_with(|| {
+            let run = SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            dir.parent().map(|root| root.join("sessions-archive").join(format!("pruned-{run}")))
+        }) else {
+            continue;
+        };
+        if fs::create_dir_all(&*archive).is_err() {
+            continue;
+        }
+        if fs::rename(&path, archive.join(name)).is_ok() {
             removed += 1;
             if logged.insert(stem.to_string()) {
                 if let Some(id) = decode_id(stem) {
                     let mut event = PtySessionEvent::new(&id, "pruned");
-                    event.reason = Some(format!("untouched for {PERSISTED_SESSION_RETENTION_DAYS} days, not on the map, no resumable conversation"));
+                    event.reason = Some(format!(
+                        "untouched for {PERSISTED_SESSION_RETENTION_DAYS} days, not on the map, no resumable conversation; moved to {}",
+                        archive.display()
+                    ));
                     append_lifecycle_event(dir, &event);
                 }
             }
@@ -7286,6 +7301,46 @@ mod tests {
         assert!(log.contains(unreferenced) && log.contains("pruned"), "the removal is logged with its id");
         assert!(!log.contains(on_map) && !log.contains(resumable));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn retention_pass_moves_expired_terminals_aside_and_never_deletes_their_text() {
+        // TF-227 (27 Nov: the cleanup deleted one of his terminals with no copy left): an expired terminal's files are moved,
+        // byte for byte, into sessions-archive next to sessions/, and the pruned event says where they went. Nothing is unlinked.
+        let root = std::env::temp_dir().join(format!("tw-retention-archive-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("sessions");
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        std::fs::write(root.join("workspace.json"), br#"{"state":{"tabs":[]}}"#).expect("map");
+        let gone = "terminal-gone-paneX";
+        std::fs::write(super::scrollback_path(&dir, gone), b"his words from October").expect("scrollback");
+        std::fs::write(super::meta_path(&dir, gone), br#"{"recoveryKind":"shell"}"#).expect("meta");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs((super::PERSISTED_SESSION_RETENTION_DAYS + 1) * 86_400);
+        for path in [super::scrollback_path(&dir, gone), super::meta_path(&dir, gone)] {
+            std::fs::File::open(&path).expect("open").set_modified(old).expect("age");
+        }
+        let moved = super::prune_persisted_state(&dir);
+        assert_eq!(moved, 2, "both files of the expired terminal are moved");
+        assert!(!super::scrollback_path(&dir, gone).exists(), "it leaves the live folder");
+        let archive = root.join("sessions-archive");
+        let scroll_name = super::scrollback_path(&dir, gone).file_name().unwrap().to_owned();
+        let found: Vec<_> = walk(&archive).into_iter().filter(|p| p.file_name() == Some(scroll_name.as_os_str())).collect();
+        assert_eq!(found.len(), 1, "the saved text is in the archive");
+        assert_eq!(std::fs::read(&found[0]).expect("read archived"), b"his words from October", "byte for byte");
+        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("logged");
+        assert!(log.contains(gone) && log.contains("pruned") && log.contains("sessions-archive"), "the event names where it went");
+        let _ = std::fs::remove_dir_all(&root);
+
+        fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+            let mut out = Vec::new();
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() { out.extend(walk(&path)); } else { out.push(path); }
+                }
+            }
+            out
+        }
     }
 
     #[test]
