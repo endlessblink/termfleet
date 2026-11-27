@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-26T22:14:47.577Z",
+  "updatedAt": "2026-11-27T11:44:59.200Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21672,6 +21672,69 @@
       "history": [
         {
           "at": "2026-11-26T22:14:47.576Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-224",
+      "title": "A routine's raw English instruction (file path, grep command) shows in the chat as if Noam wrote it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Coach chat 27 Nov ~10:00: the animation-reminder routine's instruction appears as a message bubble from him (screenshot 13:40). Routine rows are stored as role operator with origin routine/system, and the chat draws every operator row as his own message; the approved what-he-sees v3 design does not cover routine rows.",
+      "rootCause": "",
+      "guard": "Test: a routine-origin operator row is not drawn as his bubble; at most a short plain line in his language says a routine ran.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide with Noam how a routine run shows (design question), then a test-first fix in the app's row drawing.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.139Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-225",
+      "title": "The bot answers in English in a Hebrew chat because a routine's English instruction counts as his last message",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach 27 Nov ~10:00 answered 'About: ... Next: ...' in English. The reply language, the reply-contract labels, question-card language and access cards all read the last role=operator row (bots.mjs, reply-contract.mjs via languageOf); routine and system rows are operator rows, so the routine's English text decides the language.",
+      "rootCause": "",
+      "guard": "Test: after Hebrew messages from him and an English routine row, the reply contract demands Hebrew and an English reply is rewritten.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Language source = his last message he typed (origin owner) only; one helper used by every caller. Matches the v3 rule 'language: his last message to that bot'.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.170Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-226",
+      "title": "Switch read-back calls terminals 'lost' that the 30-day cleanup removed on reopen",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "27 Nov read-back: the fingerprint compare measured 30 days from the switch time (09:48), but the service's cleanup ran when the app reopened (13:40), so six test canaries last written 28 Oct 09:57-11:43 were listed as lost although the service logged each as pruned by age.",
+      "rootCause": "",
+      "guard": "Test: a terminal the lifecycle log marks pruned after the fingerprint is listed as expired with that reason, never lost.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Compare reads the lifecycle log's pruned events (id, time, reason) instead of guessing from the switch time.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.199Z",
           "type": "created",
           "note": null
         }
