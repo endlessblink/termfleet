@@ -1784,10 +1784,6 @@ impl PtyManager {
         let child_pid = child.process_id();
         let pane_cgroup = create_pane_cgroup(&id, child_pid);
         let child = Arc::new(Mutex::new(child));
-        // TF-230: a terminal that runs again has no old outcome.
-        if let Some(dir) = &self.persist_dir {
-            clear_session_outcome(dir, &id);
-        }
         push_session_event(
             &self.session_events,
             PtySessionEvent::new(&id, "spawned")
@@ -2454,24 +2450,6 @@ impl PtyManager {
         outcomes
     }
 
-    /// TF-230: the one door for ending a terminal from outside the card's own close: it ends it and stores who did and how,
-    /// so the map shows an honest card instead of guessing "unknown".
-    pub fn kill_with_outcome(&self, id: &str, user_requested: bool, by: Option<&str>, asleep: bool) -> Result<(), String> {
-        self.kill_with_disposition(id, user_requested)?;
-        if let Some(dir) = &self.persist_dir {
-            let by = by.map(str::to_string).or_else(|| user_requested.then(|| "you".to_string()));
-            write_session_outcome(dir, id, &SessionOutcome::ended(if asleep { "asleep" } else { "closed" }, by.as_deref(), None));
-        }
-        Ok(())
-    }
-
-    /// TF-230: a lifecycle event for an attempt the operator made (a press, a restore), with its result.
-    pub fn record_event(&self, id: &str, kind: &str, reason: &str) {
-        if let Some(dir) = &self.persist_dir {
-            append_lifecycle_event(dir, &PtySessionEvent::new(id, kind).with_reason(reason));
-        }
-    }
-
     pub fn kill_with_disposition(&self, id: &str, user_requested: bool) -> Result<(), String> {
         let _operation=self.ordinary_operation()?;
         self.deny_protected_effect(id)?;
@@ -2866,8 +2844,7 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
         let is_session_file = name.ends_with(".scrollback")
             || name.ends_with(".meta.json")
             || name.ends_with(".history")
-            || name.ends_with(".lifecycle.json")
-            || name.ends_with(".outcome.json");
+            || name.ends_with(".lifecycle.json");
         if !is_session_file {
             continue;
         }
@@ -3699,9 +3676,6 @@ pub struct PersistedSessionSummary {
     pub command: Option<String>,
     pub provider: Option<String>,
     pub provider_session_id: Option<String>,
-    /// TF-230: how it ended and who ended it, when that was stored.
-    #[serde(default)]
-    pub outcome: Option<SessionOutcome>,
 }
 
 /// Enumerate sessions with on-disk scrollback in the default persistence dir.
@@ -3746,9 +3720,7 @@ pub fn list_persisted_sessions() -> Vec<PersistedSessionSummary> {
             .and_then(|meta| meta.provider_session_id.clone())
             .or_else(|| extract_provider_session_id(command.as_deref()));
         let lifecycle = read_session_disposition(&dir, &id);
-        let outcome = read_session_outcome(&dir, &id);
         sessions.push(PersistedSessionSummary {
-            outcome,
             id,
             cwd,
             scrollback_bytes: bytes,
@@ -3974,39 +3946,6 @@ fn mark_session_recoverable_if_not_intentionally_killed(dir: &Path, id: &str) {
 
 fn is_sidecar_recovery_allowed(lifecycle: SessionLifecycle) -> bool {
     matches!(lifecycle, SessionLifecycle::Recoverable)
-}
-
-/// TF-230: how a terminal ended and who ended it, stored beside its saved text (<hex>.outcome.json). kind: closed | asleep.
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct SessionOutcome {
-    pub kind: String,
-    pub by: Option<String>,
-    pub at: u64,
-    pub reason: Option<String>,
-}
-impl SessionOutcome {
-    pub fn ended(kind: &str, by: Option<&str>, reason: Option<&str>) -> Self {
-        let at = SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-        Self { kind: kind.to_string(), by: by.map(str::to_string), at, reason: reason.map(str::to_string) }
-    }
-}
-fn outcome_path(dir: &Path, id: &str) -> PathBuf {
-    dir.join(format!("{}.outcome.json", encode_id(id)))
-}
-pub fn write_session_outcome(dir: &Path, id: &str, outcome: &SessionOutcome) {
-    let _ = fs::create_dir_all(dir);
-    if let Ok(json) = serde_json::to_vec(outcome) {
-        let _ = atomic_write(&outcome_path(dir, id), &json);
-    }
-    let who = outcome.by.as_deref().unwrap_or("not recorded");
-    append_lifecycle_event(dir, &PtySessionEvent::new(id, "ended").with_reason(&format!("{} by {}", outcome.kind, who)));
-}
-pub fn read_session_outcome(dir: &Path, id: &str) -> Option<SessionOutcome> {
-    fs::read(outcome_path(dir, id)).ok().and_then(|raw| serde_json::from_slice(&raw).ok())
-}
-pub fn clear_session_outcome(dir: &Path, id: &str) {
-    let _ = fs::remove_file(outcome_path(dir, id));
 }
 
 fn write_session_disposition(dir: &Path, id: &str, lifecycle: SessionLifecycle) {
@@ -7362,54 +7301,6 @@ mod tests {
         assert!(log.contains(unreferenced) && log.contains("pruned"), "the removal is logged with its id");
         assert!(!log.contains(on_map) && !log.contains(resumable));
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn an_ended_terminal_stores_who_ended_it_and_how_and_a_new_start_clears_it() {
-        // TF-230: a terminal ended outside the app left nothing but "explicit session close", so his map reloaded it as unknown and
-        // kept a dead card nobody could revive or remove. Whoever ends a terminal now stores one outcome beside its saved text.
-        let dir = std::env::temp_dir().join(format!("tw-outcome-{}-{:?}", std::process::id(), std::thread::current().id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("dir");
-        super::write_session_outcome(&dir, "terminal-a-p1", &super::SessionOutcome::ended("closed", Some("agent:terminal-a-p1"), None));
-        super::write_session_outcome(&dir, "terminal-b-p2", &super::SessionOutcome::ended("asleep", Some("sleep"), Some("idle")));
-        let a = super::read_session_outcome(&dir, "terminal-a-p1").expect("stored");
-        assert_eq!((a.kind.as_str(), a.by.as_deref()), ("closed", Some("agent:terminal-a-p1")));
-        let b = super::read_session_outcome(&dir, "terminal-b-p2").expect("stored");
-        assert_eq!((b.kind.as_str(), b.by.as_deref(), b.reason.as_deref()), ("asleep", Some("sleep"), Some("idle")));
-        assert!(b.at > 0);
-        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("logged");
-        assert!(log.contains("\"ended\"") && log.contains("closed by agent:terminal-a-p1") && log.contains("asleep by sleep"));
-        super::clear_session_outcome(&dir, "terminal-a-p1");
-        assert!(super::read_session_outcome(&dir, "terminal-a-p1").is_none(), "a terminal started again has no old outcome");
-        assert!(super::read_session_outcome(&dir, "terminal-never-ended").is_none());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_kill_request_carries_who_asked_and_whether_it_is_sleep() {
-        // TF-230: the one door (killSession) names the closer; older clients without the fields still parse.
-        let with: crate::daemon::DaemonRequest = serde_json::from_str(r#"{"type":"killSession","id":"t1","user_requested":false,"by":"bot:abc","asleep":true}"#).expect("parse");
-        match with {
-            crate::daemon::DaemonRequest::KillSession { by, asleep, .. } => { assert_eq!(by.as_deref(), Some("bot:abc")); assert!(asleep); }
-            _ => panic!("kill"),
-        }
-        let legacy: crate::daemon::DaemonRequest = serde_json::from_str(r#"{"type":"killSession","id":"t1"}"#).expect("legacy");
-        match legacy { crate::daemon::DaemonRequest::KillSession { by, asleep, .. } => { assert!(by.is_none()); assert!(!asleep); } _ => panic!("kill") }
-    }
-
-    #[test]
-    fn a_press_on_a_map_card_is_recorded_with_what_the_app_did() {
-        // TF-230 (27 Nov 15:53: four presses on dead cards left no trace in the service): a press is one lifecycle event.
-        let parsed: crate::daemon::DaemonRequest = serde_json::from_str(r#"{"type":"recordPress","id":"terminal-a-p1","action":"connect","result":"no saved chat"}"#).expect("parse");
-        assert!(matches!(parsed, crate::daemon::DaemonRequest::RecordPress { .. }));
-        let dir = std::env::temp_dir().join(format!("tw-press-{}-{:?}", std::process::id(), std::thread::current().id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let manager = super::PtyManager::with_persistence_dir(dir.clone());
-        manager.record_event("terminal-a-p1", "card-press", "connect: no saved chat");
-        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("logged");
-        assert!(log.contains("terminal-a-p1") && log.contains("card-press") && log.contains("connect: no saved chat"));
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -1350,25 +1350,11 @@ pub fn daemon_get_session_cwd(id: String) -> Result<String, String> {
     }
 }
 
-/// TF-230: record a press on a map card in the terminal service's log (what was pressed, what the app did).
 #[tauri::command]
-pub fn daemon_record_press(id: String, action: String, result: Option<String>) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::RecordPress { id, action, result })? {
-        DaemonResponse::RecordPress { ok: true } => Ok(()),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_kill_session(id: String, user_requested: Option<bool>, by: Option<String>) -> Result<(), String> {
-    // TF-230: the card's own close names "you"; any other caller of this command names itself.
-    let user_requested = user_requested.unwrap_or(false);
+pub fn daemon_kill_session(id: String, user_requested: Option<bool>) -> Result<(), String> {
     match send_daemon_request(DaemonRequest::KillSession {
         id,
-        user_requested,
-        by: by.or_else(|| user_requested.then(|| "you".to_string())),
-        asleep: false,
+        user_requested: user_requested.unwrap_or(false),
     })? {
         DaemonResponse::KillSession { ok: true } => Ok(()),
         DaemonResponse::Error { message } => Err(message),
@@ -3426,7 +3412,6 @@ mod tests {
             command: Some("codex".to_string()),
             provider: Some("codex".to_string()),
             provider_session_id: Some("019fae67-cccc-4ccc-8ccc-cccccccccccc".to_string()),
-            outcome: None,
         }];
         let owner = conversation_owner_from_sessions_with(
             &first,

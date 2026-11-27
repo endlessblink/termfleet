@@ -155,26 +155,11 @@ pub enum DaemonRequest {
         /// clients omit the field and therefore remain recoverable by default.
         #[serde(default)]
         user_requested: bool,
-        /// TF-230: who asked ("you", "agent:<pane>", "bot:<id>", "sleep", ...). Stored as the terminal's outcome so the map
-        /// never has to guess why a card is dead. Older clients omit it: the outcome then says "not recorded".
-        #[serde(default)]
-        by: Option<String>,
-        /// The idle sleeper ends a terminal it means to bring back: its outcome is "asleep", not "closed".
-        #[serde(default)]
-        asleep: bool,
     },
     RestoreSession {
         id: String,
         #[serde(default)]
         reviewed: bool,
-    },
-    /// TF-230: he pressed something on a map card (connect, resume, remove, ...): one lifecycle event with what was pressed and
-    /// what the app did, so a press is never silent.
-    RecordPress {
-        id: String,
-        action: String,
-        #[serde(default)]
-        result: Option<String>,
     },
     ForgetCheckpoint {id:String},
     UpdateRecovery {id:String,update:crate::pty::AgentRecoveryManifestUpdate},
@@ -227,9 +212,6 @@ pub enum DaemonResponse {
         ok: bool,
     },
     RestoreSession {
-        ok: bool,
-    },
-    RecordPress {
         ok: bool,
     },
     ListSessions {
@@ -1189,24 +1171,13 @@ fn handle_daemon_request(
         DaemonRequest::GetSessionCwd { id } => DaemonResponse::GetSessionCwd {
             cwd: pty_manager.get_cwd(&id)?,
         },
-        DaemonRequest::KillSession { id, user_requested, by, asleep } => {
-            pty_manager.kill_with_outcome(&id, user_requested, by.as_deref(), asleep)?;
+        DaemonRequest::KillSession { id, user_requested } => {
+            pty_manager.kill_with_disposition(&id, user_requested)?;
             DaemonResponse::KillSession { ok: true }
         }
         DaemonRequest::RestoreSession { id, reviewed } => {
-            // TF-230: every attempt to bring a terminal back is recorded, a refused one with its reason, so a press is never silent.
-            if let Err(error) = pty_manager.restore_persisted_session_with_review(&id, reviewed) {
-                pty_manager.record_event(&id, "restore-refused", &error);
-                return Err(error);
-            }
-            pty_manager.record_event(&id, "restore-requested", "started from its saved state");
+            pty_manager.restore_persisted_session_with_review(&id, reviewed)?;
             DaemonResponse::RestoreSession { ok: true }
-        }
-        DaemonRequest::RecordPress { id, action, result } => {
-            let action: String = action.chars().take(60).collect();
-            let result: String = result.unwrap_or_default().chars().take(200).collect();
-            pty_manager.record_event(&id, "card-press", &format!("{action}: {result}"));
-            DaemonResponse::RecordPress { ok: true }
         }
         DaemonRequest::ListSessions => DaemonResponse::ListSessions {
             sessions: pty_manager.list_sessions(),
@@ -1874,8 +1845,6 @@ mod tests {
             DaemonRequest::KillSession {
                 id: "session-a".to_string(),
                 user_requested: true,
-                by: None,
-                asleep: false,
             },
         ];
 
@@ -1914,8 +1883,6 @@ mod tests {
             DaemonRequest::KillSession {
                 id: "legacy-session".to_string(),
                 user_requested: false,
-                by: None,
-                asleep: false,
             }
         );
     }
