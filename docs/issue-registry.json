@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T17:30:25.288Z",
+  "updatedAt": "2026-11-27T23:21:50.404Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21885,6 +21885,39 @@
           "type": "evidence",
           "kind": "source",
           "note": "Conflicting reading in the code: real-use-scorecard.py says a held reply 'is the bot's own correction note; the chat folds it into the work steps and Noam never sees an error when the real reply follows' (pc-helper 9 Nov), and does not count it as an error then. index.html line ~5084 draws a rejected publication through messageHtml('error', …). Which one his screen shows is not established until a private render."
+        }
+      ]
+    },
+    {
+      "id": "TF-233",
+      "title": "Unstable release-gate test: killed record move",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "termcontrol/test/record-move-authority.test.mjs 'a move killed after its record service started leaves no record service behind, so the next move never races it' failed once in a real private check on e59b694c (28 Nov ~01:35, 1025/1026, error 'The record could not be started. Nothing was changed.'); passed in the run before on cfb25209 and 3 of 3 runs alone right after",
+      "rootCause": "",
+      "guard": "the same test",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-27T23:21:50.404Z",
+          "note": "Occurrence 1: 28 Nov ~01:35, private check on e59b694c. Load context: late night, another project ran its own release and headless browsers earlier tonight; CPU pressure right after was low (avg300 2.4%). Pressure is logged for the next run."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Find which wait in the killed-move path depends on machine speed; count failures over 30 runs under load",
+      "history": [
+        {
+          "at": "2026-11-27T23:21:50.090Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-27T23:21:50.404Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrence 1: 28 Nov ~01:35, private check on e59b694c. Load context: late night, another project ran its own release and headless browsers earlier tonight; CPU pressure right after was low (avg300 2.4%). Pressure is logged for the next run."
         }
       ]
     }
