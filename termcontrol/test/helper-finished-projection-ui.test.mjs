@@ -52,7 +52,8 @@ test('phone and desktop retain the exact helper finish row and copyable report t
         if (connection === 'reload') await page.reload();
         if (connection === 'reconnect') { await page.context().setOffline(true); await page.context().setOffline(false); await page.reload(); }
         // Approved chat design (17 Nov): the finished turn is drawn once, as its task card; the short finish line is not repeated under it.
-        const visibleRow = page.locator(`.tc[data-task-card="${row.helperCompletionId}"]`);
+        // Direction A (R-35695): a task with nothing found is one row; either form carries the same task-card key.
+        const visibleRow = page.locator(`[data-task-card="${row.helperCompletionId}"]`);
         await visibleRow.waitFor({ state: 'visible' });
         assert.equal(await visibleRow.count(), 1);
         assert.match(await visibleRow.innerText(), /not checked yet/i);
