@@ -41,7 +41,8 @@ test('answering a pinned question whose terminal has closed removes the card ins
       const bar = await p.locator('.term-ask-pinned').evaluate((el) => ({ h: el.getBoundingClientRect().height, bottom: el.getBoundingClientRect().bottom, open: el.open, text: el.querySelector('summary').innerText }));
       assert.equal(bar.open, false, 'collapsed by default');
       assert.ok(bar.h <= 60, `the bar is one line, not ${bar.h}px`);
-      assert.match(bar.text, /Allow Edit\?/);
+      // v3 (approved R-34998): the bar shows the diamond and who is asking; the question itself is in the card it opens.
+      assert.match(bar.text, /◆[\s\S]*is asking/);
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-collapsed-${width}.png` });
       await p.locator('.term-ask-pinned > summary').click();
       await p.waitForSelector('.term-ask-pinned .bot-term-ask [data-term-choice]', { timeout: 15000 });

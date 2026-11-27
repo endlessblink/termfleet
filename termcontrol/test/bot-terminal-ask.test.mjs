@@ -40,7 +40,10 @@ test('a terminal prompt in a bot chat: its choices as buttons, a tap goes to tha
       });
       assert.deepEqual(look.buttons, ['Yes', 'No']);
       assert.match(look.text, /Render the intro/);
-      assert.match(look.text, /This starts an export\/render/);
+      // v3 question card (approved R-34998): the why sits behind the one info icon; it is there once pressed.
+      assert.doesNotMatch(look.text, /This starts an export\/render/);
+      await p.locator('.bot-term-ask .ask-info').click();
+      assert.match(await p.locator('.bot-term-ask').innerText(), /This starts an export\/render/);
       assert.deepEqual([look.bad, look.pageScroll], [[], false]);
       await p.locator('.bot-term-ask [data-term-choice="2"]').click();
       await p.waitForFunction(() => /Sent "No"/.test(document.querySelector('.bot-term-ask .askresult')?.textContent || ''), null, { timeout: 5000 });
