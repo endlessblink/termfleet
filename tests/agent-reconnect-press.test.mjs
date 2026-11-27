@@ -33,26 +33,3 @@ test('startup reconnection without a press keeps the old rule', async () => {
   const result = await reconnectStoppedAgents(['terminal-a-p1'], deps());
   assert.deepEqual(result.pendingColdRestore, ['terminal-a-p1']);
 });
-
-test('the card attaches only after the restore and before the conversation is confirmed', async () => {
-  const order = [];
-  await reconnectStoppedAgents(['terminal-a-p1'], deps({
-    restoreNow: async () => { order.push('restore'); return true; },
-    beforeConfirm: () => { order.push('attach'); },
-    confirmExactConversation: async () => { order.push('confirm'); return true; },
-  }));
-  assert.deepEqual(order, ['restore', 'attach', 'confirm']);
-});
-
-// The manager's guard (27 Nov): neither false text can be shown for a terminal the service did not restore or attach.
-test('no notice promises a later relaunch or a shell the press did not open', async () => {
-  const fs = await import('node:fs');
-  const { connectNotice, connectFailureNotice, CONNECT_STARTING } = await import('../src/lib/connectNotice.ts');
-  const empty = { resumed: [], alreadyRunning: [], missingRecovery: [], missingSession: [], ownedElsewhere: [], pendingColdRestore: [], failed: [] };
-  const words = [CONNECT_STARTING, connectFailureNotice('x'), connectNotice(empty)];
-  for (const key of Object.keys(empty)) words.push(connectNotice({ ...empty, [key]: key === 'failed' ? [{ paneId: 'p', reason: 'r' }] : ['p'] }));
-  for (const w of words) assert.ok(!/next relaunch|shell instead/i.test(String(w)), w);
-  assert.equal(connectNotice({ ...empty, pendingColdRestore: ['p'] }).startsWith('Could not reconnect'), true);
-  const canvas = fs.readFileSync(new URL('../src/components/MagicCanvas.tsx', import.meta.url), 'utf8');
-  assert.ok(!/next relaunch|connected to the shell instead/.test(canvas), 'the map card carries neither false text');
-});

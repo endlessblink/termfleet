@@ -231,7 +231,7 @@ export async function reconnectSavedAgentPanes(
   intentionallyClosedSessionIds: Iterable<string>,
   closedProviderSessionIds: Iterable<string> = [],
   onlyDaemonSessionIds?: Iterable<string>,
-  options: { restoreNow?: boolean; beforeConfirm?: () => void } = {},
+  options: { restoreNow?: boolean } = {},
 ): Promise<AgentReconnectResult> {
   const requestedIds = onlyDaemonSessionIds
     ? new Set(onlyDaemonSessionIds)
@@ -439,7 +439,6 @@ export async function reconnectSavedAgentPanes(
         }).catch(() => undefined);
         return true;
       },
-      ...(options.beforeConfirm ? { beforeConfirm: options.beforeConfirm } : {}),
       confirmExactConversation: async (paneId, target) => {
         if (await waitForExactPaneAgentIdentity(paneId, target)) return true;
 
