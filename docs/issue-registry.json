@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T11:56:07.231Z",
+  "updatedAt": "2026-11-27T11:56:39.226Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21756,6 +21756,27 @@
       "history": [
         {
           "at": "2026-11-27T11:56:07.230Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-228",
+      "title": "An approval he gives by button in the Claude app cannot be recorded, so he is asked twice",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "27 Nov ~14:10 he answered 'Build exactly this' to the version 3 + header A button question in a builder session; the design-approved record accepts only a request id or verified own words, and button answers in a Claude app session get neither (his earlier v3/header A button answers are missing from the ledger too). The manager now has to ask him to type the same approval again.",
+      "rootCause": "",
+      "guard": "Test: a button answer to an approval question in a Claude app session lands in the request ledger with an id that design-approved accepts.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Capture AskUserQuestion answers (question, chosen label, session, time) into the request ledger from the PostToolUse hook, marked as a button answer.",
+      "history": [
+        {
+          "at": "2026-11-27T11:56:39.225Z",
           "type": "created",
           "note": null
         }
