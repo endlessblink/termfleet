@@ -23,6 +23,12 @@ test('labels inside a chat follow the chat language: Hebrew chat gets Hebrew lab
     await p.evaluate(() => { const e = document.querySelector('#email'); if (e) e.value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
     await p.waitForFunction(() => document.querySelector('.fleet-tabs') && window.__tc?.chatLocaleOf, null, { timeout: 20000, polling: 250 });
     assert.deepEqual(await p.evaluate(() => [window.__tc.chatLocaleOf([{ role: 'operator', text: 'hello' }, { role: 'bot', text: 'שלום' }, { role: 'operator', text: 'כן, מכות אמינות' }]), window.__tc.chatLocaleOf([{ role: 'operator', text: 'כן' }, { role: 'operator', text: 'go ahead' }]), window.__tc.chatLocaleOf([])]), ['he', 'en', null]);
+    // TF-225 (coach chat 27 Nov): a routine's or the system's English instruction is not his message; labels follow what he typed.
+    assert.deepEqual(await p.evaluate(() => [
+      window.__tc.chatLocaleOf([{ role: 'operator', origin: 'owner', text: 'כבר פירטתי ארוחות בעבר' }, { role: 'operator', origin: 'system', text: 'Animation reminder for Noam. Read-only count.' }]),
+      window.__tc.chatLocaleOf([{ role: 'operator', origin: 'owner', text: 'מה המצב?' }, { role: 'operator', origin: 'routine', routine: { id: 'r' }, text: 'Daily check: report the count.' }]),
+      window.__tc.chatLocaleOf([{ role: 'operator', origin: 'owner', text: 'please check' }, { role: 'operator', origin: 'agent', text: 'בדיקה' }]),
+      window.__tc.chatLocaleOf([{ role: 'operator', origin: 'system', text: 'Only a routine wrote here.' }])]), ['he', 'he', 'en', null], 'chat labels follow only what he typed');
     const id = await p.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Language test' }) })).json()).bot.id);
     const t0 = Date.now() - 100000;
     let hebrew = true;

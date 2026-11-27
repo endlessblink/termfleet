@@ -2119,7 +2119,7 @@ const ui=(en,he)=>chromeLocale==='he'?he:en;
 let chatLocale=null;
 // The language of a chat is the language his latest message STARTS in, the same rule a mixed line's direction follows:
 // an English message that quotes a few Hebrew words is still an English chat (approved chat design, 17 Nov).
-const chatLocaleOf=messages=>{const said=[...(messages||[])].reverse().find(m=>m.role==='operator' && String(m.text||'').trim())?.text;if(!said)return null;const first=/[A-Za-z\u0590-\u05ff]/.exec(said)?.[0];return first && /[\u0590-\u05ff]/.test(first)?'he':'en';};
+const chatLocaleOf=messages=>{const said=[...(messages||[])].reverse().find(m=>m.role==='operator' && (m.origin==='owner' || m.origin==null) && String(m.text||'').trim())?.text;/* TF-225: only what he typed, never a routine, system or agent row */if(!said)return null;const first=/[A-Za-z\u0590-\u05ff]/.exec(said)?.[0];return first && /[\u0590-\u05ff]/.test(first)?'he':'en';};
 const cui=(en,he)=>(chatLocale||chromeLocale)==='he'?he:en;
 const composerPlaceholder=name=>innerWidth<360?ui("Message…","הודעה…"):ui(`Message \u2068${name}\u2069…`,`הודעה אל \u2068${name}\u2069…`);
 const noticeSummary=content=>{if(content==='Technical context')return ui('Technical details','פרטים טכניים');const first=content.split('\n')[0];const count=first.match(/Planning check blocked: (\d+) open items/);return count?ui(`${count[1]} planning items need review`,`${count[1]} פריטי תכנון דורשים בדיקה`):/Planning check blocked/i.test(first)?ui('Planning needs review','התכנון דורש בדיקה'):first.slice(0,160);};
