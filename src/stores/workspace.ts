@@ -1508,6 +1508,8 @@ export interface RecoverySessionRecord {
   command?: string;
   provider?: string;
   providerSessionId?: string;
+  /** TF-230: how it ended and who ended it, stored by the terminal service; read by terminalOutcome(). */
+  outcome?: { kind: string; by?: string | null; at?: number | null; reason?: string | null } | null;
 }
 
 export function recoverySessionReviewKey(session: RecoverySessionRecord) {
