@@ -1,3 +1,4 @@
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,7 +42,7 @@ test('existing bot chat shows complete live lists, keeps its composer and handle
     await page.route('**/api/work-terminals',r=>r.fulfill({json:{daemon:true,panes:[{id:'fixture-terminal',profile:{name:'בדיקת יומן האוכל'},statedTask:'בודק שמירת ארוחות',alive:true,dashboardState:'working'},{id:'idle-terminal',alive:true,dashboardState:'idle'}]}}));
     for(const width of [1600,1024,390,320]){
       await page.setViewportSize({width,height:width===320?667:width===390?844:1000});await page.goto(base+'/#bot:'+id);await page.waitForSelector('.bot-composer');
-      if(width<1440)await page.locator('.work-toggle').click();
+      if(width<1440)await openSnapshot(page);
       await page.waitForFunction(()=>document.querySelectorAll('[data-work=tasks] li').length===308);
       assert.equal(await page.locator('[data-work=tasks] details small').count(),308);
       assert.match(await page.locator('[data-work=tasks]').innerText(),/תמונת מצב העבודה בתוך הצ׳אט/);
@@ -75,7 +76,7 @@ test('existing bot chat shows complete live lists, keeps its composer and handle
     await page.unroute('**/api/work-terminals');
     await page.route('**/api/work-terminals',r=>r.fulfill({json:{daemon:false,panes:[]}}));
     await page.route('**/api/requirements?dashboard=1&closed=1&source=*',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
-    await page.reload();await page.locator('.work-toggle').click();
+    await page.reload();await openSnapshot(page);
     await page.waitForFunction(()=>document.querySelector('[data-work=tasks]').textContent.includes('לא ניתן לטעון'));
     assert.match(await page.locator('[data-work=terminals]').innerText(),/המצב אינו ידוע/);
     assert.match(await page.locator('.work-fresh').innerText(),/אינו זמין/);
@@ -83,7 +84,7 @@ test('existing bot chat shows complete live lists, keeps its composer and handle
     await page.unroute('**/api/work-terminals');
     await page.route('**/api/requirements?dashboard=1&closed=1&source=*',r=>r.fulfill({json:{items:{}}}));
     await page.route('**/api/work-terminals',r=>r.fulfill({json:null}));
-    await page.reload();await page.locator('.work-toggle').click();
+    await page.reload();await openSnapshot(page);
     await page.waitForFunction(()=>document.querySelector('[data-work=terminals]').textContent.includes('לא ניתן לטעון'));
     await page.unroute('**/api/requirements?dashboard=1&closed=1&source=*');
     await page.unroute('**/api/work-terminals');

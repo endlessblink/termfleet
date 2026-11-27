@@ -2,6 +2,7 @@
 // stages?" The New bot window is Bot, Brain, Folder: Next checks the name, Enter moves on, Back
 // keeps what was typed, Create only on the last step, Esc cancels. At a PC and a phone size the
 // sheet stays inside the window: never wider than it, never taller, and only its middle scrolls.
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -116,7 +117,7 @@ for (const [label, viewport, mobile] of [['pc', { width: 1280, height: 720 }, fa
       assert.equal(made.cwd, path.join(projects, 'paper-bot'));
 
       // The edit sheet stays one page and fits too.
-      await p.click('.bot-menu-button'); await p.click('.bot-menu-sheet [data-act=edit]');
+      await openBotMenu(p); await p.click('.bot-menu-sheet [data-act=edit]');
       await p.waitForSelector('dialog.room-dialog[open]');
       assert.equal(await p.locator('.sheet-steps').count(), 0, 'no steps when editing');
       f = await p.evaluate(fits);

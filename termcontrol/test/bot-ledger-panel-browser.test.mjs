@@ -1,3 +1,4 @@
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -41,7 +42,7 @@ test('bot chat omits Requests everywhere while preserving 107 ledger items', { t
       await p.waitForSelector('.bot-composer');
       await p.waitForFunction(() => document.querySelector('#routines-line')?.dataset.asks !== undefined);
       assert.equal(await p.locator('#side-asks:not([hidden]), .bot-asks-chip, .bot-progress, .ask-verdict, #routines-line .asks-chip').count(), 0, 'no Requests panel, counter or verdict controls');
-      await p.click('.bot-menu-button');
+      await openBotMenu(p);
       await p.waitForSelector('.bot-menu-sheet[open]');
       assert.equal(await p.locator('.bot-menu-sheet [data-act=asks], .bot-menu-sheet .asks-summary').count(), 0);
       assert.ok(await p.locator('.bot-menu-sheet [data-act=activity]').isVisible(), 'other menu options remain available');

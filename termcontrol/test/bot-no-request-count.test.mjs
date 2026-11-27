@@ -3,6 +3,7 @@
 // הזמן". The bot chat header counted only what he had confirmed (0/24 while 24 were finished and
 // waiting for him to try). It now reads "X done · Y open": done is what the agent finished (done or
 // ready to try), open is what is still in progress.
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -31,10 +32,10 @@ test('the bot header and menu omit request counters for every request state', { 
       const errors = []; p.on('pageerror', (e) => errors.push(e.message));
       await p.route(/\/api\/bot\?/, async (route) => { try { const r = await route.fetch(); const view = await r.json(); await route.fulfill({ response: r, json: { ...view, asks } }); } catch { /* page closing */ } });
       await p.goto(`http://localhost:${port}/#bot:${botId}`);
-      await p.waitForSelector('.bot-menu-button');
+      await p.waitForSelector(CHAT_HEAD);
       await wait(1500);
       const head = await p.evaluate(() => { const c = document.querySelector('.bot-asks-chip'); return { hidden: !c || c.hidden, text: c?.innerText || '', label: c?.getAttribute('aria-label') || '' }; });
-      await p.locator('.bot-menu-button').click();
+      await openBotMenu(p);
       await p.waitForSelector('.bot-menu-sheet[open]');
       assert.equal(await p.locator('.bot-menu-sheet [data-act=asks]').count(), 0);
       assert.deepEqual(errors, []);
