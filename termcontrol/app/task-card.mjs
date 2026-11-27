@@ -90,6 +90,14 @@ export function taskCardHtml(message, { ui, facts = null, now = Date.now() }) {
     ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}"><svg class="tc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg><span class="tc-line">${lineHtml}</span></summary><p dir="auto">${esc(words)}</p></details>`
     : `<p class="tc-by"><span class="tc-line">${lineHtml}</span></p>`;
   const key = message.helperEventId || message.id || '';
+  // Direction A (R-35695, rows.html .a-task): a task with nothing found, missing or next is one bordered row: name, agent and time,
+  // and its state on the far side. The agent's own words still unfold from the row.
+  if (!items.length) {
+    const meta = [agent || ui('Agent', '\u05e1\u05d5\u05db\u05df'), took].filter(Boolean).map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
+    const state = check ? `<span class="sp ok">${esc(ui('✓ checked', '✓ \u05e0\u05d1\u05d3\u05e7'))}</span>` : `<span class="sp">${esc(ui('◆ not checked yet', '◆ \u05e2\u05d5\u05d3 \u05dc\u05d0 \u05e0\u05d1\u05d3\u05e7'))}</span>`;
+    const row = `<svg class="a-task-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8l4 4-4 4M12 16h7"/></svg><b dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</b><span class="tc-line">${meta}</span>${state}`;
+    return `<section class="a-task" data-state="${check ? 'checked' : 'unchecked'}" dir="${ui('ltr', 'rtl')}"${key ? ` data-task-card="${esc(key)}"` : ''}>${words ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}">${row}</summary><p dir="auto">${esc(words)}</p></details>` : `<div class="a-task-row">${row}</div>`}</section>`;
+  }
   return `<section class="tc rep" data-state="${check ? 'checked' : 'unchecked'}" dir="${ui('ltr', 'rtl')}"${key ? ` data-task-card="${esc(key)}"` : ''}><h3 class="tc-title" dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</h3>${list}${by}</section>`;
 }
 
@@ -112,6 +120,15 @@ export const runningCardsHtml = (helpers, options) => (helpers || []).slice().so
 // Outlined like the question card: no fill, no bubbles. Same tokens as the rest of the chat.
 const CHECK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/14px no-repeat`;
 export const taskCardCss = `
+.a-task{margin:0 0 30px;max-width:44ch;border:1px solid var(--q-line);border-radius:10px;font:400 14.5px/1.5 var(--ui);color:var(--q-mid,var(--muted))}
+.a-task .tc-words{margin:0;font:inherit;color:inherit}
+.a-task .tc-words>summary,.a-task .a-task-row{display:flex;align-items:center;gap:10px;min-height:0;padding:8px 14px;list-style:none;cursor:pointer;border-radius:10px}
+.a-task summary::-webkit-details-marker{display:none}
+.a-task .a-task-i{width:16px;height:16px;flex:none}
+.a-task b{color:var(--text);font-weight:500}
+.a-task .sp{margin-inline-start:auto;color:#dcb875;font-size:13.5px;white-space:nowrap}
+.a-task .sp.ok{color:#8fb89a}
+.a-task .tc-words>p{margin:0;padding:0 14px 10px;font-size:14px;overflow-wrap:anywhere}
 .tc{container-type:inline-size;margin:0 0 30px;border:1px solid var(--q-line);border-radius:10px;padding:14px 16px 0;text-align:start}
 .tc-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;row-gap:2px}
 .tc-head h3{margin:0;font:500 15.5px/1.5 var(--ui);color:var(--text);overflow-wrap:anywhere}

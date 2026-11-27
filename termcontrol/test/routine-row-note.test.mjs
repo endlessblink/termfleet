@@ -1,4 +1,5 @@
-// TF-224, visible part (his button "Yes, build it like this", 27 Nov ~15:40, on routine-row-after-phone.png): a routine's message is not
+// TF-224, visible part, as redesigned by direction A (his "מאשר כיוון א.", 28 Nov, R-35695, rows.html .a-rout). Earlier (27 Nov ~15:40) it was
+// a folded quiet line; now: a routine's message is not
 // drawn as his own bubble. It is one small, quiet, centred line in the chat's language with a clock, "an automatic reminder ran · 14:01",
 // and a tap unfolds the routine's original text. His own messages stay bubbles.
 import test from 'node:test';
@@ -31,18 +32,16 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       await page.goto(`${base}/#bot:${bot.id}`);
       await page.waitForSelector('.bot-feed', { timeout: 15000 }); await page.waitForTimeout(800);
       const seen = await page.evaluate(() => {
-        const note = document.querySelector('.routine-note'), bubbles = [...document.querySelectorAll('.bot-feed .msg.user')].map((b) => b.innerText);
-        const sum = note?.querySelector('summary'), body = note?.querySelector('p');
-        return { note: Boolean(note), summary: sum?.innerText || '', bodyShown: Boolean(body && body.checkVisibility()), routineBubble: bubbles.some((t) => /Animation reminder/.test(t)), ownBubble: bubbles.some((t) => /כבר פירטתי/.test(t)), clock: Boolean(sum?.querySelector('svg')) };
+        const block = document.querySelector('.a-rout'), bubbles = [...document.querySelectorAll('.bot-feed .msg.user')].map((b) => b.innerText);
+        return { block: Boolean(block), head: block?.querySelector('.a-rout-h')?.innerText || '', text: block?.innerText || '', routineBubble: bubbles.some((t) => /Animation reminder/.test(t)), ownBubble: bubbles.some((t) => /כבר פירטתי/.test(t)), clock: Boolean(block?.querySelector('.a-rout-h svg')) };
       });
-      assert.equal(seen.note, true, 'the routine row is drawn as a note');
-      assert.match(seen.summary, /תזכורת אוטומטית רצה · \d\d:\d\d/, 'one short line in the chat\'s language with its time');
+      assert.equal(seen.block, true, 'the routine row is the framed reminder block');
+      assert.match(seen.head, /תזכורת אוטומטית · לא נכתבה על ידך/, 'it says it is automatic and not his');
+      assert.match(seen.head, /\d\d:\d\d/, 'with its time');
       assert.equal(seen.clock, true, 'with the clock icon');
+      assert.match(seen.text, /Animation reminder for Noam/, 'its full original text is shown');
       assert.equal(seen.routineBubble, false, 'never as his bubble');
       assert.equal(seen.ownBubble, true, 'his own message stays a bubble');
-      assert.equal(seen.bodyShown, false, 'the routine\'s text waits behind a tap');
-      await page.locator('.routine-note summary').click();
-      assert.match(await page.locator('.routine-note').innerText(), /Animation reminder for Noam/, 'a tap unfolds the original text');
       await page.close();
     } finally { await browser.close(); server.close(); }
   });

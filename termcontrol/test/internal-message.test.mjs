@@ -8,8 +8,9 @@ test('durable helper result event is drawn as its task card, escaped, and never 
  const message={id:'health-result',role:'event',helperEventId:'371106ef22597d85427795562a5aaaedd4e0877f32f92bf000f7cc3bb9fdb8d7',text:'The Codex terminal agent for "LONG PRIVATE TASK" ended turn exact-turn. Result preview: <unsafe>'};
  const before=JSON.stringify(message),html=render(message);
  // Approved chat design (17 Nov): the stored row of a finished task is one outlined card with the task name as its title.
- assert.ok(html);assert.match(html,/^<section class="tc rep" data-state="unchecked"/);
- assert.match(html,/<h3 class="tc-title" dir="auto">LONG PRIVATE TASK<\/h3>/);assert.match(html,/not checked yet/);
+ // Direction A (R-35695): with nothing found it is one bordered row, its name in bold.
+ assert.ok(html);assert.match(html,/^<section class="a-task" data-state="unchecked"/);
+ assert.match(html,/<b dir="auto">LONG PRIVATE TASK<\/b>/);assert.match(html,/not checked yet/);
  assert.doesNotMatch(html,/<unsafe>|ended turn|exact-turn/);assert.equal(JSON.stringify(message),before);
  for(const other of [{...message,helperEventId:'not-an-event'},{...message,role:'operator'},{...message,question:{text:'Approve?'}}])assert.equal(render(other),null);
 });

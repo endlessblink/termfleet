@@ -42,6 +42,6 @@ test('one report: short title, found item from the stored check, a small line wi
 
 test('not checked yet: the line says so, from the stored fact only', () => {
   const html = taskCardHtml({ ...row, text: row.text + '\n[checked: it looks fine]' }, { ui: en, facts: { finishedAt: row.at } });
-  assert.match(html, /<bdi>Codex<\/bdi> · <bdi>not checked yet<\/bdi>/);
+  assert.match(html, /<bdi>Codex<\/bdi><\/span><span class="sp">◆ not checked yet<\/span>/);  // direction A row (R-35695)
   assert.doesNotMatch(html, /<li class="found">/);
 });

@@ -30,16 +30,17 @@ test('a checked task: name, the bot\'s stored sentence as a found item, agent an
 test('with no stored check the card says "Not checked yet", and a time the record lacks is not drawn', () => {
   const html = taskCardHtml(row, { ui: en, now, facts: { startedAt: null, finishedAt: at(10, 19), check: null } });
   assert.match(html, /data-state="unchecked"/);
-  assert.match(html, /<span class="tc-line"><bdi>Codex<\/bdi> · <bdi>not checked yet<\/bdi><\/span>/, 'no start time on record: no duration, and not checked');
+  // Direction A (R-35695): nothing found is one row, the state on the far side.
+  assert.match(html, /<span class="tc-line"><bdi>Codex<\/bdi><\/span><span class="sp">◆ not checked yet<\/span>/, 'no start time on record: no duration, and not checked');
   assert.doesNotMatch(html, /class="found"|<bdi>checked<\/bdi>/);
   // No facts at all (an old server): still "not checked yet".
-  assert.match(taskCardHtml(row, { ui: en, now }), /<bdi>Codex<\/bdi> · <bdi>not checked yet<\/bdi>/);
+  assert.match(taskCardHtml(row, { ui: en, now }), /<bdi>Codex<\/bdi><\/span><span class="sp">◆ not checked yet/);
 });
 
 test('a Hebrew chat gets a right-to-left card with Hebrew labels; text is escaped; a finish on another day shows its date', () => {
   const html = taskCardHtml(row, { ui: he, now, facts: { startedAt: at(9, 38), finishedAt: at(10, 19), check: null } });
   assert.match(html, /dir="rtl"/);
-  assert.match(html, /<bdi>Codex<\/bdi> · <bdi>41 דק׳<\/bdi> · <bdi>עוד לא נבדק<\/bdi>/);
+  assert.match(html, /<bdi>Codex<\/bdi> · <bdi>41 דק׳<\/bdi><\/span><span class="sp">◆ עוד לא נבדק<\/span>/);
   assert.match(html, /aria-label="במילים של הסוכן"/);
   assert.doesNotMatch(taskCardHtml({ ...row, text: 'The Codex terminal agent for "<b>x</b>" ended turn t1.' }, { ui: en, now }), /<b>x<\/b>/, 'text is escaped');
 });
