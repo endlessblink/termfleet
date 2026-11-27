@@ -44,6 +44,9 @@ export interface AgentReconnectDependencies {
   /** TF-230: present only for an explicit press on a map card. Brings the pane back now, straight into its own saved
    *  conversation (the service cold-restores it; nothing is typed into a shell). Throws with the service's reason on refusal. */
   restoreNow?: (paneId: string, target: AgentRecoveryTarget) => Promise<boolean>;
+  /** TF-230: runs once every restore is done and before any confirmation, so the card attaches to the restored pane
+   *  (an attach before the restore would start a plain shell in the pane and lose the conversation). */
+  beforeConfirm?: () => void | Promise<void>;
 }
 
 export interface AgentReconnectFailure {
@@ -220,6 +223,7 @@ export async function reconnectStoppedAgents(
     }
   }
 
+  await dependencies.beforeConfirm?.();
   await Promise.all(
     pendingConfirmations.map(async ({ paneId, recovery, alreadyRunning }) => {
       try {

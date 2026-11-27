@@ -159,6 +159,7 @@ import {
 import {
   type AgentRecoveryTarget,
 } from "../lib/agentReconnect";
+import { CONNECT_STARTING, connectFailureNotice, connectNotice } from "../lib/connectNotice";
 import { reconnectSavedAgentPanes } from "../lib/agentReconnectRuntime";
 import {
   formatWorkstreamBranch,
@@ -4300,17 +4301,23 @@ function CanvasNodeViewImpl({
     // Show the already-linked terminal immediately. Recovery may subsequently
     // replace it with the daemon's verified live owner, but waiting for that
     // async round trip made Connect terminal look inert in the desktop app.
-    setConnectedTerminalId(targetTerminalId);
-    setActiveTerminal(targetTerminalId);
-    setConnectionGeneration((generation) => generation + 1);
+    // TF-230: when a saved chat may be brought back, the card attaches only after the terminal service restored the
+    // pane (beforeConfirm below). Attaching first started a plain shell in the pane and the conversation never came back.
+    const attachCard = () => {
+      setConnectedTerminalId(targetTerminalId);
+      setActiveTerminal(targetTerminalId);
+      setConnectionGeneration((generation) => generation + 1);
+    };
+    if (!canReconnectSavedAgent) attachCard();
     let attachedTerminalId = targetTerminalId;
     if (canReconnectSavedAgent) {
+      setCanvasNotice(CONNECT_STARTING);
       void reconnectSavedAgentPanes(
         [{ ...currentTab, terminals: [currentTerminal] }],
         [],
         [],
         undefined,
-        { restoreNow: true },
+        { restoreNow: true, beforeConfirm: attachCard },
         )
         .then((result) => {
           // Re-read after recovery because a verified owner rebind changes the
@@ -4350,29 +4357,7 @@ function CanvasNodeViewImpl({
           // EVERY outcome speaks. Covering only some of them is why the click
           // still looked dead: a pane whose agent exited cleanly has no saved
           // conversation, which landed in `missingRecovery` and said nothing.
-          if (result.ownedElsewhere.length) {
-            setCanvasNotice(
-              "That chat is still open in another terminal — go to it there, or free it first.",
-            );
-          } else if (result.pendingColdRestore.length) {
-            setCanvasNotice(
-              "That chat is saved but no longer running — it comes back on the next relaunch.",
-            );
-          } else if (result.failed.length) {
-            setCanvasNotice(
-              `Could not reconnect the saved chat: ${result.failed[0].reason}`,
-            );
-          } else if (result.missingSession.length) {
-            setCanvasNotice("The saved conversation is no longer on this machine.");
-          } else if (result.missingRecovery.length) {
-            setCanvasNotice(
-              "No saved chat for this terminal — connected to the shell instead.",
-            );
-          } else if (result.alreadyRunning.length) {
-            setCanvasNotice("Connected — the agent is already running here.");
-          } else if (result.resumed.length) {
-            setCanvasNotice("Reconnecting the saved chat…");
-          }
+          setCanvasNotice(connectNotice(result));
         })
         .catch((error) => {
           const reason = error instanceof Error ? error.message : String(error);
@@ -4384,7 +4369,7 @@ function CanvasNodeViewImpl({
           });
           // Calm one-liner in the card; the raw reason goes to the console.
           console.warn("Could not reconnect the saved chat:", reason);
-          setCanvasNotice("Could not reconnect the saved chat. Try Connect terminal again.");
+          setCanvasNotice(connectFailureNotice(reason));
         });
     }
     let attempts = 0;
