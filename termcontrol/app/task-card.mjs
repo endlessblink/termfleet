@@ -77,7 +77,7 @@ export function taskCardHtml(message, { ui, facts = null, now = Date.now() }) {
   // A start more than a week before the finish is not this task's start (an old record's placeholder): no duration is drawn.
   const took = started && finished && finished > started && finished - started < 7 * 86_400_000 ? spanText(finished - started, ui) : '';
   const items = [
-    ...(check ? [['found', 'check', ui('Found', '\u05e0\u05de\u05e6\u05d0'), check.text]] : []),
+    ...((Array.isArray(facts?.found) && facts.found.length ? facts.found : check ? [check.text] : []).map((t) => ['found', 'check', ui('Found', '\u05e0\u05de\u05e6\u05d0'), t])),
     ...(Array.isArray(facts?.missing) ? facts.missing.map((t) => ['missing', 'ring', ui('Missing', '\u05d7\u05e1\u05e8'), t]) : []),
     ...(facts?.next ? [['next', 'next', ui('Next', '\u05d4\u05d1\u05d0'), facts.next]] : []),
   ].filter((it) => String(it[3] || '').trim());

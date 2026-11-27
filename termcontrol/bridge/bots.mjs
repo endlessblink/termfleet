@@ -74,7 +74,7 @@ export * from './bot-run.mjs';
 import { chatStore, parseLines } from './chat-store.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
-import { takeCheckedBlock, applyTaskChecks, providerReading } from './task-check.mjs';
+import { takeReportBlock, applyTaskReport, providerReading } from './task-check.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
 const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
@@ -1414,10 +1414,10 @@ export class Bots {
     return event.queueText;
   }
 
-  finishHelperTurn(id, eventIds, decisions, checks = []) {
+  finishHelperTurn(id, eventIds, decisions, report = null) {
     const bot = this.read(id), enqueue = [];
     // A verdict belongs to the one finished task this turn handled; anything less clear stores nothing.
-    if (checks.length) applyTaskChecks(bot.helperEvents, eventIds, checks, this.now());
+    if (report) applyTaskReport(bot.helperEvents, eventIds, report, this.now());
     const oldTexts = new Set(eventIds.map(eventId => bot.helperEvents?.[eventId]?.queueText).filter(Boolean));
     for (const eventId of eventIds) {
       const event = bot.helperEvents?.[eventId];
@@ -3730,10 +3730,11 @@ export class Bots {
         if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
       }
       // The bot's own check of a finished agent task ends the reply with [checked: ..]; the line leaves the chat and is stored on that task (approved chat design, 17 Nov).
-      let taskChecks = [];
+      let taskChecks = null;
       if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
-        const checked = takeCheckedBlock(asked.text);
-        if (checked.checks.length) { taskChecks = checked.checks; asked.text = checked.text; }
+        // R-35010: the report lines (found / missing / next, or an older [checked:]) leave the reply and are stored on the task.
+        const reported = takeReportBlock(asked.text);
+        if (reported.report) { taskChecks = reported.report; asked.text = reported.text; }
       }
       // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
       // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
