@@ -126,8 +126,13 @@
 ### S2.44 (6 Nov, his "Map only, focus mode")
 - **Decided:** "a terminal that cannot load offers a way to start it like a new map card".
 - **State:**
-  - The note says "Can't-load card now offers Try again (reattach in place) … Not shipped yet" (since 7 Nov).
-  - In this branch's code the focus view's can't-load card does offer "Try again" (TerminalCanvas.tsx, commit ec0eb047). I did not check whether that is in the installed version.
+  - The note still says "Can't-load card now offers Try again (reattach in place) … Not shipped yet" (since 7 Nov). That part of the note is out of date.
+  - The code is in the installed version: ec0eb047 is an ancestor of 93a6edcb, the installed desktop commit. At 93a6edcb, TerminalCanvas.tsx (lines ~2394–2421) has the card "This terminal is not running" / "Try again here, or start it from its card on the map." with a "Try again" button.
+  - From the code at 93a6edcb, the card is limited in two ways:
+    - It is drawn only when the terminal's attach returns an error (`attachError`), in the full-window focus view, not on the map card.
+    - "Try again" leaves and re-enters focus, which remounts and reattaches the terminal. It does not bring a saved conversation back.
+  - Not established: whether this card appears for a terminal that was ended from outside (closed by its agent, put to sleep), as opposed to one whose attach fails. By the terminal service's rules, an attach to such a pane starts a fresh shell rather than returning an error, which suggests the card would not appear. That is a reading of the code, not something seen.
+  - MagicCanvas.tsx at 93a6edcb has no "Try again" or "Back to map" text (manager's check).
 - **What today's branch duplicates:** press-to-resume is the same behaviour on the map card's Connect, a second path beside S2.44's "Try again". It should be one path.
 
 ### S2.76 (R-25606, 9 Nov)
@@ -159,7 +164,11 @@
 - **The manager's reading:**
   - A helper that finishes normally is closed by the supervisor (D23).
   - A dead terminal, or one with no owner, is shown to him and closed by his button (S2.76).
-- **The builder reads them the same way, with one case neither covers as written:** a helper that has an owner but died without a recorded result.
-  - D23 does not close it, because no result is recorded.
-  - S2.76 has not listed it since 9 Nov, because it has an owner.
-  - Several of today's dead "Agent: …" cards may be in that case. Not settled here.
+- **The builder reads them the same way.**
+- **S2.76's second shipment matters here.** "9 Nov SHIPPED (release unify-8b2e886979, live): a dead terminal that has an owner (a bot's helper …) is no longer listed (R-25657)." So since 9 Nov, at his request, the audit lists only dead terminals with no owner.
+
+**GAP for him (not settled here): a helper that has an owner but died without a recorded result.**
+- D23 does not close it, because no result is recorded.
+- S2.76 does not list it, because it has an owner (since 9 Nov, R-25657).
+- So it stays on the map with no rule that closes it, shows it to him, or brings it back.
+- Several of today's dead "Agent: …" cards may be in this case. Which ones is not established.
