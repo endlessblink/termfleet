@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T11:44:59.200Z",
+  "updatedAt": "2026-11-27T11:56:07.231Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21735,6 +21735,27 @@
       "history": [
         {
           "at": "2026-11-27T11:44:59.199Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-227",
+      "title": "The startup cleanup deletes saved terminal text outright instead of moving it aside",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 13:40:42 the 30-day rule deleted 12 saved terminals (11 test canaries + terminal-4248d3e5...-75fccb5c..., 2.9 KB). No copy exists: the switch fingerprint keeps only size and digest, and a search of the data, config, state, cache and repo backup folders found no file with that name or those bytes. That terminal lived 14 s on 27 Oct and was closed on purpose (lifecycle: spawned, explicit session close, killed; listed in closedSessionIds). Deleting his words without his yes is still a loss.",
+      "rootCause": "",
+      "guard": "Rust test: after the retention pass every expired file exists byte-identical under the archive folder and the lifecycle event names where it went; nothing is unlinked.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Smallest change: in prune_persisted_state, rename each expired file into sessions-archive/<date>/ on the same disk instead of remove_file, and log the new place in the pruned event; the archive is never cleaned automatically. It lives in the terminal service, so it needs a desktop release and takes effect at the next service restart.",
+      "history": [
+        {
+          "at": "2026-11-27T11:56:07.230Z",
           "type": "created",
           "note": null
         }
