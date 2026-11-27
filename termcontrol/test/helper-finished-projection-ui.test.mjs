@@ -55,7 +55,7 @@ test('phone and desktop retain the exact helper finish row and copyable report t
         const visibleRow = page.locator(`.tc[data-task-card="${row.helperCompletionId}"]`);
         await visibleRow.waitFor({ state: 'visible' });
         assert.equal(await visibleRow.count(), 1);
-        assert.match(await visibleRow.innerText(), /Not checked yet/);
+        assert.match(await visibleRow.innerText(), /not checked yet/i);
         assert.equal(await page.locator('.bot-event').filter({ hasText: row.text }).count(), 0);
         const message = page.locator(`[data-mid="${report.id}"]`);
         await message.waitFor();
