@@ -561,6 +561,8 @@ export class Bots {
     return {
       memoryPending: this.memory(id).pendingCount(),
       pinned: Boolean(bot.pinned), hidden: Boolean(bot.hidden), notify: bot.notify !== false,
+      // R-35011: the waiting line he put away, stored here so every device agrees.
+      dismissedAttention: typeof bot.dismissedAttention?.key === 'string' ? bot.dismissedAttention.key : null,
       proposedProfile: bot.proposedProfile || null,
       helpers: this.helpers(id),
       // A launch-guard refusal is not a usage limit: it has no reset time, so none is shown (Noam 31 Oct: "this is incorrect").
@@ -1895,6 +1897,15 @@ export class Bots {
    * answering/approving anything in a terminal. The shared authenticated channel
    * does not establish a human actor. Keep the original and exact effect audit.
    */
+  /** R-35011: he put the waiting line away. One stored key per bot; a new line has a new key and shows again. */
+  dismissAttention(id, key) {
+    if (typeof key !== 'string' || !key.trim() || key.length > 2000) return { error: 'Only a current waiting line can be put away.' };
+    const bot = this.read(id);
+    if (!bot) return { error: 'That bot no longer exists.' };
+    bot.dismissedAttention = { key, at: this.now() };
+    this.write(bot);
+    return { ok: true };
+  }
   resolveQuestion(id, questionId, resolution = 'answered', provenance = null) {
     if (!['answered', 'dismissed', 'reopened'].includes(resolution)) return { error: 'Choose answered, dismissed or reopened.' };
     if (provenance !== null && (!provenance || Array.isArray(provenance)

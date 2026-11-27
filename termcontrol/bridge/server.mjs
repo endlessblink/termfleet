@@ -1690,6 +1690,15 @@ const handle = async (req, res) => {
         repeated: result.repeated === true, queued: result.queued === true });
     } catch { return json(res, 503, { error: 'Coordination could not be confirmed.' }); }
   }
+  // R-35011: putting a waiting line away is stored on the bot, so the phone and the desktop agree.
+  if (url.pathname === '/api/bot/attention/dismiss' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 16 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    if (!body || Array.isArray(body) || Object.keys(body).some(key => !['id', 'key'].includes(key)) || !/^[a-f0-9]{12}$/.test(body.id || ''))
+      return json(res, 400, { error: 'Invalid request.' });
+    const result = bots.dismissAttention(body.id, body.key);
+    return json(res, result.error ? 400 : 200, result);
+  }
   if (url.pathname === '/api/bot/question/resolve' && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }

@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 const app = path.resolve('termcontrol/app') + '/';
 const now = Date.now();
-const bot = { id: 'abcdef123456', name: 'Freelance-desk_dev', provider: 'codex', state: 'needs-you', helpers: [], pendingQuestions: [], blocked: { ask: 'Check what happened before retrying the helper result.', at: now - 3600e3 },
+const bot = { id: 'abcdef123456', name: 'Freelance-desk_dev', provider: 'codex', state: 'needs-you', helpers: [], pendingQuestions: [], blocked: { ask: 'Check what happened before retrying the helper result, because the earlier hand-off was held by a rule that no longer exists and its result never reached the chat.', at: now - 3600e3 },
   helperDelivery: { unresolved: 2, owed: 0, sources: [] }, health: { level: 'ok', text: 'Ready' } };
 const messages = [{ id: 'o1', at: now - 7200e3, role: 'operator', origin: 'owner', text: 'מה עם הדוח?' }, { id: 'b1', at: now - 7100e3, role: 'bot', text: 'הדוח האחרון שנשמר הוא מ-11 בנובמבר.' }];
 
@@ -22,9 +22,10 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', locale: 'he-IL' });
+      const posts = []; let stored = null;
       await page.route('**/*', (route) => { const u = new URL(route.request().url()); if (u.origin !== base) return route.abort(); if (!u.pathname.startsWith('/api/')) return route.continue();
-        if (route.request().method() !== 'GET') return route.fulfill({ json: { ok: true } });
-        return route.fulfill({ json: u.pathname === '/api/bot' ? { bot, messages, requirements: [], asks: [], details: {}, tryNow: [], taskCards: {} } : { ok: true, bots: [bot], groups: [], panes: [] } }); });
+        if (route.request().method() !== 'GET') { const body = route.request().postDataJSON?.() || null; posts.push({ path: u.pathname, body }); if (u.pathname === '/api/bot/attention/dismiss') stored = body?.key || null; return route.fulfill({ json: { ok: true } }); }
+        return route.fulfill({ json: u.pathname === '/api/bot' ? { bot: { ...bot, dismissedAttention: stored }, messages, requirements: [], asks: [], details: {}, tryNow: [], taskCards: {} } : { ok: true, bots: [bot], groups: [], panes: [] } }); });
       await page.goto(`${base}/#bot:${bot.id}`);
       await page.waitForSelector('.bot-attention:not([hidden])', { timeout: 15000 });
       await page.waitForTimeout(300);
@@ -37,7 +38,7 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       });
       assert.equal(seen.strip, true, 'the waiting strip is drawn');
       assert.equal(seen.diamond, '◆');
-      assert.ok(seen.height <= 52, `one line (${seen.height}px)`);
+      assert.ok(seen.height <= 40, `one line, also at 375 px (${seen.height}px)`);
       assert.equal(seen.above, true, 'it sits above the message box');
       assert.equal(seen.fullWidth, true, 'on its own full line');
       assert.ok(seen.text.length > 0);
@@ -46,6 +47,11 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       assert.ok(seen.boxWidth >= (mobile ? 220 : 400), `the message box keeps its width (${seen.boxWidth}px)`);
       await page.locator('.wait-strip [data-help-dismiss]').click();
       assert.equal(await page.locator('.bot-attention').isHidden(), true, 'X puts it away');
+      // R-35011: putting it away is a stored fact on the server, so it stays away on reload and on the other device.
+      const post = posts.find((p) => p.path === '/api/bot/attention/dismiss');
+      assert.ok(post && post.body?.id === bot.id && typeof post.body?.key === 'string' && post.body.key.length > 0, 'X stores the dismissal on the server');
+      await page.reload(); await page.waitForSelector('.bot-composer textarea', { timeout: 15000 }); await page.waitForTimeout(600);
+      assert.equal(await page.locator('.bot-attention').isHidden(), true, 'the stored dismissal keeps it away after a reload');
       await page.close();
     } finally { await browser.close(); server.close(); }
   });
