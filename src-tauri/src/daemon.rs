@@ -1123,21 +1123,7 @@ fn handle_daemon_request(
                 "daemon.ensure.receive",
                 format!("id={id:?} cols={cols:?} rows={rows:?}"),
             );
-            // TF-230: a start the service refuses is recorded with its reason; a terminal it starts or brings back is recorded too.
-            // Before this, a press on a dead map card that failed here left no trace anywhere (27 Nov 15:53).
-            let requested = id.clone();
-            let (id, reused) = match pty_manager.ensure_detached(id, cwd, command, cols, rows) {
-                Ok(done) => done,
-                Err(error) => {
-                    if let Some(requested) = requested.as_deref() {
-                        pty_manager.record_event(requested, "start-refused", &error);
-                    }
-                    return Err(error);
-                }
-            };
-            if !reused {
-                pty_manager.record_event(&id, "start-requested", "started or brought back");
-            }
+            let (id, reused) = pty_manager.ensure_detached(id, cwd, command, cols, rows)?;
             let (live_cols, live_rows) = match pty_manager.session_size(&id) {
                 Some((c, r)) => (Some(c), Some(r)),
                 None => (None, None),
