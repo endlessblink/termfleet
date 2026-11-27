@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T12:24:43.697Z",
+  "updatedAt": "2026-11-27T14:08:31.589Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21798,6 +21798,48 @@
       "history": [
         {
           "at": "2026-11-27T12:24:43.696Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-230",
+      "title": "Dead terminal cards stay on his map: a press focuses the card and nothing restarts it, silently",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 15:53 his words: many dead terminals stay on the map, cannot be switched on, no button works, just leftovers (R-35079, R-35094, R-35099). 12 terminal cards: 1 live; 11 dead (6 ended by agents' termfleet-team close self, 3 put to sleep idle with resumable Codex conversations, 1 closed with a resumable conversation, 1 plain shell helper that died at the 09:48 switch stop, plus a 'Terminal' card pointing at nothing). focus.set logged for his presses 15:53-16:00 on 4 dead cards; the service recorded nothing for them. A card leaves only through the app's X (closedSessionIds); an outside close or sleep is reloaded as lifecycle unknown and kept; nobody revives or removes it. Map code unchanged in today's release (only pty.rs). Detail: notes dead-map-cards-2026-11-27.md.",
+      "rootCause": "",
+      "guard": "Test: a terminal ended outside the app (close self, sleep, service stop) loads as an honest card: closed leaves the map, asleep-with-conversation shows one resume button, ended-with-nothing says so with remove; a press on a dead card writes a lifecycle event with its outcome.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "One stored outcome per terminal written by whoever ends it through the X's door, read at load; every start/attach failure logged. Needs a desktop release; timing is his call (manager asking).",
+      "history": [
+        {
+          "at": "2026-11-27T14:08:31.552Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-231",
+      "title": "A helper stops silently at Codex's folder-trust question instead of asking him",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) started in a folder not in ~/.codex/config.toml's trusted list and sat at Codex's trust prompt; nothing reached his card or phone; the service counted it as a live session, not a waiting agent.",
+      "rootCause": "",
+      "guard": "Test: a helper at the folder-trust prompt becomes one question on its card and his phone (trust this folder / do not), never a silent stop and never auto-trusted.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Design only (his button decision): detect the trust prompt like other terminal questions and route it to him; no build yet.",
+      "history": [
+        {
+          "at": "2026-11-27T14:08:31.588Z",
           "type": "created",
           "note": null
         }
