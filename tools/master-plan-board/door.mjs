@@ -13,6 +13,8 @@
 //   door.mjs join --owner <name> [--base main] [--check | --needs-decision "reason"]
 //   door.mjs recovery          list checkpoints and last capture status
 //   door.mjs recovery export --id <checkpoint> --to <new-folder-inside-own-worktree>
+//   door.mjs helper start --request <id> --owner <name> [--task <id>] (inside the helper session)
+//   door.mjs helper finish --request <id> (supervisor sends recorded result receipt as JSON on stdin)
 //     check: report predicted conflicts and overlap only; otherwise merge current project into own folder, then fast-forward the
 //     unheld clean project folder. An actual unresolved attempt is required before an owner can ask for a decision.
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
@@ -190,7 +192,15 @@ try {
   }
   board = openBoard();
   const here = locate();
-  if (command === 'claim') {
+  if (command === 'helper') {
+    const { startHelper, finishHelper } = await import('./helper-lifecycle.mjs');
+    if (positional[0] === 'start') say(JSON.stringify(startHelper(board, { request: flags.get('request'), owner: flags.get('owner'), task: flags.get('task') || null })));
+    else if (positional[0] === 'finish') {
+      let input = '';
+      for await (const chunk of process.stdin) { input += chunk; if (input.length > 8192) throw Error('Helper receipt is too large.'); }
+      say(JSON.stringify(finishHelper(board, { request: flags.get('request'), receipt: JSON.parse(input) })));
+    } else throw Error('Use helper start or helper finish.');
+  } else if (command === 'claim') {
     const worktree = flags.get('worktree') || (flags.has('branch') ? null : here.worktree);
     // The claim is bound to the session that makes it. An agent never types its own id: Claude Code and Codex put it in every
     // command they run; any other agent may set MASTER_PLAN_SESSION. With none of these the claim belongs to whoever works in it.
@@ -244,7 +254,7 @@ try {
     const c = board.holderOf({ path: positional[0] || here.worktree });
     say(c ? `${c.owner} (${c.task || 'no task'}) since ${when(c.since)}` : 'nobody holds it');
   } else {
-    say('Use: claim | release | claims | who | note | notes | work | folders | join | recovery | floor | agent | off | on | adopt'); process.exitCode = 2;
+    say('Use: claim | release | claims | who | note | notes | work | folders | join | recovery | helper | floor | agent | off | on | adopt'); process.exitCode = 2;
   }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);

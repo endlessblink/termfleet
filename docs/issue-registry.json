@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T22:35:50.695Z",
+  "updatedAt": "2026-11-28T22:40:20.965Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22115,8 +22115,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-28T22:35:50.694Z",
-          "note": "Recovery checkpoint regressions cover staged/working/new files, safe exports, deletion, literal names, exclusions, retention and unborn HEAD; 84 board/plan tests pass. Source only for recovery/join; installed boundary validation remains pending."
+          "at": "2026-11-28T22:40:20.965Z",
+          "note": "Helper lifecycle door: own-session start, exact receipt/ended-run release, retry and replacement protection, atomic rollback and inherited-identity refusal pass. Automatic native/supervisor wiring remains outside assigned lane; not live."
         }
       ],
       "owner": "termfleet",
@@ -22173,6 +22173,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Recovery checkpoint regressions cover staged/working/new files, safe exports, deletion, literal names, exclusions, retention and unborn HEAD; 84 board/plan tests pass. Source only for recovery/join; installed boundary validation remains pending."
+        },
+        {
+          "at": "2026-11-28T22:40:20.965Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Helper lifecycle door: own-session start, exact receipt/ended-run release, retry and replacement protection, atomic rollback and inherited-identity refusal pass. Automatic native/supervisor wiring remains outside assigned lane; not live."
         }
       ]
     }

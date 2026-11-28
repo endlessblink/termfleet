@@ -130,13 +130,21 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
   if (!db.prepare("SELECT 1 FROM records WHERE kind='board' AND key='repo'").get()) {
     db.prepare("INSERT OR IGNORE INTO records (kind, key, value, at, by) VALUES ('board', 'repo', ?, ?, 'board')").run(JSON.stringify({ common: here.common, name: projectName(here.common) }), Date.now());
   }
-  const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+  let inTransaction = false;
+  const tx = (fn) => {
+    if (inTransaction) return fn(); // synchronous compound board operations share one commit/rollback
+    db.exec('BEGIN IMMEDIATE'); inTransaction = true;
+    try { const out = fn(); db.exec('COMMIT'); return out; }
+    catch (e) { db.exec('ROLLBACK'); throw e; }
+    finally { inTransaction = false; }
+  };
   const open = () => db.prepare('SELECT * FROM claims WHERE released IS NULL ORDER BY id').all().map(row);
   const clash = (claims, { worktree, branch }) => claims.find((c) => (worktree && c.worktree === worktree) || (branch && c.branch === branch));
 
   return {
     file: boardFile, project: here,
     close: () => db.close(),
+    transaction: tx, // synchronous callbacks only; never pass async work across the transaction
     openClaims: open,
     claims: ({ all = false } = {}) => (all ? db.prepare('SELECT * FROM claims ORDER BY id').all().map(row) : open()),
     /** Take a piece. Refused, naming the holder, when its worktree or branch is held by someone else; the same owner refreshes it. */
