@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T14:50:21.479Z",
+  "updatedAt": "2026-11-28T15:05:32.535Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22064,6 +22064,27 @@
       "history": [
         {
           "at": "2026-11-28T14:50:21.478Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-239",
+      "title": "A bot answers an order's check but never writes [met: n], so the order never closes",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Blich, 3-4 Nov: the bot confirmed its own done-when check ('the full path of the COLOR THEORY deck is shown to copy') and gave the full path in the very next reply, but wrote no [met: 1]; only the tag closes a check, so the order stayed open for weeks. The coach order of 27 Nov is the same. Belongs with the reply-contract checks (reply-contract.mjs), like the [missing:]/[next:] contract.",
+      "rootCause": "",
+      "guard": "A reply-contract check: a reply in a turn of a confirmed order whose text meets an open check without [met: n] is flagged; test with the Blich reply.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Out of the E-27 piece by the manager's decision (28 Nov). A prompt nudge or contract check needs Noam's approval; record only.",
+      "history": [
+        {
+          "at": "2026-11-28T15:05:32.534Z",
           "type": "created",
           "note": null
         }
