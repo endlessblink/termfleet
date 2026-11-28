@@ -114,6 +114,30 @@ export class Routines {
     return note ? { ok: true, routine, note } : { ok: true, routine };
   }
 
+  /** E-25: a run's real outcome, from the turn it started (not ok when it ended with something not done). Delivery alone is not ok. */
+  recordOutcome(id, { ok, reason = null, at = this.now() } = {}) {
+    this.load();
+    const routine = this.data.routines.find((r) => r.id === id);
+    if (!routine) return { error: 'No such schedule.' };
+    routine.lastResult = { at, ok: Boolean(ok), ...(ok ? {} : { reason: String(reason || 'not done').slice(0, 300) }) };
+    this.save();
+    return { ok: true, routine };
+  }
+
+  /** E-25: a routine's text may be changed by its owner (a bot fixing what its own routine depends on, a moved file for one). */
+  edit(id, { text } = {}) {
+    this.load();
+    const routine = this.data.routines.find((r) => r.id === id);
+    if (!routine) return { error: 'No such schedule.' };
+    const body = String(text || '').trim();
+    if (!body) return { error: 'Write the message to send.' };
+    if (body.length > 20_000) return { error: 'That message is too long for a schedule.' };
+    routine.text = body;
+    routine.editedAt = this.now();
+    this.save();
+    return { ok: true, routine };
+  }
+
   /** Adds or changes the plain words a routine is explained by (its creator writes them; the screen never invents them). */
   explain(id, given = {}) {
     this.load();

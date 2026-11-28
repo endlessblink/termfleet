@@ -75,6 +75,7 @@ import { chatStore, parseLines } from './chat-store.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
 import { takeReportBlock, applyTaskReport, providerReading } from './task-check.mjs';
+import { Commitments, takeCommitmentTags, scopeOf, wakeOf, COMMITMENT_WAKES } from './commitments.mjs';
 import { takeAskRewrite, askRewritePatch } from './ask-rewrite.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
@@ -356,6 +357,7 @@ export class Bots {
     this.continuationReviews = new Map(); // independent, tools-disabled advice; never the normal work queue
     this.running = new Map();   // id -> { activity, startedAt }
     this.queues = new WaitingList(this); // what waits: the open entries of each bot's chat (waiting-list.mjs)
+    this.commitments = new Commitments(this); // E-25: what a bot said it will do next, kept until it is closed (commitments.mjs)
     this.waitedFor = new Map(); // id -> [{ msgId, items }] of Noam's messages queued while a turn ran
     this.closing = false;       // the service is restarting: finish running replies, start no new ones
     this.resumed = new Set();   // bots whose interrupted turn is being re-run (only once)
@@ -1405,6 +1407,33 @@ export class Bots {
     } finally { if (this.continuationReviews.get(id) === slot) this.continuationReviews.delete(id); }
   }
 
+  /**
+   * E-25: the commitment a turn answers for is closed by what the reply stored ([kept: ..], [dropped: ..], a question card), or woken
+   * again, at most COMMITMENT_WAKES times, then withdrawn by the bridge. A new one is opened only from the reply's own [next: ..] line.
+   * A routine's run reports its real outcome to the routine (onRoutineOutcome): not ok when something was left not done.
+   */
+  keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered }) {
+    const rows = this.messages(id), scope = scopeOf(cause, rows), wake = (texts || []).map(wakeOf).find(Boolean) || null;
+    const card = asked?.question ? rows.findLast((m) => m.role === 'bot' && m.question && Number(m.at) >= (answered || 0)) : null;
+    let target = this.commitments.target(id, { wake, scope }), opened = null;
+    if (target) {
+      if (closing?.kept) target = this.commitments.done(id, target, closing.kept);
+      else if (closing?.dropped) target = this.commitments.withdraw(id, target, closing.dropped);
+      else if (card) target = this.commitments.asked(id, target, card.id);
+    } else if (report?.next && scope && !(eventIds || []).length) {
+      target = opened = this.commitments.create(id, { words: report.next, scope, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
+    }
+    if (target?.state === 'open' && (wake || opened)) {
+      const words = this.commitments.wake(id, target);
+      if (words) this.queues.add(id, words, { cause, owes: 'reply' });
+      else this.commitments.withdraw(id, target, `not closed after ${COMMITMENT_WAKES} wakes`, 'bridge');
+    }
+    if (cause?.kind === 'routine' && scope?.routine && !wake) {
+      const missing = report?.missing || [], open = target?.state === 'open';
+      this.onRoutineOutcome?.(scope.routine, { ok: !missing.length && !open, ...(missing.length || open ? { reason: missing[0] || `next: ${target.words}` } : {}), at: this.now() });
+    }
+  }
+
   queueHelperReview(bot, eventId, event) {
     // Callers have revalidated current authority. Reserve the existing single
     // review budget durably; its waiting entry follows, and a restart in between adds it (a pending event always waits).
@@ -1885,7 +1914,7 @@ export class Bots {
     }
     // The one reader decides what is open. A question asked twice is hidden only once it is closed.
     const repeated = new Set(markRepeatedQuestions(messages).filter(m => m.repeated).map(m => m.id));
-    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request'))
+    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request' && message.role !== 'commitment'))
       .map(m => m.role === 'bot' && m.question && m.questionResolution && repeated.has(m.id) ? { ...m, repeated: true } : m);
     const chat = all.slice(-MAX_CHAT_RETURNED);
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>
@@ -1980,6 +2009,8 @@ export class Bots {
     // Only the authenticated host route supplies this fixed agent identity.
     // TF-224: a routine names itself, so its instruction is stored as the routine's row, never as his or the system's.
     const sentBy = !owner && from === null && typeof routine?.id === 'string' && routine.id.trim() ? { id: routine.id.trim().slice(0, 120) } : null;
+    // E-25: what the bot learned the last time it closed a commitment of this routine is read by the routine's next run.
+    if (sentBy) { const learned = this.commitments.learned(id, sentBy.id); if (learned) text = `${text}\n\n(What you learned the last time this routine ran: ${learned})`; }
     // A distinct role keeps coordination out of every original-owner lookup.
     const coordination = from !== null;
     if (coordination && (from?.kind !== 'agent' || from.id !== 'termfleet-repair' || from.name !== 'TermFleet repair'
@@ -3731,11 +3762,21 @@ export class Bots {
         if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
       }
       // The bot's own check of a finished agent task ends the reply with [checked: ..]; the line leaves the chat and is stored on that task (approved chat design, 17 Nov).
-      let taskChecks = null;
+      let taskChecks = null, commitClose = null;
       if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
         // R-35010: the report lines (found / missing / next, or an older [checked:]) leave the reply and are stored on the task.
         const reported = takeReportBlock(asked.text);
         if (reported.report) { taskChecks = reported.report; asked.text = reported.text; }
+        // E-25: [kept: ..] and [dropped: ..] close the commitment this turn answers for; they leave the reply too.
+        const closing = takeCommitmentTags(asked.text);
+        if (closing.kept || closing.dropped) { commitClose = closing; asked.text = closing.text; }
+        // On a turn that is not one finished task's report, the report lines are the reply's own: he keeps seeing them as its rows.
+        if (reported.report && !eventIds.length) {
+          const he = /[\u0590-\u05ff]/.test(asked.text) || /[\u0590-\u05ff]/.test(reported.report.next || '');
+          const add = [...reported.report.missing.filter((m) => !asked.text.includes(m)).map((m) => `${he ? 'לא בוצע' : 'Not done'}: ${m}`),
+            ...(reported.report.next && !asked.text.includes(reported.report.next) ? [`${he ? 'הבא' : 'Next'}: ${reported.report.next}`] : [])];
+          if (add.length) asked.text = `${asked.text.trim()}\n\n${add.join('\n')}`.trim();
+        }
         // R-35009: a terminal question rewritten for Noam: the block leaves the reply and the rewrite is stored on that question.
         const rewritten = takeAskRewrite(asked.text);
         if (rewritten.rewrites.length) {
@@ -3829,6 +3870,7 @@ export class Bots {
       if (bot && bot.notify !== false && !result.stopped && !silent) {
         try { this.notify({ title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` }); } catch { /* never block a bot on a notification */ }
       }
+      if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered }); } catch (error) { console.error('[commitments]', error.message); } }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).
       this.queueLeftSteer(id);
       const completedEventIds = this.read(id)?.inflight?.eventIds || eventIds;

@@ -32,6 +32,7 @@
 //                          --message T [--for <who>]   a scheduled message (default: you)
 //                          [--name T --about T --does T --how T --why T]   plain words the chat explains it with
 //   termfleet-team routine explain <id> [--name T] [--about T] [--does T] [--how T] [--why T]
+//   termfleet-team routine edit <id> --message T      change what the routine sends (your own routine)
 //   termfleet-team routine list [--for <who>] | routine remove <id>
 //   termfleet-team watch add|remove|list <folder>   (inside a bot) new code there wakes it
 //   termfleet-team follow <who> [--why T]  (inside a bot) save completion observation; wake and answer remain unconfirmed
@@ -993,6 +994,13 @@ async function routine(positional, flags, { selfId, json }) {
     const items = store.forPane(pane.id);
     if (json) return out(JSON.stringify(items, null, 2));
     return out(items.length ? items.map((r) => `${r.id}  ${describeDays(r.days)} ${r.time}  ${r.enabled ? 'on' : 'paused'}  ${short(r.text, 60)}`).join('\n') : 'No schedules.');
+  }
+  // E-25: a bot changes what its own routine sends (for one, a file the routine reads moved).
+  if (sub === 'edit') {
+    const text = typeof flags.message === 'string' ? flags.message : textArg(words.slice(1), flags);
+    const done = store.edit(words[0], { text });
+    if (done.error) fail(done.error);
+    return out(json ? JSON.stringify(done.routine, null, 2) : `Changed ${done.routine.id}.`);
   }
   // The plain words a routine is explained by in the chat; its creator writes them (reminder.html, his pick R-36035).
   if (sub === 'explain') {

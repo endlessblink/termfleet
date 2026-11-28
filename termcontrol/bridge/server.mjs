@@ -929,6 +929,8 @@ automaticInterval(async () => {
 
 // Scheduled messages go out through the same checked path as a typed one.
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
+// E-25: a routine's record says what its run really ended with, not only that its message was sent.
+bots.onRoutineOutcome = (routineId, outcome) => { try { routines.recordOutcome(routineId, outcome); } catch (error) { console.error('[routines]', error.message); } };
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T11:03:02.766Z",
+  "updatedAt": "2026-11-28T11:46:23.713Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21937,6 +21937,27 @@
       "history": [
         {
           "at": "2026-11-28T11:03:02.765Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-235",
+      "title": "A question card with no answer is cited as pending for days and silently replaced",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach card 13 Nov 00:09 'Can you provide where Thursday's animation run saved its results?' has no answer row; the bot's replies cited it as 'the existing question ... remains pending' from 13 to 24 Nov; on 25 Nov a new card asked the same thing and was answered, the old card was never closed or withdrawn.",
+      "rootCause": "",
+      "guard": "a test: an open card older than its replacement is closed as superseded and never cited as pending",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide with the manager whether the commitment fix's 'asked' outcome should close or supersede an earlier open card of the same commitment",
+      "history": [
+        {
+          "at": "2026-11-28T11:46:23.713Z",
           "type": "created",
           "note": null
         }
