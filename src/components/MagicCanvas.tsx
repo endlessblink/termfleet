@@ -1,3 +1,37 @@
+import {
+  type CanvasRect,
+  type SelectionBox,
+  type TerminalBodyTaskRow,
+  type TerminalOverlayBounds,
+  type ResizeDirection,
+  type TerminalPreviewEntry,
+  TERMINAL_LABEL_COLORS,
+  MIN_ZOOM,
+  MAX_ZOOM,
+  READABLE_TERMINAL_ZOOM,
+  FOCUS_TERMINAL_ZOOM,
+  rectsIntersect,
+  visibleTaskOptions,
+  firstTaskIdFromText,
+  isMetaOpeningRequest,
+  mapTerminalRenderScaleForZoom,
+  workstreamLabel,
+  readableSnapshotText,
+  shortEventTime,
+  shortRunId,
+  runTimestamp,
+  activityAgo,
+  currentLineupTaskRows,
+  recoveryPromptFor,
+  isDesktopNativeRuntime,
+  clamp,
+  snapTerminalPixel,
+  clampNodeSize,
+  cursorForDirection,
+  handleStyle,
+  nextNodePosition,
+} from "./magicCanvasHelpers";
+import { TerminalMapPreview } from "./TerminalMapPreview";
 import { styles } from "./magicCanvasStyles";
 import {PaneContextPanel} from './PaneContextPanel';
 import {terminalTopic,terminalTopicDetails,existingTerminalTopicLabel} from '../lib/terminalTopic';
@@ -58,7 +92,6 @@ import {
   masterPlanPath,
   taskStatusColor,
   taskStatusLabel,
-  type MasterPlanTask,
 } from "../lib/masterPlanTasks";
 import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
 import {
@@ -93,7 +126,6 @@ import type {
   Tab,
   TaskLineupItem,
   TerminalMainUserAsk,
-  TerminalRuntimeStatus,
   WorkstreamStatusSummary,
 } from "../lib/types";
 import {
@@ -167,9 +199,7 @@ import {
   formatWorkstreamIsolation,
   formatWorkstreamOpsContext,
 } from "../lib/workstreamOpsContext";
-import { snapshotPreviewRows } from "../lib/snapshotPreviewRows";
 import {
-  taskLineupNextLabel,
   taskLineupStats,
   terminalOutputClosesTaskLineup,
   visibleTaskLineup,
@@ -210,102 +240,9 @@ const SHOW_AGENT_RUN_COUNTERS = false;
 /** Room around a helper link so its stroke is never clipped at any zoom. */
 const CHILD_LINK_PAD = 24;
 
-type CanvasRect = {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-};
-
-type SelectionBox = {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-};
-
-type TerminalBodyTaskRow = {
-  id: string;
-  task: string;
-  state: string;
-  next: string;
-  meta?: string;
-};
-
-type TerminalOverlayBounds = {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-};
-
-const TERMINAL_LABEL_COLORS = [
-  { label: "Default", value: undefined },
-  { label: "Cyan", value: "#7dbac3" },
-  { label: "Amber", value: "#dcb875" },
-  { label: "Red", value: "#d96767" },
-  { label: "Violet", value: "#a890d3" },
-];
-
-function rectsIntersect(a: CanvasRect, b: CanvasRect) {
-  return (
-    a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY
-  );
-}
-
-const TASK_STATUS_RANK: Record<MasterPlanTask["status"], number> = {
-  "in-progress": 0,
-  blocked: 1,
-  todo: 2,
-  unknown: 3,
-  done: 4,
-};
-
 // A temporary status poll must not erase a pane's last accepted purpose. The key is
 // pane-owned, so one terminal can never borrow another terminal's Goal.
 const lastKnownPaneGoal = new Map<string, string>();
-
-function normalizedTaskSearchText(task: MasterPlanTask) {
-  return `${task.id} ${task.title} ${task.status} ${task.rawStatus}`.toLowerCase();
-}
-
-function taskSearchRank(task: MasterPlanTask, query: string) {
-  const value = query.trim().toLowerCase();
-  if (!value) return TASK_STATUS_RANK[task.status] * 1000;
-  const id = task.id.toLowerCase();
-  if (id === value) return -3000;
-  if (id.startsWith(value)) return -2000 + TASK_STATUS_RANK[task.status];
-  if (task.title.toLowerCase().startsWith(value))
-    return -1000 + TASK_STATUS_RANK[task.status];
-  return TASK_STATUS_RANK[task.status] * 1000;
-}
-
-function visibleTaskOptions(tasks: MasterPlanTask[], query: string) {
-  const normalizedQuery = query.trim().toLowerCase();
-  return tasks
-    .filter(
-      (task) =>
-        !normalizedQuery ||
-        normalizedTaskSearchText(task).includes(normalizedQuery),
-    )
-    .sort((a, b) => {
-      const byRank =
-        taskSearchRank(a, normalizedQuery) - taskSearchRank(b, normalizedQuery);
-      if (byRank !== 0) return byRank;
-      return a.id.localeCompare(b.id, undefined, {
-        numeric: true,
-        sensitivity: "base",
-      });
-    });
-}
-
-function firstTaskIdFromText(...values: Array<string | undefined | null>) {
-  for (const value of values) {
-    const match = value?.match(/\b[A-Za-z]+-\d+\b/);
-    if (match) return match[0];
-  }
-  return undefined;
-}
 
 const MAP_TOOLBAR_OPEN_KEY = "termfleet.mapToolbar.open";
 const SELECTION_TOOLBAR_MIN_LEFT = 132;
@@ -317,23 +254,6 @@ const SELECTION_TOOLBAR_MIN_TOP = 58;
 // Goal and Now are always rendered, so the summary has a stable natural height.
 // Reserving an additional invisible minimum only creates dead space in compact cards.
 
-const isMetaOpeningRequest = (value: string): boolean =>
-  /^(?:explain|describe|tell me|show me|what(?:'s| is| about)|how does|why did|give me|summari[sz]e|review|assess|check now|did it improve|what are you doing|what is it|go|continue|i(?:'m| am) not seeing|i do not see|in design(?: or| and)? implementation|in implemenation)\b/i.test(
-    value.trim(),
-  );
-
-const NODE_MIN_SIZE = {
-  terminal: { width: 1180, height: 720 },
-  preview: { width: 620, height: 420 },
-  file: { width: 260, height: 120 },
-  note: { width: 220, height: 120 },
-  board: { width: 380, height: 280 },
-};
-const MIN_ZOOM = 0.25;
-const MAX_ZOOM = 2.2;
-const READABLE_TERMINAL_ZOOM = 1;
-const FOCUS_TERMINAL_ZOOM = 1;
-const MAP_TERMINAL_MAX_RENDER_SCALE = 2;
 const MAP_LIVE_TERMINALS_ENABLED =
   (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env
     ?.VITE_MAP_LIVE_TERMINALS !== "0";
@@ -350,61 +270,6 @@ const MAX_LIVE_TERMINALS = 1;
 // Max preview refresh rate per node (ms between flushes). A busy live terminal
 // should not drive React map-state churn while the canvas itself is rendering.
 const PREVIEW_THROTTLE_MS = 2000;
-
-function mapTerminalRenderScaleForZoom(zoom: number) {
-  if (!Number.isFinite(zoom)) return 1;
-  return Math.min(MAP_TERMINAL_MAX_RENDER_SCALE, Math.max(1, zoom));
-}
-
-function workstreamLabel(provider?: string) {
-  if (provider === "opencode") return "OpenCode";
-  if (provider === "claude") return "Claude";
-  if (provider === "shell") return "Shell";
-  return "Codex";
-}
-
-function readableSnapshotText(snapshot?: GridSnapshot) {
-  if (!snapshot?.cells.length) return undefined;
-  const lines = snapshot.cells
-    .map((row) =>
-      row
-        .map((cell) => (cell.c && cell.c !== "\u0000" ? cell.c : " "))
-        .join("")
-        .trimEnd(),
-    )
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length > 0);
-  return lines.slice(-24).join("\n").slice(-1800) || undefined;
-}
-
-function shortEventTime(at: number) {
-  return new Date(at).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-function shortRunId(runId?: string) {
-  return runId ? runId.split("-").slice(-1)[0] : "pending";
-}
-
-function runTimestamp(at?: number) {
-  return at
-    ? new Date(at).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })
-    : "pending";
-}
-
-function activityAgo(at: number): string {
-  if (!at) return "";
-  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.round(minutes / 60)}h`;
-}
 
 function TerminalBodyTaskSidebar({
   rows,
@@ -646,247 +511,6 @@ function TerminalBodyTaskSidebar({
         </div>
       )}
     </aside>
-  );
-}
-
-function currentLineupTaskRows(
-  workstream: Tab["workstream"] | undefined,
-  taskLineup: TaskLineupItem[] | undefined,
-  summary: WorkstreamStatusSummary | undefined,
-): TerminalBodyTaskRow[] {
-  void workstream;
-  void summary;
-  if (taskLineup?.length) {
-    return taskLineup.map((item) => ({
-      id: item.id,
-      task: item.content,
-      state:
-        item.status === "completed"
-          ? "Done"
-          : item.status === "in_progress"
-            ? "Working"
-            : item.status === "cancelled"
-              ? "Cancelled"
-              : "Not done",
-      next: taskLineupNextLabel(item),
-    }));
-  }
-
-  return [];
-}
-
-function recoveryPromptFor(workstream?: Tab["workstream"]) {
-  return `Recover ${workstreamLabel(workstream?.provider)} agent: inspect the failure output, summarize the root cause, and propose the next command.`;
-}
-
-type ResizeDirection = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
-
-function isDesktopNativeRuntime() {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function snapTerminalPixel(
-  value: number,
-  nodeType: CanvasNode["type"],
-  zoom: number,
-) {
-  return nodeType === "terminal" && zoom === 1 ? Math.round(value) : value;
-}
-
-function clampNodeSize(
-  type: CanvasNode["type"],
-  width: number,
-  height: number,
-) {
-  const min = NODE_MIN_SIZE[type];
-  return {
-    width: Math.max(min.width, Math.round(width)),
-    height: Math.max(min.height, Math.round(height)),
-  };
-}
-
-function cursorForDirection(direction: ResizeDirection) {
-  if (direction === "n" || direction === "s") return "ns-resize";
-  if (direction === "e" || direction === "w") return "ew-resize";
-  if (direction === "ne" || direction === "sw") return "nesw-resize";
-  return "nwse-resize";
-}
-
-function handleStyle(direction: ResizeDirection): CSSProperties {
-  const edge = 6;
-  const corner = 14;
-  const base = {
-    ...styles.resizeHandle,
-    cursor: cursorForDirection(direction),
-  };
-
-  if (direction === "n")
-    return {
-      ...base,
-      ...styles.edgeHandle,
-      left: corner,
-      right: corner,
-      top: -edge,
-      height: edge * 2,
-    };
-  if (direction === "s")
-    return {
-      ...base,
-      ...styles.edgeHandle,
-      left: corner,
-      right: corner,
-      bottom: -edge,
-      height: edge * 2,
-    };
-  if (direction === "e")
-    return {
-      ...base,
-      ...styles.edgeHandle,
-      top: corner,
-      bottom: corner,
-      right: -edge,
-      width: edge * 2,
-    };
-  if (direction === "w")
-    return {
-      ...base,
-      ...styles.edgeHandle,
-      top: corner,
-      bottom: corner,
-      left: -edge,
-      width: edge * 2,
-    };
-  if (direction === "ne")
-    return {
-      ...base,
-      ...styles.cornerHandle,
-      top: -corner / 2,
-      right: -corner / 2,
-    };
-  if (direction === "nw")
-    return {
-      ...base,
-      ...styles.cornerHandle,
-      top: -corner / 2,
-      left: -corner / 2,
-    };
-  if (direction === "se")
-    return {
-      ...base,
-      ...styles.cornerHandle,
-      bottom: -corner / 2,
-      right: -corner / 2,
-    };
-  return {
-    ...base,
-    ...styles.cornerHandle,
-    bottom: -corner / 2,
-    left: -corner / 2,
-  };
-}
-
-function nextNodePosition(count: number) {
-  return {
-    x: 120 + (count % 4) * 36,
-    y: 90 + (count % 5) * 34,
-  };
-}
-
-type TerminalPreviewEntry = {
-  snapshot: GridSnapshot;
-  updatedAt: number;
-};
-
-function TerminalMapPreview({
-  title,
-  meta,
-  status,
-  ptyCount,
-  preview,
-  onActivate,
-  onOpen,
-}: {
-  title: string;
-  meta?: string;
-  status?: TerminalRuntimeStatus;
-  ptyCount: number;
-  preview?: TerminalPreviewEntry;
-  onActivate: () => void;
-  onOpen: () => void;
-}) {
-  const rows = snapshotPreviewRows(preview?.snapshot);
-  const ageSeconds = preview
-    ? Math.max(0, Math.round((Date.now() - preview.updatedAt) / 1000))
-    : null;
-
-  return (
-    <div
-      style={styles.terminalMapPreview}
-      role="button"
-      tabIndex={0}
-      data-terminal-map-preview="state-shape"
-      onMouseDown={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onActivate();
-      }}
-      onClick={(event) => {
-        event.stopPropagation();
-        onActivate();
-      }}
-      onDoubleClick={(event) => {
-        event.stopPropagation();
-        onOpen();
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        event.stopPropagation();
-        onActivate();
-      }}
-    >
-      <div style={styles.terminalMapPreviewHeader}>
-        <div style={{ minWidth: 0 }}>
-          <div style={styles.terminalMapPreviewTitle}>{title}</div>
-          <div style={styles.terminalMapPreviewMeta}>{meta ?? "No cwd"}</div>
-          {/* The work activity ("Now: …") is shown once, in the node status block below;
-              repeating it here was the duplicate header the cockpit showed. (TC-033) */}
-        </div>
-        <div style={styles.terminalMapPreviewStatus}>{status ?? "stale"}</div>
-      </div>
-      <div style={styles.terminalMapPreviewBody} aria-hidden="true">
-        {rows.map((row, rowIndex) => (
-          <div key={rowIndex} style={styles.terminalMapPreviewRow}>
-            {row.segments.map((segment, segmentIndex) => (
-              <span
-                key={segmentIndex}
-                style={{
-                  ...styles.terminalMapPreviewCell,
-                  color: segment.color,
-                  opacity: segment.active ? 0.95 : 0.28,
-                }}
-              >
-                {segment.text}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div style={styles.terminalMapPreviewFooter}>
-        <span>
-          {preview
-            ? `${preview.snapshot.cols}x${preview.snapshot.rows}`
-            : "waiting"}
-        </span>
-        <span>
-          {ageSeconds === null ? `${ptyCount} PTY` : `${ageSeconds}s ago`}
-        </span>
-      </div>
-    </div>
   );
 }
 
@@ -4784,7 +4408,7 @@ function CanvasNodeViewImpl({
           ).map((direction) => (
             <div
               key={direction}
-              style={handleStyle(direction)}
+              style={handleStyle(direction, styles)}
               onMouseDown={(event) => onResizeMouseDown(event, direction)}
               title={`Resize ${direction.toUpperCase()}`}
             />
