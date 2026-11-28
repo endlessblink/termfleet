@@ -94,6 +94,30 @@ test('Codex is told who holds what when its session starts', (t) => {
   assert.match(out.hookSpecificOutput.additionalContext, /claude board builder holds S2\.123/);
 });
 
+test('Codex child claim and notes use its own session instead of an inherited Claude marker', (t) => {
+  const p = project(t);
+  const env = clean({ CODEX_THREAD_ID: 'codex-child', CLAUDE_CODE_SESSION_ID: 'claude-parent' });
+  const claimed = spawnSync(process.execPath, [door, 'claim', '--owner', 'builder'], { encoding: 'utf8', cwd: p.wt, env });
+  assert.equal(claimed.status, 0, claimed.stderr);
+  const b = board.openBoard({ cwd: p.main });
+  try { assert.equal(b.openClaims()[0].session, 'codex-child'); } finally { b.close(); }
+  assert.match(claimed.stdout, /codex-child/);
+  const noted = spawnSync(process.execPath, [door, 'note', '--owner', 'builder', 'child note'], { encoding: 'utf8', cwd: p.wt, env });
+  assert.equal(noted.status, 0, noted.stderr);
+  const after = board.openBoard({ cwd: p.main });
+  try { assert.equal(after.notes().at(-1).session, 'codex-child'); } finally { after.close(); }
+});
+
+test('same owner name cannot silently rebind another live session claim', (t) => {
+  const p = project(t);
+  hold(p, { owner: 'codex builder', session: 'prior-session', worktree: p.wt });
+  const r = spawnSync(process.execPath, [door, 'claim', '--owner', 'codex builder'], { encoding: 'utf8', cwd: p.wt, env: clean({ CODEX_THREAD_ID: 'new-session' }) });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /session|held by/i);
+  const b = board.openBoard({ cwd: p.main });
+  try { assert.equal(b.openClaims()[0].session, 'prior-session'); } finally { b.close(); }
+});
+
 test('the door registers the board with Codex once, keeps what is there, and takes only its own entries away', (t) => {
   const file = path.join(HOME, '.codex', 'hooks.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });

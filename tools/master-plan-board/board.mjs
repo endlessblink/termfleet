@@ -147,13 +147,14 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
       return tx(() => {
         const held = clash(open(), { worktree: wt, branch });
         // A dead holder's claim (stale) is taken over only when asked, and the board records it: released as expired, handed to the new owner.
-        if (held && held.owner !== owner && takeOver && held.stale) {
+        const differentSession = held?.session && held.session !== session;
+        if (held && (held.owner !== owner || differentSession) && takeOver && held.stale) {
           db.prepare('UPDATE claims SET released=?, released_how=?, handed_to=? WHERE id=?').run(now, 'expired', owner, held.id);
           const r = db.prepare('INSERT INTO claims (task, owner, session, worktree, branch, since, seen) VALUES (?,?,?,?,?,?,?)').run(task ?? held.task, owner, session, wt ?? held.worktree, branch ?? held.branch, now, now);
           return { ...row(db.prepare('SELECT * FROM claims WHERE id=?').get(r.lastInsertRowid)), tookOver: held };
         }
-        if (held && held.owner !== owner) throw new ClaimRefused(held);
-        if (held) { db.prepare('UPDATE claims SET seen=?, task=COALESCE(?, task), session=COALESCE(?, session) WHERE id=?').run(now, task, session, held.id); return { ...held, seen: now, stale: false }; }
+        if (held && (held.owner !== owner || differentSession)) throw new ClaimRefused(held);
+        if (held) { db.prepare('UPDATE claims SET seen=?, task=COALESCE(?, task), session=COALESCE(?, session) WHERE id=?').run(now, task, session, held.id); return { ...held, session: session || held.session, seen: now, stale: false }; }
         const r = db.prepare('INSERT INTO claims (task, owner, session, worktree, branch, since, seen) VALUES (?,?,?,?,?,?,?)').run(task, owner, session, wt, branch, now, now);
         return row(db.prepare('SELECT * FROM claims WHERE id=?').get(r.lastInsertRowid));
       });

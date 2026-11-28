@@ -24,6 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openBoard, locate, orphanBoards, adoptBoard } from './board.mjs';
+import { currentSession } from './session.mjs';
 export const offFile = () => path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 
 // The git floor: one small hook in the repository's shared hooks folder (so every worktree has it), which hands the question to the
@@ -183,7 +184,7 @@ try {
     const worktree = flags.get('worktree') || (flags.has('branch') ? null : here.worktree);
     // The claim is bound to the session that makes it. An agent never types its own id: Claude Code and Codex put it in every
     // command they run; any other agent may set MASTER_PLAN_SESSION. With none of these the claim belongs to whoever works in it.
-    const session = flags.get('session') || process.env.MASTER_PLAN_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || null;
+    const session = flags.get('session') || currentSession();
     const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session,
       worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch), takeOver: flags.has('take-over') });
     // One folder per active agent, not one per task (R-37049): said, never refused, when this owner already holds another folder.
@@ -191,6 +192,7 @@ try {
     if (others.length) say(`You already hold ${others.map((o) => `${path.relative(path.dirname(here.common), o.worktree) || o.worktree} (${o.task || 'no task'})`).join(', ')}. One folder per active agent, not one per task: carry on in that folder, or release it (release --how shipped|let-go) so it can be cleaned.`);
     if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);
+    say(session ? `Bound to this calling session: ${session}. This does not assign the folder to another agent; release it before that agent claims for itself.` : 'No session marker: this claim belongs to the agent working in this folder.');
   } else if (command === 'release') {
     const hasTarget = flags.has('worktree') || flags.has('branch') || flags.has('task');
     const r = board.release({ owner: flags.get('owner'), how: flags.get('how'), to: flags.get('to') || null, task: flags.get('task') || null,
@@ -205,7 +207,7 @@ try {
   } else if (command === 'note') {
     // A note for the other agents: listed when their session starts and said once before their next step (hooks), read back by anyone
     // with `notes`. The writer's own session is not told its own note.
-    const n = board.addNote({ text: positional.join(' '), by: flags.get('owner'), session: flags.get('session') || process.env.MASTER_PLAN_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || null });
+    const n = board.addNote({ text: positional.join(' '), by: flags.get('owner'), session: flags.get('session') || currentSession() });
     say(`note left for the other agents (${when(n.at)}): ${n.text}`);
   } else if (command === 'notes') {
     const all = board.notes({ since: flags.has('since-hours') ? Date.now() - Number(flags.get('since-hours')) * 3600_000 : 0 }).slice(-20);

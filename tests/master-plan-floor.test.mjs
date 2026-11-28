@@ -82,6 +82,15 @@ test('a held branch cannot be moved or deleted from another worktree, by any git
   assert.equal(git(p.main, 'rev-parse', 'spare'), tip);
 });
 
+test('a Codex child cannot use an inherited Claude marker to move its parents held branch', (t) => {
+  const p = project(t);
+  hold(p, { owner: 'parent', session: 'claude-parent', worktree: p.wt, branch: 'piece' });
+  const tip = git(p.main, 'rev-parse', 'piece');
+  const r = commitIn(p.wt, { CLAUDE_CODE_SESSION_ID: 'claude-parent', CODEX_THREAD_ID: 'codex-child' });
+  assert.notEqual(r.status, 0);
+  assert.equal(git(p.main, 'rev-parse', 'piece'), tip);
+});
+
 test('a stash out of a held worktree is refused and its files stay as they were', (t) => {
   const p = project(t);
   hold(p, { task: 'T', owner: 'bot-core builder', session: 's-builder', worktree: p.wt, branch: 'piece' });

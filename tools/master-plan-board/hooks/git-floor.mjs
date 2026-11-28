@@ -13,9 +13,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { currentSession } from '../session.mjs';
 
-const SESSION_MARKERS = ['MASTER_PLAN_SESSION', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID'];
-const sessions = SESSION_MARKERS.map((k) => process.env[k]).filter(Boolean);
+const session = currentSession();
 const letThrough = (why) => { process.stderr.write(`master-plan board: could not check (${String(why).slice(0, 160)}); git was let through.\n`); process.exit(0); };
 if (process.argv[2] !== 'prepared') process.exit(0);
 if (process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(path.join(os.homedir(), '.config', 'master-plan', 'gate.off'))) process.exit(0);
@@ -37,7 +37,7 @@ async function main(lines) {
   try { board = openBoard({ cwd: here ? here.worktree : process.cwd(), busyMs: 1000 }); } catch (e) { letThrough(`the board cannot be read: ${e.message}`); }
   try {
     const claims = board.openClaims();
-    const mine = (c) => (c.session ? sessions.includes(c.session) : Boolean(here && c.worktree) && c.worktree === here.worktree);
+    const mine = (c) => (c.session ? session === c.session : Boolean(here && c.worktree) && c.worktree === here.worktree);
     const told = new Set();
     for (const u of updates) {
       const branch = u.ref.startsWith('refs/heads/') ? u.ref.slice('refs/heads/'.length) : null;
