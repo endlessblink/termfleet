@@ -1,6 +1,16 @@
 import { create } from "zustand";
 import { providerSessionIdFromCommand, withoutLiveProviderTombstones } from "../lib/providerTombstones";
 import { reconcileHydratedPersistedSessions } from "../lib/deadMapCards";
+import {
+  snapCanvasCoordinate,
+  cloneCanvasNode,
+  tabForFreshRestore,
+  terminalNodePosition,
+  normalizeProjectPath,
+  projectNameFromPath,
+  generatedProjectNameForRoot,
+  isCategoryProjectName,
+} from "./workspacePureHelpers";
 import { projectSessionState } from "../lib/sessionStateAdapter";
 import type {
   CanvasNode,
@@ -228,17 +238,6 @@ const CANVAS_NODE_MIN_SIZE: Record<CanvasNode["type"], { width: number; height: 
   board: { width: 380, height: 280 },
 };
 
-function snapCanvasCoordinate(value: number) {
-  return Math.round(value);
-}
-
-function cloneCanvasNode(node: CanvasNode): CanvasNode {
-  return {
-    ...node,
-    taskBinding: node.taskBinding ? { ...node.taskBinding } : undefined,
-  };
-}
-
 function normalizedTerminalNodeSize(node: CanvasNode) {
   if (!node.userSized && AUTO_READABLE_TERMINAL_SIZES.has(`${node.width}x${node.height}`)) {
     return TERMINAL_MAP_NODE_SIZE;
@@ -246,15 +245,6 @@ function normalizedTerminalNodeSize(node: CanvasNode) {
   return {
     width: Math.max(node.width, TERMINAL_MAP_NODE_SIZE.width),
     height: Math.max(node.height, TERMINAL_MAP_NODE_SIZE.height),
-  };
-}
-
-function tabForFreshRestore(tab: Tab): Tab {
-  return {
-    ...tab,
-    terminals: [],
-    splitLayout: structuredClone(tab.splitLayout),
-    workstream: tab.workstream ? structuredClone(tab.workstream) : undefined,
   };
 }
 
@@ -754,13 +744,6 @@ function normalizeWorkspaceUiState(uiState: Partial<WorkspaceUiState> | undefine
   };
 }
 
-function terminalNodePosition(index: number) {
-  return {
-    x: 120 + (index % 3) * 1260,
-    y: 100 + Math.floor(index / 3) * 800,
-  };
-}
-
 function terminalNodeForTab(tab: Tab, index: number): CanvasNode {
   const position = terminalNodePosition(index);
   return {
@@ -775,25 +758,6 @@ function terminalNodeForTab(tab: Tab, index: number): CanvasNode {
     linkedTerminalPaneId: tab.activePaneId,
     terminalCwd: tab.initialCwd,
   };
-}
-
-function normalizeProjectPath(path?: string | null) {
-  const trimmed = path?.trim();
-  if (!trimmed) return null;
-  return trimmed.replace(/\/+$/, "") || trimmed;
-}
-
-function projectNameFromPath(path: string) {
-  return path.split("/").filter(Boolean).pop() || path || "Project";
-}
-
-function generatedProjectNameForRoot(projectRoot?: string | null) {
-  const normalizedRoot = normalizeProjectPath(projectRoot);
-  return normalizedRoot ? projectNameFromPath(normalizedRoot) : null;
-}
-
-function isCategoryProjectName(name?: string | null) {
-  return /^(?:data|ai-development|content-creation|web-dev|devops|productivity|freelance|misc|bots\+automation|bots-automation)$/i.test(name?.trim() ?? "");
 }
 
 function groupLooksAutoNamed(group: Group, projectRoot?: string | null) {
