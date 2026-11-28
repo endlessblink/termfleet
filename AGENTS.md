@@ -5,6 +5,33 @@ keyboard-first developer operations center. Terminals are the tactical work
 surface; files, sessions, the canvas/operations map, and (planned) agents are
 supporting instruments. Linux is the first release gate.
 
+## FREEZE — in force since 24 Nov 2026 (Noam, button answer R-32404)
+
+Noam approved a full freeze until the bot foundation is proven on ONE bot in his real chats.
+
+- **No new features and no patches** outside the approved scope below. General terminal and map reliability fixes ARE allowed (D107).
+- **Primary work:** Slice 1 of `openspec/changes/rebuild-termcontrol-message-core/tasks.md` (one bot, health-coach, living on the single conversation record) up to real-chat proof (S1.7).
+- **The bots and the phone chat are the core product; terminals are the support layer under them** (Noam, 24 Nov).
+- **One builder at a time** on the bot core. Builders are Opus sessions directed by the manager session; the manager does not build.
+- **Design & updates (updated 28 Nov, D108/D110/D112):** Broader chat-screen design may advance in parallel with the foundation, but every visible screen change still requires Noam's approval of a specific design he was shown; his button press on a question card naming that design is that approval, never ask him to type one (D106/D110, R-35696, R-36453). Desktop app updates may promote automatically once all safety checks pass (D112).
+- The freeze ends only by Noam's own words.
+
+## Active Work Track — approved by Noam (28 Nov 2026)
+
+Follow this order strictly. Do not skip ahead or start side tracks while an earlier step is open:
+
+1. **Unify the plan into one source of truth — DONE (28 Nov 2026):** All 6 open decisions (`D107`–`D112`) and consolidated post-1-Nov decisions (`D113`–`D120`) are recorded in `openspec/changes/rebuild-termcontrol-message-core/decisions.md`.
+2. **[ACTIVE] Close Slice 1 (`S1.7`) before anything else:** Prove `health-coach` end-to-end on the single conversation record in Noam's real chats, including fixing the conflicting rules blocking the Trust-prompt auto-answer and `TF-239` (orders not closing without `[met: n]`).
+3. **Reconcile Git branches and clean worktrees:** Merge/sync `codex/coach-single-record` and `codex/reliable-request-boundaries` with `main`, and prune stale worktrees from `.worktrees/` (56 worktrees / ~9.5 GB causing split issue registries and version drift).
+4. **Safe remote backup (explicit approval only):** `main` is ~975 commits ahead of `origin/main`. Back up to a private remote only after Noam's explicit confirmation (never push publicly).
+5. **Staged refactoring of oversized files (after Slice 1 is closed):**
+   - **Immediate rule (stop-the-bloat):** Do not add new features or logic into oversized files; any change touching one extracts one whole cohesive piece and deletes its old counterpart in the same change (no duplication).
+   - **Order after Slice 1:** Core bot/chat layer first (`termcontrol/bridge/bots.mjs`, `termcontrol/app/index.html`, `termcontrol/bridge/server.mjs` — per the 16-piece map in `docs/handoffs/coach-slice1-report-2026-11-24.md`), then desktop support layer (`src/components/MagicCanvas.tsx`, `src/components/WorkbenchSidebar.tsx`, `src-tauri/src/pty.rs`, `src/stores/workspace.ts`, `src-tauri/src/commands.rs`).
+
+### Parallel Lane Ownership (Noam, 28 Nov 2026 — DO NOT COLLIDE)
+- **Antigravity owns:** (1) Pruning stale, clean, merged worktrees in `.worktrees/` (never touching `coach-record`), and (2) Desktop map & terminal reliability fixes in `src/` and `src-tauri/` (under D107).
+- **Bot-core builder owns:** `termcontrol/` and `.worktrees/coach-record/` (Slice 1 / `S1.7`). Do not edit `src/` / `src-tauri/` map/terminal reliability or prune `.worktrees/` while Antigravity holds this lane.
+
 ## Task names are cockpit-visible — write them for non-developers
 
 TermFleet's TASKS panel + header title show your task `subject`/`activeForm` (or

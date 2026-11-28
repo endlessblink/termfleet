@@ -390,3 +390,51 @@ docs/design/chat-mockups-v2/1c-timeline.standalone.html. In the thread each agen
 
 ## D106 — Always a mockup first (Noam 1 Nov: "always need to see mockups...")
 I changed what Noam sees (request buttons, the model pill) without showing a mockup first. Rule, enforced by the design gate (D104): an edit to the app's screens (termcontrol/app/*.mjs|html, the trial-chat screen) is refused unless an approval marker exists, valid 24 hours, naming a mockup file that exists and Noam's own VERIFIED words approving it: `node scripts/termfleet-plan.mjs design-approved <mockup file> --owner-words <id>` (checks `termfleet-team verify <id>`). Mockups are self-contained files (scripts/build-mockup.mjs). Tests: tests/design-approval-gate.test.mjs.
+
+## D107 — Freeze boundary includes general terminal and map reliability (Noam, 28 Nov 2026; resolves open item 1 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+General reliability fixes for terminals and the operations map are permitted during the freeze, not only fixes that directly block `health-coach` helpers.
+
+## D108 — Broader chat-screen design runs in parallel with the foundation (Noam, 28 Nov 2026; resolves open item 2 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+Broader chat-screen design work (beyond minimal readability) may advance in parallel with the Slice 1 foundation, subject to D106/D110 (every visible screen change still requires Noam's approval of a specific design he was shown; his button press on a card naming that design is that approval).
+
+## D109 — Folder trust prompt auto-answer stands (Noam, 28 Nov 2026; reconfirms D22, resolves open item 3 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+D22 stands unchanged: known folders from Noam's approved list are answered automatically; everything not on the list is sent to Noam as a question card.
+
+## D110 — A button press on a card that names the design is approval (Noam, 28 Nov 2026; amends D106, resolves open item 4 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+Changing a screen still requires Noam's approval of a specific design he was shown (D106). His button press on a question card that names that design is that approval; he is never asked to type an approval sentence. His words: "תפסיק לבקש אישורים מילוליים כל הזמן!" (R-35696), and his button answer "כן, לחיצה מספיקה" (R-36453). The press is recorded with its own request id by the card-answer hook and accepted by the design gate (E-21). Corrected the same day: this entry was first recorded as "a button press alone is not sufficient", which was the old default and not his answer.
+
+## D111 — Bot helper that dies without a result is recorded, reported, then auto-closed (Noam, 28 Nov 2026; resolves open item 5 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+When a helper opened by a bot dies or stops without returning a result, the system records that it stopped without a result, notifies the owning bot, and then automatically closes the dead helper.
+
+## D112 — Desktop app updates may ship automatically when all safety checks pass (Noam, 28 Nov 2026; resolves open item 6 in `docs/handoffs/plan-vs-today-2026-11-27.md`)
+During the freeze, desktop app updates are allowed to install/promote automatically once all required safety checks pass, without requiring a separate per-update confirmation from Noam.
+
+---
+
+## Consolidated Post-1-Nov Decisions (folded 28 Nov 2026 from `decisions-after-1-nov-DRAFT-2026-11-27.md`)
+
+## D113 — Service-side agent revival after terminal service restart (Noam, 6 Nov 2026; R-24759, S2.42)
+Agents that were running when the terminal service stopped come back automatically via service-side revival.
+
+## D114 — Map-only focus mode (Noam, 6 Nov 2026; R-24846, S2.44)
+The operations map is the only home view; opening a terminal enters full-window focus mode and returns to the map.
+
+## D115 — Terminal ownership tracing and foldable agent folders (Noam, 9 Nov 2026; R-25606, R-25946, S2.75–S2.76, E-17)
+Every terminal on the map traces to an explicit owner (closing Noam's own terminals requires his button); agents view supports foldable folders.
+
+## D116 — Unified startup watch for agent-started terminals (Noam, 12 Nov 2026; R-27298, S2.106)
+One startup watch monitors every agent-started terminal so terminals do not get silently stuck on startup prompts.
+
+## D117 — Quiet chat look with missing work pieces (Noam, 17 Nov 2026; amends D105, S1.0)
+Keep the quiet chat aesthetic and add the missing pieces (task card with steps, done-today list, full width) rather than replacing it with a separate timeline layout.
+
+## D118 — Core-product priority and helper start rule (Noam, 24 & 26 Nov 2026; R-32404)
+Bots and the phone chat are the core product; terminals are the support layer underneath. Helper start rule: after Noam's message, a helper may start only for his open requests in that chat; after a routine, only for that routine's own job; otherwise nothing starts (no blind resume of old requests). Freeze scope is governed by D107, D108, and D112.
+
+## D119 — Single global UI language switch (Noam, 28 Nov 2026; R-35637, E-23; replaces per-chat label language S2.96)
+One switch in general settings sets the language of all UI labels (including inside chats), Hebrew by default unless English is selected.
+
+## D120 — Stored commitments for bot-stated next steps (Noam, 28 Nov 2026; R-36089–R-36091, E-25; completes D100)
+Every `[next: ..]` stated by a bot is a stored commitment with an owner, closed only by a stored outcome (done with evidence, asked as one real card, or withdrawn with a reason). It wakes its bot at most twice before the bridge withdraws it; routine records report real outcomes and pass learnings to the next run.
+
+*(Note: the 28 Nov draft proposal to relax D106 to button-only design approval was explicitly rejected by Noam in D110.)*
