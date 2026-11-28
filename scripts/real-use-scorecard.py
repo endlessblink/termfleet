@@ -184,10 +184,19 @@ def main():
         raise SystemExit(2)
     now = dt.datetime.now(ZONE).timestamp() * 1000
     start, end = ms(args.since), ms(args.until) if args.until else now
-    results = [score(f.parent, start, end, now) for f in sorted((args.config / 'bots').glob('*/bot.json'))]
+    # Every bot he talked to: the listed ones and the removed ones (the bridge's "Remove bot" moves a folder to bots/archived/;
+    # 28 Nov, two bots he wrote to vanished from the scorecard that way). A removed bot is read the same way and marked.
+    bots = sorted((args.config / 'bots').glob('*/bot.json')) + sorted((args.config / 'bots' / 'archived').glob('*/bot.json'))
+    results = []
+    for f in bots:
+        r = score(f.parent, start, end, now)
+        r['name'], r['removed'] = r['bot'], f.parent.parent.name == 'archived'
+        if r['removed']:
+            r['bot'] = f"{r['bot']} (removed)"
+        results.append(r)
     use = token_use(args.events_db, start, end)
     for r in results:
-        t = use.get(r['bot'], {'tokens': 0, 'turns': 0})
+        t = use.get(r['name'], {'tokens': 0, 'turns': 0})
         r['turns'], r['k_tokens'] = t['turns'], round(t['tokens'] / 1000)
         r['k_per_turn'] = round(t['tokens'] / t['turns'] / 1000) if t['turns'] else 0
     results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results']]
@@ -196,13 +205,13 @@ def main():
         print(json.dumps(results, indent=2))
         return
     cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'share_pct', 'k_per_turn']
-    print('bot'.ljust(20) + ''.join(c[:13].rjust(14) for c in cols))
+    print('bot'.ljust(30) + ''.join(c[:13].rjust(14) for c in cols))
     for r in results:
-        print(r['bot'][:19].ljust(20) + ''.join(str(r[c]).rjust(14) for c in cols))
+        print(r['bot'][:29].ljust(30) + ''.join(str(r[c]).rjust(14) for c in cols))
     total = {c: sum(r[c] for r in results) for c in cols}
     total['k_per_turn'] = round(total['k_tokens'] / total['turns']) if total['turns'] else 0
     total['share_pct'] = 100 if total['k_tokens'] else 0
-    print('TOTAL'.ljust(20) + ''.join(str(total[c]).rjust(14) for c in cols))
+    print('TOTAL'.ljust(30) + ''.join(str(total[c]).rjust(14) for c in cols))
     # S2.5 (D70): the measure for smaller turns is tokens per day, so the window's total is also shown per 24 hours.
     hours = max((end - start) / 3600000, 1 / 60)
     print(f"\nTokens: {total['k_tokens']}k in {hours:.1f} h = {round(total['k_tokens'] * 24 / hours)}k per day, {total['k_per_turn']}k per turn")

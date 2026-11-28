@@ -25,6 +25,26 @@ test('a bot whose record cannot be read stops the scorecard by name; it is never
   assert.doesNotMatch(out.stdout, /Things Noam would have hit/, 'no total is printed over a chat it could not see');
 });
 
+// 28 Nov: Freelance-desk_dev and pc-helper vanished from the scorecard the moment they were removed (moved to bots/archived/),
+// though he wrote to them in the window. A removed bot is still a bot he talked to: it is counted, marked "(removed)".
+test('a removed bot he wrote to in the window is counted and marked; one it cannot read stops the scorecard by name', (t) => {
+  const cfg = config(t), t0 = Date.now() - 3_600_000;
+  fs.writeFileSync(path.join(bot(cfg, 'a1', 'Listed bot'), 'chat.jsonl'), JSON.stringify({ id: 'o1', role: 'operator', text: 'hi', at: t0 }) + '\n');
+  const shelf = path.join(cfg, 'bots', 'archived');
+  fs.mkdirSync(path.join(shelf, 'r2'), { recursive: true });
+  fs.writeFileSync(path.join(shelf, 'r2', 'bot.json'), JSON.stringify({ id: 'r2', name: 'Removed bot' }));
+  fs.writeFileSync(path.join(shelf, 'r2', 'chat.jsonl'), [{ id: 'o2', role: 'operator', text: 'please check', at: t0 + 1000 }, { id: 'o3', role: 'operator', text: 'and this', at: t0 + 2000 }].map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const out = run(cfg, t0);
+  assert.equal(out.status, 0, out.stderr);
+  assert.match(out.stdout, /Removed bot \(removed\)\s+2\b/, out.stdout);
+  assert.match(out.stdout, /TOTAL\s+3\b/, 'his messages to the removed bot are in the total');
+  fs.mkdirSync(path.join(shelf, 'r3', 'record'), { recursive: true });
+  fs.writeFileSync(path.join(shelf, 'r3', 'bot.json'), JSON.stringify({ id: 'r3', name: 'Broken removed bot' }));
+  const broken = run(cfg, t0);
+  assert.notEqual(broken.status, 0, broken.stdout);
+  assert.match(broken.stderr, /Broken removed bot|r3/);
+});
+
 test('every chat goes through the one reader the app uses', () => {
   const src = fs.readFileSync(path.join(repo, 'scripts/real-use-scorecard.py'), 'utf8');
   assert.doesNotMatch(src, /chat\.read_text|'chat\.jsonl'\)\.read_text|chat\.jsonl['"]\)\s*\.open/, 'no second reader of the old chat file');
