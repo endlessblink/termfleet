@@ -986,7 +986,7 @@ async function routine(positional, flags, { selfId, json }) {
     const made = store.create({ pane: pane.id, text, days: parseDays(flags.days), time: String(flags.time || ''), createdBy: selfId, ...told });
     if (made.error) fail(made.error);
     const r = made.routine;
-    return out(json ? JSON.stringify(r, null, 2) : `Scheduled ${r.id}: ${describeDays(r.days)} at ${r.time}. Next run ${new Date(r.nextRunAt).toLocaleString()}.`);
+    return out(json ? JSON.stringify(made.note ? { ...r, note: made.note } : r, null, 2) : `Scheduled ${r.id}: ${describeDays(r.days)} at ${r.time}. Next run ${new Date(r.nextRunAt).toLocaleString()}.${made.note ? `\n${made.note}` : ''}`);
   }
   if (sub === 'list' || !sub) {
     const pane = await owner();

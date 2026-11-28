@@ -108,7 +108,10 @@ export class Routines {
       createdAt: this.now(), nextRunAt: nextRunAt(cleanDays, time, this.now()), lastRunAt: null, lastResult: null, ...(createdBy ? { createdBy } : {}), ...told.words };
     this.data.routines.push(routine);
     this.save();
-    return { ok: true, routine };
+    // Accepted without its words (old callers keep working), but said in one line, so new routines get them by habit.
+    const note = ['name', 'does', 'why'].some((k) => routine[k]) ? undefined
+      : `The explanation is missing: add --name, --does and --why (or "termfleet-team routine explain ${routine.id}") so the chat can say what it is and why.`;
+    return note ? { ok: true, routine, note } : { ok: true, routine };
   }
 
   /** Adds or changes the plain words a routine is explained by (its creator writes them; the screen never invents them). */

@@ -37,6 +37,24 @@ test('a routine keeps the words its creator wrote, and only those', () => {
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).routines.find((r) => r.id === bare.id).name, 'בדיקה יומית', 'stored in the one file');
 });
 
+// Manager, 28 Nov: a routine created without its words is still accepted (old callers must not break), but the creating door
+// says in one line that the explanation is missing, so new routines get one by habit.
+test('a routine without words is still accepted, and both doors say in one line that its explanation is missing', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'routine-door-')), 'routines.json');
+  const store = new Routines({ file, send: () => ({ ok: true }) });
+  const bare = store.create({ pane: 'bot:abc', text: 'Daily check.', days: [1], time: '09:00' });
+  assert.equal(bare.ok, true, 'old callers keep working');
+  assert.match(String(bare.note || ''), /explanation is missing/i);
+  assert.equal(String(bare.note).split('\n').length, 1, 'one line');
+  const told = store.create({ pane: 'bot:abc', text: 'Daily check.', days: [1], time: '09:00', name: 'בדיקה יומית', does: 'סופר', why: 'כדי לדעת' });
+  assert.equal(told.note, undefined, 'a routine with its words gets no note');
+  // The agents' door prints that line; the app's door returns it with the routine.
+  const team = fs.readFileSync(path.join(repo, 'scripts/termfleet-team.mjs'), 'utf8');
+  assert.match(team, /made\.note/, 'termfleet-team routine add prints the note');
+  const server = fs.readFileSync(path.join(repo, 'termcontrol/bridge/server.mjs'), 'utf8');
+  assert.match(server, /const result = routines\.create\(body\);\s*return json\(res, result\.error \? 400 : 200, result\)/, 'the app door returns the whole result, note included');
+});
+
 test('in the chat a reminder is one closed line; opened, it explains itself from its stored words, phone and desktop', { timeout: 180000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-reminder-')); for (const d of ['cfg', 'home']) fs.mkdirSync(path.join(tmp, d));
   const port = 9500 + Math.floor(Math.random() * 300), base = `http://127.0.0.1:${port}`;
