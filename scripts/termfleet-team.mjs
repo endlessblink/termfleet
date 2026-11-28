@@ -30,6 +30,8 @@
 //                                            fails unless the agent really started its task (--no-wait skips)
 //   termfleet-team routine add --time 09:00 --days daily|weekdays|sun-thu|0,1,2
 //                          --message T [--for <who>]   a scheduled message (default: you)
+//                          [--name T --about T --does T --how T --why T]   plain words the chat explains it with
+//   termfleet-team routine explain <id> [--name T] [--about T] [--does T] [--how T] [--why T]
 //   termfleet-team routine list [--for <who>] | routine remove <id>
 //   termfleet-team watch add|remove|list <folder>   (inside a bot) new code there wakes it
 //   termfleet-team follow <who> [--why T]  (inside a bot) save completion observation; wake and answer remain unconfirmed
@@ -980,7 +982,8 @@ async function routine(positional, flags, { selfId, json }) {
   if (sub === 'add') {
     const pane = await owner();
     const text = typeof flags.message === 'string' ? flags.message : textArg(words, flags);
-    const made = store.create({ pane: pane.id, text, days: parseDays(flags.days), time: String(flags.time || ''), createdBy: selfId });
+    const told = Object.fromEntries(['name', 'about', 'does', 'how', 'why'].filter((k) => typeof flags[k] === 'string').map((k) => [k, flags[k]]));
+    const made = store.create({ pane: pane.id, text, days: parseDays(flags.days), time: String(flags.time || ''), createdBy: selfId, ...told });
     if (made.error) fail(made.error);
     const r = made.routine;
     return out(json ? JSON.stringify(r, null, 2) : `Scheduled ${r.id}: ${describeDays(r.days)} at ${r.time}. Next run ${new Date(r.nextRunAt).toLocaleString()}.`);
@@ -990,6 +993,13 @@ async function routine(positional, flags, { selfId, json }) {
     const items = store.forPane(pane.id);
     if (json) return out(JSON.stringify(items, null, 2));
     return out(items.length ? items.map((r) => `${r.id}  ${describeDays(r.days)} ${r.time}  ${r.enabled ? 'on' : 'paused'}  ${short(r.text, 60)}`).join('\n') : 'No schedules.');
+  }
+  // The plain words a routine is explained by in the chat; its creator writes them (reminder.html, his pick R-36035).
+  if (sub === 'explain') {
+    const told = Object.fromEntries(['name', 'about', 'does', 'how', 'why'].filter((k) => typeof flags[k] === 'string').map((k) => [k, flags[k]]));
+    const done = store.explain(words[0], told);
+    if (done.error) fail(done.error);
+    return out(json ? JSON.stringify(done.routine, null, 2) : `Explained ${done.routine.id}${done.routine.name ? `: ${done.routine.name}` : ''}.`);
   }
   if (sub === 'remove') {
     const removed = store.remove(words[0]);

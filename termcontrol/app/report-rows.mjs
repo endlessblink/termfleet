@@ -115,6 +115,55 @@ function pushTokens(paragraphs, line) {
   closeRun();
 }
 
+/** The pieces of an instruction (plain words, command/path chips, links), the same reading instructionHtml draws. */
+function instructionParagraphs(text) {
+  const paragraphs = [];
+  for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
+    let line = raw.trim();
+    if (!line) continue;
+    const mark = /^[.,;:]+(?=\s|$)/.exec(line)?.[0];
+    if (mark && paragraphs.length) { const prev = paragraphs[paragraphs.length - 1], end = prev.filter((x) => !blank(x)).at(-1); if (!end?.url && !end?.chip) prev.push({ plain: mark }); line = line.slice(mark.length).trim(); if (!line) continue; }
+    paragraphs.push([]); pushTokens(paragraphs, line);
+  }
+  return paragraphs.filter((p) => p.length);
+}
+
+const DAY_HE = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'], DAY_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const daysText = (days, he) => {
+  const d = [...new Set(days || [])].sort();
+  if (d.length === 7) return he ? 'כל יום' : 'every day';
+  return (he ? 'בימים ' : 'on ') + d.map((n) => (he ? DAY_HE : DAY_EN)[n]).join(he ? ', ' : ', ');
+};
+const CLOCK = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+/**
+ * A routine's message in the chat (reminder.html direction A, his pick R-36035; his words R-35998). Closed by default: one line
+ * "תזכורת אוטומטית · <name> · <time>" and a chevron. Opened: fixed rows in the words the routine's creator stored (name, about,
+ * does, how, why), the command and the file as chips beside "how it checks", the link, the reason, the original folded.
+ * Nothing is invented: a routine with no stored words shows the time only, and opens to the original with the general labels.
+ */
+export function routineHtml(m, routine, { esc, link, he, clock, open = false }) {
+  const t = (en, h) => (he ? h : en);
+  const told = routine && ['about', 'does', 'how', 'why'].some((k) => routine[k]);
+  const name = routine?.name ? ` · <b dir="auto">${esc(routine.name)}</b>` : '';
+  const pieces = instructionParagraphs(m.text).flat();
+  const chips = pieces.filter((x) => x.chip).map((x) => `<span class="chip" dir="ltr">${esc(x.chip)}</span>`).join(' ');
+  const links = pieces.filter((x) => x.url).map((x) => `<span class="linkrow">${link(x.url, esc(x.url))}</span>`).join('');
+  const row = (label, html) => (html ? `<dt>${esc(label)}</dt><dd>${html}</dd>` : '');
+  const when = routine?.days ? `${daysText(routine.days, he)} ${t('at', 'ב-')}${esc(routine.time || '')}` : '';
+  const body = told
+    ? `<dl class="a-rout-kv">${row(t('What it is', 'מה זה'), `<span dir="auto">${esc(routine.about || '')}${when ? ` ${t(`Runs ${when}`, `רצה ${when}`)}` : ''}, ${t('not written by you.', 'לא נכתבה על ידך.')}</span>`)}`
+      + row(t('What the bot is asked', 'מה הבוט מתבקש'), routine.does ? `<span dir="auto">${esc(routine.does)}</span>` : '')
+      + row(t('How it checks', 'איך הוא בודק'), routine.how || chips ? `${routine.how ? `<span dir="auto">${esc(routine.how)}</span>` : ''}${chips ? `<span class="a-rout-chips">${chips}</span>` : ''}` : '')
+      + row(t('The link it will send', 'הקישור שיישלח'), links)
+      + row(t('Why', 'למה'), routine.why ? `<span dir="auto">${esc(routine.why)}</span>` : '')
+      + `</dl><details class="orig"><summary>${esc(t('The original instruction, as sent to the bot', 'ההוראה המקורית כפי שנשלחה לבוט'))}</summary><div dir="ltr">${instructionHtml(m.text, { esc, link })}</div></details>`
+    : `<p class="a-rout-note">${esc(t('An automatic instruction, not written by you.', 'הוראה אוטומטית, לא נכתבה על ידך.'))}</p>${instructionHtml(m.text, { esc, link })}`;
+  const bodyId = `rout-${esc(m.id)}`;
+  return `<div class="a-rout${open ? ' open' : ''}" data-mid="${esc(m.id)}" dir="${he ? 'rtl' : 'ltr'}"><button type="button" class="a-rout-h" aria-expanded="${open}" aria-controls="${bodyId}">${CLOCK}<span class="nm">${esc(t('Automatic reminder', 'תזכורת אוטומטית'))}${name}</span><bdi class="t">${esc(clock)}</bdi>${CHEVRON}</button><div class="a-rout-b" id="${bodyId}"${open ? '' : ' hidden'}>${body}</div></div>`;
+}
+
 export function instructionHtml(text, { esc, link }) {
   const paragraphs = [];
   for (const raw of String(text || '').replace(/\r/g, '').split('\n')) {
@@ -147,6 +196,24 @@ export const reportRowsCss = `
 #main .bot-feed .a-rout-h .t{margin-inline-start:auto;white-space:nowrap}
 #main .bot-feed .a-rout p{margin:0 0 8px;font-size:15px;color:var(--q-mid,var(--muted));overflow-wrap:anywhere}
 #main .bot-feed .a-rout p:last-child{margin:0}
+#main .bot-feed .a-rout{padding:0;background:none}
+#main .bot-feed .a-rout-h{width:100%;margin:0;border:0;background:none;padding:9px 14px;font:inherit;font-size:14.5px;color:var(--q-mid,var(--muted));cursor:pointer;text-align:start;border-radius:12px}
+#main .bot-feed .a-rout-h:hover{background:var(--surface-2,#1a1a1d)}
+#main .bot-feed .a-rout-h .nm b{color:var(--text);font-weight:500}
+#main .bot-feed .a-rout-h .t{font-size:13.5px;color:var(--q-faint,var(--muted))}
+#main .bot-feed .a-rout-h .chev{transition:transform .15s ease}
+#main .bot-feed .a-rout.open .a-rout-h{background:var(--surface-2,#1a1a1d);border-radius:12px 12px 0 0}
+#main .bot-feed .a-rout.open .a-rout-h .chev{transform:rotate(180deg)}
+#main .bot-feed .a-rout-b{border-top:1px solid var(--q-line,var(--line));background:var(--surface-2,#1a1a1d);border-radius:0 0 12px 12px;padding:14px 16px 16px}
+#main .bot-feed .a-rout-kv{display:grid;grid-template-columns:120px 1fr;gap:10px 16px;margin:0;font-size:15.5px}
+#main .bot-feed .a-rout-kv dt{color:var(--q-faint,var(--muted));font-size:13.5px;padding-top:2px}
+#main .bot-feed .a-rout-kv dd{margin:0;overflow-wrap:anywhere}
+#main .bot-feed .a-rout-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#main .bot-feed .a-rout-note{font-size:13.5px;color:var(--q-faint,var(--muted))}
+#main .bot-feed .a-rout .orig{margin-top:14px;border-top:1px solid var(--q-line,var(--line));padding-top:10px}
+#main .bot-feed .a-rout .orig summary{font-size:13.5px;color:var(--q-faint,var(--muted));cursor:pointer}
+#main .bot-feed .a-rout .orig div{text-align:left;margin-top:8px}
+@media(max-width:640px){#main .bot-feed .a-rout-kv{grid-template-columns:1fr;gap:2px 0}#main .bot-feed .a-rout-kv dd{margin-bottom:10px}}
 #main .bot-feed .msg>.bubble .a-rows{padding:0}
 #main .bot-feed .msg>.bubble .a-rows li{margin:0;padding:0}
 @media(max-width:640px){#main .bot-feed .a-rows li,#main .bot-feed .a-rep.ltr .a-rows li{grid-template-columns:1fr;gap:2px}}

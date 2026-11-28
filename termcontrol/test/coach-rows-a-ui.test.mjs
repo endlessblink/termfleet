@@ -41,6 +41,10 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
         return route.fulfill({ json: u.pathname === '/api/bot' ? { bot, messages, requirements: [], asks: [], details: {}, tryNow: [], taskCards: { [helperEventId]: { startedAt: now - 231 * 60000, finishedAt: now - 229 * 60000 } } } : { ok: true, bots: [bot], groups: [], panes: [] } }); });
       await page.goto(`${base}/#bot:${bot.id}`);
       await page.waitForSelector('.bot-feed', { timeout: 15000 }); await page.waitForTimeout(800);
+      // 28 Nov (R-35998, reminder.html direction A, his pick R-36035): the block is closed by default; one tap opens it.
+      const closed = await page.evaluate(() => document.querySelector('.bot-feed .a-rout .a-rout-h')?.getAttribute('aria-expanded'));
+      assert.equal(closed, 'false', 'the reminder is closed by default');
+      await page.locator('.bot-feed .a-rout .a-rout-h').click();
       const seen = await page.evaluate(() => {
         const reps = [...document.querySelectorAll('.bot-feed .a-rep')];
         const rout = document.querySelector('.bot-feed .a-rout'), task = document.querySelector('.bot-feed .a-task');
@@ -71,7 +75,8 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       assert.match(seen.task.text, /משימת סוכן/); assert.match(seen.task.text, /Codex · 2 דק׳/);
       assert.equal(seen.task.state, '◆ עוד לא נבדק'); assert.equal(seen.task.far, true, 'its state on the far side');
       assert.ok(seen.rout, 'the system row is the framed reminder block');
-      assert.match(seen.rout.head, /תזכורת אוטומטית · לא נכתבה על ידך/); assert.match(seen.rout.head, /\d\d:\d\d/);
+      assert.match(seen.rout.head, /תזכורת אוטומטית/); assert.match(seen.rout.head, /\d\d:\d\d/);
+      assert.match(seen.rout.text, /לא נכתבה על ידך/, 'opened, it says it is not his');
       assert.match(seen.rout.text, /If 0, say nothing\./, 'its full original text');
       assert.equal(seen.rout.chips.length, 2, 'the command and the path are chips');
       assert.equal(seen.routineBubble, false, 'never his bubble');

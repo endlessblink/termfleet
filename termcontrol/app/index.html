@@ -2182,7 +2182,12 @@ import { internalMessageHtml } from '/app/internal-message.mjs';
 import { mountWorkDashboard } from '/app/work-dashboard.mjs'; import { progressView } from '/app/work-panel.mjs';
 import { taskCardCss, chatColumnCss, plainOldUpdate, runningCardsHtml, clockText } from '/app/task-card.mjs';
 import { replyParts, mapReplyProse } from '/app/reply-content.mjs';
-import { reportRows, reportHtml, instructionHtml, reportRowsCss } from '/app/report-rows.mjs';
+import { reportRows, reportHtml, instructionHtml, routineHtml, reportRowsCss } from '/app/report-rows.mjs';
+// Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
+const openRoutineRows=new Set();
+document.addEventListener('click',e=>{const h=e.target.closest?.('.a-rout-h');if(!h)return;const box=h.closest('.a-rout'),mid=box?.dataset.mid;if(!box)return;
+  const open=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',String(open));box.classList.toggle('open',open);box.querySelector('.a-rout-b')?.toggleAttribute('hidden',!open);
+  if(mid){if(open)openRoutineRows.add(mid);else openRoutineRows.delete(mid);}});
 import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
 {const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss;document.head.append(st);}
 let releaseWorkDashboard=null;
@@ -5103,7 +5108,9 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       // TF-224 (his yes, 27 Nov, on routine-row-after-phone.png): a routine's message is one quiet line with a clock, never his bubble; a tap unfolds it.
       // Direction A (R-35695): an instruction he did not write, a routine's or one stored with origin "system" before routines had their own,
       // is a framed block that says so, with its full original text; commands and paths are data-font chips (D72: never his bubble).
-      if(m.role==='operator' && (m.origin==='routine' || m.origin==='system')){return `<div class="a-rout" data-mid="${esc(m.id)}" dir="auto"><div class="a-rout-h" dir="${cui('ltr','rtl')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${esc(cui('Automatic reminder · not written by you','\u05ea\u05d6\u05db\u05d5\u05e8\u05ea \u05d0\u05d5\u05d8\u05d5\u05de\u05d8\u05d9\u05ea \u00b7 \u05dc\u05d0 \u05e0\u05db\u05ea\u05d1\u05d4 \u05e2\u05dc \u05d9\u05d3\u05da'))}</span><bdi class="t">${esc(clockText(m.at))}</bdi></div>${instructionHtml(m.text,{esc,link:linkHtml})}</div>`;}
+      // R-35998 / reminder.html direction A (his pick R-36035): closed by default to one line; opened, explained only from the words its
+      // routine stored (routineHtml). A row stored as "system" before routines had their own has no routine: time only, original text.
+      if(m.role==='operator' && (m.origin==='routine' || m.origin==='system')){return routineHtml(m,schedules.find(r=>r.id===m.routine?.id)||null,{esc,link:linkHtml,he:cui('en','he')==='he',clock:clockText(m.at),open:openRoutineRows.has(m.id)});}
       if(m.role==='operator')return messageHtml('user',(m.images?`${m.text}\n📷 ${ui(m.images===1?'1 picture':`${m.images} pictures`,m.images===1?'תמונה אחת':`${m.images} תמונות`)}`:m.text)+(Array.isArray(m.files) && m.files.length?`\n📎 ${m.files.join(', ')}`:''),ui('You','אתה'),when,'','','',{mid:m.id,del:true,seen:m.status,of:m.replyTo?{who:m.replyTo.role==='bot'?bot.name:ui('You','אתה'),text:m.replyTo.text,media:m.replyTo.media || null}:null});
       if(m.role==='bot')return (m.side?`<div class="bot-activity side-reply-tag" dir="auto">⚡ ${esc(ui('Quick answer while it keeps working','תשובה מהירה, העבודה ממשיכה'))}</div>`:'')+(m.text?messageHtml('assistant',m.text,m.side?`${bot.name} · ${ui('quick answer while it works','תשובה מהירה תוך כדי עבודה')}`:bot.name,when,m.side?' side-reply':'','','',{mid:m.id,renderText:m.renderText ?? mapReplyProse(m.text,plainOldUpdate)})+replyDetailsHtml(m.id,data.details?.[m.id]):'')+(m.media?botMediaHtml(m.media,m.id):'')+(!m.question && goAheadAsk(m.text)?goAheadHtml(m,[...data.messages,...pendingSends.filter(e=>e.goAheadTo).map(e=>({role:'operator',text:e.text,goAheadTo:e.goAheadTo}))]):'')+(m.question && !laterQuestions.has(m.id)?botQuestionHtml(m,[...data.messages,...pendingSends.filter(e=>e.answerTo && e.state!=='failed').map(e=>({role:'operator',text:e.text,answerTo:e.answerTo}))]):'')+(m.checklist?botListHtml(m,[...data.messages,...pendingSends.filter(e=>e.listTo && e.state!=='failed').map(e=>({role:'operator',listTo:e.listTo,listChoices:e.choices}))]):'');
       if(m.role==='housekeeping')return housekeepingHtml(m,{ui:cui});

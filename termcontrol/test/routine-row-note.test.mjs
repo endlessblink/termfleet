@@ -31,12 +31,16 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
         return route.fulfill({ json: u.pathname === '/api/bot' ? { bot, messages, requirements: [], asks: [], details: {}, tryNow: [], taskCards: {} } : { ok: true, bots: [bot], groups: [], panes: [] } }); });
       await page.goto(`${base}/#bot:${bot.id}`);
       await page.waitForSelector('.bot-feed', { timeout: 15000 }); await page.waitForTimeout(800);
+      // 28 Nov (R-35998, reminder.html direction A, his pick R-36035): the block is closed by default; one tap opens it.
+      assert.equal(await page.locator('.bot-feed .a-rout .a-rout-h').getAttribute('aria-expanded'), 'false', 'closed by default');
+      await page.locator('.bot-feed .a-rout .a-rout-h').click();
       const seen = await page.evaluate(() => {
         const block = document.querySelector('.a-rout'), bubbles = [...document.querySelectorAll('.bot-feed .msg.user')].map((b) => b.innerText);
         return { block: Boolean(block), head: block?.querySelector('.a-rout-h')?.innerText || '', text: block?.innerText || '', routineBubble: bubbles.some((t) => /Animation reminder/.test(t)), ownBubble: bubbles.some((t) => /כבר פירטתי/.test(t)), clock: Boolean(block?.querySelector('.a-rout-h svg')) };
       });
       assert.equal(seen.block, true, 'the routine row is the framed reminder block');
-      assert.match(seen.head, /תזכורת אוטומטית · לא נכתבה על ידך/, 'it says it is automatic and not his');
+      assert.match(seen.head, /תזכורת אוטומטית/, 'it says it is automatic');
+      assert.match(seen.text, /לא נכתבה על ידך/, 'opened, it says it is not his');
       assert.match(seen.head, /\d\d:\d\d/, 'with its time');
       assert.equal(seen.clock, true, 'with the clock icon');
       assert.match(seen.text, /Animation reminder for Noam/, 'its full original text is shown');
