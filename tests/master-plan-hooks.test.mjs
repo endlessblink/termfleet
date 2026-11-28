@@ -108,6 +108,11 @@ test('a Claude agent claiming through the door is bound to its own session witho
   assert.match(out?.updatedInput?.command || '', /--session s-builder/);
   const already = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'Bash', tool_input: { command: `node ${door} claim --owner builder --session s-x` } });
   assert.equal(already.stdout, '', 'an explicit session is left as it is');
+  // The installed copy lives in ~/.local/share/master-plan/board (28 Nov live install): its door must bind the session too.
+  for (const installed of [path.join(os.homedir(), '.local/share/master-plan/board/door.mjs'), '~/.local/share/master-plan/board/door.mjs']) {
+    const r2 = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'mcp__lean-ctx__ctx_shell', tool_input: { command: `cd ${p.wt} && node ${installed} claim --owner builder --task S2.123` } });
+    assert.match(JSON.parse(r2.stdout || '{}').hookSpecificOutput?.updatedInput?.command || '', /door\.mjs claim --session s-builder --owner builder/, `bound through ${installed}`);
+  }
 });
 
 test('outside any project, and with nothing held, nothing is refused', (t) => {

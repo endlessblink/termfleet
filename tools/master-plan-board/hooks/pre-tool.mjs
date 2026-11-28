@@ -114,10 +114,11 @@ function main(payload) {
     }
     if (!SHELL_TOOLS.has(tool)) return;
     const command = input.command || (Array.isArray(input.cmd) ? input.cmd.join(' ') : input.cmd) || '';
-    // A claim through the door is bound to the claiming session, so the agent never has to know or type its own id.
-    if (session && typeof input.command === 'string' && /master-plan-board\/door\.mjs['"]?\s+claim\b/.test(command) && !/--session\b/.test(command)) {
+    // A claim through the door is bound to the claiming session, so the agent never has to know or type its own id. The door is matched
+    // inside any master-plan folder: the repo's tools/master-plan-board and the installed ~/.local/share/master-plan/board alike.
+    if (session && typeof input.command === 'string' && /master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b/.test(command) && !/--session\b/.test(command)) {
       process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow',
-        updatedInput: { ...input, command: command.replace(/(master-plan-board\/door\.mjs['"]?\s+claim\b)/, `$1 --session ${session}`) } } }));
+        updatedInput: { ...input, command: command.replace(/(master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b)/, `$1 --session ${session}`) } } }));
       return;
     }
     let dir = path.resolve(input.cwd || input.workdir || acting);
