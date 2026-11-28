@@ -91,15 +91,11 @@ import {
   type Rect,
   type HandleInfo,
 } from "../lib/splitUtils";
-
-const STATUS_LABELS: Record<TerminalRuntimeStatus, string> = {
-  starting: "starting",
-  running: "running",
-  reconnected: "reconnected",
-  stale: "stale",
-  failed: "failed",
-  exited: "exited",
-};
+import {
+  STATUS_LABELS,
+  mapTaskLineupToSplitRows,
+  type SplitTaskRow,
+} from "./splitPaneHelpers";
 
 const STATUS_COLORS: Record<TerminalRuntimeStatus, string> = {
   starting: processStatusColor("starting"),
@@ -108,14 +104,6 @@ const STATUS_COLORS: Record<TerminalRuntimeStatus, string> = {
   stale: processStatusColor("stale"),
   failed: processStatusColor("failed"),
   exited: processStatusColor("exited"),
-};
-
-type SplitTaskRow = {
-  id: string;
-  task: string;
-  state: string;
-  next: string;
-  meta?: string;
 };
 
 function AgentTaskSidebar({
@@ -131,21 +119,7 @@ function AgentTaskSidebar({
   collapsed: boolean;
   onToggleCollapsed: () => void;
 }) {
-  const rows: SplitTaskRow[] = taskLineup?.length
-    ? taskLineup.map((item) => ({
-        id: item.id,
-        task: item.content,
-        state:
-          item.status === "completed"
-            ? "Done"
-            : item.status === "in_progress"
-              ? "Working"
-              : item.status === "cancelled"
-                ? "Cancelled"
-                : "Not done",
-        next: taskLineupNextLabel(item),
-      }))
-    : [];
+  const rows: SplitTaskRow[] = mapTaskLineupToSplitRows(taskLineup, taskLineupNextLabel);
   void workstream;
   void summary;
   const stats = taskLineupStats(
