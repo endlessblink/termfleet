@@ -1,3 +1,4 @@
+import { layoutDir } from './layout.mjs';
 // Direction A (his pick, 28 Nov: "מאשר כיוון א." R-35695; docs/design/coach-rows-2026-11-28/rows.html "שורות · כיוון א").
 // One reader rule for every bot reply, old rows included: the labelled lines the bot already writes (About / על מה, Done / בוצע,
 // Not done / לא בוצע, Try / לנסות, Next / הבא) become a title line and rows with a fixed status column. A reply with no such
@@ -161,7 +162,7 @@ export function routineHtml(m, routine, { esc, link, he, clock, open = false }) 
       + `</dl><details class="orig"><summary>${esc(t('The original instruction, as sent to the bot', 'ההוראה המקורית כפי שנשלחה לבוט'))}</summary><div dir="ltr">${instructionHtml(m.text, { esc, link })}</div></details>`
     : `<p class="a-rout-note">${esc(t('An automatic instruction, not written by you.', 'הוראה אוטומטית, לא נכתבה על ידך.'))}</p>${instructionHtml(m.text, { esc, link })}`;
   const bodyId = `rout-${esc(m.id)}`;
-  return `<div class="a-rout${open ? ' open' : ''}" data-mid="${esc(m.id)}" dir="${he ? 'rtl' : 'ltr'}"><button type="button" class="a-rout-h" aria-expanded="${open}" aria-controls="${bodyId}">${CLOCK}<span class="nm">${esc(t('Automatic reminder', 'תזכורת אוטומטית'))}${name}</span><bdi class="t">${esc(clock)}</bdi>${CHEVRON}</button><div class="a-rout-b" id="${bodyId}"${open ? '' : ' hidden'}>${body}</div></div>`;
+  return `<div class="a-rout${open ? ' open' : ''}" data-mid="${esc(m.id)}" dir="${layoutDir(he ? 'he' : 'en')}"><button type="button" class="a-rout-h" aria-expanded="${open}" aria-controls="${bodyId}">${CLOCK}<span class="nm">${esc(t('Automatic reminder', 'תזכורת אוטומטית'))}${name}</span><bdi class="t">${esc(clock)}</bdi>${CHEVRON}</button><div class="a-rout-b" id="${bodyId}"${open ? '' : ' hidden'}>${body}</div></div>`;
 }
 
 export function instructionHtml(text, { esc, link }) {

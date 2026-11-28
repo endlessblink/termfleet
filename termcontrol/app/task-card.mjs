@@ -1,3 +1,4 @@
+import { layoutDir } from './layout.mjs';
 // The in-thread card for one agent task (Noam's approved chat design, 17 Nov 2026): its name, who did it and how long, the steps the record
 // really has, the agent's own words, and one line saying "Checked by the bot" or "Not checked yet". Pure: the stored row and its facts in, HTML out.
 // Nothing is invented: a time that the record lacks is not drawn, and a card with no stored check says "Not checked yet".
@@ -96,9 +97,9 @@ export function taskCardHtml(message, { ui, facts = null, now = Date.now() }) {
     const meta = [agent || ui('Agent', '\u05e1\u05d5\u05db\u05df'), took].filter(Boolean).map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
     const state = check ? `<span class="sp ok">${esc(ui('✓ checked', '✓ \u05e0\u05d1\u05d3\u05e7'))}</span>` : `<span class="sp">${esc(ui('◆ not checked yet', '◆ \u05e2\u05d5\u05d3 \u05dc\u05d0 \u05e0\u05d1\u05d3\u05e7'))}</span>`;
     const row = `<svg class="a-task-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8l4 4-4 4M12 16h7"/></svg><b dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</b><span class="tc-line">${meta}</span>${state}`;
-    return `<section class="a-task" data-state="${check ? 'checked' : 'unchecked'}" dir="${ui('ltr', 'rtl')}"${key ? ` data-task-card="${esc(key)}"` : ''}>${words ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}">${row}</summary><p dir="auto">${esc(words)}</p></details>` : `<div class="a-task-row">${row}</div>`}</section>`;
+    return `<section class="a-task" data-state="${check ? 'checked' : 'unchecked'}" dir="${layoutDir(ui('en', 'he'))}"${key ? ` data-task-card="${esc(key)}"` : ''}>${words ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}">${row}</summary><p dir="auto">${esc(words)}</p></details>` : `<div class="a-task-row">${row}</div>`}</section>`;
   }
-  return `<section class="tc rep" data-state="${check ? 'checked' : 'unchecked'}" dir="${ui('ltr', 'rtl')}"${key ? ` data-task-card="${esc(key)}"` : ''}><h3 class="tc-title" dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</h3>${list}${by}</section>`;
+  return `<section class="tc rep" data-state="${check ? 'checked' : 'unchecked'}" dir="${layoutDir(ui('en', 'he'))}"${key ? ` data-task-card="${esc(key)}"` : ''}><h3 class="tc-title" dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</h3>${list}${by}</section>`;
 }
 
 const RUNNING = new Set(['working', 'stuck']);
@@ -110,7 +111,7 @@ export function runningCardHtml(helper, { ui, now = Date.now() }) {
   const running = started && now > started ? ui(`running for ${spanText(now - started, ui)}`, `רץ ${spanText(now - started, ui)}`) : ui('running', 'רץ');
   const doing = helper.live ? `<span class="tc-now" dir="auto">${esc(helper.live)}</span>` : '';
   const steps = (started ? step(ui('Started', 'התחיל'), started, now) : '') + (last ? step(ui('Last activity', 'פעילות אחרונה'), last, now, doing, true) : '');
-  return shell('running', ui('ltr', 'rtl'), helper.paneId || '', helper.title || helper.task || ui('Agent task', 'משימת סוכן'),
+  return shell('running', layoutDir(ui('en', 'he')), helper.paneId || '', helper.title || helper.task || ui('Agent task', 'משימת סוכן'),
     [agentText(agent, ui), running].join(' · '), steps ? `<ol class="tc-steps">${steps}</ol>` : '',
     `<b>${esc(ui('Still working. Nothing to check yet.', 'עדיין עובד. אין עוד מה לבדוק.'))}</b>`);
 }

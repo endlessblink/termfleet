@@ -1,4 +1,5 @@
 import { progressView } from './work-panel.mjs';
+import { layoutDir } from './layout.mjs';
 import { requestsHtml, agentsHtml, panelCss } from './work-panel.mjs';
 const statuses = {new:'טרם התחיל',assigned:'בטיפול',partial:'עדיין לא הושלם',waiting:'נדרש מענה',ready:'מוכן לבדיקה'};
 const tone = status => ({'נדרש מענה':'waiting','לא התקבל עדכון לאחרונה':'waiting','מוכן לבדיקה':'ready','בטיפול':'working','עובד כעת':'working'})[status] || 'new';
@@ -165,7 +166,7 @@ export function mountWorkDashboard({host,button,botId,isCurrent,locale}) {
   host.innerHTML='<div class="work-heading"><h2>תמונת מצב</h2><button type="button" aria-label="סגירת תמונת המצב">×</button></div><p class="work-fresh" role="status">טוען את המצב הנוכחי…</p><section aria-labelledby="work-tasks-title"><h3 id="work-tasks-title">משימות פתוחות</h3><p class="work-category">הבקשות לבוט הזה, לפי נושא</p><div data-work="tasks" tabindex="0" role="region" aria-label="רשימת המשימות הפתוחות"></div></section><section aria-labelledby="work-terminals-title"><h3 id="work-terminals-title">טרמינלים פעילים</h3><div data-work="terminals" tabindex="0" role="region" aria-label="רשימת הטרמינלים הפעילים"></div></section>';
   host.hidden=false;
   const words=()=>{
-    host.dir=ui('ltr','rtl');host.lang=lang();host.classList.toggle('wp-quiet',newPanel());host.setAttribute('aria-label',ui('Where the work stands','תמונת מצב העבודה'));
+    host.dir=layoutDir(lang());host.lang=lang();host.classList.toggle('wp-quiet',newPanel());host.setAttribute('aria-label',ui('Where the work stands','תמונת מצב העבודה'));
     host.querySelector('.work-heading h2').textContent=ui('Where things stand','תמונת מצב');
     host.querySelector('.work-heading button').setAttribute('aria-label',ui('Close','סגירת תמונת המצב'));
     button.setAttribute('aria-label',ui('Where things stand','תמונת מצב'));button.title=ui('Where things stand','תמונת מצב');
