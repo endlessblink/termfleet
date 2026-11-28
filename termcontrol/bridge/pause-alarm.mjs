@@ -3,6 +3,11 @@
 export const PAUSE_ALARM_AFTER_MS = 10 * 60_000;
 export const PAUSE_ALARM_AGAIN_MS = 6 * 3_600_000;
 
+/** E-27 (R-36387): the state at the bridge's start. A pause already on then is not news: it counts as told now (again in 6 hours). */
+export function pauseAlarmStart(status, now) {
+  return status?.paused ? { since: now, notifiedAt: now } : {};
+}
+
 export function pauseAlarmStep(status, now, state = {}) {
   if (!status?.paused) return { state: {}, notify: null };
   const since = state.since ?? now;

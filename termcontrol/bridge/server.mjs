@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { pauseAlarmStep } from './pause-alarm.mjs';
+import { pauseAlarmStep, pauseAlarmStart } from './pause-alarm.mjs';
+// E-27 (R-36387): when this bridge process started. What was already true before it is baseline, never news.
+const bridgeStartedAt = Date.now();
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { writeUnaskedAudit } from './unasked-terminals.mjs';
 import { runSweep } from './catch-all-sweep.mjs';
@@ -720,7 +722,7 @@ const helperCompletionObservationTimer = setInterval(() => {
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
 // S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words.
-let pauseAlarmState = {};
+let pauseAlarmState = pauseAlarmStart(automatic.status(), bridgeStartedAt);
 const pauseAlarmTimer = setInterval(() => {
   try {
     const alarm = pauseAlarmStep(automatic.status(), Date.now(), pauseAlarmState);
@@ -768,7 +770,7 @@ async function botEvents() {
     } finally { helperRecoveryRunning = false; }
   }
   await checkBotEvents({
-    bots:automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen,
+    bots:automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen, startedAt: bridgeStartedAt,
     readAnswerReceipt: (paneId, askId) => choiceReceipts.get(paneId, askId),
     recoveryHandled: (botId, pane) => (bots.messages(botId) || []).some((m) => m.role === 'helper-recovery' && m.pane === pane.id && m.sessionId === pane.sessionId),
     readAsk: async (pane) => { const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id); return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen); },
@@ -817,7 +819,7 @@ automaticInterval(() => botEvents(), 30_000, 'bot-events');
 // S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused.
 const invariantState = {};
 const invariantTimer = setInterval(async () => {
-  try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), state: invariantState, notify: (note) => bots.notify?.(note) }); }
+  try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), startedAt: bridgeStartedAt, state: invariantState, notify: (note) => bots.notify?.(note) }); }
   catch (error) { console.error('[invariants]', error.message); }
 }, 60_000);
 invariantTimer.unref?.();

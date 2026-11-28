@@ -1714,6 +1714,11 @@ export class Bots {
     if (closed) { this.writeHelperState(bot); }
     // Settled quietly at the rule's start: old, told to nobody, and never woken again.
     const quiet = new Set(this.handOffs.all(id).filter((e) => e.quiet && e.state === 'lost').map((e) => e.eventId)), settled = new Set(Object.entries(bot?.helperEvents || {}).filter(([key]) => quiet.has(key)).map(([, event]) => event));
+    // E-27: settled as lost means it ends here too, in the same record the outside watcher reads; left "pending", it was reported
+    // as lost forever (fine-tuned, 7 Nov). Silent: the settling already decided nobody is told.
+    let ended = false;
+    for (const event of settled) if (['observed', 'pending'].includes(event.state)) { event.state = 'held'; event.heldReason = 'hand-off settled lost'; event.heldAt = this.now(); ended = true; }
+    if (ended) this.writeHelperState(bot);
     const eligible = [];
     let verdictChanged = false;
     for (const event of Object.values(bot?.helperEvents || {})) {

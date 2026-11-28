@@ -20,8 +20,12 @@ export function judge({ now, bridgeActive, bridgeHeartbeatAt, pendingOps = [], b
 }
 
 /** A problem is announced only when two runs in a row see it, once; clears reset it. state = { pending: keys seen last run, announced: keys already announced }. */
-export function settle(state, problems) {
+export function settle(state, problems, { unsure = [] } = {}) {
+  // E-27 (R-36387): a run that cannot tell (`unsure` key prefixes: a bridge restart hides the helper links) is not a run that saw the
+  // problem gone. Its marks stay, so the same fact coming back into view is never announced twice.
+  const blind = (k) => unsure.some((prefix) => k.startsWith(prefix));
   const keys = problems.map((p) => p.key);
   const notify = problems.filter((p) => state.pending.includes(p.key) && !state.announced.includes(p.key));
-  return { notify, state: { pending: keys, announced: state.announced.filter((k) => keys.includes(k)).concat(notify.map((n) => n.key)) } };
+  const pending = [...new Set([...keys, ...state.pending.filter(blind)])];
+  return { notify, state: { pending, announced: state.announced.filter((k) => keys.includes(k) || blind(k)).concat(notify.map((n) => n.key)) } };
 }

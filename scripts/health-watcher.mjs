@@ -41,7 +41,8 @@ const bridgeHeartbeat = read('bridge-heartbeat.json', {});
 const helperLinks = scanHelperLinks(path.join(cfg, 'bots'), { now, host: bridgeActive ? bridgeHeartbeat.helperLinks : null });
 const problems = judge({ now, bridgeActive, bridgeHeartbeatAt: bridgeHeartbeat.at, pendingOps, browserUnits, browserProcs, planDrift, ledgerShadow, helperLinks });
 const prev = read('watcher-state.json', {});
-const { notify, state } = settle({ pending: prev.pending || [], announced: prev.announced || [] }, problems);
+// E-27: when the helper links cannot be fully read (the bridge is restarting), their absence this run proves nothing.
+const { notify, state } = settle({ pending: prev.pending || [], announced: prev.announced || [] }, problems, { unsure: helperLinks.coverage === 'complete' ? [] : ['helper-result:'] });
 const push = new Push();
 for (const p of notify) push.notify({ title: p.title, body: p.body, url: '/', force: true }).catch(() => {});
 fs.writeFileSync(path.join(dir, 'watcher-state.json'), JSON.stringify({ ...state, at: now }));

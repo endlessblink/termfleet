@@ -10,13 +10,18 @@ const M = 60_000;
  * The system tells Noam when it breaks (structural plan step 0a, S2.18). Runs on a plain timer OUTSIDE the automatic-actions barrier,
  * so a pause can never silence it; read-only, one notice per violation, reset when the violation clears.
  */
-export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), state, notify }) {
+export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), startedAt = 0, state, notify }) {
   const fired = (state.fired ||= new Set());
-  const raise = (key, note) => { if (fired.has(key)) return; fired.add(key); try { notify({ force: true, ...note }); } catch { /* an alert never blocks the sweep */ } };
+  // E-27 (R-36387): the first sweep after a start only learns what is already true; a fact that held before the start is never news.
+  const baseline = Boolean(startedAt) && !state.swept;
+  state.swept = true;
+  const raise = (key, note) => { if (fired.has(key)) return; fired.add(key); if (baseline) return; try { notify({ force: true, ...note }); } catch { /* an alert never blocks the sweep */ } };
+  const known = (key) => { if (baseline) fired.add(key); };   // true now, but its own clock has not run out: still not news later
   const clear = (key) => fired.delete(key);
 
   // 1. Automatic actions paused: every finished row, wake, progress tick and reminder stops with it (found 2 Nov: 17 hours, silent).
   if (automatic?.paused) {
+    known('paused');
     state.pausedSince ??= now;
     if (now - state.pausedSince >= 2 * M) raise('paused', { title: 'TermControl: automatic actions are paused', body: `Nothing updates you while this lasts. Cause: ${automatic.status?.().reason || 'unknown'}.`, url: '/' });
   } else { state.pausedSince = null; clear('paused'); }
@@ -43,17 +48,13 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
       const pane = panes.find((p) => p.id === h.paneId);
       const rowSince = msgs.some((m) => m.pane === h.paneId && m.system && Number(m.at) > Number(h.at));
       if (pane && stateOf(pane) === 'idle' && !rowSince) {
+        known(key);
         idle[key] ??= now;
         if (now - idle[key] >= 3 * M) raise(key, { title: `${b.name}: an agent finished and you were not told`, body: 'Its finish has not reached your chat.', url });
       } else { delete idle[key]; clear(key); }
     }
-    // 3. A confirmed order with an open check that nothing has touched for 15 minutes.
-    const order = b.workOrder;
-    const okey = `order:${b.id}`;
-    const lastAt = Number(msgs.at(-1)?.at) || 0;
-    if (order?.state === 'confirmed' && order.checks?.some((c) => !c.met) && lastAt && !bots.running?.has?.(b.id) && !(bots.pendingQuestionsFor?.(b.id) || []).length) {
-      if (now - lastAt >= 15 * M) raise(okey, { title: `${b.name}: your order has sat idle`, body: `Not met: ${order.checks.filter((c) => !c.met).map((c) => c.text).join('; ')}`.slice(0, 200), url });
-    } else clear(okey);
+    // 3. (Removed, E-27.) An idle order is not news: the order watchdog in bot-events.mjs wakes the bot, tells him once (stored), and
+    //    ends the order. This in-memory duplicate re-sent a weeks-old order after every restart.
     // 4. A reply that promises a check time (a promise with no timer behind it).
     const last = [...msgs].reverse().find((m) => m.role === 'bot');
     // 5. A control tag the parsers missed would show raw in his chat; nothing used to say so (2,407 real replies checked 2 Nov: none had leaked).

@@ -40,14 +40,16 @@ test('an agent that is idle for 3 minutes with no finish row and a bot that was 
   look(t0); look(t0 + 2 * M); assert.equal(alerts.length, 0);
   look(t0 + 4 * M); look(t0 + 8 * M); assert.equal(alerts.filter((a) => /finished/i.test(a.title + a.body)).length, 1);
 });
-test('an open order that nobody works on for 15 minutes raises a notice', () => {
+// E-27 (R-36387): the sweep no longer tells him about an idle order. Its in-memory duplicate re-sent a weeks-old order after every
+// restart; the order watchdog (bot-events.mjs) wakes the bot, tells him once (stored) and ends the order (nothing-old-at-start.test.mjs).
+test('an open order that nobody works on is not this sweep\'s notice', () => {
   const { bots, bot, alerts, state, notify } = setup();
   const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'x', checks: [{ text: 'scan done', met: false }] }; bots.write(b);
   bots.append(bot.id, { role: 'bot', text: 'Working on it.' });
   const base = Date.now();
   const look = (now) => invariantSweep({ bots, panes: [], automatic: { paused: false, status: () => ({}) }, now, state, notify });
-  look(base + 5 * M); assert.equal(alerts.length, 0);
-  look(base + 16 * M); look(base + 20 * M); assert.equal(alerts.filter((a) => /order/i.test(a.title + a.body)).length, 1);
+  look(base + 5 * M); look(base + 16 * M); look(base + 20 * M);
+  assert.equal(alerts.filter((a) => /order/i.test(a.title + a.body)).length, 0);
 });
 test('a bot reply that promises a check time raises a notice once', () => {
   const { bots, bot, alerts, state, notify } = setup();

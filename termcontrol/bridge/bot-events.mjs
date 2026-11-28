@@ -222,7 +222,7 @@ function waitingForAssignedWork(bots, botId, pane) {
 }
 
 
-export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
+export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), startedAt = 0, seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
   const round = beginPromptObservation(bots);
   const askMismatch = [];   // S2.72: panes with an open question that are not shown as waiting
   try { recordStatusTruth(panes, { now }); } catch { /* evidence only */ }
@@ -243,7 +243,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     try {
       const nagSeen = (seen.nags ||= new Map()).get(b.id) || new Map();
       seen.nags.set(b.id, nagSeen);
-      for (const q of dueQuestionNags(bots.pendingQuestionsFor?.(b.id) || [], nagSeen, now))
+      for (const q of dueQuestionNags(bots.pendingQuestionsFor?.(b.id) || [], nagSeen, now, { startedAt }))
         alert({ title: `${b.name}: still waiting for you (${q.minutes} min)`, body: `"${q.text}"`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
     } catch { /* a missing nag never blocks the sweep */ }
     for (const h of live.values()) {
@@ -257,6 +257,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       const pane = panes.find((p) => p.id === h.paneId);
       const key = `${b.id}|${h.paneId}`;
       const before = seen.get(key) || {};
+      // E-27 (R-36387): first look at a terminal this bot had before the start. What it shows now was already so: baseline.
+      const baseline = Boolean(startedAt) && !seen.has(key) && Number(h.at) < startedAt;
       const state = stateOf(pane);
       const label = h.task || h.paneId;
       // "Finished, close it" goes out once per job (politic bot 2026-10-23: two finished terminals
@@ -395,7 +397,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         }
       }
       // Crashed (no progress while "working"): the bot is told once to replace it, Noam sees one line.
-      let { crashed = false } = before;
+      let { crashed = baseline && state === 'stuck' } = before;
       // The work handed to it is over: what the terminal looks like now is not work (TF-216).
       const handedOver = bots.handOffs?.overAt?.(b.id, h.paneId) != null;
       if (state === 'stuck' && !asking && !crashed && !handedOver && !h.followed && !recoveryHandled(b.id, pane)) {
@@ -419,7 +421,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         }
       } else if (state !== 'working' || waitingOnAssignedWork) tickAt = 0;
       // The agent says it is blocked (R-21927): the bot gets the exact text and looks for a way around first; Noam sees one row.
-      let { blockedSaid = null } = before;
+      let { blockedSaid = baseline && state === 'working' && !asking ? blockedLine(agentSays(pane)) : null } = before;
       const saysBlocked = state === 'working' && !asking ? blockedLine(agentSays(pane)) : null;
       if (saysBlocked && saysBlocked !== blockedSaid) {
         bots.append(b.id, { role: 'event', system: 'blocked', pane: h.paneId, text: `${agentLabel(pane?.profile?.name || h.name || '')} · blocked · ${saysBlocked}` });
@@ -437,7 +439,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
         }
       } else if (state !== 'working' || waitingOnAssignedWork) overlong = false;
       // Stopped on an error, a limit or a blocked command: Noam hears it now, once per problem.
-      let { stuck = null } = before;
+      const onScreenAtStart = baseline && state === 'idle' && pane ? stuckOnScreen(screen) : null;
+      let { stuck = onScreenAtStart ? `${onScreenAtStart.kind}|${onScreenAtStart.line}` : null } = before;
       if (state === 'idle' && pane) {
         const found = stuckOnScreen(screen);
         const stuckKey = found ? `${found.kind}|${found.line}` : null;
@@ -458,7 +461,12 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
     // Order watchdog (Noam 2 Nov, "systemic"): a confirmed order with a check still open never sits idle. When nothing works on it and no question waits for Noam, the bot is woken again with the open checks and the last blocker; after 3 tries Noam is told.
     try {
       const order = bots.read?.(b.id)?.workOrder;
-      if (available && order?.state === 'confirmed' && order.checks?.some((c) => !c.met)) {
+      const watchNow = order?.watch || { count: 0, at: 0, told: false };
+      // E-27: an order is never open forever. One whose end was already reached before this start (told, or out of tries before
+      // it) ends silently: no row and no push today for something weeks old.
+      if (order?.state === 'confirmed' && order.checks?.some((c) => !c.met) && watchNow.count >= 3 && (watchNow.told || (startedAt && Number(watchNow.at) < startedAt))) {
+        const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, state: 'withdrawn', withdrawnAt: now, withdrawnBy: 'bridge', quiet: true }; bots.write(fresh);
+      } else if (available && order?.state === 'confirmed' && order.checks?.some((c) => !c.met)) {
         const busy = bots.running?.has?.(b.id) || (bots.pendingQuestionsFor?.(b.id) || []).length > 0
           || [...live.values()].some((h) => ['working', 'waiting', 'stuck'].includes(stateOf(panes.find((p) => p.id === h.paneId))));
         const msgs = (bots.messages?.(b.id) || []).filter((m) => m.role !== 'start-request');
@@ -472,8 +480,10 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
             bots.wake(b.id, `Noam's work order is still open and nothing is working on it. Checks not met: ${open}. Last known state: "${blocker}". Do not repeat this status. Find the concrete action that resolves it and do it now: send the agent the next step (termfleet-team send), start the right agent, or, only if the single missing thing is Noam's decision or access, ask him once with one question card that names exactly that. No promised check times.`, 'order-open');
             const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, watch: { count: watch.count + 1, at: now, told: false } }; bots.write(fresh);
           } else if (!watch.told) {
-            alert({ title: `${b.name}: order still open`, body: `Not met: ${open}`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
-            const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, watch: { ...watch, told: true, at: now } }; bots.write(fresh);
+            // The end, reached now: the order is withdrawn, he sees one row in this chat and one notice, once (E-27, like E-25).
+            bots.append(b.id, { role: 'stuck', order: order.id || true, text: `ההזמנה: „${String(order.words || '').slice(0, 160)}”. לא סומן שהיא הושלמה (${open.slice(0, 200)}), והבוט הפסיק לנסות.` });
+            alert({ title: `${b.name}: an order ended not done`, body: `Not met: ${open}`.slice(0, 200), url: `/#bot:${b.id}`, force: true });
+            const fresh = bots.read(b.id); fresh.workOrder = { ...fresh.workOrder, state: 'withdrawn', withdrawnAt: now, withdrawnBy: 'bridge', watch: { ...watch, told: true, at: now } }; bots.write(fresh);
           }
         }
       }
