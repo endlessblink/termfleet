@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T12:48:24.714Z",
+  "updatedAt": "2026-11-28T13:33:32.469Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21979,6 +21979,27 @@
       "history": [
         {
           "at": "2026-11-28T12:48:24.713Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-237",
+      "title": "Release gate's own output test fails inside the private check, passes alone",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "tests/private-check-output.test.mjs 'private-check preserves actionable failed test output, skips moves and records no success receipt' failed in the fast stage of two private checks in a row on aa57c80e (28 Nov ~15:35 and ~16:20; the fixture run's output lacked FIXTURE_STDERR_REASON) and passes 4/4 when run alone. The four checks before it on this branch (up to 4460e39b) passed it; aa57c80e only renamed one test.",
+      "rootCause": "",
+      "guard": "the same test, run inside the private check",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Find what the nested run loses (stderr of the fixture's first test); ship blocked until then",
+      "history": [
+        {
+          "at": "2026-11-28T13:33:32.468Z",
           "type": "created",
           "note": null
         }
