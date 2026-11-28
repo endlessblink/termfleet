@@ -5,6 +5,24 @@ import {
   type TerminalAttachFailure,
   type TerminalAttachStage,
 } from "../lib/terminalAttachState";
+import {
+  FONT_FAMILY,
+  FONT_SIZE_PX,
+  BACKGROUND_SNAPSHOT_INTERVAL_MS,
+  LINE_HEIGHT,
+  FONT_WEIGHT_BOOST_PX,
+  TERMINAL_FONT_FACES,
+  TRANSIENT_ATTACH_RETRY_DELAYS_MS,
+  FONT_LOAD_TIMEOUT_MS,
+  MAP_PROJECTION_MAX_DPR,
+  GTK_TERMINAL_CLIPBOARD_SHORTCUT_EVENT,
+  DEFAULT_TERMINAL_MODES,
+  isTransientAttachError,
+  delay,
+  isTauriRuntime,
+  sanitizePasteLogLine,
+  newCorrId,
+} from "./terminalCanvasHelpers";
 // TC-017b/c/d — Canvas2D terminal renderer with input.
 //
 // Attaches the headless-VT grid, subscribes to the Rust binary dirty-diff
@@ -91,84 +109,13 @@ import { createTerminalInteractionLatencyBatcher } from "../lib/terminalInteract
 // fragmentation, black-bottom, reflow vs freeze, dead scroll) is visible at a
 // glance. Off by default; flip true to resume the terminal-render investigation.
 const DEBUG_TERM_HUD = false;
-const FONT_FAMILY =
-  '"Hack", "JetBrains Mono", "Geist Mono", "Cascadia Code", "Consolas", monospace';
-const FONT_SIZE_PX = 14;
-// Inactive map previews are informational; polling them every second keeps every
-// mounted canvas and the WebKit compositor busy even when the operator is idle.
-const BACKGROUND_SNAPSHOT_INTERVAL_MS = 10_000;
-const LINE_HEIGHT = 1.2;
-// Synthetic weight boost is DISABLED. Hack ships only 400/700; a `strokeText`
-// halo in the glyph's own colour was tried to fake a medium weight, but measured
-// blur testing (e2e/blur-metric) showed it inflates anti-aliased fringe pixels
-// ~40% at every devicePixelRatio — that halo is exactly what read as "blurry"
-// text on both the fullscreen pane and the map. Crisp 400 is the correct
-// trade-off; if the buffer reads too thin, switch to a font with a real medium
-// weight rather than re-introducing a stroke.
-const FONT_WEIGHT_BOOST_PX = 0;
-
-// Faces the glyph atlas rasterizes (regular/bold × upright/italic). The atlas
-// measures cell width and bakes glyph tiles synchronously, so every face must be
-// loaded first or the metrics/tiles fall back to a different font and misalign.
-const TERMINAL_FONT_FACES = [
-  `${FONT_SIZE_PX}px "Hack"`,
-  `700 ${FONT_SIZE_PX}px "Hack"`,
-  `italic ${FONT_SIZE_PX}px "Hack"`,
-  `italic 700 ${FONT_SIZE_PX}px "Hack"`,
-];
-const TRANSIENT_ATTACH_RETRY_DELAYS_MS = [150, 400, 900];
-// Upper bound on how long the canvas waits for the bundled terminal font before
-// rendering with whatever faces resolved (fallback metrics). Guards against a
-// stalled WebKitGTK font load blanking the terminal indefinitely.
-const FONT_LOAD_TIMEOUT_MS = 1500;
-const MAP_PROJECTION_MAX_DPR = 1.25;
-const GTK_TERMINAL_CLIPBOARD_SHORTCUT_EVENT = "terminal-workspace-gtk-clipboard-shortcut";
-
-const DEFAULT_TERMINAL_MODES = {
-  appCursor: false,
-  bracketedPaste: false,
-  altScreen: false,
-  mouseReport: false,
-  alternateScroll: false,
-  alternateScrollSet: false,
-  sgrMouse: false,
-  hasHistory: false,
-  mouseMotion: false,
-  mouseDrag: false,
-};
-
-function isTransientAttachError(error: unknown) {
-  const message = String(error);
-  return /\b(?:EAGAIN|Resource temporarily unavailable|os error 11)\b/i.test(message);
-}
-
-function delay(ms: number) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
-function isTauriRuntime(): boolean {
-  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-}
 
 // Fire-and-forget paste diagnostics → ~/.local/share/terminal-workspace/paste-debug.log
 // (the WebKitGTK webview console isn't readable, so we trace through the backend).
 // The optional corrId threads one copy/paste across the webview + backend layers.
 function pasteLog(line: string, corrId?: string): void {
   if (!isTauriRuntime()) return;
-  const safeLine = line
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/[^\x20-\x7e]/g, "?")
-    .slice(0, 900);
-  void invoke("paste_debug_log", { line: corrId ? `corr=${corrId} ${safeLine}` : safeLine }).catch(() => {});
-}
-
-// Short correlation id per copy/paste operation.
-function newCorrId(): string {
-  try {
-    return crypto.randomUUID().slice(0, 8);
-  } catch {
-    return `c${Date.now().toString(36).slice(-6)}`;
-  }
+  void invoke("paste_debug_log", { line: sanitizePasteLogLine(line, corrId) }).catch(() => {});
 }
 
 interface TerminalCanvasProps {
