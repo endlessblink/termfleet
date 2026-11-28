@@ -6,14 +6,10 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
-import { withNewBaseBot } from '../bridge/trial-list.mjs';
 
 // Owner 2026-11-07 ("make the agents chats the main stars"): on a wide screen the first view opens the top bot by itself.
-// That must never change what the owner's own tap does. The race that parked it: once any bot was open, the frozen
-// swipe order (botOrder) held the moved bot WITHOUT its trial flag and openBot trusted that copy, so a tap on the moved
-// bot opened it in the old screen instead of /app/trial/. Here auto-open is made to land first, every time.
-const TRIAL = '92e6640f5c55', PLAIN = 'bbbbbbbbbbbb';
-const archived = [{ id: TRIAL, name: 'health-coach_dev', provider: 'claude', color: '#c026d3' }];
+// That must never change what the owner's own tap does. Every bot, on the record or not, opens on the same screen.
+const OTHER = '92e6640f5c55', PLAIN = 'bbbbbbbbbbbb';
 
 async function harness(run, { botsDelay = 0 } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-autoopen-'));
@@ -29,13 +25,12 @@ async function harness(run, { botsDelay = 0 } = {}) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
     const errors = []; page.on('pageerror', e => errors.push(String(e)));
-    const bots = withNewBaseBot([{ id: PLAIN, name: 'Plain bot', state: 'idle', provider: 'claude' }], { mode: 'on', bot: TRIAL }, archived, TRIAL);
+    const bots = [{ id: PLAIN, name: 'Plain bot', state: 'idle', provider: 'claude', lastAt: 2 }, { id: OTHER, name: 'health-coach_dev', state: 'idle', provider: 'claude', lastAt: 1 }];
     await page.route('**/api/bots', async route => {
       if (route.request().method() !== 'GET') return route.continue();
       if (botsDelay) await new Promise(r => setTimeout(r, botsDelay));
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ botBatch: true, bots, groups: [], archived: [], providers: ['claude', 'codex'], models: { claude: [], codex: [] } }) });
     });
-    await page.route('**/app/trial/**', route => route.fulfill({ contentType: 'text/html', body: '<title>new chat</title>' }));
     await page.goto(base);
     await page.evaluate(() => { document.querySelector('#email').value = 'owner@example.test'; document.querySelector('#password').value = 'a-good-password'; document.querySelector('form').requestSubmit(); });
     await run(page, base);
@@ -43,13 +38,13 @@ async function harness(run, { botsDelay = 0 } = {}) {
   } finally { await browser?.close(); child.kill('SIGTERM'); }
 }
 
-test('1280px: auto-open lands first, then a tap on the moved bot still opens the new screen', { timeout: 60000 }, () => harness(async (page) => {
-  // Deterministic order: wait until auto-open has opened the plain bot (the moved one is never auto-picked).
+test('1280px: auto-open lands first, then a tap on another bot opens that bot on the same screen', { timeout: 60000 }, () => harness(async (page, base) => {
   await page.waitForFunction((id) => location.hash === '#bot:' + id && document.body.classList.contains('bot-view'), PLAIN, { timeout: 15000 });
-  const row = page.locator('.bot-row[data-bot="' + TRIAL + '"]');
+  const row = page.locator('.bot-row[data-bot="' + OTHER + '"]');
   await row.waitFor();
   await row.click();
-  await page.waitForURL(/\/app\/trial\/\?bot=92e6640f5c55/, { timeout: 5000 });
+  await page.waitForFunction((id) => location.hash === '#bot:' + id, OTHER, { timeout: 5000 });
+  assert.equal(new URL(page.url()).pathname, '/');
 }));
 
 test('1280px: once the owner has typed, auto-open stays out of the way', { timeout: 60000 }, () => harness(async (page, base) => {
@@ -61,4 +56,3 @@ test('1280px: once the owner has typed, auto-open stays out of the way', { timeo
   await page.waitForTimeout(800);
   assert.equal(await page.evaluate(() => location.hash), '', 'no bot was opened for him');
 }, { botsDelay: 1500 }));
-

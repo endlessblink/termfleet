@@ -1,5 +1,6 @@
 // Noam 2026-10-31: "the square button" — while the bot works and nothing is typed, the send arrow becomes
 // a square Stop that halts the generation; typing something brings the normal send arrow back.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

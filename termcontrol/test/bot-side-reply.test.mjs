@@ -166,7 +166,7 @@ test('failed direct correction delivery preserves its exact next-turn fallback',
   const sent = b.bots.send(b.id, 'התכוונתי לfinetuned', { owner: true });
   assert.equal(sent.receipt.state, 'failed');
   assert.equal(sent.receipt.retained, true);
-  assert.ok(b.bots.read(b.id).queued.some(text => text.includes('התכוונתי לfinetuned')));
+  assert.ok(b.bots.queues.get(b.id).some(text => text.includes('התכוונתי לfinetuned')));
   assert.equal(b.sides.length, 0);
 });
 
@@ -232,7 +232,7 @@ test('superseded side questions retain attachment context and delivery failures 
   fs.writeFileSync(steerDir(b.bots.folder(b.id)), 'blocks inbox');
   releaseSide({ text: 'REPLY: You meant finecut.\nPASS_ON: no' });
   await until(() => !b.bots.sides.get(b.id).busy);
-  const queued = b.bots.read(b.id).queued;
+  const queued = b.bots.queues.get(b.id);
   assert.equal(queued.length, 1);
   assert.match(queued[0], /Which folder matches this screenshot/);
   assert.match(queued[0], /\/synthetic\/folder\.png/);
@@ -443,7 +443,7 @@ test('failed inbox write preserves the message for the next turn and publishes n
   assert.match(reply.text, /failed|could not/i);
   assert.doesNotMatch(reply.text, /I passed it on/);
   assert.equal(reply.side.receipts[0].state, 'failed');
-  assert.ok(b.bots.read(b.id).queued.some(t => t.includes('do not lose this correction')), 'existing restart queue retains failed delivery');
+  assert.ok(b.bots.queues.get(b.id).some(t => t.includes('do not lose this correction')), 'existing restart queue retains failed delivery');
   b.release();
   await until(() => !b.bots.running.has(b.id));
 });

@@ -32,7 +32,7 @@ test('a reply that finishes requests closes exactly those ids and shows no done 
 });
 
 test('the prompt tells the bot how to close finished requests, and the server closes only this bot\'s own items', () => {
-  const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const bots = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(bots, /\[done: R-12, R-13\]/);
   const server = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
   assert.match(server, /bots\.requestsClosed = /);

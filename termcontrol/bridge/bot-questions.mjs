@@ -150,42 +150,15 @@ export function needsLink(q) {
   return (CHOOSING.test(text) && (VIEWABLE.test(text) || COVER_ARTWORK.test(text))) || (q.options || []).filter((o) => LABELLED.test(String(o).trim())).length >= 2;
 }
 
-// The bot takes a question back (Noam 2026-10-24: an old Look A/B/C card stayed live after
-// "ignore the question above"): the card shows as no longer needed, its buttons off.
+// The bot takes a question back in words. It never closes the card (only Noam does); a numbered question it takes back is not turned into a card.
 const WITHDRAWS = /\b(?:ignore|disregard|skip|forget)\b[^.\n]{0,40}\bquestions?\b|\bquestions?\b[^.\n]{0,30}\b(?:is|are)\s+no longer\s+(?:needed|relevant)|\bno longer need (?:an |your )?answer|(?:תתעלם|התעלם|תתעלמו|התעלמו)[^.\n]{0,20}שאלה|השאלה[^.\n]{0,20}(?:כבר לא רלוונטית|לא נחוצה)/i;
 export const withdrawsQuestion = (text) => WITHDRAWS.test(String(text || ''));
-export function markWithdrawnQuestions(messages) {
-  const out = messages.map((m) => m);
-  messages.forEach((m, i) => {
-    if (m.role !== 'bot' || !withdrawsQuestion(m.text)) return;
-    // Earlier cards still waiting for him (none after his last reply) are withdrawn...
-    for (let j = i - 1; j >= 0; j--) {
-      const e = messages[j];
-      if (e.role === 'operator') break;
-      if (e.role === 'bot' && e.question) out[j] = { ...out[j], withdrawn: true };
-    }
-    // ...and the same card re-attached to the message that takes it back.
-    if (m.question) {
-      for (let j = 0; j < i; j++) {
-        const earlier = messages[j];
-        if (earlier.role === 'bot' && sameQuestion(earlier.question, m.question)) { out[i] = { ...out[i], withdrawn: true }; break; }
-      }
-    }
-  });
-  return out;
-}
 
 // The same question asked again (Noam 2026-10-20: "the questions show twice for nothing"):
 // the words mostly match once a "Question 2:" prefix and punctuation are dropped, or the
 // answers are the same and half the words match.
 const words = (s) => String(s || '').toLowerCase().replace(/^\s*question\s*\d+\s*[:.)-]\s*/i, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').split(/\s+/).filter(Boolean);
 const overlap = (a, b) => { const A = new Set(words(a)), B = new Set(words(b)); if (!A.size || !B.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / Math.max(A.size, B.size); };
-/** A reply that says nearly the same as the one before it (Noam 2026-10-24: "אין שום סיבה לחזרה הזו!!!!"). */
-export function nearDuplicate(a, b) {
-  const A = words(a), B = words(b);
-  if (A.length < 6 || B.length < 6) return false;
-  return overlap(a, b) >= 0.8;
-}
 const sameAnswers = (a = [], b = []) => a.length === b.length && a.every((o, i) => words(o).join(' ') === words(b[i]).join(' '));
 export function sameQuestion(a, b) {
   if (!a || !b) return false;
@@ -207,52 +180,6 @@ export function markRepeatedQuestions(messages) {
     }
     return m;
   });
-}
-
-/** Reconcile durable answers before trimming history. Legacy choice buttons sent
- * the exact option as the next operator message without an answerTo field.
- * Routed messages, quote-replies and cancelled answers remain ambiguous; a plain typed message settles the questions open before it (Noam, 9 Nov).
- */
-// A question whose options are a yes/no consent (approve, allow, decline...) gates an action: unrelated typed words never answer it.
-const CONSENT_OPTION = /^\s*(?:approve|allow|yes|no|decline|deny|reject|go ahead|not now|not yet|confirm|אשר|אפשר|כן|לא|דחה|עוד לא)\b/i;
-const consentQuestion = (question) => (question?.options || []).some(option => CONSENT_OPTION.test(String(option)));
-
-export function markQuestionResolutions(messages) {
-  const resolutions = new Map();
-  const auditChannel = m => m.audit?.version === 1 && m.audit.actor === 'unknown' &&
-    m.audit.operation === m.resolution && typeof m.audit.requestId === 'string' &&
-    /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(m.audit.requestId) &&
-    ['authenticated-control', 'internal'].includes(m.audit.channel) ? m.audit.channel : 'unknown';
-  let latest = null;
-  let asked = []; // bot questions put since his last message (R-25969/R-25973: his typed reply settles them)
-  for (const m of messages) {
-    if (m.role !== 'operator') latest = null;
-    if (m.role === 'bot' && m.question) { latest = m; asked.push(m); }
-    if (m.role === 'question-resolution' && m.resolution === 'reopened' && auditChannel(m) !== 'unknown' && resolutions.get(m.questionId)?.state === 'dismissed')
-      resolutions.delete(m.questionId);
-    if (m.role === 'question-resolution' && ['answered', 'dismissed'].includes(m.resolution)) {
-      // Keep legacy projections compatible; audited rows identify a channel,
-      // never a human actor that the shared control session cannot establish.
-      let source = 'owner';
-      if (Object.hasOwn(m, 'audit')) source = auditChannel(m);
-      resolutions.set(m.questionId, { state: m.resolution, source, id: m.id, text: '' });
-    }
-    if (m.role !== 'operator') continue;
-    if (m.deleted?.cancelled !== true) {
-      // Noam 9 Nov: "when I answer these should be removed". A plain typed message (not routed, not a quote-reply, not a go-ahead tap)
-      // settles every bot question still open before it; an explicit answerTo below still wins for its own question.
-      if (!m.answerTo && !m.from && !m.replyTo && !m.goAheadTo && !m.listTo)
-        for (const q of asked) if (!resolutions.has(q.id) && !consentQuestion(q.question)) resolutions.set(q.id, { state: 'answered', source: 'typed-reply', id: m.id, text: m.text });
-      if (m.answerTo) resolutions.set(m.answerTo, { state: 'answered', source: 'answerTo', id: m.id, text: m.text });
-      else if (latest && !m.from && !m.replyTo && !m.goAheadTo && !m.listTo &&
-        latest.question.options?.includes(m.text))
-        resolutions.set(latest.id, { state: 'answered', source: 'legacy-exact-choice', id: m.id, text: m.text });
-    }
-    latest = null;
-    asked = [];
-  }
-  return messages.map(m => m.role === 'bot' && m.question && resolutions.has(m.id)
-    ? { ...m, questionResolution: resolutions.get(m.id) } : m);
 }
 
 /**

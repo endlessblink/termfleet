@@ -8,13 +8,36 @@ import { createHash } from 'node:crypto';
 export const PROTECTED = [
   /^termcontrol\/(?:bridge|app)\//,
   /^scripts\//,
-  /^termcontrol\/trial-control\//,
-  /^termcontrol\/trial-chat\//,
+  /^termcontrol\/core\//, // the conversation record
 ];
 export const markerDir = () => process.env.TF_PRIVATE_CHECK_DIR || path.join(os.homedir(), '.local/share/termfleet/private-checks');
 export const markerFile = (sha) => path.join(markerDir(), `${sha}.json`);
 export const touched = (files) => (files || []).filter((f) => PROTECTED.some((re) => re.test(f)));
 export const PRIVATE_MOVE_BOTS = ['92e6640f5c55', '6986898abbcb'];
+// Every step the private move check prints; a receipt missing any of them is refused.
+export const PRIVATE_MOVE_STEPS = [
+  'the bot is in the list before the move',
+  'without Noam\'s approval the move refuses and nothing changes',
+  'an approval for another bot does not move this one',
+  'the move works on the synthetic fixture while the bridge runs',
+  'every line is identical after the move and no setting changed',
+  'after the move the bot is STILL in the same list, as an ordinary row',
+  'there is no second chat screen or second chat API',
+  'the bot row shows on the phone',
+  'tapping it opens the same chat screen with the same messages',
+  'a sent message gets the (fake) answer on the same screen',
+  'at desktop width the moved bot also opens the same screen',
+  'Stop ends the running turn and nothing starts by itself after it',
+  'his next message after Stop is answered once',
+  'after a hard kill a report sent meanwhile is there exactly once',
+  'the bot answers after the hard kill',
+  'undo returns the old chat with everything said since',
+  'the bot is back as a normal bot and no setting changed',
+  'after undo the bot answers in the old chat',
+  'only this bot\'s provider was ever started',
+  'the other bot\'s chat was not touched',
+  'no page errors',
+];
 // S2.29/S2.33: these rows are the executable recipe for the existing release
 // receipt, not another task list or evidence store. Every row names the replaced
 // authority, scope, fault, interruption boundary and actual failure tests.
@@ -32,7 +55,7 @@ export const RELEASE_SAFETY_ROWS = [
     rollback:'node scripts/tf-release.mjs rollback --yes',
     detector:'Stale generation and rejected literal reply cases are exercised before release.',
     sunset:'Replaces implicit mkdir-on-write and parsing control words inside literal prompt blocks.',
-    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/test/bot-remove.test.mjs','termcontrol/test/bot-menu-clean-asks.test.mjs','termcontrol/trial-control/test/restore-generation.test.mjs','termcontrol/trial-control/test/switch.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
+    tests:['termcontrol/test/bot-generation.test.mjs','termcontrol/test/bot-lifecycle-admission.test.mjs','termcontrol/test/bot-remove.test.mjs','termcontrol/test/bot-menu-clean-asks.test.mjs','termcontrol/test/record-move-authority.test.mjs','termcontrol/test/chat-store.test.mjs','termcontrol/test/moved-bot-guard.test.mjs','tests/literal-reply-regression.test.mjs','termcontrol/test/reply-literal-ui.test.mjs','termcontrol/test/reply-recovery-ui.test.mjs']},
   {id:'owned-stop',step:'Stopping owned helper work',scope:'Explicit Stop with exact current owner, generation, enrollment and exclusive request assignment.',
     fault:'Missing or changed identity causes a refusal; an interruption request never claims confirmed completion.',
     authority:'ESC only to the exact owned live pane; no close, kill, Enter or unrelated terminal input.',
@@ -97,16 +120,46 @@ export function releaseSafetyRecipe(rows = RELEASE_SAFETY_ROWS, tests = PRIVATE_
       || !Array.isArray(row.tests)||!row.tests.length||row.tests.some(file=>!tests.includes(file)))) return null;
   return {version:1,recipeSha256:createHash('sha256').update(JSON.stringify(rows)).digest('hex'),checkedRows:rows.map(row=>row.id)};
 }
+// The gate runs only when the machine is not starved, and always gently (manager, 26 Nov). Load average is the wrong measure here:
+// on 24 cores a load of 5-8 is an ordinary working day of IO wait. Pressure (PSI) says whether work actually waits: the gate refuses
+// when CPU `some avg60` or IO `full avg60` is above these stored limits. Measured 26 Nov 18:10 on his ordinary day: CPU 0, IO 12-13.
+export const GATE_PRESSURE = Object.freeze({ cpuSome: 25, ioFull: 30 });
+export const GATE_NICE = 10;
+/** The pressure averages over the last minute, from /proc/pressure; null where the kernel does not report them. */
+export function readPressure(read = (f) => fs.readFileSync(f, 'utf8')) {
+  const avg60 = (file, kind) => { try { const m = new RegExp(`^${kind} .*avg60=([0-9.]+)`, 'm').exec(read(file)); return m ? Number(m[1]) : null; } catch { return null; } };
+  return { cpuSome: avg60('/proc/pressure/cpu', 'some'), ioFull: avg60('/proc/pressure/io', 'full') };
+}
+/** A plain refusal when the machine is too starved to run the gate, else null. */
+export function pressureRefusal(p, limits = GATE_PRESSURE) {
+  const over = [['CPU', p?.cpuSome, limits.cpuSome], ['disk', p?.ioFull, limits.ioFull]].filter(([, v, max]) => Number(v) > max);
+  return over.length ? `The machine is too busy to run the gate (${over.map(([name, v, max]) => `${name} pressure ${Number(v).toFixed(1)}%, limit ${max}%`).join('; ')}). Nothing was run; try again when it is quieter.` : null;
+}
+/** The private send check's steps (scripts/private-send-check.mjs); a receipt with fewer did not run all of them. */
+export const PRIVATE_SEND_STEPS = 13;
 export const PRIVATE_CHECK_TESTS = [
   'termcontrol/test/provider-context.test.mjs', 'termcontrol/test/provider-context-runtime.test.mjs', 'termcontrol/test/provider-switch-never-stuck.test.mjs',
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
   'termcontrol/test/bot-state-stores.test.mjs', 'termcontrol/test/bot-stores-module.test.mjs', // S2.24: separate bot stores, one writer, atomic saves
   'termcontrol/test/usage-limits.test.mjs', 'termcontrol/test/claude-run-usage.test.mjs', 'termcontrol/test/usage-alerts.test.mjs',
-  'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/model-picker.test.mjs', 'termcontrol/test/new-base-bot-in-list.test.mjs',
+  'termcontrol/test/wake-rules.test.mjs', 'termcontrol/test/launch-guard-honest.test.mjs', 'termcontrol/test/provider-state.test.mjs', 'termcontrol/test/limit-card.test.mjs', 'termcontrol/test/model-picker.test.mjs', 'termcontrol/test/move-needs-approval.test.mjs',
   'tests/provider-launch-policy.test.mjs', 'termcontrol/test/bot-caller.test.mjs', 'termcontrol/test/bot-caller-generation.test.mjs', 'termcontrol/test/bot-caller-session-binding.test.mjs', 'termcontrol/test/assignment-scope.test.mjs', 'termcontrol/test/owner-helper-return.test.mjs', 'termcontrol/test/busy-owner-follow.test.mjs',
   ...new Set(RELEASE_SAFETY_ROWS.flatMap(row=>row.tests)),
 ];
 
+// The rehearsal gate is a ratchet (manager, 26 Nov): what was fixed stays at 0, and no other kind of failure may grow past the live
+// release. Both counts are stored with the receipt. A kind joins REHEARSAL_ZERO when the piece that fixes it ships.
+export const REHEARSAL_ZERO = ['crash', 'silent', 'answered-twice', 'out-of-order', 'slow-start', 'no-reply', 'stuck-result', 'error-row', 'waits-forever', 'unasked-work', 'stale-unmarked', 'false-working', 'repeated-status', 'unowed-send'];
+export function rehearsalRatchetHolds(r) {
+  if (!r || r.policy !== 'ratchet-v1' || typeof r.liveRelease !== 'string' || !r.head || !r.live || typeof r.head !== 'object' || typeof r.live !== 'object') return false;
+  if (REHEARSAL_ZERO.some((k) => (r.head[k] || 0) !== 0)) return false;
+  return Object.entries(r.head).every(([k, n]) => Number.isInteger(n) && n >= 0 && n <= (r.live[k] || 0));
+}
+export function wholeSuiteHolds(s) {
+  if (!s || s.ok !== true || !Number.isInteger(s.tests) || s.tests <= 0) return false;
+  try { return s.baselineSha256 === createHash('sha256').update(JSON.stringify(JSON.parse(fs.readFileSync(new URL('./suite-baseline.json', import.meta.url), 'utf8')))).digest('hex'); }
+  catch { return false; }
+}
 export function validPrivateCheckReceipt(receipt, head) {
   if (!/^[0-9a-f]{40,64}$/.test(head || '') || receipt?.version !== 1 || receipt.kind !== 'termfleet-private-check'
     || receipt.head !== head || receipt.scope !== 'isolated-fake-provider' || !Number.isFinite(Date.parse(receipt.at))) return false;
@@ -117,12 +170,18 @@ export function validPrivateCheckReceipt(receipt, head) {
   const total = count('tests'), pass = count('pass'), fail = count('fail'), cancelled = count('cancelled'), skipped = count('skipped'), todo = count('todo');
   if (!(total > 0 && pass === total && fail === 0 && cancelled === 0 && skipped === 0 && todo === 0)) return false;
   if (!Array.isArray(receipt.moves) || receipt.moves.length !== PRIVATE_MOVE_BOTS.length) return false;
+  // The real send into a terminal, privately (scripts/private-send-check.mjs).
+  if (receipt.sendCheck?.exitCode !== 0 || !(receipt.sendCheck.steps >= PRIVATE_SEND_STEPS)) return false;
+  // The whole suite against the stored list of known failures, as it is in this checkout.
+  if (!wholeSuiteHolds(receipt.suite)) return false;
+  // The real-use rehearsal (scripts/real-use-rehearsal.mjs), as a ratchet against the live release.
+  if (!rehearsalRatchetHolds(receipt.rehearsal)) return false;
   return PRIVATE_MOVE_BOTS.every(botId => {
     const moves = receipt.moves.filter(move => move.botId === botId);
     if (moves.length !== 1 || moves[0].exitCode !== 0 || typeof moves[0].stdout !== 'string') return false;
     const out = moves[0].stdout;
     return out.includes(`Private move check passed on ${head.slice(0, 10)}.`)
-      && ['a sent message gets the (fake) answer on the new screen', 'at desktop width the moved bot also opens the new screen', 'switch off returns the old chat', 'no page errors'].every(step => out.split('\n').includes(`ok   ${step}`));
+      && PRIVATE_MOVE_STEPS.every(step => out.split('\n').includes(`ok   ${step}`));
   });
 }
 

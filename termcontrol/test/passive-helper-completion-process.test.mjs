@@ -134,18 +134,18 @@ PATHS.codexSessions=${JSON.stringify(path.join(fixtureProviderRoot,'codex-sessio
   assert.equal(event?.state,'observed',JSON.stringify({saved,output}));
   assert.match(event.text,/Exact synthetic result/);
   assert.ok(fs.readFileSync(chat,'utf8').startsWith(originalChat));
-  const appended=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean).map(JSON.parse);
+  const appended=fs.readFileSync(chat,'utf8').slice(originalChat.length).split('\n').filter(Boolean).map(JSON.parse).filter(row=>!row.entry);
   if (!publish) assert.ok(appended.length>0 && appended.every(row=>row.role==='event' && row.helperEventId));
   else {
     const finished=appended.filter(row=>row.system==='finished');
     assert.equal(finished.length,1,JSON.stringify({reason:'exact durable finish must reach the chat despite a retained polling operation',event,enrollments:saved.helperEnrollments,generation:saved.generationId,appended,output}));
     assert.equal(finished[0].helperCompletionId, Object.keys(saved.helperEvents).find(id=>saved.helperEvents[id]===event));
     assert.equal(finished[0].text,'Agent · turn ended; result unverified.');
-    assert.ok(appended.every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)),JSON.stringify(appended));
+    assert.ok(appended.filter(row=>row.entry!=='hand-off').every(row=>row.role==='event' && (row.helperEventId || row.helperCompletionId)),JSON.stringify(appended));
     const status=await read();assert.equal(status.runtime.automatic_actions.paused,false,'unsettled operations pause nothing');
     assert.deepEqual(status.runtime.automatic_actions.retained.map(row=>row.id).sort(),['held','original'],'both stay recorded as unsettled');
   }
-  assert.deepEqual(saved.queued,originalBot.queued);assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
+  assert.deepEqual(saved.queued,originalBot.queued,'looking at what waits writes nothing');assert.deepEqual(saved.inflight,originalBot.inflight);assert.deepEqual(saved.helperEvents.retained,originalBot.helperEvents.retained);
   assert.ok(calls.some(call => call.type === 'listSessions'), 'actual cadence reached the private daemon');
   assert.deepEqual(calls.filter(call => !looks.includes(call.type)), [], 'no input or mutation reached the daemon');
   assert.deepEqual(daemonObservations.filter(row=>['invalid-request','refused'].includes(row.kind)),[], 'every unexpected daemon request is observed and refused');

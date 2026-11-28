@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ראש הצ'אט בטלפון: לפני ואחרי</title>
+<style>
+  :root{
+    --base:#0a0a0b;--side:#101012;--panel:#131315;--raised:#1a1a1d;--hover:#202023;
+    --line:#2a2a2e;--line-strong:#46464b;
+    --text:#ececee;--text-2:#a1a1a8;--text-3:#8a8a91;
+    --ring:#7188a6;--waiting:#dcb875;--primary:#e0795a;
+    --ui:Rubik,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--base)}
+  body{margin:0;font-family:var(--ui);font-weight:400;color:var(--text);background:var(--base);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .page{max-width:900px;margin:0 auto;padding:36px 20px 100px}
+  h1{font-size:19px;font-weight:500;margin:0 0 36px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:44px 36px;align-items:start}
+  h2{font-size:15px;font-weight:500;margin:0 0 4px}
+  .cap{font-size:13px;color:var(--text-3);margin:0 0 14px;max-width:36ch}
+  svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  button{font:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+
+  /* the phone: 375 wide, the chat is LTR chrome with the bot's own text direction inside */
+  .phone{width:375px;max-width:100%;background:var(--panel);border-radius:14px;overflow:hidden;direction:ltr}
+  .top{display:flex;align-items:center;height:56px;padding:0 6px;border-bottom:1px solid var(--line);gap:2px}
+  .ico{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;border:0;background:none;color:var(--text-3);padding:0;flex:none}
+  .ico:hover{background:var(--hover);color:var(--text)}
+  .av{width:30px;height:30px;border-radius:9px;background:#b04fc4;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:500;flex:none;margin-inline:2px 10px}
+  .name{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .who{min-width:0;flex:1;display:flex;flex-direction:column;line-height:1.25}
+  .sub{font-size:12px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .body{padding:18px 16px 22px;color:var(--text-2);font-size:15px}
+  .body p{margin:0}
+
+  /* before: what is on his phone today */
+  .before .name{flex:0 1 auto}
+  .before .new{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px;border-radius:10px;border:0;background:var(--primary);color:#1a1a1a;font-size:14px;flex:none;margin-inline:4px}
+  .before .new svg{width:18px;height:18px}
+  .before .top{overflow:hidden}
+
+  /* after */
+  .after .plus{color:var(--primary)}
+  .menu{margin:0 8px 0 auto;width:230px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px;transform:translateY(-6px)}
+  .menu div{display:flex;align-items:center;gap:12px;height:44px;padding:0 10px;border-radius:8px;font-size:14.5px;color:var(--text);direction:rtl}
+  .menu div svg{color:var(--text-3)}
+  .menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+  .note{font-size:13px;color:var(--text-3);margin:14px 0 0;max-width:40ch}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM15 4v16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 7h11M8 12h11M8 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <h1>ראש הצ'אט בטלפון: לפני ואחרי</h1>
+  <div class="grid">
+
+    <div class="before">
+      <h2>היום</h2>
+      <p class="cap">שבעה דברים בשורה אחת. השם נחתך לשתי אותיות, הכפתור הכתום נחתך, ושני תפריטי „עוד” זה ליד זה.</p>
+      <div class="phone">
+        <div class="top">
+          <button class="ico" title="חזרה"><svg><use href="#i-back"/></svg></button>
+          <span class="av">F</span>
+          <span class="name" style="max-width:38px">Fr…</span>
+          <button class="ico" title="תמונת מצב"><svg><use href="#i-panel"/></svg></button>
+          <button class="new"><svg><use href="#i-plus"/></svg>New</button>
+          <button class="ico" title="חיפוש"><svg><use href="#i-search"/></svg></button>
+          <button class="ico" title="ניהול"><svg><use href="#i-more"/></svg></button>
+          <button class="ico" title="תפריט הבוט"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="body"><p dir="rtl">הדוח האחרון שנשמר הוא מ-11 בנובמבר, אז אין מה לבדוק מאתמול.</p></div>
+      </div>
+    </div>
+
+    <div class="after">
+      <h2>אחרי</h2>
+      <p class="cap">חזרה, השם המלא, פלוס, ותפריט אחד. כל השאר בתוך התפריט.</p>
+      <div class="phone">
+        <div class="top">
+          <button class="ico" title="חזרה"><svg><use href="#i-back"/></svg></button>
+          <span class="av">F</span>
+          <span class="who"><span class="name">Freelance-desk_dev</span><span class="sub">Codex</span></span>
+          <button class="ico plus" title="שיחה חדשה"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico" title="עוד" aria-expanded="true"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="menu" role="menu" aria-label="עוד">
+          <div role="menuitem"><svg><use href="#i-search"/></svg>חיפוש</div>
+          <div role="menuitem"><svg><use href="#i-panel"/></svg>תמונת מצב</div>
+          <hr>
+          <div role="menuitem"><svg><use href="#i-list"/></svg>ניהול</div>
+          <div role="menuitem"><svg><use href="#i-gear"/></svg>הגדרות הבוט</div>
+        </div>
+        <div class="body"><p dir="rtl">הדוח האחרון שנשמר הוא מ-11 בנובמבר, אז אין מה לבדוק מאתמול.</p></div>
+      </div>
+      <p class="note">התפריט מוצג כאן פתוח כדי שתראה מה בתוכו. במצב רגיל רואים רק את השורה. הפלוס בצבע המבטא בלי רקע מלא, כמו בראש רשימת הבוטים שבחרת.</p>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

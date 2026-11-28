@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-17T06:30:17.495Z",
+  "updatedAt": "2026-11-28T16:04:51.831Z",
   "issues": [
     {
       "id": "TF-001",
@@ -20844,6 +20844,1261 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Full private standalone GREEN46252526efbd2c65: same-session app restart, daemon cold restore, retained markers and fresh input. Independent four-capture visual review passes. Policy rejects daemon-smoke for desktop-runtime; recorded as private focused proof, not installed/live-desktop evidence."
+        }
+      ]
+    },
+    {
+      "id": "TF-194",
+      "title": "Import of a bot's history fails on waiting messages",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Importing the real health-coach history stops with IMPORT_ROW_MISMATCH at the first waiting message: waiting messages are plain text, and the time lookup on text returns a built-in function",
+      "rootCause": "",
+      "guard": "termcontrol/core/import/import.test.mjs waiting-text test",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.538Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Fix in the importer with a failing test first",
+      "history": [
+        {
+          "at": "2026-11-24T20:00:38.868Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.538Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-195",
+      "title": "Stop closes the new-record chat for good",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After Stop no message can ever be sent again in the new-record chat and it refuses to open after a restart; D38 says nothing runs by itself but the owner can continue",
+      "rootCause": "",
+      "guard": "runner, runtime and gateway tests for continuing after Stop",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.587Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Owner-only resume in the record, held items stay held",
+      "history": [
+        {
+          "at": "2026-11-24T20:00:38.926Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.587Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-196",
+      "title": "A message sent as a turn ends is never answered in the new-record chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A message accepted while the previous turn is closing joins a drain that already took its last look, so it waits silently until the next message",
+      "rootCause": "",
+      "guard": "runner lost-wake test",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.630Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Drain looks again when asked during its last look",
+      "history": [
+        {
+          "at": "2026-11-24T20:10:01.881Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.630Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-197",
+      "title": "A hard bridge death locks the new-record chat in both directions",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After the bridge is killed the chat refuses to open and Back to the old chat also refuses, so the bot cannot answer anywhere",
+      "rootCause": "",
+      "guard": "runtime crash-recovery test",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-24T20:21:53.673Z",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Prove the dead owner and end only its own direct runs, then hold interrupted work",
+      "history": [
+        {
+          "at": "2026-11-24T20:10:01.916Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-24T20:21:53.673Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Failing test on 6a4cf841, passing on the fix; full path passes privately on a copy of the coach's data with stand-in providers. Not installed, not proven in a real chat."
+        }
+      ]
+    },
+    {
+      "id": "TF-198",
+      "title": "The new-record runner gives the coach no tools, pictures, memory or proof check",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Every turn and helper runs with tools off in a read-only single shot of at most 120 seconds; pictures are stored but never shown to the model, and no proof checker is wired so a helper result can never be proven",
+      "rootCause": "",
+      "guard": "coach-record-proof prints the model command and the result state",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides: today's bot engine on top of the record, or bring the new runner to parity",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.389Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-199",
+      "title": "Back to the old chat hides everything said in the new chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "After undo the old chat keeps all its lines but shows none of the messages exchanged on the new record; they stay only in the record file",
+      "rootCause": "",
+      "guard": "coach-record-proof undo check",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide whether undo must carry new messages back",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.425Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-200",
+      "title": "A moved bot still opens the separate trial screen",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "canvas",
+      "matrixRefs": [],
+      "symptom": "Opening a moved bot leaves the app for a page with one chat, the reason the coach was moved back on 1 Nov; the old view does not read the record",
+      "rootCause": "",
+      "guard": "moved-bot render check on the old screen",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "S2.16 data half, after the mockup is approved",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.463Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-201",
+      "title": "An owner message has waited in the coach queue since 2 Nov",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The saved queue still holds his 2 Nov words and one helper event although later messages were answered; it also blocks the move",
+      "rootCause": "",
+      "guard": "queue settles when its chat turn ends",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Read-only check with the manager before settling it for real",
+      "history": [
+        {
+          "at": "2026-11-24T20:21:53.501Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-202",
+      "title": "A bot's messages have no single door",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "About twenty places open the chat file themselves, so a bot cannot live on the record without a second engine",
+      "rootCause": "",
+      "guard": "chat-store tests and the moved-bot guard",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Chat store piece with a file side and a record side",
+      "history": [
+        {
+          "at": "2026-11-24T20:43:26.673Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-203",
+      "title": "State-now never finds the owner's last message",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "state-now looks for roles user or owner, but the chat stores his messages as operator, so a waiting message of his is not shown",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Read operator rows; a test with a waiting owner message",
+      "history": [
+        {
+          "at": "2026-11-24T21:45:02.676Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-204",
+      "title": "Dead leftovers of the dropped trial chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The app page still has a redirect for a flag no server sends; the design gate and the private test environment still name deleted trial folders",
+      "rootCause": "",
+      "guard": "moved-bot-guard: the trial addresses answer 404",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Remove the page lines after Noam approves; then the two names",
+      "history": [
+        {
+          "at": "2026-11-24T21:45:02.718Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-205",
+      "title": "Unstable release-gate test loses a line",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "tests/private-check-output.test.mjs 'private-check preserves actionable failed test output, skips moves and records no success receipt': FIXTURE_STDERR_REASON does not arrive; 2 of 30 runs on unchanged 6a4cf841, 0 of 30 on the branch, failed one real gate run on 25 Nov",
+      "rootCause": "",
+      "guard": "the same test",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-28T16:01:49.363Z",
+          "note": null
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-11-28T16:04:51.831Z",
+          "note": null
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Make the stand-in flush its error output before it ends",
+      "history": [
+        {
+          "at": "2026-11-24T23:02:26.665Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-25T14:48:10.980Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrence, not a fix: second failure in a real gate, 25 Nov 16:42 on eae463b0 (1030 pass, 1 fail); the next run on the same commit was 1031/1031. First: 25 Nov 00:50."
+        },
+        {
+          "at": "2026-11-28T13:40:53.021Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrences 3 and 4 (28 Nov ~15:35 and ~16:20, two real gate runs in a row on aa57c80e, fast stage 1025/1026; the nested run's output had the fixture's assertion and its TAP but not FIXTURE_STDERR_REASON; CPU 12.5% at the nested start). Passes alone 4/4, alone inside the private boundary 2/2, and in two private fast-stage runs 2/2. Recorded first as TF-237, folded here."
+        },
+        {
+          "at": "2026-11-28T13:41:08.425Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Third and fourth occurrences on 28 Nov; investigating the cause"
+        },
+        {
+          "at": "2026-11-28T13:46:28.903Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Ruled out on 28 Nov, so nobody repeats it (all on aa57c80e; scripts in the coach session's scratchpad): (1) the test alone 4/4 pass; (2) alone inside the private boundary (bwrap, as the gate runs it) 2/2; (3) the whole fast stage of 1026 tests exactly as the gate runs it 2/2; (4) inside the private boundary 8 times with all 24 cores busy 8/8; (5) node's test runner by itself: a file that writes its error line and fails, beside 300 passing files, 24 busy cores, and with the line written at the last moment before exit: 0 losses in 34 runs (the runner relays a file's stderr into its stdout and did not lose it). Not a buffer cut (exit code 1 and the full TAP arrived) and not a shared temp path (each run makes its own folder; /tmp is private per sandbox). Next occurrence: the gate now keeps the failing stage's raw stdout, stderr, time, pressure and exit details in ~/.local/share/termfleet/private-check-failures, and the self-test's message carries the nested run's separate stdout/stderr, time, load and exit details."
+        },
+        {
+          "at": "2026-11-28T16:01:49.364Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": null
+        },
+        {
+          "at": "2026-11-28T16:04:51.831Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-206",
+      "title": "The bridge often does not answer for 0.4 to 1.5 seconds",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "On 25 Nov after the release /login took over 400 ms about every 3 s, max 1.5 s; CPU average is the same as before the release, stalls before it were not measured",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Profile a private bridge on a copy",
+      "history": [
+        {
+          "at": "2026-11-24T23:02:26.706Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-207",
+      "title": "Hourly health check calls the installed app old after the coach switch",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Desktop notification every hour says the TermFleet version is old. False alarm: the hourly check runs in the main project folder, which does not yet hold the shipped coach work, so it compares its own older build with the newer installed one.",
+      "rootCause": "",
+      "guard": "After the coach proof, bring the shipped work into the main project folder; then the hourly check must pass there",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Wait for the coach try by Noam; then merge the shipped branch into the main folder",
+      "history": [
+        {
+          "at": "2026-11-25T10:24:35.067Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-208",
+      "title": "Hourly check warns the terminal keeper has no memory ceiling",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "After opening the app from the dock on 25 Nov 12:24 the hourly check warns: running daemon has NO soft memory ceiling. Shows as a normal desktop warning each hour. Not known whether it is new with release c92d8560 or older and previously hidden behind the stale-dock failure.",
+      "rootCause": "",
+      "guard": "Keeper started from the dock must carry the memory ceiling; hourly check shows no warning",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder checks whether the dock start path applies the ceiling, after the coach proof",
+      "history": [
+        {
+          "at": "2026-11-25T10:35:10.165Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-209",
+      "title": "Coach 10:00 routine failed while the desktop app was closed",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 10:00 the health coach routine was recorded as failed: terminal service is not running, bot could not answer. It ran and answered only at 12:24 when the app was opened. Not known whether the old engine behaved the same with the app closed.",
+      "rootCause": "",
+      "guard": "A routine with the app closed either runs or is clearly retried, never silently failed for hours",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder compares with old behaviour before the next piece",
+      "history": [
+        {
+          "at": "2026-11-25T10:35:10.443Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-210",
+      "title": "A bot question card looks open but its answer is refused as closed",
+      "state": "reported",
+      "severity": "high",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach question 49e5c9505978: the screen draws it open (strict rule) while the answer check says closed (typed-reply rule: the automatic routine of 13 Nov 10:00 counted as a typed reply). Same on release 6a4cf841.",
+      "rootCause": "",
+      "guard": "For every question in a copied chat, drawn open must equal answer accepted",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides on the single stored question state; nothing is fixed yet",
+      "history": [
+        {
+          "at": "2026-11-25T13:12:55.760Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-211",
+      "title": "The record keeps a message as failed after a retry answered it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach routine 25 Nov 10:00 was marked failed; the retry answered at 12:24 but the record state still says failed. New with the record (c92d8560). No row lost.",
+      "rootCause": "",
+      "guard": "A failed message whose retry answers must end closed in the record",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Fix together with TF-210 after the manager answers",
+      "history": [
+        {
+          "at": "2026-11-25T13:12:55.793Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-212",
+      "title": "A choice card published without its preview link looks open but refuses answers",
+      "state": "reported",
+      "severity": "low",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Same class as TF-210, one case left: after one re-ask a looks/designs card without a link is published, drawn open and refused with preview-required. None on any live bot today.",
+      "rootCause": "",
+      "guard": "A card is never drawn open while its answer is refused",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Manager decides: hold the card back, or accept the answer",
+      "history": [
+        {
+          "at": "2026-11-25T14:00:14.022Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-213",
+      "title": "A leftover waiting row kept a stale provider switch pending; closing the rows let the next restart try it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "fine-tuned, 25 Nov 19:01:02: one system row (Claude could not confirm the carried-over context) and Claude paused for all bots for 10 minutes; no bot turn started",
+      "rootCause": "",
+      "guard": "A restart never acts on an old pending provider switch when nothing of his waits",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "resumeInterrupted and finishIdleProviderChange: when may a pending switch be finished",
+      "history": [
+        {
+          "at": "2026-11-25T17:03:48.163Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-214",
+      "title": "Coach reported the same finished test twice",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 20:05:17 the coach reported the GPT terminal test done; the log flagged it as an unproven claim, the bot re-checked and sent a second answer with the same conclusion at 20:06:19. Also one English row: Agent turn ended; result unverified. First real hand-off through the new entries otherwise worked in 1 min 45 s.",
+      "rootCause": "",
+      "guard": "One finished hand-off yields one answer to him; a self-check that confirms the claim adds no second answer",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder reads why the claim was unproven at the first answer although the result had been read",
+      "history": [
+        {
+          "at": "2026-11-25T18:07:11.083Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-215",
+      "title": "Owner message sent while the bot was busy was never answered",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 23:44 coach chat: second message 3 s after the first got 'waiting more than 3 minutes without starting' and no answer ever; 26 Nov 10:00 routine reminder also waiting 45+ min unstarted",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder read-only diagnosis from the record",
+      "history": [
+        {
+          "at": "2026-11-26T08:44:04.029Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T08:50:31.915Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Proven: freshStartIfFull nulls sessions.codex at every coach turn (>10%); busy-owner receipt is sealed to that session, so promoteBusyOwnerTask fails, entry handed back, drain returns; releaseStaleIntake never frees it (settlement check ignores session and expiry). Coach blocked now; restart would free it. Belongs to one-waiting-list (second waiting store). Report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        },
+        {
+          "at": "2026-11-26T09:11:32.339Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Reproduced by termcontrol/test/busy-message-waits.test.mjs: red by assertion on ad6cabb7"
+        },
+        {
+          "at": "2026-11-26T09:11:32.475Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Guard test written first; verify-fix proof recorded on 5d05510100"
+        },
+        {
+          "at": "2026-11-26T09:11:39.812Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Commit 5d055101"
+        },
+        {
+          "at": "2026-11-26T09:11:39.896Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 09:06Z as unify-5d05510100. Coach answered 2660, helper result 2699 and the routine in one turn at 09:10:21Z; 10 stale notes not-owed. Not yet proven in his own real use; report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        }
+      ]
+    },
+    {
+      "id": "TF-216",
+      "title": "Finished terminal agent result never read; chat shows still working for 10 hours",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "25 Nov 23:51 Codex helper turn ended; coach never read or reported it; rows say still working 585 min; nudge failed: input identity unavailable; English system rows shown in a Hebrew chat",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder read-only diagnosis from the record",
+      "history": [
+        {
+          "at": "2026-11-26T08:44:04.383Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T08:50:31.953Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Result never read: same block as TF-215. False 'still working': progress tick/overlong wake/helper recovery read momentary pane state or ledger, never the hand-off entry (finished 21:51:50); Codex record ends 21:51:48. Belongs to hand-off entry foundation (3 readers left). Same report."
+        },
+        {
+          "at": "2026-11-26T09:11:32.578Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Reproduced by termcontrol/test/busy-message-waits.test.mjs: red by assertion on ad6cabb7"
+        },
+        {
+          "at": "2026-11-26T09:11:32.650Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Guard test written first; verify-fix proof recorded on 5d05510100"
+        },
+        {
+          "at": "2026-11-26T09:11:39.976Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Commit 5d055101"
+        },
+        {
+          "at": "2026-11-26T09:11:40.062Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 09:06Z as unify-5d05510100. Coach answered 2660, helper result 2699 and the routine in one turn at 09:10:21Z; 10 stale notes not-owed. Not yet proven in his own real use; report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        }
+      ]
+    },
+    {
+      "id": "TF-217",
+      "title": "A scheduled routine made a bot resume an old request by itself and chain five helpers",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 07:00-08:40 Freelance-desk_dev: after the 07:00 routine the bot picked up the old request 'it keeps losing context' (R-23879) unasked, started 5 Codex helpers in a row because each finished helper refused follow-ups (agent_input_provider_ambiguous_or_changed), posted about 12 status answers, then stopped on a folder-access question",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "feed into the real-use rehearsal; belongs to the rule: only an owner message or his schedule may act, and to send-door (follow-up into a finished helper)",
+      "history": [
+        {
+          "at": "2026-11-26T10:01:18.398Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T11:46:25.542Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Reproduced by the real-use rehearsal (commit after fe85a597) on 5d055101: 8 helpers started for old requests with no message of his, 19 helpers replaced instead of continued, 12 status replies with no new fact, on 8 bots. Foundations: unasked work = 'a start only reads' / start door (only his message or his schedule's own request may start work; the fresh-start carry-over puts old requests in every turn); replaced = one send door (follow-up refused: agent input identity) plus a continue-not-replace rule at the start door; repeated status = one record per fact (bridge follow-up and recovery turns that carry no new fact). Report: docs/handoffs/coach-slice1-report-2026-11-24.md"
+        },
+        {
+          "at": "2026-11-26T12:44:49.762Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.802Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.858Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        },
+        {
+          "at": "2026-11-26T12:44:49.905Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Part 1 (start rule) shipped 26 Nov 12:44Z as unify-1f3ec5799d (commit 1f3ec579); rehearsal unasked-work 0 (live was 10). Parts 2 (send door, replaced helpers) and 3 (repeated status) remain."
+        }
+      ]
+    },
+    {
+      "id": "TF-218",
+      "title": "A waiting entry that carries his message does not always say which message it is",
+      "state": "reported",
+      "severity": "low",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Real-use rehearsal on 5d055101 (4 weeks of traffic, 12 bots): 23 waiting entries hold his words without naming his message: 13 cut-off turns picked up again, 5 messages left from a busy turn after the quick answer, 4 with saved question states, 1 typed answer to a question. Answered correctly, but the list cannot say whose they are, so a later reader (or a rule like TF-215's) can lose track of them.",
+      "rootCause": "",
+      "guard": "scripts/real-use-rehearsal.mjs counts them (unlinkedEntries); not a failing verdict yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder: every path that puts his words back into the list passes of: <his message id> (front() for a cut-off turn, the left-over mid-turn message, the question answer); then make the rehearsal fail on any.",
+      "history": [
+        {
+          "at": "2026-11-26T11:16:15.662Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-219",
+      "title": "A refused or lost send to a finished helper makes its terminal count as working again",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "handOffs.overAt reads only the latest entry for a terminal. A send that never reached the helper (refused or lost) becomes that latest entry, so the earlier finished work no longer counts as over, and flicker writes 'still working' lines again. Rehearsal: 11 of 12 false lines on in-control followed such a send. Freelance-desk had about 10 refused sends to finished helpers on 26 Nov morning.",
+      "rootCause": "",
+      "guard": "real-use rehearsal false-working verdict",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Builder: overAt ignores hand-off entries of a send that never reached the agent (refused, or lost before received) when deciding whether a terminal's work is over; guard test first.",
+      "history": [
+        {
+          "at": "2026-11-26T12:12:56.208Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-26T13:00:40.952Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:40.997Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.086Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.132Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        },
+        {
+          "at": "2026-11-26T13:00:41.177Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Shipped 26 Nov 12:59Z as unify-6a1079e48f (commit 6a1079e4); rehearsal false-working 0 (live 1); not yet proven in his real use"
+        }
+      ]
+    },
+    {
+      "id": "TF-220",
+      "title": "Question card on the phone is unreadable: text and choices cut off, internal terminal name as its title, English in a Hebrew chat",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 20:56 phone, health coach: a terminal question card overflows the screen to the right (question, link and both choices cut mid-sentence, no wrapping), its heading is the raw terminal name with file names, and it is in English. Noam: 'עיצוב מזעזע'. He cannot read the choices he is asked to pick.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "questions-and-approvals piece, next after the desktop release; show him before/after pictures before any visible change ships",
+      "history": [
+        {
+          "at": "2026-11-26T18:56:29.009Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-221",
+      "title": "Phone: a stale 'Needs you / retry the helper result' panel covers the bottom of the chat with a blank area and internal wording",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 22:05 phone, Freelance-desk: after his 'Not now' (18:28) and the bot's correct reply (18:29), the bottom of the chat is a large empty panel saying 'Needs you: Check what happened before retrying the helper result' and 'The current request is not attached to a message in this chat'; no message box visible. The Retry state is left over from this morning's held result (old rule, deleted today for new cases). Noam: 'שבור'.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "builder: settle leftover Retry states of the deleted rule on all bots; the panel's look goes with TF-220 in the questions piece",
+      "history": [
+        {
+          "at": "2026-11-26T20:06:45.364Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-222",
+      "title": "Startup cleanup can delete a saved terminal that is on his map or holds a resumable conversation",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "At every terminal-service start, saved terminal files nothing wrote to for 30 days are deleted by file age alone. No check against the map (workspace) or a resumable agent conversation; the code assumes a restorable terminal rewrites its files, which a saved, not-running card does not. On 26 Nov the switch removed 156 such terminals (none on the map afterwards; whether any was on it before cannot be proven, no fingerprint was taken).",
+      "rootCause": "",
+      "guard": "A daemon test: a saved terminal older than the retention window that is on the map, or whose meta names a provider conversation, survives startup; an unreferenced one is removed.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Make the retention pass skip any session the workspace references or whose meta carries a resumable conversation, and record each removal in the lifecycle log; ships with the second desktop release.",
+      "history": [
+        {
+          "at": "2026-11-26T20:47:25.239Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-223",
+      "title": "Agent result card and the bot's answer say the same thing twice, with no structure, a raw folder path, and no clear 'where it stands / what is next'",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "26 Nov 23:48 desktop, health coach: the 'agent task' card shows the agent's words as one dense paragraph ending in a raw path, labelled 'not checked yet', and directly below it the bot's answer repeats the same facts in a second unstructured block. Noam: 'זה עוד עיצוב גרוע. אין שום מבנה לדיווח + טקסט חוזר על עצמו' and 'גם לא באמת ברור לי איפה דברים עומדים ומה הלאה'.",
+      "rootCause": "",
+      "guard": "none yet",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "one 'what he sees' piece with TF-220 and TF-221: mockups of the question card, needs-you panel and result report, phone and desktop, for his approval before any visible change",
+      "history": [
+        {
+          "at": "2026-11-26T22:14:47.576Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-224",
+      "title": "A routine's raw English instruction (file path, grep command) shows in the chat as if Noam wrote it",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Coach chat 27 Nov ~10:00: the animation-reminder routine's instruction appears as a message bubble from him (screenshot 13:40). Routine rows are stored as role operator with origin routine/system, and the chat draws every operator row as his own message; the approved what-he-sees v3 design does not cover routine rows.",
+      "rootCause": "",
+      "guard": "Test: a routine-origin operator row is not drawn as his bubble; at most a short plain line in his language says a routine ran.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide with Noam how a routine run shows (design question), then a test-first fix in the app's row drawing.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.139Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-225",
+      "title": "The bot answers in English in a Hebrew chat because a routine's English instruction counts as his last message",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach 27 Nov ~10:00 answered 'About: ... Next: ...' in English. The reply language, the reply-contract labels, question-card language and access cards all read the last role=operator row (bots.mjs, reply-contract.mjs via languageOf); routine and system rows are operator rows, so the routine's English text decides the language.",
+      "rootCause": "",
+      "guard": "Test: after Hebrew messages from him and an English routine row, the reply contract demands Hebrew and an English reply is rewritten.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Language source = his last message he typed (origin owner) only; one helper used by every caller. Matches the v3 rule 'language: his last message to that bot'.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.170Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-226",
+      "title": "Switch read-back calls terminals 'lost' that the 30-day cleanup removed on reopen",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "27 Nov read-back: the fingerprint compare measured 30 days from the switch time (09:48), but the service's cleanup ran when the app reopened (13:40), so six test canaries last written 28 Oct 09:57-11:43 were listed as lost although the service logged each as pruned by age.",
+      "rootCause": "",
+      "guard": "Test: a terminal the lifecycle log marks pruned after the fingerprint is listed as expired with that reason, never lost.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Compare reads the lifecycle log's pruned events (id, time, reason) instead of guessing from the switch time.",
+      "history": [
+        {
+          "at": "2026-11-27T11:44:59.199Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-227",
+      "title": "The startup cleanup deletes saved terminal text outright instead of moving it aside",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 13:40:42 the 30-day rule deleted 12 saved terminals (11 test canaries + terminal-4248d3e5...-75fccb5c..., 2.9 KB). No copy exists: the switch fingerprint keeps only size and digest, and a search of the data, config, state, cache and repo backup folders found no file with that name or those bytes. That terminal lived 14 s on 27 Oct and was closed on purpose (lifecycle: spawned, explicit session close, killed; listed in closedSessionIds). Deleting his words without his yes is still a loss.",
+      "rootCause": "",
+      "guard": "Rust test: after the retention pass every expired file exists byte-identical under the archive folder and the lifecycle event names where it went; nothing is unlinked.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Smallest change: in prune_persisted_state, rename each expired file into sessions-archive/<date>/ on the same disk instead of remove_file, and log the new place in the pruned event; the archive is never cleaned automatically. It lives in the terminal service, so it needs a desktop release and takes effect at the next service restart.",
+      "history": [
+        {
+          "at": "2026-11-27T11:56:07.230Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-228",
+      "title": "Open decision for him: should a button answer be enough to approve a design? (today D106 requires his own verified words)",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "27 Nov ~14:10 he answered 'Build exactly this' by button to the version 3 + header A question in a builder session, and the design gate asked for typed words. That is his own rule working, not a fault: D106 'an edit to the app's screens ... is refused unless an approval marker exists, valid 24 hours, naming a mockup file that exists and Noam's own VERIFIED words approving it'. The other approval rule is D52 with R19: 'screen takeover, spending and deleting are rows in the policy list that always require Noam's button approval, recorded in the record' / 'An approval tap approves one exact action and target, once; stale or repeated taps are refused'. What is open: his answer today (R-35067 'why are these approval lines needed every time?' and the button 'Yes, a button is enough') would change D106; that is his decision to confirm knowingly, not ours to build around.",
+      "rootCause": "Not a defect: the design gate follows D106 as written.",
+      "guard": "None until he decides. If he amends D106, the change is recorded as a decision first; any button approval then follows D52/R19 (one exact action, once, recorded in the record).",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Wait for his decision on amending D106 (the manager puts it to him). Do NOT build the hook-and-seal capture design.",
+      "history": [
+        {
+          "at": "2026-11-27T11:56:39.225Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-27T16:10:00.000Z",
+          "type": "corrected",
+          "note": "Rewritten on the manager's read of decisions.md (R-35353): the original text called D106 a fault on our side."
+        }
+      ]
+    },
+    {
+      "id": "TF-229",
+      "title": "Phone chat top bar is crowded: seven controls, the bot name cut to two letters, two 'more' menus side by side",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Freelance-desk chat at 375 px (his phone screenshot 27 Nov 14:22, 'the top of the screen looks bad'): back, avatar + name cut to 'Fr…', snapshot toggle, a clipped filled New button, search, manage and the bot menu, so two 'more' menus sit next to each other.",
+      "rootCause": "",
+      "guard": "Headless screenshot at 375 px: the full bot name is readable, one 'more' menu holds search, snapshot, manage and bot settings, and nothing is clipped; checked against the mockup phone-top-bar.html.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Mockup docs/design/what-he-sees-2026-11-27/phone-top-bar.html awaits his approval; once approved it joins the version 3 build. Not built.",
+      "history": [
+        {
+          "at": "2026-11-27T12:24:43.696Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-230",
+      "title": "Dead terminal cards stay on his map: a press focuses the card and nothing restarts it, silently",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 15:53 his words: many dead terminals stay on the map, cannot be switched on, no button works, just leftovers (R-35079, R-35094, R-35099). 12 terminal cards: 1 live; 11 dead (6 ended by agents' termfleet-team close self, 3 put to sleep idle with resumable Codex conversations, 1 closed with a resumable conversation, 1 plain shell helper that died at the 09:48 switch stop, plus a 'Terminal' card pointing at nothing). focus.set logged for his presses 15:53-16:00 on 4 dead cards; the service recorded nothing for them. A card leaves only through the app's X (closedSessionIds); an outside close or sleep is reloaded as lifecycle unknown and kept; nobody revives or removes it. Map code unchanged in today's release (only pty.rs). Detail: notes dead-map-cards-2026-11-27.md.",
+      "rootCause": "",
+      "guard": "Test: a terminal ended outside the app (close self, sleep, service stop) loads as an honest card: closed leaves the map, asleep-with-conversation shows one resume button, ended-with-nothing says so with remove; a press on a dead card writes a lifecycle event with its outcome.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "One stored outcome per terminal written by whoever ends it through the X's door, read at load; every start/attach failure logged. Needs a desktop release; timing is his call (manager asking).",
+      "history": [
+        {
+          "at": "2026-11-27T14:08:31.552Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-231",
+      "title": "A helper stayed at Codex's folder-trust question: the standing policy answer was decided but its write into the terminal failed",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "27 Nov 15:54 the Life-Boat helper (codex) sat at Codex's folder-trust prompt. The standing rule is D22: 'A list Noam approves ... says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.' plus D88: 'a helper that has not sent its first event within 2 minutes shows \"not started yet\" with the reason (for example a trust prompt, no hook, process missing) and a Stop, never \"Working on it\"'. The live startup watch (S2.106, 7e438e03) did apply it: ~/.config/termcontrol/startup-watch.jsonl 15:54 action 'answered' choice 1 ok:false twice ('Answered Codex's folder-trust question with Yes: .../life-boat is inside /media/endlessblink/data/my-projects, where Noam already trusts his projects'), then 15:56 'not-started', waitingFor noam. So the answer was right by D22 and the write into the terminal failed.",
+      "rootCause": "Two bridge rules exclude each other. The startup watch acts only on an agent terminal that has not begun (startup-watch.mjs notBegun: !pane.sessionId, 7e438e03, 12 Nov). Its answer goes through answerScreenChoice -> agentInputRequest (agent-input.mjs, 952a882c, 5 Nov), which refuses any Codex/Claude write without the pane's conversation id ('Exact supported agent input identity is unavailable; nothing was sent.'). A terminal before its agent begins has no conversation id by definition, so every automatic startup answer is refused in the bridge before anything reaches the terminal service; the terminal service's own Codex check (write_agent_session) also requires a conversation id. The watch's tests inject a stand-in answer() for exactly this step (against R57), so it was never seen. First recorded attempt: 27 Nov 15:54 (startup-watch.jsonl was created then; the watch code is in every bridge release since 12 Nov 09:55, but no earlier run is on record and the service log is not kept, so whether it met a not-begun terminal before is not determinable).",
+      "guard": "Test: a stand-in Codex terminal at the folder-trust prompt in a folder on the D22 list is answered once and logged; a refused write is logged with its reason and the card shows 'not started yet' with that reason and a Stop (D88).",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Find why the answer write failed (read-only first). Note: his button answer today ('bring it to me as a question') conflicts with D22's automatic answer for known folders; that is his to settle, not ours. No new design.",
+      "history": [
+        {
+          "at": "2026-11-27T14:08:31.588Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-27T16:10:00.000Z",
+          "type": "corrected",
+          "note": "Rewritten on the manager's read of decisions.md (R-35352): the original text said 'never auto-trusted', against D22; the live startup-watch log shows the answer was decided and its write failed."
+        }
+      ]
+    },
+    {
+      "id": "TF-232",
+      "title": "Reply-check instructions to the coach are written into his chat and drawn there as a message (against D72)",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "26 Nov 20:32Z–21:50Z the coach's record got 7 chat rows of role error with publication rejected (4 in the 24 h before), each 'Reply held: [Reply contract] …' addressed to the bot ('Your last reply was too long…', 'Your reply was not shown to Noam…'). 4 fall while bridge release 65a89b75 (folder 22:02 local) was live and 3 after df511474 (23:23 local); both evening ships only carry the start/send-door changes, while writing and drawing these rows date from c0e3a85f (4 Nov) and the reply checks that produce more of them from f43ecf5b (piece 2, live from release eb1ea980 at 19:17). index.html draws m.role==='error' && m.publication?.state==='rejected' through messageHtml('error', …). Whether each row is on his screen is read from the code, not seen. D72: nothing internal in his view.",
+      "rootCause": "",
+      "guard": "Private render of a chat holding a rejected publication row: his view shows no text addressed to the bot (at most one plain line in his language, per the approved design); the bot's held draft stays in the record.",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-27T17:30:25.288Z",
+          "note": "Conflicting reading in the code: real-use-scorecard.py says a held reply 'is the bot's own correction note; the chat folds it into the work steps and Noam never sees an error when the real reply follows' (pc-helper 9 Nov), and does not count it as an error then. index.html line ~5084 draws a rejected publication through messageHtml('error', …). Which one his screen shows is not established until a private render."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Writing only, no build: decide with the manager where a held reply's notice belongs (record only, or one approved line); then a red render test on the real app page before any change.",
+      "history": [
+        {
+          "at": "2026-11-27T17:30:00.425Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-27T17:30:25.288Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Conflicting reading in the code: real-use-scorecard.py says a held reply 'is the bot's own correction note; the chat folds it into the work steps and Noam never sees an error when the real reply follows' (pc-helper 9 Nov), and does not count it as an error then. index.html line ~5084 draws a rejected publication through messageHtml('error', …). Which one his screen shows is not established until a private render."
+        }
+      ]
+    },
+    {
+      "id": "TF-233",
+      "title": "Unstable release-gate test: killed record move",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "termcontrol/test/record-move-authority.test.mjs 'a move killed after its record service started leaves no record service behind, so the next move never races it' failed once in a real private check on e59b694c (28 Nov ~01:35, 1025/1026, error 'The record could not be started. Nothing was changed.'); passed in the run before on cfb25209 and 3 of 3 runs alone right after",
+      "rootCause": "",
+      "guard": "the same test",
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-11-27T23:21:50.404Z",
+          "note": "Occurrence 1: 28 Nov ~01:35, private check on e59b694c. Load context: late night, another project ran its own release and headless browsers earlier tonight; CPU pressure right after was low (avg300 2.4%). Pressure is logged for the next run."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Find which wait in the killed-move path depends on machine speed; count failures over 30 runs under load",
+      "history": [
+        {
+          "at": "2026-11-27T23:21:50.090Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-27T23:21:50.404Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrence 1: 28 Nov ~01:35, private check on e59b694c. Load context: late night, another project ran its own release and headless browsers earlier tonight; CPU pressure right after was low (avg300 2.4%). Pressure is logged for the next run."
+        }
+      ]
+    },
+    {
+      "id": "TF-234",
+      "title": "Release gate does not record which test failed and then passed on its rerun",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Private check on 4290d447 (28 Nov 10:38Z) reported 68 failing on a list of 67 known, 1 rerun once, and passed; its receipt keeps only the count (suite.rerun=1), so the test could not be named or recorded on an issue. Two later whole-suite runs had 0 extra.",
+      "rootCause": "",
+      "guard": "a receipt test: a fresh failure that passes on rerun is recorded by file and test name",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-28T14:08:26.989Z",
+          "note": "Built on the coach branch: judgeSuite returns passedOnRerun (names); private-check keeps it in the receipt's suite and prints 'Failed, then passed on the rerun (record each on its issue): ...'. tests/suite-gate.test.mjs test 4 failed first and passes now. Rides the next ship."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Record fresh-then-passed test names in the private-check receipt and print them; not changed yet (manager 28 Nov)",
+      "history": [
+        {
+          "at": "2026-11-28T11:03:02.765Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-28T14:08:26.989Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Built on the coach branch: judgeSuite returns passedOnRerun (names); private-check keeps it in the receipt's suite and prints 'Failed, then passed on the rerun (record each on its issue): ...'. tests/suite-gate.test.mjs test 4 failed first and passes now. Rides the next ship."
+        }
+      ]
+    },
+    {
+      "id": "TF-235",
+      "title": "A question card with no answer is cited as pending for days and silently replaced",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Coach card 13 Nov 00:09 'Can you provide where Thursday's animation run saved its results?' has no answer row; the bot's replies cited it as 'the existing question ... remains pending' from 13 to 24 Nov; on 25 Nov a new card asked the same thing and was answered, the old card was never closed or withdrawn.",
+      "rootCause": "",
+      "guard": "a test: an open card older than its replacement is closed as superseded and never cited as pending",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Decide with the manager whether the commitment fix's 'asked' outcome should close or supersede an earlier open card of the same commitment",
+      "history": [
+        {
+          "at": "2026-11-28T11:46:23.713Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-236",
+      "title": "Coach turns average about 0.6M tokens each",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Live scorecard since 25 Nov: health-coach_dev 73 turns, 43,277k tokens, 593k per turn. Seen in a private rehearsal (28 Nov): every coach turn's message carries large fixed blocks before its task (the list of all its terminals with their tasks, the question-state JSON, the work-order block, the reply-contract rules) on top of its resumed conversation. Not measured block by block.",
+      "rootCause": "",
+      "guard": "a measurement of one real turn's prompt by block, then a test that a routine turn stays under a set size",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Belongs to the plan's small-turns work; measure each block on a recorded prompt before changing anything",
+      "history": [
+        {
+          "at": "2026-11-28T12:48:24.713Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-237",
+      "title": "Release gate's own output test fails inside the private check, passes alone",
+      "state": "wont_fix",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "tests/private-check-output.test.mjs 'private-check preserves actionable failed test output, skips moves and records no success receipt' failed in the fast stage of two private checks in a row on aa57c80e (28 Nov ~15:35 and ~16:20; the fixture run's output lacked FIXTURE_STDERR_REASON) and passes 4/4 when run alone. The four checks before it on this branch (up to 4460e39b) passed it; aa57c80e only renamed one test.",
+      "rootCause": "",
+      "guard": "the same test, run inside the private check",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Find what the nested run loses (stderr of the fixture's first test); ship blocked until then",
+      "history": [
+        {
+          "at": "2026-11-28T13:33:32.468Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-28T13:41:03.577Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "wont_fix",
+          "note": "Not a separate issue: folded into TF-205 as its third and fourth occurrences (same test, same lost line)"
+        }
+      ]
+    },
+    {
+      "id": "TF-238",
+      "title": "A ship's bridge restart fails once when an old bridge process is still exiting",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Ship of unify-1a6acb350b at 16:49:29 (28 Nov): systemctl restart failed with result 'resources' because old process 169365 had not exited yet (KillMode with SendSIGKILL=no refuses to start while processes remain). systemd restarted it on its own 1 s later on the new release, healthy; but tf-release stopped at the error and skipped its health check, its Live/Undo line and the after-ship review. The phone chat was down about 1 s.",
+      "rootCause": "",
+      "guard": "A test where the restart command fails once while the service comes back healthy: tf-release must still run its health check and report Live/Undo (or undo), never stop silently at the error.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Under the freeze, recorded only; fix when the freeze allows: wait for the old bridge's processes to exit before starting, and treat a failed restart as 'check health', not as the end of the ship.",
+      "history": [
+        {
+          "at": "2026-11-28T14:50:21.478Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-239",
+      "title": "A bot answers an order's check but never writes [met: n], so the order never closes",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Blich, 3-4 Nov: the bot confirmed its own done-when check ('the full path of the COLOR THEORY deck is shown to copy') and gave the full path in the very next reply, but wrote no [met: 1]; only the tag closes a check, so the order stayed open for weeks. The coach order of 27 Nov is the same. Belongs with the reply-contract checks (reply-contract.mjs), like the [missing:]/[next:] contract.",
+      "rootCause": "",
+      "guard": "A reply-contract check: a reply in a turn of a confirmed order whose text meets an open check without [met: n] is flagged; test with the Blich reply.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Out of the E-27 piece by the manager's decision (28 Nov). A prompt nudge or contract check needs Noam's approval; record only.",
+      "history": [
+        {
+          "at": "2026-11-28T15:05:32.534Z",
+          "type": "created",
+          "note": null
         }
       ]
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { pauseAlarmStep } from './pause-alarm.mjs';
+import { startPauseAlarm } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { writeUnaskedAudit } from './unasked-terminals.mjs';
 import { runSweep } from './catch-all-sweep.mjs';
@@ -9,11 +9,9 @@ import { createMaintenanceAdmission, maintenanceRefusal } from './maintenance-ad
 // and the phone app itself. Binds to localhost by default; TC_HOST=0.0.0.0 to
 // reach it from a phone on the same network.
 import http from 'node:http';
-import { createTrialIntegration } from '../trial-control/integration.mjs';
-import { TRIAL_BOT_ID } from '../trial-control/switch.mjs';
-import { withNewBaseBot } from './trial-list.mjs';
+import { RecordKeeper } from './chat-record.mjs';
 import { validIds, clearEvents } from './request-clear.mjs';
-import { routeTrialUrl, configuredBotIds, withNewBaseBots, seedBotRecordDirectory, moveApproved } from './trial-bots.mjs';
+import { parseLines } from './chat-store.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,15 +51,15 @@ import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
-import { hasVerifiedHelperClosure, recordHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
+import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
 import { createBotBatch } from './bot-batch.mjs';
 import { botClosePlan, closeBotItems, removeBot } from './bot-close.mjs';
-import { cleanupPlan, cleanupScreenState, closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree, pruneStaleSidecars } from './idle-cleanup.mjs';
+import { ownerChatRows, cleanupPlan, cleanupScreenState,closeIdleTerminals, descendantsOf, processTable, cardlessSessions, autoCloseFinished, helperRoles, startedByCommand, rememberStarters, finishedHelperToken, cleanHelperWorktree, pruneStaleSidecars } from './idle-cleanup.mjs';
 import { projectInteractiveQuestions } from './interactive-questions.mjs';
 import { appendAction, paneLogFile } from './action-log.mjs';
 import { parentsByPane, fleetPanes, stateOf } from './orchestrate.mjs';
-import { deliverHeld, sweepStranded, strandedText, recordHeldQuarantineStatus } from './held-messages.mjs';
+import { deliverHeld, sweepStranded, strandedText, heldMarks, recordHeldQuarantineStatus } from './held-messages.mjs';
 import { agentsByPane } from './inventory.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
 import { adapterFor } from './feed.mjs';
@@ -109,7 +107,7 @@ import { report as agentHealthReport } from '../../scripts/termfleet-agent-healt
 import { checkBotEvents, helperState, retireTerminalPrompt, screenStillAsks, beginPromptObservation, isCurrentPromptObservation } from './bot-events.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { startWatchdog } from './watchdog.mjs';
-import { invariantSweep } from './invariants.mjs';
+import { startInvariantSweep } from './invariants.mjs';
 import { recoverBotHelpers } from './helper-recovery.mjs';
 import { Push } from './push.mjs';
 import { usageAlerts } from './usage-alerts.mjs';
@@ -134,7 +132,7 @@ function installedPromotion() {
 }
 import { getStats as agentEventStats, observeEvents, queryEvents, logEvent, lastActivity, recordActionEvidence, queryActionEvidence, pendingActionDeliveries } from './events-db.mjs';
 import { createAutomaticActionBarrier } from './automation-pause.mjs';
-import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt } from './automatic-bot-delivery.mjs';
+import { prepareAutomaticBotDelivery, createAutomaticBotDeliveryResolver, automaticBotDeliveryReceipt, routineOf } from './automatic-bot-delivery.mjs';
 import { createManualHelperReturnObserver } from './helper-manual-return.mjs';
 import { createHelperCompletionObserver } from './helper-completion-observer.mjs';
 import { createHelperCompletionPublisher } from './helper-completion-publication.mjs';
@@ -158,7 +156,7 @@ const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOStr
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', '../trial-control/legacy.mjs', '../trial-control/switch.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', 'chat-store.mjs', 'chat-record.mjs', 'bot-run.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -399,7 +397,7 @@ async function idleCleanupPlan({fresh=false}={}) {
       const readRows = file => fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
       readRows(path.join(bots.reqDir(), 'ledger.jsonl'));
       const items = [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
-      const chat = readRows(path.join(bots.folder(owner.id), 'chat.jsonl'));
+      const chat = ownerChatRows(bots.folder(owner.id));
       const questionsClear = !projectInteractiveQuestions(chat).some(q => q.status === 'pending') && !chat.some(m => m.role === 'terminal-ask' && m.pane === pane.id && !m.settled);
       return finishedHelperToken({ pane, ownerId: owner.id, helper, enrollment, lifecycle: completionLifecycle(pane, enrollment), items, questionsClear, worktreeClean: () => {
         if (!cleanWorktrees.has(pane.cwd)) cleanWorktrees.set(pane.cwd, cleanHelperWorktree(pane.cwd));
@@ -576,6 +574,8 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
   side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
 
+bots.recordKeeper = new RecordKeeper(); // keeps the record's single writer running for a bot whose chat is on the record
+
 // Dormant until the explicitly authorized, durable one-shot preparation call.
 // This uses a fresh private host; it never changes the normal bot launcher.
 const siteConsentRuntime = { pid: process.pid, loadedAt: new Date().toISOString(),
@@ -630,9 +630,10 @@ const strictReviewRows = file => {
   if (fs.statSync(file).size > 32 * 1024 * 1024) throw Error('Review source exceeds bounded read.');
   return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
 };
+const strictReviewChat = id => parseLines(bots.chat(id).bytes(32 * 1024 * 1024).toString('utf8'));
 const observeContinuationReview = createContinuationReviewObserver({ automatic, bots, currentPanes,
   readHelpers: id => JSON.parse(fs.readFileSync(path.join(bots.folder(id), 'helpers.json'), 'utf8')),
-  readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')),
+  readChat: strictReviewChat,
   loadItems: () => {
     strictReviewRows(path.join(bots.reqDir(), 'ledger.jsonl'));
     return [...loadRequirementLedger({ dir: bots.reqDir() }).items.values()];
@@ -718,16 +719,8 @@ const helperCompletionObservationTimer = setInterval(() => {
 }, 30_000);
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
-// S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words.
-let pauseAlarmState = {};
-const pauseAlarmTimer = setInterval(() => {
-  try {
-    const alarm = pauseAlarmStep(automatic.status(), Date.now(), pauseAlarmState);
-    pauseAlarmState = alarm.state;
-    if (alarm.notify) push.notify(alarm.notify).catch((error) => console.error('[pause alarm]', error.message));
-  } catch (error) { console.error('[pause alarm]', error.message); }
-}, 60_000);
-pauseAlarmTimer.unref?.();
+// S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words (pause-alarm.mjs).
+startPauseAlarm({ automatic, push });
 // S2.78: every 3 hours, gather the real-chat scorecard and every audit into what-i-found.json; one push only for a new kind of finding.
 async function catchAllSweep() {
   try {
@@ -792,7 +785,7 @@ async function botEvents() {
         // resume here. Existing/automatic queues are never admitted by this path.
         if (canResumeFileContinuationOwner({ bots, id: summary.id, result,
           paused: automatic.paused, draining: automatic.draining,
-          readChat: id => strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')) })) {
+          readChat: strictReviewChat })) {
           await bots.drain(summary.id);
         }
       }
@@ -813,13 +806,11 @@ async function botEvents() {
   if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }),{label:'stalled-bot-check'});
 }
 automaticInterval(() => botEvents(), 30_000, 'bot-events');
-// S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused.
-const invariantState = {};
-const invariantTimer = setInterval(async () => {
-  try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), state: invariantState, notify: (note) => bots.notify?.(note) }); }
-  catch (error) { console.error('[invariants]', error.message); }
-}, 60_000);
-invariantTimer.unref?.();
+// S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused (invariants.mjs).
+startInvariantSweep({ bots, currentPanes, automatic });
+// A helper's conversation id is bound once, from its terminal's status, onto its helper record (the continue rule reads it there).
+// It writes the helper history, so it is an automatic action: a paused bridge changes nothing (passive-helper-completion test).
+automaticInterval(() => currentPanes().then(({ panes }) => { for (const b of bots.list()) bots.bindHelperConversations(b.id, panes); }), 30_000, 'helper-conversations');
 // Messages held for a Codex agent that was mid-turn go in together once that turn ends (held-messages.mjs).
 automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(async ({ panes, daemon }) => {
   if(automatic.paused)return;
@@ -828,6 +819,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     resolveTarget: async(id)=>(await fleetPanes()).find(p=>p.id===id), log: (m) => console.error('[held]', m), notify:(s)=>{
     const text=strandedText(s);console.error('[held]',text);
     if(!bots.read(s.sender))return;
+    bots.deliveries.told(s.sender,heldMarks(s.rows),text);
     bots.append(s.sender,{role:'stuck',pane:s.pane,text});automatic.run(()=>bots.wake(s.sender,text),{label:'held-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
   // Messages whose terminal is gone or stuck are never left behind silently: the sender is told in words.
@@ -835,6 +827,7 @@ automaticInterval(() => { if(automatic.paused)return;return currentPanes().then(
     const text = strandedText(s);
     console.error('[held]', text);
     if (!bots.read(s.sender)) return;
+    bots.deliveries.told(s.sender, heldMarks(s.rows), text);
     bots.append(s.sender, { role: 'stuck', pane: s.pane, text });
     automatic.run(()=>bots.wake(s.sender, text),{label:'stranded-message-wake',reference:{bot_id:s.sender,pane_id:s.pane}});
   } });
@@ -901,7 +894,7 @@ function sendAutomaticDelivery(pane,text,reference) {
       || reference.provider!==pane.provider || reference.session_id!==pane.sessionId)) {
       return {error:'Automatic delivery target conversation is unverified.',notSent:true};
     }
-    return botTarget ? bots.send(pane.id.slice(4),text,{sendId:prepared.sendId}) : sendToPane(pane,text);
+    return botTarget ? bots.send(pane.id.slice(4),text,{sendId:prepared.sendId,routine:routineOf(reference)}) : sendToPane(pane,text);
   },{receipt:result=>{
       // This proves acceptance into the exact bot chat, not that a model read it.
       return botTarget ? automaticBotDeliveryReceipt(result,reference,bots.dir) : null;
@@ -923,90 +916,9 @@ automaticInterval(async () => {
 
 // Scheduled messages go out through the same checked path as a typed one.
 const routines = new Routines({ send: (pane, text) => (String(pane.id).startsWith('bot:') ? bots.send(pane.id.slice(4), text) : sendToPane(pane, text)) });
-// Default-off: no private process or provider starts merely by mounting routes.
-const trialDirectory = process.env.TC_TRIAL_DIR || path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'trial-health-coach');
-const approvalFile = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json');
-const trialIntegration = createTrialIntegration({
-  mayStart: () => moveApproved(approvalFile, TRIAL_BOT_ID),
-  directory: trialDirectory,
-  bots, routines, helperClosed: helper => hasVerifiedHelperClosure(bots.folder('92e6640f5c55'), helper),
-});
-await trialIntegration.resume().catch(() => console.error('[trial] retained ownership requires verification; ingress remains closed'));
-// S2.6b: any other configured bot gets its own integration (own record folder, own switch), addressed by its id.
-const trialIntegrations = new Map([[TRIAL_BOT_ID, trialIntegration]]);
-for (const extraId of configuredBotIds(process.env.TC_NEW_BASE_BOTS).filter((id) => id !== TRIAL_BOT_ID)) {
-  try {
-    const bot = bots.read(extraId) || (() => { try { return JSON.parse(fs.readFileSync(path.join(bots.dir, 'archived', extraId, 'bot.json'), 'utf8')); } catch { return null; } })();
-    if (!bot?.name) { console.error('[trial] configured bot', extraId, 'was not found; skipped'); continue; }
-    const directory = seedBotRecordDirectory({ root: path.dirname(trialDirectory), botId: extraId, bot });
-    const integration = createTrialIntegration({ mayStart: () => moveApproved(approvalFile, extraId), botId: extraId, botName: bot.name, title: bot.name.replace(/_dev$/, ''), directory, bots, routines, helperClosed: (helper) => hasVerifiedHelperClosure(bots.folder(extraId), helper) });
-    await integration.resume().catch(() => console.error('[trial] retained ownership of', bot.name, 'requires verification; ingress remains closed'));
-    trialIntegrations.set(extraId, integration);
-  } catch (error) { console.error('[trial] could not set up', extraId, error.message); }
-}
-// D90 (Noam 31 Oct: "Only production!" "I want to use it on my phone asap"): when the machine's configuration says so,
-// the new chat base takes over this bot at startup, through the same checked switch the page button uses.
-// The attempt and its refusal reasons are written down; nothing is retried in a loop.
-if (process.env.TC_TRIAL_AUTOSTART === '1') {
-  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  try {
-    let ready = await trialIntegration.control.readiness();
-    // A switch cut short by a restart is recovered first (the same "Back to the old chat" step), then tried once more.
-    if (!ready.enabled && (ready.reasons || []).some((r) => /not completed/i.test(r))) {
-      await trialIntegration.control.command('off'); note({ recovered: 'back on the old chat' });
-      ready = await trialIntegration.control.readiness();
-    }
-    if (process.env.TC_TRIAL_AUTOSTART_MODE === 'return-old') { await trialIntegration.control.command('off'); note({ returned: 'old chat', mode: (await trialIntegration.control.readiness()).mode }); }
-    else if (process.env.TC_TRIAL_AUTOSTART_MODE === 'recover-only') note({ recoverOnly: true, mode: ready.mode, canStart: ready.canStart });
-    else if (ready.enabled) note({ already: 'on' });
-    else if (!ready.canStart) note({ refused: ready.reasons });
-    else { await trialIntegration.control.command('on'); note({ switched: 'on', now: await trialIntegration.control.readiness().then((r) => r.enabled) }); }
-  } catch (error) { note({ failed: String(error?.message || error).slice(0, 300) }); }
-}
+// E-25: a routine's record says what its run really ended with, not only that its message was sent.
+bots.onRoutineOutcome = (routineId, outcome) => { try { routines.recordOutcome(routineId, outcome); } catch (error) { console.error('[routines]', error.message); } };
 try { const again = bots.retryFixedHolds(); if (again.length) console.log('[bots] re-ran held messages whose cause is fixed:', again.map((x) => x.id).join(',')); } catch (error) { console.error('[bots] held-message retry failed:', error.message); }
-// D90/D97: when the machine's configuration says so, the new chat base takes over the coach as soon as it is idle and ready
-// (the same checked switch as the page button; nothing is forced while it is busy). One attempt per minute, every outcome written down.
-// S2.6b: the same loop moves further bots, one at a time in the configured order (TC_NEW_BASE_MOVE_BOTS), each only after the one before it
-// is on and only when the bot is idle and ready. Any failure stops the whole queue; nothing moves in parallel.
-const moveQueue = [...(process.env.TC_NEW_BASE_MOVE === '1' ? [TRIAL_BOT_ID] : []), ...(process.env.TC_NEW_BASE_MOVE === '1' ? configuredBotIds(process.env.TC_NEW_BASE_MOVE_BOTS) : [])].filter((id) => trialIntegrations.has(id));
-if (moveQueue.length) {
-  const note = (value) => { try { fs.appendFileSync(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-switch.log'), `${new Date().toISOString()} ${JSON.stringify(value)}\n`); } catch { /* log only */ } };
-  let moving = false, position = 0, lastWhy = '', attempts = 0;
-  automaticInterval(async () => {
-    if (moving || position >= moveQueue.length) return; moving = true;
-    const botId = moveQueue[position], integration = trialIntegrations.get(botId), tag = botId === TRIAL_BOT_ID ? {} : { bot: botId };
-    if (attempts++ === 0) note({ checking: 'first attempt', ...tag });
-    try {
-      // Helpers of this bot whose terminals are gone from the live terminal list get their closure proof first (nothing is closed or touched).
-      try {
-        const folder = bots.folder(botId);
-        const inventory = await Promise.race([currentPanes({ fresh: true }), new Promise((r) => setTimeout(() => r(null), 10_000))]);
-        const live = inventory?.panes || [];
-        if (inventory?.daemon) {
-          let list = []; try { list = JSON.parse(fs.readFileSync(path.join(folder, 'helpers.json'), 'utf8')); } catch { /* this bot has no helpers */ }
-          for (const h of list.filter((x) => x && !x.followed && !x.ended && !hasVerifiedHelperClosure(folder, x))) {
-            if (!live.some((p) => p.id === h.paneId && p.alive !== false)) recordHelperClosure(folder, h, { version: 1, paneId: h.paneId, daemonAbsent: true, closedAt: Date.now(), requestId: randomUUID() });
-          }
-        }
-        const botNow = bots.read(botId);
-        if (botNow?.failedProviderSwitch && !botNow.providerSwitch && !bots.running.has(botId)) { delete botNow.failedProviderSwitch; bots.write(botNow); }
-      } catch { /* the move simply waits */ }
-      const ready = await integration.control.readiness();
-      if (ready.enabled) { position++; attempts = 0; lastWhy = ''; return; }
-      // Noam's rule: a bot moves only after he approved the screen it moves to.
-      if (!moveApproved(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'new-base-approved.json'), botId)) {
-        if (lastWhy !== 'approval') { lastWhy = 'approval'; note({ waiting: ['Noam has not approved the new screen yet; nothing moves until he does.'], ...tag }); }
-        return;
-      }
-      if (!ready.canStart) { const why = JSON.stringify((ready.reasons || []).map((r) => r.slice(0, 120))); if (why !== lastWhy) { lastWhy = why; note({ waiting: JSON.parse(why), ...tag }); } return; }
-      note({ moving: 'start', ...tag });
-      await integration.control.command('on');
-      note({ moved: 'on', enabled: (await integration.control.readiness()).enabled, ...tag });
-      position++; attempts = 0; lastWhy = '';
-    } catch (error) { position = moveQueue.length; note({ failed: String(error?.message || error).slice(0, 300), ...(botId === TRIAL_BOT_ID ? {} : { bot: botId }) }); }
-    finally { moving = false; }
-  }, 60_000, 'new-base-move');
-}
 // Group actions reuse Close and recoverable Remove, with a frozen confirmation.
 // No permanent folder deletion is exposed here.
 const botBatchSnapshot = createBotBatchSnapshot({bots,routines,currentPanes,unsavedWork,filesTheAgentChanged});
@@ -1149,6 +1061,20 @@ const handle = async (req, res) => {
 
   // This is an attributed agent command, not a browser owner action. Never use
   // a cookie, body-selected bot/folder, or localhost alone as write authority.
+  // The one start door: a bot's command asks, then says what became of it (scripts/lib/start-door.mjs).
+  if (url.pathname === '/api/bot/start' && req.method === 'POST') {
+    if (!isLocalhost || !isLocalConnection) return json(res, 403, { ok: false, reason: 'Local bot command required.' });
+    let caller, body;
+    try { caller = resolveBotCaller({ [BOT_CALLER_TOKEN_ENV]: req.headers['x-termfleet-bot-caller'] }, botCallerOptions); if (!caller) throw Error('missing caller'); }
+    catch { return json(res, 401, { ok: false, reason: 'This bot turn could not be confirmed, so nothing was started.' }); }
+    try { body = await readJson(req, 8192); } catch { return json(res, 400, { ok: false, reason: 'Invalid start request.' }); }
+    if (body?.op === 'ask') return json(res, 200, bots.askStart(caller, body));
+    if (body?.op === 'delivery') return json(res, 200, bots.noteDelivery(caller.botId, body));
+    if (body?.op === 'hand-off') return json(res, 200, { ok: bots.noteHandOff(caller.botId, body) });
+    if (body?.op === 'settle' && typeof body.id === 'string') return json(res, 200, { ok: bots.settleStart(caller.botId, body) });
+    return json(res, 400, { ok: false, reason: 'Invalid start request.' });
+  }
+
   if(url.pathname==='/api/bot/assignment/start'&&req.method==='POST'){
     if(!isLocalhost||!isLocalConnection)return json(res,403,{ok:false,code:'exclusive_launch_local_required',received:false});
     let caller,body;
@@ -1274,14 +1200,6 @@ const handle = async (req, res) => {
     if(await siteConsentHttp(req,res,url))return;
   }
 
-  {
-    const routed = routeTrialUrl(url);
-    if (routed.invalid) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"Unknown bot"}'); return; }
-    const target = routed.botId ? trialIntegrations.get(routed.botId) : trialIntegration;
-    if (routed.botId && !target) { res.writeHead(404, { 'content-type': 'application/json' }); res.end('{"error":"This bot is not on the new chat base"}'); return; }
-    if (await target.handle(req, res, routed.url)) return;
-  }
-
   if (req.method === 'GET' && url.pathname === '/api/release-installation') {
     res.setHeader('Cache-Control', 'no-store');
     const result = await installedPromotion();
@@ -1338,7 +1256,8 @@ const handle = async (req, res) => {
     // One terminal can receive several instructions: it is timed from the latest one, listed once.
     const latest = new Map();
     for (const h of bots.helpers(botId)) if (h?.paneId && Number(h.at) > 0 && (!latest.has(h.paneId) || Number(h.at) >= Number(latest.get(h.paneId).at))) latest.set(h.paneId, h);
-    const processes = [...latest.values()].filter((h) => !h.ended).map((h) => {
+    const openWork = new Set(bots.handOffs.open(botId).map((e) => e.pane)); // the one reader: the list, the chat and this panel agree
+    const processes = [...latest.values()].filter((h) => openWork.has(h.paneId)).map((h) => {
       const pane = inventory.panes.find((p) => p.id === h.paneId);
       if (!pane || pane.alive === false || !['working', 'producing', 'needs-you', 'waiting', 'stuck', 'unknown'].includes(stateOf(pane))) return null;
       // The headline is the agent's short plain name; what it is doing right now is its own latest status line, never its raw task prompt.
@@ -1405,14 +1324,12 @@ const handle = async (req, res) => {
   // Bots (TF-096). Same sign-in gate as every route below it.
   if (url.pathname === '/api/bots' && req.method === 'GET') {
     const livePanes = await currentPanes().then((r) => r.panes || []).catch(() => []);
-    // D90: once the new base runs a bot, that bot stays in the ordinary list and opens the new chat screen.
     if (!globalThis.__usualCache || Date.now() - globalThis.__usualCache.at > 60_000) {
       const first = bots.list()[0]?.id;
       globalThis.__usualCache = { at: Date.now(), minutes: first ? (usualMinutes(durationsFromBots(path.dirname(bots.folder(first))))?.minutes || 0) : 0 };
     }
     const usualForList = { minutes: globalThis.__usualCache.minutes }; // minutes a finished run usually took, read at most once a minute
-    let listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
-    try { listed = withNewBaseBots(listed, [...trialIntegrations].map(([botId, integration]) => ({ botId, state: integration.control.read() })), bots.archived(), withNewBaseBot); } catch { /* the plain list stands */ }
+    const listed = bots.list().map((b) => ({ ...b, ...helperState(b, livePanes, Date.now(), { bots }), helperUsualMinutes: usualForList?.minutes || 0 }));
     return json(res, 200, { botBatch: true, bots: listed, groups: bots.groups.list(), archived: bots.archived(), providers: BOT_PROVIDERS, models: Object.fromEntries(BOT_PROVIDERS.map((p) => [p, modelChoices(p)])), home: os.homedir(), skillsWaiting: listSkills().filter((k) => k.status === 'suggested').length });
   }
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
@@ -1564,7 +1481,7 @@ const handle = async (req, res) => {
   // Authenticated, exact saved-reply binding; never accepts a caller-supplied path.
   if (url.pathname === '/api/bot-artifact' && req.method === 'GET') {
     let artifact = null;
-    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewRows(path.join(bots.folder(id), 'chat.jsonl')), url.searchParams); } catch {}
+    try { const id = url.searchParams.get('bot'); artifact = readBotArtifact(bots.read(id), strictReviewChat(id), url.searchParams); } catch {}
     if (!artifact) return json(res, 404, { error: 'That result is not available in this bot’s workspace.' });
     res.writeHead(200, { 'content-type': artifact.type, 'content-length': artifact.bytes.length,
       'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(artifact.name).replace(/'/g, '%27')}`,
@@ -1594,11 +1511,12 @@ const handle = async (req, res) => {
         return { ...card, promptState: state === 'active' ? 'active' : 'unknown' };
       }));
       view.bot.helpers ||= [];
+      const openWork = new Set(bots.handOffs.open(view.bot.id).map((e) => e.pane));
       view.bot.helpers = view.bot.helpers.map((h) => {
         const p = panes.find((x) => x.id === h.paneId);
         const card = view.messages.filter((m) => m.role === 'terminal-ask' && m.pane === h.paneId).at(-1);
         const asking = card && !card.settled && card.promptState !== 'unknown';
-        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, liveAt: Number(p?.updatedAt) || Date.parse(p?.updatedAt) || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
+        return { ...h, state: !daemon || !isCurrentPromptObservation(bots, promptRound) ? 'unknown' : !p ? 'closed' : asking ? 'needs-you' : !openWork.has(h.paneId) ? 'idle' : (p.turn === 'working' && p.stalledForMs > 0) ? 'stuck' : (p.producing || p.turn === 'working') ? 'working' : 'idle', title: p?.title || p?.project || null, liveAt: Number(p?.updatedAt) || Date.parse(p?.updatedAt) || null, live: (p?.sessionAuthority && p.sessionViewV2?.now && !p.sessionViewV2.now.stale ? String(p.sessionViewV2.now.label || '') : '') || null, task: p?.task || null };
       });
     }
     // The item ledger owns bot requests; transcript turns include harness reminders and omit older items.
@@ -1761,6 +1679,15 @@ const handle = async (req, res) => {
         repeated: result.repeated === true, queued: result.queued === true });
     } catch { return json(res, 503, { error: 'Coordination could not be confirmed.' }); }
   }
+  // R-35011: putting a waiting line away is stored on the bot, so the phone and the desktop agree.
+  if (url.pathname === '/api/bot/attention/dismiss' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req, 16 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
+    if (!body || Array.isArray(body) || Object.keys(body).some(key => !['id', 'key'].includes(key)) || !/^[a-f0-9]{12}$/.test(body.id || ''))
+      return json(res, 400, { error: 'Invalid request.' });
+    const result = bots.dismissAttention(body.id, body.key);
+    return json(res, result.error ? 400 : 200, result);
+  }
   if (url.pathname === '/api/bot/question/resolve' && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
@@ -1803,6 +1730,11 @@ const handle = async (req, res) => {
               : url.pathname === '/api/bot/profile/accept' ? bots.acceptProfile(body.id, body)
                 : url.pathname === '/api/bot/profile/dismiss' ? bots.dismissProfile(body.id)
             : bots.remove(body.id);
+      // The question closed after his screen was drawn. A tap is not sent and the card comes back as it now is, so the screen
+      // draws it closed. Words he wrote are never dropped: they go to the bot as his message.
+      if (result?.code === 'question-closed') result = body.questionAnswer?.kind === 'text' && body.questionAnswer.text
+        ? bots.send(body.id, body.questionAnswer.text, { owner: true, sendId: body.sendId })
+        : { ok: true, sent: false, code: result.code, question: result.question, notice: result.error };
     } catch (error) { result = { error: error.message || 'That did not work.' }; }
     return json(res, result.error ? 400 : 200, result);
   }
@@ -2454,19 +2386,19 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   draining = true;   // still accepting his messages: bots.closing stops new runs, so they queue (Noam 2 Nov: no refused messages during a restart)
   siteConsentHost?.close(); // revoke exact pending consent on any process replacement
   automatic.beginDrain();
-  await trialIntegration.close().catch(() => console.error('[trial] cleanup unconfirmed; retained ownership requires reconciliation'));
   console.log(`[bridge] stopping (${reason}); ${inFlight} request(s) in flight, ${streams.size} stream(s) open`);
   // Bot replies finish first (the phone keeps working meanwhile); new ones wait for the new bridge.
   if (bots.running.size) console.log(`[bridge] waiting for ${bots.running.size} bot repl${bots.running.size === 1 ? 'y' : 'ies'} to finish`);
   const { unfinished } = await bots.closeDown({ maxMs: Number(process.env.TC_RESTART_WAIT_MS) || 5 * 60 * 1000 });
   if (unfinished.length) console.log(`[bridge] ${unfinished.length} bot reply still running; it is re-run after the restart`);
   stopping = true;   // only now is new admission refused
-  for (const id of bots.queues.keys()) bots.saveQueue(id);
+  
   server.close();
   for (const res of streams) { try { res.write('retry: 1000\n\n'); res.end(); } catch { /* already gone */ } }
   const deadline = Date.now() + graceMs;
   while (inFlight > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
   server.closeIdleConnections?.();
+  bots.recordKeeper.close();
   process.exit(exitCode);
 }
 process.on('SIGTERM', () => { shutdownGracefully('SIGTERM'); });

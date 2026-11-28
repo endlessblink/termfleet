@@ -1,3 +1,4 @@
+import '../termcontrol/test/english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

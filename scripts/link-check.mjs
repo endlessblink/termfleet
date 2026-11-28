@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
-import { pendingChatQuestions } from '../termcontrol/bridge/continuation-review-observer.mjs';
+import { pendingChatQuestions } from '../termcontrol/bridge/question-state.mjs';
+import { chatStore } from '../termcontrol/bridge/chat-store.mjs';
 import { helperEventId } from '../termcontrol/bridge/helper-completions.mjs';
 
 const freshHost = (host, now) => Number.isSafeInteger(now) && host?.version === 1 && Number.isSafeInteger(host.observedAt)
@@ -66,8 +67,8 @@ export function scanHelperLinks(root, options = {}) {
   } catch { return { coverage: 'unknown', lostTotal: 0, bots, unknown: ['canonical-stores-unavailable'] }; }
   for (const entry of entries.filter(entry => entry.isDirectory())) {
     try {
-      const folder = path.join(root, entry.name), botFile = path.join(folder, 'bot.json'), chatFile = path.join(folder, 'chat.jsonl');
-      const botBytes = fs.readFileSync(botFile, 'utf8'), bot = readBotJson(folder), chatBytes = fs.readFileSync(chatFile, 'utf8');
+      const folder = path.join(root, entry.name), botFile = path.join(folder, 'bot.json');
+      const botBytes = fs.readFileSync(botFile, 'utf8'), bot = readBotJson(folder), chatBytes = chatStore(folder).text();
       const chat = chatBytes.split('\n').filter(Boolean).map(line => JSON.parse(line));
       if (!bot || typeof bot !== 'object' || Array.isArray(bot) || bot.id !== entry.name
         || !bot.generationId || !(bot.active || bot.provider) || !chat.every(row => row && typeof row === 'object' && !Array.isArray(row))
@@ -80,7 +81,7 @@ export function scanHelperLinks(root, options = {}) {
           || helperEventId(event.identity) !== key || typeof event.queueText !== 'string' || !event.queueText)) throw Error('Invalid dispatch identity');
       }
       const result = checkBot(bot, chat, options);
-      if (fs.readFileSync(botFile, 'utf8') !== botBytes || fs.readFileSync(chatFile, 'utf8') !== chatBytes) throw Error('Concurrent canonical write');
+      if (fs.readFileSync(botFile, 'utf8') !== botBytes || chatStore(folder).text() !== chatBytes) throw Error('Concurrent canonical write');
       if (Object.keys(result.counts).some(key => key.startsWith('unknown-'))) unknown.push(entry.name);
       bots.push({ id: bot.id, bot: bot.name || bot.id, ...result });
     } catch { unknown.push(entry.name); }

@@ -14,6 +14,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Runtime};
 
+#[path = "bot_chat.rs"]
+mod bot_chat;
 #[path = "helper_owner.rs"]
 mod helper_owner;
 #[path = "owner_exclusive_launch.rs"]
@@ -99,6 +101,10 @@ pub struct ManagedAgentLaunch {
     pub provider: String,
     pub task: String,
     pub model: Option<String>,
+    /// Continue this exact provider conversation (a finished helper's) instead of starting a new one. Only for Codex and Claude, only
+    /// in the card that ran it, and only when no live process holds that conversation (one writer per conversation).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resume: Option<String>,
     #[cfg(test)]
     #[serde(skip)]
     test_program: Option<String>,
@@ -170,6 +176,17 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         let name=if matches!(basename,"node"|"nodejs"){argv_word(&mut command)?}else{first};
         Ok(crate::pane_process::provider_for_process_name(&name))
     }
+    // The `codex` command is a node launcher; the agent is the native codex it starts, which holds the conversation (as the bridge's
+    // presence reads it). A launcher that holds no conversation itself and has exactly one child, a native codex, is not a second agent.
+    fn codex_launcher_of(pid:u32,children:&std::collections::HashSet<u32>)->bool {
+        let node=|pid:u32|File::open(format!("/proc/{pid}/cmdline")).ok().and_then(|mut f|argv_word(&mut f).ok())
+            .and_then(|first|Path::new(&first).file_name().and_then(|n|n.to_str()).map(|n|matches!(n,"node"|"nodejs")));
+        let holds_conversation=fs::read_dir(format!("/proc/{pid}/fd")).map(|fds|fds.flatten().any(|fd|fs::read_link(fd.path())
+            .is_ok_and(|target|target.to_string_lossy().contains("/.codex/sessions/")))).unwrap_or(true);
+        let only=(children.len()==1).then(||*children.iter().next().unwrap());
+        node(pid)==Some(true) && !holds_conversation
+            && only.is_some_and(|child|node(child)==Some(false) && provider_name(child).ok().flatten()==Some("codex"))
+    }
     let root = stat(input.pid)?;
     let provider = stat(input.provider_pid)?;
     if root.1 != input.root_start_time || provider.1 != input.provider_start_time { return Err("agent_input_process_changed".into()); }
@@ -194,7 +211,6 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         if sampled.len()>=256 || Instant::now()>deadline{return Err("agent_input_process_tree_unknown".into());}
         let sample=stat(pid)?;
         let provider=provider_name(pid)?;
-        if provider.is_some() && !parent_provider { candidates.push((pid,provider)); }
         sampled.insert(pid,sample);
         let mut tasks=0;
         let mut children=std::collections::HashSet::new();
@@ -209,7 +225,9 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
             }
         }
         if tasks==0{return Err("agent_input_process_tree_unknown".into());}
-        pending.extend(children.into_iter().map(|child|(child,parent_provider || provider.is_some())));
+        let launcher=!parent_provider && provider==Some("codex") && codex_launcher_of(pid,&children);
+        if provider.is_some() && !parent_provider && !launcher { candidates.push((pid,provider)); }
+        pending.extend(children.into_iter().map(|child|(child,parent_provider || (provider.is_some() && !launcher))));
     }
     if candidates!=vec![(input.provider_pid,Some("codex"))]{return Err("agent_input_provider_ambiguous_or_changed".into());}
     let mut identity = None;
@@ -238,6 +256,9 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         }
         if !complete { return Err("agent_input_session_unknown".into()); }
         let header: serde_json::Value = serde_json::from_slice(&header).map_err(|_| "agent_input_session_unknown")?;
+        // A sub-agent of the bound conversation keeps its own file open in the same process; it names the bound one as its parent.
+        if header["type"] == "session_meta" && header["payload"]["id"].as_str() != Some(input.session_id.as_str())
+            && header["payload"]["parent_thread_id"].as_str() == Some(input.session_id.as_str()) { continue; }
         if header["type"] != "session_meta" || header["payload"]["id"].as_str() != Some(input.session_id.as_str())
             || !name.ends_with(&format!("-{}.jsonl", input.session_id)) { return Err("agent_input_session_changed".into()); }
         let after = fs::metadata(&path).map_err(|_| "agent_input_session_unknown")?;
@@ -258,7 +279,10 @@ fn verify_managed_codex_input(_: &AgentSessionInput) -> Result<(), String> { Err
 
 impl ManagedAgentLaunch {
     pub fn new(provider: &str, task: &str, model: Option<String>) -> Self {
-        Self { version: 1, provider: provider.into(), task: task.into(), model, #[cfg(test)] test_program: None }
+        Self { version: 1, provider: provider.into(), task: task.into(), model, resume: None, #[cfg(test)] test_program: None }
+    }
+    pub fn resuming(provider: &str, conversation: &str, task: &str) -> Self {
+        Self { resume: Some(conversation.into()), ..Self::new(provider, task, None) }
     }
     fn validate(&self) -> Result<(), String> {
         if self.version != 1 || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
@@ -266,12 +290,18 @@ impl ManagedAgentLaunch {
             || self.model.as_ref().is_some_and(|model| self.provider != "claude" || model.is_empty()
                 || model.len() > 80 || !model.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.')))
         { return Err("managed_agent_launch_invalid".into()); }
+        if let Some(id) = &self.resume {
+            if !matches!(self.provider.as_str(), "codex" | "claude") || uuid::Uuid::parse_str(id).is_err() { return Err("managed_agent_resume_invalid".into()); }
+        }
         Ok(())
     }
     fn command(&self) -> CommandBuilder {
         #[cfg(test)]
         if let Some(program) = &self.test_program { return CommandBuilder::new(program); }
         let mut command = CommandBuilder::new(&self.provider);
+        if let Some(id) = &self.resume {
+            if self.provider == "codex" { command.arg("resume"); command.arg(id); } else { command.arg("--resume"); command.arg(id); }
+        }
         if self.provider == "opencode" { command.arg("--prompt"); }
         if let Some(model) = &self.model {
             command.arg("--model"); command.arg(model);
@@ -1406,15 +1436,19 @@ impl PtyManager {
                         || entry.handoff_operation_id.is_some() || entry.protected_source_operation.is_some()
                     { return Err("fresh_shell_requires_exact_ended_unreserved_managed_run".into()); }
                 } else if entry.managed_agent.is_some() {
-                    if entry.ended.load(Ordering::Acquire)
-                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(None))
-                    { return Err("managed_agent_ended_no_automatic_relaunch".into()); }
-                    if managed.is_some() && entry.managed_agent.as_ref() != managed {
+                    let ended = entry.ended.load(Ordering::Acquire)
+                        || !matches!(entry.child.try_lock().ok().and_then(|mut child| child.try_wait().ok()), Some(None));
+                    // An explicit resume of the same provider continues a finished run in its own card; nothing else relaunches.
+                    let resumes = managed.is_some_and(|launch| launch.resume.is_some()
+                        && entry.managed_agent.as_ref().is_some_and(|previous| previous.provider == launch.provider));
+                    if ended && !resumes { return Err("managed_agent_ended_no_automatic_relaunch".into()); }
+                    if !ended && resumes { return Err("managed_agent_resume_requires_ended_run".into()); }
+                    if !resumes && managed.is_some() && entry.managed_agent.as_ref() != managed {
                         return Err("managed_agent_launch_changed".into());
                     }
                 } else if managed.is_some() { return Err("managed_agent_existing_runtime_unsupported".into()); }
             } else if shell_after.is_some() { return Err("fresh_shell_original_run_unavailable".into()); }
-            else if managed.is_some() && self.persist_dir.as_ref().is_some_and(|dir| meta_path(dir, &id).exists()) {
+            else if managed.is_some_and(|launch| launch.resume.is_none()) && self.persist_dir.as_ref().is_some_and(|dir| meta_path(dir, &id).exists()) {
                 return Err("managed_agent_retained_runtime_no_automatic_relaunch".into());
             }
         }
@@ -1626,8 +1660,15 @@ impl PtyManager {
 
         // After restore resolution but before opening a PTY. Existing live
         // sessions returned above are reattached without disrupting their process.
+        if let Some(conversation) = managed.and_then(|launch| launch.resume.as_ref().map(|id| (launch.provider.clone(), id.clone()))) {
+            // One live writer per conversation, checked across every live process (the rule the cockpit already applies).
+            if crate::commands::agent_conversation_has_other_owner(conversation.0, conversation.1, id.clone()).unwrap_or(true) {
+                return Err("managed_agent_conversation_has_other_owner".into());
+            }
+        }
+        let managed_command = managed.map(|launch| if launch.resume.is_some() && launch.provider == "claude" { "claude --resume".to_string() } else { launch.provider.clone() });
         crate::provider_launch_policy::check_command(
-            managed.map(|launch|launch.provider.as_str()).or(command.as_deref()),
+            managed_command.as_deref().or(command.as_deref()),
             &dirs::home_dir().ok_or("provider policy home unavailable")?
                 .join(".local/share/terminal-workspace"),
             REVIVING_LIVE_AGENT.with(|flag| flag.get()),
@@ -2781,12 +2822,23 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };
+    // TF-222: age alone never removes a terminal on his map, or one holding a conversation that can be resumed. When the map cannot
+    // be read, nothing is pruned this time.
+    let Some(keep) = prune_keepers(dir) else {
+        return 0;
+    };
     let mut removed = 0usize;
+    let mut logged = std::collections::HashSet::new();
+    let mut archive_dir: Option<Option<std::path::PathBuf>> = None;
     for entry in entries.flatten() {
         let path = entry.path();
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        let stem = name.split('.').next().unwrap_or_default();
+        if keep.contains(stem) {
+            continue;
+        }
         // Only per-session artifacts are prunable; the lifecycle log, its rotated
         // generation, and the terminal matrix are directory-level state.
         let is_session_file = name.ends_with(".scrollback")
@@ -2802,11 +2854,74 @@ pub fn prune_persisted_state(dir: &Path) -> usize {
         if modified >= cutoff {
             continue;
         }
-        if fs::remove_file(&path).is_ok() {
+        // TF-227: never delete his words. An expired file is moved, byte for byte, into sessions-archive/pruned-<run>/ on the same
+        // disk; the pruned event names where it went. A file that cannot be moved stays where it is.
+        let Some(archive) = archive_dir.get_or_insert_with(|| {
+            let run = SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            dir.parent().map(|root| root.join("sessions-archive").join(format!("pruned-{run}")))
+        }) else {
+            continue;
+        };
+        if fs::create_dir_all(&*archive).is_err() {
+            continue;
+        }
+        if fs::rename(&path, archive.join(name)).is_ok() {
             removed += 1;
+            if logged.insert(stem.to_string()) {
+                if let Some(id) = decode_id(stem) {
+                    let mut event = PtySessionEvent::new(&id, "pruned");
+                    event.reason = Some(format!(
+                        "untouched for {PERSISTED_SESSION_RETENTION_DAYS} days, not on the map, no resumable conversation; moved to {}",
+                        archive.display()
+                    ));
+                    append_lifecycle_event(dir, &event);
+                }
+            }
         }
     }
     removed
+}
+
+/// Encoded ids (file-name stems) the retention pass must keep: every terminal the workspace map references, and every saved terminal
+/// whose description carries a provider conversation or the agent-terminal kind. None when the map exists but cannot be read.
+fn prune_keepers(dir: &Path) -> Option<std::collections::HashSet<String>> {
+    let mut keep = std::collections::HashSet::new();
+    if let Some(workspace) = dir.parent().map(|root| root.join("workspace.json")) {
+        if workspace.exists() {
+            let value: serde_json::Value = serde_json::from_slice(&fs::read(&workspace).ok()?).ok()?;
+            let state = value.get("state").unwrap_or(&value);
+            fn leaves(node: &serde_json::Value, out: &mut Vec<String>) {
+                if node.get("type").and_then(|t| t.as_str()) == Some("terminal") {
+                    if let Some(id) = node.get("id").and_then(|i| i.as_str()) { out.push(id.to_string()); }
+                }
+                if let Some(children) = node.get("children").and_then(|c| c.as_array()) {
+                    for child in children { leaves(child, out); }
+                }
+            }
+            for tab in state.get("tabs").and_then(|t| t.as_array()).into_iter().flatten() {
+                let Some(tab_id) = tab.get("id").and_then(|i| i.as_str()) else { continue };
+                let mut panes = Vec::new();
+                if let Some(layout) = tab.get("splitLayout") { leaves(layout, &mut panes); }
+                for pane in panes { keep.insert(encode_id(&format!("terminal-{tab_id}-{pane}"))); }
+            }
+        }
+    }
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { continue };
+        let Some(stem) = name.strip_suffix(".meta.json") else { continue };
+        let Ok(meta) = fs::read(&path).map(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).unwrap_or_default()) else { continue };
+        let conversation = meta.get("providerSessionId").and_then(|v| v.as_str()).is_some_and(|v| !v.is_empty());
+        let agent = meta.get("recoveryKind").and_then(|v| v.as_str()) == Some("agent-terminal");
+        if conversation || agent { keep.insert(stem.to_string()); }
+    }
+    Some(keep)
+}
+
+fn decode_id(stem: &str) -> Option<String> {
+    if stem.len() % 2 != 0 { return None; }
+    let bytes: Option<Vec<u8>> = (0..stem.len()).step_by(2).map(|i| u8::from_str_radix(&stem[i..i + 2], 16).ok()).collect();
+    String::from_utf8(bytes?).ok()
 }
 
 pub fn append_lifecycle_audit(id: &str, kind: &str, reason: Option<&str>) {
@@ -4073,9 +4188,23 @@ fn discard_partial_replay_prefix(base_offset: u64, data: String) -> (u64, String
 #[cfg(test)]
 mod tests {
     #[test]
+    fn a_resume_launch_continues_the_named_conversation_and_only_for_codex_or_claude() {
+        let id = "01a218b1-4484-7d33-afef-53fd40f380b0";
+        let codex = super::ManagedAgentLaunch::resuming("codex", id, "Continue.");
+        assert!(codex.validate().is_ok());
+        let argv: Vec<String> = codex.command().get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(argv, vec!["codex", "resume", id, "Continue."]);
+        let claude: Vec<String> = super::ManagedAgentLaunch::resuming("claude", id, "Continue.").command().get_argv().iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(claude, vec!["claude", "--resume", id, "Continue."]);
+        assert!(super::ManagedAgentLaunch::resuming("opencode", id, "Continue.").validate().is_err());
+        assert!(super::ManagedAgentLaunch::resuming("codex", "not-a-conversation", "Continue.").validate().is_err());
+        let old: super::ManagedAgentLaunch = serde_json::from_value(serde_json::json!({"version":1,"provider":"codex","task":"x","model":null})).unwrap();
+        assert_eq!(old.resume, None, "an older bridge's launch is still accepted and never resumes");
+    }
+    #[test]
     fn managed_launch_rejects_option_shaped_tasks_without_vendor_execution() {
         for task in ["--help"," -c bad","\n--resume"] {
-            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,test_program:None};
+            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,resume:None,test_program:None};
             assert!(launch.validate().is_err());
         }
     }
@@ -4093,7 +4222,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=super::PtyManager::with_persistence_dir(dir.join("sessions"));
         manager.ensure_managed_agent("private-siblings".into(),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
         let first=loop {
             if let (Ok(first),Ok(second))=(std::fs::read_to_string(dir.join("first")),std::fs::read_to_string(dir.join("second"))) {
@@ -4138,7 +4267,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=std::sync::Arc::new(super::PtyManager::with_persistence_dir(dir.join("sessions")));
         manager.ensure_managed_agent(format!("private-managed-{}",uuid::Uuid::new_v4()),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let summary=manager.list_sessions().into_iter().next().unwrap();
         let pid=summary.pid.unwrap();
         let stat=std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
@@ -7139,6 +7268,79 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retention_pass_keeps_map_terminals_and_resumable_conversations_and_logs_each_removal() {
+        // TF-222: age alone never removes a terminal on his map, or one holding a conversation that can be resumed.
+        let root = std::env::temp_dir().join(format!("tw-retention-keep-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("sessions");
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        std::fs::write(root.join("workspace.json"), br#"{"state":{"tabs":[{"id":"tab1","splitLayout":{"type":"split","children":[{"type":"terminal","id":"paneA"},{"type":"terminal","id":"paneB"}]}}]}}"#).expect("map");
+        let on_map = "terminal-tab1-paneA";
+        let resumable = "terminal-gone-paneR";
+        let unreferenced = "terminal-gone-paneX";
+        for id in [on_map, resumable, unreferenced] {
+            std::fs::write(super::scrollback_path(&dir, id), b"saved text").expect("scrollback");
+            let meta = if id == resumable { r#"{"providerSessionId":"01a21988-2f29-7de3-afd0-f349ab67e462","recoveryKind":"shell"}"# } else { r#"{"recoveryKind":"shell"}"# };
+            std::fs::write(super::meta_path(&dir, id), meta).expect("meta");
+        }
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs((super::PERSISTED_SESSION_RETENTION_DAYS + 1) * 86_400);
+        for id in [on_map, resumable, unreferenced] {
+            for path in [super::scrollback_path(&dir, id), super::meta_path(&dir, id)] {
+                std::fs::File::open(&path).expect("open").set_modified(old).expect("age");
+            }
+        }
+        let removed = super::prune_persisted_state(&dir);
+        assert_eq!(removed, 2, "only the unreferenced terminal's two files go");
+        assert!(super::scrollback_path(&dir, on_map).exists(), "a terminal on his map is kept");
+        assert!(super::scrollback_path(&dir, resumable).exists(), "a terminal holding a resumable conversation is kept");
+        assert!(!super::scrollback_path(&dir, unreferenced).exists());
+        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("removal logged");
+        assert!(log.contains(unreferenced) && log.contains("pruned"), "the removal is logged with its id");
+        assert!(!log.contains(on_map) && !log.contains(resumable));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn retention_pass_moves_expired_terminals_aside_and_never_deletes_their_text() {
+        // TF-227 (27 Nov: the cleanup deleted one of his terminals with no copy left): an expired terminal's files are moved,
+        // byte for byte, into sessions-archive next to sessions/, and the pruned event says where they went. Nothing is unlinked.
+        let root = std::env::temp_dir().join(format!("tw-retention-archive-{}-{:?}", std::process::id(), std::thread::current().id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("sessions");
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        std::fs::write(root.join("workspace.json"), br#"{"state":{"tabs":[]}}"#).expect("map");
+        let gone = "terminal-gone-paneX";
+        std::fs::write(super::scrollback_path(&dir, gone), b"his words from October").expect("scrollback");
+        std::fs::write(super::meta_path(&dir, gone), br#"{"recoveryKind":"shell"}"#).expect("meta");
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs((super::PERSISTED_SESSION_RETENTION_DAYS + 1) * 86_400);
+        for path in [super::scrollback_path(&dir, gone), super::meta_path(&dir, gone)] {
+            std::fs::File::open(&path).expect("open").set_modified(old).expect("age");
+        }
+        let moved = super::prune_persisted_state(&dir);
+        assert_eq!(moved, 2, "both files of the expired terminal are moved");
+        assert!(!super::scrollback_path(&dir, gone).exists(), "it leaves the live folder");
+        let archive = root.join("sessions-archive");
+        let scroll_name = super::scrollback_path(&dir, gone).file_name().unwrap().to_owned();
+        let found: Vec<_> = walk(&archive).into_iter().filter(|p| p.file_name() == Some(scroll_name.as_os_str())).collect();
+        assert_eq!(found.len(), 1, "the saved text is in the archive");
+        assert_eq!(std::fs::read(&found[0]).expect("read archived"), b"his words from October", "byte for byte");
+        let log = std::fs::read_to_string(super::lifecycle_log_path(&dir)).expect("logged");
+        assert!(log.contains(gone) && log.contains("pruned") && log.contains("sessions-archive"), "the event names where it went");
+        let _ = std::fs::remove_dir_all(&root);
+
+        fn walk(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+            let mut out = Vec::new();
+            if let Ok(entries) = std::fs::read_dir(dir) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    if path.is_dir() { out.extend(walk(&path)); } else { out.push(path); }
+                }
+            }
+            out
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { scoreChat } from './lib/score-chat.mjs';
+import { chatStore, parseLines } from '../termcontrol/bridge/chat-store.mjs';
 
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
 const since = arg('--since') ? new Date(arg('--since')).getTime() : Date.now() - 24 * 3600_000;
@@ -18,7 +19,9 @@ for (const id of fs.readdirSync(root)) {
   const dir = path.join(root, id);
   let bot; try { bot = JSON.parse(fs.readFileSync(path.join(dir, 'bot.json'), 'utf8')); } catch { continue; }
   if (only && !String(bot.name).toLowerCase().includes(only.toLowerCase())) continue;
-  let chat; try { chat = fs.readFileSync(path.join(dir, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { continue; }
+  let chat;
+  try { chat = parseLines(chatStore(dir).text()); }
+  catch (error) { if (fs.existsSync(path.join(dir, 'chat-store.json'))) { console.error(`The record of ${bot.name} could not be read, so nothing is scored: ${error.message}`); process.exit(1); } continue; }
   const stats = scoreChat(chat, { since, until, name: bot.name });
   try {
     const helpers = JSON.parse(fs.readFileSync(path.join(dir, 'helpers.json'), 'utf8')).filter((h) => Number(h.at) >= since && Number(h.at) <= until);

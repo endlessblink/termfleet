@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as contract from '../bridge/reply-contract.mjs';
 import { plainOldUpdate } from '../app/task-card.mjs';
+import { reportRows, reportHtml } from '../app/report-rows.mjs';
 import { chromium } from 'playwright';
 
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
@@ -12,11 +13,11 @@ const renderer = html.slice(start, end) + "return `<div class=\"rich\">${out.joi
 const messageStart = html.indexOf('function messageHtml(');
 const messageEnd = html.indexOf('\n}', messageStart) + 2;
 const botLine = html.split('\n').find(line => line.includes("if(m.role==='bot')return"));
-const { richText, renderBot } = new Function('replyParts', 'mapReplyProse', 'plainOldUpdate', `${renderer}\n${html.slice(messageStart, messageEnd)}
+const { richText, renderBot } = new Function('replyParts', 'mapReplyProse', 'plainOldUpdate', 'reportRows', 'reportHtml', `${renderer}\n${html.slice(messageStart, messageEnd)}
   const ui = en => en, icon = () => '', goAheadAsk = () => false, replyDetailsHtml = () => '';
   const bot = {name:'Assistant'}, when = '', data = {messages:[]};
   return { richText, renderBot: m => { ${botLine} } };
-`)(contract.replyParts, contract.mapReplyProse, plainOldUpdate);
+`)(contract.replyParts, contract.mapReplyProse, plainOldUpdate, reportRows, reportHtml);
 
 test('browser literals respect tilde and backtick fence type and length and retain pasted tags', () => {
   for (const [open, inner, close] of [['~~~~text', '```\n~~~', '~~~~'], ['````text', '```\n~~~', '````'], ['~~~text', '```', '']]) {

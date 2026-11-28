@@ -6,6 +6,7 @@ import {loadStrictRequirementsSnapshot} from './bot-requirements-command.mjs';
 import {withFileMutationLock} from '../../scripts/lib/helper-history.mjs';
 import {ownerReportSourceBinding,ownerReportSourcesDigest} from './owner-report-source.mjs';
 import {createReportOnlyGrant} from './owner-report-recovery.mjs';
+import {onRecord} from './chat-store.mjs';
 import {buildOwnerLaunchSourceProfile,ownerLaunchTask} from './owner-launch-profile.mjs';
 import {resolveProject} from './projects.mjs';
 import {observeProviderPresence} from './inventory.mjs';
@@ -218,7 +219,9 @@ export function createExclusiveOwnerLauncher({bots,workspacePath,callerOptions={
     const requestId=randomUUID(),tabId=randomUUID(),paneId=`terminal-${tabId}-${randomUUID()}`,deliveryId=`D-${randomBytes(4).toString('hex')}`;
     const sources=ownerLaunchRequestSources({dir:bots.reqDir(),requestIds:claim.requestIds,botId:id,claimId:claim.claimId,paneId,deliveryId});
     const task=ownerLaunchTask({brief:sources.brief,delivery:deliveryId}),framedSha256=hash(task),at=bots.now();
-    const chatSources=ownerLaunchChatSources(readOwnerLaunchSource(chatFile,{jsonl:true}).text,claim.messageId),stop={report:bot.coordinationReportStopId??null,helper:bot.helperStop??null};
+    // The old file keeps its strict read; a moved bot's chat comes from the record (the keeper reads it there too, and checks the same row hashes).
+    const chatText=onRecord(bots.folder(id))?bots.chat(id).strictText():readOwnerLaunchSource(chatFile,{jsonl:true}).text;
+    const chatSources=ownerLaunchChatSources(chatText,claim.messageId),stop={report:bot.coordinationReportStopId??null,helper:bot.helperStop??null};
     const envelope={version:1,kind:'owner-report-exclusive-launch-v1',authorityId:snapshot.authorityId,callerReceiptRef:caller.callerReceiptRef,botId:id,generationId:caller.generationId,issuingTurnId:caller.issuingTurnId,callerSessionId:caller.sessionId,
      ownerAuthorityRevision:bot.ownerAuthorityRevision??0,claimId:claim.claimId,ownerMessageId:claim.messageId,requestIds:[...claim.requestIds],requestId,tabId,paneId,projectId:project.id,checkout:project.cwd,task,deliveryId,framedSha256,claimJson:JSON.stringify(claim),helperStopJson:JSON.stringify(stop.helper),reportStopId:stop.report,...chatSources,requestEventSha256s:sources.requestEventSha256s,createdAt:at,expiresAt:Math.min(grant.expiresAt,at+30000)};
     // Keep the native schema's frozen order, including question rows before owner.

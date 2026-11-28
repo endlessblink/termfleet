@@ -21,7 +21,9 @@ export async function recoverBotHelpers({ bots, panes, items, readAsk, readScree
       if (!pane?.alive || pane.sleeping || pane.attention || !pane.sessionId || !['codex', 'claude', 'opencode'].includes(pane.provider)) continue;
       const state = stateOf(pane);
       if (state!=='idle'||pane.turn!=='idle'||pane.pendingTools===true||pane.producing) continue;
-      const work = items.filter((item) => !item.locked && active.has(item.status) && item.source === `bot:${bot.id}` && item.assigned?.at(-1)?.pane === id);
+      if (bots.handOffs?.overAt?.(bot.id, id) != null) continue; // its hand-off says the work is over: nothing to recover
+      const work = items.filter((item) => !item.locked && active.has(item.status) && item.source === `bot:${bot.id}` && item.assigned?.at(-1)?.pane === id
+        && !bots.deliveries?.notArrived(bot.id, item.assigned.at(-1).delivery)); // what never reached it is not its unfinished work
       if (!work.length) continue;
       const last = lastAt(pane);
       const assignedAt = Math.max(...work.map((item) => Number(item.assigned.at(-1).at) || 0), Number(helper.at) || 0);
@@ -48,7 +50,7 @@ export async function recoverBotHelpers({ bots, panes, items, readAsk, readScree
       const receipt = { pane: id, sessionId: pane.sessionId, reason: state, episode, delivered, at: now, error: delivered ? null : result?.error || 'delivery unconfirmed' };
       const status = delivered ? 'nudge delivered; resumption is not yet confirmed' : `nudge failed: ${receipt.error}`;
       bots.append(bot.id, { role: 'helper-recovery', ...receipt, text: `Your ${state} terminal ${id}: ${status}.` });
-      bots.wake(bot.id, `Automatic helper recovery: ${id} was ${state} with unfinished assigned work; ${status}. Read its result and verify progress. Preserve this conversation and its work. If it remains blocked, inspect the cause before replacing it; never answer Noam's approvals yourself.`);
+      bots.wake(bot.id, `Automatic helper recovery: ${id} was ${state} with unfinished assigned work; ${status}. Read its result and verify progress. Preserve this conversation and its work. If it remains blocked, inspect the cause before replacing it; never answer Noam's approvals yourself.`, undefined, { about: { pane: id, kind: 'recovery' } });
       log(`[helper recovery] ${JSON.stringify(receipt)}`);
       receipts.push(receipt);
     }

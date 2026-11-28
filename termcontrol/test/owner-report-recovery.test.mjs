@@ -39,7 +39,7 @@ test('receiver enforces current owner sources, runtime route and every execution
  const original=f.bots.read(f.id),record=original.ownerAssignments[key];assert.ok(f.bots.ownerReportReceiverState(f.id,key));
  const mutations=[
   b=>b.paused=true,b=>b.blocked={},b=>b.retry={},b=>b.providerSwitch={},b=>b.failedProviderSwitch={},
-  b=>b.inflight={},b=>b.queued=[{text:'new work'}],b=>b.generationId='changed',b=>b.active='claude',
+  b=>b.inflight={},b=>b.generationId='changed',b=>b.active='claude',
   b=>b.sessions.codex='changed',b=>b.helperStop={id:'stopped'},b=>b.coordinationReportStopId='stop',
   b=>b.ownerAssignments[key].reportObservation.resultCapture.text='changed',
   b=>b.ownerAssignments[key].report.state='delivered',
@@ -50,6 +50,7 @@ test('receiver enforces current owner sources, runtime route and every execution
  const read=f.bots.read.bind(f.bots);
  try{for(const mutate of mutations){const current=structuredClone(original);mutate(current);f.bots.read=id=>id===f.id?current:read(id);assert.equal(f.bots.ownerReportReceiverState(f.id,key),null,String(mutate));}}
  finally{f.bots.read=read;}
+ f.bots.queues.add(f.id,'new work');assert.equal(f.bots.ownerReportReceiverState(f.id,key),null,'waiting work');f.bots.queues.set(f.id,[]);
  const chat=f.bots.strictTaskChat.bind(f.bots);f.bots.strictTaskChat=id=>[...chat(id),{id:'new-owner',role:'operator',text:'different work'}];
  assert.equal(f.bots.ownerReportReceiverState(f.id,key),null,'new owner turn cannot receive an old automatic answer');f.bots.strictTaskChat=chat;
  f.bots.running.set(f.id,{});assert.equal(f.bots.ownerReportReceiverState(f.id,key),null);f.bots.running.delete(f.id);

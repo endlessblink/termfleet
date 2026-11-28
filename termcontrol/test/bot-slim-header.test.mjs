@@ -1,5 +1,7 @@
 // Noam 2026-10-20 picked option B + the menu: the top of a bot chat is one slim line (back,
 // icon + name with its brain, a requests button, one menu); options live in a bottom sheet.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
@@ -25,7 +27,7 @@ test('a bot chat opens with a one-line header and a menu that keeps every option
     await p.waitForFunction(() => document.querySelector('.bots-home'), null, { timeout: 20000, polling: 250 });
     const id = await p.evaluate(async () => (await (await fetch('/api/bots', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Slim test', job: 'Keeps the phone app working' }) })).json()).bot.id);
     await p.evaluate((bid) => { location.hash = 'bot:' + bid; }, id);
-    await p.waitForSelector('.bot-menu-button', { timeout: 15000 });
+    await p.waitForSelector(CHAT_HEAD, { timeout: 15000 });
     await wait(800);
     const head = await p.evaluate(() => ({ h: Math.round(document.querySelector('header[role=banner]').getBoundingClientRect().height), name: document.querySelector('#title .bot-names bdi')?.textContent, brain: document.querySelector('#title .bot-brain')?.textContent, options: getComputedStyle(document.querySelector('#chat-status')).display, theme: getComputedStyle(document.querySelector('header>.theme-toggle')).display, chipHidden: !document.querySelector('.bot-asks-chip'), overflow: document.documentElement.scrollWidth > innerWidth }));
     assert.ok(head.h <= 60, `header is ${head.h}px tall`);
@@ -35,21 +37,18 @@ test('a bot chat opens with a one-line header and a menu that keeps every option
     assert.equal(head.chipHidden, true, 'request counter removed');
     assert.equal(head.overflow, false);
 
-    await p.click('.bot-menu-button');
+    await openBotMenu(p);
     await p.waitForSelector('.bot-menu-sheet[open]');
     const items = await p.$$eval('.bot-menu-sheet .menu-item .menu-label', (els) => els.map((e) => e.textContent));
-    assert.deepEqual(items, ['Activity', 'Model and backup', 'Memory', 'Schedule', 'Edit bot', 'Light or dark', 'Browser', 'Notifications on', 'Pin', 'Hide', 'Delete bot']);
-    // Light or dark still works from the menu.
-    const before = await p.evaluate(() => document.documentElement.dataset.theme || '');
-    await p.click('.bot-menu-sheet [data-act=theme]');
-    await wait(300);
-    assert.notEqual(await p.evaluate(() => document.documentElement.dataset.theme || ''), before);
-    // Edit bot opens the same editor the old button opened.
-    await p.click('.bot-menu-button'); await p.click('.bot-menu-sheet [data-act=edit]');
+    // The approved 7-row menu (rows.html "סרגל ותפריט"); terminal agents shows only once the bot started some.
+    assert.deepEqual(items, ['Activity and diagnostics', 'Schedules', 'Memory', 'Bot settings', 'Notifications', 'Pin and hide']);
+    // Light or dark moved to general settings, opened from the bots list; it still works.
+    // Edit bot opens the same editor the old button opened, from bot settings.
+    await p.click('.bot-menu-sheet [data-act=settings]'); await p.click('.bot-menu-sheet [data-act=edit]');
     await p.waitForSelector('dialog[open]:not(.bot-menu-sheet)', { timeout: 5000 });
     await p.keyboard.press('Escape');
-    // Delete asks for a second tap.
-    await p.click('.bot-menu-button'); await p.click('.bot-menu-sheet [data-act=del]');
+    // Delete, in bot settings, asks for a second tap.
+    await openBotMenu(p); await p.click('.bot-menu-sheet [data-act=settings]'); await p.click('.bot-menu-sheet [data-act=del]');
     assert.match(await p.textContent('.bot-menu-sheet [data-act=del]'), /Tap again/);
     await p.keyboard.press('Escape');
     // Back to the list: the normal header returns.

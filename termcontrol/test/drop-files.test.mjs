@@ -3,6 +3,7 @@
 // attach like the paperclip: pictures as tiles, other files as name+size chips, and the
 // bot is handed every file. The desktop engine gives real files, or only their
 // file:// addresses (text/uri-list), which the PC's own server reads.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

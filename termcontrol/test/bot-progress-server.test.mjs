@@ -33,7 +33,7 @@ out({type:'thread.started',thread_id:'synthetic-progress-server'});
 out({type:'item.completed',item:{id:'progress',type:'agent_message',text:'Checking the delayed fixture.'}});
 out({type:'item.started',item:{id:'work',type:'command_execution',command:'synthetic delayed check'}});
 const timer=setInterval(()=>{if(!fs.existsSync(${JSON.stringify(release)}))return;clearInterval(timer);
-out({type:'item.completed',item:{id:'final',type:'agent_message',text:'The fixture returned two findings.'}});
+out({type:'item.completed',item:{id:'final',type:'agent_message',text:'בבדיקה נמצאו שני ממצאים.'}});
 out({type:'turn.completed'});},10);
 }
 `, { mode: 0o755 });
@@ -106,7 +106,7 @@ out({type:'turn.completed'});},10);
     const steps=page.locator('details.steps-fold',{has:page.getByText('Checking the delayed fixture.',{exact:true})});
     await steps.locator('summary').click();
     await steps.getByText('Checking the delayed fixture.',{exact:true}).waitFor();
-    assert.equal(await page.getByText('The fixture returned two findings.', { exact: true }).count(), 0);
+    assert.equal(await page.getByText('בבדיקה נמצאו שני ממצאים.', { exact: true }).count(), 0);
     pages.push(page);
   }
   const earlier = 'Where is the finecut project folder?';
@@ -131,7 +131,7 @@ out({type:'turn.completed'});},10);
   assert.equal((await get()).messages.some(row => row.side), false, 'outdated name acknowledgement is withheld');
   fs.writeFileSync(release, 'release');
   for (const page of pages) {
-    const final = page.getByText('The fixture returned two findings.', { exact: true }).filter({ visible: true });
+    const final = page.getByText('בבדיקה נמצאו שני ממצאים.', { exact: true }).filter({ visible: true });
     await final.waitFor();
     assert.equal(await final.count(), 1);
     assert.equal(await page.locator('details.steps-fold li').filter({hasText:/^Checking the delayed fixture\.$/,visible:true}).count(), 1);

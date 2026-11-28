@@ -42,6 +42,8 @@ pub struct SimpleRequest {
     pub model: Option<String>,
     pub task: String,
     pub cwd: String,
+    /// The conversation a closed card's finished helper continues in its new card (send door, 26 Nov): Codex or Claude only.
+    pub resume: Option<String>,
     pub raw: Value,
 }
 
@@ -117,6 +119,11 @@ pub fn classify(raw: &str, now_ms: u128) -> Option<SimpleRequest> {
         Some(Value::String(m)) if provider == "claude" && valid_model(m) => Some(m.clone()),
         _ => return None,
     };
+    let resume = match record.get("resume") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(id)) if matches!(provider, "codex" | "claude") && is_uuid(id) => Some(id.clone()),
+        _ => return None,
+    };
     let created_at = record.get("createdAt")?.as_f64()?;
     if !created_at.is_finite() || (now_ms as f64) - created_at > MAX_AGE_MS as f64 {
         return None;
@@ -128,6 +135,7 @@ pub fn classify(raw: &str, now_ms: u128) -> Option<SimpleRequest> {
         model,
         task: task.to_string(),
         cwd: cwd.to_string(),
+        resume,
         raw: value.clone(),
     })
 }
@@ -409,7 +417,10 @@ impl Starter for DaemonStarter {
             send_existing_managed_request(DaemonRequest::EnsureManagedAgentSession {
                 id: session_id.to_string(),
                 cwd: Some(request.cwd.clone()),
-                launch: crate::pty::ManagedAgentLaunch::new(&request.provider, &request.task, request.model.clone()),
+                launch: match &request.resume {
+                    Some(conversation) => crate::pty::ManagedAgentLaunch::resuming(&request.provider, conversation, &request.task),
+                    None => crate::pty::ManagedAgentLaunch::new(&request.provider, &request.task, request.model.clone()),
+                },
                 cols: Some(START_COLS),
                 rows: Some(START_ROWS),
             })
@@ -478,6 +489,16 @@ mod tests {
             }
         }
         base.to_string()
+    }
+
+    #[test]
+    fn a_closed_cards_finished_helper_continues_its_conversation_only_with_a_valid_id_for_codex_or_claude() {
+        let id = "01a218b1-4484-7d33-afef-53fd40f380b0";
+        let ok = classify(&request_json(json!({"provider": "codex", "resume": id})), 1_000_100).expect("a valid resume is a backend start");
+        assert_eq!(ok.resume.as_deref(), Some(id));
+        assert_eq!(classify(&request_json(json!({"provider": "codex"})), 1_000_100).expect("plain start").resume, None);
+        assert!(classify(&request_json(json!({"provider": "codex", "resume": "not-an-id"})), 1_000_100).is_none());
+        assert!(classify(&request_json(json!({"provider": "shell", "resume": id})), 1_000_100).is_none());
     }
 
     #[derive(Default)]

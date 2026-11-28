@@ -25,7 +25,7 @@ const event = (n) => ({ state: 'observed', at: n, text: `helper ${n} finished`, 
 const files = (folder) => fs.readdirSync(folder).sort();
 
 test('each store has one file and the Work Order store is named by the Work Order module', () => {
-  assert.deepEqual(BOT_STORES.map((s) => s.file), ['work-order.json', 'queue.json', 'helper-events.json']);
+  assert.deepEqual(BOT_STORES.map((s) => s.file), ['work-order.json', 'helper-events.json']);
   assert.equal(BOT_STORES.some((s) => s.fields.includes('inflight')), false, 'the desktop app reads the reply in progress from bot.json');
   assert.equal(BOT_STORES[0], WORK_ORDER_STORE);
   const fields = BOT_STORES.flatMap((s) => s.fields);
@@ -36,24 +36,24 @@ test('only the files whose content changed are written, and a bot with nothing i
   const folder = folderOf();
   writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill' });
   assert.deepEqual(files(folder), ['bot.json']);
-  writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) }, queued: ['waits'] });
-  assert.deepEqual(files(folder), ['bot.json', 'helper-events.json', 'queue.json']);
+  writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) } });
+  assert.deepEqual(files(folder), ['bot.json', 'helper-events.json']);
   const helperBefore = fs.statSync(path.join(folder, 'helper-events.json')).ino;
-  writeBotState(folder, { ...readBotState(folder), queued: ['waits', 'second'] });
+  writeBotState(folder, { ...readBotState(folder), job: 'second' });
   assert.equal(fs.statSync(path.join(folder, 'helper-events.json')).ino, helperBefore, 'the helper events were not rewritten');
-  assert.deepEqual(readBotState(folder), { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) }, queued: ['waits', 'second'] });
+  assert.deepEqual(readBotState(folder), { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) }, job: 'second' });
   // emptied, not forgotten: the file stays and says so
-  const emptied = readBotState(folder); delete emptied.queued;
+  const emptied = readBotState(folder); delete emptied.helperEvents;
   writeBotState(folder, emptied);
-  assert.equal('queued' in readBotState(folder), false);
+  assert.equal('helperEvents' in readBotState(folder), false);
   assert.equal(fs.existsSync(path.join(folder, COMMIT_FILE)), false);
 });
 
 test('a reader that catches a save in progress reads again and gets one whole snapshot', () => {
   const folder = folderOf();
-  writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill', queued: ['one'] });
+  writeBotState(folder, { id: 'abcdefabcdef', name: 'Quill', helperEvents: { e1: event(1) } });
   const oldSettings = fs.readFileSync(path.join(folder, 'bot.json'), 'utf8');
-  writeBotState(folder, { id: 'abcdefabcdef', name: 'Renamed', queued: ['one', 'two'] });
+  writeBotState(folder, { id: 'abcdefabcdef', name: 'Renamed', helperEvents: { e1: event(1), e2: event(2) } });
   const newSettings = fs.readFileSync(path.join(folder, 'bot.json'), 'utf8');
   // The reader's first look gets the settings from before the save and the waiting messages from after it.
   let looks = 0;
@@ -61,7 +61,7 @@ test('a reader that catches a save in progress reads again and gets one whole sn
   const seen = readBotState(folder, { read, strict: true });
   assert.ok(looks > 1, 'it looked again');
   assert.equal(seen.name, 'Renamed');
-  assert.deepEqual(seen.queued, ['one', 'two']);
+  assert.deepEqual(seen.helperEvents, { e1: event(1), e2: event(2) });
   assert.equal(JSON.parse(newSettings).name, 'Renamed');
 });
 

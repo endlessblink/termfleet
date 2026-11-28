@@ -8,7 +8,7 @@ import { openBotChat } from './fixtures/bot-chat-page.mjs';
 
 const html = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const server = fs.readFileSync(new URL('../bridge/server.mjs', import.meta.url), 'utf8');
-const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+const bots = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
 
 test('the bot view carries the per-reply item list', () => {
   assert.match(server, /view\.details = replyDetails\(view\.messages, itemsView\(\{ source: `bot:\$\{view\.bot\.id\}`/);

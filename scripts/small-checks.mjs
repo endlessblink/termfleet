@@ -19,7 +19,7 @@ check('the live release is the newest built one', () => {
   return live === newest ? `live ${newest}` : `live ${live} but newest is ${newest}`;
 });
 check('TermControl answers on its port', async () => {
-  const r = await fetch('http://127.0.0.1:7810/api/trial-chat/state', { redirect: 'manual' });
+  const r = await fetch('http://127.0.0.1:7810/api/bots', { redirect: 'manual' });
   return r.status === 401 || r.status === 200 ? `HTTP ${r.status} (alive, sign-in required)` : `HTTP ${r.status}`;
 });
 check('Claude usage reading is fresh (under 30 minutes)', () => {

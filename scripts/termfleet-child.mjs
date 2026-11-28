@@ -3,8 +3,6 @@
 // Works from inside a TermFleet pane (becomes a child of that pane) and from
 // anywhere else (becomes a top-level instance). Never use tmux/Konsole for this.
 //
-//   Original owner: termfleet-child spawn --provider codex --project-id ID [--json]
-//   The host frames the current request; reservation is not task receipt.
 //   termfleet-child spawn --provider claude --task "Write tests for the export dialog"
 //   termfleet-child spawn --provider claude --task-file prompt.md --cwd DIR
 //   termfleet-child spawn --provider claude --dropoff HANDOFF.md [--cwd DIR]
@@ -15,10 +13,10 @@
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
 import { spawn as launch, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { homedir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { paneSidecarPath, statusDir } from "./lib/agent-status-paths.mjs";
 import { ancestors, argv as procArgv, isProviderProcess } from "./lib/single-chat-owner.mjs";
 import { resolveCodexPaneId } from "./lib/codex-pane-owner.mjs";
@@ -31,6 +29,7 @@ import { memoryGuard } from "./lib/spawn-guards.mjs";
 import { explainTaskRoute, explainProviderRoute } from "./lib/task-router.mjs";
 import { assertProviderLaunch } from "./lib/provider-launch-policy.mjs";
 import { resolveBotCaller } from './lib/bot-caller.mjs';
+import { askStart, settleStart, START_ENTRY_ENV } from './lib/start-door.mjs';
 import { prepareScopedChild } from './lib/scoped-child-transport.mjs';
 
 const VERSION = "2.0.0";
@@ -78,7 +77,15 @@ function recordChoice(entry) {
   } catch { /* the start itself does not depend on the record */ }
 }
 
+let nested = false; // this command is a step of termfleet-team start, which says what became of it
+/** The app's own answer, kept as the entry's answer when this command was the whole start. */
+function settleFromApp(text) {
+  if (nested) return;
+  let made = {}; try { made = JSON.parse(text); } catch { /* unreadable */ }
+  if (made.ok === true) settleStart('started', { pane: made.childPaneId }); else settleStart('refused', { reason: made.detail || made.reason || 'The app did not confirm a new terminal. Check the map before starting again.' });
+}
 function fail(message, code = 1) {
+  settleStart('refused', { reason: message });
   // A preflight rejection must remain actionable when this CLI is used through pipes.
   writeSync(2, `termfleet-child: ${message}\n`);
   process.exit(code);
@@ -245,9 +252,10 @@ export function stageChildTask(text) {
 function resolveTask(options) {
   const given = ["task", "task-file", "dropoff"].filter((key) => options[key] !== undefined);
   if (given.length !== 1) fail(`give exactly one of --task, --task-file, --dropoff\n${USAGE}`);
-  const stash = (text, label) => {
-    // Long text never rides on a command line: the child reads it from a private file.
-    const file = stageChildTask(text);
+  const stash = (text, label, staged = null) => {
+    // Long text never rides on a command line: the child reads it from a private file. A file already staged in that store is used
+    // as it is (its exact path is what a receipt names: the send door's closed-card continue).
+    const file = staged || stageChildTask(text);
     // A bare "Read <file>" pointer names no work, so the card had nothing to show as the
     // helper's Goal and fell back to the agent's own guess (report 2026-10-14). The goal
     // rides in front of the pointer, where the opening-request reader finds it.
@@ -301,7 +309,9 @@ function resolveTask(options) {
     if (!existsSync(file) || !statSync(file).isFile()) fail(`--task-file not found: ${file}`);
     const text = readFileSync(file, "utf8").trim();
     if (!text) fail("--task-file is empty");
-    return stash(text, options.title ?? text.split("\n")[0].slice(0, 80));
+    const store = join(dataRoot(), "child-tasks");
+    const staged = dirname(file) === store && basename(file).startsWith(HELPER_TASK_PREFIX) && !lstatSync(file).isSymbolicLink() ? file : null;
+    return stash(text, options.title ?? text.split("\n")[0].slice(0, 80), staged);
   }
   const text = options.task.trim();
   if (!text) fail("--task is empty");
@@ -418,6 +428,7 @@ async function spawnScopedCommand(options, cwd) {
   while (Date.now() < deadline) {
     if (existsSync(resultPath)) {
       const result = readFileSync(resultPath, 'utf8'); rmSync(resultPath);
+      settleFromApp(result);
       writeSync(1, result + '\n');
       let ok = false;
       try { ok = JSON.parse(result).ok === true; } catch { /* malformed remains failed */ }
@@ -438,15 +449,16 @@ async function spawnCommand(options) {
   } catch (error) {
     fail(error.message, 2);
   }
-  if (options['scope-reservation'] !== undefined) return spawnScopedCommand(options, cwd);
-  const ownerLaunchCaller=resolveBotCaller();
-  if (ownerLaunchCaller?.workflowScope?.kind === 'owner-request-v1') {
-    const supported=new Set(['provider','project-id','json']);
-    if(Object.keys(options).some(key=>!supported.has(key))||options.provider!=='codex'||typeof options['project-id']!=='string')
-      fail('Prospective report launch supports only: termfleet-child spawn --provider codex --project-id <project> [--json]. Task, path and advanced launch options are unsupported; no child request was published.',3);
-    const {startOwnerAssignment}=await import('./lib/owner-report-client.mjs');
-    const receipt=await startOwnerAssignment(ownerLaunchCaller.workflowScope.claimId,options['project-id']);writeSync(1,JSON.stringify(receipt)+'\n');process.exit(receipt.ok?0:3);
+  // A bot's start goes through the one door (start-door.mjs); called by termfleet-team it is already that entry.
+  const bot = resolveBotCaller();
+  if (bot && options['project-id'] !== undefined && !['task', 'task-file', 'dropoff'].some(key => options[key] !== undefined)) {
+    const args = ['start']; for (const [key, value] of Object.entries(options)) args.push(`--${key}`, ...(value === true ? [] : [String(value)]));
+    process.exit(spawnSync(process.execPath, [fileURLToPath(new URL('./termfleet-team.mjs', import.meta.url)), ...args], { stdio: 'inherit' }).status ?? 1);
   }
+  nested = Boolean(process.env[START_ENTRY_ENV]);
+  const entry = bot ? askStart({ form: options.dropoff ? 'handover' : 'task', provider: typeof options.provider === 'string' ? options.provider : null, project: options['project-id'] || null, cwd, why: typeof options.why === 'string' ? options.why : null }) : null;
+  if (entry?.refused) fail(`not started: ${entry.refused}`, 4);
+  if (options['scope-reservation'] !== undefined) return spawnScopedCommand(options, cwd);
   const projectId=options["project-id"];
   if(projectId!==undefined && (!/^[A-Za-z0-9_-]{1,120}$/.test(projectId) || !options.cwd || options.near || options.replace || options.dropoff))fail("--project-id requires --cwd and a new task; it cannot inherit, replace or hand over a card",2);
   const caller = projectId ? {} : resolveCaller();
@@ -543,7 +555,11 @@ async function spawnCommand(options) {
     const freshness = capsuleFreshness(retainedManifest);
     if (!freshness.ok) fail(`handoff source changed before queue publication: ${freshness.reason}`,2);
   }
-  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, createdAt: Date.now() };
+  // --resume <conversation>: the new card continues a finished helper's own conversation (its old card was closed). Codex only from
+  // the send door; the terminal service checks that no live process holds that conversation.
+  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handoff && !projectId ? options.resume : undefined;
+  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
+  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
   // Write then rename, so the app never reads a half-written request.
   writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600 });
   renameSync(`${requestPath}.tmp`, requestPath);
@@ -553,6 +569,7 @@ async function spawnCommand(options) {
     if (existsSync(resultPath)) {
       const text = readFileSync(resultPath, "utf8");
       rmSync(resultPath, { force: true });
+      settleFromApp(text);
       writeSync(1, `${text}\n`);
       let ok = false;
       try {

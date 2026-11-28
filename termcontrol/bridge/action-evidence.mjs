@@ -90,7 +90,7 @@ export function retrieveActionEvidence({ query, bot_id, requests = [], now = Dat
   try {
     const items = requests.slice(0, 15).map(item => {
       const events = query({ bot_id, request_id: item.id, limit: 5 }).filter(e => e.bot_id === bot_id && e.request_ids?.includes(item.id));
-      return { request_id: item.id, status: item.status, owner: item.where || null, assignment_receipt: item.delivery || null,
+      return { request_id: item.id, status: item.status, owner: item.where || null, assignment_receipt: item.delivery || null, ...(item.arrival ? { arrival: item.arrival } : {}),
         events, fresh: events.some(e => { const age = now - Date.parse(e.created_at); return age >= 0 && age <= maxAgeMs; }),
         missing: events.length ? 'Tool success is not product completion; no scheduling reason unless recorded.' : 'No recorded action outcome for this request.' };
     });

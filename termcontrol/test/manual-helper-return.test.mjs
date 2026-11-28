@@ -46,7 +46,7 @@ test('new intake-time return runs once under global automatic pause without drai
  const f=await fixture(t);assert.equal(f.calls,1);await f.observe();await settle(f);
  assert.equal(f.calls,2);assert.equal(f.bots.read(f.id).agentTask.helperReturn.state,'produced-unverified');
  await f.observe();assert.equal(f.calls,2);
- assert.equal(f.bots.read(f.id).queued,undefined);assert.equal(f.bots.messages(f.id).filter(r=>r.role==='operator').length,0);
+ assert.equal(f.bots.queues.get(f.id).length,0);assert.equal(f.bots.messages(f.id).filter(r=>r.role==='operator').length,0);
  assert.equal(f.bots.agentTask({...f.input,helperReturn:undefined}).ok,false,'replay binds opt-in capability');
  const restored=new Bots({dir:f.bots.dir});restored.requirementsDir=f.bots.reqDir();restored.drain=()=>{throw Error('No replay');};restored.resumeInterrupted();assert.equal(restored.read(f.id).agentTask.helperReturn.state,'produced-unverified');
 });
@@ -59,7 +59,7 @@ for(const mode of ['no-opt-in','parent-denial','stop','new-owner','pending-quest
  if(mode==='new-helper-turn')f.state.activeTurn='new-turn';
  if(mode==='changed-session')f.pane.sessionId='different-session';
  if(mode==='draining')f.state.draining=true;
- if(mode==='queue'){const b=f.bots.read(f.id);b.queued=['unrelated'];f.bots.writeHelperState(b);}
+ if(mode==='queue')f.bots.queues.add(f.id,'unrelated');
  if(mode==='foreign-enrollment'){const helper={...f.helper,parentCaller:{...f.helper.parentCaller,issuingTurnId:'foreign'}};fs.writeFileSync(path.join(f.bots.folder(f.id),'helpers.json'),JSON.stringify([helper]));}
  if(mode==='expired'){const b=f.bots.read(f.id);b.agentTask.helperReturn.expiresAt=Date.now()-1;f.bots.writeHelperState(b);}
  if(mode==='restart-claimed'){const b=f.bots.read(f.id);b.agentTask.helperReturn.state='claimed';b.inflight={agentTask:true,returnEventId:f.receipt.eventId};f.bots.writeHelperState(b);const restored=new Bots({dir:f.bots.dir});restored.resumeInterrupted();}

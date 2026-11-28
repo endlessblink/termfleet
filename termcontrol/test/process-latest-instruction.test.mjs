@@ -8,7 +8,7 @@ test('the process list times an agent from its latest instruction and lists each
   assert.match(src, /latest\.set\(h\.paneId, h\)/);
 });
 test('the standing rules tell a bot to interrupt the running job when the goal changes', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /termfleet-team send --interrupt <who>/);
   assert.match(src, /A new instruction otherwise waits behind the old job/);
 });

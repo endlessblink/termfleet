@@ -13,6 +13,7 @@ import { withPassedOn, takeSteer } from '../bridge/side-reply.mjs';
 export const audit = 'Audit TermFleet end to end with a strict, evidence-based review: trace user messages through request tracking, assignment, worker acknowledgement, execution, verification, status updates, and replies. Investigate missing or stale updates, workers linked to the wrong chat, misleading running/completed states, unanswered requests, user checks that cannot actually be performed, lost context during provider switches, and whether Claude cloud can be connected for real task submission and result retrieval. For each failure, identify the root cause with code and runtime evidence, distinguish confirmed facts from hypotheses, and propose a concrete fix with a regression test; explicitly inspect missing evidence instead of guessing or treating queued delivery, assignment, or tool success as completion. Prioritize by user impact, explain any sequential or parallel scheduling decisions from recorded evidence, and return an actionable repair plan with clear acceptance criteria and remaining unknowns—do not spend money, publish, delete, or claim fixes without verification.';
 export const tail = 'השאלה נשמרה בתור של העבודה; עדיין אין אישור שהעובד קרא אותה.';
 const words = s => s.replace(/\s+/gu, ' ').trim();
+const rewrite = 'About: the end-to-end audit\n\nThe audit traces each message from request to reply and checks every status update on the way.\n\nNext: I report what it finds.';
 const setup = t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-readable-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -81,8 +82,9 @@ test('real main-turn and side-loop answers reach the same pre-publication guard'
   const socket = path.join(dir, 'daemon.sock'); fs.writeFileSync(socket, '');
   let release;
   const bots = new Bots({ dir: path.join(dir, 'bots'), checks: { home, socket }, bins: { claude: '/bin/true' },
-    // The reply contract asks a reply over 90 words to be rewritten once; the rewrite (second run) answers at once and is shown as it is.
-    run: () => { if (release) return Promise.resolve({ text: audit }); return new Promise(resolve => { release = resolve; }); },
+    // The reply contract holds a reply over 90 words and asks for it once more; the rewrite (second run) meets the contract and is the one
+    // shown (S1.7: a reply that fails a check is never shown, not even on the second try).
+    run: () => { if (release) return Promise.resolve({ text: rewrite }); return new Promise(resolve => { release = resolve; }); },
     side: async () => ({ text: `REPLY: ${audit}\nPASS_ON: no` }) });
   bots.ownerWordsBase = path.join(dir, 'owner-words');
   const { bot } = bots.create({ name: 'Formatting turns', cwd: os.tmpdir() });
@@ -108,7 +110,8 @@ test('real main-turn and side-loop answers reach the same pre-publication guard'
   release({ text: audit });
   await until(() => !bots.running.has(bot.id));
   const main = bots.messages(bot.id).filter(m => m.role === 'bot' && !m.side).at(-1);
-  assert.equal(words(main.text), audit);
+  assert.equal(words(main.text), words(rewrite));
+  assert.ok(bots.messages(bot.id).some(m => m.publication?.draft === audit), 'the overlong first answer is kept as a held draft');
   assert.ok(main.text.includes('\n\n'));
   assert.equal(structureProblem(main.text), null);
   bots.postEcho(bot.id, [`bot:${host.id}`, `group:${group.id}`], { role: 'bot', text: audit });

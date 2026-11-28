@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { captureContinuation, evaluateContinuation, quietDiagnosticReply } from '../bridge/helper-continuation.mjs';
+import { captureContinuation, evaluateContinuation } from '../bridge/helper-continuation.mjs';
 
 const identity = { botId: 'abcdef123456', paneId: 'terminal-one', incarnation: '100', provider: 'codex', sessionId: 'session-one', turnId: 'turn-one', kind: 'completion' };
 const item = (overrides = {}) => ({ id: 'R-1', source: 'bot:abcdef123456', status: 'assigned', assigned: [{ pane: 'terminal-one', at: 100, delivery: 'D-12345678' }], open: [], evidence: [], note: '', ...overrides });
@@ -124,15 +124,4 @@ test('another assigned item cannot disappear behind a terminal first item', () =
 
 test('terminal status without explicit empty open metadata cannot resolve', () => {
   assert.equal(evaluate([item({ status: 'done', statusAt: 120, evidence: [{ at: 120, what: 'Checks passed.' }], open: undefined })]).state, 'unknown');
-});
-
-const diagnostic = { diagnosticOnly: true, ownerChanged: false, hasQuestion: false, hasMedia: false, error: false, stopped: false };
-test('only exact empty/protocol/hollow diagnostic replies are quiet', () => {
-  for (const text of ['', '  ', 'NOTHING_NEW', 'Nothing new.', 'No change.', 'No changes.']) assert.equal(quietDiagnosticReply({ ...diagnostic, text }), true, text);
-  for (const text of ['No changes. Tests failed.', 'NOTHING_NEW but an approval is needed', 'The repair is ready for you to try.', 'No change to the database; the queue is broken.', 'Should I continue?', '[question]Choose[/question]']) assert.equal(quietDiagnosticReply({ ...diagnostic, text }), false, text);
-});
-
-test('mixed work, owner input, questions, media, errors, stops and unknown flags preserve replies', () => {
-  for (const flags of [{ diagnosticOnly: false }, { ownerChanged: true }, { hasQuestion: true }, { hasMedia: true }, { error: true }, { stopped: true }, { ownerChanged: undefined }]) assert.equal(quietDiagnosticReply({ ...diagnostic, text: 'NOTHING_NEW', ...flags }), false);
-  assert.equal(quietDiagnosticReply({ ...diagnostic, text: null }), false);
 });

@@ -47,7 +47,7 @@ test('ordinary authenticated owner task gets exactly one helper return across re
  assert.equal(f.calls().length,2);assert.equal(reopened.read(f.id).ownerTaskReturn.helperReturn.state,'produced-unverified');
  assert.match(reopened.messages(f.id).findLast(m=>m.role==='bot').text,/independently read and verified/);
  assert.equal(reopened.messages(f.id).filter(m=>m.role==='operator').length,1);
- assert.equal(reopened.messages(f.id).some(m=>m.agentTask),false);assert.equal(reopened.read(f.id).queued,undefined);
+ assert.equal(reopened.messages(f.id).some(m=>m.agentTask),false);assert.equal(reopened.queues.get(f.id).length,0);
 });
 for(const mode of ['not-authenticated','stop','new-owner','pending-question','helper-question','queue','declined','pending','unknown-id','restart-claimed','scope-mismatch','generation','provider','expired','per-bot-pause','signed-owner-mismatch','dropped','context'])test(`ordinary owner return refuses ${mode}`,async t=>{
  const f=await fixture(t,{genuine:mode!=='not-authenticated',toolState:['declined','pending','unknown-id'].includes(mode)?mode:'completed'});
@@ -56,7 +56,7 @@ for(const mode of ['not-authenticated','stop','new-owner','pending-question','he
  if(mode==='new-owner')f.bots.append(f.id,{role:'operator',text:'New owner correction'});
  if(mode==='pending-question')f.bots.append(f.id,{role:'bot',text:'',question:{text:'Approval?',options:['Yes','No']}});
  if(mode==='helper-question')f.state.question={text:'Approval required'};
- if(mode==='queue'){const b=f.bots.read(f.id);b.queued=['unrelated'];f.bots.writeHelperState(b);}
+ if(mode==='queue')f.bots.queues.add(f.id,'unrelated');
   if(mode==='generation'){
    const b=f.bots.read(f.id),previousGeneration=b.generationId;
    b.generationId='different-generation';
@@ -131,7 +131,7 @@ for(const phase of ['before-event','after-event'])for(const mode of ['duplicate-
 
 test('private CLI original plus follow reaches passive completion then one owner return across restart',async t=>{
  const f=await fixture(t,{configuredProvider:'claude',fallback:'codex',helperRows:historicalAndFollow,passive:true});
- assert.equal(f.calls().length,1);assert.equal(f.bots.read(f.id).queued,undefined);
+ assert.equal(f.calls().length,1);assert.equal(f.bots.queues.get(f.id).length,0);
  assert.equal(f.bots.read(f.id).ownerTaskReturn.helperReturn.eventId,f.event.eventId);
  const reopened=f.open();reopened.resumeInterrupted();await f.observer(reopened)();await settle(reopened,f.id);await f.observer(reopened)();
  assert.equal(f.calls().length,2);assert.equal(reopened.read(f.id).ownerTaskReturn.helperReturn.state,'produced-unverified');

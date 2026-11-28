@@ -34,6 +34,21 @@ export function nextRunAt(days, time, from = Date.now()) {
   return null;
 }
 
+// The words a routine is explained by in the chat (reminder.html direction A, his pick R-36035): a short name, what it is,
+// what the bot is asked to do, how it checks, and why. Written by whoever creates or edits the routine; all optional.
+export const ROUTINE_WORDS = { name: 60, about: 400, does: 600, how: 600, why: 400 };
+export function routineWords(given = {}) {
+  const words = {};
+  for (const [key, max] of Object.entries(ROUTINE_WORDS)) {
+    if (given[key] == null) continue;
+    const value = String(given[key]).replace(/\s+/g, ' ').trim();
+    if (!value) continue;
+    if (value.length > max) return { error: `The ${key} is too long (at most ${max} characters).` };
+    words[key] = value;
+  }
+  return { words };
+}
+
 export function describeDays(days) {
   const sorted = [...new Set(days)].sort();
   if (sorted.length === 7) return 'Every day';
@@ -79,8 +94,10 @@ export class Routines {
     return this.data.routines.filter((r) => r.pane === paneId);
   }
 
-  create({ pane, text, days, time, createdBy = null }) {
+  create({ pane, text, days, time, createdBy = null, ...given }) {
     this.load();
+    const told = routineWords(given);
+    if (told.error) return told;
     const body = String(text || '').trim();
     const cleanDays = [...new Set((days || []).map(Number).filter((d) => d >= 0 && d <= 6))];
     if (!body) return { error: 'Write the message to send.' };
@@ -88,8 +105,48 @@ export class Routines {
     if (!cleanDays.length) return { error: 'Pick at least one day.' };
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(time))) return { error: 'Pick a time.' };
     const routine = { id: crypto.randomBytes(5).toString('hex'), pane, text: body, days: cleanDays, time, enabled: true,
-      createdAt: this.now(), nextRunAt: nextRunAt(cleanDays, time, this.now()), lastRunAt: null, lastResult: null, ...(createdBy ? { createdBy } : {}) };
+      createdAt: this.now(), nextRunAt: nextRunAt(cleanDays, time, this.now()), lastRunAt: null, lastResult: null, ...(createdBy ? { createdBy } : {}), ...told.words };
     this.data.routines.push(routine);
+    this.save();
+    // Accepted without its words (old callers keep working), but said in one line, so new routines get them by habit.
+    const note = ['name', 'does', 'why'].some((k) => routine[k]) ? undefined
+      : `The explanation is missing: add --name, --does and --why (or "termfleet-team routine explain ${routine.id}") so the chat can say what it is and why.`;
+    return note ? { ok: true, routine, note } : { ok: true, routine };
+  }
+
+  /** E-25: a run's real outcome, from the turn it started (not ok when it ended with something not done). Delivery alone is not ok. */
+  recordOutcome(id, { ok, reason = null, at = this.now() } = {}) {
+    this.load();
+    const routine = this.data.routines.find((r) => r.id === id);
+    if (!routine) return { error: 'No such schedule.' };
+    routine.lastResult = { at, ok: Boolean(ok), ...(ok ? {} : { reason: String(reason || 'not done').slice(0, 300) }) };
+    this.save();
+    return { ok: true, routine };
+  }
+
+  /** E-25: a routine's text may be changed by its owner (a bot fixing what its own routine depends on, a moved file for one). */
+  edit(id, { text } = {}) {
+    this.load();
+    const routine = this.data.routines.find((r) => r.id === id);
+    if (!routine) return { error: 'No such schedule.' };
+    const body = String(text || '').trim();
+    if (!body) return { error: 'Write the message to send.' };
+    if (body.length > 20_000) return { error: 'That message is too long for a schedule.' };
+    routine.text = body;
+    routine.editedAt = this.now();
+    this.save();
+    return { ok: true, routine };
+  }
+
+  /** Adds or changes the plain words a routine is explained by (its creator writes them; the screen never invents them). */
+  explain(id, given = {}) {
+    this.load();
+    const routine = this.data.routines.find((r) => r.id === id);
+    if (!routine) return { error: 'No such schedule.' };
+    const told = routineWords(given);
+    if (told.error) return told;
+    if (!Object.keys(told.words).length) return { error: 'Write at least one of: name, about, does, how, why.' };
+    Object.assign(routine, told.words);
     this.save();
     return { ok: true, routine };
   }

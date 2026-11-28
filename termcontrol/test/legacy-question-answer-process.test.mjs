@@ -28,7 +28,7 @@ test('exact retained original after legacy collision accepts one typed answer an
    const answer={kind:'choice',optionId:q.id+':0'};
    assert.equal(validateInteractiveAnswer(bots.messages(bot.id),q.id,answer).ok,true,'same enabled card must validate against whole durable history');
    assert.deepEqual(fs.readFileSync(file),before,'projection and validation do not record approval');
-   const sent=bots.send(bot.id,'ignored',{answerTo:q.id,questionAnswer:answer,sendId:'isolated-exact-answer'});
+   const sent=bots.send(bot.id,'ignored',{owner:true,answerTo:q.id,questionAnswer:answer,sendId:'isolated-exact-answer'});
    assert.equal(sent.ok,true,sent.error);
    for(let i=0;i<100&&(bots.running.size||bots.queues.get(bot.id)?.length);i++)await new Promise(r=>setTimeout(r,5));
    assert.equal(runs,1);
@@ -36,8 +36,8 @@ test('exact retained original after legacy collision accepts one typed answer an
    assert.equal(answers.length,1);assert.equal(answers[0].text,'Yes, add pictures');
    assert.equal(answers[0].questionAnswer.optionId,answer.optionId);
    assert.equal(validateInteractiveAnswer(reload.messages(bot.id),q.id,answer).code,'question-closed');
-   assert.equal(reload.send(bot.id,'ignored',{answerTo:q.id,questionAnswer:answer,sendId:'isolated-exact-answer'}).repeated,true);
-   assert.equal(reload.send(bot.id,'ignored',{answerTo:q.id,questionAnswer:answer,sendId:'isolated-new-answer'}).code,'question-closed');
+   assert.equal(reload.send(bot.id,'ignored',{owner:true,answerTo:q.id,questionAnswer:answer,sendId:'isolated-exact-answer'}).repeated,true);
+   assert.equal(reload.send(bot.id,'ignored',{owner:true,answerTo:q.id,questionAnswer:answer,sendId:'isolated-new-answer'}).code,'question-closed');
    assert.equal(runs,1);console.log(JSON.stringify({accepted:true,answerCount:answers.length,runs,closedAfterReload:true,noExternalAction:true}));
   `;
   const child=spawnSync(process.execPath,['--input-type=module','-e',source],{encoding:'utf8',env:{...process.env,TF_LEGACY_PROCESS_DIR:root,TC_CONFIG_DIR:path.join(root,'config'),XDG_CONFIG_HOME:path.join(root,'xdg'),XDG_DATA_HOME:path.join(root,'data'),TERMFLEET_OWNER_WORDS_DIR:path.join(root,'owner-words'),TERMFLEET_REQUESTS_DIR:path.join(root,'requirements'),TERMFLEET_REQUIREMENTS_DIR:path.join(root,'requirements')},timeout:15000});
@@ -71,7 +71,7 @@ test('authenticated private HTTP choice accepts the retained legacy-collision ca
  for(let n=0;n<200&&(!fs.existsSync(calls)||readBotState(path.join(cfg,'bots',bot.id)).inflight);n++)await new Promise(r=>setTimeout(r,10));
  assert.equal(fs.readFileSync(calls,'utf8').trim().split('\n').length,1);await stop();await start();
  const replay=await post('/api/bot/send',input,cookie);assert.equal(replay.status,200);assert.equal((await replay.json()).repeated,true);
- const duplicate=await post('/api/bot/send',{...input,sendId:'new-http-once'},cookie);assert.equal(duplicate.status,400);assert.equal((await duplicate.json()).code,'question-closed');
+ const duplicate=await post('/api/bot/send',{...input,sendId:'new-http-once'},cookie);const refused=await duplicate.json();assert.equal(duplicate.status,200);assert.equal(refused.code,'question-closed');assert.equal(refused.sent,false);assert.equal(refused.question.status,'answered','the card comes back as it now is');
  const chat=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse),answers=chat.filter(row=>row.answerTo===q.id);assert.equal(answers.length,1);assert.equal(answers[0].id,receipt.message.id);assert.equal(answers[0].questionAnswer.optionId,q.id+':0');assert.ok(fs.readFileSync(file).subarray(0,before.length).equals(before));
  assert.equal(fs.readFileSync(calls,'utf8').trim().split('\n').length,1);assert.equal(fs.readFileSync(pause,'utf8'),'Private question test remains paused.');
 });

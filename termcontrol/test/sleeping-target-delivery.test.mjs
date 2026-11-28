@@ -46,12 +46,8 @@ test('a sleeper that cannot be woken is an honest "not sent", never a silent sto
 
 test('the send command records "Handed to" and a follow only for a message that was actually sent, not one that was only stored', () => {
   const source = fs.readFileSync(new URL('../../scripts/termfleet-team.mjs', import.meta.url), 'utf8');
-  assert.match(source, /if \(!receipt\.queued\) recordInBot\(\{ role: 'handoff', pane: pane\.id, to: name, text: text\.trim\(\)\.slice\(0, 600\) \}\);/,
-    'no hand-off row at store time');
-  assert.doesNotMatch(source, /receipt\.queued && !flags\.observe && botFolder\(\) && !\(reservation \? settleOwnReservation\(delivery, 'promote'\)/,
-    'a stored message does not promote or enrol a follow');
-  assert.match(source, /receipt\.queued && !reservation && !flags\.observe && botFolder\(\) && !recordHelper\(\{[^}]*followed: true, reserved: \{ delivery, at: Date\.now\(\)/,
-    'its follow is only reserved: inactive until the receiver record proves the read');
-  assert.match(source, /if \(receipt\.queued\) return out\(`\$\{pane\.profile\?\.name \|\| pane\.project \|\| pane\.id\} has not read the message yet/,
+  assert.doesNotMatch(source, /recordInBot\(\{ role: 'handoff', pane: pane\.id, to: name, text: text/, 'the command never draws "Handed to": the delivery entry does, on receipt');
+  assert.match(source, /if \(receipt\.queued && follows && !asked && !follow\(sentAs\)\)/, 'its follow waits for that entry');
+  assert.match(source, /if \(receipt\.queued && !receipt\.unverified\) return out\(`\$\{pane\.profile\?\.name \|\| pane\.project \|\| pane\.id\} has not read the message yet/,
     'an ask whose message was only stored says so and starts no follow');
 });

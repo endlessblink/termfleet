@@ -16,7 +16,7 @@ export function createBotBatchSnapshot({ bots, routines, currentPanes, unsavedWo
     const panes = owned.map(h => inventory.panes.find(p => p.id === h.paneId)).filter(p => p && p.alive !== false);
     const plan = botClosePlan({ bot, panes: inventory.panes, routines: routines.forPane(`bot:${id}`), watches: bots.watches(id), helperClosed:h => inventory.daemon && helperClosed(id,h) });
     const side = bots.sides.get(id);
-    let blocked = bots.running.has(id) || bot.state === 'needs-you' || raw.inflight || raw.retry || raw.providerSwitch || raw.handover || (raw.queued || []).length || (bots.queues.get(id) || []).length || side?.busy || side?.pending?.length || side?.inflight?.length
+    let blocked = bots.running.has(id) || bot.state === 'needs-you' || raw.inflight || raw.retry || raw.providerSwitch || raw.handover || (bots.queues.get(id) || []).length || side?.busy || side?.pending?.length || side?.inflight?.length
       ? 'It is working, waiting for you, or has queued work. Check it individually first.' : null;
     if (owned.some((h,i) => inventory.panes.filter(p => p.id === h.paneId).length > 1 || (!inventory.panes.some(p => p.id === h.paneId && p.alive !== false) && !(inventory.daemon && closures[i][1]))) || (panes.length && !inventory.daemon)) blocked ||= 'A helper cannot be verified. Check its terminal first.';
     const sessions = panes.map(p => ({ id:p.id, session:p.sessionId || p.runtimeSessionId || null, pid:p.pid || null, startedAt:p.startedAt || null, turn:p.turn || null, producing:Boolean(p.producing), lastActiveAt:p.lastActiveAt || null }));

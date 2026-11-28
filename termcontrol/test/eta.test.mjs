@@ -32,7 +32,7 @@ test('durations come from helper start to completion event, and silly values are
 test('a bot\'s terminal digest carries the timing line and the standing rules demand an estimate', () => {
   const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
   assert.match(src, /timingLine\(/);
-  assert.match(src, /never answer that you have no ETA/i);
+  assert.match(fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8'), /never answer that you have no ETA/i);
 });
 
 test('a hand-off row carries the usual duration from past runs, and the screen shows it', () => {

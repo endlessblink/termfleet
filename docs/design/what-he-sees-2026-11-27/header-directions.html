@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ראש רשימת הבוטים: שלושה כיוונים מינימליסטיים</title>
+<style>
+  :root{
+    --base:#0a0a0b;--side:#101012;--raised:#1a1a1d;--hover:#202023;
+    --line:#2a2a2e;--line-strong:#46464b;
+    --text:#ececee;--text-2:#a1a1a8;--text-3:#8a8a91;
+    --ring:#7188a6;--waiting:#dcb875;--primary:#e0795a;
+    --ui:Rubik,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--base)}
+  body{margin:0;font-family:var(--ui);font-weight:400;color:var(--text);background:var(--base);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .page{max-width:1040px;margin:0 auto;padding:40px 24px 120px}
+  h1{font-size:19px;font-weight:500;margin:0 0 44px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:48px 40px;align-items:start}
+  h2{font-size:15px;font-weight:500;margin:0 0 4px}
+  .cap{font-size:13px;color:var(--text-3);margin:0 0 16px;max-width:34ch}
+  svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  button{font:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+  .side{background:var(--side);border-radius:12px;padding:10px 10px 8px;width:300px;max-width:100%}
+  .bar{display:flex;align-items:center;gap:2px}
+  .ico{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;border:0;background:none;color:var(--text-3);padding:0;position:relative}
+  .ico:hover{background:var(--hover);color:var(--text)}
+  .push{margin-inline-start:auto}
+  .dot::after{content:"";position:absolute;top:7px;inset-inline-end:7px;width:6px;height:6px;border-radius:50%;background:var(--primary)}
+  .bot{display:flex;align-items:center;gap:11px;padding:9px 6px;font-size:14.5px;color:var(--text-2)}
+  .bot .av{width:26px;height:26px;border-radius:8px;background:var(--raised);flex:none}
+  .bot .need{margin-inline-start:auto;color:var(--waiting);font-size:12px}
+  .num{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .num.low{color:var(--waiting)}
+
+  /* A · one row; what is left is the divider line itself */
+  .a .ico[aria-selected="true"]{color:var(--text)}
+  .a .ico[aria-selected="true"]::before{content:"";position:absolute;bottom:3px;inset-inline:13px;height:2px;border-radius:2px;background:var(--text)}
+  .a .plus{color:var(--primary)}
+  .a .rule{display:flex;gap:6px;margin:8px 4px 8px;direction:ltr}
+  .a .rule span{flex:1;height:2px;border-radius:2px;background:var(--line);overflow:hidden}
+  .a .rule b{display:block;height:100%;background:var(--text-3)}
+  .a .rule .low b{background:var(--waiting)}
+
+  /* B · today's two rows, unboxed; what is left as two numbers */
+  .b .ico[aria-selected="true"]{color:var(--text);background:var(--raised)}
+  .b .plus{background:var(--primary);color:#16110f}
+  .b .plus:hover{background:#ea8a6c;color:#16110f}
+  .b .left{display:flex;gap:12px;margin-inline-start:auto;margin-inline-end:8px;background:none;border:0;padding:6px 2px}
+  .b .bar + .bar{margin-top:2px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+
+  /* C · quietest: three tabs and one add; the rest inside "more"; what is left as two dots */
+  .c .ico[aria-selected="true"]{color:var(--text)}
+  .c .plus{color:var(--primary)}
+  .c .left{display:flex;gap:6px;align-items:center;margin-inline-start:auto;margin-inline-end:6px;background:none;border:0;padding:10px 4px}
+  .c .left i{width:7px;height:7px;border-radius:50%;background:var(--text-3)}
+  .c .left i.low{background:var(--waiting)}
+  .c .bar{padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-health" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+  <symbol id="i-group" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></symbol>
+</defs></svg>
+
+<div class="page">
+  <h1>ראש רשימת הבוטים: שלושה כיוונים</h1>
+  <div class="grid">
+
+    <div class="a">
+      <h2>א · שורה אחת</h2>
+      <p class="cap">הסמלים של היום בשורה אחת. מה שנשאר בחשבונות הוא הקו שמתחת: חצי ל-Claude, חצי ל-Codex.</p>
+      <div class="side">
+        <div class="bar">
+          <button class="ico dot" role="tab" aria-selected="true" title="בוטים"><svg><use href="#i-bot"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מסופים"><svg><use href="#i-term"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מצב"><svg><use href="#i-health"/></svg></button>
+          <button class="ico push" title="חיפוש"><svg><use href="#i-search"/></svg></button>
+          <button class="ico plus" title="בוט חדש"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico dot" title="עוד: קבוצה חדשה, התראות, כישורים"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="rule" title="Claude נשאר 37% · Codex נשאר 8%"><span><b style="width:37%"></b></span><span class="low"><b style="width:8%"></b></span></div>
+        <div class="bot"><span class="av"></span>health-coach_dev</div>
+        <div class="bot"><span class="av"></span>Freelance-desk_dev<span class="need">◆</span></div>
+        <div class="bot"><span class="av"></span>pc-helper</div>
+      </div>
+    </div>
+
+    <div class="b">
+      <h2>ב · שתי שורות, מספרים בלבד</h2>
+      <p class="cap">המבנה של היום בלי שינוי. מה שנשאר מוצג כשני מספרים קטנים, בלי פסים ובלי אותיות. צהוב כשנשאר מעט.</p>
+      <div class="side">
+        <div class="bar">
+          <button class="ico dot" role="tab" aria-selected="true" title="בוטים"><svg><use href="#i-bot"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מסופים"><svg><use href="#i-term"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מצב"><svg><use href="#i-health"/></svg></button>
+          <button class="left" title="Claude נשאר 37% · Codex נשאר 8%"><span class="num">37</span><span class="num low">8</span></button>
+          <button class="ico dot" title="התראות"><svg><use href="#i-bell"/></svg></button>
+        </div>
+        <div class="bar">
+          <button class="ico" title="חיפוש"><svg><use href="#i-search"/></svg></button>
+          <button class="ico plus push" title="בוט חדש"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico" title="קבוצה חדשה"><svg><use href="#i-group"/></svg></button>
+          <button class="ico" title="עוד"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="bot"><span class="av"></span>health-coach_dev</div>
+        <div class="bot"><span class="av"></span>Freelance-desk_dev<span class="need">◆</span></div>
+        <div class="bot"><span class="av"></span>pc-helper</div>
+      </div>
+    </div>
+
+    <div class="c">
+      <h2>ג · הכי שקט</h2>
+      <p class="cap">שלוש לשוניות ופלוס אחד. חיפוש, קבוצה והתראות עוברים לתוך „עוד”. מה שנשאר הוא שתי נקודות: אפורה כשיש, צהובה כשנשאר מעט.</p>
+      <div class="side">
+        <div class="bar">
+          <button class="ico dot" role="tab" aria-selected="true" title="בוטים"><svg><use href="#i-bot"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מסופים"><svg><use href="#i-term"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מצב"><svg><use href="#i-health"/></svg></button>
+          <button class="left" title="Claude נשאר 37% · Codex נשאר 8%"><i></i><i class="low"></i></button>
+          <button class="ico plus" title="בוט חדש"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico dot" title="עוד: חיפוש, קבוצה חדשה, התראות"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="bot"><span class="av"></span>health-coach_dev</div>
+        <div class="bot"><span class="av"></span>Freelance-desk_dev<span class="need">◆</span></div>
+        <div class="bot"><span class="av"></span>pc-helper</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

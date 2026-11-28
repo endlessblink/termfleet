@@ -146,7 +146,7 @@ struct FreshScopeSnapshot {
     items:Vec<FreshScopeItem>,target:Option<()>,scope_grant_binding:String,
 }
 
-fn bounded_bytes_at(parent:&File,name:&str,limit:u64)->Result<Vec<u8>, &'static str>{
+pub(super) fn bounded_bytes_at(parent:&File,name:&str,limit:u64)->Result<Vec<u8>, &'static str>{
     let file = open_at(parent,name,false)?;
     if file.metadata().map_err(|_|"scoped_source_invalid")?.len()>limit{return Err("scoped_source_invalid");}
     let mut bytes=Vec::new();file.take(limit+1).read_to_end(&mut bytes).map_err(|_|"scoped_source_invalid")?;
@@ -322,10 +322,7 @@ impl OwnerSources {
             ||current["fallback"]!=snapshot["fallback"]||current["sessions"]["codex"]!=session
             || !(snapshot["fallback"].is_null()||matches!(snapshot["fallback"].as_str(),Some("codex"|"claude"))&&snapshot["fallback"]!=snapshot["configuredProvider"])
             || current["paused"]==true||!current["providerSwitch"].is_null() {return Err("admission_provider");}
-        let chat=open_at(&bot_dir,"chat.jsonl",false)?;
-        if chat.metadata().map_err(|_|"admission_receipt")?.len()>64*1024*1024{return Err("admission_receipt");}
-        let mut bytes=Vec::new();chat.take(64*1024*1024+1).read_to_end(&mut bytes).map_err(|_|"admission_receipt")?;
-        if bytes.len()>64*1024*1024{return Err("admission_receipt");}
+        let bytes=super::bot_chat::bytes(&bot_dir,64*1024*1024).map_err(|_|"admission_receipt")?;
         let rows=strict_jsonl(&bytes)?;let original:Vec<_>=rows.iter().filter(|r|r["id"]==scope["originMessageId"]).collect();
         if original.len()!=1||original[0]["role"]!="operator"||!original[0]["from"].is_null()||original[0]["deleted"]==true
             ||rows.iter().rev().find(|r|r["role"]=="operator").is_none_or(|r|r["id"]!=scope["originMessageId"])
@@ -430,7 +427,7 @@ impl super::PtyManager {
             return Err("scoped_grant_invalid");
         }
         let bots=directory(&sources.bots)?;let bot=open_at(&bots,&capture.owner_id,true)?;
-        let messages=strict_jsonl(&bounded_bytes_at(&bot,"chat.jsonl",8*1024*1024)?)?;
+        let messages=strict_jsonl(&super::bot_chat::bytes(&bot,8*1024*1024)?)?;
         let latest=messages.iter().rev().find(|message|message["role"]=="operator").ok_or("scoped_owner_changed")?;
         let owner_text=latest["text"].as_str().ok_or("scoped_owner_changed")?;
         let owner_text_sha256=crate::handoff_native::sha256(&serde_json::to_vec(owner_text).map_err(|_|"scoped_owner_changed")?);
@@ -696,7 +693,14 @@ mod tests {
     }
 
     #[test]
-    fn exclusive_current_sources_and_pending_card_guard_real_files_before_consumption(){
+    fn exclusive_current_sources_and_pending_card_guard_real_files_before_consumption(){exclusive_guard(false);}
+
+    // The same guard, every assertion, for a bot whose chat was moved onto the record by the bridge's own code.
+    #[test]
+    #[ignore = "needs node 22: cargo test -- --ignored moved_bot"]
+    fn moved_bot_exclusive_guard_reads_the_record(){exclusive_guard(true);}
+
+    fn exclusive_guard(moved:bool){
         let f=Fixture::new();let(mut bot,mut receipt)=exclusive_owner_fixture(&f);let mut manager=f.manager();
         let at=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
         receipt["expiresAt"]=(at+60000).into();bot["ownerTaskReturn"]["helperReturn"]["expiresAt"]=(at+60000).into();f.write_receipt(receipt);
@@ -714,11 +718,30 @@ mod tests {
         bot["ownerAssignments"]=serde_json::json!({e.claim_id.clone():{"reportIntent":{"version":2,"kind":"owner-report-exclusive-launch-v2","core":core,"coreJson":core_json,"coreSha256":digest},"dispatch":{"state":"launch-attempted","attemptId":request_id}}});write_exclusive_bot(&f,&bot);
         let w=serde_json::json!({"groups":[{"id":"project","projectRoot":f.root}],"tabs":[{"id":tab,"activePaneId":leaf,"splitLayout":{"id":leaf,"type":"terminal"},"groupId":"project","initialCwd":f.root,"projectCwd":f.root,"launchRequestId":request_id,"unstarted":true,"scopedRuntime":{"kind":"owner-exclusive-v1","state":"pending","targetPaneId":pane,"creationRequestId":request_id,"assignmentId":e.claim_id,"botId":e.bot_id,"coreSha256":digest}}]});std::fs::write(&workspace,w.to_string()).unwrap();std::fs::set_permissions(&workspace,std::fs::Permissions::from_mode(0o600)).unwrap();
         let request=super::super::ExclusiveOwnerLaunchRequest{version:1,bot_id:e.bot_id.clone(),assignment_id:e.claim_id.clone(),caller_receipt_ref:f.reference.clone(),core_sha256:digest};
+        let folder=f.sources.bots.join("abcdef123456");
+        if moved{
+            super::super::bot_chat::tests::node("move",&folder,"");
+            assert!(!folder.join("chat.jsonl").exists(),"the old file is no longer there to be read");
+            // A decoy that the old reader would have refused on, and a line still waiting in the inbox.
+            std::fs::write(folder.join("chat.jsonl"),"{\"id\":\"decoy\",\"role\":\"operator\"}\n").unwrap();
+            super::super::bot_chat::tests::node("say",&folder,"{\"id\":\"step\",\"role\":\"activity\",\"text\":\"a step\"}");
+        }
         assert!(manager.validate_exclusive_launch(&request).is_ok(),"actual canonical files must satisfy positive guard");
         let mut changed=w.clone();changed["tabs"][0]["scopedRuntime"]["state"]="ready".into();std::fs::write(&workspace,changed.to_string()).unwrap();assert!(manager.validate_exclusive_launch(&request).is_err());std::fs::write(&workspace,w.to_string()).unwrap();
         std::fs::write(&ledger,[raw.as_slice(),b"{\"e\":\"status\",\"id\":\"R-1\",\"status\":\"dropped\"}\n"].concat()).unwrap();assert!(manager.validate_exclusive_launch(&request).is_err());std::fs::write(&ledger,raw).unwrap();
         let mut changed=bot.clone();changed["ownerAuthorityRevision"]=1.into();write_exclusive_bot(&f,&changed);assert!(manager.validate_exclusive_launch(&request).is_err());write_exclusive_bot(&f,&bot);
+        if moved{
+            // His later message, also while it still waits in the inbox, withdraws the launch; deleting it does not bring it back to a guess.
+            let keep=f.root.join("kept");std::fs::create_dir(&keep).unwrap();
+            super::super::bot_chat::tests::copy(&folder.join("record"),&keep.join("record"));
+            super::super::bot_chat::tests::node("say",&folder,"{\"id\":\"later\",\"at\":9,\"role\":\"operator\",\"text\":\"later words\"}");
+            assert!(manager.validate_exclusive_launch(&request).is_err(),"a later owner message refuses");
+            super::super::bot_chat::tests::node("settle",&folder,"");
+            assert!(manager.validate_exclusive_launch(&request).is_err(),"and still refuses once stored");
+            std::fs::remove_dir_all(folder.join("record")).unwrap();super::super::bot_chat::tests::copy(&keep.join("record"),&folder.join("record"));
+        }
         let guard=manager.validate_exclusive_launch(&request).unwrap();assert!(guard.validate_effect(&manager).is_ok());
+        if moved{assert!(!super::super::bot_chat::tests::try_node("say",&folder,"{\"id\":\"blocked\",\"role\":\"activity\"}"),"the guard holds the lock every writer of this chat needs");}
         let mut revoked:serde_json::Value=serde_json::from_slice(&std::fs::read(f.sources.issuer.join(format!("{}.json",f.reference))).unwrap()).unwrap();revoked["expiresAt"]=1.into();f.write_receipt(revoked);
         assert!(guard.validate_effect(&manager).is_err(),"receipt revocation/expiry after guard capture must refuse before spawn");
         assert!(manager.list_sessions().is_empty(),"guard proves no runtime effect");

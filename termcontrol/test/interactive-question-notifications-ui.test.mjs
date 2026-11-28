@@ -1,3 +1,5 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { openWaiting } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -44,9 +46,9 @@ for (const width of [390, 1400]) test(`global question notification opens origin
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
   await page.goto(base + '/');
-  await page.locator('.waiting-panel').waitFor();
+  await page.locator('.waiting-panel').waitFor({ state: 'attached' });
   assert.equal(await page.locator('.waiting-panel').evaluate(el => el.open), false);
-  await page.locator('.waiting-panel > summary').click();
+  await openWaiting(page); // v3 header A (R-34998): the bell lives inside "more"
   await page.locator('.waiting-row[data-question-id="original-question"]').waitFor();
   assert.equal(await page.locator('.waiting-row').count(), 1);
   assert.match(await page.locator('.bot-row').getAttribute('aria-label'), /Needs you/, 'the row no longer prints its status; its spoken label still carries it');

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { openDatabase, transaction } from './database.mjs';
 import { validateEnvelope, applyEntry, currentView } from './record.mjs';
 import { storeAttachment } from './attachments.mjs';
-import { encode } from './envelope.mjs';
+import { encode, MAX_ENTRY_BYTES } from './envelope.mjs';
 
 const directory = process.argv[2];
 if (!directory) throw new Error('Launch with service.mjs (kernel writer lock required)');
@@ -28,6 +28,7 @@ transaction(db, () => {
   }
 });
 const log = (event, data) => console.log(JSON.stringify({ event, ...data }));
+let scrub = true; // also at start: a writer killed right after an erase leaves the old pages in the log
 const sourceFor = envelope => db.prepare('SELECT * FROM sources WHERE id=?').get(envelope.source);
 
 function ingest(envelope) {
@@ -69,6 +70,7 @@ function drainPending() {
         db.prepare('UPDATE sources SET sequence=? WHERE id=?').run(row.sequence, source.id);
         db.prepare('UPDATE conversations SET receipt_revision=receipt_revision+1 WHERE id=?').run(e.conversation);
       });
+      if (e.action === 'erase' && !error) scrub = true;
       log(error ? 'entry-rejected' : 'entry-committed', { id: e.id, conversation: e.conversation, run: e.run, source: e.source, sequence: e.sequence, error });
       advanced = true;
     }
@@ -80,7 +82,8 @@ function drainFiles() {
     const path = join(inboxDirectory, name);
     try {
       const raw = readFileSync(path, 'utf8');
-      if (Buffer.byteLength(raw) > 65536) throw new Error('report exceeds 64 KiB');
+      // A report from outside stays small; only a stored chat line may be longer.
+      if (Buffer.byteLength(raw) > (JSON.parse(raw).payload?.line === undefined ? 65536 : MAX_ENTRY_BYTES)) throw new Error('report exceeds its size limit');
       ingest(JSON.parse(raw));
       // Commit first, remove second. Crash in between safely replays the same id.
       unlinkSync(path);
@@ -90,6 +93,8 @@ function drainFiles() {
     }
   }
   drainPending();
+  // After an erase the write-ahead log still holds the old pages: it is emptied as soon as no reader is in the middle of a read.
+  if (scrub) { try { scrub = db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get().busy !== 0; } catch { /* tried again */ } }
 }
 
 const socket = join(directory, 'core.sock');

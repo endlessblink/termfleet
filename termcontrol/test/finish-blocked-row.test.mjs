@@ -11,11 +11,12 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tf-fb-'));
 function setup() {
   const bots = new Bots({ dir: tmp(), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
   const { bot } = bots.create({ name: 'Quill', cwd: os.tmpdir() });
-  const t0 = 1_000_000_000_000;
+  const t0 = Date.now();
   fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'Home storage view', at: t0, name: 'Codex' }]));
   const woke = [];
   bots.wake = (id, text, why) => { woke.push({ text, why }); return { ok: true }; };
-  return { bots, bot, woke, t0, seen: new Map() };
+  // These are looks by a bridge that has been running since long before the helper started (E-27: a sweep's first run is a start).
+  return { bots, bot, woke, t0, seen: Object.assign(new Map(), { startedAt: 1 }) };
 }
 const rows = (bots, bot) => bots.messages(bot.id).filter((m) => m.role === 'event' && m.system);
 test('blockedLine reads the agent\'s own plain "blocked on" sentence', () => {
@@ -105,7 +106,7 @@ test('order watchdog: an open order with nobody working on it wakes the bot, thr
   const b = bots.read(bot.id); b.workOrder = { state: 'confirmed', words: 'fast full scan', checks: [{ text: 'full scan with hidden folders done', met: false }] }; bots.write(b);
   const alerts = []; const seen = new Map();
   const look = (now) => checkBotEvents({ bots, seen, now, notify: (n) => alerts.push(n), panes: [{ id: 'terminal-h', provider: 'claude', turn: 'idle', statedTask: 'Access denied on the protected database' }], readAsk: async () => null });
-  await look(t0 + 20 * M); assert.equal(woke.filter((w) => w.why === 'order-open').length, 0, 'not before the order has sat idle 3 minutes');
+  await look(t0 + M); assert.equal(woke.filter((w) => w.why === 'order-open').length, 0, 'not before the order has sat idle 3 minutes');
   bots.append(bot.id, { role: 'bot', text: 'Blocked by access denial.' });
   const quiet = (Date.now() + 4 * M);
   await look(quiet); await look(quiet + 2 * M);

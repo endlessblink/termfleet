@@ -80,6 +80,7 @@ export function createHelperCompletionObserver({ automatic, bots, currentPanes, 
           // Only the current intake-time grant can enroll an ordinary initial
           // result. Historical debt and fixed receivers remain passive above.
           bots.observeExclusiveOwnerReturn?.(summary.id);
+          bots.settleVerifiedStarts?.(summary.id);
           let helpers;
           try { helpers = readHelpers(summary.id); } catch { continue; }
           if (!Array.isArray(helpers)) continue;

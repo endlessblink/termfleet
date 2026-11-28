@@ -96,7 +96,7 @@ test('new terminals start in Codex regardless of task prose', () => {
     assert.equal(explainProviderRoute(task).provider, 'codex', task);
   const child = fs.readFileSync(new URL('../scripts/termfleet-child.mjs', import.meta.url), 'utf8');
   assert.match(child, /if \(!provider && !handover\) \{\s*const picked = explainProviderRoute\(baseTask\);/, 'the spawn command uses the router when --provider is left out');
-  const bots = fs.readFileSync(new URL('../termcontrol/bridge/bots.mjs', import.meta.url), 'utf8');
+  const bots = fs.readFileSync(new URL('../termcontrol/bridge/bot-run.mjs', import.meta.url), 'utf8');
   // 12 Nov 2026 (R-27345): a bot chooses the agent by how hard the job is and says why; Codex stays the place for routine work.
   assert.match(bots, /termfleet-team start --provider <codex\|claude> --why "[^"]+" --cwd <folder> --task "<task>"` \(open a new terminal agent for a job\. You choose the agent by how hard the job is/, 'bots are told to choose the agent and say why');
   assert.match(bots, /routine, mechanical or well-specified work goes to Codex/);

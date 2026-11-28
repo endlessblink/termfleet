@@ -46,7 +46,7 @@ test('a new owner message cancels file work and is durably retained without a si
   assert.equal(stopped, 1);
   assert.equal(result.queued, true);
   assert.equal(result.side, undefined);
-  assert.ok(bots.read(bot.id).queued.some(text => text.includes('Preserve the original approval')));
+  assert.ok(bots.queues.get(bot.id).some(text => text.includes('Preserve the original approval')));
   assert.deepEqual(bots.running.get(bot.id).newOwnerQueue, bots.queues.get(bot.id));
   assert.equal(fs.existsSync(path.join(bots.folder(bot.id), 'steer')), false);
 });

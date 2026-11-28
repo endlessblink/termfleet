@@ -55,7 +55,7 @@ test('default launch identity survives repeated follows and restart into exact p
  const saved=restarted.read(bot.id),events=Object.values(saved.helperEvents||{});
  assert.equal(events.length,1);assert.equal(events[0].identity.incarnation,String(original.at));
  assert.equal(events[0].identity.turnId,completion.turnId);assert.equal(events[0].state,'observed');
- assert.equal(saved.queued,undefined);assert.equal(restarted.queues.get(bot.id),undefined);
+ assert.equal(saved.queued,undefined);assert.equal(restarted.queues.get(bot.id).length, 0);
  assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),helpers,'observation cannot rewrite ownership to fit');
 });
 
@@ -82,13 +82,13 @@ test('ordinary team start stages on the existing allowed child transport before 
 test('staging failure happens before child creation and cannot leave an orphan',t=>{
  const f=fixture(t),result=f.run({FIXTURE_STAGE_FAIL:'1'});assert.notEqual(result.status,0);assert.equal(fs.existsSync(f.trace),false);
 });
-test('owner workflow refuses newborn helpers before staging or creation without prospective report admission',t=>{
+test('an owner workflow starts a helper through the same door as any other turn',t=>{
  const f=fixture(t),folder=path.join(f.root,'private-parent');fs.mkdirSync(folder);
- const result=f.run({FIXTURE_BOT_FOLDER:folder,FIXTURE_OWNER_WORKFLOW:'1'});
- assert.equal(result.status,3,result.stdout);
- assert.match(result.stderr,/prospective.*report|report.*prospective/i);
- assert.equal(fs.existsSync(f.trace),false);
- assert.equal(fs.existsSync(path.join(f.root,'data','terminal-workspace','child-tasks')),false);
+ fs.writeFileSync(path.join(folder,'bot.json'),JSON.stringify({id:'abcdef012345'}));
+ const result=f.run({FIXTURE_BOT_FOLDER:folder,FIXTURE_OWNER_WORKFLOW:'1'}),other=f.run({FIXTURE_BOT_FOLDER:folder});
+ assert.equal(result.status,other.status,result.stderr+other.stderr);
+ assert.doesNotMatch(result.stderr,/prospective/i);
+ assert.equal(fs.readFileSync(f.trace,'utf8').trim().split('\n').length,2,'both asked for a terminal the same way');
 });
 test('pictures are refused when a created agent has no current exact pane',t=>{
  const f=fixture(t),picture=path.join(f.root,'fixture.png');fs.writeFileSync(picture,'private fixture');

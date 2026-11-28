@@ -1,4 +1,5 @@
 import { readBotJson } from '../../termcontrol/bridge/provider-state.mjs';
+import { chatStore, parseLines } from '../../termcontrol/bridge/chat-store.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -15,7 +16,7 @@ export function readAssignmentScopeSources(caller, input, { env = process.env, r
   if (!caller?.botFolder || !caller.generationId) throw new Error('A current generation-bound bot caller is required.');
   const bot = readBotJson(caller.botFolder);
   if (bot.id !== caller.botId || bot.generationId !== caller.generationId) throw new Error('The bot generation changed.');
-  const messages = fs.readFileSync(path.join(caller.botFolder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+  const messages = parseLines(chatStore(caller.botFolder).text());
   const config = env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
   const botRoot = path.join(config, 'bots');
   const roots = [botRoot, env.TC_BOTS_HOME || path.join(os.homedir(), 'TermFleet/bots'), ledgerDir(env),

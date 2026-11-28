@@ -23,7 +23,7 @@ const q=bots.append(bot.id,{role:'bot',text:'',question});
 assert.equal(bots.resolveQuestion(bot.id,q.id,'dismissed').ok,true);
 assert.equal(validateInteractiveAnswer(bots.messages(bot.id),q.id,question.options[0]).code,'question-closed');
 assert.equal(bots.resolveQuestion(bot.id,q.id,'reopened').ok,true);
-const input={answerTo:q.id,questionAnswer:{kind:'choice',optionId:q.id+':0'},sendId:'exact-meal-once'};
+const input={owner:true,answerTo:q.id,questionAnswer:{kind:'choice',optionId:q.id+':0'},sendId:'exact-meal-once'};
 const receipt=bots.send(bot.id,question.options[0],input);assert.equal(receipt.ok,true,JSON.stringify(receipt));
 for(let n=0;n<200&&bots.running.has(bot.id);n++)await new Promise(r=>setTimeout(r,5));
 assert.equal(bots.running.has(bot.id),false);assert.equal(calls.length,1);

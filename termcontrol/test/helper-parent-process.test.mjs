@@ -90,7 +90,7 @@ test('a worker success preview cannot produce a checked parent result when the a
   assert.equal(f.item().status, 'assigned');
   assert.ok(!f.bots.messages(f.bot.id).some(row => row.role === 'bot' && /independently read.*exact bytes matched/.test(row.text)));
   const retained = f.bots.read(f.bot.id);
-  assert.ok(retained.unresolvedHelperTurns?.length, 'failed verification retains uncertain work without claiming success');
+  assert.ok(f.bots.handOffs.held(f.bot.id).length, 'failed verification retains uncertain work without claiming success');
   const reopened = f.open(); f.produce(reopened); await f.drain(reopened);
   assert.equal(f.calls().length, 1, 'unknown failed attempt must not automatically replay after restart');
 });

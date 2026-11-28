@@ -107,9 +107,12 @@ test('publication backstop holds unchecked reports and bounds failed repair retr
   const { bot } = bots.create({ name: 'Testing handoff fixture', cwd: dir });
   bots.send(bot.id, 'Check the fix');
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise((r) => setTimeout(r, 5));
-  assert.equal(calls, 3);
+  // S1.7: one correction, then his request is kept for Retry; the unchecked report is never shown.
+  assert.equal(calls, 2);
   assert.equal(bots.messages(bot.id).some((m) => m.role === 'bot' && /fix is ready/.test(m.text)), false);
-  assert.match(bots.messages(bot.id).at(-1).text, /held/);
+  const last = bots.messages(bot.id).at(-1);
+  assert.equal(last.role, 'needs-you'); assert.equal(last.kept, true);
+  assert.ok(bots.messages(bot.id).some((m) => m.publication?.stage === 'testing-handoff'), 'the unchecked report is kept as a held draft');
 });
 
 test('publication repairs an unchecked report and publishes a browser-checked testing action', async (t) => {

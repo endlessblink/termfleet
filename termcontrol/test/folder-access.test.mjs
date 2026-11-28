@@ -64,7 +64,7 @@ test('a bot asks, Noam taps Allow, and the folder is added; Not now adds nothing
 });
 
 test('the run opens the allowed folders and the prompt tells the bot how to ask', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /\.\.\.\(bot\.extraRoots \|\| \[\]\)/);
   assert.match(src, /\[access: \/absolute\/folder\]/);
 });

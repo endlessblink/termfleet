@@ -33,7 +33,7 @@ const managerOf = (bots) => bots.list().find((b) => /agent[\s_-]*manager/i.test(
 
 /** The bots that started or follow this terminal; the Agent Manager when none does. */
 function chatsFor(bots, paneId) {
-  const owners = bots.list().filter((b) => (b.helpers || []).some((h) => h?.paneId === paneId && followActive(h)));
+  const owners = bots.list().filter((b) => (b.helpers || []).some((h) => h?.paneId === paneId && followActive(h, { bots, id: b.id })));
   if (owners.length) return owners;
   const manager = managerOf(bots);
   return manager ? [manager] : [];
@@ -75,6 +75,9 @@ export function checkStalls({ bots, panes, items = null, now = Date.now(), flagg
   for (const item of ledgerItems) {
     if (item.status !== 'assigned' || !item.assigned?.length) continue;
     const handed = item.assigned.at(-1);
+    const owner = /^bot:([0-9a-f]{12})$/.exec(String(item.source || ''))?.[1];
+    // The row says who holds it. Did it arrive, is it finished: its delivery and hand-off entries say.
+    if (owner && (bots.deliveries?.notArrived(owner, handed.delivery) || bots.deliveries?.finished(owner, handed.delivery))) continue;
     const created = Number(item.at);
     const assigned = Number(handed.at);
     if (!created || !assigned || !Number.isFinite(created) || !Number.isFinite(assigned)

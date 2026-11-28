@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>גרסה 3: פחות טקסט, סמלים, ועל בסיס מה שקיים</title>
+<style>
+  :root{
+    --base:#0a0a0b;--side:#101012;--panel:#131315;--raised:#1a1a1d;--hover:#202023;
+    --line:#2a2a2e;--line-strong:#46464b;
+    --text:#ececee;--text-2:#a1a1a8;--text-3:#8a8a91;
+    --ring:#7188a6;--waiting:#dcb875;--primary:#e0795a;
+    --ui:Rubik,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{background:var(--base)}
+  body{margin:0;font-family:var(--ui);font-weight:400;color:var(--text);background:var(--base);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .page{max-width:980px;margin:0 auto;padding:40px 24px 140px}
+  h1{font-size:19px;font-weight:500;margin:0}
+  section{margin-top:76px}
+  h2{font-size:14px;font-weight:500;margin:0 0 20px;color:var(--text-3)}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:56px;align-items:start}
+  svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  button{font:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+  .ico{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:8px;border:0;background:none;color:var(--text-3);padding:0}
+  .ico:hover{background:var(--hover);color:var(--text)}
+  .push{margin-inline-start:auto}
+
+  /* top of the bots list: today's two rows and today's icons, tidied; the gap holds what is left per account */
+  .sidebar{background:var(--side);border-radius:12px;padding:10px 10px 8px;width:300px;max-width:100%}
+  .bar{display:flex;align-items:center;gap:2px}
+  .bar + .bar{margin-top:2px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  .ico[aria-selected="true"]{color:var(--text);background:var(--raised)}
+  .ico.primary{background:var(--primary);color:#16110f}
+  .ico.primary:hover{background:#ea8a6c;color:#16110f}
+  .dot{position:relative}
+  .dot::after{content:"";position:absolute;top:7px;inset-inline-end:7px;width:6px;height:6px;border-radius:50%;background:var(--primary)}
+  .left{display:flex;gap:12px;margin-inline-start:auto;margin-inline-end:6px;background:none;border:0;padding:6px 4px;border-radius:8px;color:var(--text-2)}
+  .left:hover{background:var(--hover)}
+  .acct{display:flex;align-items:center;gap:6px;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .acct i{font-style:normal;color:var(--text-3)}
+  .meter{width:26px;height:4px;border-radius:999px;background:var(--line-strong);overflow:hidden;direction:ltr}
+  .meter b{display:block;height:100%;background:var(--text-2);border-radius:999px}
+  .acct.low{color:var(--waiting)}
+  .acct.low .meter b{background:var(--waiting)}
+  .bot{display:flex;align-items:center;gap:11px;padding:9px 6px;font-size:14.5px;color:var(--text-2)}
+  .bot .av{width:26px;height:26px;border-radius:8px;background:var(--raised);flex:none}
+  .bot .need{margin-inline-start:auto;color:var(--waiting);font-size:12px}
+
+  /* question from an agent */
+  .ask{background:var(--panel);border:1px solid var(--line-strong);border-radius:12px;padding:16px 16px 14px}
+  .who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-3);margin:0 0 10px}
+  .g{color:var(--waiting);font-size:11px}
+  .who .ico{margin-inline-start:auto;width:28px;height:28px}
+  .who .ico svg{width:16px;height:16px}
+  .q{font-size:16.5px;font-weight:500;line-height:1.45;margin:0 0 14px;text-wrap:balance}
+  .opts{display:grid;gap:8px}
+  .opts button{font-size:15px;color:var(--text);text-align:start;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-height:48px}
+  .opts button:hover{background:var(--hover);border-color:var(--line-strong)}
+
+  /* something waiting, above the message box */
+  .strip{display:flex;align-items:center;gap:8px;padding:0 4px 8px;font-size:14px;color:var(--text-2)}
+  .box{border:1px solid var(--line);border-radius:12px;padding:13px 16px;color:var(--text-3);font-size:15px;background:var(--panel)}
+
+  /* result report */
+  .rep .t{font-size:16.5px;font-weight:500;margin:0 0 16px;text-wrap:balance}
+  .rep ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+  .rep li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;font-size:15px;max-width:60ch}
+  .rep li svg{margin-top:4px;color:var(--text-3)}
+  .rep li.next{font-weight:500}
+  .rep li.next svg{color:var(--text)}
+  .rep .by{display:flex;align-items:center;gap:8px;margin:18px 0 0;font-size:12.5px;color:var(--text-3)}
+  .rep .by .ico{width:28px;height:28px;margin-inline-start:-6px}
+  .rep .by svg{width:15px;height:15px}
+
+  .key{margin:22px 0 0;font-size:12.5px;color:var(--text-3);display:flex;gap:18px;flex-wrap:wrap}
+  .key span{display:inline-flex;align-items:center;gap:6px}
+  .key svg{width:14px;height:14px}
+  @media (max-width:820px){.row{grid-template-columns:minmax(0,1fr);gap:36px}.page{padding:26px 16px 90px}section{margin-top:60px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- the app's own icons, copied from termcontrol/app/index.html -->
+    <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></symbol>
+    <symbol id="i-term" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></symbol>
+    <!-- new, same stroke style -->
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <h1>גרסה 3: פחות טקסט, סמלים, ועל בסיס מה שקיים</h1>
+
+  <section>
+    <h2>ראש רשימת הבוטים: אותן שתי שורות ואותם סמלים, ומה שנשאר בחשבונות במקום שסימנת</h2>
+    <div class="row">
+      <div class="sidebar">
+        <div class="bar">
+          <button class="ico dot" role="tab" aria-selected="true" title="בוטים"><svg><use href="#i-bot"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מסופים"><svg><use href="#i-term"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מצב"><svg><use href="#i-health"/></svg></button>
+          <button class="left" title="Claude: נשאר 37%, מתאפס ביום ה' · Codex: נשאר 8%, מתאפס בעוד שעתיים">
+            <span class="acct"><i>C</i><span class="meter"><b style="width:37%"></b></span>37</span>
+            <span class="acct low"><i>X</i><span class="meter"><b style="width:8%"></b></span>8</span>
+          </button>
+          <button class="ico dot" title="התראות"><svg><use href="#i-bell"/></svg></button>
+        </div>
+        <div class="bar">
+          <button class="ico" title="חיפוש"><svg><use href="#i-search"/></svg></button>
+          <button class="ico primary push" title="בוט חדש"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico" title="קבוצה חדשה"><svg><use href="#i-group"/></svg></button>
+          <button class="ico" title="עוד"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="bot"><span class="av"></span>health-coach_dev</div>
+        <div class="bot"><span class="av"></span>Freelance-desk_dev<span class="need" title="מחכה לך">◆</span></div>
+        <div class="bot"><span class="av"></span>pc-helper</div>
+      </div>
+      <div class="sidebar">
+        <div class="bar">
+          <button class="ico dot" role="tab" aria-selected="true" title="בוטים"><svg><use href="#i-bot"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מסופים"><svg><use href="#i-term"/></svg></button>
+          <button class="ico" role="tab" aria-selected="false" title="מצב"><svg><use href="#i-health"/></svg></button>
+          <button class="left" title="Claude: נשאר 37% · Codex: נשאר 8%">
+            <span class="acct"><i>C</i><span class="meter"><b style="width:37%"></b></span>37</span>
+            <span class="acct low"><i>X</i><span class="meter"><b style="width:8%"></b></span>8</span>
+          </button>
+          <button class="ico dot" title="התראות"><svg><use href="#i-bell"/></svg></button>
+        </div>
+        <div class="bar">
+          <button class="ico" title="חיפוש"><svg><use href="#i-search"/></svg></button>
+          <button class="ico primary push" title="בוט חדש"><svg><use href="#i-plus"/></svg></button>
+          <button class="ico" title="קבוצה חדשה"><svg><use href="#i-group"/></svg></button>
+          <button class="ico" title="עוד"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="bot"><span class="av"></span>health-coach_dev</div>
+        <div class="bot"><span class="av"></span>Freelance-desk_dev<span class="need" title="מחכה לך">◆</span></div>
+      </div>
+    </div>
+    <p class="key"><span>C ו־X: אחוז שנשאר ב־Claude וב־Codex. צהוב כשנשאר מעט. לחיצה מראה מתי מתאפס. המספרים לדוגמה.</span></p>
+  </section>
+
+  <section>
+    <h2>שאלה מסוכן</h2>
+    <div class="row">
+      <div class="ask" role="group" aria-label="שאלה מהסוכן">
+        <p class="who"><span class="g" title="מחכה לך">◆</span>שחזור ההנפשות<button class="ico" title="פרטים, קישור ותשובה אחרת"><svg><use href="#i-info"/></svg></button></p>
+        <p class="q">ההנפשה נמצאה בלי הציור המקורי. להכין ציור חלופי?</p>
+        <div class="opts">
+          <button type="button">כן, להכין חלופי</button>
+          <button type="button">לא, אמצא את המקורי</button>
+        </div>
+      </div>
+      <div class="ask" role="group" aria-label="שאלה מהסוכן">
+        <p class="who"><span class="g" title="מחכה לך">◆</span>שחזור ההנפשות<button class="ico" title="פרטים, קישור ותשובה אחרת"><svg><use href="#i-info"/></svg></button></p>
+        <p class="q">ההנפשה נמצאה בלי הציור המקורי. להכין ציור חלופי?</p>
+        <div class="opts">
+          <button type="button">כן, להכין חלופי</button>
+          <button type="button">לא, אמצא את המקורי</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>משהו שמחכה לך, מעל תיבת ההודעה</h2>
+    <div class="row">
+      <div>
+        <div class="strip"><span class="g" title="מחכה לך">◆</span>תוצאה מהבוקר לא הוצגה
+          <button class="ico push" title="להציג"><svg><use href="#i-eye"/></svg></button>
+          <button class="ico" title="לוותר"><svg><use href="#i-x"/></svg></button>
+        </div>
+        <div class="box">הודעה לבוט…</div>
+      </div>
+      <div>
+        <div class="strip"><span class="g" title="מחכה לך">◆</span>תוצאה מהבוקר לא הוצגה
+          <button class="ico push" title="להציג"><svg><use href="#i-eye"/></svg></button>
+          <button class="ico" title="לוותר"><svg><use href="#i-x"/></svg></button>
+        </div>
+        <div class="box">הודעה לבוט…</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>דיווח על תוצאה של סוכן</h2>
+    <div class="row">
+      <div class="rep">
+        <p class="t">הארוחות שלא מופיעות בהיסטוריה</p>
+        <ul>
+          <li><svg aria-label="נמצא"><use href="#i-check"/></svg>43 ארוחות ב־14 תאריכים קיימות ברישומים. אין צורך להזין שוב.</li>
+          <li><svg aria-label="חסר"><use href="#i-ring"/></svg>לא נבדק בחשבון שלך, ולא נמדד זמן התגובה לארוחה חדשה.</li>
+          <li class="next"><svg aria-label="הבא"><use href="#i-next"/></svg>לצפות בחשבון שלך ולברר את המכסה.</li>
+        </ul>
+        <p class="by"><button class="ico" title="במילים של הסוכן"><svg><use href="#i-chev"/></svg></button>Codex · 3 דק' · נבדק</p>
+      </div>
+      <div class="rep">
+        <p class="t">הארוחות שלא מופיעות בהיסטוריה</p>
+        <ul>
+          <li><svg aria-label="נמצא"><use href="#i-check"/></svg>43 ארוחות ב־14 תאריכים קיימות ברישומים. אין צורך להזין שוב.</li>
+          <li><svg aria-label="חסר"><use href="#i-ring"/></svg>לא נבדק בחשבון שלך, ולא נמדד זמן התגובה לארוחה חדשה.</li>
+          <li class="next"><svg aria-label="הבא"><use href="#i-next"/></svg>לצפות בחשבון שלך ולברר את המכסה.</li>
+        </ul>
+        <p class="by"><button class="ico" title="במילים של הסוכן"><svg><use href="#i-chev"/></svg></button>Codex · 3 דק' · נבדק</p>
+      </div>
+    </div>
+    <p class="key">
+      <span><svg><use href="#i-check"/></svg>נמצא</span>
+      <span><svg><use href="#i-ring"/></svg>חסר</span>
+      <span><svg><use href="#i-next"/></svg>הבא</span>
+    </p>
+  </section>
+</div>
+</body>
+</html>

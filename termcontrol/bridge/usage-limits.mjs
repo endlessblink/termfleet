@@ -43,11 +43,12 @@ export function claudeUsageFrom(record, now = Date.now()) {
   if (!limits || typeof limits !== 'object') return { id: 'claude', label: 'Claude', known: false, windows: [] };
   // Noam 2026-10-31: a reading from days ago showed a false 100%. The only writer is the terminal status line,
   // which the desktop app never runs, so an old reading says "not known", never a number.
-  if (!finite(record.observedAt) || now - record.observedAt > STALE_READING_MS) return { id: 'claude', label: 'Claude', known: false, stale: true, observedAt: finite(record.observedAt), windows: [] };
   const windows = [
     windowOf('fiveHour', limits.five_hour?.used_percentage, limits.five_hour?.resets_at, now),
     windowOf('weekly', limits.seven_day?.used_percentage, limits.seven_day?.resets_at, now),
   ].filter(Boolean);
+  // v3 header (R-34998): an old reading shows no number; what was last known stays for the detail ("last known 37% at 09:12").
+  if (!finite(record.observedAt) || now - record.observedAt > STALE_READING_MS) return { id: 'claude', label: 'Claude', known: false, stale: true, observedAt: finite(record.observedAt), windows: [], last: windows };
   return { id: 'claude', label: 'Claude', known: windows.length > 0, observedAt: finite(record.observedAt), windows };
 }
 
@@ -89,6 +90,8 @@ export function codexUsageFrom(rateLimits, observedAt, now = Date.now()) {
     if (item) windows.push(item);
   }
   windows.sort((a, b) => (a.kind === 'fiveHour' ? 0 : 1) - (b.kind === 'fiveHour' ? 0 : 1));
+  // v3 header (R-34998): the same 30-minute freshness rule as Claude; an old reading is not known and keeps what was last known.
+  if (!finite(observedAt) || now - observedAt > STALE_READING_MS) return { id: 'codex', label: 'GPT', known: false, stale: true, observedAt: finite(observedAt), windows: [], last: windows };
   return { id: 'codex', label: 'GPT', known: windows.length > 0, observedAt, windows };
 }
 

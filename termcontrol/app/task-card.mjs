@@ -1,3 +1,4 @@
+import { layoutDir } from './layout.mjs';
 // The in-thread card for one agent task (Noam's approved chat design, 17 Nov 2026): its name, who did it and how long, the steps the record
 // really has, the agent's own words, and one line saying "Checked by the bot" or "Not checked yet". Pure: the stored row and its facts in, HTML out.
 // Nothing is invented: a time that the record lacks is not drawn, and a card with no stored check says "Not checked yet".
@@ -43,19 +44,62 @@ const agentText = (agent, ui) => (agent ? ui(`${agent} agent`, `סוכן ${agent
 const step = (label, at, now, extra = '', live = false) => `<li${live ? ' class="live"' : ''}><span>${esc(label)}</span><time>${esc(clockText(at, now))}</time>${extra}</li>`;
 const shell = (state, dir, key, head, meta, body, verdict) => `<section class="tc" data-state="${state}" dir="${dir}"${key ? ` data-task-card="${esc(key)}"` : ''}><div class="tc-head"><h3 dir="auto">${esc(head)}</h3><p class="tc-meta">${esc(meta)}</p></div>${body ? `<div class="tc-body">${body}</div>` : ''}<p class="tc-verdict"><span class="tc-mark" aria-hidden="true"></span>${verdict}</p></section>`;
 
-/** A finished task. facts = { startedAt, finishedAt, check } from the server (taskCards on /api/bot); without facts only the row's own time is used. */
+/** The agent's words as he can read them (TF-223): a Markdown link keeps only its words, a local path is dropped, code marks go, and
+ * Markdown cut off by the 420-character preview is removed; a cut-off last sentence ends at the last full one. */
+export function cleanAgentWords(text) {
+  let t = String(text || '')
+    .replace(/\[([^\]]{1,200})\]\([^)]*\)?/g, '$1')
+    .replace(/(^|[\s(])(?:file:\/\/)?(?:~|\/(?:home|media|tmp|usr|etc|var|run|opt|mnt))\/\S*/g, '$1')
+    .replace(/`([^`]*)`/g, '$1').replace(/\*\*|__/g, '')
+    .replace(/\[[^\]]*$/, '').replace(/\([^)]*$/, '').replace(/[`*_]+/g, (m) => (m.length > 1 ? '' : m))
+    .replace(/\(\s*\)/g, '').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
+  const lastEnd = Math.max(t.lastIndexOf('. '), t.lastIndexOf('? '), t.lastIndexOf('! '));
+  if (t && !/[.!?…]$/.test(t) && lastEnd > 40) t = t.slice(0, lastEnd + 1);
+  return t;
+}
+/** A short task name for the report's title (TF-223): the first quoted phrase or clause of the brief, never the whole brief. */
+export function shortTaskName(task) {
+  const raw = String(task || '').replace(/^\s*[\p{L}]+\s*:\s*/u, '');
+  const quoted = /["\u201c\u201d\u201e]([^"\u201c\u201d\u201e]{3,60})["\u201c\u201d]/.exec(raw)?.[1];
+  let w = (quoted || raw.split(/[.,;:(\n]/)[0] || '').replace(/\s+/g, ' ').trim();
+  if (w.length > 40) w = w.slice(0, 40).replace(/\s+\S*$/, '') + '\u2026';
+  return w;
+}
+const ICON = { check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', ring: '<circle cx="12" cy="12" r="7"/>', next: '<path d="M19 12H5M11 6l-6 6 6 6"/>' };
+const icon = (kind, label) => `<svg class="tc-i" viewBox="0 0 24 24" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>${ICON[kind]}</svg>`;
+
+/** "What he sees" v3 (approved R-34998): one report per finished task: a short title; check = found, ring = missing, arrow = next, only
+ * from stored facts (today the bot's own stored check is the one found item); a last small line "Codex · 3 min · checked" whose chevron
+ * unfolds the agent's own words, cleaned. facts = { startedAt, finishedAt, check } from the server (taskCards on /api/bot). */
 export function taskCardHtml(message, { ui, facts = null, now = Date.now() }) {
   const { task, preview, agent } = parseHelperEvent(message.text);
   const started = real(facts?.startedAt), finished = real(facts?.finishedAt) ?? real(message.at);
   const check = facts?.check && typeof facts.check.text === 'string' && facts.check.text.trim() ? facts.check : null;
-  const took = started && finished && finished > started ? ui(`took ${spanText(finished - started, ui)}`, `לקח ${spanText(finished - started, ui)}`) : '';
-  const steps = (started ? step(ui('Started', 'התחיל'), started, now) : '') + (finished ? step(ui('Finished', 'סיים'), finished, now) : '');
-  const result = preview ? `<div class="tc-result"><span class="tc-result-label">${esc(ui("The agent's own words", 'במילים של הסוכן'))}</span><p dir="auto">${esc(preview)}</p></div>` : '';
-  const verdict = check
-    ? `<b>${esc(ui('Checked by the bot', 'נבדק על ידי הבוט'))}</b><span dir="auto">${esc(check.text)}</span>${real(check.at) ? `<time>${esc(clockText(check.at, now))}</time>` : ''}`
-    : `<b>${esc(ui('Not checked yet', 'עוד לא נבדק'))}</b><span>${esc(ui('The bot has not looked at this result yet.', 'הבוט עוד לא בדק את התוצאה הזאת.'))}</span>`;
-  return shell(check ? 'checked' : 'unchecked', ui('ltr', 'rtl'), message.helperEventId || message.id || '', task || ui('Agent task', 'משימת סוכן'),
-    [agentText(agent, ui), took].filter(Boolean).join(' · '), (steps ? `<ol class="tc-steps">${steps}</ol>` : '') + result, verdict);
+  // A start more than a week before the finish is not this task's start (an old record's placeholder): no duration is drawn.
+  const took = started && finished && finished > started && finished - started < 7 * 86_400_000 ? spanText(finished - started, ui) : '';
+  const items = [
+    ...((Array.isArray(facts?.found) && facts.found.length ? facts.found : check ? [check.text] : []).map((t) => ['found', 'check', ui('Found', '\u05e0\u05de\u05e6\u05d0'), t])),
+    ...(Array.isArray(facts?.missing) ? facts.missing.map((t) => ['missing', 'ring', ui('Missing', '\u05d7\u05e1\u05e8'), t]) : []),
+    ...(facts?.next ? [['next', 'next', ui('Next', '\u05d4\u05d1\u05d0'), facts.next]] : []),
+  ].filter((it) => String(it[3] || '').trim());
+  const list = items.length ? `<ul class="tc-items">${items.map(([cls, kind, label, text]) => `<li class="${cls}">${icon(kind, label)}<span dir="auto">${esc(text)}</span></li>`).join('')}</ul>` : '';
+  const parts = [agent || ui('Agent', '\u05e1\u05d5\u05db\u05df'), took, check ? ui('checked', '\u05e0\u05d1\u05d3\u05e7') : ui('not checked yet', '\u05e2\u05d5\u05d3 \u05dc\u05d0 \u05e0\u05d1\u05d3\u05e7')].filter(Boolean);
+  // Each piece is isolated, so an English agent name and a Hebrew word keep their order in either direction.
+  const lineHtml = parts.map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
+  const words = cleanAgentWords(preview), own = ui("The agent's own words", '\u05d1\u05de\u05d9\u05dc\u05d9\u05dd \u05e9\u05dc \u05d4\u05e1\u05d5\u05db\u05df');
+  const by = words
+    ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}"><svg class="tc-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg><span class="tc-line">${lineHtml}</span></summary><p dir="auto">${esc(words)}</p></details>`
+    : `<p class="tc-by"><span class="tc-line">${lineHtml}</span></p>`;
+  const key = message.helperEventId || message.id || '';
+  // Direction A (R-35695, rows.html .a-task): a task with nothing found, missing or next is one bordered row: name, agent and time,
+  // and its state on the far side. The agent's own words still unfold from the row.
+  if (!items.length) {
+    const meta = [agent || ui('Agent', '\u05e1\u05d5\u05db\u05df'), took].filter(Boolean).map((p) => `<bdi>${esc(p)}</bdi>`).join(' · ');
+    const state = check ? `<span class="sp ok">${esc(ui('✓ checked', '✓ \u05e0\u05d1\u05d3\u05e7'))}</span>` : `<span class="sp">${esc(ui('◆ not checked yet', '◆ \u05e2\u05d5\u05d3 \u05dc\u05d0 \u05e0\u05d1\u05d3\u05e7'))}</span>`;
+    const row = `<svg class="a-task-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8l4 4-4 4M12 16h7"/></svg><b dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</b><span class="tc-line">${meta}</span>${state}`;
+    return `<section class="a-task" data-state="${check ? 'checked' : 'unchecked'}" dir="${layoutDir(ui('en', 'he'))}"${key ? ` data-task-card="${esc(key)}"` : ''}>${words ? `<details class="tc-words"><summary aria-label="${esc(own)}" title="${esc(own)}">${row}</summary><p dir="auto">${esc(words)}</p></details>` : `<div class="a-task-row">${row}</div>`}</section>`;
+  }
+  return `<section class="tc rep" data-state="${check ? 'checked' : 'unchecked'}" dir="${layoutDir(ui('en', 'he'))}"${key ? ` data-task-card="${esc(key)}"` : ''}><h3 class="tc-title" dir="auto">${esc(shortTaskName(task) || ui('Agent task', '\u05de\u05e9\u05d9\u05de\u05ea \u05e1\u05d5\u05db\u05df'))}</h3>${list}${by}</section>`;
 }
 
 const RUNNING = new Set(['working', 'stuck']);
@@ -67,7 +111,7 @@ export function runningCardHtml(helper, { ui, now = Date.now() }) {
   const running = started && now > started ? ui(`running for ${spanText(now - started, ui)}`, `רץ ${spanText(now - started, ui)}`) : ui('running', 'רץ');
   const doing = helper.live ? `<span class="tc-now" dir="auto">${esc(helper.live)}</span>` : '';
   const steps = (started ? step(ui('Started', 'התחיל'), started, now) : '') + (last ? step(ui('Last activity', 'פעילות אחרונה'), last, now, doing, true) : '');
-  return shell('running', ui('ltr', 'rtl'), helper.paneId || '', helper.title || helper.task || ui('Agent task', 'משימת סוכן'),
+  return shell('running', layoutDir(ui('en', 'he')), helper.paneId || '', helper.title || helper.task || ui('Agent task', 'משימת סוכן'),
     [agentText(agent, ui), running].join(' · '), steps ? `<ol class="tc-steps">${steps}</ol>` : '',
     `<b>${esc(ui('Still working. Nothing to check yet.', 'עדיין עובד. אין עוד מה לבדוק.'))}</b>`);
 }
@@ -77,6 +121,15 @@ export const runningCardsHtml = (helpers, options) => (helpers || []).slice().so
 // Outlined like the question card: no fill, no bubbles. Same tokens as the rest of the chat.
 const CHECK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/14px no-repeat`;
 export const taskCardCss = `
+.a-task{margin:0 0 30px;max-width:44ch;border:1px solid var(--q-line);border-radius:10px;font:400 14.5px/1.5 var(--ui);color:var(--q-mid,var(--muted))}
+.a-task .tc-words{margin:0;font:inherit;color:inherit}
+.a-task .tc-words>summary,.a-task .a-task-row{display:flex;align-items:center;gap:10px;min-height:0;padding:8px 14px;list-style:none;cursor:pointer;border-radius:10px}
+.a-task summary::-webkit-details-marker{display:none}
+.a-task .a-task-i{width:16px;height:16px;flex:none}
+.a-task b{color:var(--text);font-weight:500}
+.a-task .sp{margin-inline-start:auto;color:#dcb875;font-size:13.5px;white-space:nowrap}
+.a-task .sp.ok{color:#8fb89a}
+.a-task .tc-words>p{margin:0;padding:0 14px 10px;font-size:14px;overflow-wrap:anywhere}
 .tc{container-type:inline-size;margin:0 0 30px;border:1px solid var(--q-line);border-radius:10px;padding:14px 16px 0;text-align:start}
 .tc-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;row-gap:2px}
 .tc-head h3{margin:0;font:500 15.5px/1.5 var(--ui);color:var(--text);overflow-wrap:anywhere}
@@ -104,6 +157,19 @@ export const taskCardCss = `
 @container (min-width:620px){
   .tc-body{grid-template-columns:minmax(190px,240px) minmax(0,1fr);column-gap:36px;align-items:start}
 }
+/* v3 result report (approved R-34998) */
+.tc.rep{border:0;border-radius:0;padding:0;margin:0 0 30px}
+.tc.rep .tc-title{margin:0 0 16px;font:500 16.5px/1.45 var(--ui);color:var(--text);text-wrap:balance;overflow-wrap:anywhere}
+.tc-items{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.tc-items li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;font:400 15px/1.6 var(--ui);color:var(--text);max-width:60ch;overflow-wrap:anywhere}
+.tc-items .tc-i{width:18px;height:18px;margin-top:4px;fill:none;stroke:var(--q-mid);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tc-items li.next{font-weight:500}.tc-items li.next .tc-i{stroke:var(--text)}
+.tc-words,.tc-by{margin:18px 0 0;font:400 12.5px/1.5 var(--ui);color:var(--q-mid)}
+.tc-words>summary{display:inline-flex;align-items:center;gap:8px;min-height:28px;list-style:none;cursor:pointer;border-radius:8px}
+.tc-words>summary::-webkit-details-marker{display:none}
+.tc-chev{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.tc-words[open] .tc-chev{transform:rotate(180deg)}
+.tc-words>p{margin:8px 0 0;font:400 14.5px/1.6 var(--ui);color:var(--text);max-width:62ch;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:no-preference){.tc-steps li.live::before,.tc[data-state="running"] .tc-mark{animation:tc-pulse 2.2s ease-in-out infinite}@keyframes tc-pulse{50%{opacity:.4}}}
 `;
 

@@ -62,14 +62,14 @@ test('unsaved work counts only files changed after the terminal started', () => 
 
 test('bots are told to close their finished terminals', () => {
   const bots = new Bots({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'tc-bots-')), run: async () => ({ text: 'ok' }), fill: () => null, checks: { home: os.homedir() } });
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(src, /termfleet-team close <who>/);
   assert.ok(bots);
 });
 
 test('bots are told to close their finished owned terminal only when its work is saved', async t => {
   // Noam 2026-10-20: 24 terminals open, 23 idle.
-  const brief = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const brief = fs.readFileSync(new URL('../bridge/bot-run.mjs', import.meta.url), 'utf8');
   assert.match(brief, /Always close a terminal you started once its work is done/);
   const {checkBotEvents}=await import('../bridge/bot-events.mjs');
   for(const files of [[],['src/unsaved.js']]) {

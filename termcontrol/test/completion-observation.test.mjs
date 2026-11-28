@@ -27,11 +27,27 @@ test('a refused tool since the owner message blocks', (t) => {
   const f = fixture(t, { rows: [{ kind: 'tool', state: 'failed', action_id: 'x1', result_code: 'tool_permission_declined' }] });
   assert.equal(kinds(f.observe('b1', f.event)).denials, 'blocked');
 });
-test('a message still waiting to reach an agent blocks; a received one does not', (t) => {
-  const waiting = fixture(t, { rows: [{ kind: 'delivery', state: 'queued', action_id: 'd1' }] });
-  assert.equal(kinds(waiting.observe('b1', waiting.event)).deliveries, 'blocked');
-  const done = fixture(t, { rows: [{ kind: 'delivery', state: 'queued', action_id: 'd1' }, { kind: 'delivery', state: 'received', action_id: 'd1' }] });
-  assert.equal(kinds(done.observe('b1', done.event)).deliveries, 'clear');
+const M = 60_000;
+const sent = (state, { ago = 1, id = 'D-000000aa', ...rest } = {}) => ({ id, role: 'start-request', entry: 'delivery', text: '', delivery: id, pane: 'p9', to: 'Maya', state, at: Date.now() - ago * M, ...rest });
+const chatWith = (...entries) => [{ id: 'o1', role: 'operator', text: 'go', at: Date.now() - 90 * M }, ...entries];
+const held = (t, ...entries) => { const f = fixture(t, { chat: chatWith(...entries) }); return f.observe('b1', f.event).executionBlockers.deliveries; };
+test('a message that is not received yet holds the result, with the stored reason; every ended one holds nothing', (t) => {
+  for (const state of ['asked', 'held', 'typed']) assert.equal(held(t, sent(state)).state, 'blocked', state);
+  assert.deepEqual(held(t, sent('held', { reason: 'It waits for a person.' })), { state: 'blocked', refs: ['delivery:D-000000aa'], reason: 'It waits for a person.' });
+  assert.match(held(t, sent('typed')).reason, /Maya is still typed/);
+  for (const state of ['received', 'refused', 'lost', 'unverified']) assert.equal(held(t, sent(state)).state, 'clear', state);
+  assert.deepEqual(held(t, sent('received'), sent('typed', { id: 'D-000000bb' })).refs, ['delivery:D-000000bb']);
+});
+test('only the entry says so: rows of the evidence store about deliveries change nothing', (t) => {
+  const f = fixture(t, { chat: chatWith(sent('received')), rows: [{ kind: 'delivery', state: 'queued', action_id: 'D-000000aa' }] });
+  assert.equal(kinds(f.observe('b1', f.event)).deliveries, 'clear');
+  const g = fixture(t, { chat: chatWith(sent('typed')), rows: [{ kind: 'delivery', state: 'received', action_id: 'D-000000aa' }] });
+  assert.equal(kinds(g.observe('b1', g.event)).deliveries, 'blocked');
+});
+test('nothing waits past the bound, and a message of a later request holds nothing here', (t) => {
+  assert.equal(held(t, sent('typed', { ago: 31 })).state, 'clear'); assert.equal(held(t, sent('held', { ago: 11 })).state, 'clear', 'a hold is at most ten minutes, as before');
+  const f = fixture(t, { chat: [{ id: 'o1', role: 'operator', text: 'go', at: Date.now() - 9 * M }, { id: 'o2', role: 'operator', text: 'else', at: Date.now() - 5 * M }, sent('typed')] });
+  assert.equal(kinds(f.observe('b1', { ...f.event, parentIdentity: { ownerMessageId: 'o1' } })).deliveries, 'clear');
 });
 test('an unanswered question blocks', (t) => {
   const f = fixture(t, { chat: [{ id: 'o1', role: 'operator', text: 'go', at: 1 }, { id: 'q1', role: 'bot', question: { text: 'which?' }, at: 2 }] });
@@ -39,7 +55,7 @@ test('an unanswered question blocks', (t) => {
 });
 test('no evidence store, or a page that may miss older rows, stays unknown (never guessed clear)', (t) => {
   const none = fixture(t, { store: false });
-  assert.deepEqual([kinds(none.observe('b1', none.event)).denials, kinds(none.observe('b1', none.event)).deliveries], ['unknown', 'unknown']);
+  assert.deepEqual([kinds(none.observe('b1', none.event)).denials, kinds(none.observe('b1', none.event)).deliveries], ['unknown', 'clear']);
   const rows = Array.from({ length: 100 }, (_, i) => ({ kind: 'tool', state: 'succeeded', action_id: `a${i}`, result_code: 'tool_returned_success' }));
   const full = fixture(t, { rows });
   assert.equal(kinds(full.observe('b1', full.event)).denials, 'unknown');
@@ -61,16 +77,6 @@ test('a busy bot whose newest 100 rows are all tool successes still gets a full 
   assert.deepEqual(kinds(busy.observe('b1', busy.event)), { questions: 'clear', denials: 'clear', deliveries: 'clear' });
   const refused = fixture(t, { rows: [...rows, { kind: 'tool', state: 'failed', action_id: 'x1', result_code: 'tool_permission_declined' }], query: honest });
   assert.equal(kinds(refused.observe('b1', refused.event)).denials, 'blocked', 'a refusal is still found among busy rows');
-  const waiting = fixture(t, { rows: [...rows, { kind: 'delivery', state: 'queued', action_id: 'd9' }], query: honest });
+  const waiting = fixture(t, { rows, chat: chatWith(sent('typed')), query: honest });
   assert.equal(kinds(waiting.observe('b1', waiting.event)).deliveries, 'blocked');
-});
-
-// Freelance-desk 10 Nov: four finished results were held from 09:07 on because one message to a helper that never acknowledged it
-// stayed queued for ever. A message stuck that long no longer hides finished work; a fresh one still does.
-test('a message queued long ago no longer holds a finished result; a fresh one still does', (t) => {
-  const old = new Date(Date.now() - 30 * 60_000).toISOString(), ownerLongAgo = [{ id: 'o1', role: 'operator', text: 'go', at: Date.now() - 40 * 60_000 }];
-  const stale = fixture(t, { chat: ownerLongAgo, rows: [{ kind: 'delivery', state: 'queued', action_id: 'd-old', created_at: old }] });
-  assert.equal(kinds(stale.observe('b1', stale.event)).deliveries, 'clear');
-  const mixed = fixture(t, { chat: ownerLongAgo, rows: [{ kind: 'delivery', state: 'queued', action_id: 'd-old', created_at: old }, { kind: 'delivery', state: 'queued', action_id: 'd-new' }] });
-  assert.equal(kinds(mixed.observe('b1', mixed.event)).deliveries, 'blocked', 'a message sent just now still holds it');
 });

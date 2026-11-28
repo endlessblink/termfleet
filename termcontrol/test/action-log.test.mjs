@@ -2,6 +2,8 @@
 // consequential action a bot or the terminal agents it started take is recorded in plain
 // words with who approved it, shown as Activity per bot on phone and PC. Record only. A post,
 // send, delete or spend with no recorded approval is shown in red.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -304,8 +306,8 @@ test('Activity on phone and PC: newest first, filter, unapproved rows in red', {
         seed(path.join(tmp, 'cfg'), seeded, 'Herald');
       }
       await p.goto(base + '/#bot:' + seeded);
-      await p.waitForSelector('.bot-menu-button', { timeout: 15000 });
-      await p.click('.bot-menu-button');
+      await p.waitForSelector(CHAT_HEAD, { timeout: 15000 });
+      await openBotMenu(p);
       await p.click('.bot-menu-sheet [data-act=activity]');
       await p.waitForSelector('.act-dialog .act-row', { timeout: 10000 });
       const seen = await p.evaluate(() => ({

@@ -1,6 +1,7 @@
 // Noam 2026-10-20: "צריך להיות מסוגל להרוג טרמינל מהתצוגה הזו בפלאפון ובמחשב".
 // A terminal row offers Close (right-click or ⋯ on a computer, long press on a phone); it always
 // asks "Close <name>? Its work stops." first, Cancel changes nothing, Close removes the row.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

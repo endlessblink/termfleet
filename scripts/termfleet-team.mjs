@@ -22,16 +22,17 @@
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
-//   termfleet-team start --provider codex --project-id ID [--json]
-//                                            original-owner launch: host frames the current request;
-//                                            reserved card is not task receipt; never retry automatically
-//   termfleet-team start --provider P --task T [--cwd D] [--title X]
+//   termfleet-team start --provider P --task T [--cwd D | --project-id ID] [--title X]
+//                                            --project-id ID without a task starts from Noam's own request words
 //                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
 //                                            answers Codex's hook review for TermFleet's own hooks, and
 //                                            fails unless the agent really started its task (--no-wait skips)
 //   termfleet-team routine add --time 09:00 --days daily|weekdays|sun-thu|0,1,2
 //                          --message T [--for <who>]   a scheduled message (default: you)
+//                          [--name T --about T --does T --how T --why T]   plain words the chat explains it with
+//   termfleet-team routine explain <id> [--name T] [--about T] [--does T] [--how T] [--why T]
+//   termfleet-team routine edit <id> --message T      change what the routine sends (your own routine)
 //   termfleet-team routine list [--for <who>] | routine remove <id>
 //   termfleet-team watch add|remove|list <folder>   (inside a bot) new code there wakes it
 //   termfleet-team follow <who> [--why T]  (inside a bot) save completion observation; wake and answer remain unconfirmed
@@ -62,7 +63,8 @@ import { dirname, join } from 'node:path';
 import {
   fleetPanes, resolvePane, stateOf, stuckNote, recentMessages, delegate, waitForReply, framedMessage,
 } from '../termcontrol/bridge/orchestrate.mjs';
-import { endFollows } from '../termcontrol/bridge/follows.mjs';
+import { keepsRecord } from '../termcontrol/bridge/deliveries.mjs';
+import { endFollows, endSentFollow } from '../termcontrol/bridge/follows.mjs';
 import { resolveCaller, stageChildTask } from './termfleet-child.mjs';
 import { assertProviderLaunch } from './lib/provider-launch-policy.mjs';
 import { findOwnerWords, recentOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
@@ -72,6 +74,7 @@ import { appendFileSync, existsSync, writeFileSync as writeFile } from 'node:fs'
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { resolveBotCaller, ownerProviderSnapshotCurrent } from './lib/bot-caller.mjs';
+import { askStart, settleStart, noteHandOff, noteDelivery } from './lib/start-door.mjs';
 import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../termcontrol/bridge/owner-follow-completion.mjs';
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
@@ -85,23 +88,11 @@ function botFolder(env = process.env, callerOptions = {}) {
   const dir = caller.botFolder;
   return existsSync(dir) ? dir : null;
 }
-/** S2.39: settle this send's own reservation row ('promote' = it becomes a normal follow; anything else ends it with that reason). */
-export function settleOwnReservation(delivery, mode, env = process.env) {
+/** The follow written with this send is over: it was answered here, or the message never went in. */
+export function endOwnFollow(delivery, reason, env = process.env) {
   const dir = botFolder(env);
   if (!dir) return false;
-  try {
-    return mutateHelperHistory(join(dir, 'helpers.json'), (list) => {
-      let count = 0;
-      const now = Date.now();
-      const next = list.map((h) => {
-        if (h?.reserved?.delivery !== delivery || h.ended) return h;
-        count++;
-        if (mode === 'promote') { const { reserved, ...rest } = h; return { ...rest, promoted: now }; }
-        return { ...h, ended: now, endedReason: mode };
-      });
-      return { next: count ? next : null, value: count };
-    }) > 0;
-  } catch { return false; }
+  try { return mutateHelperHistory(join(dir, 'helpers.json'), (list) => { const { list: next, count } = endSentFollow(list, delivery, reason); return { next: count ? next : null, value: count }; }) > 0; } catch { return false; }
 }
 export function recordInBot(entry, env = process.env, callerOptions = {}) {
   const dir = botFolder(env, callerOptions);
@@ -258,7 +249,11 @@ export function requirementIds(flags, text, { env = process.env, selfId = null, 
 const BOT_WAIT_S = Number(process.env.TERMFLEET_BOT_WAIT_S) || 20;
 const here = dirname(fileURLToPath(import.meta.url));
 const out = (text) => writeSync(1, `${text}\n`);
-const fail = (text, code = 1) => { writeSync(2, `${text}\n`); process.exit(code); };
+const fail = (text, code = 1) => { settleStart('refused', { reason: text }); writeSync(2, `${text}\n`); process.exit(code); };
+/** The terminal exists but something about it could not be saved: the entry says it started, and why that is not the whole story. */
+const failCreated = (pane, text, code) => { settleStart('started', { pane, reason: text }); writeSync(2, `${text}\n`); process.exit(code); };
+// The keeper said no before anything was published, only because it cannot verify launches here.
+const KEEPER_CANNOT_VERIFY = new Set(['exclusive_launch_not_configured', 'exclusive_launch_snapshot_unavailable']);
 
 // On/off switches never take the next word: `--dry-run "text"` once swallowed the text,
 // so the switch was off and a test message went to a real terminal (2026-10-21).
@@ -474,7 +469,18 @@ async function main(argv) {
       const sender = process.env.TERMFLEET_BOT_NAME ? { id: `bot:${process.env.TERMFLEET_BOT_ID || ''}`, bot: process.env.TERMFLEET_BOT_NAME } : (selfId ? { id: selfId } : null);
       return out(framedMessage(text, sender, { ownerWords, requirements, delivery }));
     }
-    const { pane: originalPane, panes } = await target(who, selfId);
+    // Send door, steps 2 and 4 (approved desktop release, 26 Nov): a send to this bot's finished helper continues that helper's own
+    // conversation (same hand-off, no new helper); a refusal is recorded at the door with its reason, never only printed.
+    const live = await fleetPanes(), found = resolvePane(live, who, { selfId });
+    if ((found.error || ['closed'].includes(stateOf(found.pane))) && botFolder() && !flags.observe) {
+      const { continueFinishedHelper } = await import('./lib/continue-helper.mjs');
+      const result = await continueFinishedHelper({ who, text, command, reqs, delivery, ownerWords, requirements, found, selfId,
+        caller, noteDelivery, recordHelper, framedMessage, requestDaemon, here, stageChildTask });
+      if (!result.ok) fail(result.message, 3);
+      return out(json ? JSON.stringify({ ok: true, id: result.pane, delivery, continued: true, received: result.received }) : result.message);
+    }
+    if (found.error) fail(found.error);
+    const originalPane = found.pane, panes = live;
     let pane = originalPane;
     // A plain shell terminal has no agent to receive and queue a message; typing text into it
     // as commands is a safety bug. Refuse the send entirely.
@@ -483,7 +489,8 @@ async function main(argv) {
     if (caller.kind === 'bot' && caller.botFolder) {
       try {
         const { contractGate } = await import('./lib/contract-send.mjs');
-        const chat = readFileSync(join(caller.botFolder, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+        const { chatStore } = await import('../termcontrol/bridge/chat-store.mjs');
+        const chat = chatStore(caller.botFolder).text().split('\n').filter(Boolean).slice(-300).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
         const gate = contractGate({ caller, pane, chat, text, reqIds: reqs.ids, flags });
         if (gate.action === 'refuse') { recordInBot({ role: 'handoff', pane: pane.id, to: agentLabel(pane.profile?.name || pane.project), text: gate.message.slice(0, 600) }); fail(gate.message, 3); }
         if (gate.action === 'queue') out(gate.message);
@@ -493,21 +500,31 @@ async function main(argv) {
       const scoped = reserveScopedAssignment({ flags, ownerWords, requestIds: reqs.ids, deliveryId: delivery, checkout: pane.cwd, pane });
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not sent: ${error.message}`, 3); }
+    const name = agentLabel(pane.profile?.name || pane.project);
+    // One message, one delivery entry: recorded before any input; whether the agent received it is looked up in its own record.
+    const owes = Boolean(botFolder()) && !flags.observe && (command === 'ask' || reqs.ids.length > 0);
+    const askDelivery = (work = false) => {
+      const entry = noteDelivery({ state: 'asked', delivery, pane: pane.id, provider: pane.provider || null, sessionId: pane.sessionId || null, cwd: pane.cwd || null, to: name, words: text.trim().slice(0, 600), kind: command, owes: work, task: terminalName(null, text) || String(text).trim().slice(0, 120), requestIds: reqs.ids });
+      if (entry && entry.ok !== true) fail(entry.reason || 'The message could not be recorded, so nothing was sent.', 3);
+    };
     const ownerCaller=resolveBotCaller();
     if(flags.observe && ownerCaller?.workflowScope?.kind==='owner-request-v1')fail('Owner-request workflows cannot send through observation mode. Nothing was sent.',3);
     if(ownerCaller?.workflowScope?.kind==='owner-request-v1') {
       // This branch precedes Escape, prompt handling, local writes and follow enrollment.
       if(flags.interrupt===true || pictures.length)fail('This owner dispatch does not support interruption or pictures. Nothing was sent.',3);
+      askDelivery();
       const {dispatchOwnerReport}=await import('./lib/owner-report-client.mjs');
       const result=await dispatchOwnerReport({assignmentId:ownerCaller.workflowScope.claimId,paneId:pane.id,
         deliveryId:delivery,requestIds:reqs.ids,text,...(ownerWords?{ownerWordsId:ownerWords.id}:{})});
+      noteDelivery({delivery,state:!result.ok&&result.notSent===true?'refused':'typed',reason:result.message,...(result.ok?{}:{told:true})});
       if(!result.ok)fail(`${result.message}${result.notSent===true?'':' Do not resend automatically.'}`,3);
       return out(json?JSON.stringify({...result,id:pane.id,delivery,items:reqs.ids}):result.message);
     }
     // A bot runs outside the terminals; its messages say which bot sent them.
     const bot = caller.kind === 'bot' ? { id: `bot:${caller.botId}`, bot: caller.name } : null;
     const from = bot || panes.find((p) => p.id === selfId) || (selfId ? { id: selfId } : null);
-    pane = await refreshSendTarget(originalPane);
+    askDelivery(owes);
+    pane = await refreshSendTarget(originalPane).catch((error) => { noteDelivery({ delivery, state: 'refused', reason: error.message, told: true }); throw error; });
     if (flags.interrupt === true && !pane.sleeping) {
       // Esc stops the running turn in Claude, Codex and OpenCode; the message then
       // starts a fresh one instead of waiting in the queue (Grok Bot's "interrupt").
@@ -518,6 +535,7 @@ async function main(argv) {
     // reported first: typed text and Enter went into it and chose "No, exit" (2026-10-23).
     if (['claude', 'codex'].includes(pane.provider) && !pane.sleeping) {
       const startup = trustDecision(await screenOf(pane.id, 40), { cwd: pane.cwd || null });
+      if (startup?.error) noteDelivery({ delivery, state: 'refused', reason: startup.error, told: true });
       if (startup?.error) fail(`NOT sent to ${pane.profile?.name || pane.project} (${pane.id}). ${startup.error}`, 3);
       if (startup?.press) {
         pane = await refreshSendTarget(originalPane);
@@ -535,44 +553,50 @@ async function main(argv) {
     const followAssignment=pane.provider==='codex' && followCaller?.workflowScope?.kind==='owner-request-v1'
       ? prepareOwnerFollowAssignment({caller:followCaller,bot:readBotJson(followCaller.botFolder),pane,
         requestIds:reqs.ids,framed:framedMessage(text,from,{ownerWords,requirements,delivery}),checkpoint:captureOwnerFollowCheckpoint(pane)}) : null;
-    // S2.39: an ask waits for the answer. The follow that wakes this bot is reserved BEFORE any input is sent, so a kill while waiting
-    // cannot leave a working agent that nobody follows. The reservation is inactive until promoted (below) or proven by the receiver's record.
-    const reservation = command === 'ask' && !flags.observe && !followAssignment && botFolder()
-      ? { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } : null;
-    if (reservation && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: reservation }))
-      fail('The follow could not be saved before sending, so nothing was sent.', 3);
+    // The follow that wakes this bot is written BEFORE any input, so a kill while waiting cannot leave a working agent nobody follows.
+    // It is active only once the delivery entry says the agent received the message, and not while this command waits for the answer itself.
+    const follows = !flags.observe && !followAssignment && Boolean(botFolder());
+    const follow = (extra = {}) => recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, ...extra });
+    const sentAs = process.env.TERMFLEET_BOT_CALLER_TOKEN ? { sentAs: delivery } : {};
+    const asked = command === 'ask' && follows;
+    if (asked && !follow({ ...sentAs, activeAt: Date.now() + 60_000 })) { noteDelivery({ delivery, state: 'refused', reason: 'The follow could not be saved.', told: true }); fail('The follow could not be saved before sending, so nothing was sent.', 3); }
     const since = Date.now();
     const wasBusy = pane.turn === 'working' || pane.producing === true;
     const sent = await delegate(pane, text, { from, ownerWords, requirements, delivery });
     if (sent.error) {
-      if (reservation) settleOwnReservation(delivery, 'not-delivered');
+      // Nothing was typed: refused. An outcome nobody could see stays typed until the agent's own record, or the bound, decides.
+      noteDelivery({ delivery, state: sent.notSent === true ? 'refused' : 'typed', reason: sent.message || sent.error, told: true });
+      if (asked && sent.notSent === true) endOwnFollow(delivery, 'not-delivered');
       recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: 'failed' });
       fail(sent.message || sent.error);
     }
-    // Delivered means received: the mark is in its conversation, or it started a turn. A message
+    noteDelivery({ delivery, state: sent.held ? 'held' : 'typed' });
+    const unchecked = !keepsRecord(pane.provider);
+    // Delivered means received: the mark is in its own conversation. A message
     // held for a busy Codex agent goes in, with any others, the moment its turn ends.
     const receipt = sent.held
       ? { received: false, queued: true, notes: [], message: 'the message is saved in its queue. Receipt and a returned answer are not confirmed.' }
-      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
+      : await confirmReceipt(pane, { token: `[delivery ${delivery}]`, wasBusy, since, timeoutMs: (Number(flags['receipt-timeout']) || 25) * 1000, deps: receiptDeps(pane) });
+    if (unchecked && receipt.reason === 'turn-unproven') { receipt.unverified = true; receipt.message = 'it began a turn, but this agent keeps no record of its own, so whether it read the message cannot be checked. Do not send it again for that reason.'; noteDelivery({ delivery, state: 'typed', turnStarted: true, told: true }); }
     for (const note of receipt.notes) out(note);
     recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: receipt.received ? 'received' : receipt.queued ? 'queued' : 'failed' });
-    const name = agentLabel(pane.profile?.name || pane.project);
+    // The bridge looks in the receiver's record itself; what it stored is the answer. (Not a bot: there is no entry, only this check.)
+    if (receipt.received) { const entry = noteDelivery({ delivery, state: 'received', sessionId: receipt.sessionId }); if (entry && entry.state !== 'received') Object.assign(receipt, { received: false, queued: true, message: 'its record could not be confirmed yet.' }); }
     if (!receipt.received && !receipt.queued) {
-      if (reservation) settleOwnReservation(delivery, 'not-delivered');
+      noteDelivery({ delivery, state: receipt.reason === 'trust-prompt' ? 'refused' : 'typed', reason: receipt.message, told: true });
+      if (asked && receipt.reason === 'trust-prompt') endOwnFollow(delivery, 'not-delivered');
       recordInBot({ role: 'handoff', pane: pane.id, to: name, text: `NOT delivered: ${receipt.message}`.slice(0, 600) });
       fail(`NOT delivered to ${name} (${pane.id}). ${receipt.message}`, 3);
     }
-    if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery: receipt.queued ? `${delivery}:queued` : delivery, by: from?.id || selfId || null })));
-    // 10 Nov: four messages stored for a sleeping helper each got a "Handed to" row and a follow, so the bot answered Noam as if
-    // the helper was working. A message that was only stored is not handed over: no row, and its follow is only RESERVED
-    // (inactive: it wakes nobody and owes nothing) until the receiver's own record proves the read (S2.39, follows.mjs settleReserved).
-    if (!receipt.queued) recordInBot({ role: 'handoff', pane: pane.id, to: name, text: text.trim().slice(0, 600) });
-    if (!followAssignment && receipt.queued && !reservation && !flags.observe && botFolder() && !recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true, reserved: { delivery, at: Date.now(), sessionId: pane.sessionId || null, provider: pane.provider || null } })) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+    if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: pane.id, delivery, by: from?.id || selfId || null })));
+    // "Handed to" is drawn by the delivery entry when the agent received it, never for a message that was only held or typed.
+    if (receipt.queued && follows && !asked && !follow(sentAs)) fail('Input may be queued, but its observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
     if (followAssignment && !recordHelper({paneId:pane.id,sessionId:pane.sessionId,provider:pane.provider,task:String(text).trim().slice(0,200),cwd:pane.cwd||null,followed:true,followAssignment,completionEnrollment:followAssignment.checkpoint}))fail('Input may have been sent, but its exact follow receipt was not durably confirmed. Do not resend automatically.',3);
     const items = reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : '';
-    if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), delivery, items: reqs.ids }) : receipt.received
+    if (command === 'send') return out(json ? JSON.stringify({ ok: true, id: pane.id, received: receipt.received, queued: Boolean(receipt.queued), ...(receipt.unverified ? { unverified: true } : {}), delivery, items: reqs.ids }) : receipt.received
       ? `Sent to ${name} (${pane.id})${items}; it received it.`
       : sent.held ? `Held for ${name} (${pane.id})${items}: ${receipt.message}`
+      : receipt.unverified ? `Typed into ${name} (${pane.id})${items}: ${receipt.message}`
       : `Typed into ${name} (${pane.id})${items}, NOT read yet: ${receipt.message}`);
     // A bot that waits silently looks stuck (paper-bot_dev sat 10 minutes on "Checking
     // something"): inside a bot, wait at most 20 seconds, then follow the agent instead. A bot
@@ -580,13 +604,14 @@ async function main(argv) {
     const inBot = Boolean(botFolder());
     const limit = inBot ? Math.min(Number(flags.timeout) || BOT_WAIT_S, BOT_WAIT_S) : Number(flags.timeout) || 600;
     const result = await waitForReply(pane.id, { since, timeoutMs: limit * 1000 });
-    if (reservation && !(inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`))) settleOwnReservation(delivery, 'answered');
-    if (inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`)) {
-      // Only stored, not read: no follow is promoted or started; the reservation stays inactive until the read is proven (S2.39).
-      if (receipt.queued) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
-      if(!followAssignment && !(reservation ? settleOwnReservation(delivery, 'promote') || recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }) : recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: String(text).trim().slice(0, 200), cwd: pane.cwd || null, followed: true }))) fail('Input may have been sent, but the observation receipt could not be saved. The answer remains owed; do not resend automatically.', 3);
+    const waited = inBot && result.error && /time/i.test(`${result.error} ${result.note || ''}`);
+    if (asked && !waited) endOwnFollow(delivery, 'answered');
+    if (waited) {
+      // Only held or typed, not read: the follow starts when its entry says received.
+      if (receipt.queued && !receipt.unverified) return out(`${pane.profile?.name || pane.project || pane.id} has not read the message yet: it is stored in its queue. Receipt and an answer are not confirmed; the follow starts only when its own record shows the read. The answer remains owed.`);
       return out(`${pane.profile?.name || pane.project || pane.id} has no confirmed answer after ${limit} seconds. An observation receipt is saved; a wake and a checked answer are not confirmed. The answer remains owed.`);
     }
+    if (owes && !result.error) noteHandOff({ pane: pane.id, state: 'finished' }); // the answer is in front of the bot: its reply is the report
     if (json) return out(JSON.stringify(result.error ? result : { state: result.state, reply: result.reply, note: result.note || null }, null, 2));
     if (result.error) fail(result.note || result.error, 2);
     if (result.note) out(result.note);
@@ -608,14 +633,43 @@ async function main(argv) {
   }
 
   if (command === 'start') {
-    const ownerLaunchCaller=resolveBotCaller();
-    if (ownerLaunchCaller?.workflowScope?.kind === 'owner-request-v1') {
-      const supported=new Set(['provider','project-id','json']);
-      if(positional.length||Object.keys(flags).some(key=>!supported.has(key))||flags.provider!=='codex'||typeof flags['project-id']!=='string')
-        fail('Prospective report launch supports only: termfleet-team start --provider codex --project-id <project> [--json]. Task, path and advanced launch options are unsupported; no staging or child was created.',3);
-      const {startOwnerAssignment}=await import('./lib/owner-report-client.mjs');
-      const receipt=await startOwnerAssignment(ownerLaunchCaller.workflowScope.claimId,flags['project-id']);
-      out(JSON.stringify(receipt));if(!receipt.ok)process.exit(3);return;
+    const byProject = typeof flags['project-id'] === 'string' ? flags['project-id'] : null;
+    const ownWords = byProject && !['task', 'task-file', 'file'].some(key => flags[key] !== undefined);
+    // The requests this start serves go with the ask: the bridge decides by the turn's cause (TF-217) and says whether saved findings are stale.
+    const askedIds = (() => { try {
+      const words = typeof flags.task === 'string' ? flags.task : ['task-file', 'file'].map((k) => typeof flags[k] === 'string' ? readFileSync(flags[k], 'utf8') : '').join('\n');
+      const owner = flags['owner-words'] === undefined ? null : findOwnerWords(String(flags['owner-words']), { botId: caller.kind === 'bot' ? caller.botId : null });
+      return requirementIds(flags, words, { selfId, ownerWords: owner }).ids || [];
+    } catch { return []; } })();
+    const entry = askStart({ form: flags['continuation-scope'] !== undefined ? 'scoped' : ownWords ? 'own-words' : 'task', provider: typeof flags.provider === 'string' ? flags.provider : null,
+      project: byProject, cwd: typeof flags.cwd === 'string' ? flags.cwd : null, why: typeof flags.why === 'string' ? flags.why : null, task: terminalName(flags.name, typeof flags.task === 'string' ? flags.task : flags.title) || null, requestIds: askedIds });
+    if (entry?.refused) fail(`Not started: ${entry.refused}`, 4);
+    if (flags['project-id'] !== undefined && !byProject) fail('--project-id needs the id of a saved project.', 2);
+    if (byProject) {
+      if (flags.cwd !== undefined || flags['continuation-scope'] !== undefined) fail('--project-id chooses the folder: leave out --cwd and --continuation-scope.', 2);
+      try { const { resolveProject } = await import('../termcontrol/bridge/projects.mjs'), { readWorkspace } = await import('../termcontrol/bridge/inventory.mjs'); flags.cwd = resolveProject(readWorkspace(), byProject).cwd; flags.near = flags.cwd; }
+      catch (error) { fail(`Not started: ${error.message}`, 2); }
+    }
+    if (ownWords) {
+      // The task is Noam's own request words, nothing else. In a turn that holds his claim the keeper verifies the launch itself;
+      // where it cannot (it has no launch source, or cannot see this turn), the same words start through the ordinary launch.
+      const scope = botFolder() ? resolveBotCaller()?.workflowScope : null, claimed = scope?.kind === 'owner-request-v1' ? scope : null;
+      if (claimed && flags.provider === 'codex' && flags.req === undefined) {
+        const { startOwnerAssignment } = await import('./lib/owner-report-client.mjs');
+        const receipt = await startOwnerAssignment(claimed.claimId, byProject);
+        if (receipt.ok || !KEEPER_CANNOT_VERIFY.has(receipt.code)) {
+          // A reserved card is not a started terminal: the entry stays asked until the keeper's own receipt is seen.
+          if (receipt.ok) settleStart('asked', { pane: receipt.paneId, assignmentId: claimed.claimId, reason: receipt.message });
+          else if (receipt.notSent === true || receipt.received === false && receipt.state !== 'unknown') settleStart('refused', { reason: receipt.message });
+          else settleStart('asked', { reason: receipt.message });
+          out(JSON.stringify(receipt)); if (!receipt.ok) process.exit(3); return;
+        }
+      }
+      const ids = claimed?.requestIds?.length ? claimed.requestIds : requirementIds(flags, '', { selfId }).ids || untakenItems({ selfId }).map(item => item.id);
+      if (!ids.length) fail('Not started: no request of his to start from. Name it with --req R-<n>, or give the work with --task.', 2);
+      const brief = briefItems(ids); if (brief.error) fail(brief.error);
+      flags.req = ids.join(','); flags.task = brief.named.map(item => item.words).join('\n\n');
+      if (typeof flags.why !== 'string') flags.why = 'a start by project with his own request words';
     }
     const taskInputs = ['task', 'task-file', 'file'].filter(key => flags[key] !== undefined);
     if (taskInputs.length !== 1) fail('Start needs exactly one of --task, --task-file or --file.', 2);
@@ -674,6 +728,8 @@ async function main(argv) {
     const reqs = taskText ? requirementIds(flags, taskText, { selfId, ownerWords }) : { ids: [] };
     if (reqs.error) fail(reqs.error);
     const delivery = taskText ? newDeliveryId() : null;
+    // Saved findings older than the last change of the code: the helper re-reads the current state before it continues (TF-217).
+    if (taskText && entry?.stale) taskText = `Saved findings for ${entry.stale.ids.join(', ')} are older than the last code change${entry.stale.codeAt ? ` (${new Date(entry.stale.codeAt).toISOString().slice(0, 16)}Z)` : ' or than a day'}: re-read the current state first, then continue.\n\n${taskText}`;
     if (taskText) {
       if (flags['continuation-scope'] !== undefined) {
         const brief = briefItems(reqs.ids); if (brief.error) fail(brief.error);
@@ -721,10 +777,10 @@ async function main(argv) {
       if (ownDir && !scoped && (run.status !== 0 || made.ok !== true
         || !['codex', 'claude', 'opencode', 'shell'].includes(made.provider)
         || flags.provider && made.provider !== flags.provider))
-        fail(`Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
+        failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
       if (worktreeMeta?.worktree) {
         const { recordWorktreeOwner } = await import('./lib/branch-disposition.mjs');
-        if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) fail(`Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
+        if (!recordWorktreeOwner(worktreeMeta.baseRepo, { ...worktreeMeta, paneId: made.childPaneId })) failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its branch ownership could not be saved. Preserve its worktree and inspect the linkage before continuing.`, 3);
       }
       if (startName) {
         try {
@@ -735,7 +791,7 @@ async function main(argv) {
       const registered = recordHelper({ paneId: made.childPaneId, provider: scoped ? 'codex' : made.provider || null, task: String(flags.task || flags.title || '').slice(0, 300), cwd: flags.cwd || null,
         ...(worktreeMeta || {}),
         completionEnrollment: { kind: 'new-session', registeredAt: enrollmentStartedAt } });
-      if (ownDir && !registered) fail(`Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
+      if (ownDir && !registered) failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
       recordInBot({ role: 'handoff', pane: made.childPaneId, to: 'a new terminal agent', text: String(flags.task || flags.title || '').slice(0, 600) });
       if (taskText && flags['no-wait'] !== true) {
         const started = await confirmStarted(made.childPaneId, { token: `[delivery ${delivery}]`, timeoutMs: (Number(flags['start-timeout']) || 90) * 1000, deps: receiptDeps() });
@@ -746,6 +802,7 @@ async function main(argv) {
           fail(`The new terminal (${made.childPaneId}) did NOT start its task. ${started.message}`, 3);
         }
         if (reqs.ids.length) recordRequirement(reqs.ids.map((id) => ({ e: 'assign', id, pane: made.childPaneId, delivery, by: caller.kind === 'bot' ? `bot:${caller.botId}` : selfId || null })));
+        settleStart('started', { pane: made.childPaneId });
         out(`It started its task${reqs.ids.length ? ` with Noam's items ${reqs.ids.join(', ')}` : ''}.`);
         // The task file cannot carry a picture; once it is running, each one is pasted in on its own.
         if (startPictures.length) {
@@ -758,6 +815,8 @@ async function main(argv) {
         }
       }
     }
+    if (made.childPaneId && run.status === 0) settleStart('started', { pane: made.childPaneId });
+    else settleStart('refused', { reason: 'The start command ended without a confirmed terminal. Check the map before starting again.' });
     process.exit(run.status ?? 1);
   }
 
@@ -767,6 +826,7 @@ async function main(argv) {
     const { pane } = await target(positional[0], null);
     const why = String(flags.why || pane.title || pane.project || '').slice(0, 300);
     if (!recordHelper({ paneId: pane.id, sessionId: pane.sessionId || null, provider: pane.provider || null, task: why, cwd: pane.cwd || null, followed: true })) fail('The observation receipt could not be saved; following was not confirmed.', 3);
+    noteHandOff({ pane: pane.id, kind: 'follow', state: 'started', task: why });
     return out(`Observation receipt saved for ${pane.profile?.name || pane.project || pane.id} (${pane.id}). A wake and a checked answer are not confirmed.`);
   }
 
@@ -794,6 +854,7 @@ async function main(argv) {
       return {next:result.count?result.list:null,value:result.count};
     });}catch{fail('The follow change could not be confirmed; it was not acknowledged.',3);}
     if (!count) return out(flags.all === true ? 'You were not following anyone.' : `You were not following ${name}.`);
+    noteHandOff({ pane: flags.all === true ? '*' : paneId, state: 'lost', reason: 'The bot stopped following it.' });
     return out(`Stopped following ${name}${count > 1 && flags.all === true ? ` (${count})` : ''}: its turns will not wake you.`);
   }
 
@@ -834,7 +895,7 @@ async function main(argv) {
     else owned = ownedChildren(panes, caller.paneId);
     const r = await closeOwnTerminal({
       query, panes, owned, resolvePane, stateOf, disposition,
-      recordClosed: dir ? (helper, receipt) => recordHelperClosure(dir, helper, receipt) : undefined,
+      recordClosed: dir ? (helper, receipt) => { noteHandOff({ pane: helper.paneId, state: 'finished' }); return recordHelperClosure(dir, helper, receipt); } : undefined, // it read the result before closing
       request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
     });
     if (json) return out(JSON.stringify(r));
@@ -922,16 +983,31 @@ async function routine(positional, flags, { selfId, json }) {
   if (sub === 'add') {
     const pane = await owner();
     const text = typeof flags.message === 'string' ? flags.message : textArg(words, flags);
-    const made = store.create({ pane: pane.id, text, days: parseDays(flags.days), time: String(flags.time || ''), createdBy: selfId });
+    const told = Object.fromEntries(['name', 'about', 'does', 'how', 'why'].filter((k) => typeof flags[k] === 'string').map((k) => [k, flags[k]]));
+    const made = store.create({ pane: pane.id, text, days: parseDays(flags.days), time: String(flags.time || ''), createdBy: selfId, ...told });
     if (made.error) fail(made.error);
     const r = made.routine;
-    return out(json ? JSON.stringify(r, null, 2) : `Scheduled ${r.id}: ${describeDays(r.days)} at ${r.time}. Next run ${new Date(r.nextRunAt).toLocaleString()}.`);
+    return out(json ? JSON.stringify(made.note ? { ...r, note: made.note } : r, null, 2) : `Scheduled ${r.id}: ${describeDays(r.days)} at ${r.time}. Next run ${new Date(r.nextRunAt).toLocaleString()}.${made.note ? `\n${made.note}` : ''}`);
   }
   if (sub === 'list' || !sub) {
     const pane = await owner();
     const items = store.forPane(pane.id);
     if (json) return out(JSON.stringify(items, null, 2));
     return out(items.length ? items.map((r) => `${r.id}  ${describeDays(r.days)} ${r.time}  ${r.enabled ? 'on' : 'paused'}  ${short(r.text, 60)}`).join('\n') : 'No schedules.');
+  }
+  // E-25: a bot changes what its own routine sends (for one, a file the routine reads moved).
+  if (sub === 'edit') {
+    const text = typeof flags.message === 'string' ? flags.message : textArg(words.slice(1), flags);
+    const done = store.edit(words[0], { text });
+    if (done.error) fail(done.error);
+    return out(json ? JSON.stringify(done.routine, null, 2) : `Changed ${done.routine.id}.`);
+  }
+  // The plain words a routine is explained by in the chat; its creator writes them (reminder.html, his pick R-36035).
+  if (sub === 'explain') {
+    const told = Object.fromEntries(['name', 'about', 'does', 'how', 'why'].filter((k) => typeof flags[k] === 'string').map((k) => [k, flags[k]]));
+    const done = store.explain(words[0], told);
+    if (done.error) fail(done.error);
+    return out(json ? JSON.stringify(done.routine, null, 2) : `Explained ${done.routine.id}${done.routine.name ? `: ${done.routine.name}` : ''}.`);
   }
   if (sub === 'remove') {
     const removed = store.remove(words[0]);

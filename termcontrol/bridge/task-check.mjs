@@ -17,7 +17,34 @@ export function takeCheckedBlock(text) {
   return checks.length ? { text: out.replace(/\n{3,}/g, '\n\n').trim(), checks } : { text: String(text || ''), checks };
 }
 
+// TF-223 / R-35010: the report on one finished task is a reply-contract field: [found: ..] lines (verified by the bot), [missing: ..]
+// lines (not done or not verified) and one [next: ..] line. They leave the chat text and are stored on that task; [checked: ..]
+// from older rules counts as found. A reply without any of them carries no report (the card then says "not checked yet").
+const REPORT_LINE = /[ \t]*\[(found|missing|next|checked):\s*([^\]\n]*)\][ \t]*/gi;
+export function takeReportBlock(text) {
+  const report = { found: [], missing: [], next: null }; let any = false;
+  const out = replyParts(String(text || '')).map((part) => (part.code ? part.text : part.text.replace(REPORT_LINE, (_hit, kind, raw) => {
+    const sentence = String(raw).replace(/\s+/g, ' ').trim().slice(0, 240);
+    if (!sentence) return '';
+    any = true; const k = kind.toLowerCase();
+    if (k === 'next') report.next = report.next || sentence; else report[k === 'checked' ? 'found' : k].push(sentence);
+    return '';
+  }))).join('');
+  return any ? { text: out.replace(/\n{3,}/g, '\n\n').trim(), report } : { text: String(text || ''), report: null };
+}
+
 const isCompletion = (event) => event?.identity?.kind === 'completion';
+
+/** Stores the report on the one task the turn handled; "checked" is that stored fact (its first found line, and when). */
+export function applyTaskReport(helperEvents, eventIds, report, now) {
+  const ids = (eventIds || []).filter((id) => isCompletion(helperEvents?.[id]));
+  if (ids.length !== 1 || !report) return 0;
+  const found = (report.found || []).slice(0, 6), missing = (report.missing || []).slice(0, 6), next = report.next || null;
+  if (!found.length && !missing.length && !next) return 0;
+  helperEvents[ids[0]].report = { found, missing, next, at: now };
+  helperEvents[ids[0]].check = { text: found[0] || next || missing[0], at: now };
+  return 1;
+}
 
 /** Stores the verdict on the task the turn handled. One task and one sentence only: anything else cannot say which task was checked. */
 export function applyTaskChecks(helperEvents, eventIds, checks, now) {
@@ -43,7 +70,9 @@ export function taskCardFacts(helperEvents) {
   const out = {};
   for (const [eventId, event] of Object.entries(helperEvents || {})) {
     if (!isCompletion(event)) continue;
-    out[eventId] = { startedAt: startedAtOf(event), finishedAt: finishedAtOf(event), check: checkOf(event) };
+    const report = event.report && typeof event.report === 'object' ? event.report : null;
+    out[eventId] = { startedAt: startedAtOf(event), finishedAt: finishedAtOf(event), check: checkOf(event),
+      ...(report ? { found: Array.isArray(report.found) ? report.found : [], missing: Array.isArray(report.missing) ? report.missing : [], next: typeof report.next === 'string' ? report.next : null } : {}) };
   }
   return out;
 }

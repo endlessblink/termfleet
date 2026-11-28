@@ -2,6 +2,8 @@
 // since 2026-11-07 the New bot window is three steps and the folder is the open third step;
 // inside it he browses the PC, makes a new empty folder, opens it and picks it, without leaving
 // the window. The Edit bot window can change the folder later. Runs on a phone and a PC size.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
@@ -78,7 +80,7 @@ for (const [label, context] of [['phone', { ...devices['Pixel 7'] }], ['pc', { v
       assert.equal(fs.existsSync(path.join(botsHome, 'Folder-test')), false, 'no own folder made');
 
       // Later: the Edit bot window shows the folder and can move it back to its own folder.
-      await p.click('.bot-menu-button'); await p.click('.bot-menu-sheet [data-act=edit]');
+      await openBotMenu(p); await p.click('.bot-menu-sheet [data-act=settings]'); await p.click('.bot-menu-sheet [data-act=edit]');   // edit lives in bot settings (approved 7-row menu)
       await p.waitForSelector('dialog.room-dialog[open]');
       assert.equal(await p.textContent('.folder-now'), 'second-app');
       await p.click('.folder-pick > summary');

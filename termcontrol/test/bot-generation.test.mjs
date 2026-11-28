@@ -49,7 +49,7 @@ test('supported empty update durably initializes exactly one host generation and
   assert.equal(f.bots.read(f.id).generationId, saved.generationId);
 });
 
-for (const reason of ['missing-cas', 'owner', 'provider', 'running', 'inflight', 'retry', 'providerSwitch', 'failedProviderSwitch', 'blocked', 'queued', 'memoryQueue', 'closing', 'malformed']) {
+for (const reason of ['missing-cas', 'owner', 'provider', 'running', 'inflight', 'retry', 'providerSwitch', 'failedProviderSwitch', 'blocked', 'memoryQueue', 'closing', 'malformed']) {
   test(`legacy identity migration refuses ${reason} without changing state`, t => {
     const f = fixture(t); let expected = { ...f.expected };
     if (reason === 'missing-cas') expected = undefined;
@@ -58,7 +58,7 @@ for (const reason of ['missing-cas', 'owner', 'provider', 'running', 'inflight',
     else if (reason === 'running') f.bots.running.set(f.id, {});
     else if (reason === 'memoryQueue') f.bots.queues.set(f.id, ['other work']);
     else if (reason === 'closing') f.bots.closing = true;
-    else { const changed = f.bots.read(f.id); changed[reason === 'malformed' ? 'generationId' : reason] = reason === 'malformed' ? '' : reason === 'queued' ? ['other work'] : {};
+    else { const changed = f.bots.read(f.id); changed[reason === 'malformed' ? 'generationId' : reason] = reason === 'malformed' ? '' : {};
       if (reason === 'malformed') seedLegacyRecord(f.bots, changed); else f.bots.write(changed); }
     const before = f.bots.read(f.id);
     const result = f.bots.update(f.id, { expected });

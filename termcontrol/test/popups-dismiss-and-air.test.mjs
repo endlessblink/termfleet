@@ -1,3 +1,5 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { openWaiting } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,13 +36,13 @@ async function harness(run) {
 
 test('the bell popup closes on a press outside it and on Escape', { timeout: 60000 }, () => harness(async (page) => {
   assert.equal(await page.locator('.fleet-more').count() > 0, true, 'the three-dots button exists');
-  await page.waitForSelector('.fleet-content>.waiting-panel', { timeout: 5000 }).catch(() => {});
-  assert.equal(await page.locator('.fleet-content>.waiting-panel').isVisible(), true, 'the bell stays in lane one');
-  await page.click('.waiting-panel>summary');
+  // v3 header A (R-34998): the bell lives inside "more"; the panel opens from there.
+  await page.waitForSelector('.fleet-content>.waiting-panel', { state: 'attached', timeout: 5000 }).catch(() => {});
+  await openWaiting(page);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), true);
   await page.mouse.click(700, 500);
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'outside press closes it');
-  await page.click('.waiting-panel>summary');
+  await openWaiting(page);
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => document.querySelector('.waiting-panel').open), false, 'Escape closes it');
 }));
@@ -65,16 +67,16 @@ test('bot rows are names only; the three dots open a floating menu that moves no
   assert.equal(await page.locator('.fleet-menu').count(), 0, 'Escape closes the menu');
 }));
 
-test('the agent screen header has New and Manage with the same actions', { timeout: 60000 }, () => harness(async (page) => {
+// 28 Nov (rows.html "סרגל ותפריט", his button yes): the chat header keeps New and one "⋯" (this bot's menu). The list-level
+// Manage menu left the chat; every one of its items has a door in the bots list (checked at 375 px before it was removed).
+test('the agent screen header has New with the same actions and no second "⋯"', { timeout: 60000 }, () => harness(async (page) => {
   await page.locator('.bots-home .bot-row').first().click();
   await page.waitForTimeout(2500);
   assert.equal(await page.locator('.head-new').count(), 1, 'the header has a New button');
   await page.click('.head-new');
   const create = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
   assert.deepEqual(create, ['New bot', 'New group', 'New agent', 'New folder', 'New room']);
-  await page.click('.head-manage');
-  const manage = await page.$$eval('.fleet-menu .fm-item', els => els.map(e => e.textContent.trim()));
-  assert.ok(['Sort and filter', 'Select bots', 'Clean up idle terminals', 'Removed bots', 'Activity', 'Plan usage', 'Waiting for you'].every(l => manage.includes(l)), `manage has every action, got ${manage}`);
+  assert.equal(await page.locator('.head-manage').count(), 0, 'no list-level Manage in a chat');
 }));
 
 test('hook notices stay out of the chat and long questions get structure', { timeout: 60000 }, () => harness(async (page) => {

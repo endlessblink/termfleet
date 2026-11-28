@@ -1,5 +1,6 @@
 // Noam 2026-10-20: he could not remove a bot from the Bots list. Right-click / long-press a bot ->
 // Remove bot… -> closes what it runs, a clear confirm, then the bot is archived (restorable).
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

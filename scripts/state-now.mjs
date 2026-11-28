@@ -5,10 +5,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { chatStore, onRecord } from '../termcontrol/bridge/chat-store.mjs';
 
 const cfg = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol');
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
-const tail = (f, n = 400) => { try { return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
+// A bot without a chat yet has no rows; a chat that cannot be read is said, never shown as a quiet one.
+const tail = (folder, n = 400) => { if (!onRecord(folder) && !fs.existsSync(path.join(folder, 'chat.jsonl'))) return []; return chatStore(folder).text().split('\n').filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); };
 const ago = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)}m` : `${(s / 3600).toFixed(1)}h`; };
 
 /** Pure. One bot's live picture from its chat rows (newest last) and helpers. */
@@ -39,7 +41,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(new 
   for (const id of fs.existsSync(botsDir) ? fs.readdirSync(botsDir) : []) {
     const bot = readJson(path.join(botsDir, id, 'bot.json'));
     if (!bot) continue;
-    const s = botNow({ name: bot.name || id, rows: tail(path.join(botsDir, id, 'chat.jsonl')), helpers: readJson(path.join(botsDir, id, 'helpers.json')) || [], now, windowMs: minutes * 60_000 });
+    let rows; try { rows = tail(path.join(botsDir, id)); } catch (error) { lines.push(`- ${bot.name || id}: CHAT NOT READABLE (${String(error.message || error).slice(0, 120)})`); continue; }
+    const s = botNow({ name: bot.name || id, rows, helpers: readJson(path.join(botsDir, id, 'helpers.json')) || [], now, windowMs: minutes * 60_000 });
     if (!s.rowsInWindow && !s.unanswered) continue;
     lines.push(`- ${s.name}: ${s.rowsInWindow} chat rows; last activity ${ago(s.lastActivityAgo)} ago ("${s.lastActivityText}"); ${s.unanswered ? `YOUR LAST MESSAGE (${ago(s.lastOwnerAgo)} ago) HAS NO ANSWER YET` : 'your last message was answered'}; ${s.helpers} helper(s)`);
   }

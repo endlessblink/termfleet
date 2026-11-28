@@ -14,7 +14,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // interrupted one tick of each; they were kept as unknown work and refused ALL automatic work for 2.5 days (no finished rows, no wakes, held results never delivered).
 // A scheduled tick fires again by itself, and a delivery made inside a tick is tracked by its own delivery record, so the interrupted wrapper owes nothing.
 // 'stalled-bot-check' only looks for quiet bots; each wake it makes is its own guarded operation.
-export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'new-base-move', 'bot-events', 'held-delivery', 'stalled-bot-check']);
+export const SELF_SETTLING = new Set(['terminal-health', 'agent-health', 'agent-health-start', 'canary', 'canary-start', 'browser-cleanup', 'usage-alerts', 'bot-events', 'held-delivery', 'stalled-bot-check']);
 // 16 Nov: one failed tick of the five-minute usage check was kept as unknown work inside the running bridge and refused ALL automatic work for about
 // 11 hours, because only a bridge start forgot it. One test, used both at start and when an operation finishes: such a wrapper owes nothing.
 const owesNothing = row => row.kind !== 'delivery' && (row.scheduled === true || SELF_SETTLING.has(String(row.label)));

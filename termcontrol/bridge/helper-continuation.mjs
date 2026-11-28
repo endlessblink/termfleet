@@ -120,10 +120,3 @@ export function evaluateContinuation(captured, { identity, items, ownerMessageId
   }
   return decision('resolved', 'Every captured assignment has a current evidenced terminal disposition.');
 }
-
-export function quietDiagnosticReply({ diagnosticOnly, ownerChanged, hasQuestion, hasMedia, error, stopped, text } = {}) {
-  if (diagnosticOnly !== true || ownerChanged !== false || hasQuestion !== false || hasMedia !== false
-    || error !== false || stopped !== false || typeof text !== 'string' || text.length > 256) return false;
-  const reply = text.trim();
-  return reply === '' || reply === 'NOTHING_NEW' || /^(?:nothing new|no update|no change|no changes)[.!]?$/i.test(reply);
-}

@@ -398,6 +398,9 @@ export function sweepStranded({ panes, notify=()=>{}, status, dir = heldDir(), n
   return out;
 }
 
+/** The delivery entries these held rows belong to. */
+export const heldMarks = (rows) => (rows || []).map(deliveryMarker).filter(Boolean);
+
 /** The plain sentence the sending bot is woken with. */
 export function strandedText({ pane, rows, reason }) {
   const first = String(rows[0]?.text || '').replace(/^\[Message from[^\]]*\]\s*/, '').replace(/\s+/g, ' ').slice(0, 160);

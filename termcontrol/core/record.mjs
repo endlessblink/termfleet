@@ -52,7 +52,7 @@ export function applyEntry(db, e, source, storeAttachment) {
       (target.recipient === source.sender && assignment === source.run), 'target outside source run');
     requireValue(state && e.expected?.revision === state.revision && e.expected?.state === state.state, 'STALE: already answered or state changed');
   } else {
-    requireValue(e.action === 'policy' || (e.action === 'stop' ? e.expected?.revision === conversation.revision : e.expected === null), 'expected null for new entry, revision for Stop');
+    requireValue(e.action === 'policy' || (['stop','resume'].includes(e.action) ? e.expected?.revision === conversation.revision : e.expected === null), 'expected null for new entry, revision for Stop or resume');
   }
   let kind;
   if (ROOTS.has(e.action)) {
@@ -63,15 +63,20 @@ export function applyEntry(db, e, source, storeAttachment) {
   } else {
     kind = ({ state: 'delivery-event', progress: 'progress', answer: 'answer-to-question', dismiss: 'delivery-event',
       proof: 'proof', approve: 'approval', change: 'progress', attachment: 'attachment', receipt: 'delivery-event', result: 'helper-result',
-      attempt: 'delivery-event', stop: 'delivery-event', policy: 'policy', guard: 'guard-notice' })[e.action];
+      attempt: 'delivery-event', stop: 'delivery-event', resume: 'delivery-event', policy: 'policy', guard: 'guard-notice', row: 'chat-row', 'row-change': 'chat-row-change', erase: 'chat-row-erase' })[e.action];
     requireValue(kind, 'unknown action');
+    // A chat row that is not a message (a step, an event, a note) and a later version of a row. Nothing here is work to run.
+    if (['row', 'row-change'].includes(e.action)) requireValue(['bot', 'importer'].includes(source.role) && !target, 'bot chat row required');
+    // Erasing is the owner's alone, of his own words, and leaves the marker he sees.
+    if (e.action === 'erase') requireValue(source.role === 'owner' && !target && typeof p.rowId === 'string' && p.rowId && p.line !== undefined, 'owner erase required');
   }
   if (['state','progress','answer','dismiss','proof','approve','change','attachment','receipt','attempt','result'].includes(e.action)) requireValue(target, 'target required');
   if (e.action === 'result') {
     requireValue(['bot','agent'].includes(source.role), 'agent result required');
     requireValue(!conversation.stopped && !TERMINAL.has(state.state), 'late result after Stop or finish');
   }
-  if (['approve','stop','policy'].includes(e.action)) requireValue(source.role === 'owner', 'verified owner gateway required');
+  if (['approve','stop','resume','policy'].includes(e.action)) requireValue(source.role === 'owner', 'verified owner gateway required');
+  if (e.action === 'resume') requireValue(conversation.stopped, 'conversation is not stopped');
   if (e.action === 'answer') requireValue(target.kind === 'question' && state.state === 'waiting-for-answer', 'question already answered');
   if (e.action === 'state') {
     requireValue(STATES.has(p.state), 'invalid state');
@@ -108,6 +113,13 @@ export function applyEntry(db, e, source, storeAttachment) {
     const last = db.prepare('SELECT COALESCE(MAX(version),0) AS version FROM policies WHERE name=?').get(p.name).version;
     requireValue(e.expected?.revision === last && p.version === last + 1, 'STALE policy version');
   }
+  // A stored chat line is kept as its exact text, so reading it back is byte for byte what was said.
+  if (p.line !== undefined) {
+    requireValue(typeof p.line === 'string' && Number.isSafeInteger(p.order) && p.order > 0 && !p.line.includes('\n'), 'chat line and order required');
+    const row = JSON.parse(p.line);
+    requireValue(row && typeof row === 'object' && typeof row.id === 'string' && row.id && typeof row.role === 'string', 'chat row needs an id and a role');
+    requireValue(e.action !== 'message' || (row.role === 'operator') === (source.role === 'owner'), 'only the owner source speaks for the owner');
+  }
   const payload = { ...e.payload };
   if (e.action === 'attachment') {
     payload.location = storeAttachment(payload);
@@ -126,6 +138,30 @@ export function applyEntry(db, e, source, storeAttachment) {
   const setState = (id, value, reason) => db.prepare('INSERT INTO states(entry,state,reason,revision,changed) VALUES(?,?,?,1,?) ON CONFLICT(entry) DO UPDATE SET state=excluded.state,reason=excluded.reason,revision=states.revision+1,changed=excluded.changed')
     .run(id, value, reason, e.created);
   setState(e.id, ROOTS.has(e.action) ? (conversation.stopped ? 'held-after-stop' : e.action === 'question' ? 'waiting-for-answer' : 'waiting') : 'closed', ROOTS.has(e.action) ? (conversation.stopped ? 'Owner stopped this conversation' : p.reason ?? 'Awaiting recipient') : 'Recorded event');
+  if (e.action === 'erase') {
+    const marker = JSON.parse(p.line);
+    requireValue(marker.id === p.rowId && marker.role === 'operator' && marker.deleted && marker.text === undefined, 'erase needs the deleted marker of that message');
+    let found = 0;
+    for (const row of db.prepare("SELECT id,payload FROM entries WHERE conversation=? AND kind IN ('legacy-unknown','owner-message','chat-row-change') ORDER BY ordinal").all(e.conversation)) {
+      const old = JSON.parse(row.payload);
+      if (old.erased || typeof old.line !== 'string') continue;
+      const said = JSON.parse(old.line);
+      if (said.id !== p.rowId) continue;
+      requireValue(said.role === 'operator', 'only his own words can be erased');
+      db.prepare('INSERT INTO erasures VALUES(?,?,?)').run(row.id, e.id, e.created);
+      const erased = { ...old, line: p.line, erased: 1 };
+      db.prepare('UPDATE entries SET payload=? WHERE id=?').run(JSON.stringify(erased), row.id);
+      // The saved envelope holds the same words.
+      const saved = db.prepare('SELECT envelope FROM inbox WHERE id=?').get(row.id);
+      if (saved) db.prepare('UPDATE inbox SET envelope=? WHERE id=?').run(JSON.stringify({ ...JSON.parse(saved.envelope), payload: erased }), row.id);
+      const state = db.prepare('SELECT state FROM states WHERE entry=?').get(row.id)?.state;
+      if (row.id !== e.id && state && !TERMINAL.has(state)) setState(row.id, 'dismissed', 'Noam deleted this message');
+      found++;
+    }
+    requireValue(found, 'that message is not in this record');
+  }
+  // A bot's chat line was already said when it is stored: it waits for nobody.
+  if (p.line !== undefined && kind === 'bot-answer') setState(e.id, 'closed', 'Said in the chat');
   if (e.action === 'state') setState(target.id, p.state, p.reason);
   if (e.action === 'result') setState(target.id, 'finished-claimed', 'Helper reported a result; acceptance proof required');
   if (e.action === 'answer') setState(target.id, 'closed', 'Answered');
@@ -156,6 +192,8 @@ export function applyEntry(db, e, source, storeAttachment) {
     db.prepare('UPDATE conversations SET stopped=1 WHERE id=?').run(e.conversation);
     db.prepare("UPDATE states SET state='held-after-stop',reason='Owner stopped this conversation',revision=revision+1,changed=? WHERE entry IN (SELECT id FROM entries WHERE conversation=?) AND state IN ('waiting','delivered','received','working','waiting-for-answer')").run(e.created, e.conversation);
   }
+  // D38: continuing opens the chat for new work only. Everything held by Stop stays held.
+  if (e.action === 'resume') db.prepare('UPDATE conversations SET stopped=0 WHERE id=?').run(e.conversation);
   if (e.action === 'policy') db.prepare('INSERT INTO policies VALUES(?,?,?,?,?,?)').run(p.name, p.version, JSON.stringify(p.body), source.sender, e.created, e.id);
   db.prepare('UPDATE conversations SET revision=revision+1 WHERE id=?').run(e.conversation);
   return { id: e.id, accepted: true, refused: payload.refused ?? false };

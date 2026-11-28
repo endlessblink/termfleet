@@ -1,3 +1,4 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {pathToFileURL,fileURLToPath} from 'node:url';import http from 'node:http';
 import { changeGeneration } from './fixtures/change-generation.mjs';
 const root=process.env.PROPOSAL_ROOT||path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');

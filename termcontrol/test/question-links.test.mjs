@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseQuestion, QUESTION_RULE, needsLink, markWithdrawnQuestions, nearDuplicate, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
+import { withQuestionStates } from '../bridge/question-state.mjs';
+import { parseQuestion, QUESTION_RULE, needsLink, NOTHING_NEW, alreadyAnsweredNote } from '../bridge/bot-questions.mjs';
 import { viewHref, resolveView } from '../bridge/question-view.mjs';
 import { Bots, brainBrief } from '../bridge/bots.mjs';
 
@@ -78,22 +79,13 @@ test('every bot is told never to ask him to choose between things he cannot see'
 
 // Noam 2026-10-24 (same screen): "אין שום סיבה לחזרה הזו!!!!" — an old card stayed live after
 // the bot said to ignore it, and the same reply came twice.
-test('a question the bot takes back shows as no longer needed', () => {
-  const card = (id, text, options = ['Look A', 'Look B', 'Look C']) => ({ id, role: 'bot', text: '', question: { text, options } });
-  const out = markWithdrawnQuestions([
-    card('q1', 'Which of the three looks do you want for the app?'),
-    { id: 'b1', role: 'bot', text: "I'll send you the updated page when it's ready. Until then, ignore the question above.", question: { text: 'Which of the three looks do you want for the app?', options: ['Look A', 'Look B', 'Look C'] } },
-    card('q2', 'Should dark mode get brighter colors?', ['Yes', 'No']),
-  ]);
-  assert.equal(out[0].withdrawn, true);
-  assert.equal(out[1].withdrawn, true, 'the same card attached to the message that takes it back is withdrawn too');
-  assert.equal(out[2].withdrawn, undefined, 'a new question after it stays live');
-  // he answered first: nothing to withdraw
-  const answered = markWithdrawnQuestions([card('q1', 'Which look?'), { id: 'o', role: 'operator', text: 'Look A' }, { id: 'b', role: 'bot', text: 'Ignore the question above.' }]);
-  assert.equal(answered[0].withdrawn, undefined);
-  // Hebrew and plain "no longer needed"
-  assert.equal(markWithdrawnQuestions([card('q', 'Which look?'), { id: 'b', role: 'bot', text: 'תתעלם מהשאלה למעלה' }])[0].withdrawn, true);
-  assert.equal(markWithdrawnQuestions([card('q', 'Which look?'), { id: 'b', role: 'bot', text: 'That question is no longer needed.' }])[0].withdrawn, true);
+// 25 Nov: only Noam closes a question. The bot's own words never do, so a card and its answer check cannot disagree.
+test('words of the bot that take a question back do not close it', () => {
+  const card = (id, text) => ({ id, role: 'bot', text: '', question: { text, options: ['Look A', 'Look B'] } });
+  for (const text of ['Until then, ignore the question above.', 'תתעלם מהשאלה למעלה', 'That question is no longer needed.']) {
+    const [out] = withQuestionStates([card('q1', 'Which of the looks?'), { id: 'b1', role: 'bot', text }]);
+    assert.equal(out.withdrawn, undefined); assert.equal(out.questionResolution, undefined);
+  }
   assert.match(QUESTION_RULE, /no longer needed/);
 });
 
@@ -104,14 +96,6 @@ test('the page shows a withdrawn card as no longer needed with its buttons off, 
   assert.match(page, /bot-q-link/);
   assert.match(page, /Open to compare/);
   assert.match(page, /bot-q-optlink/);
-});
-
-test('a reply that repeats the one just before it is caught; a different one is not', () => {
-  const a = 'Got it. The current colors stay in light mode, and the changes are only to the structure, spacing, button separation and amount of text. For dark mode, the agent will offer two or three more fun color options instead of the muddy brown, and add them to the same comparison page.';
-  const b = 'Got it: the current colors stay in light mode, and the changes are only to the structure, spacing, button separation and amount of text. For dark mode the agent will offer two or three more fun color options instead of the muddy brown and add them to the same comparison page.';
-  assert.equal(nearDuplicate(a, b), true);
-  assert.equal(nearDuplicate(a, 'The food screen is now part of the comparison too.'), false);
-  assert.equal(nearDuplicate('', ''), false);
 });
 
 test('a waiting message the bot already answered is handed on with the answer, not as new', () => {
@@ -131,7 +115,7 @@ async function makeBots(run) {
 }
 const settle = async (bots, id) => { for (let i = 0; i < 4000 && (bots.running.has(id) || (bots.queues.get(id) || []).length); i++) await new Promise((r) => setTimeout(r, 5)); };
 
-test('a card about looks with no link is held back and the bot is told to add the link first', async () => {
+test('a card about looks with no link is held back, with its reply, and the bot is told to add the link first (S1.7: never shown in part)', async () => {
   const prompts = [];
   const replies = [
     'Three looks are ready.\n[question]\nWhich of the three looks do you want?\n- Look A\n- Look B\n- Look C\n[/question]',
@@ -142,13 +126,13 @@ test('a card about looks with no link is held back and the bot is told to add th
   bots.send(bot.id, 'show me the looks');
   await settle(bots, bot.id);
   const shown = bots.messages(bot.id).filter((m) => m.role === 'bot');
-  assert.equal(shown[0].text, 'Three looks are ready.');
-  assert.equal(shown[0].question, undefined, 'the card without a link is not shown');
+  assert.equal(shown.length, 1, 'the held reply is not shown, not even its text');
   assert.match(prompts[1], /cannot see/);
-  assert.equal(shown[1].question.link, 'https://example.com/looks');
+  assert.equal(shown[0].question.link, 'https://example.com/looks');
+  assert.ok(bots.messages(bot.id).some((m) => m.publication?.stage === 'question-links'), 'the held draft stays in the record');
 });
 
-test('a held card sent again still without a link is shown, so nothing is lost', async () => {
+test('a held card sent again still without a link is not shown: his message is kept for Retry, so nothing is lost (S1.7)', async () => {
   const card = '[question]\nWhich design do you want?\n- First design\n- Second design\n[/question]';
   let n = 0;
   const bots = await makeBots(async () => { n++; return { text: card }; });
@@ -156,8 +140,9 @@ test('a held card sent again still without a link is shown, so nothing is lost',
   bots.send(bot.id, 'go');
   await settle(bots, bot.id);
   assert.equal(n, 2);
-  const cards = bots.messages(bot.id).filter((m) => m.question);
-  assert.equal(cards.length, 1);
+  assert.equal(bots.messages(bot.id).filter((m) => m.question).length, 0);
+  assert.ok(bots.messages(bot.id).some((m) => m.role === 'needs-you' && m.kept));
+  assert.equal(bots.messages(bot.id).filter((m) => m.publication?.stage === 'question-links').length, 1, 'the draft is kept in the record (the same draft once)');
 });
 
 test('messages answered by the turn they waited behind are not answered again', async () => {
@@ -200,20 +185,19 @@ test('a waiting message the busy turn did not take is answered normally, with no
   assert.doesNotMatch(prompts[1], /already replied/);
 });
 
-test('a near-identical second reply in a row is hidden', async () => {
+test('a second status reply that nothing owed is kept in the record, not shown (S1.7: replaces the near-duplicate rule)', async () => {
   const same = 'Got it. The current colors stay in light mode, and the changes are only to the structure, spacing and amount of text.';
   let n = 0;
   const bots = await makeBots(async () => { n++; return { text: n === 1 ? same : `${same.replace('Got it.', 'Got it:')}` }; });
   const { bot } = bots.create({ name: 'Dup', cwd: os.tmpdir() });
   bots.send(bot.id, 'one');
   await settle(bots, bot.id);
-  bots.queues.set(bot.id, ['[Event, not from Noam] the helper finished']);
-  bots.drain(bot.id);
+  bots.wake(bot.id, 'a note the bridge wrote', undefined, { quiet: true });
   await settle(bots, bot.id);
-  const shown = bots.messages(bot.id).filter((m) => m.role === 'bot' && !m.duplicate);
+  assert.equal(n, 2, 'the note reached the model');
+  const shown = bots.messages(bot.id).filter((m) => m.role === 'bot');
   assert.equal(shown.length, 1);
-  const page = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  assert.match(page, /m\.duplicate/);
+  assert.ok(bots.messages(bot.id).some((m) => m.entry === 'waiting' && m.owes === 'none' && /structure, spacing/.test(m.unshown?.text || '')), 'kept on its entry');
 });
 
 test('a terminal agent\'s question with links in its answers shows them on the card, chat and Agents view alike', async () => {

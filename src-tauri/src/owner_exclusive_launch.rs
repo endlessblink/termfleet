@@ -178,8 +178,12 @@ impl super::PtyManager {
         let sources=self.owner_sources.as_ref().ok_or("exclusive_source_unconfigured")?;
         let profile=self.owner_report_launch_source.as_ref().ok_or("exclusive_source_unconfigured")?;
         if profile.provider_state_path!=sources.bots.join("provider-state.json"){return Err("exclusive_source_mismatch".into());}
-        let bot_path=sources.bots.join(format!("{}.bot-write",request.bot_id));let chat_path=sources.bots.join(&request.bot_id).join("chat.jsonl");
+        let bot_path=sources.bots.join(format!("{}.bot-write",request.bot_id));let bot_folder=sources.bots.join(&request.bot_id);
+        // The chat may be the old file or the record; the lock is the one its writers hold, checked again once held.
+        let bot_dir=open_at(&directory(&sources.bots)?,&request.bot_id,true)?;
+        let chat_path=super::bot_chat::lock_source(&bot_dir,&bot_folder)?;
         let mut locks=Vec::new();for source in [&bot_path,&chat_path,&profile.requirements_ledger_path,&profile.workspace_path,&profile.provider_state_path]{locks.push(crate::mutation_lock::MutationLock::acquire(source)?);}
+        if super::bot_chat::lock_source(&bot_dir,&bot_folder)?!=chat_path{return Err("exclusive_chat_changed".into());}
         let envelope=self.read_exclusive_envelope(request)?;
         let capture=sources.capture_exclusive_launch_at(&request.caller_receipt_ref,now_ms)?;
         if capture.owner_id!=envelope.bot_id||capture.generation_id!=envelope.generation_id||capture.issuing_turn_id!=envelope.issuing_turn_id||capture.session_id!=envelope.caller_session_id{return Err("exclusive_caller_changed".into());}
@@ -189,7 +193,7 @@ impl super::PtyManager {
         if bot["ownerTaskReturn"]!=claim||bot["ownerAuthorityRevision"].as_u64().unwrap_or(0)!=envelope.owner_authority_revision
             ||bot["helperStop"]!=stop||bot["coordinationReportStopId"]!=serde_json::json!(envelope.report_stop_id)
             ||envelope.expires_at<=now_ms()||envelope.created_at>now_ms(){return Err("exclusive_authority_changed".into());}
-        let chats=selected_bytes(&chat_path,64*1024*1024)?;let rows=json_lines(&chats)?;
+        let chats=if chat_path.ends_with("chat.jsonl"){selected_bytes(&chat_path,64*1024*1024)?}else{super::bot_chat::bytes(&bot_dir,64*1024*1024)?};let rows=json_lines(&chats)?;
         let owner:Vec<_>=rows.iter().filter(|(_,row)|row["id"]==envelope.owner_message_id).collect();
         if owner.len()!=1||crate::handoff_native::sha256(owner[0].0)!=envelope.owner_row_sha256||question_sources(&rows)!=envelope.question_row_sha256s{return Err("exclusive_chat_changed".into());}
         let ledger=selected_bytes(&profile.requirements_ledger_path,64*1024*1024)?;
@@ -297,7 +301,7 @@ impl super::PtyManager {
     pub fn exclusive_owner_launch(&self,request:ExclusiveOwnerLaunchRequest)->Result<serde_json::Value,String>{
         let e=self.read_exclusive_envelope(&request)?;
         let _operation=self.ordinary_operation()?;self.deny_protected_effect(&e.pane_id)?;
-        let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:e.task.clone(),model:None,#[cfg(test)]test_program:None};
+        let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:e.task.clone(),model:None,resume:None,#[cfg(test)]test_program:None};
         let(id,reused)=self.ensure_with_sink_mode(super::DetachedPtyEventSink,Some(e.pane_id.clone()),Some(e.checkout.clone()),None,Some(80),Some(24),None,None,Some(&launch),None,Some(&request))?;
         let registry=self.ptys.lock().map_err(|_|"exclusive_outcome_unknown")?;
         let entry=registry.get(&id).ok_or("exclusive_outcome_unknown")?;

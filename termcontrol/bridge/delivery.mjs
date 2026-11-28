@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { scanDeliveryReceipt, freshDeliveryReceipt } from './delivery-reconciliation.mjs';
 
 /**
  * Delivery receipts (TF-102 part 4). A message "sent" to a terminal used to count as
@@ -10,9 +11,9 @@ import { execFileSync } from 'node:child_process';
  * then held the message in their input box (or sat on a startup prompt) and the bot
  * believed the work was handed over (politic-fighter bot, 2026-10-22).
  *
- * Now a message is received only when its delivery mark ("[delivery D-…]") is in the
- * agent's own conversation record, or the agent started a turn after it arrived. Anything
- * else is an error the sender sees. Codex's "Hooks need review" startup prompt is answered
+ * Now a message is received only when its delivery mark ("[delivery D-…]") is in the agent's own
+ * conversation record as input it read. A turn that started, typed keys or a mark anywhere else in
+ * a record prove nothing: the message stays typed, and its entry (deliveries.mjs) decides. Codex's "Hooks need review" startup prompt is answered
  * when every hook waiting for review is TermFleet's (or Noam's own) hook, or is saved in the
  * history of a project Noam already trusts (his rule of 12 Nov 2026); any other hook is reported
  * to the sender instead of being trusted.
@@ -236,19 +237,20 @@ export function folderTrustDecision(prompt, { cwd, roots, agent = 'Claude' }) {
  * deps: panes() → fresh pane list; screen(id) → screen text; transcript(pane) → record path;
  * write(id, data) → keys into the terminal.
  */
-export async function confirmReceipt(pane, { token, wasBusy = false, timeoutMs = 25000, pollMs = 1500, deps }) {
-  const { panes, screen, transcript, write, pending, fresh = freshRecordsHave } = deps;
-  const sentAt = Date.now();
+export async function confirmReceipt(pane, { token, wasBusy = false, since = Date.now() - 60_000, timeoutMs = 25000, pollMs = 1500, deps }) {
+  const { panes, screen, transcript, write, pending, fresh = freshDeliveryReceipt } = deps;
+  const delivery = /D-[0-9a-f]{8}/.exec(String(token))?.[0] || null;
   const deadline = Date.now() + timeoutMs;
   const notes = [];
-  let answered = 0;
+  let answered = 0, turn = false;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, pollMs));
-    const now = (await panes()).find((p) => p.id === pane.id) || pane;
-    if (transcriptHas(transcript(now), token)) return { received: true, how: 'transcript', notes };
-    if (fresh(token, sentAt, { cwd: now.cwd || null })) return { received: true, how: 'record', notes };
-    const working = now.turn === 'working' || now.producing === true;
-    if (!wasBusy && working && now.turn === 'working') return { received: true, how: 'turn', notes };
+    const now = (await panes()).find((p) => p.id === pane.id) || pane, provider = now.provider || pane.provider;
+    const file = transcript(now);
+    const proof = file ? scanDeliveryReceipt({ file, provider, sessionId: now.sessionId || pane.sessionId, delivery, since, now: Date.now(), bytes: 4 * 1024 * 1024 })
+      : fresh({ provider, delivery, since, now: Date.now(), cwd: now.cwd || null });
+    if (proof) return { received: true, how: file ? 'transcript' : 'record', sessionId: proof.session_id || null, notes };
+    if (!wasBusy && now.turn === 'working') turn = true;
     const shown = await screen(pane.id);
     const trust = trustDecision(shown, { pending: pending ? pending(now) : undefined, cwd: now.cwd || null, folderRoots: deps.folderRoots });
     if (trust?.error) return { received: false, reason: 'trust-prompt', message: trust.error, notes };
@@ -261,6 +263,7 @@ export async function confirmReceipt(pane, { token, wasBusy = false, timeoutMs =
     }
   }
   if (wasBusy) return { received: false, queued: true, reason: 'busy', message: 'It is in the middle of a turn: the message is typed in but it has not read it yet.', notes };
+  if (turn) return { received: false, queued: true, reason: 'turn-unproven', message: 'It started a turn, but its own record does not show this message yet, so it is not confirmed that it read it.', notes };
   return { received: false, reason: 'not-received', message: 'The terminal did not receive the message: it is not in its conversation and no turn started. It may be stuck on a prompt or its input box; look with termfleet-team read, then send again.', notes };
 }
 

@@ -1,6 +1,7 @@
 // Companion to term-ask-pinned.test.mjs. Noam 2026-10-25: "שהכפתור תמיד יופיע כאן". The real "Allow Edit?" card was posted at 15:16 and
 // ~40 chat lines landed under it within a minute, so it was out of sight. A card still waiting
 // is pinned at the bottom of the chat, in view on the phone and the PC, until he answers.
+import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -35,15 +36,14 @@ test('answering a pinned question whose terminal has closed removes the card ins
       const sent = [];
       await p.route('**/api/send', async (route) => { sent.push(JSON.parse(route.request().postData())); await route.fulfill({ status: 404, json: { error: 'That terminal has been closed.' } }); });
       await p.goto(base + '/#bot:' + id);
-      // Collapsed to one line first, so it never covers the chat (Noam 2026-10-27); one tap opens the card.
-      await p.waitForSelector('.term-ask-pinned > summary', { timeout: 15000 });
+      // R-35009: the waiting card itself is pinned, with no second row repeating who is asking. Before the bot's rewrite it says who
+      // is asking (the diamond and the card name) and offers "show as written".
+      await p.waitForSelector('.term-ask-pinned [data-term-ask] .ask-who', { timeout: 15000 });
       await wait(500);
-      const bar = await p.locator('.term-ask-pinned').evaluate((el) => ({ h: el.getBoundingClientRect().height, bottom: el.getBoundingClientRect().bottom, open: el.open, text: el.querySelector('summary').innerText }));
-      assert.equal(bar.open, false, 'collapsed by default');
-      assert.ok(bar.h <= 60, `the bar is one line, not ${bar.h}px`);
-      assert.match(bar.text, /Allow Edit\?/);
+      assert.equal(await p.locator('.term-ask-pinned > summary').count(), 0, 'no duplicate row above the card');
+      assert.match(await p.locator('.term-ask-pinned .ask-who').first().innerText(), /◆/);
       if (process.env.TC_SHOT) await p.screenshot({ path: `${process.env.TC_SHOT}-collapsed-${width}.png` });
-      await p.locator('.term-ask-pinned > summary').click();
+      await showAsWritten(p);
       await p.waitForSelector('.term-ask-pinned .bot-term-ask [data-term-choice]', { timeout: 15000 });
       await wait(300);
       // Scrolled all the way up, as if reading back: the pinned card is still in view.

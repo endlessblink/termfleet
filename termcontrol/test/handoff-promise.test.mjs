@@ -13,9 +13,9 @@ test('a promise to hand work to an agent with no hand-off in the turn is caught 
 });
 
 test('a hand-off made in the same turn clears it; a failed one does not', () => {
-  assert.equal(brokenHandoff("I'll have an agent fix it.", [{ role: 'handoff', at: 1200, text: 'Fix the menu' }], start), null);
-  assert.match(brokenHandoff("I'll have an agent fix it.", [{ role: 'handoff', at: 1200, text: 'NOT started: ...' }], start), /have an agent/);
-  assert.match(brokenHandoff("I'll have an agent fix it.", [{ role: 'handoff', at: 500, text: 'older turn' }], start), /have an agent/, 'a hand-off from an earlier turn does not count');
+  assert.equal(brokenHandoff("I'll have an agent fix it.", [{ entry: 'delivery', state: 'received', at: 1200 }], start), null);
+  assert.match(brokenHandoff("I'll have an agent fix it.", [{ entry: 'hand-off', kind: 'new', state: 'refused', at: 1200 }, { role: 'handoff', at: 1200, text: 'only drawn' }, { entry: 'delivery', state: 'typed', at: 1200 }, { entry: 'delivery', state: 'held', at: 1200 }], start), /have an agent/);
+  assert.match(brokenHandoff("I'll have an agent fix it.", [{ entry: 'delivery', state: 'received', at: 500 }], start), /have an agent/, 'a hand-off from an earlier turn does not count');
 });
 
 test('replies without a hand-off promise are left alone', () => {

@@ -1,6 +1,8 @@
 // Noam 2026-10-20: "וגם אם יש סוכן שאחראי על הנושא אז גם הוא צריך להציף את זה ולבקש את היאשור
 // ואז זה יעבור ישירות לטרמינל כאילו אני לחצתי על זה במחשב". A terminal's prompt shows in
 // the bot's chat with the terminal's own choices; a tap sends exactly that choice for that prompt.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
+import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -32,6 +34,7 @@ test('a terminal prompt in a bot chat: its choices as buttons, a tap goes to tha
       await p.route('**/api/send', async (route) => { sent.push(JSON.parse(route.request().postData())); await route.fulfill({ json: { ok: true, sentAt: Date.now() } }); });
       await p.evaluate(() => sessionStorage.setItem('termcontrol-pin-open', 'open'));  // the pinned question starts collapsed (#11 2026-10-27)
       await p.goto(base + '/#bot:' + id);
+      await showAsWritten(p); // R-35009: before the bot's rewrite the terminal's own words sit behind "show as written"
       await p.waitForSelector('.bot-term-ask [data-term-choice]', { timeout: 15000 });
       const look = await p.evaluate(() => {
         const box = document.querySelector('.bot-term-ask'), r = box.getBoundingClientRect(), bad = [];
@@ -40,7 +43,10 @@ test('a terminal prompt in a bot chat: its choices as buttons, a tap goes to tha
       });
       assert.deepEqual(look.buttons, ['Yes', 'No']);
       assert.match(look.text, /Render the intro/);
-      assert.match(look.text, /This starts an export\/render/);
+      // v3 question card (approved R-34998): the why sits behind the one info icon; it is there once pressed.
+      assert.doesNotMatch(look.text, /This starts an export\/render/);
+      await p.locator('.bot-term-ask .ask-info').click();
+      assert.match(await p.locator('.bot-term-ask').innerText(), /This starts an export\/render/);
       assert.deepEqual([look.bad, look.pageScroll], [[], false]);
       await p.locator('.bot-term-ask [data-term-choice="2"]').click();
       await p.waitForFunction(() => /Sent "No"/.test(document.querySelector('.bot-term-ask .askresult')?.textContent || ''), null, { timeout: 5000 });
@@ -79,6 +85,7 @@ test('a terminal card the terminal moved on from never looks answerable', { time
     await p.route('**/api/send', async (route) => { sent.push(JSON.parse(route.request().postData())); const body = replies.shift(); await route.fulfill({ status: body.ok ? 200 : 409, json: body }); });
     await p.evaluate(() => sessionStorage.setItem('termcontrol-pin-open', 'open'));  // the pinned question starts collapsed (#11 2026-10-27)
     await p.goto(base + '/#bot:' + id);
+    await showAsWritten(p, '[data-term-ask="new"]');
     await p.waitForSelector('[data-term-ask="new"] [data-term-choice]', { timeout: 15000 });
     const old = await p.evaluate(() => { const b = document.querySelector('[data-term-ask="old"]'); return { ended: b.classList.contains('ended'), live: b.querySelectorAll('[data-term-choice]:not([disabled])').length, text: b.innerText }; });
     assert.equal(old.ended, true);
@@ -91,11 +98,13 @@ test('a terminal card the terminal moved on from never looks answerable', { time
     await p.waitForFunction(() => !document.querySelector('.term-ask-pinned'), null, { timeout: 5000 });
     assert.equal(sent.length, 1, 'stale buttons never silently target a replacement prompt');
     live = { ...live, askId: 'a2', detail: 'A different command with the same generic title' };
+    await showAsWritten(p, '[data-term-ask="new"]');
     await p.waitForSelector('[data-term-ask="new"][data-ask="a2"] [data-term-choice="yes"]');
     await p.locator('[data-term-ask="new"][data-ask="a2"] [data-term-choice="yes"]').click();
     await p.waitForFunction(() => /Sent/.test(document.querySelector('[data-term-ask="new"] .askresult')?.textContent || ''), null, { timeout: 5000 });
     assert.deepEqual(sent.map((s) => s.askId), ['a1', 'a2']);
     live = { ...live, id: 'close-while-visible', askId: 'a3' };
+    await showAsWritten(p, '[data-term-ask="close-while-visible"]');
     await p.waitForSelector('[data-term-ask="close-while-visible"] [data-term-choice="yes"]');
     live.promptState = 'unknown';
     await p.waitForFunction(() => !document.querySelector('.term-ask-pinned') && /Checking whether/.test(document.querySelector('[data-term-ask="close-while-visible"]')?.textContent || ''));
@@ -107,6 +116,7 @@ test('a terminal card the terminal moved on from never looks answerable', { time
     assert.match(await p.locator('.bot-reminder').innerText(), /Historical unanswered reminder/, 'history is kept');
     assert.equal(await p.locator('.reminder-jump').count(), 0, 'settled history has no misleading answer link');
     live = { ...live, id: 'stale-closed', askId: 'a4', settled: false };
+    await showAsWritten(p, '[data-term-ask="stale-closed"]');
     await p.waitForSelector('[data-term-ask="stale-closed"] [data-term-choice="yes"]');
     await p.locator('[data-term-ask="stale-closed"] [data-term-choice="yes"]').click();
     await p.waitForFunction(() => !document.querySelector('.term-ask-pinned'));

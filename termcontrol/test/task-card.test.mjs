@@ -17,33 +17,32 @@ test('the agent task, its quoted result and which agent it was are read from the
   assert.deepEqual(parseHelperEvent('nothing useful'), { task: '', preview: '', agent: '' });
 });
 
-test('a checked task: name, agent and duration, both steps, the agent\'s own words, and the bot\'s stored sentence with its time', () => {
+// v3 report (approved R-34998): the 17 Nov card's name, agent, duration, own words and stored check stay; the steps column is gone.
+test('a checked task: name, the bot\'s stored sentence as a found item, agent and duration on the small line, the agent\'s own words behind it', () => {
   const html = taskCardHtml(row, { ui: en, now, facts: { startedAt: at(8, 5), finishedAt: at(10, 19), check: { text: 'The 20-minute workout is kettlebell only.', at: at(10, 21) } } });
-  assert.match(html, /^<section class="tc" data-state="checked" dir="ltr"/);
-  assert.match(html, /<h3 dir="auto">Kettlebell request fix<\/h3><p class="tc-meta">Codex agent · took 2h 14m<\/p>/);
-  assert.match(html, /<li><span>Started<\/span><time>08:05<\/time><\/li><li><span>Finished<\/span><time>10:19<\/time><\/li>/);
-  assert.match(html, /The agent&#39;s own words<\/span><p dir="auto">Equipment filter holds; 3 files changed; tests pass\.<\/p>/);
-  assert.match(html, /<b>Checked by the bot<\/b><span dir="auto">The 20-minute workout is kettlebell only\.<\/span><time>10:21<\/time>/);
+  assert.match(html, /^<section class="tc rep" data-state="checked" dir="ltr"/);
+  assert.match(html, /<h3 class="tc-title" dir="auto">Kettlebell request fix<\/h3>/);
+  assert.match(html, /<li class="found"><svg[^>]*aria-label="Found"[\s\S]*?<\/svg><span dir="auto">The 20-minute workout is kettlebell only\.<\/span><\/li>/);
+  assert.match(html, /<span class="tc-line"><bdi>Codex<\/bdi> · <bdi>2h 14m<\/bdi> · <bdi>checked<\/bdi><\/span>/);
+  assert.match(html, /aria-label="The agent&#39;s own words"[\s\S]*<p dir="auto">Equipment filter holds; 3 files changed; tests pass\.<\/p>/);
 });
 
 test('with no stored check the card says "Not checked yet", and a time the record lacks is not drawn', () => {
   const html = taskCardHtml(row, { ui: en, now, facts: { startedAt: null, finishedAt: at(10, 19), check: null } });
   assert.match(html, /data-state="unchecked"/);
-  assert.match(html, /<b>Not checked yet<\/b><span>The bot has not looked at this result yet\.<\/span>/);
-  assert.doesNotMatch(html, /Started|took/, 'no start time on record: no "Started" step and no duration');
-  assert.match(html, /<p class="tc-meta">Codex agent<\/p>/);
-  assert.doesNotMatch(html, /Checked by the bot/);
-  // No facts at all (an old server): the row's own time is the finish time, and it is still "Not checked yet".
-  assert.match(taskCardHtml(row, { ui: en, now }), /Finished<\/span><time>10:19<\/time>[\s\S]*Not checked yet/);
+  // Direction A (R-35695): nothing found is one row, the state on the far side.
+  assert.match(html, /<span class="tc-line"><bdi>Codex<\/bdi><\/span><span class="sp">◆ not checked yet<\/span>/, 'no start time on record: no duration, and not checked');
+  assert.doesNotMatch(html, /class="found"|<bdi>checked<\/bdi>/);
+  // No facts at all (an old server): still "not checked yet".
+  assert.match(taskCardHtml(row, { ui: en, now }), /<bdi>Codex<\/bdi><\/span><span class="sp">◆ not checked yet/);
 });
 
 test('a Hebrew chat gets a right-to-left card with Hebrew labels; text is escaped; a finish on another day shows its date', () => {
   const html = taskCardHtml(row, { ui: he, now, facts: { startedAt: at(9, 38), finishedAt: at(10, 19), check: null } });
   assert.match(html, /dir="rtl"/);
-  assert.match(html, /סוכן Codex · לקח 41 דק׳/);
-  assert.match(html, /התחיל[\s\S]*סיים[\s\S]*במילים של הסוכן[\s\S]*עוד לא נבדק/);
+  assert.match(html, /<bdi>Codex<\/bdi> · <bdi>41 דק׳<\/bdi><\/span><span class="sp">◆ עוד לא נבדק<\/span>/);
+  assert.match(html, /aria-label="במילים של הסוכן"/);
   assert.doesNotMatch(taskCardHtml({ ...row, text: 'The Codex terminal agent for "<b>x</b>" ended turn t1.' }, { ui: en, now }), /<b>x<\/b>/, 'text is escaped');
-  assert.match(taskCardHtml(row, { ui: en, now: at(12, 0) + 864e5, facts: { finishedAt: at(10, 19) } }), /<time>17\/11 10:19<\/time>/);
 });
 
 test('a running task shows only "Started" and "Last activity", and says there is nothing to check yet', () => {
@@ -67,7 +66,7 @@ test('the finished-task row is the one bot-facing row that is drawn, and its sho
   assert.equal(isTaskCardRow(notice), false, 'the same words without the stored task id stay a bot-only notice');
   assert.deepEqual(foldHousekeeping([row, finishLine, otherFinish, notice]).map((m) => m.id), ['m1', 'helper-finished-other']);
   const drawn = internalMessageHtml(row, { esc: String, ui: en, taskUi: he, taskFacts: { finishedAt: at(10, 19), check: { text: 'בדקתי.', at: at(10, 21) } } });
-  assert.match(drawn, /class="tc" data-state="checked" dir="rtl"/, 'the card follows the language of the chat and carries the stored check');
+  assert.match(drawn, /class="tc rep" data-state="checked" dir="rtl"/, 'the card follows the language of the chat and carries the stored check');
 });
 
 test('the card is outlined with no fill, and the chat column is 1000px wide', () => {

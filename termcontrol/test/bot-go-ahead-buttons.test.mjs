@@ -3,6 +3,7 @@
 // type "Go ahead". Now a bot message that ends waiting for his go-ahead/approval (and has no
 // question card) shows "Go ahead" / "Not yet" under it; a tap sends that text as his own plain
 // message to that bot, once only; the buttons settle after a tap or once he has replied.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

@@ -26,9 +26,9 @@ test('paused passive completion stores ordered exact receipts once across restar
  const f=fixture(t);await f.observe();
  let events=Object.values(f.bots.read(f.bot.id).helperEvents);
  assert.deepEqual(events.map(e=>[e.identity.turnId,e.state]),[['turn-1','observed'],['turn-2','observed']]);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);assert.equal(f.bots.queues.get(f.bot.id).length, 0);
  f.restart();await f.observe();events=Object.values(f.bots.read(f.bot.id).helperEvents);
- assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(events.length,2);f.bots.reconcileHelperEvents(f.bot.id);assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });
 
 // 10 Nov, Noam by button ('Report right away'): a question still open for him no longer holds a finished result back
@@ -52,10 +52,10 @@ test('unknown blockers, pause, cancellation and a new owner never dispatch obser
 
 test('exact known private admission preserves order and rechecks cancellation after preflight',async t=>{
  const f=fixture(t);await f.observe();f.authorize();f.flags.paused=false;f.bots.reconcileHelperEvents(f.bot.id);
- assert.equal(f.bots.read(f.bot.id).queued.length,2);
+ assert.equal(f.bots.queues.get(f.bot.id).length,2);
  let calls=0;f.bots.terminalDigest=()=>'';f.bots.liveNow=()=>null;f.bots.withSideNotes=(_id,text)=>text;f.bots.returnIfReset=()=>{};f.bots.freshStartIfFull=()=>{};
  f.bots.preflight=()=>{f.flags.paused=true;return {ok:true};};f.bots.turn=async()=>{calls++;return {text:'unexpected'};};
- await Bots.prototype.drain.call(f.bots,f.bot.id);assert.equal(calls,0);assert.equal(f.bots.read(f.bot.id).queued.length,2);
+ await Bots.prototype.drain.call(f.bots,f.bot.id);assert.equal(calls,0);assert.equal(f.bots.queues.get(f.bot.id).length,2);
  assert.ok(Object.values(f.bots.read(f.bot.id).helperEvents).every(e=>e.state==='pending'));
 });
 
@@ -67,9 +67,9 @@ test('passive producer preserves original enrollment through duplicate follow ob
  assert.equal(events.length,2,'original observation emits both actual lifecycle completions');
  assert.ok(events.every(e=>e.identity.incarnation===String(original.at)&&e.state==='observed'));
  assert.deepEqual(f.helper,original);assert.deepEqual(follow,followBefore);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);assert.equal(f.bots.queues.get(f.bot.id).length, 0);
  f.restart();await f.observe();events=Object.values(f.bots.read(f.bot.id).helperEvents||{});assert.equal(events.length,2);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });
 for(const mode of ['duplicate-original','replacement-original','changed-original-session','changed-follow-session','foreign-follow-generation','follow-only-duplicates'])test(`passive duplicate normalization refuses ${mode}`,async t=>{
  const f=fixture(t);Object.assign(f.helper,{provider:'codex',sessionId:f.pane.sessionId,parentCaller:{generationId:f.bot.generationId,issuingTurnId:'original-parent-turn'}});
@@ -82,7 +82,7 @@ for(const mode of ['duplicate-original','replacement-original','changed-original
  if(mode==='foreign-follow-generation')follow.parentCaller={...follow.parentCaller,generationId:'foreign-generation'};
  if(mode==='follow-only-duplicates')rows=[follow,{...follow,at:follow.at+1}];
  f.setHelpers(rows);await f.observe();assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents||{}).length,0);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });
 
 test('later exact legacy follow completion is observed across parent turns without execution authority',async t=>{
@@ -97,7 +97,7 @@ test('later exact legacy follow completion is observed across parent turns witho
  assert.equal(events.length,2,'latest lifecycle completion must be recorded even when legacy follow parent differs');
  assert.equal(events.at(-1).identity.turnId,'turn-2');assert.equal(events.at(-1).identity.incarnation,'1');
  assert.ok(events.every(e=>e.state==='observed'));assert.deepEqual([f.helper,follow],before);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);assert.equal(f.bots.queues.get(f.bot.id),undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);assert.equal(f.bots.queues.get(f.bot.id).length, 0);
  assert.deepEqual(f.bots.read(f.bot.id).ownerTaskReturn,staleClaim,'passive observation cannot repin or renew the historical grant');
  assert.equal(f.bots.ownerReturnScope(f.bot.id,staleClaim),false);
  assert.equal(f.bots.reconcileAgentTaskReturn(f.bot.id,{ownerWorkflow:true,eventId:Object.keys(f.bots.read(f.bot.id).helperEvents).at(-1)}),false);
@@ -113,5 +113,5 @@ for(const mode of ['changed-follow-provider','malformed-follow-parent','uncertai
  if(mode==='uncertain-lifecycle')f.lifecycle.unresolved='Source replaced';
  f.setHelpers([f.helper,follow]);await f.observe();
  assert.equal(Object.keys(f.bots.read(f.bot.id).helperEvents||{}).length,0);
- assert.equal(f.bots.read(f.bot.id).queued,undefined);
+ assert.equal(f.bots.queues.get(f.bot.id).length,0);
 });

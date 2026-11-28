@@ -101,6 +101,6 @@ test('a restart keeps accepting his messages while running replies finish, and r
   const closeDown = body.indexOf('await bots.closeDown');
   const flag = body.indexOf('stopping = true');
   assert.ok(closeDown > 0 && flag > closeDown, 'admission is refused only after the running replies have finished');
-  assert.match(body.slice(flag), /saveQueue/, 'messages accepted during the wait are saved to the queue after admission closes');
+  assert.doesNotMatch(body, /saveQueue/, 'what was accepted is in the chat already: nothing is saved at the end');
   assert.match(body, /draining/);
 });

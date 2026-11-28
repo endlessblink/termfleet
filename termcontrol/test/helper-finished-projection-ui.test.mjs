@@ -1,3 +1,4 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -52,10 +53,11 @@ test('phone and desktop retain the exact helper finish row and copyable report t
         if (connection === 'reload') await page.reload();
         if (connection === 'reconnect') { await page.context().setOffline(true); await page.context().setOffline(false); await page.reload(); }
         // Approved chat design (17 Nov): the finished turn is drawn once, as its task card; the short finish line is not repeated under it.
-        const visibleRow = page.locator(`.tc[data-task-card="${row.helperCompletionId}"]`);
+        // Direction A (R-35695): a task with nothing found is one row; either form carries the same task-card key.
+        const visibleRow = page.locator(`[data-task-card="${row.helperCompletionId}"]`);
         await visibleRow.waitFor({ state: 'visible' });
         assert.equal(await visibleRow.count(), 1);
-        assert.match(await visibleRow.innerText(), /Not checked yet/);
+        assert.match(await visibleRow.innerText(), /not checked yet/i);
         assert.equal(await page.locator('.bot-event').filter({ hasText: row.text }).count(), 0);
         const message = page.locator(`[data-mid="${report.id}"]`);
         await message.waitFor();

@@ -1,3 +1,4 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
