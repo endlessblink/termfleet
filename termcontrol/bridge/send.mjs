@@ -346,6 +346,13 @@ export async function answerScreenChoice(pane, prompt, choice, {
     if (typeof snapshot !== 'string' || !snapshot.trim()) throw new Error('The terminal screen is unavailable. The choice may have been sent; check it before trying again.');
     return snapshot;
   };
+  // The owner may tap an older card after this terminal has moved on.
+  // Recheck before the first digit, not only before a possible Enter.
+  try {
+    if (!open(await readScreen())) return { error: 'That question is no longer open. Nothing was sent.', notSent: true };
+  } catch {
+    return { error: 'The terminal screen is unavailable. Nothing was sent.', notSent: true };
+  }
   try {
     await write(option.key);
     let snapshot = '';

@@ -36,7 +36,7 @@ test('a helper frozen on a startup menu gets a card with its real options, a pus
   // His tap on "2": digit, then Enter once the cursor sits on it.
   const prompt = screenPromptAsk(pane, menu(1));
   const sent = []; const screens = [menu(2), menu(2), menu(2), 'Codex is starting']; let i = 0;
-  const r = await answerScreenChoice(pane, prompt, '2', { write: async (d) => sent.push(d), screen: async () => screens[Math.min(i++, 3)], pause: async () => {}, live: async () => new Set(['terminal-h']), record: () => {} });
+  const r = await answerScreenChoice(pane, prompt, '2', { write: async (d) => sent.push(d), screen: async () => sent.length ? screens[Math.min(i++, 3)] : menu(1), pause: async () => {}, live: async () => new Set(['terminal-h']), record: () => {} });
   assert.equal(r.ok, true);
   assert.deepEqual(sent, ['2', '\r']);
 });

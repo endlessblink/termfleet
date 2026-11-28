@@ -61,7 +61,7 @@ test('the same screen prompt asked again can be answered again; an unconfirmed a
 const fake = (screens) => {
   const sent = [];
   let i = 0;
-  return { sent, opts: { write: async (d) => { sent.push(d); }, screen: async () => screens[Math.min(i++, screens.length - 1)], pause: async () => {}, live: async () => new Set(['p']), record: () => {} } };
+  return { sent, opts: { write: async (d) => { sent.push(d); }, screen: async () => sent.length ? screens[Math.min(i++, screens.length - 1)] : HOOK, pause: async () => {}, live: async () => new Set(['p']), record: () => {} } };
 };
 const prompt = screenPromptAsk({ id: 'p' }, HOOK);
 
