@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T11:46:23.713Z",
+  "updatedAt": "2026-11-28T12:48:24.714Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21958,6 +21958,27 @@
       "history": [
         {
           "at": "2026-11-28T11:46:23.713Z",
+          "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-236",
+      "title": "Coach turns average about 0.6M tokens each",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Live scorecard since 25 Nov: health-coach_dev 73 turns, 43,277k tokens, 593k per turn. Seen in a private rehearsal (28 Nov): every coach turn's message carries large fixed blocks before its task (the list of all its terminals with their tasks, the question-state JSON, the work-order block, the reply-contract rules) on top of its resumed conversation. Not measured block by block.",
+      "rootCause": "",
+      "guard": "a measurement of one real turn's prompt by block, then a test that a routine turn stays under a set size",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Belongs to the plan's small-turns work; measure each block on a recorded prompt before changing anything",
+      "history": [
+        {
+          "at": "2026-11-28T12:48:24.713Z",
           "type": "created",
           "note": null
         }

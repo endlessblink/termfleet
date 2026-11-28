@@ -76,6 +76,7 @@ import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
 import { takeReportBlock, applyTaskReport, providerReading } from './task-check.mjs';
 import { Commitments, takeCommitmentTags, scopeOf, wakeOf, COMMITMENT_WAKES } from './commitments.mjs';
+const quietWakeReplies = Commitments.quietWakeReplies;
 import { takeAskRewrite, askRewritePatch } from './ask-rewrite.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
@@ -1415,10 +1416,12 @@ export class Bots {
   keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered, tookOrigin = true }) {
     const rows = this.messages(id), scope = scopeOf(cause, rows), wake = (texts || []).map(wakeOf).find(Boolean) || null;
     const card = asked?.question ? rows.findLast((m) => m.role === 'bot' && m.question && Number(m.at) >= (answered || 0)) : null;
+    const reply = rows.findLast((m) => m.role === 'bot' && !m.side && Number(m.at) >= (answered || 0)) || null;
     let target = this.commitments.target(id, { wake, scope }), opened = null;
+    if (target && wake && reply) this.commitments.markWakeReply(id, reply.id, target.id);
     if (target) {
-      if (closing?.kept) target = this.commitments.done(id, target, closing.kept);
-      else if (closing?.dropped) target = this.commitments.withdraw(id, target, closing.dropped);
+      if (closing?.kept) target = this.commitments.done(id, target, closing.kept, reply?.id);
+      else if (closing?.dropped) target = this.commitments.withdraw(id, target, closing.dropped, 'bot', reply?.id);
       else if (card) target = this.commitments.asked(id, target, card.id);
     } else if (report?.next && scope && !(eventIds || []).length && !this.commitments.ofOrigin(id, cause?.of).length) {
       target = opened = this.commitments.create(id, { words: report.next, scope, origin: cause?.of || null, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
@@ -1914,7 +1917,7 @@ export class Bots {
     }
     // The one reader decides what is open. A question asked twice is hidden only once it is closed.
     const repeated = new Set(markRepeatedQuestions(messages).filter(m => m.repeated).map(m => m.id));
-    const all = withQuestionStates(messages.filter(message => !superseded.has(message.id) && message.role !== 'start-request' && message.role !== 'commitment'))
+    const all = withQuestionStates(quietWakeReplies(messages).filter(message => !superseded.has(message.id) && message.role !== 'start-request' && message.role !== 'commitment'))
       .map(m => m.role === 'bot' && m.question && m.questionResolution && repeated.has(m.id) ? { ...m, repeated: true } : m);
     const chat = all.slice(-MAX_CHAT_RETURNED);
     chat.unshift(...all.slice(0, -MAX_CHAT_RETURNED).filter((m) =>

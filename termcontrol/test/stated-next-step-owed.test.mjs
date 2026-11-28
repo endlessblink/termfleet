@@ -137,3 +137,21 @@ test('6. a reply with [missing:] and no [next:] is held; the correction that dec
   assert.equal(shown.some((m) => /הקובץ שציינת חסר/.test(m.text) && !/הבא:/.test(m.text)), false, 'the reply without a next step never showed');
   assert.equal(f.commitments().length, 1, 'the corrected reply stored its next step');
 });
+
+// Manager, 28 Nov ("never two identical updates"): a wake's reply that closes nothing is not drawn as a message; it stays in the record
+// and counts in the folded work steps. What he sees for a commitment: the original reply with its "הבא" row, and ONE ending (the
+// closing reply, its card, or the bridge's warning row). Decided by the commitment's stored state in the one reader, never by texts.
+test('7. a wake reply that closes nothing is a work step, not a message; the closing reply is shown', async (t) => {
+  const f = setup(t, () => `${MISSING}\n[next: לאתר את קובץ הבדיקה]`);
+  await f.runRoutine(); await f.idle(); await tick(100); await f.idle();
+  const view = f.bots.view(f.id).messages;
+  const replies = view.filter((m) => m.role === 'bot' && /הקובץ שציינת חסר/.test(m.text || ''));
+  assert.equal(replies.length, 1, 'only the original reply is drawn as a message');
+  assert.equal(view.filter((m) => m.role === 'activity' && m.wakeReply).length, 2, 'the two wake replies are work steps');
+  assert.equal(view.filter((m) => m.role === 'stuck' && m.commitment).length, 1, 'and the one ending: the warning row');
+  const g = setup(t, (p, n) => (n === 1 ? `${MISSING}\n[next: לאתר את קובץ הבדיקה]` : n === 2 ? 'עדיין מחפש.\n[next: לאתר את קובץ הבדיקה]' : 'מצאתי אותו.\n[kept: נמצא ב-/srv/x/review.html]'));
+  await g.runRoutine();
+  const gv = g.bots.view(g.id).messages;
+  assert.equal(gv.filter((m) => m.role === 'bot' && /עדיין מחפש/.test(m.text || '')).length, 0, 'the wake that closed nothing is not a message');
+  assert.equal(gv.filter((m) => m.role === 'bot' && /מצאתי אותו/.test(m.text || '')).length, 1, 'the closing reply is');
+});

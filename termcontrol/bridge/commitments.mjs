@@ -58,10 +58,12 @@ export class Commitments {
     this.bots.withChatMutation(id, () => chatStore(this.bots.folder(id)).replace(rowId, (c) => (row = { ...c, ...patch, changedAt: this.bots.now() })));
     return row;
   }
-  done(id, c, evidence) { return this.change(id, c.id, { state: 'done', evidence: clean(evidence) }); }
-  asked(id, c, card) { return this.change(id, c.id, { state: 'asked', card }); }
-  withdraw(id, c, reason, by = 'bot') {
-    const row = this.change(id, c.id, { state: 'withdrawn', reason: clean(reason), by });
+  // closedBy: the chat row that ended it (the bot's closing reply, or its card). The one reader shows that row; a wake's reply that
+  // ended nothing is a work step, never a second copy of the same update (manager, 28 Nov: "never two identical updates").
+  done(id, c, evidence, closedBy = null) { return this.change(id, c.id, { state: 'done', evidence: clean(evidence), ...(closedBy ? { closedBy } : {}) }); }
+  asked(id, c, card) { return this.change(id, c.id, { state: 'asked', card, closedBy: card }); }
+  withdraw(id, c, reason, by = 'bot', closedBy = null) {
+    const row = this.change(id, c.id, { state: 'withdrawn', reason: clean(reason), by, ...(closedBy ? { closedBy } : {}) });
     // No silent end (manager, 28 Nov): a promise the bridge had to give up is something he would have hit, so he is told, in the
     // language the bot stated it in, what it said it would do and that it was not done. Drawn as the chat's warning row.
     if (by === 'bridge') {
@@ -80,6 +82,17 @@ export class Commitments {
       + 'Close it in your reply with exactly one of: [kept: <what you did or found, with the exact paths or links>]; one question card to Noam when only he can decide; or [dropped: <why it is no longer needed>].'
       + (n === COMMITMENT_WAKES ? ' This is the last wake: if it is still open after this reply, it is withdrawn and counted as not kept.' : '');
   }
+  /** A wake's reply is marked with the commitment it answered (one stored fact; the reader decides from the commitment's state). */
+  markWakeReply(id, replyId, commitmentId) {
+    this.bots.withChatMutation(id, () => chatStore(this.bots.folder(id)).replace(replyId, (r) => ({ ...r, commitmentWake: commitmentId })));
+  }
+  /** The one reader's rule: a wake reply that is not the row that ended its commitment is drawn as a work step, not a message. */
+  static quietWakeReplies(rows) {
+    const ended = new Map(rows.filter((r) => r.role === 'commitment').map((c) => [c.id, c.closedBy || null]));
+    return rows.map((r) => (r.role === 'bot' && r.commitmentWake && ended.has(r.commitmentWake) && ended.get(r.commitmentWake) !== r.id
+      ? { ...r, role: 'activity', wakeReply: true } : r));
+  }
+
   /** What the bot learned the last time it closed a commitment of this routine: the next run of the routine reads it. */
   learned(id, routineId) {
     return this.rows(id).findLast((c) => c.state === 'done' && c.evidence && c.scope?.kind === 'routine' && c.scope.routine === routineId)?.evidence || null;
