@@ -38,7 +38,7 @@
 **Every difference:**
 1. **"+ New" is "+ חדש", not "+ שיחה חדשה".**
    - The button opens the create menu (new bot, group, agent, folder, room). It does not start a new chat, and no "new chat" function exists today.
-   - Waiting for the manager / Noam: keep the honest label, or build a new-chat function.
+   - Decided by the manager (28 Nov): keep the button's function and its label "+ חדש". The drawing's "+ שיחה חדשה" assumed a function the button does not have, and there is no new function under the freeze. The manager tells Noam.
 2. **The model line shows "Claude" for the coach.** The coach has no backup set. With a backup, the line reads "Codex · גיבוי Claude" as drawn (it was "Codex (גיבוי: Claude)").
 3. **Rows that open a short list instead of acting at once.** Nothing that was in the old 13 rows is lost.
    - "פעילות ואבחון" opens the activity directly. When the bot has something to diagnose, it opens a short list instead: פעילות, אבחון.
