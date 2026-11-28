@@ -164,6 +164,10 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
       if (!session) return 0;
       return Number(db.prepare('UPDATE claims SET seen=? WHERE released IS NULL AND session=? AND seen < ?').run(now, session, now - 60_000).changes || 0);
     },
+    /** Sign of life of one claim, for a holder known without a session (the git floor; at most one write a minute). */
+    touch(id, now = Date.now()) {
+      return Number(db.prepare('UPDATE claims SET seen=? WHERE released IS NULL AND id=? AND seen < ?').run(now, id, now - 60_000).changes || 0);
+    },
     /** Who holds the worktree a path is in (or a branch). Null when nobody does. */
     holderOf({ path: file = null, branch = null }) {
       const wt = file ? worktreeOf(file) : null;

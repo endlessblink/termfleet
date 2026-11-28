@@ -6,14 +6,42 @@
 //   door.mjs who <path>        who holds the worktree that path is in
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
+//   door.mjs floor on | off | status   the git-level guard of this repository: git itself refuses to move a held branch or stash out
+//                              of a held worktree, for any agent and any plain git command (hooks/git-floor.mjs)
 //   claim --take-over          take over a claim whose holder shows no sign of life (stale); recorded as expired
 // Worktree and branch default to where the command is run. A refusal exits 3 and names the holder.
 // Also off for one process: MASTER_PLAN_GATE=off.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { openBoard, locate, orphanBoards, adoptBoard } from './board.mjs';
 export const offFile = () => path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
+
+// The git floor: one small hook in the repository's shared hooks folder (so every worktree has it), which hands the question to the
+// installed guard. It only ever refuses on the guard's own "refused" answer (exit 3): no node, no guard, a crash or the off switch
+// all let git through.
+const FLOOR_MARK = 'master-plan board: git floor';
+const FLOOR_STUB = `#!/bin/sh
+# ${FLOOR_MARK} (installed by the board's door: door.mjs floor on | off | status). Do not edit; remove with: door.mjs floor off
+[ "$1" = prepared ] || exit 0
+[ "$MASTER_PLAN_GATE" = off ] && exit 0
+[ -e "$HOME/.config/master-plan/gate.off" ] && exit 0
+guard="\${MASTER_PLAN_FLOOR:-$HOME/.local/share/master-plan/board/hooks/git-floor.mjs}"
+[ -f "$guard" ] || exit 0
+command -v node >/dev/null 2>&1 || exit 0
+node "$guard" "$@"
+[ $? -eq 3 ] && exit 1
+exit 0
+`;
+function floorPlace() {
+  const here = locate();
+  const out = spawnSync('git', ['-C', here.worktree, 'rev-parse', '--git-path', 'hooks'], { encoding: 'utf8' });
+  if (out.status !== 0) throw Error('git could not say where this repository keeps its hooks');
+  let dir = path.resolve(here.worktree, out.stdout.trim());
+  try { dir = fs.realpathSync(dir); } catch { /* not made yet */ }
+  return { dir, file: path.join(dir, 'reference-transaction'), shared: dir === path.join(here.common, 'hooks') };
+}
 
 const [command, ...rest] = process.argv.slice(2);
 const flags = new Map(), positional = [];
@@ -36,6 +64,24 @@ try {
   if (command === 'adopt') {
     const r = adoptBoard({ from: positional[0] });
     say(`adopted ${positional[0]} as this repository's board (${r.file})`);
+    process.exit(0);
+  }
+  if (command === 'floor') {
+    const f = floorPlace();
+    const state = !fs.existsSync(f.file) ? 'absent' : fs.readFileSync(f.file, 'utf8').includes(FLOOR_MARK) ? 'ours' : 'foreign';
+    const foreign = () => { throw Error(`${f.file} is this project's own git hook, not the board's; it was left as it is. The floor needs that one hook (reference-transaction).`); };
+    if (positional[0] === 'on') {
+      if (!f.shared) throw Error(`this repository keeps its git hooks outside its own git folder (core.hooksPath = ${f.dir}); the floor is not installed there. Nothing was changed.`);
+      if (state === 'foreign') foreign();
+      fs.mkdirSync(f.dir, { recursive: true });
+      const tmp = `${f.file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, FLOOR_STUB, { mode: 0o755 }); fs.renameSync(tmp, f.file);
+      say(`installed: git itself now asks the board before it moves a held branch or stashes out of a held worktree, in every worktree of this repository (${f.file})`);
+    } else if (positional[0] === 'off') {
+      if (state === 'foreign') foreign();
+      fs.rmSync(f.file, { force: true });
+      say('not installed: the git floor is off for this repository');
+    } else say(state === 'ours' ? `installed (${f.file})` : state === 'foreign' ? `not installed: ${f.file} is the project's own hook` : 'not installed');
     process.exit(0);
   }
   board = openBoard();
