@@ -27,8 +27,25 @@ const fakeBin = process.env.TF_FAKE_AI_BIN; // directory with fake claude/codex 
 // verify-fix deliberately tests alternate revisions; release admission must
 // always exercise this exact clean checkout, including both move subprocesses.
 const env = { ...process.env, TC_TEST_SOURCE_ROOT: repo, PATH: `${fakeBin ? fakeBin + ':' : ''}${process.env.PATH}` };
+// TF-205: a failing stage keeps its raw evidence (stdout, stderr, when, how it ended, the machine's load and pressure) in a folder of
+// its own, so an intermittent failure can be read later. Evidence only: the verdict below is unchanged.
+function keepFailure(result, label) {
+  try {
+    const base = process.env.TF_PRIVATE_CHECK_FAILURES || path.join(os.homedir(), '.local/share/termfleet/private-check-failures');
+    const at = new Date().toISOString(), folder = path.join(base, `${at.replace(/[:.]/g, '-')}-${String(label).replace(/[^\w-]+/g, '-').slice(0, 40)}`);
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, 'stdout.txt'), result.stdout || '');
+    fs.writeFileSync(path.join(folder, 'stderr.txt'), result.stderr || '');
+    let headNow = null; try { headNow = execFileSync('git', ['-C', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch { /* not a checkout */ }
+    fs.writeFileSync(path.join(folder, 'meta.json'), JSON.stringify({ label, head: headNow, at, status: result.status ?? null, signal: result.signal ?? null,
+      error: result.error?.message || null, pressure: readPressure() }, null, 1));
+    return folder;
+  } catch { return null; }
+}
 async function reportFailure(result, label) {
+  const kept = keepFailure(result, label);
   const errors=[result.stderr || '',
+    ...(kept ? [`${label} evidence kept in ${kept}`] : []),
     ...(result.error ? [`${label} runner error: ${result.error.message}`] : []),
     ...(result.signal ? [`${label} stopped by ${result.signal}.`] : []),
     `${label} FAILED (exit ${result.status ?? 'unavailable'}); nothing recorded.\n`].filter(Boolean).join('\n');

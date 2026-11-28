@@ -50,17 +50,32 @@ test('private-check preserves actionable failed test output, skips moves and rec
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
     const result=spawnSync('git',['-C',repo,...args],{encoding:'utf8'}); assert.equal(result.status,0,result.stderr);
   }
-  const env={...process.env,TF_GATE_PRESSURE_OFF:'1',TF_PRIVATE_CHECK_DIR:receipts,PRIVATE_TEST_MOVES:moves};
+  const failures=path.join(root,'failures');
+  const env={...process.env,TF_GATE_PRESSURE_OFF:'1',TF_PRIVATE_CHECK_DIR:receipts,PRIVATE_TEST_MOVES:moves,TF_PRIVATE_CHECK_FAILURES:failures};
   delete env.NODE_TEST_CONTEXT;
+  const startedAt=new Date().toISOString(),loadAtStart=os.loadavg();
   const result=spawnSync(process.execPath,[path.join(repo,'scripts/private-check.mjs')],{env,encoding:'utf8'});
-  assert.equal(result.status,1);
+  // TF-205 (lost FIXTURE_STDERR_REASON, 4 occurrences, never reproduced): when this fails, the nested run's raw stdout and stderr
+  // come separately, with the time, the load before and after, its own pressure line, and its exit code and signal.
+  const evidence=()=>`\nTF-205 evidence: ${JSON.stringify({startedAt,endedAt:new Date().toISOString(),loadAtStart,loadAtEnd:os.loadavg(),
+    status:result.status,signal:result.signal,error:result.error?.message||null,stdoutBytes:Buffer.byteLength(result.stdout||''),stderrBytes:Buffer.byteLength(result.stderr||''),
+    pressureLine:/Machine pressure[^\n]*/.exec(result.stdout||'')?.[0]||null})}\n--- nested stdout ---\n${result.stdout}\n--- nested stderr ---\n${result.stderr}\n--- end ---`;
+  assert.equal(result.status,1,evidence());
   const output=result.stdout+result.stderr;
-  assert.match(output,/private diagnostic failure/);
-  assert.match(output,/FIXTURE_ASSERTION_REASON/);
-  assert.match(output,/FIXTURE_STDERR_REASON/);
-  assert.match(output,/nothing recorded/);
+  assert.match(output,/private diagnostic failure/,evidence());
+  assert.match(output,/FIXTURE_ASSERTION_REASON/,evidence());
+  assert.match(output,/FIXTURE_STDERR_REASON/,evidence());
+  assert.match(output,/nothing recorded/,evidence());
   assert.equal(fs.existsSync(moves),false);
   assert.equal(fs.existsSync(receipts),false);
+  // A failing check keeps its stage's raw output in files (stdout, stderr, and when, where, how it ended): evidence, not a verdict.
+  const kept=fs.existsSync(failures)?fs.readdirSync(failures):[];
+  assert.equal(kept.length,1,'one failure folder');
+  const folder=path.join(failures,kept[0]);
+  for(const f of ['stdout.txt','stderr.txt','meta.json'])assert.ok(fs.existsSync(path.join(folder,f)),f);
+  const meta=JSON.parse(fs.readFileSync(path.join(folder,'meta.json'),'utf8'));
+  for(const k of ['label','head','at','status','signal','pressure'])assert.ok(k in meta,k);
+  assert.match(fs.readFileSync(path.join(folder,'stdout.txt'),'utf8'),/FIXTURE_ASSERTION_REASON/);
 });
 
 test('private-check pins unit and move source to its clean checkout despite an inherited override', t => {
