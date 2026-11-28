@@ -1,3 +1,14 @@
+import {
+  workstreamLabel,
+  recoverySessionLabel,
+  workstreamScanStatus,
+  workstreamAttentionText,
+  countLabel,
+  terminalForTab,
+  boundTaskLineup,
+  localServiceStatusText,
+  localServiceHostText,
+} from "./workbenchSidebarHelpers";
 import { styles } from "./workbenchSidebarStyles";
 import {mapUtilityCollapsed, saveMapUtilityCollapsed} from '../lib/mapUtilityVisibility';
 import {terminalTopic,terminalTopicDetails,existingTerminalTopicLabel} from '../lib/terminalTopic';
@@ -54,7 +65,6 @@ import {
   MAP_IS_HOME,
   recoverySessionReviewKey,
   recoverySessionsForReview,
-  type RecoverySessionRecord,
   splitActivePane,
   splitActivePreviewPane,
   useWorkspaceStore,
@@ -67,8 +77,6 @@ import type {
   Group,
   Tab,
   TerminalState,
-  TaskLineupItem,
-  WorkstreamMetadata,
 } from "../lib/types";
 import {
   taskStatusColor,
@@ -187,98 +195,9 @@ const SHOW_AGENT_RUN_COUNTERS = false;
 const TERMINAL_COLORS = [...IDENTITY_COLORS];
 const TERMINAL_EMOJIS = ["💻", "⚙️", "🚀", "🧪", "🛠️", "📦", "🔧", "🧭"];
 
-function workstreamLabel(provider?: string) {
-  if (provider === "opencode") return "OpenCode";
-  if (provider === "claude") return "Claude";
-  if (provider === "shell") return "Shell";
-  return "Codex";
-}
-
-function recoverySessionLabel(session: RecoverySessionRecord) {
-  if (session.lifecycle === "intentional-kill") return "closed by you · never restored";
-  if (session.lifecycle === "recoverable") return "dead · recoverable";
-  if (session.lifecycle === "backup-only") return "backup · review";
-  return "needs review · close source unproven";
-}
-
-function workstreamScanStatus(workstream: WorkstreamMetadata) {
-  if (
-    workstream.status === "done" ||
-    workstream.phase === "complete" ||
-    workstream.phase === "reviewed"
-  )
-    return "done";
-  if (
-    workstream.status === "failed" ||
-    workstream.phase === "blocked" ||
-    workstream.readiness === "auth-required"
-  )
-    return "blocked";
-  if (
-    workstream.status === "waiting" ||
-    workstream.phase === "needs-input" ||
-    workstream.activityKind === "waiting"
-  )
-    return "waiting";
-  if (workstream.status === "stopped" || workstream.phase === "interrupted")
-    return "idle";
-  if (
-    workstream.status === "running" ||
-    workstream.phase === "active" ||
-    workstream.phase === "launching"
-  )
-    return "working";
-  return "idle";
-}
-
-function workstreamAttentionText(workstream: WorkstreamMetadata) {
-  if (workstream.readiness === "auth-required") return "needs auth";
-  if (workstream.status === "failed" || workstream.phase === "blocked")
-    return "recovery";
-  if (workstream.risk && !/^none$/i.test(workstream.risk)) return "risk";
-  if (workstream.evidence) return "has evidence";
-  if (workstream.phase === "reviewed") return "reviewed";
-  if (workstream.status === "done" || workstream.phase === "complete")
-    return "review ready";
-  if (workstream.activityKind === "testing") return "needs proof";
-  return workstream.nextAction ?? "watch";
-}
-
-function countLabel(values: string[]) {
-  const counts = new Map<string, number>();
-  for (const value of values) {
-    const label = value.trim();
-    if (!label) continue;
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .map(([label, count]) => ({ label, count }));
-}
-
 function terminalForNode(node: CanvasNode, tab?: Tab) {
   // The node's OWN pane, same rule as the map card (TF-044).
   return linkedTerminalForMapNode(node, tab);
-}
-
-function terminalForTab(tab: Tab) {
-  return (
-    tab.terminals.find((terminal) => terminal.paneId === tab.activePaneId) ??
-    tab.terminals[0]
-  );
-}
-
-function boundTaskLineup(task?: MasterPlanTask): TaskLineupItem[] | undefined {
-  if (!task) return undefined;
-  return [
-    {
-      id: task.id,
-      content: task.title,
-      status: task.status === "done" ? "completed" : "in_progress",
-      source: "todo-write",
-      updatedAt: 0,
-    },
-  ];
 }
 
 function sidebarHeaderForTerminal(input: {
@@ -435,22 +354,6 @@ function nodeIcon(node: CanvasNode) {
   if (node.type === "preview") return <Browser size={13} weight="duotone" />;
   if (node.type === "file") return <FileText size={13} />;
   return <Note size={13} />;
-}
-
-function localServiceStatusText(service: LocalServiceSummary) {
-  if (service.status === "live") return "live";
-  if (service.status === "failed") return "failed";
-  if (service.status === "waiting") return "waiting";
-  if (service.status === "stopped") return "stopped";
-  return "unknown";
-}
-
-function localServiceHostText(service: LocalServiceSummary) {
-  try {
-    return new URL(service.url).hostname;
-  } catch {
-    return service.url.replace(/^https?:\/\//, "").replace(/:\d+$/, "");
-  }
 }
 
 function PanelButton({ panel }: { panel: OperationsPanel }) {
