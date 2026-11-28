@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T15:05:32.535Z",
+  "updatedAt": "2026-11-28T16:01:49.364Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21138,14 +21138,14 @@
       "guard": "the same test",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-11-28T13:40:53.021Z",
-          "note": "Occurrences 3 and 4 (28 Nov ~15:35 and ~16:20, two real gate runs in a row on aa57c80e, fast stage 1025/1026; the nested run's output had the fixture's assertion and its TAP but not FIXTURE_STDERR_REASON; CPU 12.5% at the nested start). Passes alone 4/4, alone inside the private boundary 2/2, and in two private fast-stage runs 2/2. Recorded first as TF-237, folded here."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-11-28T13:46:28.903Z",
           "note": "Ruled out on 28 Nov, so nobody repeats it (all on aa57c80e; scripts in the coach session's scratchpad): (1) the test alone 4/4 pass; (2) alone inside the private boundary (bwrap, as the gate runs it) 2/2; (3) the whole fast stage of 1026 tests exactly as the gate runs it 2/2; (4) inside the private boundary 8 times with all 24 cores busy 8/8; (5) node's test runner by itself: a file that writes its error line and fails, beside 300 passing files, 24 busy cores, and with the line written at the last moment before exit: 0 losses in 34 runs (the runner relays a file's stderr into its stdout and did not lose it). Not a buffer cut (exit code 1 and the full TAP arrived) and not a shared temp path (each run makes its own folder; /tmp is private per sandbox). Next occurrence: the gate now keeps the failing stage's raw stdout, stderr, time, pressure and exit details in ~/.local/share/termfleet/private-check-failures, and the self-test's message carries the nested run's separate stdout/stderr, time, load and exit details."
+        },
+        {
+          "kind": "source",
+          "at": "2026-11-28T16:01:49.363Z",
+          "note": null
         }
       ],
       "owner": "termfleet",
@@ -21180,6 +21180,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Ruled out on 28 Nov, so nobody repeats it (all on aa57c80e; scripts in the coach session's scratchpad): (1) the test alone 4/4 pass; (2) alone inside the private boundary (bwrap, as the gate runs it) 2/2; (3) the whole fast stage of 1026 tests exactly as the gate runs it 2/2; (4) inside the private boundary 8 times with all 24 cores busy 8/8; (5) node's test runner by itself: a file that writes its error line and fails, beside 300 passing files, 24 busy cores, and with the line written at the last moment before exit: 0 losses in 34 runs (the runner relays a file's stderr into its stdout and did not lose it). Not a buffer cut (exit code 1 and the full TAP arrived) and not a shared temp path (each run makes its own folder; /tmp is private per sandbox). Next occurrence: the gate now keeps the failing stage's raw stdout, stderr, time, pressure and exit details in ~/.local/share/termfleet/private-check-failures, and the self-test's message carries the nested run's separate stdout/stderr, time, load and exit details."
+        },
+        {
+          "at": "2026-11-28T16:01:49.364Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": null
         }
       ]
     },
