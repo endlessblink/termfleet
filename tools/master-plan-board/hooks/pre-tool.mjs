@@ -3,13 +3,15 @@
 // board, and a hand edit of a project's rendered plan files, naming the holder. Exit 2 with the reason on stderr refuses (Claude Code
 // and Codex both read that). Reading is never refused.
 // Fail-open (R-36742): anything this hook cannot judge (unreadable input, an unreadable board, an error, or more than 2 s) is let
-// through with one visible line; a broken guard must never stop every agent on the machine. Outside any project it says nothing.
+// through with one visible line; a broken guard must never stop every agent on the machine. Destructive shell commands are checked
+// outside projects too; session-bound claims continue to constrain writes when the tool changes cwd.
 // The one switch: MASTER_PLAN_GATE=off, or the machine-wide file ~/.config/master-plan/gate.off (door.mjs off / on).
 // A dead holder (R-36741): a claim with no sign of life for 30 min (STALE_MS) is stale and never refuses; the agent is told so.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openBoard, worktreeOf, snapshotOf, snapshotDiff } from '../board.mjs';
+import { openBoard, worktreeOf, snapshotOf, snapshotDiff, sessionWorktrees } from '../board.mjs';
+import { realTarget, contains, shellCommands, destructiveGit, gitDryRun, writeTargets, removesTracked } from '../shell-policy.mjs';
 
 const OFF_FILE = path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 const notes = [];
@@ -59,8 +61,8 @@ function normalise(p) {
   return { session_id: p.conversationId || null, cwd, tool_name: tool, tool_input: input };
 }
 
-const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'mcp__lean-ctx__ctx_patch']);
-const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'shell', 'local_shell', 'exec_command', 'unified_exec', 'shell_command', 'container.exec']);
+const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'mcp__lean-ctx__ctx_patch', 'mcp__lean_ctx__ctx_patch']);
+const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'mcp__lean_ctx__ctx_shell', 'shell', 'local_shell', 'exec_command', 'unified_exec', 'shell_command', 'container.exec']);
 const PATCH_TOOLS = new Set(['apply_patch']);
 /** The command an agent runs, as text. Codex may send a word list, often a shell wrapper around the real line (["bash","-lc","..."]). */
 function commandText(value) {
@@ -72,7 +74,6 @@ function commandText(value) {
 }
 const IN_WORKTREE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit', 'pull', 'am', 'merge', 'rebase', 'cherry-pick', 'revert', 'mv', 'rm']);
 const ON_BRANCH = new Set(['merge', 'rebase', 'cherry-pick']);
-const WRITERS = new Set(['cp', 'mv', 'rm', 'touch', 'truncate', 'tee', 'ln', 'install', 'mkdir', 'rmdir', 'sed', 'chmod', 'dd']);
 
 const when = (t) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
 const refuse = (holder, what) => {
@@ -92,20 +93,6 @@ const refuseRendered = (file, door) => {
   block(`Refused: ${file} is rendered from the project's board; a hand edit is overwritten or blocks the door. Change it through the door (${door}). Nothing was changed.`);
 };
 
-/** Shell words of one command segment, quotes respected (enough for the commands agents type). */
-function words(text) {
-  const out = []; let cur = '', quote = null, any = false;
-  for (const ch of text) {
-    if (quote) { if (ch === quote) quote = null; else cur += ch; continue; }
-    if (ch === '"' || ch === "'") { quote = ch; any = true; continue; }
-    if (/\s/.test(ch)) { if (cur || any) out.push(cur); cur = ''; any = false; continue; }
-    cur += ch;
-  }
-  if (cur || any) out.push(cur);
-  return out;
-}
-const segments = (command) => String(command).split(/&&|\|\||;|\n|\|/).map((s) => s.trim()).filter(Boolean);
-
 function main(payload) {
   const tool = payload.tool_name || '', input = payload.tool_input || {};
   const acting = path.resolve(payload.worktree || payload.cwd || process.cwd());
@@ -123,8 +110,17 @@ function main(payload) {
   // A claim bound to a session belongs to that session only, wherever it works; standing in the worktree does not make another agent its
   // holder (one at a time, R-36715). A claim with no session (an agent with no hooks claimed it) belongs to whoever works in it.
   const mine = (holder) => (holder.session ? holder.session === session : Boolean(holder.worktree) && holder.worktree === actingWorktree);
+  let folderCache;
+  const ownFolders = () => folderCache ||= [...new Set([
+    ...sessionWorktrees(session),
+    ...(actingWorktree ? boardFor(actingWorktree)?.openClaims() || [] : []).filter((c) => mine(c) && c.worktree && !c.stale).map((c) => c.worktree),
+  ])];
   const config = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(wt, '.master-plan.json'), 'utf8')); } catch { return null; } };
   const checkWrite = (file, what = file) => {
+    const folders = ownFolders(), target = realTarget(file);
+    if (folders.length && !folders.some((root) => contains(root, target) && (!worktreeOf(target) || worktreeOf(target) === root))) {
+      block(`Refused: ${what} is outside your own claimed folder (${folders.join(', ')}). Nothing was changed.`);
+    }
     const wt = worktreeOf(file);
     if (!wt) return;
     const cfg = config(wt);
@@ -187,18 +183,18 @@ function main(payload) {
     for (const file of command.includes('*** Begin Patch') ? patchFiles(command) : []) checkWrite(path.resolve(dir, file));   // apply_patch typed into a shell
     // A door claim is bound to its session by the door itself (from the agent's own marker in the command's environment), so this hook
     // never rewrites or auto-allows a command: it answers once, and a command that starts with a claim is checked like any other.
-    for (const segment of segments(command)) {
-      const w = words(segment);
+    for (const w of shellCommands(command)) {
+      const segment = w.join(' ');
       if (!w.length) continue;
       if (w[0] === 'cd' && w[1]) { dir = path.resolve(dir, w[1]); continue; }
       // Redirections write their target.
-      for (let i = 0; i < w.length; i++) {
+      for (const i of w.redirects || []) {
         const m = /^(\d?)(>>?)(.*)$/.exec(w[i]);
         if (!m) continue;
         const target = m[3] || w[i + 1];
         if (target && target !== '/dev/null' && !target.startsWith('&')) checkWrite(path.resolve(dir, target));
       }
-      if (w[0] === 'git') {
+      if (path.basename(w[0]) === 'git') {
         let gdir = dir, i = 1;
         while (i < w.length && w[i].startsWith('-')) {
           if (w[i] === '-C' && w[i + 1]) { gdir = path.resolve(gdir, w[i + 1]); i += 2; continue; }
@@ -216,12 +212,15 @@ function main(payload) {
           if (!reading && (args.slice(key + 1).length || args.some((a) => /^--(unset|unset-all|replace-all|add)$/.test(a)))) refuseHooks(segment);
         }
         const board = boardFor(gdir);
-        if (!board) continue;
-        const readOnly = (sub === 'stash' && ['list', 'show'].includes(plain[0])) || (sub === 'checkout' && !args.includes('--') && plain.length === 1 && !plain[0].includes('/') && false);
+        const destructive = destructiveGit(sub, args);
+        if (!board) { if (destructive) block(`Refused destructive command: ${destructive}. Nothing was changed.`); continue; }
+        const readOnly = gitDryRun(sub, args) || (sub === 'stash' && ['list', 'show'].includes(plain[0]));
         if (IN_WORKTREE.has(sub) && !readOnly) {
           const holder = board.holderOf({ path: gdir });
           if (holder && !mine(holder)) refuse(holder, `git ${sub} in ${worktreeOf(gdir)}`);
+          checkWrite(gdir, `git ${sub} in ${gdir}`);
         }
+        if (destructive) block(`Refused destructive command: ${destructive}. Nothing was changed.`);
         if (ON_BRANCH.has(sub)) for (const name of plain) {
           const holder = board.holderOf({ branch: name });
           if (holder && !mine(holder)) refuse(holder, `git ${sub} ${name}`);
@@ -237,10 +236,8 @@ function main(payload) {
         }
         continue;
       }
-      // Plain file writers: every path argument inside someone else's worktree is a write there.
-      const name = path.basename(w[0]);
-      if (!WRITERS.has(name) || (name === 'sed' && !w.some((a) => a === '-i' || a.startsWith('-i')))) continue;
-      for (const arg of w.slice(1)) if (!arg.startsWith('-') && arg.includes('/')) checkWrite(path.resolve(dir, arg));
+      if (removesTracked(w, dir, actingWorktree, worktreeOf)) block('Refused destructive command: recursive force removal would remove tracked work. Nothing was changed.');
+      for (const arg of writeTargets(w)) checkWrite(path.resolve(dir, arg));
     }
   } finally { for (const b of boards.values()) b?.close(); }
 }

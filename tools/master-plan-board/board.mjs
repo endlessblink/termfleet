@@ -40,6 +40,24 @@ export function locate(cwd = process.cwd()) {
 }
 
 export const boardsHome = () => path.join(process.env.MASTER_PLAN_HOME || path.join(os.homedir(), '.local', 'share', 'master-plan'), 'boards');
+/** A session keeps its claims when its tool cwd moves outside Git. Read the existing
+ * boards, never a second session index. Missing/broken databases throw to fail-open. */
+export function sessionWorktrees(session) {
+  if (!session || !fs.existsSync(boardsHome())) return [];
+  const { DatabaseSync } = sqlite(), out = [];
+  const files = process.env.MASTER_PLAN_BOARD ? [process.env.MASTER_PLAN_BOARD]
+    : fs.readdirSync(boardsHome()).filter((f) => f.endsWith('.db')).map((f) => path.join(boardsHome(), f));
+  for (const file of files) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      db.exec('PRAGMA busy_timeout=100');
+      for (const c of db.prepare('SELECT worktree FROM claims WHERE session=? AND released IS NULL AND seen>=?').all(session, Date.now() - STALE_MS)) {
+        if (c.worktree && fs.existsSync(c.worktree)) out.push(c.worktree);
+      }
+    } finally { db.close(); }
+  }
+  return out;
+}
 const projectName = (common) => path.basename(path.basename(common) === '.git' ? path.dirname(common) : common).replace(/[^A-Za-z0-9._-]+/g, '-') || 'project';
 /** The board file of a repository: <home>/boards/<name>-<12 hex of its real git folder>.db. */
 export function boardFileFor(common) {
