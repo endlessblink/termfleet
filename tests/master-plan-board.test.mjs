@@ -88,7 +88,7 @@ test('two agents claiming the same worktree at the same moment: exactly one wins
   });
   const results = await Promise.all(['one', 'two', 'three', 'four'].map(run));
   assert.equal(results.filter((r) => r.code === 0).length, 1, JSON.stringify(results));
-  assert.ok(results.filter((r) => r.code !== 0).every((r) => /held by/.test(r.out)), 'the others are told who holds it');
+  assert.ok(results.filter((r) => r.code !== 0).every((r) => /held by/.test(r.out)), `the others are told who holds it: ${JSON.stringify(results)}`);
 });
 
 test('a stash, a checkout or a reset in any worktree cannot remove a claim', (t) => {

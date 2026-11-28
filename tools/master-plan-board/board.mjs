@@ -56,11 +56,20 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
   fs.mkdirSync(path.dirname(boardFile), { recursive: true });
   const { DatabaseSync } = sqlite();
   const db = new DatabaseSync(boardFile);
-  db.exec(`PRAGMA busy_timeout=10000; PRAGMA journal_mode=WAL;
+  db.exec('PRAGMA busy_timeout=10000');
+  // Two agents opening a new board at the same second: switching it to WAL takes the whole file, and SQLite does not wait for that
+  // on its own ("database is locked", seen 28 Nov under load). Retry the setup for up to 5 s; every later write waits by busy_timeout.
+  const setup = () => db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS claims (id INTEGER PRIMARY KEY, task TEXT, owner TEXT NOT NULL, session TEXT, worktree TEXT, branch TEXT,
       since INTEGER NOT NULL, seen INTEGER NOT NULL, released INTEGER, released_how TEXT, handed_to TEXT);
     CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, at INTEGER NOT NULL, by TEXT,
       PRIMARY KEY (kind, key));`);
+  for (let tries = 0; ; tries++) {
+    try { setup(); break; } catch (e) {
+      if (!/locked|busy/i.test(e.message) || tries >= 50) { db.close(); throw e; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
   const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   const open = () => db.prepare('SELECT * FROM claims WHERE released IS NULL ORDER BY id').all().map(row);
   const clash = (claims, { worktree, branch }) => claims.find((c) => (worktree && c.worktree === worktree) || (branch && c.branch === branch));
