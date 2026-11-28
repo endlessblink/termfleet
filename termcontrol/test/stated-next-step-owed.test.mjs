@@ -51,7 +51,8 @@ test('1. a commitment comes only from the [next:] line; prose that merely says "
   assert.doesNotMatch(shown.text, /\[next:/);
 });
 
-test(`2. an open commitment wakes its bot at most ${COMMITMENT_WAKES} times, then the bridge withdraws it and says why; it never loops`, async (t) => {
+// The name stays the same on every version (the release's fix proof compares test names between the live version and this one).
+test('2. an open commitment wakes its bot at most two times, then the bridge withdraws it and says why; it never loops', async (t) => {
   assert.equal(COMMITMENT_WAKES, 2, 'one wake to do it, one to correct or ask');
   const f = setup(t, () => `${MISSING}\n[next: לאתר את קובץ הבדיקה]`);
   await f.runRoutine();
