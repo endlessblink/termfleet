@@ -36,6 +36,11 @@ const refuse = (holder, what) => {
     + `(the project's door: claims / release). Nothing was changed.\n`);
   process.exit(2);
 };
+const refuseHooks = (command) => {
+  process.stderr.write(`Refused: "${command.slice(0, 120)}" switches git's own hooks off or points them elsewhere (core.hooksPath), which would let `
+    + `everything past the project's git-level guard. Run the command without it. Nothing was changed.\n`);
+  process.exit(2);
+};
 const refuseRendered = (file, door) => {
   process.stderr.write(`Refused: ${file} is rendered from the project's board; a hand edit is overwritten or blocks the door. Change it through the door (${door}). Nothing was changed.\n`);
   process.exit(2);
@@ -129,9 +134,21 @@ function main(payload) {
       }
       if (w[0] === 'git') {
         let gdir = dir, i = 1;
-        while (i < w.length && w[i].startsWith('-')) { if (w[i] === '-C' && w[i + 1]) { gdir = path.resolve(gdir, w[i + 1]); i += 2; } else i += 1; }
+        while (i < w.length && w[i].startsWith('-')) {
+          if (w[i] === '-C' && w[i + 1]) { gdir = path.resolve(gdir, w[i + 1]); i += 2; continue; }
+          // Switching git's own hooks off for one command lets everything past the git-level guard (seen 28 Nov in a throwaway repo).
+          const setting = w[i] === '-c' ? w[i + 1] : w[i].startsWith('-c') ? w[i].slice(2) : null;
+          if (setting !== null && /^core\.hookspath(=|$)/i.test(String(setting))) refuseHooks(segment);
+          i += w[i] === '-c' ? 2 : 1;
+        }
         const sub = w[i], args = w.slice(i + 1), plain = args.filter((a) => !a.startsWith('-'));
         if (!sub) continue;
+        // ... and so does pointing them elsewhere for good. Reading the setting is fine.
+        if (sub === 'config' && plain.some((a) => /^core\.hookspath$/i.test(a))) {
+          const key = args.findIndex((a) => /^core\.hookspath$/i.test(a));
+          const reading = args.some((a) => /^--(get|get-all|get-regexp|list)$/.test(a) || a === '-l');
+          if (!reading && (args.slice(key + 1).length || args.some((a) => /^--(unset|unset-all|replace-all|add)$/.test(a)))) refuseHooks(segment);
+        }
         const board = boardFor(gdir);
         if (!board) continue;
         const readOnly = (sub === 'stash' && ['list', 'show'].includes(plain[0])) || (sub === 'checkout' && !args.includes('--') && plain.length === 1 && !plain[0].includes('/') && false);

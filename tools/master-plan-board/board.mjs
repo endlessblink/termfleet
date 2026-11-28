@@ -1,10 +1,14 @@
 // The project board's claims (S2.123; his words R-36538 "אני רוצה שכמה סוכנים יוכלו לעבוד במקביל בביטחון בלי לדרוס אחד את השני").
 // Self-contained on purpose: it is meant to move into the master-plan plugin unchanged (R-36578), so it knows nothing about any one
-// project. The project is found from where the agent stands (its git repository); every worktree of that repository reads one board,
-// kept in git's own shared folder, where no stash, checkout or reset can remove it. One open claim per worktree and per branch; the
+// project. The project is found from where the agent stands (its git repository); every worktree of that repository reads one board.
+// The board lives in the user's home data folder (MASTER_PLAN_HOME, default ~/.local/share/master-plan/boards), keyed by the
+// repository's real git folder (R-36867): no stash, checkout, reset, re-clone or deletion of a repo can remove it, a backup of .git
+// never catches it half-written, and it is never synced even if a project moves into a synced folder. One open claim per worktree and per branch; the
 // main checkout is claimable like any worktree (R-36715, "סוכן אחד בכל פעם").
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
@@ -33,6 +37,13 @@ export function locate(cwd = process.cwd()) {
   let branch = null;
   try { branch = git(cwd, 'symbolic-ref', '--quiet', '--short', 'HEAD') || null; } catch { /* detached */ }
   return { worktree, branch, common };
+}
+
+export const boardsHome = () => path.join(process.env.MASTER_PLAN_HOME || path.join(os.homedir(), '.local', 'share', 'master-plan'), 'boards');
+const projectName = (common) => path.basename(path.basename(common) === '.git' ? path.dirname(common) : common).replace(/[^A-Za-z0-9._-]+/g, '-') || 'project';
+/** The board file of a repository: <home>/boards/<name>-<12 hex of its real git folder>.db. */
+export function boardFileFor(common) {
+  return path.join(boardsHome(), `${projectName(common)}-${crypto.createHash('sha256').update(common).digest('hex').slice(0, 12)}.db`);
 }
 
 /** The worktree a path belongs to (the deepest one containing it), or null outside the project. */
@@ -79,7 +90,7 @@ const row = (r) => r && ({ id: r.id, task: r.task, owner: r.owner, session: r.se
 /** Opens the project's board. `file` overrides where it lives (MASTER_PLAN_BOARD does too). */
 export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_BOARD, busyMs = 10_000 } = {}) {
   const here = locate(cwd);
-  const boardFile = file || path.join(here.common, 'master-plan', 'board.db');
+  const boardFile = file || boardFileFor(here.common);
   fs.mkdirSync(path.dirname(boardFile), { recursive: true });
   const { DatabaseSync } = sqlite();
   const db = new DatabaseSync(boardFile);
@@ -96,6 +107,10 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
       if (!/locked|busy/i.test(e.message) || tries >= 50) { db.close(); throw e; }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     }
+  }
+  // Which repository this board belongs to, so a repo that moved can find and adopt it (door: boards / adopt).
+  if (!db.prepare("SELECT 1 FROM records WHERE kind='board' AND key='repo'").get()) {
+    db.prepare("INSERT OR IGNORE INTO records (kind, key, value, at, by) VALUES ('board', 'repo', ?, ?, 'board')").run(JSON.stringify({ common: here.common, name: projectName(here.common) }), Date.now());
   }
   const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const out = fn(); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   const open = () => db.prepare('SELECT * FROM claims WHERE released IS NULL ORDER BY id').all().map(row);
@@ -161,4 +176,50 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
     record(kind, key) { const r = db.prepare('SELECT value FROM records WHERE kind=? AND key=?').get(kind, key); return r ? JSON.parse(r.value) : null; },
     records(kind) { return db.prepare('SELECT key, value, at, by FROM records WHERE kind=? ORDER BY key').all(kind).map((r) => ({ key: r.key, value: JSON.parse(r.value), at: r.at, by: r.by })); },
   };
+}
+
+/** Boards whose recorded repository no longer exists (it moved, often under a new folder name): candidates to adopt, those with this
+ * repository's name first. */
+export function orphanBoards(common) {
+  const name = projectName(common), out = [];
+  let files = [];
+  try { files = fs.readdirSync(boardsHome()).filter((f) => f.endsWith('.db')).sort((a, b) => Number(b.startsWith(`${name}-`)) - Number(a.startsWith(`${name}-`))); } catch { return out; }
+  const { DatabaseSync } = sqlite();
+  for (const f of files) {
+    const file = path.join(boardsHome(), f);
+    if (file === boardFileFor(common)) continue;
+    try {
+      const db = new DatabaseSync(file, { readOnly: true });
+      try {
+        const repo = JSON.parse(db.prepare("SELECT value FROM records WHERE kind='board' AND key='repo'").get()?.value || 'null');
+        const open = db.prepare('SELECT COUNT(*) AS n FROM claims WHERE released IS NULL').get().n;
+        if (repo?.common && !fs.existsSync(repo.common)) out.push({ file, common: repo.common, name: repo.name || projectName(repo.common), open });
+      } finally { db.close(); }
+    } catch { /* not a board */ }
+  }
+  return out;
+}
+
+/** Adopt a moved repository's old board: allowed only while this repository's own board holds nothing; the old file then becomes this
+ * repository's board (one board per repository) and records the new place. */
+export function adoptBoard({ cwd = process.cwd(), from }) {
+  const here = locate(cwd), target = boardFileFor(here.common);
+  if (!from || !fs.existsSync(from)) throw Error(`no board at ${from}`);
+  if (path.resolve(from) === target) throw Error('that is already this repository\'s board');
+  const { DatabaseSync } = sqlite();
+  if (fs.existsSync(target)) {
+    const db = new DatabaseSync(target);
+    try {
+      const used = db.prepare('SELECT COUNT(*) AS n FROM claims').get().n + db.prepare("SELECT COUNT(*) AS n FROM records WHERE NOT (kind='board' AND key='repo')").get().n;
+      if (used) throw Error('this repository already has a board with claims or records; nothing was changed');
+    } finally { db.close(); }
+  }
+  const old = new DatabaseSync(from);
+  try { old.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } finally { old.close(); }
+  for (const f of [target, `${target}-wal`, `${target}-shm`]) fs.rmSync(f, { force: true });
+  fs.renameSync(from, target);
+  for (const s of ['-wal', '-shm']) fs.rmSync(`${from}${s}`, { force: true });
+  const db = new DatabaseSync(target);
+  try { db.prepare("UPDATE records SET value=?, at=? WHERE kind='board' AND key='repo'").run(JSON.stringify({ common: here.common, name: projectName(here.common), adoptedFrom: from }), Date.now()); } finally { db.close(); }
+  return { file: target };
 }

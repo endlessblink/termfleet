@@ -5,13 +5,14 @@
 //   door.mjs claims            open claims (who, task, worktree, branch, since)
 //   door.mjs who <path>        who holds the worktree that path is in
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
+//   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
 //   claim --take-over          take over a claim whose holder shows no sign of life (stale); recorded as expired
 // Worktree and branch default to where the command is run. A refusal exits 3 and names the holder.
 // Also off for one process: MASTER_PLAN_GATE=off.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openBoard, locate } from './board.mjs';
+import { openBoard, locate, orphanBoards, adoptBoard } from './board.mjs';
 export const offFile = () => path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 
 const [command, ...rest] = process.argv.slice(2);
@@ -32,6 +33,11 @@ try {
     say(command === 'off' ? 'board refusals are OFF for every session on this machine' : 'board refusals are on');
     process.exit(0);
   }
+  if (command === 'adopt') {
+    const r = adoptBoard({ from: positional[0] });
+    say(`adopted ${positional[0]} as this repository's board (${r.file})`);
+    process.exit(0);
+  }
   board = openBoard();
   const here = locate();
   if (command === 'claim') {
@@ -48,6 +54,7 @@ try {
   } else if (command === 'claims') {
     const open = board.openClaims();
     if (!open.length) say('no open claims');
+    for (const o of orphanBoards(here.common)) say(`A board for ${o.name} (${o.file}) belongs to a repository that has moved or no longer exists (${o.common}; ${o.open} open claim(s)). If it is this repository's, adopt it: door.mjs adopt ${o.file}`);
     for (const c of open) say(`${c.owner}\t${c.task || '-'}\t${c.worktree || '-'}\t${c.branch || '-'}\tsince ${when(c.since)}`);
   } else if (command === 'who') {
     const c = board.holderOf({ path: positional[0] || here.worktree });

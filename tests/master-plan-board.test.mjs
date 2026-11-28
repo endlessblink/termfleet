@@ -10,6 +10,9 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// The board lives in the user's home data folder (MASTER_PLAN_HOME); these tests use a throwaway one, never the real one.
+process.env.MASTER_PLAN_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-home-'));
+test.after(() => fs.rmSync(process.env.MASTER_PLAN_HOME, { recursive: true, force: true }));
 const here = path.dirname(fileURLToPath(import.meta.url));
 const moduleFile = path.resolve(here, '../tools/master-plan-board/board.mjs');
 const doorFile = path.resolve(here, '../tools/master-plan-board/door.mjs');

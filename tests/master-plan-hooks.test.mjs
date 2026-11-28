@@ -9,6 +9,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// The board lives in the user's home data folder (MASTER_PLAN_HOME); these tests use a throwaway one, never the real one.
+process.env.MASTER_PLAN_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-home-'));
+test.after(() => fs.rmSync(process.env.MASTER_PLAN_HOME, { recursive: true, force: true }));
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.resolve(here, '../tools/master-plan-board');
 const preTool = path.join(dir, 'hooks/pre-tool.mjs'), sessionStart = path.join(dir, 'hooks/session-start.mjs');
@@ -31,7 +34,7 @@ function project(t, { plan = true } = {}) {
   git(main, 'worktree', 'add', '-q', '-b', 'other', elsewhere);
   return { main, wt, elsewhere };
 }
-const hold = (p, fields) => { const b = board.openBoard({ cwd: p.main }); try { return b.claim({ now: Date.UTC(2026, 10, 28, 17, 32), ...fields }); } finally { b.close(); } };
+const hold = (p, fields) => { const b = board.openBoard({ cwd: p.main }); try { return b.claim({ now: Date.now(), ...fields }); /* a live claim: the 30-minute dead-holder rule counts from now */ } finally { b.close(); } };
 const run = (script, payload) => {
   assert.ok(fs.existsSync(script), `${path.basename(script)} exists`);
   return spawnSync(process.execPath, [script], { input: JSON.stringify(payload), encoding: 'utf8', cwd: payload.cwd });

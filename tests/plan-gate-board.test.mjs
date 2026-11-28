@@ -16,6 +16,7 @@ process.env.TERMFLEET_PLAN_REPO = path.join(fence, 'repo');
 process.env.TERMFLEET_PLAN_DIR = path.join(fence, 'plan');
 process.env.PLAN_DOOR_DB = path.join(fence, 'plan.db');
 process.env.TERMFLEET_REQUESTS_DIR = path.join(fence, 'requests');
+process.env.MASTER_PLAN_HOME = path.join(fence, 'master-plan');
 const gate = await import('../scripts/lib/plan-gate.mjs');
 test.after(() => fs.rmSync(fence, { recursive: true, force: true }));
 
