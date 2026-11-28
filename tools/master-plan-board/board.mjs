@@ -221,6 +221,8 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
     },
     record(kind, key) { const r = db.prepare('SELECT value FROM records WHERE kind=? AND key=?').get(kind, key); return r ? JSON.parse(r.value) : null; },
     records(kind) { return db.prepare('SELECT key, value, at, by FROM records WHERE kind=? ORDER BY key').all(kind).map((r) => ({ key: r.key, value: JSON.parse(r.value), at: r.at, by: r.by })); },
+    recordHeaders(kind) { return db.prepare('SELECT key, at, by FROM records WHERE kind=? ORDER BY at').all(kind); },
+    deleteRecord(kind, key) { return Number(db.prepare('DELETE FROM records WHERE kind=? AND key=?').run(kind, key).changes); },
   };
 }
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // After the holder's own tool call (S2.123, R-36758): records what its held worktrees look like now, so that before its next call
-// anything that differs can be told as someone else's change (hooks/pre-tool.mjs). Never refuses, never prints, never waits more than
-// 2 s; off with the same switch as the refusals (MASTER_PLAN_GATE=off, ~/.config/master-plan/gate.off).
+// anything that differs can be told as someone else's change (hooks/pre-tool.mjs). Never refuses or prints. The 2 s timer is
+// best-effort: synchronous filesystem/database work cannot be interrupted by it. Recovery Git reads have their own deadlines.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openBoard, worktreeOf, snapshotOf } from '../board.mjs';
+import { captureRecovery } from '../recovery.mjs';
 
 // Switched off or out of time, it still answers in the caller's shape: Antigravity reads an answer from every hook it runs.
 const OFF = process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(path.join(os.homedir(), '.config', 'master-plan', 'gate.off'));
@@ -29,6 +30,10 @@ process.stdin.on('end', () => {
       const now = snapshotOf(c.worktree), was = board.record('snapshot', String(c.id));
       // Written only when it changed: most steps change nothing, and a board write is the slow part.
       if (!was || was.head !== now.head || JSON.stringify(was.files) !== JSON.stringify(now.files)) board.setRecord('snapshot', String(c.id), { ...now, at: Date.now() });
+      try {
+        const saved = captureRecovery(board, c);
+        board.setRecord('recovery-status', String(c.id), { at: Date.now(), state: saved ? (saved.skipped.length ? 'partial' : 'captured') : 'clean', checkpoint: saved?.key, skipped: saved?.skipped.length || 0 });
+      } catch (e) { board.setRecord('recovery-status', String(c.id), { at: Date.now(), state: 'failed', reason: e.message }); }
     }
   } catch { /* a missed record is not a refusal */ } finally { try { board?.close(); } catch { /* closing never fails the step */ } }
   done();

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T22:14:46.725Z",
+  "updatedAt": "2026-11-28T22:35:50.695Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22115,8 +22115,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-28T22:14:46.105Z",
-          "note": "Original 3 assertions red; current 4 focused groups pass with quoting, option operands, symlink escape, outside-cwd claims and connected tool aliases."
+          "at": "2026-11-28T22:35:50.694Z",
+          "note": "Recovery checkpoint regressions cover staged/working/new files, safe exports, deletion, literal names, exclusions, retention and unborn HEAD; 84 board/plan tests pass. Source only for recovery/join; installed boundary validation remains pending."
         }
       ],
       "owner": "termfleet",
@@ -22167,6 +22167,12 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Source guard built; installed and real-session checks next. Bounded command parser, not arbitrary-code sandbox."
+        },
+        {
+          "at": "2026-11-28T22:35:50.695Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Recovery checkpoint regressions cover staged/working/new files, safe exports, deletion, literal names, exclusions, retention and unborn HEAD; 84 board/plan tests pass. Source only for recovery/join; installed boundary validation remains pending."
         }
       ]
     }

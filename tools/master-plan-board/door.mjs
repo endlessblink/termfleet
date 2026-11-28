@@ -11,6 +11,8 @@
 //   door.mjs folders           every work folder: finished (nobody holds it, clean, already in the main line), in use, or keep and
 //                              why; lists only, never removes anything   [--base <branch> for both]
 //   door.mjs join --owner <name> [--base main] [--check | --needs-decision "reason"]
+//   door.mjs recovery          list checkpoints and last capture status
+//   door.mjs recovery export --id <checkpoint> --to <new-folder-inside-own-worktree>
 //     check: report predicted conflicts and overlap only; otherwise merge current project into own folder, then fast-forward the
 //     unheld clean project folder. An actual unresolved attempt is required before an owner can ask for a decision.
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
@@ -201,6 +203,23 @@ try {
     if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);
     say(session ? `Bound to this calling session: ${session}. This does not assign the folder to another agent; release it before that agent claims for itself.` : 'No session marker: this claim belongs to the agent working in this folder.');
+    if (c.worktree) {
+      try { const { captureRecovery } = await import('./recovery.mjs'); const saved = captureRecovery(board, c); if (saved?.skipped.length) say(`Recovery checkpoint is partial: ${saved.skipped.length} excluded or over-limit files; inspect it before relying on recovery.`); }
+      catch { say('Recovery checkpoint could not be captured; the claim still succeeded.'); }
+    }
+  } else if (command === 'recovery') {
+    if (positional[0] === 'export') {
+      const held = board.holderOf({ path: here.worktree });
+      if (!held || (held.session && held.session !== currentSession())) throw Error('Export recovery from your own claimed folder.');
+      const destination = path.resolve(flags.get('to') || '');
+      const parent = fs.realpathSync(path.dirname(destination));
+      if (!flags.get('to') || !(parent === here.worktree || parent.startsWith(`${here.worktree}${path.sep}`))) throw Error('Choose a new recovery folder inside your own claimed folder.');
+      const { exportRecovery } = await import('./recovery.mjs');
+      say(exportRecovery(board, flags.get('id'), destination));
+    } else {
+      for (const r of board.recordHeaders('recovery')) say(`${r.key}\t${when(r.at)}\t${r.by || ''}`);
+      for (const r of board.records('recovery-status')) say(`claim ${r.key}: ${r.value.state}, ${r.value.skipped || 0} skipped${r.value.reason ? ` (${r.value.reason})` : ''}, ${when(r.value.at)}`);
+    }
   } else if (command === 'release') {
     const hasTarget = flags.has('worktree') || flags.has('branch') || flags.has('task');
     const r = board.release({ owner: flags.get('owner'), how: flags.get('how'), to: flags.get('to') || null, task: flags.get('task') || null,
@@ -225,7 +244,7 @@ try {
     const c = board.holderOf({ path: positional[0] || here.worktree });
     say(c ? `${c.owner} (${c.task || 'no task'}) since ${when(c.since)}` : 'nobody holds it');
   } else {
-    say('Use: claim | release | claims | who | note | notes | work | folders | floor | agent | off | on | adopt'); process.exitCode = 2;
+    say('Use: claim | release | claims | who | note | notes | work | folders | join | recovery | floor | agent | off | on | adopt'); process.exitCode = 2;
   }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
