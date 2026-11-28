@@ -30,8 +30,16 @@ function isRtlChar(char: string): boolean {
 
 /** Spaces, punctuation and digits that sit between two RTL words stay inside the run. */
 function isNeutral(char: string): boolean {
-  if (char === "" || char === "\u0000" || char === " ") return true;
+  if (char === "" || char === "\u0000" || char === " ") return true;
   return /^[\s\p{P}\p{S}\p{N}]$/u.test(char);
+}
+
+function isDigit(char: string): boolean {
+  return /^\p{N}$/u.test(char);
+}
+
+function isNumericJoiner(char: string): boolean {
+  return char === "." || char === "," || char === ":" || char === "/";
 }
 
 export function rowHasRtl(chars: ReadonlyArray<string>): boolean {
@@ -41,6 +49,10 @@ export function rowHasRtl(chars: ReadonlyArray<string>): boolean {
 /**
  * Map each logical column to the column its glyph is drawn in. Identity for a
  * row with no right-to-left text.
+ *
+ * Inside an RTL run, contiguous numeric sequences (digits plus internal
+ * separators like `2026`, `14:30`, `3.14`) are kept left-to-right per Unicode
+ * BiDi rules so numbers between Hebrew words are never drawn backwards.
  */
 export function visualColumns(chars: ReadonlyArray<string>): number[] {
   const map = chars.map((_, i) => i);
@@ -65,6 +77,43 @@ export function visualColumns(chars: ReadonlyArray<string>): number[] {
       }
     }
     for (let k = i; k <= end; k += 1) map[k] = i + end - k;
+
+    // Re-reverse contiguous numeric runs inside [i..end] so digits read LTR.
+    let numStart = i;
+    while (numStart <= end) {
+      if (!isDigit(chars[numStart])) {
+        numStart += 1;
+        continue;
+      }
+      let numEnd = numStart;
+      let cursor = numStart + 1;
+      while (cursor <= end) {
+        if (isDigit(chars[cursor])) {
+          numEnd = cursor;
+          cursor += 1;
+        } else if (
+          isNumericJoiner(chars[cursor]) &&
+          cursor + 1 <= end &&
+          isDigit(chars[cursor + 1])
+        ) {
+          cursor += 1;
+        } else {
+          break;
+        }
+      }
+      if (numEnd > numStart) {
+        const span = numEnd - numStart;
+        for (let offset = 0; offset < Math.floor((span + 1) / 2); offset += 1) {
+          const left = numStart + offset;
+          const right = numEnd - offset;
+          const tmp = map[left];
+          map[left] = map[right];
+          map[right] = tmp;
+        }
+      }
+      numStart = numEnd + 1;
+    }
+
     i = end + 1;
   }
   return map;
