@@ -101,3 +101,19 @@ export function designDecision(payload, opts = {}) {
 export function ledgerHasRequest(id, ledger = process.env.TERMFLEET_LEDGER || path.join(homedir(), '.local/share/termfleet/requirements/ledger.jsonl')) {
   try { return /^R-\d+$/.test(id) && readFileSync(ledger, 'utf8').includes(`"id":"${id}"`); } catch { return false; }
 }
+
+/** R-35696: his press on a question card approves a mockup when the card names that mockup and he pressed one of the offered options
+ * that is not a refusal. The press is read from the ledger, where only the card's own result (his click) writes it. */
+const REFUSAL = /^\s*(?:לא|עצור|ביטול|בטל|no|not|don['’]t|stop|cancel|skip)(?=$|[\s,.;:!?()])/i;
+export function cardApproval(id, mockup, { ledger = process.env.TERMFLEET_LEDGER || path.join(homedir(), '.local/share/termfleet/requirements/ledger.jsonl') } = {}) {
+  if (!/^R-\d+$/.test(String(id || ''))) return { ok: false, why: 'not a request id' };
+  let entry = null;
+  try { for (const line of readFileSync(ledger, 'utf8').split('\n')) { if (!line.includes(`"id":"${id}"`)) continue; const e = JSON.parse(line); if (e.e === 'capture' && e.id === id) { entry = e; break; } } } catch { return { ok: false, why: 'the ledger could not be read' }; }
+  if (!entry) return { ok: false, why: `${id} is not one of Noam's recorded requests` };
+  if (entry.kind !== 'card-press') return { ok: false, why: `${id} is not a press on a question card` };
+  const file = String(mockup || ''), base = path.basename(file), rel = file.replace(/^.*?(docs\/design\/)/, '$1');
+  if (!base || !(String(entry.question || '').includes(rel) || String(entry.question || '').includes(base))) return { ok: false, why: `the card he answered does not name ${base || 'that mockup'}` };
+  if (!Array.isArray(entry.options) || !entry.options.includes(entry.words) || REFUSAL.test(entry.words)) return { ok: false, why: 'the option he pressed does not approve it' };
+  return { ok: true, words: entry.words };
+}
+

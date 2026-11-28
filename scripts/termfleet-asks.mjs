@@ -32,7 +32,7 @@ import { mergeHookResults, projectSyncHook } from './lib/agent-sync-hook.mjs';
 import { stripOpenRequestReminder } from '../termcontrol/bridge/bot-request-panel.mjs';
 import { testingHandoffProblem, readyThisTurn } from '../termcontrol/bridge/bot-testing.mjs';
 import {
-  captureMessage, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
+  captureMessage, captureCardAnswer, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
   markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, accountPartialStop, assignedOpenFor, clip as clipItem,
 } from '../termcontrol/bridge/requirements.mjs';
 import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-docs.mjs';
@@ -460,6 +460,14 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
   if (env.TERMFLEET_ASKS === 'off' && !requestIds) return null;
   const event = payload?.hook_event_name || payload?.hookEventName || '';
   const transcript = payload?.transcript_path;
+  // R-35696: his answer on a question card is recorded as his own words, from the card's result only (written by his click).
+  if (/^PostToolUse$/i.test(event)) {
+    const source = sourceOf(payload, env);
+    if (payload?.tool_name === 'AskUserQuestion' && !requestIds && source && ledgerOn(env, readLines)) {
+      try { captureCardAnswer(payload, { dir: reqDir(env), source, project: projectFor(payload, env) }); } catch { /* a missed record never blocks his answer */ }
+    }
+    return null;
+  }
   let lines = [];
   let asks = [];
   if (transcript) {
