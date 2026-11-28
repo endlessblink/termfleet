@@ -173,6 +173,29 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
       const wt = file ? worktreeOf(file) : null;
       return clash(open(), { worktree: wt, branch }) || null;
     },
+    /** A note for the other agents (R-37031): who wrote it, when, and from which session (so its writer is not told its own). */
+    addNote({ text, by, session = null, now = Date.now() }) {
+      const words = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+      if (!words) throw Error('a note needs words');
+      if (!by) throw Error('a note says who wrote it (--owner)');
+      tx(() => db.prepare('INSERT INTO records (kind, key, value, at, by) VALUES (?,?,?,?,?)').run('note', `${String(now).padStart(15, '0')}-${crypto.randomBytes(3).toString('hex')}`, JSON.stringify({ text: words, session }), now, by));
+      return { text: words, by, at: now };
+    },
+    /** Notes written after `since`, oldest first. */
+    notes({ since = 0 } = {}) {
+      return db.prepare("SELECT value, at, by FROM records WHERE kind='note' AND at > ? ORDER BY key").all(since).map((r) => ({ ...JSON.parse(r.value), at: r.at, by: r.by }));
+    },
+    /** The notes one session has not been told yet (and did not write), marking them told. A session never seen before is told the last
+     * hour's notes: it may have been running before the board was installed. */
+    untoldNotes(session, { now = Date.now(), mark = true } = {}) {
+      if (!session) return [];
+      const seen = db.prepare("SELECT value FROM records WHERE kind='note-seen' AND key=?").get(session);
+      const since = seen ? Number(JSON.parse(seen.value)) : now - 3600_000;
+      const fresh = this.notes({ since }).filter((n) => n.session !== session);
+      // Written only when there is something new to remember: most steps find nothing, and a board write is the slow part.
+      if (mark && (!seen || fresh.length)) this.setRecord('note-seen', session, now, { now });
+      return fresh;
+    },
     /** Shared records (exceptions, the active task of a worktree): kept here, where no stash can take them. */
     setRecord(kind, key, value, { by = null, now = Date.now() } = {}) {
       tx(() => db.prepare('INSERT INTO records (kind, key, value, at, by) VALUES (?,?,?,?,?) ON CONFLICT(kind, key) DO UPDATE SET value=excluded.value, at=excluded.at, by=excluded.by').run(kind, key, JSON.stringify(value), now, by));

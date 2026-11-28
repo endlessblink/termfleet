@@ -140,6 +140,13 @@ function main(payload) {
         for (const c of (b?.openClaims() || []).filter((x) => !x.session && mine(x))) b.touch(c.id);
       } catch { /* a missed heartbeat is not a refusal */ }
     }
+    // Notes the other agents left through the door since this session was last told (R-37031): said once, never a refusal.
+    if (session && actingWorktree && (shape !== 'agy' || invocation)) {
+      try {
+        const fresh = boardFor(actingWorktree)?.untoldNotes(session) || [];
+        if (fresh.length) notes.push(`Note${fresh.length > 1 ? 's' : ''} from the other agents: ${fresh.slice(-5).map((n) => `[${when(n.at)} UTC] ${n.by}: ${n.text}`).join(' | ')}`);
+      } catch { /* a missed note is not a refusal */ }
+    }
     // Someone else's change in a worktree this session holds (R-36758): compared with what it looked like after this session's own last
     // call (hooks/post-tool.mjs). A notice, once, never a refusal: this is how an agent without hooks is still caught.
     // Antigravity cannot be told anything in a tool answer, so there the notice waits for its next model call (PreInvocation).

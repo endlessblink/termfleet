@@ -4,6 +4,8 @@
 //   door.mjs release --owner <name> --how shipped|let-go|handed [--to <name>] [--worktree <dir>] [--branch <name>] [--task <id>]
 //   door.mjs claims            open claims (who, task, worktree, branch, since)
 //   door.mjs who <path>        who holds the worktree that path is in
+//   door.mjs note --owner <name> "<words>"   leave a note for the other agents (they are told at session start and before their next step)
+//   door.mjs notes             the latest notes (any agent, also one with no hooks)
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
 //   door.mjs agent codex|antigravity on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
@@ -187,11 +189,21 @@ try {
     if (!open.length) say('no open claims');
     for (const o of orphanBoards(here.common)) say(`A board for ${o.name} (${o.file}) belongs to a repository that has moved or no longer exists (${o.common}; ${o.open} open claim(s)). If it is this repository's, adopt it: door.mjs adopt ${o.file}`);
     for (const c of open) say(`${c.owner}\t${c.task || '-'}\t${c.worktree || '-'}\t${c.branch || '-'}\tsince ${when(c.since)}`);
+    for (const n of board.notes({ since: Date.now() - 24 * 3600_000 }).slice(-5)) say(`note\t${when(n.at)}\t${n.by}: ${n.text}`);
+  } else if (command === 'note') {
+    // A note for the other agents: listed when their session starts and said once before their next step (hooks), read back by anyone
+    // with `notes`. The writer's own session is not told its own note.
+    const n = board.addNote({ text: positional.join(' '), by: flags.get('owner'), session: flags.get('session') || process.env.MASTER_PLAN_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || null });
+    say(`note left for the other agents (${when(n.at)}): ${n.text}`);
+  } else if (command === 'notes') {
+    const all = board.notes({ since: flags.has('since-hours') ? Date.now() - Number(flags.get('since-hours')) * 3600_000 : 0 }).slice(-20);
+    if (!all.length) say('no notes');
+    for (const n of all) say(`${when(n.at)}\t${n.by}: ${n.text}`);
   } else if (command === 'who') {
     const c = board.holderOf({ path: positional[0] || here.worktree });
     say(c ? `${c.owner} (${c.task || 'no task'}) since ${when(c.since)}` : 'nobody holds it');
   } else {
-    say('Use: claim | release | claims | who'); process.exitCode = 2;
+    say('Use: claim | release | claims | who | note | notes | floor | agent | off | on | adopt'); process.exitCode = 2;
   }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
