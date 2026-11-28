@@ -5,6 +5,29 @@ keyboard-first developer operations center. Terminals are the tactical work
 surface; files, sessions, the canvas/operations map, and (planned) agents are
 supporting instruments. Linux is the first release gate.
 
+## FREEZE — in force since 24 Nov 2026 (Noam, button answer R-32404)
+
+Noam approved a full freeze until the bot foundation is proven on ONE bot in his real chats.
+
+- **No new features and no patches** anywhere in TermFleet or TermControl. A reported problem is recorded as an issue, not fixed, unless it blocks the foundation work below.
+- **The only work allowed:** Slice 1 of `openspec/changes/rebuild-termcontrol-message-core/tasks.md` (one bot, health-coach, living on the single conversation record) up to real-chat proof (S1.7).
+- **The bots and the phone chat are the core product; terminals are the support layer under them** (Noam, 24 Nov).
+- **One builder at a time** on the bot core. Builders are Opus sessions directed by the manager session; the manager does not build.
+- Design gets one ordered pass against Noam's approved mockups AFTER the foundation is proven. No visible change before he approves it.
+- The freeze ends only by Noam's own words.
+
+## Active Work Track — approved by Noam (28 Nov 2026)
+
+Follow this order strictly. Do not skip ahead or start side tracks while an earlier step is open:
+
+1. **Unify the plan into one source of truth (no new code):** Resolve the 6 open decisions in `docs/handoffs/plan-vs-today-2026-11-27.md` and fold all post-1-Nov decisions into `openspec/changes/rebuild-termcontrol-message-core/decisions.md`.
+2. **Close Slice 1 (`S1.7`) before anything else:** Prove `health-coach` end-to-end on the single conversation record in Noam's real chats, including fixing the conflicting rules blocking the Trust-prompt auto-answer and `TF-239` (orders not closing without `[met: n]`).
+3. **Reconcile Git branches and clean worktrees:** Merge/sync `codex/coach-single-record` and `codex/reliable-request-boundaries` with `main`, and prune stale worktrees from `.worktrees/` (56 worktrees / ~9.5 GB causing split issue registries and version drift).
+4. **Safe remote backup (explicit approval only):** `main` is ~975 commits ahead of `origin/main`. Back up to a private remote only after Noam's explicit confirmation (never push publicly).
+5. **Staged refactoring of oversized files (after Slice 1 is closed):**
+   - **Immediate rule (stop-the-bloat):** Do not add new features or logic into oversized files; any change touching one extracts one whole cohesive piece and deletes its old counterpart in the same change (no duplication).
+   - **Order after Slice 1:** Core bot/chat layer first (`termcontrol/bridge/bots.mjs`, `termcontrol/app/index.html`, `termcontrol/bridge/server.mjs` — per the 16-piece map in `docs/handoffs/coach-slice1-report-2026-11-24.md`), then desktop support layer (`src/components/MagicCanvas.tsx`, `src/components/WorkbenchSidebar.tsx`, `src-tauri/src/pty.rs`, `src/stores/workspace.ts`, `src-tauri/src/commands.rs`).
+
 ## Talking to the user — ALWAYS
 
 - **Before any command, say plainly whether it KILLS THE TERMINALS or not.** State
