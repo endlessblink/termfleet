@@ -101,18 +101,24 @@ test('a shell write into a worktree someone else holds is refused', (t) => {
 test('a Claude agent claiming through the door is bound to its own session without typing it', (t) => {
   const p = project(t);
   const door = path.join(dir, 'door.mjs');
-  const r = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'Bash', tool_input: { command: `node ${door} claim --owner builder --task S2.123` } });
-  assert.equal(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout || '{}').hookSpecificOutput;
-  assert.equal(out?.permissionDecision, 'allow');
-  assert.match(out?.updatedInput?.command || '', /--session s-builder/);
-  const already = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'Bash', tool_input: { command: `node ${door} claim --owner builder --session s-x` } });
-  assert.equal(already.stdout, '', 'an explicit session is left as it is');
-  // The installed copy lives in ~/.local/share/master-plan/board (28 Nov live install): its door must bind the session too.
-  for (const installed of [path.join(os.homedir(), '.local/share/master-plan/board/door.mjs'), '~/.local/share/master-plan/board/door.mjs']) {
-    const r2 = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'mcp__lean-ctx__ctx_shell', tool_input: { command: `cd ${p.wt} && node ${installed} claim --owner builder --task S2.123` } });
-    assert.match(JSON.parse(r2.stdout || '{}').hookSpecificOutput?.updatedInput?.command || '', /door\.mjs claim --session s-builder --owner builder/, `bound through ${installed}`);
+  // The door binds the claim itself, from the marker Claude Code puts in every command it runs (R-37253: the hook used to rewrite the
+  // command and auto-allow it, which answered twice when a note was waiting and skipped every check on the rest of the command).
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: 's-builder' }; delete env.CODEX_THREAD_ID; delete env.MASTER_PLAN_SESSION;
+  const claimed = spawnSync(process.execPath, [door, 'claim', '--owner', 'builder', '--task', 'S2.123'], { encoding: 'utf8', cwd: p.wt, env });
+  assert.equal(claimed.status, 0, claimed.stderr);
+  const b = board.openBoard({ cwd: p.main });
+  try { assert.equal(b.openClaims()[0].session, 's-builder'); b.addNote({ text: 'a note is waiting for everyone', by: 'someone', session: 's-else' }); } finally { b.close(); }
+  hold(p, { task: 'T', owner: 'other holder', session: 's-other-holder', worktree: p.elsewhere, branch: 'other' });
+  for (const command of [`node ${door} claim --owner builder --task S2.123`, `cd ${p.wt} && node ~/.local/share/master-plan/board/door.mjs claim --owner builder`]) {
+    const r = run(preTool, { hook_event_name: 'PreToolUse', session_id: `s-reader-${command.length}`, cwd: p.wt, worktree: p.wt, tool_name: 'Bash', tool_input: { command } });
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);   // exactly one JSON answer, also with a note waiting
+    assert.equal(out.hookSpecificOutput, undefined, 'the command is not rewritten and not auto-allowed');
+    assert.match(out.systemMessage, /a note is waiting for everyone/);
   }
+  const chained = run(preTool, { hook_event_name: 'PreToolUse', session_id: 's-builder', cwd: p.wt, worktree: p.wt, tool_name: 'Bash', tool_input: { command: `node ${door} claim --owner builder && git -C ${p.elsewhere} stash` } });
+  assert.equal(chained.status, 2, 'the rest of a command that starts with a claim is still checked');
+  assert.match(chained.stderr, /other holder/);
 });
 
 test('outside any project, and with nothing held, nothing is refused', (t) => {

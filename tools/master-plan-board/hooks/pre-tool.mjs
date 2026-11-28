@@ -33,8 +33,10 @@ const block = (text) => {
 };
 // Antigravity (contract from its own bundled "Lifecycle Hooks" document): tool names are its step types in lower case; arguments are
 // named like TargetFile, AbsolutePath, CommandLine, Cwd. A tool this list does not know is left alone (the git floor still holds).
+// write_file and edit_file (argument Path) are the names Antigravity itself reported using today (29 Nov, R-37252); the document's
+// names stay too.
 const AGY_SHELL = /^(run_command|shell_exec)$/;
-const AGY_WRITE = /^(write_to_file|replace_file_content|multi_replace_file_content|code_action|propose_code|file_change|edit_notebook|write_blob|move|delete_directory|delete_file|create_file|rename_file)$/;
+const AGY_WRITE = /^(write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content|code_action|propose_code|file_change|edit_notebook|write_blob|move|delete_directory|delete_file|create_file|rename_file)$/;
 const agyPaths = (args) => {
   const out = [];
   const walk = (value, key, depth) => {
@@ -183,13 +185,8 @@ function main(payload) {
     if (!SHELL_TOOLS.has(tool)) return;
     const command = commandText(input.command ?? input.cmd);
     for (const file of command.includes('*** Begin Patch') ? patchFiles(command) : []) checkWrite(path.resolve(dir, file));   // apply_patch typed into a shell
-    // A claim through the door is bound to the claiming session, so the agent never has to know or type its own id. The door is matched
-    // inside any master-plan folder: the repo's tools/master-plan-board and the installed ~/.local/share/master-plan/board alike.
-    if (session && typeof input.command === 'string' && /master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b/.test(command) && !/--session\b/.test(command)) {
-      process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow',
-        updatedInput: { ...input, command: command.replace(/(master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b)/, `$1 --session ${session}`) } } }));
-      return;
-    }
+    // A door claim is bound to its session by the door itself (from the agent's own marker in the command's environment), so this hook
+    // never rewrites or auto-allows a command: it answers once, and a command that starts with a claim is checked like any other.
     for (const segment of segments(command)) {
       const w = words(segment);
       if (!w.length) continue;

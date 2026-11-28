@@ -112,6 +112,37 @@ test('working in its claimed worktree is Antigravity\'s sign of life', (t) => {
   try { assert.ok(b.openClaims()[0].seen > old + 60_000, 'seen now'); } finally { b.close(); }
 });
 
+// Antigravity's own review of the installed adapter (29 Nov, R-37252, R-37253, R-37254).
+test('the tool names Antigravity says it really uses today (write_file, edit_file with Path) are denied against a held worktree', (t) => {
+  const p = project(t);
+  hold(p, { task: 'S2.123', owner: 'claude board builder', session: 's-claude', worktree: p.wt, branch: 'piece' });
+  for (const name of ['write_file', 'edit_file']) {
+    const out = tool(p, name, { Path: path.join(p.wt, 'a.txt'), Content: 'x' });
+    assert.equal(out.decision, 'deny', `${name} is denied`);
+    assert.match(out.reason, /claude board builder/);
+    assert.deepEqual(tool(p, name, { Path: path.join(p.main, 'a.txt'), Content: 'x' }), {}, `${name} in its own checkout: no opinion`);
+  }
+});
+
+test('a door claim typed by Antigravity gets exactly one answer in its own shape, and the rest of the command is still checked', (t) => {
+  const p = project(t);
+  hold(p, { task: 'T', owner: 'claude board builder', session: 's-claude', worktree: p.wt, branch: 'piece' });
+  const claim = 'node ~/.local/share/master-plan/board/door.mjs claim --owner antigravity --task TF-230';
+  const r = spawnSync(process.execPath, [preTool], { encoding: 'utf8', cwd: p.agents, env: clean(), input: JSON.stringify({ toolCall: { name: 'run_command', args: { CommandLine: claim, Cwd: p.main } }, stepIdx: 1, ...common(p) }) });
+  assert.equal(r.status, 0);
+  assert.deepEqual(JSON.parse(r.stdout), {}, 'one clean answer: no opinion');
+  assert.equal(tool(p, 'run_command', { CommandLine: `${claim} && git -C ${p.wt} stash`, Cwd: p.main }).decision, 'deny');
+});
+
+test('the door says plainly where the Antigravity registration reaches and what holds regardless', (t) => {
+  const p = project(t);
+  for (const args of [['on'], ['status']]) {
+    const out = doorRun(p, ...args).stdout;
+    assert.match(out, /only while this project is the folder open in Antigravity/);
+    assert.match(out, /git floor still protects branches and stashes/);
+  }
+});
+
 // Antigravity works live in its own lane: whatever goes wrong in the guard, its tool call must go through as if no hook were there.
 test('fail-open in Antigravity\'s shape: slow, broken, switched off or missing, the guard always answers "no opinion" and exits 0', (t) => {
   const p = project(t);

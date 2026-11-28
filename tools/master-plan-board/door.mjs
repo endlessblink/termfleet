@@ -78,7 +78,7 @@ const AGENTS = {
       PostToolUse: () => ({ matcher: '*', hooks: [agyHook('post-tool.mjs')] }),
     },
     tidy: (config) => { if (config[AGY_NAME] && !Object.keys(config[AGY_NAME]).length) delete config[AGY_NAME]; },
-    after: 'Antigravity loads a workspace\'s hooks after the folder is trusted and its hooks are reloaded',
+    after: 'It reaches Antigravity only while this project is the folder open in Antigravity (a workspace hook, loaded after the folder is trusted); in any other folder it does nothing. The git floor still protects branches and stashes regardless',
   },
 };
 const AGY_NAME = 'master-plan-board';
@@ -150,7 +150,7 @@ try {
         write();
       }
       say(`not registered with ${agent.name}`);
-    } else say(registered.length === Object.keys(agent.entries).length ? `registered with ${agent.name}: ${registered.join(', ')} (${file})`
+    } else say(registered.length === Object.keys(agent.entries).length ? `registered with ${agent.name}: ${registered.join(', ')} (${file})${agent.after ? `. ${agent.after}` : ''}`
       : registered.length ? `partly registered with ${agent.name}: only ${registered.join(', ')} (${file})` : `not registered with ${agent.name}`);
     process.exit(0);
   }
