@@ -6,6 +6,10 @@
 //   door.mjs who <path>        who holds the worktree that path is in
 //   door.mjs note --owner <name> "<words>"   leave a note for the other agents (they are told at session start and before their next step)
 //   door.mjs notes             the latest notes (any agent, also one with no hooks)
+//   door.mjs work              one plain line per piece of work: who, what, and one of three states (in that agent's folder / inside
+//                              the project / cannot be joined, needs a decision); no git words
+//   door.mjs folders           every work folder: finished (nobody holds it, clean, already in the main line), in use, or keep and
+//                              why; lists only, never removes anything   [--base <branch> for both]
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
 //   door.mjs agent codex|antigravity on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
@@ -168,6 +172,11 @@ try {
     } else say(state === 'ours' ? `installed (${f.file})` : state === 'foreign' ? `not installed: ${f.file} is the project's own hook` : 'not installed');
     process.exit(0);
   }
+  if (command === 'folders' || command === 'work') {
+    const { folders, work } = await import('./overview.mjs');
+    for (const line of (command === 'folders' ? folders : work)({ base: flags.get('base') || null })) say(line);
+    process.exit(0);
+  }
   board = openBoard();
   const here = locate();
   if (command === 'claim') {
@@ -177,6 +186,9 @@ try {
     const session = flags.get('session') || process.env.MASTER_PLAN_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || null;
     const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session,
       worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch), takeOver: flags.has('take-over') });
+    // One folder per active agent, not one per task (R-37049): said, never refused, when this owner already holds another folder.
+    const others = board.openClaims().filter((o) => o.owner === c.owner && o.id !== c.id && o.worktree && o.worktree !== c.worktree);
+    if (others.length) say(`You already hold ${others.map((o) => `${path.relative(path.dirname(here.common), o.worktree) || o.worktree} (${o.task || 'no task'})`).join(', ')}. One folder per active agent, not one per task: carry on in that folder, or release it (release --how shipped|let-go) so it can be cleaned.`);
     if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);
   } else if (command === 'release') {
@@ -203,7 +215,7 @@ try {
     const c = board.holderOf({ path: positional[0] || here.worktree });
     say(c ? `${c.owner} (${c.task || 'no task'}) since ${when(c.since)}` : 'nobody holds it');
   } else {
-    say('Use: claim | release | claims | who | note | notes | floor | agent | off | on | adopt'); process.exitCode = 2;
+    say('Use: claim | release | claims | who | note | notes | work | folders | floor | agent | off | on | adopt'); process.exitCode = 2;
   }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
