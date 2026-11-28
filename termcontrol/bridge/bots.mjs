@@ -3800,7 +3800,10 @@ export class Bots {
       if (bot && asked && !held && !result.error && !result.stopped && !listed?.checklist && String(asked.text || '').trim()) {
         const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
         const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
-        const problem = accessProblem || replyProblem(ownWords(this.messages(id)), asked.text, { running })
+        // E-25, no blind spot (manager, 28 Nov): a reply that reports something not done and declares no next step is refused like the
+        // contract's other failures, so a forgotten [next: ..] can never leave a not-done thing with nothing stored.
+        const nextMissing = taskChecks?.missing?.length && !taskChecks.next ? { kind: 'next', instruction: 'Your reply lists something not done ([missing: ..]) but declares no next step. Write the reply again with exactly one [next: <one short sentence in his language>] saying what happens next; the system keeps it open until you close it.' } : null;
+        const problem = accessProblem || nextMissing || replyProblem(ownWords(this.messages(id)), asked.text, { running })
           || this.replyClaimProblem(id, asked.text, { question: asked.question, startedAt: this.running.get(id)?.startedAt || 0, media: findMedia(asked.text).media.length });
         if (problem) {
           // Hard checks (internal words, dead Allow, language, ids, access, empty …): a second failure is never shown, Retry. Judgement

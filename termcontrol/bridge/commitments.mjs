@@ -60,7 +60,16 @@ export class Commitments {
   }
   done(id, c, evidence) { return this.change(id, c.id, { state: 'done', evidence: clean(evidence) }); }
   asked(id, c, card) { return this.change(id, c.id, { state: 'asked', card }); }
-  withdraw(id, c, reason, by = 'bot') { return this.change(id, c.id, { state: 'withdrawn', reason: clean(reason), by }); }
+  withdraw(id, c, reason, by = 'bot') {
+    const row = this.change(id, c.id, { state: 'withdrawn', reason: clean(reason), by });
+    // No silent end (manager, 28 Nov): a promise the bridge had to give up is something he would have hit, so he is told, in the
+    // language the bot stated it in, what it said it would do and that it was not done. Drawn as the chat's warning row.
+    if (by === 'bridge') {
+      const he = /[\u0590-\u05ff]/.test(c.words || '');
+      this.bots.append(id, { role: 'stuck', commitment: c.id, text: he ? `הבוט אמר שיעשה: „${c.words}”. זה לא נעשה, והוא הפסיק לנסות.` : `The bot said it would: "${c.words}". It was not done, and it stopped trying.` });
+    }
+    return row;
+  }
   /** The words of the next wake, or null when it has had all of them (then the bridge withdraws it). */
   wake(id, c) {
     const n = (c.wakes || 0) + 1;

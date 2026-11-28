@@ -97,7 +97,7 @@ test('3. what the bot learns closing it is kept on the commitment and the next r
 });
 
 test('4. a routine whose run ended with something not done is not recorded as ok', async (t) => {
-  const f = setup(t, (p, n) => (n === 1 ? `${MISSING}\n[missing: הקובץ שציינת חסר]` : 'נספרו 3 הנפשות.'));
+  const f = setup(t, (p, n) => (n === 1 ? `${MISSING}\n[missing: הקובץ שציינת חסר]\n[next: לאתר את הקובץ]` : n === 2 ? '[dropped: נבדק ידנית]' : 'נספרו 3 הנפשות.'));
   await f.runRoutine();
   assert.deepEqual(f.outcomes.map((o) => [o.routineId, o.ok]), [['r1', false]]);
   assert.match(f.outcomes[0].reason, /הקובץ שציינת חסר/);
@@ -109,4 +109,31 @@ test('4. a routine whose run ended with something not done is not recorded as ok
   assert.equal(typeof store.recordOutcome, 'function', 'the routine store records a run\'s outcome');
   store.recordOutcome(r.id, { ok: false, reason: 'not done: the file is missing', at: 5 });
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')).routines[0].lastResult, { at: 5, ok: false, reason: 'not done: the file is missing' });
+});
+
+// Manager, 28 Nov, addition 1 ("No silent end"): when the bridge itself withdraws a commitment after the last wake, he is told in the
+// chat, in his language, what the bot said it would do and that it was not done. It is something he would have hit.
+test('5. a commitment the bridge withdraws is told to him in one plain row in his language', async (t) => {
+  const f = setup(t, () => `${MISSING}\n[next: לאתר את קובץ הבדיקה]`);
+  await f.runRoutine();
+  await f.idle(); await tick(100); await f.idle();
+  const [c] = f.commitments();
+  assert.equal(c?.state, 'withdrawn');
+  const told = f.bots.messages(f.id).filter((m) => m.role === 'stuck' && m.commitment === c.id);
+  assert.equal(told.length, 1, 'one row for him');
+  assert.match(told[0].text, /לאתר את קובץ הבדיקה/, 'it names what the bot said it would do');
+  assert.match(told[0].text, /לא נעשה/, 'and says it was not done, in his language');
+});
+
+// Manager, 28 Nov, addition 2 ("No blind spot"): a reply that reports something not done ([missing: ..]) and declares no [next: ..]
+// is held by the reply contract like its other failures, so a bot that forgets the tag cannot put us back where we were.
+test('6. a reply with [missing:] and no [next:] is held; the correction that declares the next step is stored', async (t) => {
+  const f = setup(t, (p, n) => (n === 1 ? `${MISSING}\n[missing: הקובץ שציינת חסר]`
+    : n === 2 ? `${MISSING}\n[missing: הקובץ שציינת חסר]\n[next: לאתר את קובץ הבדיקה]` : '[dropped: נבדק ידנית]'));
+  await f.runRoutine();
+  assert.ok(f.asked[1] && /\[next:/.test(f.asked[1]), 'the correction asks for the [next:] line');
+  const shown = f.bots.messages(f.id).filter((m) => m.role === 'bot' && !m.side);
+  assert.equal(shown.length >= 1, true);
+  assert.equal(shown.some((m) => /הקובץ שציינת חסר/.test(m.text) && !/הבא:/.test(m.text)), false, 'the reply without a next step never showed');
+  assert.equal(f.commitments().length, 1, 'the corrected reply stored its next step');
 });
