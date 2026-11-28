@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openBoard, worktreeOf } from '../board.mjs';
+import { openBoard, worktreeOf, snapshotOf, snapshotDiff } from '../board.mjs';
 
 const OFF_FILE = path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 const notes = [];
@@ -84,6 +84,24 @@ function main(payload) {
   try {
     // Sign of life: this session's own claims are seen now (the dead-holder rule counts from here).
     if (session && actingWorktree) { try { boardFor(actingWorktree)?.heartbeat(session); } catch { /* a missed heartbeat is not a refusal */ } }
+    // Someone else's change in a worktree this session holds (R-36758): compared with what it looked like after this session's own last
+    // call (hooks/post-tool.mjs). A notice, once, never a refusal: this is how an agent without hooks is still caught.
+    if (session && actingWorktree) {
+      try {
+        const b = boardFor(actingWorktree);
+        for (const c of (b?.openClaims() || []).filter((x) => x.session === session && x.worktree)) {
+          const was = b.record('snapshot', String(c.id)), now = snapshotOf(c.worktree);
+          if (was) {
+            const d = snapshotDiff(was, now), parts = [];
+            if (d.changed.length) parts.push(`changed or new: ${d.changed.slice(0, 8).join(', ')}${d.changed.length > 8 ? ` and ${d.changed.length - 8} more` : ''}`);
+            if (d.gone.length) parts.push(`no longer changed (reverted, stashed or committed by someone else): ${d.gone.slice(0, 8).join(', ')}`);
+            if (d.moved) parts.push(`the branch moved to a new commit you did not make (${d.moved.from.slice(0, 8)} -> ${d.moved.to.slice(0, 8)})`);
+            if (parts.length) notes.push(`Someone else changed your held worktree ${c.worktree} since ${when(was.at)} UTC, not made by your own steps: ${parts.join('; ')}. (A step of yours running in parallel can show here too.)`);
+          }
+          if (!was || notes.length) b.setRecord('snapshot', String(c.id), { ...now, at: Date.now() });
+        }
+      } catch { /* a missed notice is not a refusal */ }
+    }
     if (WRITE_TOOLS.has(tool)) {
       const file = input.file_path || input.notebook_path || input.path;
       if (file) checkWrite(path.resolve(input.cwd || acting, file));

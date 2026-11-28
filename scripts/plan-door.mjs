@@ -51,13 +51,16 @@ try {
     recordPlanProjection(db, options); repairPlanExports(db, files); console.log('rendered current evidence view');
   } else {
     guard();
+    let added;
     if (command === 'status') { if (positional.length !== 2) throw Error('Use status <id> done|open|working|verifying'); setTaskStatus(db, positional[0], positional[1], options); }
-    else if (command === 'add') console.log(addTask(db, { section: flags.get('section'), prefix: flags.get('prefix'), text: positional.join(' ') }, options));
+    else if (command === 'add') added = addTask(db, { section: flags.get('section'), prefix: flags.get('prefix'), text: positional.join(' ') }, options);
     else if (command === 'edit') editTask(db, positional[0], positional.slice(1).join(' '), options);
     else if (command === 'note') appendTaskNote(db, positional[0], positional.slice(1).join(' '), options);
     else if (command === 'policy') { if(positional.length!==2)throw Error('Use policy <id> <registered-recipe>'); registerPlanPolicy(db,positional[0],positional[1],options); }
     else if (command === 'complete') { if(positional.length!==1)throw Error('Use complete <id>'); completePlanTask(db,positional[0],options); }
-    repairPlanExports(db, files); console.log(`${command} saved`);
+    // S2.123 (R-36759): an add says which number it gave on its last line, so a shortened output cannot hide it (28 Nov: a claim landed
+    // on another agent's row because only "add saved" was read).
+    repairPlanExports(db, files); console.log(added !== undefined ? `add saved: ${typeof added === 'string' ? added : added?.id ?? JSON.stringify(added)}` : `${command} saved`);
   }
 } catch (error) { console.error(error.message || error); process.exitCode = 1; }
 finally { db?.close(); }

@@ -42,6 +42,28 @@ export function worktreeOf(file) {
   try { return real(git(dir, 'rev-parse', '--show-toplevel')); } catch { return null; }
 }
 
+/** What a worktree looks like now: its branch tip and every changed or new file with its size and time (R-36758). */
+export function snapshotOf(worktree) {
+  let head = null;
+  try { head = git(worktree, 'rev-parse', 'HEAD'); } catch { /* no commit yet */ }
+  const r = spawnSync('git', ['-C', worktree, 'status', '--porcelain=v1', '-z', '--untracked-files=all'], { encoding: 'utf8' });
+  const files = {};
+  const parts = String(r.stdout || '').split('\0').filter(Boolean);
+  for (let i = 0; i < parts.length; i++) {
+    const code = parts[i].slice(0, 2), file = parts[i].slice(3);
+    if (code.startsWith('R') || code.startsWith('C')) i += 1;   // a rename carries its old name next
+    try { const s = fs.statSync(path.join(worktree, file)); files[file] = `${s.size}:${Math.floor(s.mtimeMs)}`; } catch { files[file] = 'deleted'; }
+  }
+  return { head, files };
+}
+
+/** What changed between two snapshots: files new or different, files no longer changed (reverted, stashed or committed), a moved tip. */
+export function snapshotDiff(was, now) {
+  const changed = Object.keys(now.files).filter((f) => was.files[f] !== now.files[f]);
+  const gone = Object.keys(was.files).filter((f) => !(f in now.files));
+  return { changed, gone, moved: was.head && now.head && was.head !== now.head ? { from: was.head, to: now.head } : null };
+}
+
 class ClaimRefused extends Error {
   constructor(holder) {
     super(`held by ${holder.owner} since ${new Date(holder.since).toISOString()} (${holder.task || 'no task'}; worktree ${holder.worktree || '-'}; branch ${holder.branch || '-'})`
@@ -64,7 +86,7 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
   db.exec(`PRAGMA busy_timeout=${Math.max(0, Math.floor(busyMs))}`);
   // Two agents opening a new board at the same second: switching it to WAL takes the whole file, and SQLite does not wait for that
   // on its own ("database is locked", seen 28 Nov under load). Retry the setup for up to 5 s; every later write waits by busy_timeout.
-  const setup = () => db.exec(`PRAGMA journal_mode=WAL;
+  const setup = () => db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS claims (id INTEGER PRIMARY KEY, task TEXT, owner TEXT NOT NULL, session TEXT, worktree TEXT, branch TEXT,
       since INTEGER NOT NULL, seen INTEGER NOT NULL, released INTEGER, released_how TEXT, handed_to TEXT);
     CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, at INTEGER NOT NULL, by TEXT,
