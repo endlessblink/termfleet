@@ -2,6 +2,7 @@
 // and "אם אני חוזר אחורה מסוכן בפלאפון זה צריך לחזור לאזור שבו היה הסוכן במסך".
 // A bot chat swipes to the next/previous bot in the list order (as terminal chats already do),
 // keeps each bot's unsent words, and Back lands the list on the card he ended on, where it was.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';

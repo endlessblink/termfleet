@@ -1,6 +1,7 @@
 // Noam 2026-10-22: "Yes, build it" — one-tap cleanup of idle terminals, on the phone and on the PC
 // (the map's Clean up opens the same list at #cleanup). Safe ones come ticked; Noam unticks any;
 // one Close tap closes the rest. Terminals that must stay show the reason and have no tick box.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

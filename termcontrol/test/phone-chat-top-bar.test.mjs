@@ -2,6 +2,7 @@
 // docs/design/what-he-sees-2026-11-27/phone-top-bar.html): on the phone the chat's top bar is back, avatar, the FULL bot name with
 // its brain under it, the accent plus without a filled box, and ONE "more" that holds search, snapshot, manage and bot settings.
 // The desktop bar is not part of that design and stays as it is.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -42,8 +43,10 @@ test('phone chat top bar: full name, accent plus without a box, one "more" with 
     assert.ok(plus.name, 'the plus has an accessible name');
     await phone.click('.bot-head-actions .head-more');
     const items = await phone.locator('.fleet-menu [role=menuitem]').allInnerTexts();
-    assert.equal(items.length, 4, 'the one "more" menu has four items');
-    for (const word of [/חיפוש/, /תמונת מצב/, /ניהול/, /הגדרות הבוט/]) assert.ok(items.some((t) => word.test(t)), `the menu has ${word}`);
+    // 28 Nov (rows.html "סרגל ותפריט", his button yes): list-level "Manage" left the chat; its items live in the bots list.
+    assert.equal(items.length, 3, 'the one "more" menu has three items');
+    for (const word of [/חיפוש/, /תמונת מצב/, /הגדרות הבוט/]) assert.ok(items.some((t) => word.test(t)), `the menu has ${word}`);
+    assert.ok(!items.some((t) => /ניהול/.test(t)), 'no list-level "Manage" inside a chat');
     await phone.locator('.fleet-menu [role=menuitem]', { hasText: 'הגדרות הבוט' }).click();
     await phone.waitForSelector('dialog.bot-menu-sheet[open]', { timeout: 5000 });
     await phone.close();
@@ -51,6 +54,7 @@ test('phone chat top bar: full name, accent plus without a box, one "more" with 
     const desk = await open(browser, base, { width: 1400, height: 900 }, false);
     const deskShown = await shown(desk);
     assert.ok(!deskShown.includes('head-more'), 'the desktop bar is unchanged: no phone "more"');
-    for (const cls of ['work-toggle', 'head-search', 'head-manage', 'bot-menu-button']) assert.ok(deskShown.includes(cls), `the desktop bar keeps ${cls}`);
+    for (const cls of ['work-toggle', 'head-search', 'bot-menu-button']) assert.ok(deskShown.includes(cls), `the desktop bar keeps ${cls}`);
+    assert.ok(!deskShown.includes('head-manage'), 'the desktop bar has one "⋯": this bot\'s menu');
   } finally { await browser.close(); server.close(); }
 });

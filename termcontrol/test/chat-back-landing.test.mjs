@@ -1,5 +1,6 @@
 // Noam 2026-10-22: "אם אני חוזר אחורה מסוכן בפלאפון זה צריך לחזור לאזור שבו היה הסוכן במסך".
 // Terminal chats: Back puts the list where the tapped card was, or on the agent a swipe ended on.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

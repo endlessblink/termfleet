@@ -1299,6 +1299,11 @@ body:not(.bot-view) .bot-head-actions{display:none}
 .menu-item.big .menu-value{color:var(--text)}
 .menu-item.danger,.menu-item.danger svg{color:var(--danger,#d66);stroke:var(--danger,#d66)}
 .menu-sep{height:1px;background:var(--line);margin:4px 12px}
+.sheet-section{font-size:13px;color:var(--muted);margin:6px 12px 2px}
+.general-settings .sheet-title:focus{outline:none}.general-settings .gs-row{cursor:default}.general-settings .gs-seg{margin-inline-start:auto;display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.general-settings .gs-seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:14px;padding:6px 14px;min-height:36px;cursor:pointer}
+.general-settings .gs-seg button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:500}
+.general-settings .gs-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .bot-q-opts button:disabled{opacity:.55;cursor:default;border-color:var(--line)}
 .menu-back{color:var(--muted)}
 .sheet-title{font-size:16px;font-weight:500;margin:4px 12px 8px}
@@ -2183,16 +2188,13 @@ import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, age
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
 const routinesLine = document.getElementById('routines-line');
-const chromeLocale=localStorage.getItem('termcontrol-language') || (navigator.language.startsWith('he')?'he':'en');
+// One language for the whole interface (his button yes on rows.html "סרגל ותפריט"; R-35637 "אפשר אולי לעשות toggle שמשנה את
+// השפה לעברית או אנגלית אבל הערבוב הזה לא עובד"): one stored switch, set in general settings, Hebrew unless he picks English.
+// It decides every label, inside a chat too; this replaces S2.96's "labels follow his last message" (his change to R-26015).
+const chromeLocale=localStorage.getItem('termcontrol-language')==='en'?'en':'he';
 document.documentElement.lang=chromeLocale;document.documentElement.dir=chromeLocale==='he'?'rtl':'ltr';
 const ui=(en,he)=>chromeLocale==='he'?he:en;
-// S2.96 (Noam R-26015: "should be in hebrew"): the labels INSIDE a chat follow that chat's language (his own latest message),
-// not the app-wide setting. A Hebrew chat gets Hebrew labels around its question cards and folds, whatever the browser's language is.
-let chatLocale=null;
-// The language of a chat is the language his latest message STARTS in, the same rule a mixed line's direction follows:
-// an English message that quotes a few Hebrew words is still an English chat (approved chat design, 17 Nov).
-const chatLocaleOf=messages=>{const said=[...(messages||[])].reverse().find(m=>m.role==='operator' && (m.origin==='owner' || m.origin==null) && String(m.text||'').trim())?.text;/* TF-225: only what he typed, never a routine, system or agent row */if(!said)return null;const first=/[A-Za-z\u0590-\u05ff]/.exec(said)?.[0];return first && /[\u0590-\u05ff]/.test(first)?'he':'en';};
-const cui=(en,he)=>(chatLocale||chromeLocale)==='he'?he:en;
+const cui=ui;   // labels inside a chat: the same one switch (a chat no longer has a language of its own)
 const composerPlaceholder=name=>innerWidth<360?ui("Message…","הודעה…"):ui(`Message \u2068${name}\u2069…`,`הודעה אל \u2068${name}\u2069…`);
 const noticeSummary=content=>{if(content==='Technical context')return ui('Technical details','פרטים טכניים');const first=content.split('\n')[0];const count=first.match(/Planning check blocked: (\d+) open items/);return count?ui(`${count[1]} planning items need review`,`${count[1]} פריטי תכנון דורשים בדיקה`):/Planning check blocked/i.test(first)?ui('Planning needs review','התכנון דורש בדיקה'):first.slice(0,160);};
 const deliveryError=message=>{const errors=[[/request changed|question changed|no longer current/i,'The question changed. Refresh and review it again.','השאלה השתנתה. רעננו ובדקו אותה שוב.'],[/already.*(sent|dispatch)|already answered/i,'An answer has already been sent. Check the terminal.','תשובה כבר נשלחה. בדקו במסוף.'],[/Custom answers are disabled/i,'Custom answers are disabled until this terminal form is verified.','תשובות אישיות מושבתות עד לאימות הטופס הזה.']];const known=errors.find(([pattern])=>pattern.test(message));return known?ui(known[1],known[2]):message;};
@@ -2989,15 +2991,17 @@ document.addEventListener('pointerdown',e=>closePops(e.target.closest?.('.waitin
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops(null);});}
 // Two lanes and one floating menu (Noam 2026-11-08, mockup D): the three dots, and the New / Manage buttons in the agent screen's header,
 // open a menu that presses the sidebar's own buttons, so every action has one implementation and two doors.
-const FM_PATH={plus:'M12 6v12M6 12h12',group:'M9 6a3 3 0 100 6 3 3 0 000-6zM3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5',fplus:'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10v5M9.5 12.5h5',room:'M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H10l-5 4v-4a2 2 0 01-1-2zM12 8v5M9.5 10.5h5',sort:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6',sweep:'M14 4l6 6M12 8l-8 8 4 4 8-8zM7 13l4 4',sel:'M4 4h16v16H4zM8 12l3 3 5-6',trash:'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',act:'M3 12h4l3-7 4 14 3-7h4',use:'M7 19V9M12 19V5M17 19v-7',bell:'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0',phone:'M7 3h10v18H7zM11 18h2',skills:'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z'};
+const FM_PATH={globe:'M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',gear:'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 00-1.7-1L15 3.5h-4l-.4 2.6a7.4 7.4 0 00-1.7 1l-2.4-1-2 3.4 2 1.5a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 001.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 001.7-1l2.4 1 2-3.4z',plus:'M12 6v12M6 12h12',group:'M9 6a3 3 0 100 6 3 3 0 000-6zM3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5',fplus:'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2zM12 10v5M9.5 12.5h5',room:'M4 6a2 2 0 012-2h12a2 2 0 012 2v9a2 2 0 01-2 2H10l-5 4v-4a2 2 0 01-1-2zM12 8v5M9.5 10.5h5',sort:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M8 14v6',sweep:'M14 4l6 6M12 8l-8 8 4 4 8-8zM7 13l4 4',sel:'M4 4h16v16H4zM8 12l3 3 5-6',trash:'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12',act:'M3 12h4l3-7 4 14 3-7h4',use:'M7 19V9M12 19V5M17 19v-7',bell:'M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0',phone:'M7 3h10v18H7zM11 18h2',skills:'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z'};
 const FM_SETS={
   create:()=>[['plus',ui('New bot','בוט חדש'),'bots','.new-bot'],['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['plus',ui('New agent','סוכן חדש'),'terminals','.global-new-agent'],(document.querySelector('.fleet-content')?.dataset.tab==='terminals'?['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder']:['fplus',ui('New folder','תיקייה חדשה'),'bots','[data-key=new-folder-row-bots]']),['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']],
   manage:()=>[['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],'-',['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
-  bots:()=>[['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],'-',['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']],
-  terminals:()=>[['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push']]
+  bots:()=>[['group',ui('New group','קבוצה חדשה'),'bots','.new-group'],['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],'-',['sel',ui('Select bots','בחירת בוטים'),'bots','[data-bot-select]'],['trash',ui('Removed bots','בוטים שהוסרו'),'bots','@removed'],['skills',ui('Skills waiting','סקילים ממתינים'),'bots','.open-skills'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push'],'-',['globe',ui('Browser','דפדפן'),null,'@browser'],['gear',ui('General settings','הגדרות כלליות'),null,'@settings']],
+  terminals:()=>[['bell',ui('Waiting for you','ממתין לך'),null,'.waiting-panel>summary'],['sweep',ui('Clean up idle terminals','ניקוי מסופים לא פעילים'),'terminals','.cleanup-idle'],['phone',ui('Phone notifications','התראות בטלפון'),'bots','.enable-push'],'-',['globe',ui('Browser','דפדפן'),null,'@browser'],['gear',ui('General settings','הגדרות כלליות'),null,'@settings']]
 };
 function fleetAct(tab,sel){
   const go=()=>{
+    if(sel==='@browser'){browserDialog();return true;}
+    if(sel==='@settings'){generalSettings();return true;}
     if(sel==='@removed'){document.body.classList.add('show-removed');const d=document.querySelector('.removed-bots');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}return Boolean(d);}
     const el=document.querySelector(sel);if(el){el.click();return true;}return false;
   };
@@ -3024,7 +3028,7 @@ function openHeadMore(anchor){
   const was=anchor.hasAttribute('data-fm-open');closeFleetMenu();if(was)return;
   const bar=anchor.closest('.bot-head-actions');
   const I=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
-  const items=[['search',I('M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20'),ui('Search','חיפוש')],['snapshot',I('M4 4h16v16H4zM15 4v16'),ui('Where things stand','תמונת מצב')],'-',['manage',I('M5 7h14M5 12h14M5 17h14'),ui('Manage','ניהול')],['settings',I('M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 00-1.7-1L15 3.5h-4l-.4 2.6a7.4 7.4 0 00-1.7 1l-2.4-1-2 3.4 2 1.5a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 001.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 001.7-1l2.4 1 2-3.4z'),ui('Bot settings','הגדרות הבוט')]];
+  const items=[['search',I('M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20'),ui('Search','חיפוש')],['snapshot',I('M4 4h16v16H4zM15 4v16'),ui('Where things stand','תמונת מצב')],'-',['settings',I('M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 00-1.7-1L15 3.5h-4l-.4 2.6a7.4 7.4 0 00-1.7 1l-2.4-1-2 3.4 2 1.5a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 001.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 001.7-1l2.4 1 2-3.4z'),ui('Bot settings','הגדרות הבוט')]];
   const m=document.createElement('div');m.className='fleet-menu head-more-menu';m.setAttribute('role','menu');m.setAttribute('aria-label',ui('More','עוד'));
   m.innerHTML=items.map(it=>it==='-'?'<hr>':`<button type="button" class="fm-item" role="menuitem" data-more="${it[0]}">${it[1]}<span>${esc(it[2])}</span></button>`).join('');
   document.body.append(m);anchor.setAttribute('data-fm-open','');
@@ -4020,7 +4024,7 @@ function replyDetailsHtml(mid,list){
 // him to try); open is what is still in progress; dropped requests are not counted.
 // Noam 2026-10-24 ("זה צריך להיות rtl"): his requests are in Hebrew, so the bot menu and its count
 // are Hebrew and right to left whenever most of them are, whatever language the phone is set to.
-const asksHebrew=asks=>{const list=(asks || []).map(a=>a.title || a.text || '');return chromeLocale==='he' || (list.length>0 && list.filter(t=>/[\u0590-\u05FF]/.test(t)).length*2>=list.length);};
+const asksHebrew=()=>chromeLocale==='he';   // one switch decides the language (R-35637), not the requests' words
 function asksSummary(asks,he=asksHebrew(asks)){
   const say=(en,h)=>he?h:en,list=asks || [],count=s=>list.filter(a=>a.status===s).length;
   // "Ready" is an agent's claim, not a result: it counts as "to check" until Noam taps Works (2026-10-27, the
@@ -4029,7 +4033,7 @@ function asksSummary(asks,he=asksHebrew(asks)){
   const text=ready?say(`${done} done · ${ready} to check · ${open} open`,`${done} בוצעו · ${ready} לבדיקה · ${open} פתוחות`):say(`${done} done · ${open} open`,`${done} בוצעו · ${open} פתוחות`);
   return {done,ready,open,total,text,full:text};
 }
-const menuIcons={activity:'M3 12h4l3-7 4 14 3-7h4',asks:'M5 12l4 4L19 6',agents:'M4 5h16v14H4z M8 10l3 2-3 2 M13 15h4',model:'M12 9a3 3 0 100 6 3 3 0 000-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3',memory:'M6 4h12v16l-6-4-6 4z',schedule:'M12 4a8 8 0 100 16 8 8 0 000-16z M12 8v4l3 2',edit:'M4 20h4L19 9l-4-4L4 16z',theme:'M12 8a4 4 0 100 8 4 4 0 000-8z M12 3v2 M12 19v2 M3 12h2 M19 12h2',browser:'M4 5h16v14H4z M4 9h16',notify:'M6 16V11a6 6 0 0112 0v5l2 2H4z M10 20h4',pin:'M9 4h6l-1 6 3 3H7l3-3z M12 13v7',hide:'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z M4 4l16 16',del:'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13'};
+const menuIcons={settings:'M4 20h4L19 9l-4-4L4 16z',pinhide:'M12 19V6 M7 11l5-5 5 5 M6 20h12','activity-log':'M3 12h4l3-7 4 14 3-7h4',diagnostics:'M12 4a8 8 0 100 16 8 8 0 000-16z M12 8v5 M12 16v.5',activity:'M3 12h4l3-7 4 14 3-7h4',asks:'M5 12l4 4L19 6',agents:'M4 5h16v14H4z M8 10l3 2-3 2 M13 15h4',model:'M12 9a3 3 0 100 6 3 3 0 000-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3',memory:'M6 4h12v16l-6-4-6 4z',schedule:'M12 4a8 8 0 100 16 8 8 0 000-16z M12 8v4l3 2',edit:'M4 20h4L19 9l-4-4L4 16z',theme:'M12 8a4 4 0 100 8 4 4 0 000-8z M12 3v2 M12 19v2 M3 12h2 M19 12h2',browser:'M4 5h16v14H4z M4 9h16',notify:'M6 16V11a6 6 0 0112 0v5l2 2H4z M10 20h4',pin:'M9 4h6l-1 6 3 3H7l3-3z M12 13v7',hide:'M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z M4 4l16 16',del:'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13'};
 function menuIcon(name){return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${menuIcons[name]}"/></svg>`;}
 // The bot menu: a sheet from the bottom (thumb reach) on a phone, a small panel on a wide window.
 // Items in the approved mockup's order; the remaining existing options follow so nothing is lost.
@@ -4042,33 +4046,36 @@ function botMenu(id,bot,state){
   const helpers=state.helpers || [];
   const item=(key,label,value='',cls='')=>`<button type="button" class="menu-item ${cls}" data-act="${key}">${menuIcon(key)}<span class="menu-label">${esc(label)}</span>${value?`<span class="menu-value" dir="auto">${esc(value)}</span>`:''}</button>`;
   const brain=p=>p==='codex'?'Codex':'Claude';
-  const menu=()=>`<div class="sheet-grab" aria-hidden="true"></div>`
-    +(helpers.length?item('agents',ui('Terminal agents it started','סוכני מסוף שהפעיל'),String(helpers.length),'big'):'')
-    +item('activity',ui('Activity','פעילות'),ui('what it did','מה הוא עשה'))
-    +(state.diagnostic?item('diagnostics',ui('Diagnostics','אבחון')):'')
-    +'<div class="menu-sep"></div>'
-    +item('model',ui('Model and backup','מודל וגיבוי'),brain(bot?.active || bot?.provider))
+  // Approved top bar and menu (rows.html "סרגל ותפריט", his button yes): this bot only, 7 rows in the drawn order. Every option
+  // of the old 13 rows keeps a door: diagnostics behind "activity and diagnostics", model, name and delete behind "bot settings",
+  // pin and hide behind their row; light/dark and the browser moved to general settings and the bots list.
+  const menu=()=>`<div class="sheet-grab" aria-hidden="true"></div><div class="sheet-section">${esc(ui('This bot','הבוט הזה'))}</div>`
+    +item('activity',ui('Activity and diagnostics','פעילות ואבחון'))
+    +(helpers.length?item('agents',ui('Terminals it started','טרמינלים שהפעיל'),String(helpers.length)):'')
+    +item('schedule',ui('Schedules','תזמונים'),state.schedules?.length?String(state.schedules.length):'')
     +item('memory',ui('Memory','זיכרון'),bot?.memoryPending?ui(`${bot.memoryPending} to review`,`${bot.memoryPending} לבדיקה`):'')
-    +item('schedule',ui('Schedule','תזמון'),state.schedules?.length?String(state.schedules.length):'')
-    +item('edit',ui('Edit bot','עריכת הבוט'))
-    +item('theme',ui('Light or dark','בהיר או כהה'))
     +'<div class="menu-sep"></div>'
-    +item('browser',ui('Browser','דפדפן'))
-    +item('notify',bot?.notify?ui('Notifications on','התראות פעילות'):ui('Notifications off','התראות כבויות'))
-    +item('pin',bot?.pinned?ui('Unpin','ביטול הצמדה'):ui('Pin','הצמדה'))
-    +item('hide',bot?.hidden?ui('Show in list','הצגה ברשימה'):ui('Hide','הסתרה'))
-    +item('del',ui('Delete bot','מחיקת הבוט'),'','danger');
+    +item('settings',ui('Bot settings','הגדרות הבוט'),ui('model, backup, name','מודל, גיבוי, שם'))
+    +item('notify',ui('Notifications','התראות'),bot?.notify?ui('on','פעילות'):ui('off','כבויות'))
+    +item('pinhide',ui('Pin and hide','הצמדה והסתרה'));
+  const sub=(title,rows)=>`<div class="sheet-grab" aria-hidden="true"></div>${back}<h2 class="sheet-title">${esc(title)}</h2>${rows}`;
+  const views={
+    activity:()=>sub(ui('Activity and diagnostics','פעילות ואבחון'),item('activity-log',ui('Activity','פעילות'),ui('what it did','מה הוא עשה'))+(state.diagnostic?item('diagnostics',ui('Diagnostics','אבחון')):'')),
+    settings:()=>sub(ui('Bot settings','הגדרות הבוט'),item('model',ui('Model and backup','מודל וגיבוי'),brain(bot?.active || bot?.provider))+item('edit',ui('Edit bot','עריכת הבוט'))+'<div class="menu-sep"></div>'+item('del',ui('Delete bot','מחיקת הבוט'),'','danger')),
+    pinhide:()=>sub(ui('Pin and hide','הצמדה והסתרה'),item('pin',bot?.pinned?ui('Unpin','ביטול הצמדה'):ui('Pin','הצמדה'))+item('hide',bot?.hidden?ui('Show in list','הצגה ברשימה'):ui('Hide','הסתרה'))),
+  };
   const stateWord={working:ui('working','עובד'),idle:ui('finished or waiting','סיים או ממתין'),'needs-you':ui('needs you','נדרש מענה'),stuck:ui('stuck, likely crashed','תקוע, כנראה קרס'),closed:ui('closed','נסגר')};
   const back=`<button type="button" class="menu-item menu-back" data-act="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span class="menu-label">${ui('Bot menu','תפריט הבוט')}</span></button>`;
   const agentsList=()=>`<div class="sheet-grab" aria-hidden="true"></div>${back}<h2 class="sheet-title">${esc(ui('Terminal agents it started','סוכני מסוף שהפעיל'))}</h2><ul class="sheet-list">${helpers.slice().reverse().map(h=>`<li><a href="#${esc(h.paneId)}" dir="auto">${esc(h.title || h.task || h.paneId)}</a><span class="helper-state">${esc(stateWord[h.state] || h.state || '')}</span></li>`).join('')}</ul>`;
-  const show=view=>{dialog.innerHTML=view==='agents'?agentsList():menu();dialog.querySelector('.menu-item')?.focus();};
+  const show=view=>{dialog.innerHTML=view==='agents'?agentsList():views[view]?views[view]():menu();dialog.querySelector('.menu-item')?.focus();};
   dialog.addEventListener('click',e=>{
     if(e.target===dialog)return close();
     if(e.target.closest('.sheet-list a'))return close();
     const act=e.target.closest('[data-act]')?.dataset.act;if(!act)return;
     if(act==='back')return show('menu');
-    if(act==='agents')return show(act);
-    if(act==='activity'){close();return botActivityDialog(id,bot?.name || '');}
+    if(act==='agents' || act==='settings' || act==='pinhide')return show(act);
+    if(act==='activity' && state.diagnostic)return show(act);   // with nothing to diagnose, the row opens the activity itself
+    if(act==='activity' || act==='activity-log'){close();return botActivityDialog(id,bot?.name || '');}
     if(act==='diagnostics')return press('.bot-diagnostics');
     if(act==='theme')return press('.theme-toggle');
     if(act==='schedule')return press('.bot-schedule');
@@ -4077,6 +4084,26 @@ function botMenu(id,bot,state){
   });
   dialog.addEventListener('close',()=>dialog.remove());
   document.body.append(dialog);show('menu');dialog.showModal();
+}
+
+// General settings (rows.html "מתג שפה אחד, בהגדרות הכלליות"): the one language switch for the whole interface, and light or dark.
+// Opened from the bots list's own menu. Picking a language reloads the page, so every label is drawn once in that language.
+function generalSettings(){
+  document.querySelector('.bot-menu-sheet')?.remove();
+  const dialog=document.createElement('dialog');dialog.className='bot-menu-sheet general-settings';dialog.dir=chromeLocale==='he'?'rtl':'ltr';dialog.lang=chromeLocale;dialog.setAttribute('aria-label',ui('General settings','הגדרות כלליות'));
+  const close=()=>{dialog.close();dialog.remove();};
+  const lang=l=>`<button type="button" data-lang="${l}" aria-pressed="${chromeLocale===l}" lang="${l}">${l==='he'?'עברית':'English'}</button>`;
+  dialog.innerHTML=`<div class="sheet-grab" aria-hidden="true"></div><h2 class="sheet-title" tabindex="-1">${esc(ui('General settings','הגדרות כלליות'))}</h2>`
+    +`<div class="menu-item gs-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18"/></svg><span class="menu-label">${esc(ui('Interface language','שפת הממשק'))}</span><span class="gs-seg" role="group" aria-label="${esc(ui('Interface language','שפת הממשק'))}">${lang('he')}${lang('en')}</span></div>`
+    +`<button type="button" class="menu-item" data-act="theme">${menuIcon('theme')}<span class="menu-label">${esc(ui('Light or dark','בהיר או כהה'))}</span></button>`;
+  dialog.addEventListener('click',e=>{
+    if(e.target===dialog)return close();
+    const l=e.target.closest('[data-lang]')?.dataset.lang;
+    if(l){if(l!==chromeLocale){try{localStorage.setItem('termcontrol-language',l);}catch{}location.reload();}return;}
+    if(e.target.closest('[data-act=theme]')){close();document.querySelector('.theme-toggle')?.click();}
+  });
+  dialog.addEventListener('close',()=>dialog.remove());
+  document.body.append(dialog);dialog.showModal();dialog.querySelector('.sheet-title')?.focus();   // the title takes focus: no ring on a choice he has not touched
 }
 
 // "Waiting for you" (Noam 2026-10-20: "a short summary that keeps itself up to date, with
@@ -4706,12 +4733,12 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   // One slim line (Noam 2026-10-20: "the top part takes far too much space"; picked option B
   // and the menu): back, icon + name with its brain, and one menu.
   const headActions=document.createElement('div');headActions.className='bot-head-actions';
-  headActions.innerHTML=`<button type="button" class="head-new" aria-haspopup="menu" aria-label="${ui('New','חדש')}" title="${ui('New','חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><span>${ui('New','חדש')}</span></button><button type="button" class="head-search" aria-label="${ui('Search','חיפוש')}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><button type="button" class="head-manage" aria-haspopup="menu" aria-label="${ui('Manage','ניהול')}" title="${ui('Manage','ניהול')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button><button type="button" class="bot-menu-button" aria-haspopup="dialog" aria-label="${ui('Bot menu','תפריט הבוט')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button><button type="button" class="head-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button>`;
+  headActions.innerHTML=`<button type="button" class="head-new" aria-haspopup="menu" aria-label="${ui('New','חדש')}" title="${ui('New','חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg><span>${ui('New','חדש')}</span></button><button type="button" class="head-search" aria-label="${ui('Search','חיפוש')}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button><button type="button" class="bot-menu-button" aria-haspopup="dialog" aria-label="${ui('Bot menu','תפריט הבוט')}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="18.5" r="1.4"/></svg></button><button type="button" class="head-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button>`;
   document.querySelector('header[role=banner]').append(headActions);
   // TF-229: the phone's one "more" (head-more) is opened by the floating-menu code (openHeadMore).
 
   const workButton=document.createElement('button');workButton.type='button';workButton.className='work-toggle';workButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4zM15 4v16"/></svg>';workButton.setAttribute('aria-label','תמונת מצב');workButton.title='תמונת מצב';workButton.setAttribute('aria-controls','work-dashboard');workButton.setAttribute('aria-expanded','false');headActions.prepend(workButton);
-  releaseWorkDashboard=mountWorkDashboard({host:document.getElementById('work-dashboard'),button:workButton,botId:id,isCurrent:()=>mine===view && otherView==='bot',locale:()=>chatLocale||chromeLocale});
+  releaseWorkDashboard=mountWorkDashboard({host:document.getElementById('work-dashboard'),button:workButton,botId:id,isCurrent:()=>mine===view && otherView==='bot',locale:()=>chromeLocale});
   const headState={asks:[],helpers:[],schedules:[]};
   headActions.querySelector('.bot-menu-button').onclick=()=>botMenu(id,current,headState);
   nav.innerHTML=`<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
@@ -4999,11 +5026,11 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     {const sb=bar.querySelector('.bot-stop');if(sb)sb.hidden=bot.state!=='working';}
     bar.dataset.working=String(busyNow);bar._applyStopMode?.();
     const brainName=p=>p==='codex'?'Codex':'Claude';
-    const headLocale=chatLocaleOf(data.messages)||chromeLocale,hui=(en,he)=>headLocale==='he'?he:en;
+    const headLocale=chromeLocale,hui=(en,he)=>headLocale==='he'?he:en;
     const staleReading=bot.active && bot.active!==bot.provider && bot.providerReading?.stale===true,readingClock=staleReading && bot.providerReading.at?new Date(bot.providerReading.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',hour12:false}):'';
     const plan=staleReading?`${brainName(bot.provider)} · ${readingClock?hui(`not known since ${readingClock}`,`לא ידוע מאז ${readingClock}`):hui('not known','לא ידוע')}`:bot.active && bot.active!==bot.provider
       ?hui(`on ${brainName(bot.active)} (backup)${bot.mainNeedsApproval?` — ${brainName(bot.provider)} is waiting for your Allow tap`:''}${bot.mainResetsAt?` until ${brainName(bot.provider)} resets ${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`,`על ${brainName(bot.active)} (גיבוי)${bot.mainNeedsApproval?` — ${brainName(bot.provider)} מחכה לאישור שלך`:''}${bot.mainResetsAt?` עד ש-${brainName(bot.provider)} מתאפס ב-${new Date(bot.mainResetsAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`:''}`)
-      :brainName(bot.provider)+(bot.model?` · ${((botModels)?.[bot.provider] || []).find(m=>m.id===bot.model)?.label || bot.model}`:'')+(bot.fallback?hui(` (backup: ${brainName(bot.fallback)})`,` (גיבוי: ${brainName(bot.fallback)})`):'');
+      :brainName(bot.provider)+(bot.model?` · ${((botModels)?.[bot.provider] || []).find(m=>m.id===bot.model)?.label || bot.model}`:'')+(bot.fallback?hui(` · backup ${brainName(bot.fallback)}`,` · גיבוי ${brainName(bot.fallback)}`):'');   // drawn "Codex · גיבוי Claude"
     {const pill=bar.querySelector('.bot-model-pill');if(pill)pill.textContent=modelPillText(bot);}
     sub.textContent=[bot.job,plan].filter(Boolean).join(' · ');const brain=title.querySelector('.bot-brain');if(brain)brain.textContent=plan;
     if(!chatStatus.querySelector('.bot-actions')){
@@ -5048,8 +5075,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     // "הודעות סתם חוזרות על עצמן וממלאות את המסך": one message to 6 politic-fighter terminals showed 6 times).
     const handoffCount=new Map(),handoffSkip=new Set();
     {let lead=null;for(const m of data.messages){if(m.role!=='handoff'){lead=null;continue;}if(lead && lead.text===m.text && lead.to===m.to){handoffSkip.add(m.id);handoffCount.set(lead.id,(handoffCount.get(lead.id) || 1)+1);}else lead=m;}}
-    {const was=chatLocale;chatLocale=chatLocaleOf(data.messages);if(was!==chatLocale)document.getElementById('work-dashboard')?._relang?.();}
-    // The message box follows the chat's language too (a Hebrew chat had an English hint).
+        // The message box follows the chat's language too (a Hebrew chat had an English hint).
     {const box=document.querySelector('textarea[placeholder^="Message the bot"],textarea[placeholder^="הודעה לבוט"]');if(box){const hint=cui('Message the bot…','הודעה לבוט…');if(box.placeholder!==hint)box.placeholder=hint;}}
     // S2.99 (Noam, by button): a bot never sends him to "the questions above". Its open questions are drawn under the LATEST answer,
     // one at a time with a small "1 of 2"; the next one takes its place after he answers.
@@ -6332,7 +6358,7 @@ function tapLostReason(button,x,y){
 let tapDown=null;
 document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
 document.addEventListener('click',event=>{if(tapDown && event.target.closest?.(TAP_BUTTONS))tapDown.clicked=true;},true);
-window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,chatLocaleOf,tapLostReason};
+window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,tapLostReason};
 // Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps
 // (done of total) when it has a task list; with none it only moves, and says no percentage.
 function rowProgressHtml(working,steps){

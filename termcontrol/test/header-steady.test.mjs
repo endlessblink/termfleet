@@ -1,6 +1,7 @@
 // Noam 2026-10-24: "הכיתוב termcontrol למעלה קופץ". Every list refresh (every 15 s, and on live
 // events) emptied the count line under "TermControl" until the bridge answered, so the title
 // moved 9 px up and down while agents worked. The line now keeps its text and one fixed height.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

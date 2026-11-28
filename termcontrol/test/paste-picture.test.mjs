@@ -1,6 +1,7 @@
 // Noam 2026-10-19: "Cant paste an image on mobile in agent conversation".
 // Phone keyboards often never send a paste event for a picture, so the menu has a
 // "Paste picture" button that reads the picture from the clipboard when tapped.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

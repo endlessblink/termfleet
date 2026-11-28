@@ -2,6 +2,7 @@
 // יכול לסמן / ללחוץ / להוסיף הערות וכו'". On the phone and the PC: a bot's [checklist] shows as
 // rows he ticks by tapping, each with a note; ticks and notes survive a reload; one Send posts
 // them once, tied to the list, and the card locks. A plain markdown table fits the phone screen.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

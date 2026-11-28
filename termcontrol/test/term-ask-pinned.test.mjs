@@ -1,6 +1,7 @@
 // Noam 2026-10-25: "שהכפתור תמיד יופיע כאן". The real "Allow Edit?" card was posted at 15:16 and
 // ~40 chat lines landed under it within a minute, so it was out of sight. A card still waiting
 // is pinned at the bottom of the chat, in view on the phone and the PC, until he answers.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

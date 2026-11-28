@@ -1,6 +1,7 @@
 // Noam 2026-10-24: "צריך להיות מסוגל להגיב על תמונה". A picture or video in a bot's message has
 // its own Reply (button, long press, right-click); the reply shows the picture as a thumbnail
 // above the box and in his sent message, and the bot is told exactly which picture he means.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

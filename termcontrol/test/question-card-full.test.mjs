@@ -5,6 +5,7 @@
 // PC size: every choice with its description, pick-several ticked here (no send per tap) and sent
 // in one Submit with any own words, an own answer for a single choice, and every question of a
 // several-question prompt listed.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

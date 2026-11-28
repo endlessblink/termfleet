@@ -1,5 +1,6 @@
 // S2.99 parts 2-4 (Noam 10 Nov, by button; mockup docs/design/quiet-bot-chat-2026-11-10): open questions are shown under the latest
 // answer one at a time with "1 of 2", the bottom is one thin "questions waiting" line, and a working sign shows right after his message.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

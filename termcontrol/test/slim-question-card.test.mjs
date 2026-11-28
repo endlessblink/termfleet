@@ -1,6 +1,7 @@
 // S2.98 (Noam R-26071 / R-26078 / R-26082, mockup approved 10 Nov: docs/design/terminal-question-card-2026-11-10/mockup.html).
 // His real question from the Freelance Desk helper: the card showed background and a file path as a numbered list, the question
 // last and cut off, and far too much text. Now: one question, full-width choices with their words, the rest behind "Why?".
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

@@ -2,6 +2,7 @@
 // A bot's checklist card and question card have their own Reply, like a picture: an arrow in the
 // card's corner, or a long press / right-click on the card. The quote names the card, and the
 // bridge accepts a card as a reply target even when its message has no text of its own.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,6 +1,7 @@
 // Noam 2026-10-20: "וגם אם יש סוכן שאחראי על הנושא אז גם הוא צריך להציף את זה ולבקש את היאשור
 // ואז זה יעבור ישירות לטרמינל כאילו אני לחצתי על זה במחשב". A terminal's prompt shows in
 // the bot's chat with the terminal's own choices; a tap sends exactly that choice for that prompt.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { showAsWritten } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

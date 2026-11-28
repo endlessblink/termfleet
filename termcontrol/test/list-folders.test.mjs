@@ -1,5 +1,6 @@
 // Sidebar folders, the Archive and New messages on top (Noam 2026-10-24: R-7369, R-7385, R-7386,
 // R-7387, R-7399). The store is the bridge's own; the page is the real app with a faked bridge.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

@@ -1,3 +1,4 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { openWaiting } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

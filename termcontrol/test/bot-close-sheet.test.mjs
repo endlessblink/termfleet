@@ -1,5 +1,6 @@
 // Noam 2026-10-20: right-click (computer) or long-press (phone) a bot -> Close this bot -> a sheet
 // listing what it runs; mid-work items start unticked; only the ticked ones are closed.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';

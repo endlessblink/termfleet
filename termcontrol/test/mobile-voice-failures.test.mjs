@@ -1,3 +1,4 @@
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {chromium} from 'playwright';
 import { localAppModule } from './fixtures/local-app-modules.mjs';
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');

@@ -2,6 +2,7 @@
 // consequential action a bot or the terminal agents it started take is recorded in plain
 // words with who approved it, shown as Activity per bot on phone and PC. Record only. A post,
 // send, delete or spend with no recorded approval is shown in red.
+import './english-interface.mjs';   // checks the English interface (the app is Hebrew unless the switch says English)
 import { openBotMenu, openSnapshot, CHAT_HEAD } from './helpers/chat-head.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
