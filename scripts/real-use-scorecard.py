@@ -54,15 +54,44 @@ def token_use(db_path, start, end):
 
 
 def chat_lines(bot_dir):
-    """The chat from where it lives. A moved bot is read from its record by the one reader everything uses; if that
-    fails the scorecard stops, because a chat it cannot see must never be counted as a quiet one."""
+    """Every bot's chat through the one reader the app uses (chat-rows.mjs -> chat-store), whether it lives in the old file or the
+    record. If it cannot be read the scorecard stops and names the bot: a chat it cannot see must never be counted as a quiet one."""
+    name = bot_dir.name
+    try:
+        name = json.loads((bot_dir / 'bot.json').read_text()).get('name') or name
+    except (OSError, ValueError):
+        pass
     if not (bot_dir / 'chat-store.json').exists():
-        chat = bot_dir / 'chat.jsonl'
-        return chat.read_text().splitlines() if chat.exists() else []
+        if (bot_dir / 'record').exists():
+            raise SystemExit(f'{name} ({bot_dir.name}) has a record but no store marker, so its chat cannot be read and nothing is scored.')
+        if not (bot_dir / 'chat.jsonl').exists():
+            return []   # a bot that has never had a conversation
     out = subprocess.run(['node', str(Path(__file__).resolve().parent / 'chat-rows.mjs'), str(bot_dir)], capture_output=True, text=True)
     if out.returncode != 0:
-        raise SystemExit(f'The record of {bot_dir.name} could not be read, so nothing is scored: {out.stderr.strip()[-300:]}')
+        raise SystemExit(f'The chat of {name} ({bot_dir.name}) could not be read, so nothing is scored: {out.stderr.strip()[-300:]}')
     return out.stdout.split('\n')
+
+
+def live_copy_problem(config):
+    """A copy that differs from the live release's must not score his real chats (an old copy once dropped the coach as quiet).
+    Checked for his real config, or when TF_SCORECARD_CHECK_COPY=1; the live release comes from the bridge service's settings."""
+    import os
+    import re
+    if config != Path.home() / '.config/termcontrol' and os.environ.get('TF_SCORECARD_CHECK_COPY') != '1':
+        return None
+    release = os.environ.get('TF_LIVE_RELEASE')
+    if not release:
+        for conf in sorted((Path.home() / '.config/systemd/user/termcontrol.service.d').glob('*.conf')):
+            m = re.search(r'(\S+?)/termcontrol/bridge/server\.mjs', conf.read_text())
+            if m:
+                release = m.group(1)
+    if not release:
+        return None   # no bot service on this machine (a private home): there is no live copy to differ from
+    live = Path(release) / 'scripts/real-use-scorecard.py'
+    here = Path(__file__).resolve()
+    if here == live.resolve() or (live.exists() and live.read_bytes() == here.read_bytes()):
+        return None
+    return f'This copy of the scorecard ({here}) differs from the live release\'s, so it may misread his chats. Run that one: python3 {live} ...'
 
 
 def score(bot_dir, start, end, now):
@@ -148,6 +177,11 @@ def main():
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--events-db', type=Path, default=Path(__file__).resolve().parent.parent / 'termcontrol/data/agent_events.db')
     args = parser.parse_args()
+    problem = live_copy_problem(args.config)
+    if problem:
+        import sys
+        print(problem, file=sys.stderr)
+        raise SystemExit(2)
     now = dt.datetime.now(ZONE).timestamp() * 1000
     start, end = ms(args.since), ms(args.until) if args.until else now
     results = [score(f.parent, start, end, now) for f in sorted((args.config / 'bots').glob('*/bot.json'))]
