@@ -1,6 +1,7 @@
 import {PaneContextPanel} from './PaneContextPanel';
 import {terminalTopic,terminalTopicDetails,existingTerminalTopicLabel} from '../lib/terminalTopic';
 import {presentPaneGoal,presentPaneNow,presentPaneTask} from '../lib/paneContextPresentation';
+import {describeMapConnectOutcome} from '../lib/deadMapCards';
 import {
   CSSProperties,
   memo,
@@ -4331,34 +4332,15 @@ function CanvasNodeViewImpl({
             failed: result.failed.length,
             firstFailure: result.failed[0]?.reason ?? null,
           });
-          // Never fail silently — a button that looks inert is why this went
-          // unnoticed for so long.
-          // EVERY outcome speaks. Covering only some of them is why the click
-          // still looked dead: a pane whose agent exited cleanly has no saved
-          // conversation, which landed in `missingRecovery` and said nothing.
-          if (result.ownedElsewhere.length) {
-            setCanvasNotice(
-              "That chat is still open in another terminal — go to it there, or free it first.",
-            );
-          } else if (result.pendingColdRestore.length) {
-            setCanvasNotice(
-              "That chat is saved but no longer running — it comes back on the next relaunch.",
-            );
-          } else if (result.failed.length) {
-            setCanvasNotice(
-              `Could not reconnect the saved chat: ${result.failed[0].reason}`,
-            );
-          } else if (result.missingSession.length) {
-            setCanvasNotice("The saved conversation is no longer on this machine.");
-          } else if (result.missingRecovery.length) {
-            setCanvasNotice(
-              "No saved chat for this terminal — connected to the shell instead.",
-            );
-          } else if (result.alreadyRunning.length) {
-            setCanvasNotice("Connected — the agent is already running here.");
-          } else if (result.resumed.length) {
-            setCanvasNotice("Reconnecting the saved chat…");
-          }
+          // Never fail silently — every click outcome produces an honest notice
+          // grounded in whether the terminal is actually live (TF-230).
+          const isAttachedLive = useWorkspaceStore
+            .getState()
+            .liveSessionIds.includes(attachedTerminalId);
+          const presentation = describeMapConnectOutcome(result, {
+            isLive: isAttachedLive,
+          });
+          setCanvasNotice(presentation.notice);
         })
         .catch((error) => {
           const reason = error instanceof Error ? error.message : String(error);

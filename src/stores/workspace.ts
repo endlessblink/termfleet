@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { providerSessionIdFromCommand, withoutLiveProviderTombstones } from "../lib/providerTombstones";
+import { reconcileHydratedPersistedSessions } from "../lib/deadMapCards";
 import { projectSessionState } from "../lib/sessionStateAdapter";
 import type {
   CanvasNode,
@@ -2246,38 +2247,14 @@ export async function hydrateWorkspace(options: { background?: boolean } = {}) {
     }
     // TF-091: chat-id tombstones are applied after the live list is known (below).
     baseTabs = withoutClosedSessionTabs(baseTabs, closedSessionIds);
-    let sessions: RecoverySessionRecord[] = [];
+    let rawLoadedSessions: RecoverySessionRecord[] = [];
     if (!initialCriticalHydration) {
       try {
         const loadedSessions = await invoke<RecoverySessionRecord[] | null>("workspace_persisted_sessions");
-        sessions = (Array.isArray(loadedSessions) ? loadedSessions : []).map((session) => {
-          if (session.lifecycle === "intentional-kill" && !closedSessionIds.has(session.id)) {
-            return {
-              ...session,
-              lifecycle: "unknown" as const,
-              provenance: "legacy-unverified" as const,
-              backupOnly: false,
-            };
-          }
-          return session;
-        });
-        for (const session of sessions) {
-          if (closedSessionIds.has(session.id) && session.providerSessionId) {
-            closedProviderSessionIds.add(session.providerSessionId);
-          }
-        }
+        rawLoadedSessions = Array.isArray(loadedSessions) ? loadedSessions : [];
       } catch (error) {
         console.warn("Could not list persisted sessions:", error);
       }
-      // Provider tombstones are only valid when they are backed by an exact
-      // closed pane record. Older broad-cleanup runs wrote provider ids without
-      // that authority and must not hide an otherwise recoverable conversation.
-      closedProviderSessionIds = new Set([
-        ...closedProviderSessionIds,
-        ...sessions
-          .filter((session) => closedSessionIds.has(session.id) && session.providerSessionId)
-          .map((session) => session.providerSessionId as string),
-      ]);
     }
     // Closed restore targets are retained for filtering the external provider
     // manifest, but internal terminal identity is always the exact session id.
@@ -2300,6 +2277,37 @@ export async function hydrateWorkspace(options: { background?: boolean } = {}) {
         .map((session) => [session.id, session.cwd]),
     );
     const liveSessionIds = new Set(liveSessions.map((session) => session.id));
+    // TF-230: reconcile persisted sessions against the live set so terminals
+    // intentionally ended from outside with no resumable conversation leave the
+    // map instead of being downgraded to "unknown" ghost cards, while resumable
+    // conversations and live terminals are always preserved.
+    const { sessions, externallyClosedIds } = reconcileHydratedPersistedSessions(
+      rawLoadedSessions,
+      closedSessionIds,
+      liveSessionIds,
+    );
+    for (const id of externallyClosedIds) {
+      closedSessionIds.add(id);
+    }
+    if (externallyClosedIds.length > 0) {
+      baseTabs = withoutClosedSessionTabs(baseTabs, closedSessionIds);
+    }
+    if (!initialCriticalHydration) {
+      for (const session of sessions) {
+        if (closedSessionIds.has(session.id) && session.providerSessionId) {
+          closedProviderSessionIds.add(session.providerSessionId);
+        }
+      }
+      // Provider tombstones are only valid when they are backed by an exact
+      // closed pane record. Older broad-cleanup runs wrote provider ids without
+      // that authority and must not hide an otherwise recoverable conversation.
+      closedProviderSessionIds = new Set([
+        ...closedProviderSessionIds,
+        ...sessions
+          .filter((session) => closedSessionIds.has(session.id) && session.providerSessionId)
+          .map((session) => session.providerSessionId as string),
+      ]);
+    }
     closedProviderSessionIds = withoutLiveProviderTombstones(
       closedProviderSessionIds,
       closedSessionIds,

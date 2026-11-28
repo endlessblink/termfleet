@@ -454,9 +454,27 @@ export async function reconnectSavedAgentPanes(
     ...result.ownedElsewhere.map((paneId) =>
       auditDecision(paneId, "skipped", "saved conversation is owned elsewhere"),
     ),
+    ...result.pendingColdRestore.map((paneId) =>
+      auditDecision(
+        paneId,
+        "pending-cold-restore",
+        "saved conversation is asleep and awaiting cold restore",
+      ),
+    ),
     ...result.failed.map(({ paneId, reason }) =>
       auditDecision(paneId, "failed", reason),
     ),
+    ...(targets.length === 0
+      ? tabs.flatMap((tab) =>
+          tab.terminals.map((terminal) =>
+            auditDecision(
+              terminal.id,
+              "skipped",
+              "no eligible reconnect target for terminal",
+            ),
+          ),
+        )
+      : []),
   ]);
 
   const receipts: Array<Promise<unknown>> = [];
