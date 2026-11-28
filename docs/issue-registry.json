@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-27T23:21:50.404Z",
+  "updatedAt": "2026-11-28T11:03:02.766Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21918,6 +21918,27 @@
           "type": "evidence",
           "kind": "source",
           "note": "Occurrence 1: 28 Nov ~01:35, private check on e59b694c. Load context: late night, another project ran its own release and headless browsers earlier tonight; CPU pressure right after was low (avg300 2.4%). Pressure is logged for the next run."
+        }
+      ]
+    },
+    {
+      "id": "TF-234",
+      "title": "Release gate does not record which test failed and then passed on its rerun",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Private check on 4290d447 (28 Nov 10:38Z) reported 68 failing on a list of 67 known, 1 rerun once, and passed; its receipt keeps only the count (suite.rerun=1), so the test could not be named or recorded on an issue. Two later whole-suite runs had 0 extra.",
+      "rootCause": "",
+      "guard": "a receipt test: a fresh failure that passes on rerun is recorded by file and test name",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Record fresh-then-passed test names in the private-check receipt and print them; not changed yet (manager 28 Nov)",
+      "history": [
+        {
+          "at": "2026-11-28T11:03:02.765Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
