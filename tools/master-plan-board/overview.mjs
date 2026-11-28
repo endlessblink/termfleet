@@ -104,14 +104,14 @@ export function work({ cwd = process.cwd(), base: asked = null, days = 14, now =
         // Everything it has is already in the project. A claim that has made nothing yet is still just a folder.
         const made = (Number(out(here.common, 'log', '-1', '--format=%ct', tip) || 0) + 1) * 1000 > c.since;   // git keeps whole seconds
         state = c.released != null || made ? 'inside the project' : "still only in that agent's folder";
-      } else if (run(here.common, 'merge-tree', '--write-tree', base, tip).status === 1) {
-        let first = board.record('join', key);
-        if (!first?.since) { first = { since: now }; board.setRecord('join', key, first, { now }); }
-        const d = new Date(first.since);
-        state = `cannot be joined, needs a decision (since ${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')})`;
       } else {
-        if (board.record('join', key)?.since) board.setRecord('join', key, { since: null }, { now });
-        state = "still only in that agent's folder";
+        const attempt = board.record('join', key);
+        const currentBase = out(here.common, 'rev-parse', '--verify', `refs/heads/${base}`);
+        const unresolved = attempt?.state === 'decision' && c.worktree && out(c.worktree, 'rev-parse', '--verify', 'MERGE_HEAD') === currentBase && out(c.worktree, 'diff', '--name-only', '--diff-filter=U');
+        if (unresolved && attempt.tip === tip && attempt.baseTip === currentBase) {
+          const d = new Date(attempt.since);
+          state = `cannot be joined, needs a decision (since ${d.getDate()} ${d.toLocaleString('en-GB', { month: 'short' })} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')})`;
+        } else state = "still only in that agent's folder";
       }
       if (state === 'inside the project' && c.released != null && now - c.released > days * 86_400_000) continue;   // old news
       lines.push(`${c.owner}: ${plainName(plan, c.task)} — ${state}`);

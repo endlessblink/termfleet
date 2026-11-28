@@ -74,6 +74,10 @@ test('the door answers, one plain line per piece of work, where it stands: in th
   fs.writeFileSync(path.join(waiting, 'map.txt'), 'map\n'); git(waiting, 'add', '.'); git(waiting, 'commit', '-qm', 'map');
   fs.writeFileSync(path.join(clash, 'a.txt'), 'theirs\n'); git(clash, 'commit', '-qam', 'theirs');
   fs.writeFileSync(path.join(p.main, 'a.txt'), 'ours\n'); git(p.main, 'commit', '-qam', 'ours');
+  // The owner explicitly escalated an attempted join; a prediction alone is not a decision.
+  assert.notEqual(spawnSync('git', ['-C', clash, 'merge', '--no-edit', 'main'], { encoding: 'utf8' }).status, 0);
+  const recorded = board.openBoard({ cwd: p.main });
+  try { recorded.setRecord('join', 'pc-c', { state: 'decision', tip: git(clash, 'rev-parse', 'HEAD'), baseTip: git(p.main, 'rev-parse', 'HEAD'), since: Date.now() }); } finally { recorded.close(); }
   const r = doorRun(p.main, 'work');
   assert.equal(r.status, 0, r.stderr);
   const row = (who) => r.stdout.split('\n').find((l) => l.startsWith(who)) || '';

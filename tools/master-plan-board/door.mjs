@@ -10,6 +10,9 @@
 //                              the project / cannot be joined, needs a decision); no git words
 //   door.mjs folders           every work folder: finished (nobody holds it, clean, already in the main line), in use, or keep and
 //                              why; lists only, never removes anything   [--base <branch> for both]
+//   door.mjs join --owner <name> [--base main] [--check | --needs-decision "reason"]
+//     check: report predicted conflicts and overlap only; otherwise merge current project into own folder, then fast-forward the
+//     unheld clean project folder. An actual unresolved attempt is required before an owner can ask for a decision.
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
 //   door.mjs agent codex|antigravity on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
@@ -98,7 +101,7 @@ const flags = new Map(), positional = [];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith('--')) { positional.push(rest[i]); continue; }
   const key = rest[i].slice(2);
-  if (key === 'main' || key === 'take-over') { flags.set(key, true); continue; }
+  if (key === 'main' || key === 'take-over' || key === 'check') { flags.set(key, true); continue; }
   flags.set(key, rest[++i]);
 }
 const say = (line) => process.stdout.write(`${line}\n`);
@@ -176,6 +179,11 @@ try {
   if (command === 'folders' || command === 'work') {
     const { folders, work } = await import('./overview.mjs');
     for (const line of (command === 'folders' ? folders : work)({ base: flags.get('base') || null })) say(line);
+    process.exit(0);
+  }
+  if (command === 'join') {
+    const { join } = await import('./join.mjs');
+    say(join({ owner: flags.get('owner'), base: flags.get('base') || 'main', needsDecision: flags.get('needs-decision') || null, check: flags.has('check') }));
     process.exit(0);
   }
   board = openBoard();
