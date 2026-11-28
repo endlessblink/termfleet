@@ -1,4 +1,10 @@
 import { isTerminalNavigationShortcut } from "../lib/terminalNavigation";
+import {
+  classifyAttachFailureStage,
+  presentTerminalAttachFailure,
+  type TerminalAttachFailure,
+  type TerminalAttachStage,
+} from "../lib/terminalAttachState";
 // TC-017b/c/d — Canvas2D terminal renderer with input.
 //
 // Attaches the headless-VT grid, subscribes to the Rust binary dirty-diff
@@ -325,7 +331,8 @@ export function TerminalCanvas({
       ? true
       : TERMINAL_FONT_FACES.every((face) => document.fonts.check(face)),
   );
-  const [attachError, setAttachError] = useState<string | null>(null);
+  const [attachFailure, setAttachFailure] = useState<TerminalAttachFailure | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [feedNotice, setFeedNotice] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -485,7 +492,14 @@ export function TerminalCanvas({
     lastSelectionClientRef.current = null;
     pendingMouseReportClickRef.current = null;
     cancelSelectionAutoScroll();
-    setAttachError(null);
+    setAttachFailure(null);
+    const reportAttachFailure = (stage: TerminalAttachStage, rawDetail: string) => {
+      setAttachFailure({
+        stage: classifyAttachFailureStage(rawDetail, stage),
+        detail: rawDetail,
+        sessionLiveInDaemon: useWorkspaceStore.getState().liveSessionIds.includes(sessionId),
+      });
+    };
     // Fold the supersample factor into the device pixel ratio used for the backing
     // store and glyph atlas. The CSS box stays at logical size (sizeCanvasToGrid
     // sets style.width from cellWidth, not dpr), so a 2x renderScale just packs 2x
@@ -730,11 +744,11 @@ export function TerminalCanvas({
       } catch (error) {
         const message = `Terminal grid diff failed: ${String(error)}`;
         console.error(message, error);
-        setAttachError(message);
+        reportAttachFailure("diff-failed", message);
         onStatusRef.current?.("failed", { error: message });
         return;
       }
-      setAttachError(null);
+      setAttachFailure(null);
       const prevPreservedProjection = preservesProjectionSize();
       modesRef.current = {
         appCursor: buffer.appCursor,
@@ -972,7 +986,7 @@ export function TerminalCanvas({
         if (!disposed) {
           const message = String(error);
           console.error("Terminal canvas snapshot refresh failed:", error);
-          setAttachError(message);
+          reportAttachFailure("snapshot-failed", message);
           onStatusRef.current?.("failed", { error: message });
         }
       } finally {
@@ -1006,7 +1020,7 @@ export function TerminalCanvas({
       // Attach the grid at the same size so the daemon's scrollback replay (and a
       // reused session's wide history) is parsed at the width the shell is using.
       onStatusRef.current?.("starting");
-      setAttachError(null);
+      setAttachFailure(null);
       const scoped = scopedRuntimeForSession(useWorkspaceStore.getState().tabs, `terminal-${tabId}-${paneId}`);
       if (!isExclusiveOwnerBinding(scoped)) {
         const daemonStatus = await invoke<{ reachable: boolean; message: string }>("daemon_ensure_running");
@@ -1114,7 +1128,7 @@ export function TerminalCanvas({
             const retryDelay = TRANSIENT_ATTACH_RETRY_DELAYS_MS[attempt];
             const message = `Terminal attach is busy; retrying in ${retryDelay}ms.`;
             console.warn(message, error);
-            setAttachError(message);
+            reportAttachFailure("attach-busy", message);
             onStatusRef.current?.("starting", { error: message });
             await delay(retryDelay);
             continue;
@@ -1128,7 +1142,7 @@ export function TerminalCanvas({
       if (disposed) return;
       const message = String(error);
       console.error(error);
-      setAttachError(message);
+      reportAttachFailure("attach-failed", message);
       if(!nativeTransportGapRef.current) {
         nativeTransportGapRef.current=true;
         void invoke('agent_status_runtime_event',{ptyId:sessionId,kind:'transport.disconnected'}).catch(()=>{});
@@ -1150,7 +1164,7 @@ export function TerminalCanvas({
       observer.disconnect();
       invoke("grid_detach", { id: sessionId, attachToken }).catch(() => {});
     };
-  }, [sessionId, cwd, command, cols, rows, theme, fontsReady, renderScale, mapProjection, runtimeActive, dprTick, recoveryGeneration]);
+  }, [sessionId, cwd, command, cols, rows, theme, fontsReady, renderScale, mapProjection, runtimeActive, dprTick, recoveryGeneration, retryNonce]);
 
   // The app is about to scroll its own view (wheel report / page key). If our
   // viewport sits in grid history, those scrolls would happen under a frozen view
@@ -2391,35 +2405,38 @@ export function TerminalCanvas({
           imageRendering: terminalCanvasImageRendering(mapProjection),
         }}
       />
-      {attachError ? (
-        // Quiet look (Noam 2026-11-06): a terminal that cannot load is a calm card with a way forward,
-        // not a red line. "Back to map" leaves focus; the map card offers Start / Connect terminal.
+      {attachFailure ? (() => {
+        const view = presentTerminalAttachFailure(attachFailure);
+        return (
+        // Quiet look (Noam 2026-11-06) + TF-181 honest stage separation:
+        // never declare a live daemon process "not running" on a display/feed error,
+        // and let "Try again" genuinely reattach on both the map and focus views.
         <div
           className="terminal-canvas-error terminal-canvas-unreachable"
           role="status"
-          title={attachError}
+          data-attach-stage={attachFailure.stage}
+          data-session-live={String(attachFailure.sessionLiveInDaemon)}
+          title={`${view.stageLabel}: ${attachFailure.detail}`}
           style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "var(--surface-base)", fontFamily: "var(--font-ui)" }}
         >
           <div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 360, textAlign: "center" }}>
             <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--state-waiting)" }} />
-            <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>This terminal is not running</span>
-            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>Try again here, or start it from its card on the map.</span>
-            <button
-              type="button"
-              data-testid="terminal-unreachable-try-again"
-              onClick={() => {
-                // Leaving and re-entering focus remounts the terminal, which reattaches it.
-                const store = useWorkspaceStore.getState();
-                const focus = store.workspaceUiState.immersiveTerminal;
-                if (!focus.enabled || !focus.tabId || !focus.paneId) { store.setWorkspaceMode("canvas"); return; }
-                const { tabId: focusTab, paneId: focusPane } = focus;
-                store.exitImmersiveTerminal();
-                window.setTimeout(() => useWorkspaceStore.getState().enterImmersiveTerminal(focusTab, focusPane), 0);
-              }}
-              style={{ height: 32, padding: "0 14px", border: 0, borderRadius: 8, background: "var(--accent-fill)", color: "var(--surface-base)", font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
-            >
-              Try again
-            </button>
+            <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>{view.title}</span>
+            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>{view.subtitle}</span>
+            <span style={{ fontSize: 11, color: "var(--text-muted, var(--text-secondary))", opacity: 0.8 }}>{view.stageLabel}</span>
+            {view.canRetry ? (
+              <button
+                type="button"
+                data-testid="terminal-unreachable-try-again"
+                onClick={() => {
+                  setAttachFailure(null);
+                  setRetryNonce((nonce) => nonce + 1);
+                }}
+                style={{ height: 32, padding: "0 14px", border: 0, borderRadius: 8, background: "var(--accent-fill)", color: "var(--surface-base)", font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
+              >
+                Try again
+              </button>
+            ) : null}
             <button
               type="button"
               data-testid="terminal-unreachable-back-to-map"
@@ -2430,12 +2447,13 @@ export function TerminalCanvas({
             </button>
           </div>
         </div>
-      ) : feedNotice ? (
+        );
+      })() : feedNotice ? (
         <div
           className="terminal-canvas-error"
-          data-testid={attachError ? undefined : "terminal-feed-status"}
+          data-testid="terminal-feed-status"
           role="status"
-          title={attachError ?? feedNotice ?? undefined}
+          title={feedNotice}
           style={{
             position: "absolute",
             top: 10,
