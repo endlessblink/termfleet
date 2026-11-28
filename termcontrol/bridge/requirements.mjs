@@ -429,20 +429,44 @@ export function captureMessage({ text, msgId = null, at = Date.now(), project, s
 /** R-35696: his answer on a question card, recorded as his own words with its own id. Read only from the card's result, which his click
  * fills in; a card whose input already carried answers was answered by an agent, so nothing is recorded. One entry per card answer
  * (the call id keeps a repeated hook from recording it twice). It is his answer to a question, not new work, so it is marked context. */
-export function captureCardAnswer(payload, { dir = ledgerDir(), source, project, at = Date.now() } = {}) {
-  if (payload?.tool_name !== 'AskUserQuestion' || !source || !project) return [];
-  const input = payload.tool_input || {}, result = payload.tool_response;
-  if (input.answers && Object.keys(input.answers).length) return [];
-  if (!result || typeof result !== 'object' || !result.answers || typeof result.answers !== 'object') return [];
+/**
+ * The input the MODEL itself wrote into one tool call, from the session record's lines (JSON strings), or undefined when that
+ * call is not in them. The desktop app's permission card adds his answers to the input the tool runs with; the record keeps the
+ * model's own input, so this tells his click apart from answers an agent wrote (28 Nov, his press was refused for that reason).
+ */
+export function modelToolInput(lines, toolUseId) {
+  if (!toolUseId) return undefined;
+  for (let i = (lines || []).length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (!line || !line.includes(toolUseId)) continue;
+    let row; try { row = JSON.parse(line); } catch { continue; }
+    const hit = (Array.isArray(row?.message?.content) ? row.message.content : []).find((c) => c?.type === 'tool_use' && c.id === toolUseId);
+    if (hit) return hit.input || {};
+  }
+  return undefined;
+}
+
+/**
+ * Records his answers on a question card. `modelInput` is what the model itself wrote into the call (modelToolInput): answers
+ * there are an agent's, never his. Returns { recorded, why }: `why` names the reason nothing was recorded, so a refusal is said.
+ */
+export function captureCardAnswer(payload, { dir = ledgerDir(), source, project, at = Date.now(), modelInput } = {}) {
+  const none = (why) => ({ recorded: [], why });
+  if (payload?.tool_name !== 'AskUserQuestion' || !source || !project) return none('not a question card of his');
+  if (modelInput === undefined) return none('the session record does not show this card call, so it is not known who wrote the answers');
+  if (modelInput?.answers && Object.keys(modelInput.answers).length) return none('the agent wrote the answers into its own call');
+  const input = payload.tool_input || {}, result = payload.tool_response && typeof payload.tool_response === 'object' ? payload.tool_response : {};
+  const answers = [result.answers, input.answers].find((a) => a && typeof a === 'object' && Object.keys(a).length);
+  if (!answers) return none('the card came back with no answers');
   const questions = Array.isArray(result.questions) ? result.questions : Array.isArray(input.questions) ? input.questions : [];
   const call = String(payload.tool_use_id || payload.tool_call_id || '');
   const out = [];
-  return withLock(dir, () => {
+  const recorded = withLock(dir, () => {
     const { items } = loadLedger({ dir });
     let n = Math.max(0, ...[...items.values()].map((it) => it.n || 0));
     const events = [];
     questions.forEach((q, index) => {
-      const answer = String(result.answers[q?.question] ?? '').trim();
+      const answer = String(answers[q?.question] ?? '').trim();
       if (!answer || !q?.question) return;
       const msgId = `card:${call || payload.session_id || 'x'}:${index}`;
       if ([...items.values()].some((it) => it.msgId === msgId)) return;
@@ -458,6 +482,7 @@ export function captureCardAnswer(payload, { dir = ledgerDir(), source, project,
     const after = loadLedger({ dir }).items;
     return events.filter((e) => e.e === 'capture').map((e) => after.get(e.id));
   });
+  return { recorded, why: null };
 }
 
 export function normId(s) {

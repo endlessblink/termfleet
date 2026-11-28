@@ -32,7 +32,7 @@ import { mergeHookResults, projectSyncHook } from './lib/agent-sync-hook.mjs';
 import { stripOpenRequestReminder } from '../termcontrol/bridge/bot-request-panel.mjs';
 import { testingHandoffProblem, readyThisTurn } from '../termcontrol/bridge/bot-testing.mjs';
 import {
-  captureMessage, captureCardAnswer, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
+  captureMessage, captureCardAnswer, modelToolInput, ownerTextOf, stripMachinePrompt, projectOf, stopProblem, escalate, briefedIds, briefItems, briefBlock, ledgerDir,
   markItem, record, addTopic, setTopicVisual, normId, itemsView, itemsText, evidenceProblem, answerProblem, loadLedger, accountPartialStop, assignedOpenFor, clip as clipItem,
 } from '../termcontrol/bridge/requirements.mjs';
 import { writeRequestDoc, requestDocsDir } from '../termcontrol/bridge/request-docs.mjs';
@@ -464,7 +464,15 @@ export function hook(payload, { readLines = null, env = process.env, cacheDir } 
   if (/^PostToolUse$/i.test(event)) {
     const source = sourceOf(payload, env);
     if (payload?.tool_name === 'AskUserQuestion' && !requestIds && source && ledgerOn(env, readLines)) {
-      try { captureCardAnswer(payload, { dir: reqDir(env), source, project: projectFor(payload, env) }); } catch { /* a missed record never blocks his answer */ }
+      // Who wrote the answers is read from the session record's own copy of the call (the model's input), never guessed from
+      // where the answers sit. Nothing is recorded silently: a refusal or a failure prints one line (28 Nov).
+      let why;
+      try {
+        let lines = [];
+        try { lines = transcript ? (readLines ? readLines(transcript) : tail(transcript, 8 * 1024 * 1024).split('\n')) : []; } catch { lines = []; }
+        why = captureCardAnswer(payload, { dir: reqDir(env), source, project: projectFor(payload, env), modelInput: modelToolInput(lines, payload.tool_use_id) }).why;
+      } catch (error) { why = `recording failed (${String(error?.message || error).slice(0, 120)})`; }
+      if (why && why !== 'the card came back with no answers') return { systemMessage: `Card answer not recorded: ${why}.` };
     }
     return null;
   }
