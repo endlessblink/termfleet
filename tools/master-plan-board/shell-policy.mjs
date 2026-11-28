@@ -39,14 +39,16 @@ export function shellCommands(text, depth = 0) {
   return commands.flatMap((original) => {
     let w = original.slice();
     while (/^[A-Za-z_][A-Za-z_0-9]*=/.test(w[0] || '')) w.shift();
-    while (['env', 'command', 'exec'].includes(path.basename(w[0] || ''))) {
+    while (['env', 'command', 'exec', 'rtk'].includes(path.basename(w[0] || ''))) {
       const wrapper = path.basename(w.shift());
+      if (wrapper === 'rtk' && w[0] === 'proxy') w.shift();
       while (w.length && (w[0].startsWith('-') || /^[A-Za-z_][A-Za-z_0-9]*=/.test(w[0]))) {
         const arg = w.shift();
         if (wrapper === 'env' && ['-u', '--unset'].includes(arg)) w.shift();
         if (wrapper === 'env' && ['-C', '--chdir', '-S', '--split-string'].includes(arg)) throw Error('env directory/string wrapper needs a shell-specific check');
       }
     }
+    if (path.basename(w[0] || '') === 'lean-ctx' && w[1] === '-c' && w[2]) return shellCommands(w.slice(2).join(' '), depth + 1);
     if (/^(ba|z|da)?sh$/.test(path.basename(w[0] || '')) && /^-[a-z]*c$/.test(w[1] || '') && w[2]) return shellCommands(w[2], depth + 1);
     const redirects = [];
     w = w.map((value, i) => { if (value.startsWith('\0')) { redirects.push(i); return value.slice(1); } return value; });

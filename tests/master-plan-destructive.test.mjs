@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 process.env.MASTER_PLAN_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-destructive-home-'));
 test.after(() => fs.rmSync(process.env.MASTER_PLAN_HOME, { recursive: true, force: true }));
-const base = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../tools/master-plan-board');
+const base = process.env.MASTER_PLAN_TEST_BOARD || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../tools/master-plan-board');
 const { openBoard } = await import(path.join(base, 'board.mjs'));
 const git = (cwd, ...args) => {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
@@ -75,7 +75,7 @@ test('claimed agents write only inside their folder without symlink escapes or b
 
 test('connected shell names and nested env wrappers keep the same destructive checks', (t) => {
   const p = fixture(t);
-  for (const command of ['env -u FOO git reset --hard', 'env --unset=FOO git clean -fd', 'command env git push --force']) {
+  for (const command of ['env -u FOO git reset --hard', 'env --unset=FOO git clean -fd', 'command env git push --force', "lean-ctx -c 'git reset --hard'", 'rtk git clean -fd']) {
     assert.equal(p.run('mcp__lean_ctx__ctx_shell', { command }).status, 2, command);
   }
 });
