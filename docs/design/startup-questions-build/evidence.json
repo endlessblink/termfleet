@@ -1,0 +1,57 @@
+{
+  "kind": "isolated-component-preview",
+  "generated": "2026-11-28T22:39:53.995Z",
+  "approvedSource": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/docs/design/parallel-agents-2026-11-29",
+  "localFonts": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/.worktrees/start-questions/node_modules/@fontsource/rubik/files",
+  "externalRequests": "blocked",
+  "files": [
+    {
+      "file": "card-phone-approved.png",
+      "sha256": "f12557803dedf89b6cb55907544a655e7034e039b5b2730a494275886bfed1a3"
+    },
+    {
+      "file": "card-phone-component.png",
+      "sha256": "f12557803dedf89b6cb55907544a655e7034e039b5b2730a494275886bfed1a3"
+    },
+    {
+      "file": "card-phone-comparison.png",
+      "sha256": "d8354b22a54681930a44d3e398ca7b5fc262a64ff33e8086ce847b874d35a905"
+    },
+    {
+      "file": "setting-phone-approved.png",
+      "sha256": "4f6c08a84ab3ee3cb88a743b0c4280e96fe56cc9ef889d48709a339c681f33a1"
+    },
+    {
+      "file": "setting-phone-component.png",
+      "sha256": "4f6c08a84ab3ee3cb88a743b0c4280e96fe56cc9ef889d48709a339c681f33a1"
+    },
+    {
+      "file": "setting-phone-comparison.png",
+      "sha256": "bf365d03773b1be6765e0cbad7230daf86070d8a85cebe2f2642dc0609892b4b"
+    },
+    {
+      "file": "card-desktop-approved.png",
+      "sha256": "aa6bec8f70aae8ac39cf132d7574c250f5ab70ec0ebd6f4687b2f0fa2cdbeafe"
+    },
+    {
+      "file": "card-desktop-component.png",
+      "sha256": "aa6bec8f70aae8ac39cf132d7574c250f5ab70ec0ebd6f4687b2f0fa2cdbeafe"
+    },
+    {
+      "file": "card-desktop-comparison.png",
+      "sha256": "2db755a4f20e5b5b0071ea537d69b28b1d1ae9e84ad18a6eff766a0c1bc4f9d1"
+    },
+    {
+      "file": "setting-desktop-approved.png",
+      "sha256": "2ac3077bc660971da58fd0db2599371df7575ca43560f07cae1f1d793244b727"
+    },
+    {
+      "file": "setting-desktop-component.png",
+      "sha256": "2ac3077bc660971da58fd0db2599371df7575ca43560f07cae1f1d793244b727"
+    },
+    {
+      "file": "setting-desktop-comparison.png",
+      "sha256": "6210b8e7bbf538156a84fb3ca182d493c607c39b9a2d8c859b9c97f5d425430a"
+    }
+  ]
+}
