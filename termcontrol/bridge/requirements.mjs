@@ -426,6 +426,40 @@ export function captureMessage({ text, msgId = null, at = Date.now(), project, s
   });
 }
 
+/** R-35696: his answer on a question card, recorded as his own words with its own id. Read only from the card's result, which his click
+ * fills in; a card whose input already carried answers was answered by an agent, so nothing is recorded. One entry per card answer
+ * (the call id keeps a repeated hook from recording it twice). It is his answer to a question, not new work, so it is marked context. */
+export function captureCardAnswer(payload, { dir = ledgerDir(), source, project, at = Date.now() } = {}) {
+  if (payload?.tool_name !== 'AskUserQuestion' || !source || !project) return [];
+  const input = payload.tool_input || {}, result = payload.tool_response;
+  if (input.answers && Object.keys(input.answers).length) return [];
+  if (!result || typeof result !== 'object' || !result.answers || typeof result.answers !== 'object') return [];
+  const questions = Array.isArray(result.questions) ? result.questions : Array.isArray(input.questions) ? input.questions : [];
+  const call = String(payload.tool_use_id || payload.tool_call_id || '');
+  const out = [];
+  return withLock(dir, () => {
+    const { items } = loadLedger({ dir });
+    let n = Math.max(0, ...[...items.values()].map((it) => it.n || 0));
+    const events = [];
+    questions.forEach((q, index) => {
+      const answer = String(result.answers[q?.question] ?? '').trim();
+      if (!answer || !q?.question) return;
+      const msgId = `card:${call || payload.session_id || 'x'}:${index}`;
+      if ([...items.values()].some((it) => it.msgId === msgId)) return;
+      const labels = (q.options || []).map((o) => String(o?.label || '').trim());
+      const kind = labels.includes(answer) ? 'card-press' : 'card-words';
+      n += 1;
+      events.push({ v: STORE_VERSION, e: 'capture', id: `R-${n}`, n, words: answer, msgId, at, project, source, askN: null, part: 1, of: 1, kind, topics: [],
+        question: String(q.question), options: labels, session: payload.session_id || null, call: call || null });
+      events.push({ v: STORE_VERSION, e: 'status', id: `R-${n}`, status: 'context', note: 'His answer on a question card', at, recordedAt: at });
+    });
+    if (!events.length) return out;
+    append(dir, events);
+    const after = loadLedger({ dir }).items;
+    return events.filter((e) => e.e === 'capture').map((e) => after.get(e.id));
+  });
+}
+
 export function normId(s) {
   const m = /^R-?(\d+)$/i.exec(String(s || '').trim());
   return m ? `R-${Number(m[1])}` : null;

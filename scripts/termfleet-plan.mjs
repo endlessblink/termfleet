@@ -49,6 +49,10 @@ if (!command || command === 'list') {
   const { ledgerHasRequest } = await import('./lib/design-gate.mjs');
   if (/^R-\d+$/.test(words)) {
     if (!ledgerHasRequest(words)) { process.stderr.write(`${words} is not one of Noam's recorded requests.\n`); process.exit(1); }
+    // R-35696: a press on a question card counts only for the mockup that card names, and only when the option approves.
+    const { cardApproval } = await import('./lib/design-gate.mjs');
+    const card = cardApproval(words, (await import('node:path')).resolve(file));
+    if (!card.ok && !/is not a press on a question card/.test(card.why || '')) { process.stderr.write(`${card.why}.\n`); process.exit(1); }
   } else {
     if (!/^[0-9a-f]{6,}$/.test(words)) { process.stderr.write('Give the id of his own words: --owner-words <id> (termfleet-team verify lists them) or his request id R-<n>.\n'); process.exit(1); }
     const v = spawnSync('termfleet-team', ['verify', words], { encoding: 'utf8' });
