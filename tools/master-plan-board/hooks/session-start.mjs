@@ -6,16 +6,23 @@ import path from 'node:path';
 import { openBoard, worktreeOf } from '../board.mjs';
 
 const when = (t) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
-const out = (text) => { process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } })); process.exit(0); };
+// Antigravity (conversationId, workspacePaths; no hook_event_name) takes its words as an injected system message and always wants JSON.
+let agy = false;
+const out = (text) => {
+  process.stdout.write(JSON.stringify(agy ? { injectSteps: [{ systemMessage: { systemMessage: text } }] } : { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: text } }));
+  process.exit(0);
+};
+const quiet = () => { if (agy) process.stdout.write('{}'); process.exit(0); };
 
 let raw = '';
 process.stdin.on('data', (d) => { raw += d; });
 process.stdin.on('end', () => {
   let payload = {};
   try { payload = JSON.parse(raw || '{}'); } catch { /* defaults */ }
-  const at = path.resolve(payload.worktree || payload.cwd || process.cwd());
+  agy = !payload.hook_event_name && 'conversationId' in payload;
+  const at = path.resolve(payload.worktree || payload.cwd || (agy && payload.workspacePaths?.[0]) || process.cwd());
   const wt = worktreeOf(at);
-  if (!wt) process.exit(0);
+  if (!wt) quiet();
   if (!fs.existsSync(path.join(wt, 'MASTER_PLAN.md'))) out('This project has no board (no MASTER_PLAN.md), so claims are not kept or enforced here.');
   let board;
   try {
@@ -25,5 +32,5 @@ process.stdin.on('end', () => {
     if (!open.length) out(`Board: nothing is claimed in this project right now. Claim your piece before your first write${cfg?.door ? ` (${cfg.door})` : ''}.`);
     const lines = open.map((c) => `- ${c.owner} holds ${c.task || 'a piece'}: worktree ${c.worktree ? path.relative(path.dirname(board.project.common), c.worktree) || '.' : '-'}, branch ${c.branch || '-'}, since ${when(c.since)} UTC${c.stale ? ` (no sign of life since ${when(c.seen)} UTC: it blocks nobody and can be taken over)` : ''}`);
     out(`Board, open claims (do not write, stash, reset, check out, merge or rebase what someone else holds):\n${lines.join('\n')}`);
-  } catch { process.exit(0); } finally { board?.close(); }
+  } catch { quiet(); } finally { board?.close(); }
 });

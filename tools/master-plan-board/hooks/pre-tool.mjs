@@ -13,11 +13,49 @@ import { openBoard, worktreeOf, snapshotOf, snapshotDiff } from '../board.mjs';
 
 const OFF_FILE = path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 const notes = [];
-const say = () => { if (notes.length) process.stdout.write(JSON.stringify({ systemMessage: `master-plan board: ${notes.join(' ')}` })); };
+// Whose shape the answer takes. Claude Code and Codex share one contract (exit 2 with the reason on stderr refuses; a systemMessage is
+// shown). Antigravity ('agy') always wants JSON on stdout with exit 0: {"decision":"deny","reason"} refuses, {} is "no opinion" (its
+// own rules then decide, as if the hook were not there), and words for the agent go in before its next model call (injectSteps).
+let shape = 'claude', invocation = false;
+const answer = (value) => process.stdout.write(JSON.stringify(value));
+const say = () => {
+  if (shape === 'agy') { answer(invocation && notes.length ? { injectSteps: [{ ephemeralMessage: `master-plan board: ${notes.join(' ')}` }] } : {}); return; }
+  if (notes.length) answer({ systemMessage: `master-plan board: ${notes.join(' ')}` });
+};
 const letThrough = (why) => {
-  process.stdout.write(JSON.stringify({ systemMessage: `master-plan board: could not check (${String(why).slice(0, 160)}); this call was let through.` }));
+  answer(shape === 'agy' ? {} : { systemMessage: `master-plan board: could not check (${String(why).slice(0, 160)}); this call was let through.` });
   process.exit(0);
 };
+const block = (text) => {
+  if (shape === 'agy') { answer({ decision: 'deny', reason: text }); process.exit(0); }
+  process.stderr.write(`${text}\n`);
+  process.exit(2);
+};
+// Antigravity (contract from its own bundled "Lifecycle Hooks" document): tool names are its step types in lower case; arguments are
+// named like TargetFile, AbsolutePath, CommandLine, Cwd. A tool this list does not know is left alone (the git floor still holds).
+const AGY_SHELL = /^(run_command|shell_exec)$/;
+const AGY_WRITE = /^(write_to_file|replace_file_content|multi_replace_file_content|code_action|propose_code|file_change|edit_notebook|write_blob|move|delete_directory|delete_file|create_file|rename_file)$/;
+const agyPaths = (args) => {
+  const out = [];
+  const walk = (value, key, depth) => {
+    if (typeof value === 'string') { if (/(file|path|notebook|directory|dir|uri)$/i.test(key) && value) out.push(value.replace(/^file:\/\//, '')); return; }
+    if (depth > 2 || !value || typeof value !== 'object') return;
+    for (const [k, v] of Array.isArray(value) ? value.map((item) => [key, item]) : Object.entries(value)) walk(v, k, depth + 1);
+  };
+  walk(args, '', 0);
+  return out;
+};
+function normalise(p) {
+  if (p.hook_event_name || (!('conversationId' in p) && !p.toolCall)) return p;
+  shape = 'agy'; invocation = !p.toolCall;
+  const name = p.toolCall?.name || '', args = p.toolCall?.args && typeof p.toolCall.args === 'object' ? p.toolCall.args : {};
+  const cwd = (Array.isArray(p.workspacePaths) && p.workspacePaths[0]) || process.cwd();
+  let tool = '', input = {};
+  if (AGY_SHELL.test(name)) { tool = 'shell'; input = { command: String(args.CommandLine ?? args.Command ?? args.command ?? ''), cwd: args.Cwd || args.cwd || undefined }; }
+  else if (name === 'git_commit') { tool = 'shell'; input = { command: 'git commit', cwd: args.Cwd || args.RepoPath || undefined }; }
+  else if (AGY_WRITE.test(name)) { tool = 'agy_write'; input = { files: agyPaths(args) }; }
+  return { session_id: p.conversationId || null, cwd, tool_name: tool, tool_input: input };
+}
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'mcp__lean-ctx__ctx_patch']);
 const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'shell', 'local_shell', 'exec_command', 'unified_exec', 'shell_command', 'container.exec']);
@@ -40,19 +78,16 @@ const refuse = (holder, what) => {
     notes.push(`${what} is claimed by ${holder.owner} (${holder.task || 'no task'}), but it has shown no sign of life since ${when(holder.seen)} UTC, so it does not block you. If you continue there, take it over through the door (claim --take-over).`);
     return;
   }
-  process.stderr.write(`Refused: ${what} is held by ${holder.owner} (${holder.task || 'no task'}) since ${when(holder.since)} UTC, `
+  block(`Refused: ${what} is held by ${holder.owner} (${holder.task || 'no task'}) since ${when(holder.since)} UTC, `
     + `worktree ${holder.worktree || '-'}, branch ${holder.branch || '-'}. Work in your own worktree, or ask the holder to release it `
-    + `(the project's door: claims / release). Nothing was changed.\n`);
-  process.exit(2);
+    + `(the project's door: claims / release). Nothing was changed.`);
 };
 const refuseHooks = (command) => {
-  process.stderr.write(`Refused: "${command.slice(0, 120)}" switches git's own hooks off or points them elsewhere (core.hooksPath), which would let `
-    + `everything past the project's git-level guard. Run the command without it. Nothing was changed.\n`);
-  process.exit(2);
+  block(`Refused: "${command.slice(0, 120)}" switches git's own hooks off or points them elsewhere (core.hooksPath), which would let `
+    + `everything past the project's git-level guard. Run the command without it. Nothing was changed.`);
 };
 const refuseRendered = (file, door) => {
-  process.stderr.write(`Refused: ${file} is rendered from the project's board; a hand edit is overwritten or blocks the door. Change it through the door (${door}). Nothing was changed.\n`);
-  process.exit(2);
+  block(`Refused: ${file} is rendered from the project's board; a hand edit is overwritten or blocks the door. Change it through the door (${door}). Nothing was changed.`);
 };
 
 /** Shell words of one command segment, quotes respected (enough for the commands agents type). */
@@ -96,14 +131,22 @@ function main(payload) {
     if (holder && !mine(holder)) refuse(holder, `the worktree of ${what}`);
   };
   try {
-    // Sign of life: this session's own claims are seen now (the dead-holder rule counts from here).
-    if (session && actingWorktree) { try { boardFor(actingWorktree)?.heartbeat(session); } catch { /* a missed heartbeat is not a refusal */ } }
-    // Someone else's change in a worktree this session holds (R-36758): compared with what it looked like after this session's own last
-    // call (hooks/post-tool.mjs). A notice, once, never a refusal: this is how an agent without hooks is still caught.
-    if (session && actingWorktree) {
+    // Sign of life: this session's own claims are seen now (the dead-holder rule counts from here), and so is a claim with no session
+    // while someone works in its worktree.
+    if (actingWorktree) {
       try {
         const b = boardFor(actingWorktree);
-        for (const c of (b?.openClaims() || []).filter((x) => x.session === session && x.worktree)) {
+        if (session) b?.heartbeat(session);
+        for (const c of (b?.openClaims() || []).filter((x) => !x.session && mine(x))) b.touch(c.id);
+      } catch { /* a missed heartbeat is not a refusal */ }
+    }
+    // Someone else's change in a worktree this session holds (R-36758): compared with what it looked like after this session's own last
+    // call (hooks/post-tool.mjs). A notice, once, never a refusal: this is how an agent without hooks is still caught.
+    // Antigravity cannot be told anything in a tool answer, so there the notice waits for its next model call (PreInvocation).
+    if (actingWorktree && (shape !== 'agy' || invocation)) {
+      try {
+        const b = boardFor(actingWorktree);
+        for (const c of (b?.openClaims() || []).filter((x) => x.worktree && mine(x))) {
           const was = b.record('snapshot', String(c.id)), now = snapshotOf(c.worktree);
           if (was) {
             const d = snapshotDiff(was, now), parts = [];
@@ -116,6 +159,7 @@ function main(payload) {
         }
       } catch { /* a missed notice is not a refusal */ }
     }
+    if (tool === 'agy_write') { for (const file of input.files) checkWrite(path.resolve(acting, file)); return; }
     if (WRITE_TOOLS.has(tool)) {
       const file = input.file_path || input.notebook_path || input.path;
       if (file) checkWrite(path.resolve(input.cwd || acting, file));
@@ -204,7 +248,7 @@ let raw = '';
 process.stdin.on('data', (d) => { raw += d; });
 process.stdin.on('end', () => {
   let payload;
-  try { payload = JSON.parse(raw || '{}'); } catch { letThrough('its input was not readable'); }
+  try { payload = normalise(JSON.parse(raw || '{}')); } catch { letThrough('its input was not readable'); }
   const run = () => {
     try { main(payload); } catch (e) { letThrough(e.message); }
     say();

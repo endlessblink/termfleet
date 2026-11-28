@@ -6,7 +6,7 @@
 //   door.mjs who <path>        who holds the worktree that path is in
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
-//   door.mjs agent codex on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
+//   door.mjs agent codex|antigravity on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
 //                              file as it was is kept beside it)
 //   door.mjs floor on | off | status  the git-level guard of this repository: git itself refuses to move a held branch or stash out
 //                              of a held worktree, for any agent and any plain git command (hooks/git-floor.mjs)
@@ -53,7 +53,30 @@ const AGENTS = {
     },
     after: 'Codex runs a new hook only after its owner has trusted it once in Codex itself, and only in sessions started after that',
   },
+  // Antigravity (contract from its own bundled "Lifecycle Hooks" document): one named hook in the workspace's .agents/hooks.json (the
+  // project's main checkout, or --workspace <dir>). Tool events are grouped under a matcher, the others are flat handler lists. Its
+  // notices arrive before a model call (PreInvocation), since a tool answer cannot carry words. Every handler ends in "no opinion" if
+  // the guard cannot even start, so Antigravity's tools never hang on it.
+  antigravity: {
+    name: 'Antigravity',
+    file: () => {
+      const here = locate();
+      const workspace = flags.get('workspace') || (path.basename(here.common) === '.git' ? path.dirname(here.common) : here.worktree);
+      return path.join(path.resolve(workspace), '.agents', 'hooks.json');
+    },
+    events: (config, create) => (create ? (config[AGY_NAME] ||= {}) : config[AGY_NAME] || {}),
+    entries: {
+      SessionStart: () => agyHook('session-start.mjs'),
+      PreInvocation: () => agyHook('pre-tool.mjs'),
+      PreToolUse: () => ({ matcher: '*', hooks: [agyHook('pre-tool.mjs')] }),
+      PostToolUse: () => ({ matcher: '*', hooks: [agyHook('post-tool.mjs')] }),
+    },
+    tidy: (config) => { if (config[AGY_NAME] && !Object.keys(config[AGY_NAME]).length) delete config[AGY_NAME]; },
+    after: 'Antigravity loads a workspace\'s hooks after the folder is trusted and its hooks are reloaded',
+  },
 };
+const AGY_NAME = 'master-plan-board';
+const agyHook = (script) => { const h = hook(script); return { ...h, command: `"${process.execPath}" ${h.command.slice('node '.length)} || echo '{}'` }; };
 function floorPlace() {
   const here = locate();
   const out = spawnSync('git', ['-C', here.worktree, 'rev-parse', '--git-path', 'hooks'], { encoding: 'utf8' });
@@ -94,7 +117,7 @@ try {
     const config = read() || {};
     const events = agent.events(config, false);
     const ours = (h) => typeof h?.command === 'string' && h.command.includes(HOOKS_MARK);
-    const has = (event) => (events?.[event] || []).some((g) => (g.hooks || []).some(ours));
+    const has = (event) => (events?.[event] || []).some((g) => ours(g) || (g.hooks || []).some(ours));
     const registered = Object.keys(agent.entries).filter(has);
     const write = () => {
       if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.before-master-plan-board-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`);
@@ -114,7 +137,7 @@ try {
       if (registered.length) {
         for (const event of Object.keys(events)) {
           if (!Array.isArray(events[event])) continue;
-          events[event] = events[event].map((g) => (Array.isArray(g.hooks) && g.hooks.some(ours) ? { ...g, hooks: g.hooks.filter((h) => !ours(h)) } : g)).filter((g) => !Array.isArray(g.hooks) || g.hooks.length);
+          events[event] = events[event].filter((g) => !ours(g)).map((g) => (Array.isArray(g.hooks) && g.hooks.some(ours) ? { ...g, hooks: g.hooks.filter((h) => !ours(h)) } : g)).filter((g) => !Array.isArray(g.hooks) || g.hooks.length);
           if (!events[event].length) delete events[event];
         }
         agent.tidy?.(config);
