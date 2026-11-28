@@ -1,11 +1,23 @@
 #!/usr/bin/env node
 // Before a tool runs (S2.123 phase 2): refuses a write or a git action against a worktree or branch someone else holds on the project's
 // board, and a hand edit of a project's rendered plan files, naming the holder. Exit 2 with the reason on stderr refuses (Claude Code
-// and Codex both read that). Anything this hook cannot judge (no project, no board, unreadable input) is let through: a broken guard
-// must never stop every agent on the machine. Reading is never refused.
+// and Codex both read that). Reading is never refused.
+// Fail-open (R-36742): anything this hook cannot judge (unreadable input, an unreadable board, an error, or more than 2 s) is let
+// through with one visible line; a broken guard must never stop every agent on the machine. Outside any project it says nothing.
+// The one switch: MASTER_PLAN_GATE=off, or the machine-wide file ~/.config/master-plan/gate.off (door.mjs off / on).
+// A dead holder (R-36741): a claim with no sign of life for 30 min (STALE_MS) is stale and never refuses; the agent is told so.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { openBoard, worktreeOf } from '../board.mjs';
+
+const OFF_FILE = path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
+const notes = [];
+const say = () => { if (notes.length) process.stdout.write(JSON.stringify({ systemMessage: `master-plan board: ${notes.join(' ')}` })); };
+const letThrough = (why) => {
+  process.stdout.write(JSON.stringify({ systemMessage: `master-plan board: could not check (${String(why).slice(0, 160)}); this call was let through.` }));
+  process.exit(0);
+};
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'mcp__lean-ctx__ctx_patch']);
 const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'shell', 'local_shell', 'exec_command']);
@@ -15,6 +27,10 @@ const WRITERS = new Set(['cp', 'mv', 'rm', 'touch', 'truncate', 'tee', 'ln', 'in
 
 const when = (t) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
 const refuse = (holder, what) => {
+  if (holder.stale) {   // a dead holder blocks nobody
+    notes.push(`${what} is claimed by ${holder.owner} (${holder.task || 'no task'}), but it has shown no sign of life since ${when(holder.seen)} UTC, so it does not block you. If you continue there, take it over through the door (claim --take-over).`);
+    return;
+  }
   process.stderr.write(`Refused: ${what} is held by ${holder.owner} (${holder.task || 'no task'}) since ${when(holder.since)} UTC, `
     + `worktree ${holder.worktree || '-'}, branch ${holder.branch || '-'}. Work in your own worktree, or ask the holder to release it `
     + `(the project's door: claims / release). Nothing was changed.\n`);
@@ -48,7 +64,9 @@ function main(payload) {
   const boardFor = (dir) => {
     const wt = worktreeOf(dir);
     if (!wt) return null;
-    if (!boards.has(wt)) { try { boards.set(wt, openBoard({ cwd: wt })); } catch { boards.set(wt, null); } }
+    if (!boards.has(wt)) {
+      try { boards.set(wt, openBoard({ cwd: wt, busyMs: 1000 })); } catch (e) { boards.set(wt, null); letThrough(`the board of ${wt} cannot be read: ${e.message}`); }
+    }
     return boards.get(wt);
   };
   // A claim bound to a session belongs to that session only, wherever it works; standing in the worktree does not make another agent its
@@ -64,6 +82,8 @@ function main(payload) {
     if (holder && !mine(holder)) refuse(holder, `the worktree of ${what}`);
   };
   try {
+    // Sign of life: this session's own claims are seen now (the dead-holder rule counts from here).
+    if (session && actingWorktree) { try { boardFor(actingWorktree)?.heartbeat(session); } catch { /* a missed heartbeat is not a refusal */ } }
     if (WRITE_TOOLS.has(tool)) {
       const file = input.file_path || input.notebook_path || input.path;
       if (file) checkWrite(path.resolve(input.cwd || acting, file));
@@ -124,11 +144,19 @@ function main(payload) {
   } finally { for (const b of boards.values()) b?.close(); }
 }
 
+if (process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(OFF_FILE)) process.exit(0);
+const timeout = Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) > 0 ? Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) : 2000;
+setTimeout(() => letThrough(`it took more than ${timeout} ms`), timeout);
 let raw = '';
 process.stdin.on('data', (d) => { raw += d; });
 process.stdin.on('end', () => {
   let payload;
-  try { payload = JSON.parse(raw || '{}'); } catch { process.exit(0); }
-  try { main(payload); } catch { /* cannot judge: let it through */ }
-  process.exit(0);
+  try { payload = JSON.parse(raw || '{}'); } catch { letThrough('its input was not readable'); }
+  const run = () => {
+    try { main(payload); } catch (e) { letThrough(e.message); }
+    say();
+    process.exit(0);
+  };
+  const stall = Number(process.env.MASTER_PLAN_HOOK_TEST_STALL_MS) || 0;   // tests only: proves the time limit holds
+  if (stall > 0) setTimeout(run, stall); else run();
 });

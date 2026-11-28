@@ -4,27 +4,41 @@
 //   door.mjs release --owner <name> --how shipped|let-go|handed [--to <name>] [--worktree <dir>] [--branch <name>] [--task <id>]
 //   door.mjs claims            open claims (who, task, worktree, branch, since)
 //   door.mjs who <path>        who holds the worktree that path is in
+//   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
+//   claim --take-over          take over a claim whose holder shows no sign of life (stale); recorded as expired
 // Worktree and branch default to where the command is run. A refusal exits 3 and names the holder.
+// Also off for one process: MASTER_PLAN_GATE=off.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { openBoard, locate } from './board.mjs';
+export const offFile = () => path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 
 const [command, ...rest] = process.argv.slice(2);
 const flags = new Map(), positional = [];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith('--')) { positional.push(rest[i]); continue; }
   const key = rest[i].slice(2);
-  if (key === 'main') { flags.set(key, true); continue; }
+  if (key === 'main' || key === 'take-over') { flags.set(key, true); continue; }
   flags.set(key, rest[++i]);
 }
 const say = (line) => process.stdout.write(`${line}\n`);
 const when = (t) => new Date(t).toISOString().replace('T', ' ').slice(0, 16);
 let board;
 try {
+  if (command === 'off' || command === 'on') {
+    if (command === 'off') { fs.mkdirSync(path.dirname(offFile()), { recursive: true }); fs.writeFileSync(offFile(), `off since ${new Date().toISOString()}\n`); }
+    else fs.rmSync(offFile(), { force: true });
+    say(command === 'off' ? 'board refusals are OFF for every session on this machine' : 'board refusals are on');
+    process.exit(0);
+  }
   board = openBoard();
   const here = locate();
   if (command === 'claim') {
     const worktree = flags.get('worktree') || (flags.has('branch') ? null : here.worktree);
     const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session: flags.get('session') || null,
-      worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch) });
+      worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch), takeOver: flags.has('take-over') });
+    if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);
   } else if (command === 'release') {
     const hasTarget = flags.has('worktree') || flags.has('branch') || flags.has('task');

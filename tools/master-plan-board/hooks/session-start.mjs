@@ -23,7 +23,7 @@ process.stdin.on('end', () => {
     const open = board.openClaims();
     const cfg = (() => { try { return JSON.parse(fs.readFileSync(path.join(wt, '.master-plan.json'), 'utf8')); } catch { return null; } })();
     if (!open.length) out(`Board: nothing is claimed in this project right now. Claim your piece before your first write${cfg?.door ? ` (${cfg.door})` : ''}.`);
-    const lines = open.map((c) => `- ${c.owner} holds ${c.task || 'a piece'}: worktree ${c.worktree ? path.relative(path.dirname(board.project.common), c.worktree) || '.' : '-'}, branch ${c.branch || '-'}, since ${when(c.since)} UTC`);
+    const lines = open.map((c) => `- ${c.owner} holds ${c.task || 'a piece'}: worktree ${c.worktree ? path.relative(path.dirname(board.project.common), c.worktree) || '.' : '-'}, branch ${c.branch || '-'}, since ${when(c.since)} UTC${c.stale ? ` (no sign of life since ${when(c.seen)} UTC: it blocks nobody and can be taken over)` : ''}`);
     out(`Board, open claims (do not write, stash, reset, check out, merge or rebase what someone else holds):\n${lines.join('\n')}`);
   } catch { process.exit(0); } finally { board?.close(); }
 });

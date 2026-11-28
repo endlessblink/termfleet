@@ -16,6 +16,9 @@ function sqlite() {
 }
 
 const HOW = new Set(['shipped', 'let-go', 'handed']);
+/** A claim with no sign of life for this long is stale: it blocks nobody, and anyone may take it over (recorded as expired). The
+ * holder's own tool calls are its sign of life (hooks/pre-tool.mjs), and so is claiming again through the door. */
+export const STALE_MS = (Number(process.env.MASTER_PLAN_CLAIM_STALE_MIN) > 0 ? Number(process.env.MASTER_PLAN_CLAIM_STALE_MIN) : 30) * 60_000;
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const git = (cwd, ...args) => {
   const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
@@ -41,22 +44,24 @@ export function worktreeOf(file) {
 
 class ClaimRefused extends Error {
   constructor(holder) {
-    super(`held by ${holder.owner} since ${new Date(holder.since).toISOString()} (${holder.task || 'no task'}; worktree ${holder.worktree || '-'}; branch ${holder.branch || '-'})`);
+    super(`held by ${holder.owner} since ${new Date(holder.since).toISOString()} (${holder.task || 'no task'}; worktree ${holder.worktree || '-'}; branch ${holder.branch || '-'})`
+      + (holder.stale ? `; no sign of life since ${new Date(holder.seen).toISOString()}, so it can be taken over (--take-over)` : ''));
     this.holder = holder;
   }
 }
 
 const row = (r) => r && ({ id: r.id, task: r.task, owner: r.owner, session: r.session, worktree: r.worktree, branch: r.branch,
-  since: r.since, seen: r.seen, released: r.released, releasedHow: r.released_how, to: r.handed_to });
+  since: r.since, seen: r.seen, released: r.released, releasedHow: r.released_how, to: r.handed_to,
+  stale: r.released == null && Date.now() - r.seen > STALE_MS });
 
 /** Opens the project's board. `file` overrides where it lives (MASTER_PLAN_BOARD does too). */
-export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_BOARD } = {}) {
+export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_BOARD, busyMs = 10_000 } = {}) {
   const here = locate(cwd);
   const boardFile = file || path.join(here.common, 'master-plan', 'board.db');
   fs.mkdirSync(path.dirname(boardFile), { recursive: true });
   const { DatabaseSync } = sqlite();
   const db = new DatabaseSync(boardFile);
-  db.exec('PRAGMA busy_timeout=10000');
+  db.exec(`PRAGMA busy_timeout=${Math.max(0, Math.floor(busyMs))}`);
   // Two agents opening a new board at the same second: switching it to WAL takes the whole file, and SQLite does not wait for that
   // on its own ("database is locked", seen 28 Nov under load). Retry the setup for up to 5 s; every later write waits by busy_timeout.
   const setup = () => db.exec(`PRAGMA journal_mode=WAL;
@@ -80,14 +85,20 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
     openClaims: open,
     claims: ({ all = false } = {}) => (all ? db.prepare('SELECT * FROM claims ORDER BY id').all().map(row) : open()),
     /** Take a piece. Refused, naming the holder, when its worktree or branch is held by someone else; the same owner refreshes it. */
-    claim({ task = null, owner, session = null, worktree = null, branch = null, now = Date.now() }) {
+    claim({ task = null, owner, session = null, worktree = null, branch = null, takeOver = false, now = Date.now() }) {
       if (!owner) throw Error('a claim needs an owner');
       if (!worktree && !branch) throw Error('a claim needs a worktree or a branch');
       const wt = worktree ? real(worktree) : null;
       return tx(() => {
         const held = clash(open(), { worktree: wt, branch });
+        // A dead holder's claim (stale) is taken over only when asked, and the board records it: released as expired, handed to the new owner.
+        if (held && held.owner !== owner && takeOver && held.stale) {
+          db.prepare('UPDATE claims SET released=?, released_how=?, handed_to=? WHERE id=?').run(now, 'expired', owner, held.id);
+          const r = db.prepare('INSERT INTO claims (task, owner, session, worktree, branch, since, seen) VALUES (?,?,?,?,?,?,?)').run(task ?? held.task, owner, session, wt ?? held.worktree, branch ?? held.branch, now, now);
+          return { ...row(db.prepare('SELECT * FROM claims WHERE id=?').get(r.lastInsertRowid)), tookOver: held };
+        }
         if (held && held.owner !== owner) throw new ClaimRefused(held);
-        if (held) { db.prepare('UPDATE claims SET seen=?, task=COALESCE(?, task) WHERE id=?').run(now, task, held.id); return { ...held, seen: now }; }
+        if (held) { db.prepare('UPDATE claims SET seen=?, task=COALESCE(?, task), session=COALESCE(?, session) WHERE id=?').run(now, task, session, held.id); return { ...held, seen: now, stale: false }; }
         const r = db.prepare('INSERT INTO claims (task, owner, session, worktree, branch, since, seen) VALUES (?,?,?,?,?,?,?)').run(task, owner, session, wt, branch, now, now);
         return row(db.prepare('SELECT * FROM claims WHERE id=?').get(r.lastInsertRowid));
       });
@@ -110,6 +121,11 @@ export function openBoard({ cwd = process.cwd(), file = process.env.MASTER_PLAN_
         }
         return { released: { ...held, released: now, releasedHow: how, to }, next };
       });
+    },
+    /** Sign of life: the open claims of this session are seen now (at most one write a minute). */
+    heartbeat(session, now = Date.now()) {
+      if (!session) return 0;
+      return Number(db.prepare('UPDATE claims SET seen=? WHERE released IS NULL AND session=? AND seen < ?').run(now, session, now - 60_000).changes || 0);
     },
     /** Who holds the worktree a path is in (or a branch). Null when nobody does. */
     holderOf({ path: file = null, branch = null }) {
