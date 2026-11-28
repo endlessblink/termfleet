@@ -72,6 +72,18 @@ test(`2. an open commitment wakes its bot at most ${COMMITMENT_WAKES} times, the
   assert.equal(g.asked.filter((p) => p.includes('[Commitment ')).length, 1, 'no wake after it was asked');
 });
 
+test('2b. turns the bridge adds under the same run never open another commitment or another wake: no loop', async (t) => {
+  // Found in the rehearsal on the coach's copy: after each wake its open work order started another turn under the same routine run,
+  // which restated the next step; without this rule each one opened a fresh commitment and woke the bot again, forever.
+  const f = setup(t, (p) => (p.includes('[Commitment ') ? 'מצאתי אותו.\n[kept: נמצא ב-/srv/x/review.html]' : `${MISSING}\n[next: לאתר את קובץ הבדיקה]`));
+  await f.runRoutine();
+  const cause = f.bots.lastCause.get(f.id);
+  for (let i = 0; i < 3; i++) { f.bots.queues.add(f.id, `[Event, not from Noam] keep going ${i}`, { cause, owes: 'reply' }); f.bots.drain(f.id); await f.idle(); }
+  assert.equal(f.commitments().length, 1, 'one run owns one commitment');
+  assert.equal(f.asked.filter((p) => p.includes('[Commitment ')).length, 1, 'one wake, then it was kept');
+  assert.equal(f.outcomes.length, 1, 'the run reports its outcome once, from the turn that took the routine itself');
+});
+
 test('3. what the bot learns closing it is kept on the commitment and the next run of the same routine reads it', async (t) => {
   const f = setup(t, (p, n) => (n === 1 ? `${MISSING}\n[next: לאתר את קובץ הבדיקה]` : n === 2 ? 'מצאתי אותו.\n[kept: דף הבדיקה נמצא עכשיו ב-/srv/eat/out/guided-20261128/review.html]' : 'עניתי.'));
   await f.runRoutine();

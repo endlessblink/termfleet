@@ -47,8 +47,11 @@ export class Commitments {
     const open = this.open(id);
     return (wake && open.find((c) => c.id === wake)) || (scope && open.filter((c) => sameScope(c.scope, scope)).at(-1)) || null;
   }
-  create(id, { words, scope, from = null }) {
-    return this.bots.append(id, { role: 'commitment', state: 'open', owner: id, scope, words: clean(words, 240), from, wakes: 0 });
+  /** One run of a routine, or one message of his, owns at most one commitment: every later turn the bridge adds under the same cause
+   * (a follow-up, a work-order nudge, a correction) answers for that one and never opens another. So the cost of a run is bounded. */
+  ofOrigin(id, origin) { return origin ? this.rows(id).filter((c) => c.origin === origin) : []; }
+  create(id, { words, scope, origin = null, from = null }) {
+    return this.bots.append(id, { role: 'commitment', state: 'open', owner: id, scope, origin, words: clean(words, 240), from, wakes: 0 });
   }
   change(id, rowId, patch) {
     let row = null;

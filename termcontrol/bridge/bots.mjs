@@ -1412,7 +1412,7 @@ export class Bots {
    * again, at most COMMITMENT_WAKES times, then withdrawn by the bridge. A new one is opened only from the reply's own [next: ..] line.
    * A routine's run reports its real outcome to the routine (onRoutineOutcome): not ok when something was left not done.
    */
-  keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered }) {
+  keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered, tookOrigin = true }) {
     const rows = this.messages(id), scope = scopeOf(cause, rows), wake = (texts || []).map(wakeOf).find(Boolean) || null;
     const card = asked?.question ? rows.findLast((m) => m.role === 'bot' && m.question && Number(m.at) >= (answered || 0)) : null;
     let target = this.commitments.target(id, { wake, scope }), opened = null;
@@ -1420,15 +1420,15 @@ export class Bots {
       if (closing?.kept) target = this.commitments.done(id, target, closing.kept);
       else if (closing?.dropped) target = this.commitments.withdraw(id, target, closing.dropped);
       else if (card) target = this.commitments.asked(id, target, card.id);
-    } else if (report?.next && scope && !(eventIds || []).length) {
-      target = opened = this.commitments.create(id, { words: report.next, scope, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
+    } else if (report?.next && scope && !(eventIds || []).length && !this.commitments.ofOrigin(id, cause?.of).length) {
+      target = opened = this.commitments.create(id, { words: report.next, scope, origin: cause?.of || null, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
     }
     if (target?.state === 'open' && (wake || opened)) {
       const words = this.commitments.wake(id, target);
       if (words) this.queues.add(id, words, { cause, owes: 'reply' });
       else this.commitments.withdraw(id, target, `not closed after ${COMMITMENT_WAKES} wakes`, 'bridge');
     }
-    if (cause?.kind === 'routine' && scope?.routine && !wake) {
+    if (cause?.kind === 'routine' && scope?.routine && !wake && tookOrigin) {
       const missing = report?.missing || [], open = target?.state === 'open';
       this.onRoutineOutcome?.(scope.routine, { ok: !missing.length && !open, ...(missing.length || open ? { reason: missing[0] || `next: ${target.words}` } : {}), at: this.now() });
     }
@@ -3545,6 +3545,8 @@ export class Bots {
       // TF-217: what this turn is owed to, from the entries it took (stored on them once); kept for what the bridge adds during and after it.
       // (An entry from before this rule has no stored cause: it is read from where it came, by the same rule as a new one.)
       const cause = turnCause(this.queues.inHand(id, ['taken']).map((e) => e.cause ? e : { ...e, cause: this.queues.causeOf(id, String(e.words || ''), e.of || null, e.eventId || null, this.read(id)) })); (this.lastCause ??= new Map()).set(id, cause);
+      // E-25: did this turn take the row that started its cause (the routine's run itself), not only something added after it?
+      const tookOrigin = Boolean(cause?.of) && this.queues.inHand(id, ['taken']).some((e) => e.of === cause.of);
       this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds, cause });
       this.returnIfReset(id);
       this.freshStartIfFull(id);
@@ -3870,7 +3872,7 @@ export class Bots {
       if (bot && bot.notify !== false && !result.stopped && !silent) {
         try { this.notify({ title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` }); } catch { /* never block a bot on a notification */ }
       }
-      if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered }); } catch (error) { console.error('[commitments]', error.message); } }
+      if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered, tookOrigin }); } catch (error) { console.error('[commitments]', error.message); } }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).
       this.queueLeftSteer(id);
       const completedEventIds = this.read(id)?.inflight?.eventIds || eventIds;
