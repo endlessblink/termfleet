@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Claude prompt hook: configured threshold defaults to 25%, auto, with 15-point
-// repeat advice. Injection and source freshness remain active even with advice off.
+// Claude prompt hook: advice is off unless TERMFLEET_CONTEXT_HANDOFF=ask|auto (25%, 15-point
+// repeat advice). Injection and source freshness remain active even with advice off.
 // PreToolUse checks late-source changes; usage advice still runs only on prompts.
 // There is no semantic comprehension receipt.
 import { contextTokens, decide, handoffAdvice } from "./lib/context-handoff.mjs";

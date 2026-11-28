@@ -415,8 +415,8 @@ async function main() {
     // One chat, one terminal: an older copy of this chat in another terminal is closed.
     const conversationId = String(payload?.session_id ?? payload?.sessionId ?? "");
     closeOtherCopies({ provider: "codex", conversationId, paneId });
-    // Near 40% of the context window: hand over to a fresh Codex session instead of
-    // letting Codex compact on its own.
+    // Only when TERMFLEET_CONTEXT_HANDOFF=ask|auto: near the threshold, hand over to a fresh
+    // Codex session instead of letting Codex compact on its own.
     try {
       const injected = handoffInjection(payload?.prompt ?? payload?.user_prompt ?? payload?.userPrompt ?? payload?.text ?? payload?.message);
       const statedSoFar = readExistingSidecar(statusFilePath(sidecarKeyCwd(payload))) ?? {};

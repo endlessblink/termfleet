@@ -103,7 +103,8 @@ function readTail(file, bytes) {
  * `throttleMs`, and only at the end of the transcript, so a 50 MB rollout is not re-read each call.
  */
 export function handoffAdvice({ payload, provider, env = process.env, throttleMs = 0, tailBytes = 0 }) {
-  const mode = (env.TERMFLEET_CONTEXT_HANDOFF ?? "auto").toLowerCase();
+  // Off unless set: Noam's rule (7 and 23 Oct 2026) is no handover or successor unless he asks.
+  const mode = (env.TERMFLEET_CONTEXT_HANDOFF ?? "off").toLowerCase();
   if (mode === "off") return null;
   const transcript = payload?.transcript_path ?? payload?.transcriptPath;
   const sessionId = payload?.session_id ?? payload?.sessionId;
