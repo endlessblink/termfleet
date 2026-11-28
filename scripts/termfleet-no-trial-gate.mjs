@@ -39,6 +39,6 @@ const startedAsCommand = (() => { try { return realpathSync(process.argv[1] ?? '
 if (startedAsCommand) {
   let payload = {}; try { payload = JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { process.exit(0); }
   let transcript = ''; try { transcript = readFileSync(payload.transcript_path, 'utf8'); } catch { process.exit(0); }
-  const r = decide({ text: lastAssistantText(transcript) });
+  const r = decide({ text: lastAssistantText(transcript), active: readActive({ where: payload.worktree || payload.cwd || process.cwd() }) });
   if (!r.ok) { process.stderr.write(r.message + '\n'); process.exit(2); }
 }

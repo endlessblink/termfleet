@@ -12,7 +12,7 @@ import { REPO, readActive, ACTIVE_MAX_AGE_MS } from './lib/plan-gate.mjs';
 import { causeDecision, patchTalk } from './lib/no-patch.mjs';
 import { lastAssistantText } from './termfleet-no-trial-gate.mjs';
 
-export function decidePre(payload, { active = readActive(), now = Date.now(), repo = REPO } = {}) {
+export function decidePre(payload, { active = readActive({ where: payload?.worktree || payload?.cwd || process.cwd() }), now = Date.now(), repo = REPO } = {}) {
   if (process.env.TERMFLEET_NO_PATCH === 'off') return { allow: true, why: 'off' };
   const tool = payload?.tool_name || payload?.toolName || '';
   if (!GATED_TOOL.test(tool)) return { allow: true, why: 'not a code change' };
@@ -37,7 +37,7 @@ if (startedAsCommand) {
     if (!r.allow) { process.stderr.write(r.message + '\n'); process.exit(2); }
   } else {
     let transcript = ''; try { transcript = readFileSync(payload.transcript_path, 'utf8'); } catch { process.exit(0); }
-    const r = decideStop({ text: lastAssistantText(transcript) });
+    const r = decideStop({ text: lastAssistantText(transcript), active: readActive({ where: payload.worktree || payload.cwd || process.cwd() }) });
     if (!r.ok && stopGuard({ session: payload.session_id, gate: 'no-patch-gate', reason: r.message }).block) { process.stderr.write(r.message + '\n'); process.exit(2); }
   }
 }
