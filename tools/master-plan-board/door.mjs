@@ -6,7 +6,9 @@
 //   door.mjs who <path>        who holds the worktree that path is in
 //   door.mjs off | on         the one switch: refusals off (or on again) for every session on this machine at once
 //   door.mjs adopt <board>     a repository that moved takes its old board (listed by `claims` when one is found)
-//   door.mjs floor on | off | status   the git-level guard of this repository: git itself refuses to move a held branch or stash out
+//   door.mjs agent codex on | off | status   register the board's hooks with that agent's own hook system (what was there stays; the
+//                              file as it was is kept beside it)
+//   door.mjs floor on | off | status  the git-level guard of this repository: git itself refuses to move a held branch or stash out
 //                              of a held worktree, for any agent and any plain git command (hooks/git-floor.mjs)
 //   claim --take-over          take over a claim whose holder shows no sign of life (stale); recorded as expired
 // Worktree and branch default to where the command is run. A refusal exits 3 and names the holder.
@@ -34,6 +36,24 @@ node "$guard" "$@"
 [ $? -eq 3 ] && exit 1
 exit 0
 `;
+// Agents whose own hook system calls the board's hooks (the same three scripts for every agent; hooks/*.mjs read each agent's shape).
+// Each entry points at the installed copy, never at a checkout.
+const HOOKS_MARK = '/master-plan/board/hooks/';
+const hook = (script, extra = {}) => ({ type: 'command', command: `node "${path.join(os.homedir(), '.local', 'share', 'master-plan', 'board', 'hooks', script)}"`, timeout: 5, ...extra });
+const AGENTS = {
+  // Codex (hooks.json; the same contract as Claude Code, read from codex-cli 0.164.0). No matcher: Codex names its tools differently
+  // across versions (apply_patch, shell, exec_command, Bash), and the hook itself leaves every tool it does not know alone.
+  codex: {
+    name: 'Codex', file: () => path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'hooks.json'),
+    events: (config, create) => (create ? (config.hooks ||= {}) : config.hooks || {}),
+    entries: {
+      SessionStart: () => ({ hooks: [hook('session-start.mjs')] }),
+      PreToolUse: () => ({ hooks: [hook('pre-tool.mjs', { statusMessage: 'project board' })] }),
+      PostToolUse: () => ({ hooks: [hook('post-tool.mjs')] }),
+    },
+    after: 'Codex runs a new hook only after its owner has trusted it once in Codex itself, and only in sessions started after that',
+  },
+};
 function floorPlace() {
   const here = locate();
   const out = spawnSync('git', ['-C', here.worktree, 'rev-parse', '--git-path', 'hooks'], { encoding: 'utf8' });
@@ -66,6 +86,45 @@ try {
     say(`adopted ${positional[0]} as this repository's board (${r.file})`);
     process.exit(0);
   }
+  if (command === 'agent') {
+    const agent = AGENTS[positional[0]];
+    if (!agent) throw Error(`Use: agent ${Object.keys(AGENTS).join('|')} on | off | status`);
+    const file = agent.file();
+    const read = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw Error(`${file} cannot be read as JSON (${e.message}); nothing was changed`); } };
+    const config = read() || {};
+    const events = agent.events(config, false);
+    const ours = (h) => typeof h?.command === 'string' && h.command.includes(HOOKS_MARK);
+    const has = (event) => (events?.[event] || []).some((g) => (g.hooks || []).some(ours));
+    const registered = Object.keys(agent.entries).filter(has);
+    const write = () => {
+      if (fs.existsSync(file)) fs.copyFileSync(file, `${file}.before-master-plan-board-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`); fs.renameSync(tmp, file);
+    };
+    if (positional[1] === 'on') {
+      const missing = Object.keys(agent.entries).filter((e) => !has(e));
+      if (missing.length) {
+        const target = agent.events(config, true);
+        for (const event of missing) (target[event] ||= []).push(agent.entries[event]());
+        write();
+      }
+      say(`registered with ${agent.name}: ${Object.keys(agent.entries).join(', ')} (${file})${agent.after ? `. ${agent.after}` : ''}`);
+    } else if (positional[1] === 'off') {
+      if (registered.length) {
+        for (const event of Object.keys(events)) {
+          if (!Array.isArray(events[event])) continue;
+          events[event] = events[event].map((g) => (Array.isArray(g.hooks) && g.hooks.some(ours) ? { ...g, hooks: g.hooks.filter((h) => !ours(h)) } : g)).filter((g) => !Array.isArray(g.hooks) || g.hooks.length);
+          if (!events[event].length) delete events[event];
+        }
+        agent.tidy?.(config);
+        write();
+      }
+      say(`not registered with ${agent.name}`);
+    } else say(registered.length === Object.keys(agent.entries).length ? `registered with ${agent.name}: ${registered.join(', ')} (${file})`
+      : registered.length ? `partly registered with ${agent.name}: only ${registered.join(', ')} (${file})` : `not registered with ${agent.name}`);
+    process.exit(0);
+  }
   if (command === 'floor') {
     const f = floorPlace();
     const state = !fs.existsSync(f.file) ? 'absent' : fs.readFileSync(f.file, 'utf8').includes(FLOOR_MARK) ? 'ours' : 'foreign';
@@ -88,7 +147,10 @@ try {
   const here = locate();
   if (command === 'claim') {
     const worktree = flags.get('worktree') || (flags.has('branch') ? null : here.worktree);
-    const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session: flags.get('session') || null,
+    // The claim is bound to the session that makes it. An agent never types its own id: Claude Code and Codex put it in every
+    // command they run; any other agent may set MASTER_PLAN_SESSION. With none of these the claim belongs to whoever works in it.
+    const session = flags.get('session') || process.env.MASTER_PLAN_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CODEX_THREAD_ID || null;
+    const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session,
       worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch), takeOver: flags.has('take-over') });
     if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);

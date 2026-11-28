@@ -20,7 +20,16 @@ const letThrough = (why) => {
 };
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'mcp__lean-ctx__ctx_patch']);
-const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'shell', 'local_shell', 'exec_command']);
+const SHELL_TOOLS = new Set(['Bash', 'mcp__lean-ctx__ctx_shell', 'shell', 'local_shell', 'exec_command', 'unified_exec', 'shell_command', 'container.exec']);
+const PATCH_TOOLS = new Set(['apply_patch']);
+/** The command an agent runs, as text. Codex may send a word list, often a shell wrapper around the real line (["bash","-lc","..."]). */
+function commandText(value) {
+  if (typeof value === 'string') return value;
+  if (!Array.isArray(value)) return '';
+  const list = value.map(String);
+  if (/^(ba|z|da)?sh$/.test(path.basename(list[0] || '')) && /^-[a-z]*c$/.test(list[1] || '') && list[2]) return list[2];
+  return list.map((w) => (/[\s;&|]/.test(w) ? `'${w}'` : w)).join(' ');
+}
 const IN_WORKTREE = new Set(['stash', 'reset', 'checkout', 'switch', 'restore', 'clean', 'commit', 'pull', 'am', 'merge', 'rebase', 'cherry-pick', 'revert', 'mv', 'rm']);
 const ON_BRANCH = new Set(['merge', 'rebase', 'cherry-pick']);
 const WRITERS = new Set(['cp', 'mv', 'rm', 'touch', 'truncate', 'tee', 'ln', 'install', 'mkdir', 'rmdir', 'sed', 'chmod', 'dd']);
@@ -112,8 +121,17 @@ function main(payload) {
       if (file) checkWrite(path.resolve(input.cwd || acting, file));
       return;
     }
+    let dir = path.resolve(input.cwd || input.workdir || acting);
+    // Codex changes files through apply_patch: the patch text names every file it adds, updates, deletes or moves.
+    const patchFiles = (text) => [...String(text).matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$/gm)].map((m) => m[1].trim());
+    if (PATCH_TOOLS.has(tool)) {
+      const text = [input.command, input.input, input.patch, input.cmd].flat().filter((x) => typeof x === 'string').join('\n');
+      for (const file of patchFiles(text)) checkWrite(path.resolve(dir, file));
+      return;
+    }
     if (!SHELL_TOOLS.has(tool)) return;
-    const command = input.command || (Array.isArray(input.cmd) ? input.cmd.join(' ') : input.cmd) || '';
+    const command = commandText(input.command ?? input.cmd);
+    for (const file of command.includes('*** Begin Patch') ? patchFiles(command) : []) checkWrite(path.resolve(dir, file));   // apply_patch typed into a shell
     // A claim through the door is bound to the claiming session, so the agent never has to know or type its own id. The door is matched
     // inside any master-plan folder: the repo's tools/master-plan-board and the installed ~/.local/share/master-plan/board alike.
     if (session && typeof input.command === 'string' && /master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b/.test(command) && !/--session\b/.test(command)) {
@@ -121,7 +139,6 @@ function main(payload) {
         updatedInput: { ...input, command: command.replace(/(master-plan[^\s'"]*\/door\.mjs['"]?\s+claim\b)/, `$1 --session ${session}`) } } }));
       return;
     }
-    let dir = path.resolve(input.cwd || input.workdir || acting);
     for (const segment of segments(command)) {
       const w = words(segment);
       if (!w.length) continue;
