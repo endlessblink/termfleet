@@ -223,6 +223,7 @@ function waitingForAssignedWork(bots, botId, pane) {
 
 
 export async function checkBotEvents({ bots, panes, available = true, now = Date.now(), startedAt = 0, seen, readAsk, readScreen = async () => '', readAnswerReceipt = () => null, head = gitHead, closeCheck = unsavedFor, prompted = newPromptSince, readCompletion = completionLifecycle, recoveryHandled = () => false, notify = (note) => bots.notify?.(note) }) {
+  if (!startedAt && seen) startedAt = (seen.startedAt ||= now);   // E-27: this process's first sweep is its start
   const round = beginPromptObservation(bots);
   const askMismatch = [];   // S2.72: panes with an open question that are not shown as waiting
   try { recordStatusTruth(panes, { now }); } catch { /* evidence only */ }

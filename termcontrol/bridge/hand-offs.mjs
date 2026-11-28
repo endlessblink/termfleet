@@ -138,6 +138,7 @@ export class HandOffs {
     this.settleOld(id);
     const bots = this.bots, bot = bots.read(id);
     if (!bot) return;
+    this.endSettledResults(id, bot);
     for (const e of this.owed(id)) {
       const key = `${id}|${e.id}`, look = this.seen.get(key) || { at: now, idle: 0 };
       this.seen.set(key, look);
@@ -155,6 +156,22 @@ export class HandOffs {
         if (now - look.at >= HAND_OFF_BOUND_MS) this.lose(id, e, { reason: 'It finished, but its result was not reported.' });
       }
     }
+  }
+
+  /**
+   * E-27: a helper result settled here as lost ends in its own record too, the one the outside watcher reads. Left "pending" there,
+   * it was reported as lost forever (fine-tuned, 7 Nov). Silent: settling it already decided that nobody is told.
+   */
+  endSettledResults(id, bot = this.bots.read(id)) {
+    const settled = new Set(this.all(id).filter((e) => e.quiet && e.state === 'lost' && e.eventId).map((e) => e.eventId));
+    let ended = false;
+    for (const [key, event] of Object.entries(bot?.helperEvents || {})) {
+      if (!settled.has(key) || !['observed', 'pending'].includes(event.state)) continue;
+      Object.assign(event, { state: 'held', heldReason: 'hand-off settled lost', heldAt: this.bots.now() });
+      ended = true;
+    }
+    if (ended) this.bots.writeHelperState(bot);
+    return ended;
   }
 
   /** Idle for two minutes and never seen working: it did what it was asked while nobody looked. */

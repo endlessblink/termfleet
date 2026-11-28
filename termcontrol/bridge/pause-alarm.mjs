@@ -23,3 +23,17 @@ export function pauseAlarmStep(status, now, state = {}) {
     notify: due ? { title: 'TermFleet background work is paused', body: `It has been paused for ${minutes} minutes: ${reasonText}. Finished agents will not be reported until it resumes.`.slice(0, 200), url: '/' } : null,
   };
 }
+
+/** The bridge's pause alarm (moved whole out of server.mjs): a plain timer, outside the paused gate, with this start as its baseline. */
+export function startPauseAlarm({ automatic, push, every = 60_000 }) {
+  let state = pauseAlarmStart(automatic.status(), Date.now());
+  const timer = setInterval(() => {
+    try {
+      const alarm = pauseAlarmStep(automatic.status(), Date.now(), state);
+      state = alarm.state;
+      if (alarm.notify) push.notify(alarm.notify).catch((error) => console.error('[pause alarm]', error.message));
+    } catch (error) { console.error('[pause alarm]', error.message); }
+  }, every);
+  timer.unref?.();
+  return timer;
+}

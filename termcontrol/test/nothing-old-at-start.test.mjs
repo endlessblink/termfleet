@@ -153,9 +153,10 @@ test('a helper result whose hand-off was settled lost ends in its own record, so
   b.helperEvents = { [key]: { identity, at: clock.t, state: 'pending', queueText: 'result', text: 'result', parentIdentity: { generationId: b.generationId, provider: 'claude', ownerMessageId: owner.id, stopId: null } } };
   bots.writeHelperState(b);
   clock.t = START + M;
-  bots.handOffs.settleOld(bot.id);
-  assert.equal(bots.handOffs.all(bot.id).find((e) => e.eventId === key)?.state, 'lost', 'fixture: the hand-off rule settled it as lost');
+  bots.handOffs.settleOld(bot.id);   // the hand-off rule's own first pass (it writes its own internal marker row)
   const rows = bots.messages(bot.id).length;
+  bots.handOffs.sweep(bot.id, { panes: [], available: true, now: clock.t, stateOf: () => 'closed' });
+  assert.equal(bots.handOffs.all(bot.id).find((e) => e.eventId === key)?.state, 'lost', 'fixture: the hand-off rule settled it as lost');
   bots.reconcileHelperEvents(bot.id);
   const ev = bots.read(bot.id).helperEvents[key];
   assert.notEqual(ev.state, 'pending', 'a settled-lost result is not pending forever');

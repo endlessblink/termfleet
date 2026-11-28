@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { pauseAlarmStep, pauseAlarmStart } from './pause-alarm.mjs';
-// E-27 (R-36387): when this bridge process started. What was already true before it is baseline, never news.
-const bridgeStartedAt = Date.now();
+import { startPauseAlarm } from './pause-alarm.mjs';
 import { buildTerminalProgress } from './terminal-progress.mjs';
 import { writeUnaskedAudit } from './unasked-terminals.mjs';
 import { runSweep } from './catch-all-sweep.mjs';
@@ -109,7 +107,7 @@ import { report as agentHealthReport } from '../../scripts/termfleet-agent-healt
 import { checkBotEvents, helperState, retireTerminalPrompt, screenStillAsks, beginPromptObservation, isCurrentPromptObservation } from './bot-events.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { startWatchdog } from './watchdog.mjs';
-import { invariantSweep } from './invariants.mjs';
+import { startInvariantSweep } from './invariants.mjs';
 import { recoverBotHelpers } from './helper-recovery.mjs';
 import { Push } from './push.mjs';
 import { usageAlerts } from './usage-alerts.mjs';
@@ -721,16 +719,8 @@ const helperCompletionObservationTimer = setInterval(() => {
 }, 30_000);
 helperCompletionObservationTimer.unref?.();
 automatic.registerTimer(() => clearInterval(helperCompletionObservationTimer));
-// S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words.
-let pauseAlarmState = pauseAlarmStart(automatic.status(), bridgeStartedAt);
-const pauseAlarmTimer = setInterval(() => {
-  try {
-    const alarm = pauseAlarmStep(automatic.status(), Date.now(), pauseAlarmState);
-    pauseAlarmState = alarm.state;
-    if (alarm.notify) push.notify(alarm.notify).catch((error) => console.error('[pause alarm]', error.message));
-  } catch (error) { console.error('[pause alarm]', error.message); }
-}, 60_000);
-pauseAlarmTimer.unref?.();
+// S2.70: not behind the paused gate on purpose. A pause that lasts is announced, once, in plain words (pause-alarm.mjs).
+startPauseAlarm({ automatic, push });
 // S2.78: every 3 hours, gather the real-chat scorecard and every audit into what-i-found.json; one push only for a new kind of finding.
 async function catchAllSweep() {
   try {
@@ -770,7 +760,7 @@ async function botEvents() {
     } finally { helperRecoveryRunning = false; }
   }
   await checkBotEvents({
-    bots:automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen, startedAt: bridgeStartedAt,
+    bots:automaticBots, panes: current.panes, available: current.daemon, seen: helperSeen,
     readAnswerReceipt: (paneId, askId) => choiceReceipts.get(paneId, askId),
     recoveryHandled: (botId, pane) => (bots.messages(botId) || []).some((m) => m.role === 'helper-recovery' && m.pane === pane.id && m.sessionId === pane.sessionId),
     readAsk: async (pane) => { const screen = visibleScreenOf(pane.id) ?? await screenOf(pane.id); return pendingAsk(pane, { screen }) || screenPermissionAsk(pane, screen); },
@@ -816,13 +806,8 @@ async function botEvents() {
   if (!process.env.TC_CONFIG_DIR && process.env.TC_NO_WATCHDOG !== '1') automatic.run(()=>checkStalledBots({ bots:automaticBots, panes: current.panes }),{label:'stalled-bot-check'});
 }
 automaticInterval(() => botEvents(), 30_000, 'bot-events');
-// S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused.
-const invariantState = {};
-const invariantTimer = setInterval(async () => {
-  try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), startedAt: bridgeStartedAt, state: invariantState, notify: (note) => bots.notify?.(note) }); }
-  catch (error) { console.error('[invariants]', error.message); }
-}, 60_000);
-invariantTimer.unref?.();
+// S2.18: the system tells Noam when it breaks. A plain timer on purpose: it must keep running while automatic actions are paused (invariants.mjs).
+startInvariantSweep({ bots, currentPanes, automatic });
 // A helper's conversation id is bound once, from its terminal's status, onto its helper record (the continue rule reads it there).
 // It writes the helper history, so it is an automatic action: a paused bridge changes nothing (passive-helper-completion test).
 automaticInterval(() => currentPanes().then(({ panes }) => { for (const b of bots.list()) bots.bindHelperConversations(b.id, panes); }), 30_000, 'helper-conversations');

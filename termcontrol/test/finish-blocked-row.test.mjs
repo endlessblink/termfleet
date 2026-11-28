@@ -15,7 +15,8 @@ function setup() {
   fs.writeFileSync(path.join(bots.folder(bot.id), 'helpers.json'), JSON.stringify([{ paneId: 'terminal-h', task: 'Home storage view', at: t0, name: 'Codex' }]));
   const woke = [];
   bots.wake = (id, text, why) => { woke.push({ text, why }); return { ok: true }; };
-  return { bots, bot, woke, t0, seen: new Map() };
+  // These are looks by a bridge that has been running since long before the helper started (E-27: a sweep's first run is a start).
+  return { bots, bot, woke, t0, seen: Object.assign(new Map(), { startedAt: 1 }) };
 }
 const rows = (bots, bot) => bots.messages(bot.id).filter((m) => m.role === 'event' && m.system);
 test('blockedLine reads the agent\'s own plain "blocked on" sentence', () => {

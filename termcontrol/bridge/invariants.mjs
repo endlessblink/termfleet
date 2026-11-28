@@ -62,3 +62,15 @@ export function invariantSweep({ bots, panes = [], automatic, now = Date.now(), 
     if (last && now - Number(last.at) < 10 * M && replyProblem('', String(last.text || ''))?.kind === 'promise') raise(`promise:${b.id}:${last.id || last.at}`, { title: `${b.name}: a reply promised a check time`, body: String(last.text || '').slice(0, 160), url });
   }
 }
+
+/** The bridge's invariant timer (moved whole out of server.mjs): a plain timer that keeps running while automatic actions are
+ * paused. Its own start time is the baseline (E-27): what was already true when it started is never news. */
+export function startInvariantSweep({ bots, currentPanes, automatic, every = 60_000 }) {
+  const state = {}, startedAt = Date.now();
+  const timer = setInterval(async () => {
+    try { invariantSweep({ bots, panes: (await currentPanes()).panes, automatic, now: Date.now(), startedAt, state, notify: (note) => bots.notify?.(note) }); }
+    catch (error) { console.error('[invariants]', error.message); }
+  }, every);
+  timer.unref?.();
+  return timer;
+}
