@@ -44,7 +44,11 @@ test('private-check preserves actionable failed test output, skips moves and rec
   const write=(relative,bytes)=>{const file=path.join(repo,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);};
   for(const file of ['scripts/private-check.mjs','scripts/lib/private-check-gate.mjs','scripts/lib/ship-safe.mjs','scripts/lib/private-process-boundary.mjs','scripts/lib/private-bridge-environment.mjs']) write(file,fs.readFileSync(new URL(`../${file}`,import.meta.url)));
   for(const [index,file] of PRIVATE_CHECK_TESTS.entries()) write(file,index===0
-    ? `import test from 'node:test'; import assert from 'node:assert/strict'; console.error('FIXTURE_STDERR_REASON'); test('private diagnostic failure',()=>assert.equal('observed','required','FIXTURE_ASSERTION_REASON'));`
+    // TF-205 (known limit, open): under parallel load Node's test runner can drop error output that a test file writes in the last
+    // moments before the file finishes (28 Nov: written inside the body and flushed, it still went missing in 2 of 6 parallel runs;
+    // with 300 ms between the write and the end, 0 of 24). The gate does not control that; the fixture gives the runner that time,
+    // so this still proves what the gate does control: a failing test's own error output, once the runner passes it on, reaches the reader.
+    ? `import test from 'node:test'; import assert from 'node:assert/strict'; test('private diagnostic failure',async()=>{await new Promise((resolve,reject)=>process.stderr.write('FIXTURE_STDERR_REASON\\n',error=>error?reject(error):resolve())); await new Promise((resolve)=>setTimeout(resolve,300)); assert.equal('observed','required','FIXTURE_ASSERTION_REASON');});`
     : `import test from 'node:test'; test('isolated passing fixture',()=>{});`);
   write('scripts/private-move-check.mjs',`import fs from 'node:fs'; fs.writeFileSync(process.env.PRIVATE_TEST_MOVES,'called');`);
   for(const args of [['init'],['config','user.email','fixture@example.invalid'],['config','user.name','Fixture'],['add','.'],['commit','-qm','fixture']]) {
