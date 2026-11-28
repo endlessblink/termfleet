@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drill } from '../../scripts/lib/alarm-drill.mjs';
-test('the drill breaks things on purpose and every alarm fires; a deaf detector fails the drill', () => {
-  const ok = drill();
+test('the drill breaks things on purpose and every alarm fires; a deaf detector fails the drill', async () => {
+  const ok = await drill();
   assert.equal(ok.failed.length, 0, JSON.stringify(ok.failed));
-  assert.ok(ok.results.length >= 6, 'covers paused, unreported finish, idle order, promised time, leaked tag, bridge down/silent/stuck');
+  assert.ok(ok.results.length >= 6, 'covers paused, unreported finish, an order ended not done, promised time, leaked tag, bridge down/silent/stuck');
   // a detector that never fires must be caught by the drill itself
-  const deaf = drill({ sabotage: 'deaf-paused' });
+  const deaf = await drill({ sabotage: 'deaf-paused' });
   assert.deepEqual(deaf.failed.map((f) => f.name), ['automation paused']);
 });
