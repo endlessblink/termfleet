@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T14:08:26.989Z",
+  "updatedAt": "2026-11-28T14:50:21.479Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22045,6 +22045,27 @@
           "from": "reported",
           "to": "wont_fix",
           "note": "Not a separate issue: folded into TF-205 as its third and fourth occurrences (same test, same lost line)"
+        }
+      ]
+    },
+    {
+      "id": "TF-238",
+      "title": "A ship's bridge restart fails once when an old bridge process is still exiting",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Ship of unify-1a6acb350b at 16:49:29 (28 Nov): systemctl restart failed with result 'resources' because old process 169365 had not exited yet (KillMode with SendSIGKILL=no refuses to start while processes remain). systemd restarted it on its own 1 s later on the new release, healthy; but tf-release stopped at the error and skipped its health check, its Live/Undo line and the after-ship review. The phone chat was down about 1 s.",
+      "rootCause": "",
+      "guard": "A test where the restart command fails once while the service comes back healthy: tf-release must still run its health check and report Live/Undo (or undo), never stop silently at the error.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Under the freeze, recorded only; fix when the freeze allows: wait for the old bridge's processes to exit before starting, and treat a failed restart as 'check health', not as the end of the ship.",
+      "history": [
+        {
+          "at": "2026-11-28T14:50:21.478Z",
+          "type": "created",
+          "note": null
         }
       ]
     }
