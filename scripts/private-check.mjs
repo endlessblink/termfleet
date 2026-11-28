@@ -79,9 +79,10 @@ try {
   let liveList = null;
   try { const { currentRelease } = await import('./tf-release.mjs'); const live = process.env.TF_REHEARSAL_LIVE || currentRelease(); if (live) liveList = JSON.parse(fs.readFileSync(path.join(live, BASELINE_FILE), 'utf8')); } catch { liveList = null; }
   const verdict = judgeSuite(results, list, { rerun, liveList });
-  suite = { ok: verdict.ok, tests: verdict.tests, failing: verdict.failing, baselineSha256: baselineSha256(list), baselineCount: list.length, rerun: fresh.length, reasons: verdict.reasons.slice(0, 60) };
+  suite = { ok: verdict.ok, tests: verdict.tests, failing: verdict.failing, baselineSha256: baselineSha256(list), baselineCount: list.length, rerun: fresh.length, passedOnRerun: verdict.passedOnRerun, reasons: verdict.reasons.slice(0, 60) };
 } finally { fs.rmSync(suiteRoot, { recursive: true, force: true }); }
 console.log(`Whole suite: ${suite.tests} tests, ${suite.failing} failing, on the list of ${suite.baselineCount} known failures${suite.rerun ? ` (${suite.rerun} rerun once)` : ''}.`);
+if (suite.passedOnRerun.length) console.log(`Failed, then passed on the rerun (record each on its issue): ${suite.passedOnRerun.join('; ')}`);
 if (!suite.ok) await reportFailure({ status: 1, stdout: '', stderr: `The whole suite does not hold:\n${suite.reasons.join('\n')}` }, 'Whole suite');
 // Synthetic fixtures only: list, switch on, open the new screen, send a fake
 // answer and switch off for each supported identity. No real bot data is copied.

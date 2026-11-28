@@ -2,6 +2,7 @@
 // named list that can only shrink.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { suiteResults, judgeSuite } from '../scripts/lib/suite-gate.mjs';
 
 const lines = (rows) => rows.map(([result, file, test]) => JSON.stringify({ file, test, result })).join('\n');
@@ -26,4 +27,17 @@ test('the list can only shrink: a listed test that passes must leave it, one tha
   assert.deepEqual(judgeSuite(new Map(), list).goneListed, [`${A}::two`]);
   assert.deepEqual(judgeSuite(new Map([[`${A}::two`, 'fail']]), list, { liveList: [] }).grown, [`${A}::two`]);
   assert.equal(judgeSuite(new Map([[`${A}::two`, 'fail']]), list, { liveList: list }).ok, true);
+});
+
+// TF-234 (manager, 28 Nov: "two unnamed reruns in one run is now too many to keep blind"): a test that failed and then passed on its
+// one rerun is named, so it can be recorded on its issue; the gate's receipt keeps the names and the line it prints says them.
+test('a test that failed and then passed on its rerun is named, in the verdict and in the gate', () => {
+  const list = [{ file: A, test: 'two' }];
+  const fresh = new Map([[`${A}::one`, 'fail'], [`${A}::two`, 'fail'], [`${A}::three`, 'pass']]);
+  const verdict = judgeSuite(fresh, list, { rerun: new Map([[`${A}::one`, 'pass']]) });
+  assert.equal(verdict.ok, true);
+  assert.deepEqual(verdict.passedOnRerun, [`${A}::one`], 'named, not only counted');
+  const gate = fs.readFileSync(new URL('../scripts/private-check.mjs', import.meta.url), 'utf8');
+  assert.match(gate, /passedOnRerun: verdict\.passedOnRerun/, 'the receipt keeps the names');
+  assert.match(gate, /suite\.passedOnRerun\.join/, 'the line the gate prints names them');
 });

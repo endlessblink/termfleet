@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T13:46:28.903Z",
+  "updatedAt": "2026-11-28T14:08:26.989Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21955,7 +21955,13 @@
       "symptom": "Private check on 4290d447 (28 Nov 10:38Z) reported 68 failing on a list of 67 known, 1 rerun once, and passed; its receipt keeps only the count (suite.rerun=1), so the test could not be named or recorded on an issue. Two later whole-suite runs had 0 extra.",
       "rootCause": "",
       "guard": "a receipt test: a fresh failure that passes on rerun is recorded by file and test name",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-28T14:08:26.989Z",
+          "note": "Built on the coach branch: judgeSuite returns passedOnRerun (names); private-check keeps it in the receipt's suite and prints 'Failed, then passed on the rerun (record each on its issue): ...'. tests/suite-gate.test.mjs test 4 failed first and passes now. Rides the next ship."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Record fresh-then-passed test names in the private-check receipt and print them; not changed yet (manager 28 Nov)",
       "history": [
@@ -21963,6 +21969,12 @@
           "at": "2026-11-28T11:03:02.765Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-28T14:08:26.989Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Built on the coach branch: judgeSuite returns passedOnRerun (names); private-check keeps it in the receipt's suite and prints 'Failed, then passed on the rerun (record each on its issue): ...'. tests/suite-gate.test.mjs test 4 failed first and passes now. Rides the next ship."
         }
       ]
     },

@@ -39,6 +39,8 @@ export function judgeSuite(results, list, { rerun = new Map(), liveList = null }
   const listed = new Set(list.map(key)), reasons = [];
   const failing = [...results].filter(([, s]) => s !== 'pass').map(([k]) => k);
   const newFailures = failing.filter((k) => !listed.has(k) && rerun.get(k) !== 'pass');
+  // TF-234: a test that failed and then passed on its one rerun is named, so it can be recorded on its issue.
+  const passedOnRerun = failing.filter((k) => !listed.has(k) && rerun.get(k) === 'pass');
   const passedListed = [...listed].filter((k) => results.get(k) === 'pass');
   const goneListed = [...listed].filter((k) => !results.has(k));
   const grown = liveList ? [...listed].filter((k) => !new Set(liveList.map(key)).has(k)) : [];
@@ -46,5 +48,5 @@ export function judgeSuite(results, list, { rerun = new Map(), liveList = null }
   for (const k of passedListed) reasons.push(`passes now, remove it from the list: ${k}`);
   for (const k of goneListed) reasons.push(`listed but no longer runs (it left the list without passing): ${k}`);
   for (const k of grown) reasons.push(`the list grew past the live release's: ${k}`);
-  return { ok: reasons.length === 0, reasons, tests: results.size, failing: failing.length, newFailures, passedListed, goneListed, grown };
+  return { ok: reasons.length === 0, reasons, tests: results.size, failing: failing.length, newFailures, passedOnRerun, passedListed, goneListed, grown };
 }
