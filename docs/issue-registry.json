@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T13:33:32.469Z",
+  "updatedAt": "2026-11-28T13:41:08.426Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21129,7 +21129,7 @@
     {
       "id": "TF-205",
       "title": "Unstable release-gate test loses a line",
-      "state": "reported",
+      "state": "triaged",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -21139,8 +21139,8 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-11-25T14:48:10.980Z",
-          "note": "Occurrence, not a fix: second failure in a real gate, 25 Nov 16:42 on eae463b0 (1030 pass, 1 fail); the next run on the same commit was 1031/1031. First: 25 Nov 00:50."
+          "at": "2026-11-28T13:40:53.021Z",
+          "note": "Occurrences 3 and 4 (28 Nov ~15:35 and ~16:20, two real gate runs in a row on aa57c80e, fast stage 1025/1026; the nested run's output had the fixture's assertion and its TAP but not FIXTURE_STDERR_REASON; CPU 12.5% at the nested start). Passes alone 4/4, alone inside the private boundary 2/2, and in two private fast-stage runs 2/2. Recorded first as TF-237, folded here."
         }
       ],
       "owner": "termfleet",
@@ -21156,6 +21156,19 @@
           "type": "evidence",
           "kind": "source",
           "note": "Occurrence, not a fix: second failure in a real gate, 25 Nov 16:42 on eae463b0 (1030 pass, 1 fail); the next run on the same commit was 1031/1031. First: 25 Nov 00:50."
+        },
+        {
+          "at": "2026-11-28T13:40:53.021Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Occurrences 3 and 4 (28 Nov ~15:35 and ~16:20, two real gate runs in a row on aa57c80e, fast stage 1025/1026; the nested run's output had the fixture's assertion and its TAP but not FIXTURE_STDERR_REASON; CPU 12.5% at the nested start). Passes alone 4/4, alone inside the private boundary 2/2, and in two private fast-stage runs 2/2. Recorded first as TF-237, folded here."
+        },
+        {
+          "at": "2026-11-28T13:41:08.425Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Third and fourth occurrences on 28 Nov; investigating the cause"
         }
       ]
     },
@@ -21987,7 +22000,7 @@
     {
       "id": "TF-237",
       "title": "Release gate's own output test fails inside the private check, passes alone",
-      "state": "reported",
+      "state": "wont_fix",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -22002,6 +22015,13 @@
           "at": "2026-11-28T13:33:32.468Z",
           "type": "created",
           "note": null
+        },
+        {
+          "at": "2026-11-28T13:41:03.577Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "wont_fix",
+          "note": "Not a separate issue: folded into TF-205 as its third and fourth occurrences (same test, same lost line)"
         }
       ]
     }
