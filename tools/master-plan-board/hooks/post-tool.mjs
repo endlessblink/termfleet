@@ -7,14 +7,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { openBoard, worktreeOf, snapshotOf } from '../board.mjs';
 
-if (process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(path.join(os.homedir(), '.config', 'master-plan', 'gate.off'))) process.exit(0);
-let agy = false;
-const done = () => { if (agy) process.stdout.write('{}'); process.exit(0); };
+// Switched off or out of time, it still answers in the caller's shape: Antigravity reads an answer from every hook it runs.
+const OFF = process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(path.join(os.homedir(), '.config', 'master-plan', 'gate.off'));
+let agy = false, raw = '';
+const done = () => { if (agy || (raw.includes('"conversationId"') && !raw.includes('"hook_event_name"'))) process.stdout.write('{}'); process.exit(0); };
 setTimeout(done, Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) > 0 ? Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) : 2000);
-let raw = '';
 process.stdin.on('data', (d) => { raw += d; });
 process.stdin.on('end', () => {
   let board;
+  if (OFF) done();
   try {
     const payload = JSON.parse(raw || '{}');
     // Antigravity's shape (conversationId, workspacePaths) wants an empty JSON answer; Claude Code and Codex want none.

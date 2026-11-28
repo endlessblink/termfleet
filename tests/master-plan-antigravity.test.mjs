@@ -112,6 +112,37 @@ test('working in its claimed worktree is Antigravity\'s sign of life', (t) => {
   try { assert.ok(b.openClaims()[0].seen > old + 60_000, 'seen now'); } finally { b.close(); }
 });
 
+// Antigravity works live in its own lane: whatever goes wrong in the guard, its tool call must go through as if no hook were there.
+test('fail-open in Antigravity\'s shape: slow, broken, switched off or missing, the guard always answers "no opinion" and exits 0', (t) => {
+  const p = project(t);
+  hold(p, { task: 'T', owner: 'claude board builder', session: 's-claude', worktree: p.wt, branch: 'piece' });
+  const denied = { toolCall: { name: 'write_to_file', args: { TargetFile: path.join(p.wt, 'x.txt') } }, stepIdx: 1, ...common(p) };
+  const raw = (script, extra = {}, payload = denied) => spawnSync(process.execPath, [script], { encoding: 'utf8', cwd: p.agents, env: { ...clean(), ...extra }, input: JSON.stringify(payload) });
+  assert.equal(JSON.parse(raw(preTool).stdout).decision, 'deny', 'control: this call is denied when the guard works');
+  const junk = path.join(HOME, 'junk.db'); fs.writeFileSync(junk, 'not a database, not at all, '.repeat(200));
+  const off = path.join(HOME, '.config', 'master-plan', 'gate.off');
+  for (const [why, extra] of [
+    ['slower than its limit', { MASTER_PLAN_HOOK_TEST_STALL_MS: '900', MASTER_PLAN_HOOK_TIMEOUT_MS: '200' }],
+    ['an unreadable board', { MASTER_PLAN_BOARD: junk }],
+    ['off for one process', { MASTER_PLAN_GATE: 'off' }],
+    ['the machine-wide switch', {}],
+  ]) {
+    if (why === 'the machine-wide switch') { fs.mkdirSync(path.dirname(off), { recursive: true }); fs.writeFileSync(off, 'off\n'); }
+    for (const script of [preTool, postTool]) {
+      const r = raw(script, extra);
+      assert.equal(r.status, 0, `${why}: exit 0 (${path.basename(script)})`);
+      assert.deepEqual(JSON.parse(r.stdout), {}, `${why}: no opinion (${path.basename(script)})`);
+    }
+  }
+  fs.rmSync(off);
+  // The registered command itself, when the guard cannot even start (not installed, or node fails): still "no opinion".
+  doorRun(p, 'on');
+  const command = JSON.parse(fs.readFileSync(path.join(p.agents, 'hooks.json'), 'utf8'))['master-plan-board'].PreToolUse[0].hooks[0].command;
+  const sh = spawnSync('sh', ['-c', command], { encoding: 'utf8', cwd: p.agents, env: clean(), input: JSON.stringify(denied) });   // HOME is a throwaway: no guard is installed there
+  assert.equal(sh.status, 0); assert.deepEqual(JSON.parse(sh.stdout), {});
+});
+const doorRun = (p, ...args) => spawnSync(process.execPath, [door, 'agent', 'antigravity', ...args], { encoding: 'utf8', cwd: p.wt, env: clean() });
+
 test('the door registers the board with Antigravity in the workspace, keeps other hooks, and takes only its own away', (t) => {
   const p = project(t);
   const file = path.join(p.agents, 'hooks.json');

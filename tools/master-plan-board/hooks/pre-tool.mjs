@@ -248,13 +248,17 @@ function main(payload) {
   } finally { for (const b of boards.values()) b?.close(); }
 }
 
-if (process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(OFF_FILE)) process.exit(0);
+// Switched off, the hook still has to answer in the caller's shape: Antigravity reads an answer from every hook it runs.
+const OFF = process.env.MASTER_PLAN_GATE === 'off' || fs.existsSync(OFF_FILE);
+const looksAgy = (text) => text.includes('"conversationId"') && !text.includes('"hook_event_name"');
 const timeout = Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) > 0 ? Number(process.env.MASTER_PLAN_HOOK_TIMEOUT_MS) : 2000;
-setTimeout(() => letThrough(`it took more than ${timeout} ms`), timeout);
 let raw = '';
+setTimeout(() => { if (looksAgy(raw)) shape = 'agy'; if (OFF) { if (shape === 'agy') answer({}); process.exit(0); } letThrough(`it took more than ${timeout} ms`); }, timeout);
 process.stdin.on('data', (d) => { raw += d; });
 process.stdin.on('end', () => {
   let payload;
+  if (looksAgy(raw)) shape = 'agy';
+  if (OFF) { if (shape === 'agy') answer({}); process.exit(0); }
   try { payload = normalise(JSON.parse(raw || '{}')); } catch { letThrough('its input was not readable'); }
   const run = () => {
     try { main(payload); } catch (e) { letThrough(e.message); }
