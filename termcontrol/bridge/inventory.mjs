@@ -455,8 +455,10 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
       if (provider && !providerAncestor) {
         let sessions = [];
         if (provider === 'codex') {
-          const fd = path.join(proc(pid), 'fd');
-          for (const file of fs.readdirSync(fd)) {
+          const fd = path.join(proc(pid), 'fd'), open = fs.readdirSync(fd);
+          // The terminal service gives up on a Codex process with more than 256 open files (pty.rs); say so here too.
+          if (open.length > 256) throw limit('too-many-files');
+          for (const file of open) {
             checkBudget();
             const target = fs.readlinkSync(path.join(fd, file)), match = target.match(CODEX_ROLLOUT);
             if (match) { boundHeader(path.join(fd, file), target, match[1], pid); sessions.push(match[1]); }
@@ -519,26 +521,32 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
     const rootStartTime = nodes.get(life.pid).startTime;
     // A sub-agent's conversation names the conversation that started it as its parent, and lives in the same process. Input typed into
     // the agent reaches the parent, so the sub-agents of this pane's conversation are not other conversations (send door, 26 Nov).
-    // That holds down the whole chain: a sub-agent's own sub-agent (Codex's "guardian" reviewer) is still this pane's
-    // (lost connection, 29 Nov). Only parents recorded in this same process count; a loop never leads home.
+    // Only direct sub-agents count: the terminal service makes the same check before it types into Codex
+    // (src-tauri pty.rs verify_managed_codex_input), and the bridge must never call reachable what the service
+    // refuses (29 Nov: a guardian under a sub-agent passed here and was refused there as
+    // agent_input_session_changed). A deeper sub-agent is named so the refusal can say so plainly; widen both
+    // checks together (Antigravity request 7, 29 Nov).
+    let nested = false;
     for (const candidate of candidates) {
-      const parentOf = new Map(sources.filter((s) => s.pid === candidate.pid).map((s) => [s.sessionId, s.parentThread]));
-      const subAgent = (sid) => {
-        const seen = new Set();
-        for (let at = parentOf.get(sid); at && !seen.has(at); at = parentOf.get(at)) {
-          if (at === pane.sessionId) return sid !== pane.sessionId;
-          seen.add(at);
-        }
+      const own = (s) => s.pid === candidate.pid;
+      const parentOf = new Map(sources.filter(own).map((s) => [s.sessionId, s.parentThread]));
+      const subAgent = (sid) => sid !== pane.sessionId && parentOf.get(sid) === pane.sessionId;
+      const deeper = (sid) => {
+        const seen = new Set([sid]);
+        for (let at = parentOf.get(sid); at && !seen.has(at); at = parentOf.get(at)) { if (at === pane.sessionId) return true; seen.add(at); }
         return false;
       };
-      if (candidate.sessions.includes(pane.sessionId)) candidate.sessions = candidate.sessions.filter((sid) => !subAgent(sid));
+      if (candidate.sessions.includes(pane.sessionId)) {
+        candidate.sessions = candidate.sessions.filter((sid) => !subAgent(sid));
+        if (candidate.sessions.length > 1 && candidate.sessions.every((sid) => sid === pane.sessionId || deeper(sid))) nested = true;
+      }
     }
     if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime, reason: unboundLauncher ? 'launcher-unbound' : 'no-agent' });
     // S2.90: one provider process that holds several conversation files (a helper with sub-conversations) and
     // includes this pane's own is alive and its own: 'hosted'. Never 'running', so typing into it stays refused.
     if (candidates.length === 1 && candidates[0].provider === pane.provider && candidates[0].sessions.length > 1
       && candidates[0].sessions.includes(pane.sessionId))
-      return result('hosted', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime, reason: 'foreign-conversation' });
+      return result('hosted', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime, reason: nested ? 'nested-sub-agent' : 'foreign-conversation' });
     if (candidates.length !== 1 || candidates.some(candidate => candidate.sessions.length !== 1)) return result('unknown', { rootStartTime, reason: 'several-agents' });
     const exact = candidates.filter(candidate => candidate.provider === pane.provider && candidate.sessions[0] === pane.sessionId);
     if (exact.length !== 1) return result(exact.length ? 'unknown' : 'replaced', { rootStartTime, reason: exact.length ? 'several-agents' : 'other-conversation' });

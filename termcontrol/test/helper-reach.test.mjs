@@ -73,7 +73,7 @@ test('a helper with many sub-agents never makes the next helper unreachable in t
   assert.equal(agentInputRequest({ ...fresh, providerPresence: presence }, 'hello').sessionId, fresh.sessionId);
 });
 
-test('a sub-agent of a sub-agent (Codex guardian) still belongs to the helper: it can be typed into', t => {
+test('a sub-agent of a sub-agent (Codex guardian) is named plainly and not typed into, as the terminal service refuses it', t => {
   const m = machine(t);
   const pane = helper('old-builder', uuid(1)), child = uuid(20), guardian = uuid(21);
   m.proc(100, 1, 'bash', [101]); m.proc(101, 100, 'codex', []);
@@ -81,10 +81,11 @@ test('a sub-agent of a sub-agent (Codex guardian) still belongs to the helper: i
   m.conversation(101, child, pane.sessionId, { source: { subagent: { thread_spawn: { depth: 1 } } } });
   m.conversation(101, guardian, child, { source: { subagent: { other: 'guardian' } } });
   const presence = m.look(pane, 100);
-  assert.equal(presence.state, 'running');
-  const request = agentInputRequest({ ...pane, providerPresence: presence }, 'hello');
-  assert.equal(request.type, 'writeAgentSession');
-  assert.equal(request.sessionId, pane.sessionId);
+  // Second round, 29 Nov: accepting it here while the terminal service (pty.rs) refused it made the bridge call
+  // the old builder reachable. Both checks widen together (Antigravity request 7).
+  assert.equal(presence.state, 'hosted');
+  assert.equal(presence.reason, 'nested-sub-agent');
+  assert.throws(() => agentInputRequest({ ...pane, providerPresence: presence }, 'hello'), error => /sub-agent of its own/.test(error.reason));
 });
 
 test('a conversation whose parents never lead to the helper stays foreign: not typed into, and the reason is plain', t => {

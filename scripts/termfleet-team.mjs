@@ -80,7 +80,7 @@ import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../ter
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
 import { paneSidecarPath } from './lib/agent-status-paths.mjs';
-import { agentInputRequest, inputReach } from '../termcontrol/bridge/agent-input.mjs';
+import { agentInputRequest, inputReach, serviceRefusal } from '../termcontrol/bridge/agent-input.mjs';
 
 /** Inside a bot (TF-096 part 6): its chat shows what it handed over and to whom. */
 function botFolder(env = process.env, callerOptions = {}) {
@@ -189,7 +189,8 @@ import { botTerminalLimit, liveBotTerminals, startFolderProblem } from './lib/sp
 async function writeAgentInput(pane, data) {
   const result = await requestDaemon(agentInputRequest(pane, data), defaultDaemonSocket());
   if (result?.ok !== true || result?.error || result?.value?.ok !== true || result?.value?.error) {
-    throw Error(`${result?.error || result?.value?.error || 'Agent input acknowledgement is unavailable'}. Do not resend automatically.`);
+    const said = result?.error || result?.value?.error;
+    throw Error(`${serviceRefusal(said) ? `NOT sent: ${serviceRefusal(said)}` : said || 'Agent input acknowledgement is unavailable'}. Do not resend automatically.`);
   }
   return result;
 }
@@ -588,7 +589,9 @@ async function main(argv) {
       noteDelivery({ delivery, state: sent.notSent === true ? 'refused' : 'typed', reason: sent.message || sent.error, told: true });
       if (asked && sent.notSent === true) endOwnFollow(delivery, 'not-delivered');
       recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: 'failed' });
-      fail(sent.message || sent.error);
+      // The terminal service answers a refused input with a bare code; the starter reads it in words (29 Nov).
+      const said = sent.message || sent.error;
+      fail(serviceRefusal(said) ? `NOT sent to ${name} (${pane.id}): ${serviceRefusal(said)}.` : said);
     }
     noteDelivery({ delivery, state: sent.held ? 'held' : 'typed' });
     const unchecked = !keepsRecord(pane.provider);

@@ -14,6 +14,8 @@ const WHY = {
   'launcher-unbound': 'its agent launcher has not started the agent yet',
   'several-agents': 'more than one agent process runs in its terminal',
   'foreign-conversation': 'its agent process also holds a conversation that is not this helper\'s',
+  'nested-sub-agent': 'one of its sub-agents started a sub-agent of its own, and the terminal service does not yet accept input then',
+  'too-many-files': 'its agent process has more open files than the terminal service checks',
   'other-conversation': 'its terminal now runs a different conversation',
   'no-agent': 'no agent process runs in its terminal',
   'stale-observation': 'the last check of its agent is too old',
@@ -36,6 +38,26 @@ export function inputReach(pane) {
     || !/^\d+$/.test(p.rootStartTime || '') || !/^\d+$/.test(p.startTime || ''))
     return { ok: false, code: null, reason: 'its agent process changed since it was checked' };
   return { ok: true, reason: null };
+}
+
+// The terminal service rechecks every Codex input itself and answers with a code; these are its codes in plain words.
+const SERVICE = {
+  agent_input_session_changed: 'the terminal service found a conversation in its agent process that it does not count as this helper\'s',
+  agent_input_session_unknown: 'the terminal service could not confirm which conversation its agent holds',
+  agent_input_provider_ambiguous_or_changed: 'the terminal service found no single agent process it could confirm',
+  agent_input_original_process_ended_or_changed: 'its agent process ended or was replaced',
+  agent_input_original_run_ended_or_changed: 'its terminal was restarted',
+  agent_input_original_run_unavailable: 'its terminal run is no longer known to the terminal service',
+  agent_input_process_changed: 'its agent process changed while it was being checked',
+  agent_input_process_tree_changed: 'its agent process changed while it was being checked',
+  agent_input_process_tree_unknown: 'the terminal service could not read its agent process in time',
+  agent_input_process_unknown: 'the terminal service could not read its agent process',
+  agent_input_foreground_unknown_or_changed: 'another program is in front of the agent in its terminal',
+};
+/** A refusal from the terminal service, as words a person can act on; unknown codes stay visible. */
+export function serviceRefusal(error) {
+  const code = String(error || '').match(/agent_input_[a-z_]+/)?.[0] || null;
+  return code ? `the helper cannot be reached: ${SERVICE[code] || 'the terminal service refused the input'} (${code}). Nothing was typed into it` : null;
 }
 
 export function agentInputRequest(pane,data) {
