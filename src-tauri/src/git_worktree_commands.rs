@@ -9,23 +9,23 @@ use std::process::Command;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkstreamGitContext {
-    cwd: String,
-    git_root: Option<String>,
-    git_branch: Option<String>,
-    git_dirty: Option<bool>,
-    git_branch_exists: Option<bool>,
-    git_has_commits: Option<bool>,
-    git_has_conflicts: Option<bool>,
-    worktree_path: Option<String>,
-    isolation_status: Option<String>,
-    isolation_note: Option<String>,
+    pub(crate) cwd: String,
+    pub(crate) git_root: Option<String>,
+    pub(crate) git_branch: Option<String>,
+    pub(crate) git_dirty: Option<bool>,
+    pub(crate) git_branch_exists: Option<bool>,
+    pub(crate) git_has_commits: Option<bool>,
+    pub(crate) git_has_conflicts: Option<bool>,
+    pub(crate) worktree_path: Option<String>,
+    pub(crate) isolation_status: Option<String>,
+    pub(crate) isolation_note: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeCleanupResult {
-    status: String,
-    note: String,
+    pub(crate) status: String,
+    pub(crate) note: String,
 }
 
 
@@ -46,7 +46,7 @@ fn sanitize_worktree_segment(value: &str) -> String {
     sanitized.trim_matches('-').to_string()
 }
 
-fn worktree_target_for(git_root: &PathBuf, run_id: &str) -> Result<PathBuf, String> {
+pub(crate) fn worktree_target_for(git_root: &PathBuf, run_id: &str) -> Result<PathBuf, String> {
     let repo_name = git_root
         .file_name()
         .and_then(|name| name.to_str())
@@ -66,11 +66,11 @@ fn worktree_target_for(git_root: &PathBuf, run_id: &str) -> Result<PathBuf, Stri
         .join(run_segment))
 }
 
-fn worktree_branch_for(run_id: &str) -> String {
+pub(crate) fn worktree_branch_for(run_id: &str) -> String {
     format!("termfleet/{}", sanitize_worktree_segment(run_id))
 }
 
-fn is_managed_termfleet_worktree_path(path: &PathBuf) -> bool {
+pub(crate) fn is_managed_termfleet_worktree_path(path: &PathBuf) -> bool {
     path.components().any(|component| {
         component
             .as_os_str()

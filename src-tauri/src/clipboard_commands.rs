@@ -209,7 +209,7 @@ fn plog(corr_id: &str, msg: &str) {
     ));
 }
 
-fn sanitize_paste_log_line(line: &str) -> String {
+pub(crate) fn sanitize_paste_log_line(line: &str) -> String {
     const MAX_LINE_BYTES: usize = 900;
     let mut out = String::with_capacity(line.len().min(MAX_LINE_BYTES));
     for ch in line.chars() {
