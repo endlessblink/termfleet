@@ -154,3 +154,43 @@ export function cleanTaskTitle(raw: string): string {
     .trim();
   return cleaned || withoutProgress.trim();
 }
+
+
+export type BoardSortMode = "priority" | "newest" | "id";
+
+export const SORT_LABELS: Record<BoardSortMode, string> = {
+  priority: "עדיפות",
+  newest: "חדש קודם",
+  id: "מזהה",
+};
+
+function priorityRank(priority?: string): number {
+  if (!priority) return 9;
+  const match = /^P(\d+)$/i.exec(priority.trim());
+  return match ? Number(match[1]) : 9;
+}
+
+function taskIdNumber(id: string): number {
+  const matches = id.match(/\d+/g);
+  if (!matches || matches.length === 0) return 0;
+  return Number(matches[matches.length - 1]);
+}
+
+export function sortTasksForBoard<T extends Pick<MasterPlanTask, "id" | "priority">>(
+  tasks: T[],
+  mode: BoardSortMode,
+): T[] {
+  const copy = [...tasks];
+  if (mode === "newest") {
+    return copy.sort((a, b) => taskIdNumber(b.id) - taskIdNumber(a.id) || b.id.localeCompare(a.id));
+  }
+  if (mode === "id") {
+    return copy.sort((a, b) => taskIdNumber(a.id) - taskIdNumber(b.id) || a.id.localeCompare(b.id));
+  }
+  return copy.sort(
+    (a, b) =>
+      priorityRank(a.priority) - priorityRank(b.priority) ||
+      taskIdNumber(a.id) - taskIdNumber(b.id) ||
+      a.id.localeCompare(b.id),
+  );
+}

@@ -1,57 +1,49 @@
 import {
   AlertCircle,
-  Bug,
-  Check,
+  ArrowUpDown,
   CheckCircle2,
-  Copy,
-  FlaskConical,
-  HelpCircle,
   LayoutGrid,
-  Package,
-  Paintbrush,
   PanelRightClose,
   PanelRightOpen,
   Pin,
   RefreshCw,
   Search,
-  Smartphone,
-  Sparkles,
-  Terminal,
-  Users,
-  Wand2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
-import type { MasterPlanTask } from "../lib/masterPlanTasks";
 import {
   AREA_META,
   boardColumnForTask,
-  cleanTaskTitle,
   KIND_META,
-  OWNER_META,
   PROJECT_BOARD_PINS_KEY,
   PROJECT_BOARD_SELECTED_KEY,
-  projectInitialFromRoot,
   projectNameFromRoot,
-  projectTileTint,
+  SORT_LABELS,
+  sortTasksForBoard,
   stableOrderedProjects,
   taskAreaForTask,
   taskKindForTask,
-  taskOwnersForTask,
   togglePinnedProject,
-  watchpostCoverUrl,
   type BoardColumnId,
+  type BoardSortMode,
   type TaskAreaId,
   type TaskKindId,
 } from "../lib/projectPlansBoardModel";
 import { useWorkspaceStore } from "../stores/workspace";
+import {
+  AreaIcon,
+  ColumnGlyph,
+  KindIcon,
+  ProjectThumb,
+  TaskCard,
+  type ProjectTask,
+} from "./ProjectPlansBoardCard";
 import "./ProjectPlansBoard.css";
-
-type ProjectTask = MasterPlanTask & { projectRoot: string };
 
 const ALL_PROJECTS = "__all__";
 const INITIAL_VISIBLE_PER_COLUMN = 18;
+const SORT_MODES: BoardSortMode[] = ["priority", "newest", "id"];
 
 const COLUMN_DEFS: Array<{
   id: BoardColumnId;
@@ -81,199 +73,6 @@ function readString(key: string): string {
   }
 }
 
-function AreaIcon({ area, size = 12 }: { area: TaskAreaId; size?: number }) {
-  if (area === "bots") return <Smartphone size={size} strokeWidth={2} />;
-  if (area === "term") return <Terminal size={size} strokeWidth={2} />;
-  if (area === "agents") return <Users size={size} strokeWidth={2} />;
-  if (area === "design") return <Paintbrush size={size} strokeWidth={2} />;
-  return <Package size={size} strokeWidth={2} />;
-}
-
-function KindIcon({ kind, size = 14 }: { kind: TaskKindId; size?: number }) {
-  if (kind === "bug") return <Bug size={size} strokeWidth={1.7} />;
-  if (kind === "feature") return <Sparkles size={size} strokeWidth={1.7} />;
-  if (kind === "screen") return <Paintbrush size={size} strokeWidth={1.7} />;
-  if (kind === "research") return <FlaskConical size={size} strokeWidth={1.7} />;
-  if (kind === "cleanup") return <Wand2 size={size} strokeWidth={1.7} />;
-  return <HelpCircle size={size} strokeWidth={1.7} />;
-}
-
-function ColumnGlyph({ id, color }: { id: BoardColumnId; color: string }) {
-  if (id === "waiting") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
-        <path d="M12 4l8 8-8 8-8-8z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (id === "todo") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="2.6 3" />
-      </svg>
-    );
-  }
-  if (id === "working") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (id === "review") {
-    return (
-      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
-        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M12 4a8 8 0 1 1-8 8h8z" fill="currentColor" />
-      </svg>
-    );
-  }
-  return <CheckCircle2 size={14} style={{ color, flex: "none" }} aria-hidden="true" />;
-}
-
-function ProjectThumb({ root, active, waitingCount }: { root: string; active: boolean; waitingCount: number }) {
-  const [imgFailed, setImgFailed] = useState(false);
-  return (
-    <span
-      className={`tb-pt${active ? " tb-pt--on" : ""}`}
-      style={imgFailed ? { background: projectTileTint(root) } : undefined}
-    >
-      {!imgFailed ? (
-        <img
-          src={watchpostCoverUrl(root)}
-          alt=""
-          loading="lazy"
-          onError={() => setImgFailed(true)}
-        />
-      ) : (
-        <b>{projectInitialFromRoot(root)}</b>
-      )}
-      {waitingCount > 0 && <span className="tb-pt-dot" aria-hidden="true" />}
-    </span>
-  );
-}
-
-function taskCopyText(task: ProjectTask) {
-  return [
-    `${task.id}: ${cleanTaskTitle(task.title)}`,
-    ...(task.detail ? ["", task.detail] : []),
-    `Project: ${projectNameFromRoot(task.projectRoot)}`,
-    `Source: ${task.projectRoot}/MASTER_PLAN.md`,
-    `Plan status: ${task.rawStatus}`,
-  ].join("\n");
-}
-
-function TaskCard({ task, column }: { task: ProjectTask; column: BoardColumnId }) {
-  const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const area = taskAreaForTask(task);
-  const kind = taskKindForTask(task);
-  const owners = taskOwnersForTask(task);
-  const areaMeta = AREA_META[area];
-  const kindMeta = KIND_META[kind];
-  const checklist = task.checklist ?? [];
-  const doneChecks = checklist.filter((item) => item.status === "done").length;
-
-  return (
-    <li
-      className={`watchpost-task-card tb-card tb-card--${column}`}
-      data-status={task.status}
-      data-column={column}
-      data-expanded={expanded}
-    >
-      <button
-        type="button"
-        className="tb-card-btn"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((value) => !value)}
-        title={`${task.id} · ${task.rawStatus}\n${task.title}`}
-      >
-        <div className="tb-card-top">
-          <span
-            className="tb-am"
-            style={{
-              background: `color-mix(in srgb, ${areaMeta.colorVar} 20%, transparent)`,
-              color: areaMeta.colorVar,
-            }}
-            aria-hidden="true"
-          >
-            <AreaIcon area={area} />
-          </span>
-          <span>{areaMeta.label}</span>
-          {column === "waiting" && <span className="tb-card-need">· ◆ ממתין לך</span>}
-          <span className="tb-spacer" />
-          <span className="tb-shs">
-            {owners.length > 0 ? (
-              owners.map((owner) => (
-                <span
-                  key={owner}
-                  className={`tb-sh tb-sh--${owner}`}
-                  title={OWNER_META[owner].label}
-                >
-                  {OWNER_META[owner].badge}
-                </span>
-              ))
-            ) : (
-              <span className="tb-sh tb-sh--none" title="אין אחראי רשום" />
-            )}
-          </span>
-        </div>
-
-        <div className="tb-card-title-row">
-          <span className="tb-ki" title={kindMeta.label}>
-            <KindIcon kind={kind} />
-          </span>
-          <h3 className="tb-card-title">{cleanTaskTitle(task.title)}</h3>
-        </div>
-
-        <div className="tb-chips">
-          <span className="tb-chip tb-ltr">{task.id}</span>
-          {task.priority && <span className="tb-chip tb-ltr">{task.priority}</span>}
-          {checklist.length > 0 && (
-            <span className="tb-chip tb-ltr">
-              {doneChecks}/{checklist.length}
-            </span>
-          )}
-        </div>
-      </button>
-
-      {expanded && (
-        <div className="tb-detail">
-          <p className="tb-detail-text">{task.detail || task.title}</p>
-          {checklist.length > 0 && (
-            <ul className="tb-checklist">
-              {checklist.map((item) => (
-                <li key={item.id} data-done={item.status === "done"}>
-                  <Check size={12} style={{ flex: "none", marginTop: 3 }} />
-                  <span>{item.text}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="tb-detail-foot">
-            <span className="tb-ltr" style={{ marginInlineEnd: "auto", color: "var(--tb-t3)", fontSize: 11 }}>
-              {task.rawStatus}
-            </span>
-            <button
-              type="button"
-              className="tb-copy-btn"
-              onClick={() => {
-                void navigator.clipboard?.writeText(taskCopyText(task));
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1400);
-              }}
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-              {copied ? "הועתק" : "העתק לסוכן"}
-            </button>
-          </div>
-        </div>
-      )}
-    </li>
-  );
-}
-
 export function ProjectPlansBoard() {
   const groups = useWorkspaceStore((state) => state.groups);
   const tabs = useWorkspaceStore((state) => state.tabs);
@@ -288,6 +87,7 @@ export function ProjectPlansBoard() {
   const [taskQuery, setTaskQuery] = useState("");
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
   const [kindFilter, setKindFilter] = useState<TaskKindId | null>(null);
+  const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
   const [showDone, setShowDone] = useState(false);
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [discoveredRoots, setDiscoveredRoots] = useState<string[]>([]);
@@ -386,7 +186,7 @@ export function ProjectPlansBoard() {
 
   const filteredTasks = useMemo(() => {
     const needle = taskQuery.trim().toLowerCase();
-    return tasks.filter((task) => {
+    const matched = tasks.filter((task) => {
       if (areaFilter && taskAreaForTask(task) !== areaFilter) return false;
       if (kindFilter && taskKindForTask(task) !== kindFilter) return false;
       if (needle && !`${task.id} ${task.title} ${task.detail ?? ""}`.toLowerCase().includes(needle)) {
@@ -394,7 +194,8 @@ export function ProjectPlansBoard() {
       }
       return true;
     });
-  }, [tasks, taskQuery, areaFilter, kindFilter]);
+    return sortTasksForBoard(matched, sortMode);
+  }, [tasks, taskQuery, areaFilter, kindFilter, sortMode]);
 
   const grouped = useMemo(() => {
     const buckets: Record<BoardColumnId, ProjectTask[]> = {
@@ -413,6 +214,10 @@ export function ProjectPlansBoard() {
   const openCount = tasks.filter((t) => boardColumnForTask(t) !== "done").length;
   const doneCount = tasks.filter((t) => boardColumnForTask(t) === "done").length;
   const loading = !discoveryReady || Boolean(activeProject && activeProject !== ALL_PROJECTS && !(activeProject in plans));
+
+  const cycleSortMode = () => {
+    setSortMode((current) => SORT_MODES[(SORT_MODES.indexOf(current) + 1) % SORT_MODES.length]);
+  };
 
   const renderProjectRow = (root: string) => {
     const list = plans[root] ?? [];
@@ -561,6 +366,16 @@ export function ProjectPlansBoard() {
               onChange={(event) => setTaskQuery(event.target.value)}
             />
           </label>
+
+          <button
+            type="button"
+            className="tb-qf"
+            onClick={cycleSortMode}
+            title="שנה סדר מיון כרטיסים"
+          >
+            <ArrowUpDown size={14} />
+            <span>מיון: {SORT_LABELS[sortMode]}</span>
+          </button>
 
           <button
             type="button"

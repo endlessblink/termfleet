@@ -9,6 +9,7 @@ import {
   togglePinnedProject,
   watchpostCoverUrl,
   cleanTaskTitle,
+  sortTasksForBoard,
 } from "../src/lib/projectPlansBoardModel.ts";
 
 test("stableOrderedProjects never reorders projects when one is selected", () => {
@@ -47,5 +48,26 @@ test("watchpostCoverUrl points directly to Watchpost covers and cleanTaskTitle s
   assert.equal(
     cleanTaskTitle("TASK P1: Fix tooltip clipping — Progress: built and tested"),
     "Fix tooltip clipping",
+  );
+});
+
+
+test("sortTasksForBoard sorts by priority, newest ID, or ascending ID cleanly", () => {
+  const sample = [
+    { id: "S2.10", priority: "P2" },
+    { id: "S2.129", priority: "P1" },
+    { id: "S2.3", priority: undefined },
+  ];
+  assert.deepEqual(
+    sortTasksForBoard(sample, "priority").map((t) => t.id),
+    ["S2.129", "S2.10", "S2.3"],
+  );
+  assert.deepEqual(
+    sortTasksForBoard(sample, "newest").map((t) => t.id),
+    ["S2.129", "S2.10", "S2.3"],
+  );
+  assert.deepEqual(
+    sortTasksForBoard(sample, "id").map((t) => t.id),
+    ["S2.3", "S2.10", "S2.129"],
   );
 });
