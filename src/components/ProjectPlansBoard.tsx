@@ -462,7 +462,7 @@ export function ProjectPlansBoard() {
               const shown = isExpanded ? items : items.slice(0, INITIAL_VISIBLE_PER_COLUMN);
               const hiddenCount = items.length - shown.length;
               return (
-                <section key={col.id} className="tb-col" aria-label={col.label}>
+                <section key={col.id} className={`tb-col tb-col--${col.id}`} aria-label={col.label}>
                   <header className="tb-ch">
                     <span className={`tb-cm tb-cm--${col.id}`} aria-hidden="true" />
                     <h2>{col.label}</h2>
