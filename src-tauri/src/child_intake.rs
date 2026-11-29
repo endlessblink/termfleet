@@ -158,6 +158,10 @@ pub trait Starter {
     fn start(&self, session_id: &str, request: &SimpleRequest) -> Result<(), String>;
     /// Ids of sessions that are still running (a session that exited is not listed).
     fn live_sessions(&self) -> Result<Vec<String>, String>;
+    /// Live sessions with their exact daemon `runtime_run_id` (S2.76 launch identity).
+    fn live_session_runs(&self) -> Result<Vec<(String, Option<String>)>, String> {
+        Ok(self.live_sessions()?.into_iter().map(|id| (id, None)).collect())
+    }
 }
 
 fn record_path(dir: &Path, id: &str) -> PathBuf {
@@ -243,6 +247,9 @@ fn started_result(record: &Value, pane: &str) -> Value {
         "childPaneId": pane, "replacedTabId": Value::Null, "provider": record["provider"], "attached": false,
     });
     if let Some(map) = out.as_object_mut() {
+        if let Some(run_id) = record.get("runtimeRunId").filter(|v| !v.is_null()) {
+            map.insert("runtimeRunId".into(), run_id.clone());
+        }
         if let Some(req_id) = record.get("requestId") {
             map.insert("helperBoardRequest".into(), req_id.clone());
         }
@@ -287,12 +294,15 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
         return;
     }
     let outcome = starter.start(&child_pane_id, request).and_then(|_| {
-        starter.live_sessions().and_then(|live| {
-            live.iter().any(|s| s == &child_pane_id).then_some(()).ok_or_else(|| "session not listed after start".to_string())
+        starter.live_session_runs().and_then(|live| {
+            live.into_iter()
+                .find(|(s, _)| s == &child_pane_id)
+                .map(|(_, run_id)| run_id)
+                .ok_or_else(|| "session not listed after start".to_string())
         })
     });
     match outcome {
-        Ok(()) => {
+        Ok(runtime_run_id) => {
             // S2.123 — Bind a board helper claim to the original child requestId
             // and exact provider/helper session (never the starter's), fail-open
             // if outside a git repo or gate off.
@@ -328,6 +338,7 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
                 "started",
                 now_ms,
                 json!({
+                    "runtimeRunId": runtime_run_id,
                     "helperBoardRequest": id,
                     "helperBoardSession": helper_board_session,
                     "helperBoardClaimStatus": claim_status,
@@ -350,11 +361,12 @@ fn reconcile_starting(dir: &Path, now_ms: u128, starter: &dyn Starter) {
             continue;
         }
         let pane = record.get("childPaneId").and_then(Value::as_str).unwrap_or("").to_string();
-        let Ok(live) = starter.live_sessions() else { return };
+        let Ok(live) = starter.live_session_runs() else { return };
         let _guard = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
-        if live.iter().any(|s| s == &pane) {
-            let _ = write_record(dir, &id, &change(&record, "started", now_ms, json!({})));
-            let _ = write_result(dir, &id, now_ms, started_result(&record, &pane));
+        if let Some((_, run_id)) = live.into_iter().find(|(s, _)| s == &pane) {
+            let started_record = change(&record, "started", now_ms, json!({"runtimeRunId": run_id}));
+            let _ = write_record(dir, &id, &started_record);
+            let _ = write_result(dir, &id, now_ms, started_result(&started_record, &pane));
         } else {
             let _ = write_record(dir, &id, &change(&record, "failed", now_ms, json!({"reason": "start-unverified"})));
             let _ = write_result(dir, &id, now_ms, json!({
@@ -501,11 +513,17 @@ impl Starter for DaemonStarter {
     }
 
     fn live_sessions(&self) -> Result<Vec<String>, String> {
+        Ok(self.live_session_runs()?.into_iter().map(|(id, _)| id).collect())
+    }
+
+    fn live_session_runs(&self) -> Result<Vec<(String, Option<String>)>, String> {
         use crate::daemon::{send_daemon_request, DaemonRequest, DaemonResponse};
         match send_daemon_request(DaemonRequest::ListSessions)? {
-            DaemonResponse::ListSessions { sessions } => {
-                Ok(sessions.into_iter().filter(|s| s.last_exit.is_none()).map(|s| s.id).collect())
-            }
+            DaemonResponse::ListSessions { sessions } => Ok(sessions
+                .into_iter()
+                .filter(|s| s.last_exit.is_none())
+                .map(|s| (s.id, s.runtime_run_id))
+                .collect()),
             other => Err(format!("unexpected daemon response: {other:?}")),
         }
     }
@@ -594,6 +612,14 @@ mod tests {
         }
         fn live_sessions(&self) -> Result<Vec<String>, String> {
             Ok(self.live.borrow().clone())
+        }
+        fn live_session_runs(&self) -> Result<Vec<(String, Option<String>)>, String> {
+            Ok(self
+                .live
+                .borrow()
+                .iter()
+                .map(|id| (id.clone(), Some(format!("run-{id}"))))
+                .collect())
         }
     }
 
@@ -817,6 +843,10 @@ mod tests {
         let result2 = result_of(&d, &id2);
         assert_eq!(result2["helperBoardRequest"], "req-boardid-0008");
         assert_eq!(result2["helperBoardSession"], result2["childPaneId"]);
+        let expected_run = format!("run-{}", result2["childPaneId"].as_str().unwrap());
+        assert_eq!(result2["runtimeRunId"], expected_run);
+        let intake2 = read_record(&record_path(&d, &id2)).unwrap();
+        assert_eq!(intake2["runtimeRunId"], expected_run);
         fs::remove_dir_all(d).unwrap();
     }
 }

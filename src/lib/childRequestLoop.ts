@@ -289,10 +289,22 @@ async function handle(raw: string) {
   }
   const afterStartFence = await fence();
   if(!afterStartFence.ok){await complete(request.requestId,{ok:false,reason:afterStartFence.reason});return;}
+  let runtimeRunId: string | undefined;
+  const extractRuntimeRunId = (sessions: unknown): string | undefined => {
+    if (!Array.isArray(sessions)) return undefined;
+    const match = sessions.find(
+      (entry): entry is { id?: unknown; runtimeRunId?: unknown } =>
+        Boolean(entry && typeof entry === "object" && (entry as { id?: unknown }).id === childPaneId),
+    );
+    return typeof match?.runtimeRunId === "string" && match.runtimeRunId.length > 0
+      ? match.runtimeRunId
+      : undefined;
+  };
   if(managedAgent) {
     try {
       const sessions=await invoke<unknown>("daemon_list_sessions",{existingOnly:true});
       if(!verifyManagedChildSession(sessions,childPaneId,managedAgent.provider)) throw Error("Managed runtime read-back unverified; no fallback launch or retry.");
+      runtimeRunId = extractRuntimeRunId(sessions);
     } catch(error) {
       await complete(request.requestId,{ok:false,reason:"managed-runtime-unverified",detail:String(error),childPaneId,reconciliationRequired:true});
       return;
@@ -310,6 +322,13 @@ async function handle(raw: string) {
       await complete(request.requestId,{ok:false,reason:"managed-projection-unverified",detail:String(error),childPaneId,reconciliationRequired:true});
       return;
     }
+  } else {
+    try {
+      const sessions = await invoke<unknown>("daemon_list_sessions", { existingOnly: true });
+      runtimeRunId = extractRuntimeRunId(sessions);
+    } catch {
+      // Best-effort runtimeRunId readback for shell children.
+    }
   }
   if(predecessor) after.archivePredecessor(predecessor.id,tab.id,earlierText);
   if (draft) void carryDraft(childPaneId, draft);
@@ -318,6 +337,7 @@ async function handle(raw: string) {
     parentPaneId: request.parentPaneId ?? null,
     childTabId: tab.id,
     childPaneId,
+    ...(runtimeRunId ? { runtimeRunId } : {}),
     replacedTabId: predecessor?.id ?? null,
     provider: request.provider,
   });
