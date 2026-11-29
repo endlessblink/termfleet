@@ -13,7 +13,7 @@ const masterFile = process.env.PLAN_DOOR_MASTER || path.join(repo, 'MASTER_PLAN.
 const carriedFile = process.env.PLAN_DOOR_CARRIED || path.join(repo, 'docs/plan-review/carried.json');
 const database = process.env.PLAN_DOOR_DB || path.join(os.homedir(), '.local/share/termfleet/plan-tasks.db');
 const [command, ...args] = process.argv.slice(2);
-const positional = [], flags = new Map(), valued = new Set(['section', 'prefix', 'operation', 'revision', 'generation']);
+const positional = [], flags = new Map(), valued = new Set(['section', 'prefix', 'operation', 'revision', 'generation', 'verification', 'commit', 'reason']);
 let db;
 try {
   for (let i = 0; i < args.length; i++) {
@@ -32,7 +32,7 @@ try {
   db = openStore(database);
   const onDisk = () => fs.existsSync(detailedFile) ? fs.readFileSync(detailedFile, 'utf8') : '';
   const numberFlag = key => { if (!flags.has(key)) return undefined; const n = Number(flags.get(key)); if (!Number.isSafeInteger(n) || n < 0) throw Error(`Invalid --${key}`); return n; };
-  const options = { operationId: flags.get('operation'), expectedRevision: numberFlag('revision'), expectedGeneration: numberFlag('generation'), projection: { carried, carriedSha256 }, carriedSha256,
+  const options = { verification: flags.get('verification'), commit: flags.get('commit'), reason: flags.get('reason'), operationId: flags.get('operation'), expectedRevision: numberFlag('revision'), expectedGeneration: numberFlag('generation'), projection: { carried, carriedSha256 }, carriedSha256,
     ...(!authorityInitialized(db) ? { legacyViews: { detailed: onDisk(), master: fs.existsSync(masterFile) ? fs.readFileSync(masterFile, 'utf8') : null } } : {}) };
   const guard = () => {
     if (!authorityInitialized(db)) throw Error('Plan authority migration required; use explicit migrate on a verified copy first.');

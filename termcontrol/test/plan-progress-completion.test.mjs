@@ -152,7 +152,7 @@ test('fixed installed CLI observation mints one-use task authority; persisted re
   assert.throws(()=>actual.setTaskStatus(db,'S2.40','done',{admission:result.evidence}),/admission/i);
   assert.deepEqual(actual.setTaskStatus(db,'S2.40','done',{operationId:'positive-completion'}),result);
   assert.deepEqual(actual.completePlanTask(db,'S2.40',{operationId:'positive-completion'}),result,'retrying a committed operation does not mint new authority');
-  actual.setTaskStatus(db,'S2.40','open');
+  actual.setTaskStatus(db,'S2.40','open',{reason:'Verify reopening retains the recipe path'});
   const other=openStore(path.join(root,'other.db'));t.after(()=>other.close());
   actual.importTasksMd(other,`# Tasks\n## Slice 2\n- [ ] S2.40 ${scope}\n`);actual.registerPlanPolicy(other,'S2.40','termfleet-plan-progress-v1');
   const wrongStore=completion.requestCompletionAdmission(db,'S2.40');
