@@ -64,6 +64,7 @@ export function projectLivenessInventory(response, { now = Date.now(), samples =
     byId.set(s.id, {
       alive: processState === 'unknown' ? null : processState === 'running',
       exited, processState, runtimeRunId, pid,
+      managedAgentProvider: processState === 'running' && runtimeRunId && ['codex', 'claude'].includes(s.managedAgentProvider) ? s.managedAgentProvider : null,
       initialCwd: typeof s.initialCwd === 'string' ? s.initialCwd : null,
       // How it was started; kept after its program ends (a shell's exec replaces its own name).
       command: typeof s.command === 'string' ? s.command : null,
@@ -91,13 +92,13 @@ export function projectLivenessInventory(response, { now = Date.now(), samples =
 export function projectPaneLiveness(pane, inventory) {
   const unknown = (connection, runtimeRunId = null) => ({ ...pane,
     observedProviderState: pane.observedProviderState || { turn: pane.turn ?? null, live: pane.live ?? null, workingSince: pane.workingSince ?? null },
-    connection, processState: 'unknown', alive: null, exited: null,
+    connection, processState: 'unknown', alive: null, exited: null, managedAgentProvider: null,
     turn: 'unknown', live: 'unknown', workingSince: null, producing: false, runtimeRunId, stalledForMs: 0,
   });
   if (inventory?.reachable !== true || !(inventory.byId instanceof Map)) return unknown('unavailable');
   const life = inventory.byId.get(pane.id);
   if (life?.sleeping === true) return { ...pane, connection: 'available', processState: 'sleeping',
-    alive: true, exited: null, sleeping: true, sleptAt: life.sleptAt, turn: 'idle', producing: false, stalledForMs: 0, runtimeRunId: null };
+    alive: true, exited: null, sleeping: true, sleptAt: life.sleptAt, turn: 'idle', producing: false, stalledForMs: 0, runtimeRunId: null, managedAgentProvider: null };
   if (life && !['running', 'exited'].includes(life.processState)) return unknown('available', life.runtimeRunId ?? null);
   if (life?.alive === true && pane.providerPresence) {
     const presence = pane.providerPresence, now = inventory.now ?? Date.now();
@@ -107,12 +108,12 @@ export function projectPaneLiveness(pane, inventory) {
     const state = current ? presence.state : 'unknown';
     if (state !== 'running' && state !== 'hosted') return { ...pane, providerPresence: { ...presence, state, ...(current ? {} : { reason: 'stale-observation' }) },
       connection: 'available', processState: life.processState, alive: true, exited: false, sleeping: false,
-      runtimeRunId: life.runtimeRunId, turn: 'unknown', live: 'unknown',
+      runtimeRunId: life.runtimeRunId, managedAgentProvider: life.managedAgentProvider ?? null, turn: 'unknown', live: 'unknown',
       workingSince: null, producing: false, stalledForMs: 0 };
   }
   return { ...pane, connection: 'available', processState: life?.processState || (life ? 'unknown' : 'absent'),
     alive: life ? life.alive ?? null : false, exited: life?.exited ?? null,
-    sleeping: false, runtimeRunId: life?.runtimeRunId ?? null,
+    sleeping: false, runtimeRunId: life?.runtimeRunId ?? null, managedAgentProvider: life?.managedAgentProvider ?? null,
     producing: life?.alive === true && life.producing === true };
 }
 

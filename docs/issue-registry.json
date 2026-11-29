@@ -21868,16 +21868,22 @@
     {
       "id": "TF-231",
       "title": "A helper stayed at Codex's folder-trust question: the standing policy answer was decided but its write into the terminal failed",
-      "state": "reported",
+      "state": "reproducing",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
       "symptom": "27 Nov 15:54 the Life-Boat helper (codex) sat at Codex's folder-trust prompt. The standing rule is D22: 'A list Noam approves ... says which prompts are answered automatically, e.g. trust a known project folder, trust TermFleet's own hooks. Each automatic answer is logged in the record. Any prompt not on the list becomes a card per D5 #3.' plus D88: 'a helper that has not sent its first event within 2 minutes shows \"not started yet\" with the reason (for example a trust prompt, no hook, process missing) and a Stop, never \"Working on it\"'. The live startup watch (S2.106, 7e438e03) did apply it: ~/.config/termcontrol/startup-watch.jsonl 15:54 action 'answered' choice 1 ok:false twice ('Answered Codex's folder-trust question with Yes: .../life-boat is inside /media/endlessblink/data/my-projects, where Noam already trusts his projects'), then 15:56 'not-started', waitingFor noam. So the answer was right by D22 and the write into the terminal failed.",
       "rootCause": "Two bridge rules exclude each other. The startup watch acts only on an agent terminal that has not begun (startup-watch.mjs notBegun: !pane.sessionId, 7e438e03, 12 Nov). Its answer goes through answerScreenChoice -> agentInputRequest (agent-input.mjs, 952a882c, 5 Nov), which refuses any Codex/Claude write without the pane's conversation id ('Exact supported agent input identity is unavailable; nothing was sent.'). A terminal before its agent begins has no conversation id by definition, so every automatic startup answer is refused in the bridge before anything reaches the terminal service; the terminal service's own Codex check (write_agent_session) also requires a conversation id. The watch's tests inject a stand-in answer() for exactly this step (against R57), so it was never seen. First recorded attempt: 27 Nov 15:54 (startup-watch.jsonl was created then; the watch code is in every bridge release since 12 Nov 09:55, but no earlier run is on record and the service log is not kept, so whether it met a not-begun terminal before is not determinable).",
       "guard": "Test: a stand-in Codex terminal at the folder-trust prompt in a folder on the D22 list is answered once and logged; a refused write is logged with its reason and the card shows 'not started yet' with that reason and a Stop (D88).",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-28T22:37:37.603Z",
+          "note": "Built only: launch provenance 3 assertion failures on old projection then 18/18 liveness checks pass; stale-menu first digit assertion failed then passes. Real agent-input baseline confirms pre-session input refusal. Full startup menu flow still fails before dispatch: expected 1 card, got 0. No live change."
+        }
+      ],
       "owner": "termfleet",
-      "nextAction": "Find why the answer write failed (read-only first). Note: his button answer today ('bring it to me as a question') conflicts with D22's automatic answer for known folders; that is his to settle, not ours. No new design.",
+      "nextAction": "S2.106: manager must assign the guarded pre-conversation native input prerequisite (src-tauri is outside this builder lane). Then connect the single-record observation/notification and authenticated owner policy routes to the built components, reproduce the missing-card integration failure, and verify private end-to-end behavior plus approved-design comparisons. Task assignment specifies default-off setting; manager's later Rule A interpretation needs reconciliation before changing legacy trust behavior. No deployment authorized.",
       "history": [
         {
           "at": "2026-11-27T14:08:31.588Z",
@@ -21888,6 +21894,26 @@
           "at": "2026-11-27T16:10:00.000Z",
           "type": "corrected",
           "note": "Rewritten on the manager's read of decisions.md (R-35352): the original text said 'never auto-trusted', against D22; the live startup-watch log shows the answer was decided and its write failed."
+        },
+        {
+          "at": "2026-11-28T22:32:19.173Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "S2.106 root conflict confirmed; policy defaults OFF by explicit assignment. Preserve fresh launch provenance separately from input permission. No deployment."
+        },
+        {
+          "at": "2026-11-28T22:37:37.604Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Built only: launch provenance 3 assertion failures on old projection then 18/18 liveness checks pass; stale-menu first digit assertion failed then passes. Real agent-input baseline confirms pre-session input refusal. Full startup menu flow still fails before dispatch: expected 1 card, got 0. No live change."
+        },
+        {
+          "at": "2026-11-28T22:39:40.519Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Actual bridge input constructor preserves the pre-session refusal. Independent components built; native path and missing-card integration unresolved."
         }
       ]
     },

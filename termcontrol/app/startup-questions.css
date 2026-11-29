@@ -1,0 +1,39 @@
+/* Approved card A and setting B, 29 Nov. Scoped to avoid changing surrounding chat. */
+.startup-ui{--su-base:#0a0a0b;--su-panel:#131315;--su-raised:#1a1a1d;--su-hover:#202023;--su-line:#2a2a2e;--su-line-strong:#46464b;--su-text:#ececee;--su-text-2:#a1a1a8;--su-text-3:#8a8a91;--su-ring:#7188a6;--su-waiting:#dcb875;font-family:Rubik,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-weight:400;color:var(--su-text);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+.startup-ui,.startup-ui *{box-sizing:border-box}
+.startup-ui [hidden]{display:none!important}
+.startup-ui button{font:inherit;color:inherit;cursor:pointer}
+.startup-ui button:disabled{cursor:default;opacity:.55}
+.startup-ui :focus-visible{outline:2px solid var(--su-ring);outline-offset:2px}
+.startup-ui button:active:not(:disabled){transform:translateY(1px)}
+.startup-ask{background:var(--su-panel);border:1px solid var(--su-line-strong);border-radius:12px;padding:16px 16px 14px;max-width:520px}
+.startup-who{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--su-text-3);margin:0 0 10px}
+.startup-glyph{color:var(--su-waiting);font-size:11px}
+.startup-question{font-size:16.5px;font-weight:500;line-height:1.45;margin:0 0 6px;text-wrap:balance}
+.startup-description{font-size:14px;color:var(--su-text-2);margin:0 0 14px}
+.startup-options{display:grid;gap:8px}
+.startup-options button{font-size:15px;text-align:start;background:var(--su-raised);border:1px solid var(--su-line);border-radius:8px;padding:12px 14px;min-height:48px}
+.startup-options button:hover:not(:disabled){background:var(--su-hover);border-color:var(--su-line-strong)}
+.startup-status,.startup-error{font-size:13px;color:var(--su-text-3);margin:10px 0 0}
+.startup-error{color:var(--su-waiting)}
+.startup-status:empty,.startup-error:empty{display:none}
+.startup-setting{border:1px solid var(--su-line);border-radius:12px;background:var(--su-panel);max-width:760px;margin:0 0 10px}
+.startup-setting-row{display:flex;align-items:flex-start;gap:14px;padding:14px 16px}
+.startup-setting-text{flex:1;min-width:0}
+.startup-setting-title{font-size:15.5px;font-weight:500;margin:0}
+.startup-setting-detail{font-size:13px;color:var(--su-text-3);margin:6px 0 0}
+.startup-covers{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13.5px;color:var(--su-text-2)}
+.startup-covers li{display:flex;gap:8px;align-items:center}
+.startup-icon{display:flex;flex:none}
+.startup-icon svg{width:14px;height:14px;fill:none;stroke:var(--su-text-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.startup-switch{position:relative;width:46px;height:28px;border-radius:999px;background:var(--su-line-strong);border:0;flex:none;margin-top:2px;padding:0}
+.startup-switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:#cfcfd4}
+.startup-switch[aria-checked="true"]{background:var(--su-text)}
+.startup-switch[aria-checked="true"]::after{inset-inline-start:21px;background:var(--su-base)}
+.startup-scope{display:inline-flex;border:1px solid var(--su-line-strong);border-radius:8px;overflow:hidden;font-size:13.5px;margin-top:10px;max-width:100%}
+.startup-scope button{padding:5px 12px;color:var(--su-text-2);background:none;border:0;min-width:0}
+.startup-scope button[aria-pressed="true"]{background:var(--su-text);color:var(--su-base);font-weight:500}
+.startup-auto-log{font-size:13px;color:var(--su-text-3);margin:10px 0 0;display:flex;align-items:center;gap:6px}
+.startup-setting>.startup-error{padding:0 16px 14px;margin:0}
+.startup-scope-notice{font-size:13px;color:var(--su-text-3);padding:0 16px 14px;margin:0}
+.startup-scope-notice:empty{display:none}
