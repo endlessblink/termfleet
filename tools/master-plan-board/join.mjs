@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { locate, openBoard, snapshotOf } from './board.mjs';
-import { currentSession } from './session.mjs';
+import { currentSession, ownsClaim } from './session.mjs';
 
 const run = (cwd, ...args) => spawnSync('git', ['-C', cwd, ...args], {
   encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024,
@@ -38,7 +38,7 @@ export function join({ cwd = process.cwd(), owner, base = 'main', needsDecision 
   let targetClaim = null;
   try {
     const claim = board.holderOf({ path: here.worktree });
-    if (!claim || claim.owner !== owner || claim.stale || (claim.session && claim.session !== session)) throw Error('Only the current owning session may join this folder. Claim it through the door first.');
+    if (!claim || claim.owner !== owner || claim.stale || !ownsClaim(claim, session)) throw Error('Only the current owning session may join this folder. Claim it through the door first.');
     if (!here.branch || here.branch === base) throw Error('Join from your own work branch, not the project branch.');
     const baseTip = read(cwd, 'rev-parse', '--verify', `refs/heads/${base}^{commit}`);
     const tip = read(cwd, 'rev-parse', 'HEAD');

@@ -75,7 +75,7 @@ test('Codex shell commands, as text or as a word list, are refused against a hel
 
 test('a claim through the door from inside Codex is bound to that Codex session without the agent typing any id', (t) => {
   const p = project(t);
-  const r = spawnSync(process.execPath, [door, 'claim', '--owner', 'codex builder', '--task', 'T'], { encoding: 'utf8', cwd: p.wt, env: clean({ CODEX_THREAD_ID: 'thread-7' }) });
+  const r = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'codex builder', '--task', 'T'], { encoding: 'utf8', cwd: p.wt, env: clean({ CODEX_THREAD_ID: 'thread-7' }) });
   assert.equal(r.status, 0, r.stderr);
   const b = board.openBoard({ cwd: p.main });
   try { assert.equal(b.openClaims()[0].session, 'thread-7'); } finally { b.close(); }
@@ -97,7 +97,7 @@ test('Codex is told who holds what when its session starts', (t) => {
 test('Codex child claim and notes use its own session instead of an inherited Claude marker', (t) => {
   const p = project(t);
   const env = clean({ CODEX_THREAD_ID: 'codex-child', CLAUDE_CODE_SESSION_ID: 'claude-parent' });
-  const claimed = spawnSync(process.execPath, [door, 'claim', '--owner', 'builder'], { encoding: 'utf8', cwd: p.wt, env });
+  const claimed = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'builder'], { encoding: 'utf8', cwd: p.wt, env });
   assert.equal(claimed.status, 0, claimed.stderr);
   const b = board.openBoard({ cwd: p.main });
   try { assert.equal(b.openClaims()[0].session, 'codex-child'); } finally { b.close(); }
@@ -111,7 +111,7 @@ test('Codex child claim and notes use its own session instead of an inherited Cl
 test('same owner name cannot silently rebind another live session claim', (t) => {
   const p = project(t);
   hold(p, { owner: 'codex builder', session: 'prior-session', worktree: p.wt });
-  const r = spawnSync(process.execPath, [door, 'claim', '--owner', 'codex builder'], { encoding: 'utf8', cwd: p.wt, env: clean({ CODEX_THREAD_ID: 'new-session' }) });
+  const r = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'codex builder'], { encoding: 'utf8', cwd: p.wt, env: clean({ CODEX_THREAD_ID: 'new-session' }) });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /session|held by/i);
   const b = board.openBoard({ cwd: p.main });

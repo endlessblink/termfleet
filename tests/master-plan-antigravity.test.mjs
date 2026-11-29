@@ -2,8 +2,7 @@
 // document "Lifecycle Hooks (hooks.json)" (agy, 27 Oct 2026 build), not from a sample: camelCase input (conversationId, workspacePaths,
 // toolCall { name, args }), a PreToolUse answer {"decision":"deny","reason":...}, an empty answer for "no opinion" (its changelog: empty
 // decisions are handled safely), SessionStart / PreInvocation answers as injectSteps. Every answer is JSON on stdout with exit 0.
-// Antigravity puts no session marker in the commands it runs, so its claims carry no session: they belong to whoever works in the
-// claimed worktree, and the notices and signs of life follow the same rule.
+// Antigravity must supply its own conversation marker when claiming; cwd alone never proves ownership.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -88,9 +87,9 @@ test('Antigravity is told who holds what at session start, in its own answer sha
   assert.match(out.injectSteps[0].systemMessage.systemMessage, /claude board builder holds S2\.123/);
 });
 
-test('Antigravity holds a worktree with no session, and is told once, before its next model call, when someone else changed it', (t) => {
+test('Antigravity binds its conversation and is told once, before its next model call, when someone else changed it', (t) => {
   const p = project(t);
-  const claimed = spawnSync(process.execPath, [door, 'claim', '--owner', 'antigravity', '--task', 'TF-230'], { encoding: 'utf8', cwd: p.main, env: clean() });
+  const claimed = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'antigravity', '--task', 'TF-230'], { encoding: 'utf8', cwd: p.main, env: { ...clean(), MASTER_PLAN_SESSION: 'conv-1' } });
   assert.equal(claimed.status, 0, claimed.stderr);
   assert.deepEqual(tool(p, 'write_to_file', { TargetFile: path.join(p.main, 'mine.txt'), CodeContent: 'x' }), {}, 'the holder writes');
   fs.writeFileSync(path.join(p.main, 'mine.txt'), 'x\n');
@@ -106,7 +105,7 @@ test('Antigravity holds a worktree with no session, and is told once, before its
 test('working in its claimed worktree is Antigravity\'s sign of life', (t) => {
   const p = project(t);
   const old = Date.now() - 20 * 60_000;
-  hold(p, { task: 'TF-230', owner: 'antigravity', worktree: p.main, branch: 'main', now: old });
+  hold(p, { task: 'TF-230', owner: 'antigravity', session: 'conv-1', worktree: p.main, branch: 'main', now: old });
   assert.deepEqual(tool(p, 'run_command', { CommandLine: 'git status', Cwd: p.main }), {});
   const b = board.openBoard({ cwd: p.main });
   try { assert.ok(b.openClaims()[0].seen > old + 60_000, 'seen now'); } finally { b.close(); }
@@ -197,4 +196,16 @@ test('the door registers the board with Antigravity in the workspace, keeps othe
   assert.match(d('status').stdout, /^registered/m);
   assert.equal(d('off').status, 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), theirs, 'off leaves exactly what was there before');
+});
+
+test('a visitor cannot write, refresh or snapshot a sessionless reservation', (t) => {
+  const p = project(t), seen = Date.now() - 120_000;
+  const reserved = hold(p, { owner: 'reserved helper', worktree: p.main, now: seen });
+  assert.equal(tool(p, 'write_file', { Path: path.join(p.main, 'mine.txt') }).decision, 'deny');
+  run(postTool, p, { toolCall: { name: 'write_file', args: {} }, ...common(p) });
+  const b = board.openBoard({ cwd: p.main });
+  try {
+    assert.equal(b.openClaims()[0].seen, seen, 'visitor does not extend the reservation');
+    assert.equal(b.record('snapshot', String(reserved.id)), null, 'visitor does not become the snapshot owner');
+  } finally { b.close(); }
 });

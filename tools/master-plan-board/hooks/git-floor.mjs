@@ -7,13 +7,12 @@
 // It cannot stop a plain file write or a checkout's file changes (git has no hook before those); the holder is told of such changes by
 // the board's notice (hooks/pre-tool.mjs).
 // Who is the holder: a claim bound to a session belongs to the process that carries that session's marker (Claude Code and Codex put
-// theirs in every command they run; any other agent can set MASTER_PLAN_SESSION); a claim with no session belongs to whoever works
-// in its worktree. Exit 3 refuses; everything else lets git through.
+// theirs in every command they run; any other agent can set MASTER_PLAN_SESSION). Unbound records are reservations, never ownership. Exit 3 refuses; everything else lets git through.
 // Fail-open (R-36742): the off switch, a dead holder, an unreadable board, any error or more than 2 s let git through, with one line.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { currentSession } from '../session.mjs';
+import { currentSession, ownsClaim } from '../session.mjs';
 
 const session = currentSession();
 const letThrough = (why) => { process.stderr.write(`master-plan board: could not check (${String(why).slice(0, 160)}); git was let through.\n`); process.exit(0); };
@@ -37,7 +36,7 @@ async function main(lines) {
   try { board = openBoard({ cwd: here ? here.worktree : process.cwd(), busyMs: 1000 }); } catch (e) { letThrough(`the board cannot be read: ${e.message}`); }
   try {
     const claims = board.openClaims();
-    const mine = (c) => (c.session ? session === c.session : Boolean(here && c.worktree) && c.worktree === here.worktree);
+    const mine = c => ownsClaim(c, session);
     const told = new Set();
     for (const u of updates) {
       const branch = u.ref.startsWith('refs/heads/') ? u.ref.slice('refs/heads/'.length) : null;
@@ -53,7 +52,7 @@ async function main(lines) {
       }
       process.stderr.write(`Refused by the project board: ${what} is held by ${held.owner} (${held.task || 'no task'}) since ${when(held.since)} UTC, `
         + `worktree ${held.worktree || '-'}, branch ${held.branch || '-'}. Git changed no branch and no stash. Work in your own worktree and branch, or ask the holder `
-        + `to release it (the project's door: claims / release). If you ARE the holder, say so: MASTER_PLAN_SESSION=<the session the claim is bound to>. `
+        + `to release it (the project's door: claims / release). An unbound reservation must be claimed with --self from its owning session. Never borrow another session marker. `
         + `The owner's one switch: MASTER_PLAN_GATE=off.\n`);
       process.exit(3);
     }

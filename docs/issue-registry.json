@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T22:40:20.965Z",
+  "updatedAt": "2026-11-29T13:10:59.854Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22115,8 +22115,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-28T22:40:20.965Z",
-          "note": "Helper lifecycle door: own-session start, exact receipt/ended-run release, retry and replacement protection, atomic rollback and inherited-identity refusal pass. Automatic native/supervisor wiring remains outside assigned lane; not live."
+          "at": "2026-11-29T13:10:59.854Z",
+          "note": "S2.124: test-first assertion failures reproduced delegated claims, sessionless universal ownership and scratch confinement; new session safety and shell path regressions now pass. Exact session ownership shared by pre/post/git guards, explicit self-claim, canonical repository path confinement, bounded variable handling. Source only; manager installs board, no live claim."
         }
       ],
       "owner": "termfleet",
@@ -22179,6 +22179,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Helper lifecycle door: own-session start, exact receipt/ended-run release, retry and replacement protection, atomic rollback and inherited-identity refusal pass. Automatic native/supervisor wiring remains outside assigned lane; not live."
+        },
+        {
+          "at": "2026-11-29T13:10:59.854Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "S2.124: test-first assertion failures reproduced delegated claims, sessionless universal ownership and scratch confinement; new session safety and shell path regressions now pass. Exact session ownership shared by pre/post/git guards, explicit self-claim, canonical repository path confinement, bounded variable handling. Source only; manager installs board, no live claim."
         }
       ]
     }

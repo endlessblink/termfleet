@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openBoard, worktreeOf, snapshotOf } from '../board.mjs';
+import { ownsClaim } from '../session.mjs';
 import { captureRecovery } from '../recovery.mjs';
 
 // Switched off or out of time, it still answers in the caller's shape: Antigravity reads an answer from every hook it runs.
@@ -25,8 +26,8 @@ process.stdin.on('end', () => {
     const wt = worktreeOf(path.resolve(payload.worktree || payload.cwd || (agy && payload.workspacePaths?.[0]) || process.cwd()));
     if (!wt) done();
     board = openBoard({ cwd: wt, busyMs: 1000 });
-    // The holder: the session a claim is bound to, or, for a claim with no session, whoever works in its worktree.
-    for (const c of board.openClaims().filter((x) => x.worktree && (x.session ? x.session === session : x.worktree === wt))) {
+    // Only the bound holder may record its work; an unbound reservation owns nobody.
+    for (const c of board.openClaims().filter((x) => x.worktree && ownsClaim(x, session))) {
       const now = snapshotOf(c.worktree), was = board.record('snapshot', String(c.id));
       // Written only when it changed: most steps change nothing, and a board write is the slow part.
       if (!was || was.head !== now.head || JSON.stringify(was.files) !== JSON.stringify(now.files)) board.setRecord('snapshot', String(c.id), { ...now, at: Date.now() });

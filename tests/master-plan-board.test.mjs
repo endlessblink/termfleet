@@ -85,7 +85,7 @@ test('only the holder releases; release says how (shipped, let go, handed to som
 test('two agents claiming the same worktree at the same moment: exactly one wins', async (t) => {
   const p = project(t);
   const run = (owner) => new Promise((resolve) => {
-    const c = spawn(process.execPath, [doorFile, 'claim', '--task', 'T', '--owner', owner, '--worktree', p.wt], { cwd: p.main, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(process.execPath, [doorFile, 'claim', '--self', '--task', 'T', '--owner', owner, '--worktree', p.wt], { cwd: p.main, env: { ...process.env, MASTER_PLAN_SESSION: `session-${owner}` }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
     c.on('close', (code) => resolve({ code, out }));
   });
@@ -107,13 +107,23 @@ test('a stash, a checkout or a reset in any worktree cannot remove a claim', (t)
 
 test('the door command claims, lists and releases, and its refusal names the holder', (t) => {
   const p = project(t);
-  const door = (...args) => spawnSync(process.execPath, [doorFile, ...args], { cwd: p.wt, encoding: 'utf8' });
-  const claimed = door('claim', '--task', 'S2.120', '--owner', 'builder');
+  const door = (...args) => spawnSync(process.execPath, [doorFile, ...args], { cwd: p.wt, encoding: 'utf8', env: { ...process.env, MASTER_PLAN_SESSION: `session-${args[args.indexOf('--owner') + 1] || 'reader'}` } });
+  const claimed = door('claim', '--self', '--task', 'S2.120', '--owner', 'builder');
   assert.equal(claimed.status, 0, claimed.stderr);
   assert.match(claimed.stdout, /claimed .*piece/i, 'branch and worktree default to where the agent stands');
-  const refused = door('claim', '--task', 'other', '--owner', 'Antigravity');
+  const refused = door('claim', '--self', '--task', 'other', '--owner', 'Antigravity');
   assert.notEqual(refused.status, 0); assert.match(refused.stderr, /held by builder/);
   assert.match(door('claims').stdout, /builder.*S2\.120.*piece/s);
   assert.equal(door('release', '--owner', 'builder', '--how', 'shipped').status, 0);
   assert.doesNotMatch(door('claims').stdout, /builder/);
+});
+
+test('a named reservation binds once to its owning session', (t) => {
+  const p = project(t), b = openBoard({ cwd: p.main }); t.after(() => b.close());
+  const reserved = b.claim({ owner: 'helper', worktree: p.wt });
+  assert.equal(reserved.session, null);
+  assert.throws(() => b.claim({ owner: 'visitor', session: 'visitor-session', worktree: p.wt }), /held by helper/);
+  const bound = b.claim({ owner: 'helper', session: 'helper-session', worktree: p.wt });
+  assert.equal(bound.id, reserved.id); assert.equal(bound.session, 'helper-session');
+  assert.throws(() => b.claim({ owner: 'helper', session: 'other-session', worktree: p.wt }), /held by helper/);
 });

@@ -50,7 +50,8 @@ test('a session that starts is shown the recent notes, with or without open clai
   const p = project(t);
   doorRun(p.wt, ['note', '--owner', 'antigravity', 'the map files are mid-refactor until tonight']);
   assert.match(start(p.main, 's-new').hookSpecificOutput.additionalContext, /antigravity: the map files are mid-refactor until tonight/);
-  doorRun(p.wt, ['claim', '--owner', 'antigravity', '--task', 'TF-230']);
+  const claimed = doorRun(p.wt, ['claim', '--self', '--owner', 'antigravity', '--task', 'TF-230'], { MASTER_PLAN_SESSION: 'antigravity-owner' });
+  assert.equal(claimed.status, 0, claimed.stderr);
   const text = start(p.main, 's-new-2').hookSpecificOutput.additionalContext;
   assert.match(text, /antigravity holds TF-230/); assert.match(text, /the map files are mid-refactor/);
   const b = board.openBoard({ cwd: p.main });

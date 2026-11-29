@@ -103,10 +103,12 @@ test('a stash out of a held worktree is refused and its files stay as they were'
   assert.equal(raw(p.elsewhere, ['stash', 'push']).status, 0, 'a stash in a free worktree works');
 });
 
-test('a claim with no session bound (an agent with no hooks claimed it) belongs to whoever works in that worktree', (t) => {
+test('a sessionless reservation refuses commits until its named owner binds a session', (t) => {
   const p = project(t);
   hold(p, { task: 'T', owner: 'hookless agent', worktree: p.wt, branch: 'piece' });
-  assert.equal(commitIn(p.wt).status, 0, 'its own worktree: commits pass');
+  assert.notEqual(commitIn(p.wt).status, 0, 'standing in a reservation does not own it');
+  hold(p, { owner: 'hookless agent', session: 'bound-helper', worktree: p.wt, branch: 'piece' });
+  assert.equal(commitIn(p.wt, { MASTER_PLAN_SESSION: 'bound-helper' }).status, 0, 'the bound owner commits');
   const r = raw(p.elsewhere, ['update-ref', 'refs/heads/piece', 'other']);
   assert.notEqual(r.status, 0, 'from another worktree its branch is still protected');
   assert.match(r.stderr, /hookless agent/);

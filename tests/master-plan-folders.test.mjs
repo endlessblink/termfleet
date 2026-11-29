@@ -20,7 +20,7 @@ const board = await import(path.join(dir, 'board.mjs'));
 
 const clean = () => { const env = { ...process.env, HOME }; for (const k of ['CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'MASTER_PLAN_SESSION', 'MASTER_PLAN_GATE']) delete env[k]; return env; };
 const git = (cwd, ...args) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: clean() }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
-const doorRun = (cwd, ...args) => spawnSync(process.execPath, [door, ...args], { encoding: 'utf8', cwd, env: clean() });
+const doorRun = (cwd, ...args) => spawnSync(process.execPath, [door, ...args], { encoding: 'utf8', cwd, env: { ...clean(), MASTER_PLAN_SESSION: 'folders-builder-session' } });
 function project(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-folders-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -95,10 +95,10 @@ test('the door answers, one plain line per piece of work, where it stands: in th
 test('a claim says so when its owner already holds another folder: one folder per active agent', (t) => {
   const p = project(t);
   const one = p.add('one'), two = p.add('two');
-  const first = doorRun(one, 'claim', '--owner', 'codex builder', '--task', 'T1');
+  const first = doorRun(one, 'claim', '--self', '--owner', 'codex builder', '--task', 'T1');
   assert.equal(first.status, 0, first.stderr);
   assert.doesNotMatch(first.stdout, /already hold/);
-  const second = doorRun(two, 'claim', '--owner', 'codex builder', '--task', 'T2');
+  const second = doorRun(two, 'claim', '--self', '--owner', 'codex builder', '--task', 'T2');
   assert.equal(second.status, 0, 'said, not refused');
   assert.match(second.stdout, /already hold/); assert.match(second.stdout, /\.worktrees\/one/); assert.match(second.stdout, /one folder per active agent/i);
 });

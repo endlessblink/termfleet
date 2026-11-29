@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { worktreeOf } from './board.mjs';
-import { currentSession } from './session.mjs';
+import { currentSession, ownsClaim } from './session.mjs';
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const inside = (root, file) => file === root || file.startsWith(`${root}${path.sep}`);
@@ -98,7 +98,7 @@ export function exportRecovery(board, key, destination, { session = currentSessi
   const parent = fs.realpathSync(path.dirname(destination));
   const destinationWorktree = worktreeOf(parent);
   const target = board.holderOf({ path: parent });
-  if (!source || source.stale || (source.session && source.session !== session)
+  if (!source || source.stale || !ownsClaim(source, session)
     || !inside(manifest.worktree, parent) || destinationWorktree !== manifest.worktree
     || target?.id !== source.id) throw Error('Export recovery only inside its own currently claimed worktree.');
   if (fs.existsSync(destination)) throw Error('Recovery destination already exists; choose a new folder.');

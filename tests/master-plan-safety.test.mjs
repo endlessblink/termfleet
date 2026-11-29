@@ -30,7 +30,7 @@ function project(t) {
   git(main, 'worktree', 'add', '-q', '-b', 'piece', wt); git(main, 'worktree', 'add', '-q', '-b', 'other', other);
   return { main, wt, other, home };
 }
-const env = (p, extra = {}) => { const e = { ...process.env, HOME: p.home, ...extra }; delete e.MASTER_PLAN_GATE; delete e.NODE_TEST_CONTEXT; return { ...e, ...extra }; };
+const env = (p, extra = {}) => { const e = { ...process.env, HOME: p.home, ...extra }; for (const key of ['MASTER_PLAN_GATE', 'MASTER_PLAN_SESSION', 'CODEX_THREAD_ID', 'CLAUDE_CODE_SESSION_ID']) delete e[key]; delete e.NODE_TEST_CONTEXT; return { ...e, ...extra }; };
 const writeInto = (p, file, { session = 's-other', extra = {} } = {}) => spawnSync(process.execPath, [preTool], { encoding: 'utf8', env: env(p, extra),
   input: JSON.stringify({ hook_event_name: 'PreToolUse', session_id: session, cwd: p.other, worktree: p.other, tool_name: 'Write', tool_input: { file_path: file, content: 'x' } }) });
 const said = (r) => { try { return JSON.parse(r.stdout || '{}').systemMessage || ''; } catch { return ''; } };
@@ -62,16 +62,16 @@ test('the holder\'s own tool calls are its sign of life', (t) => {
 test('taking over a dead holder\'s claim is explicit and recorded; a live claim cannot be taken over', (t) => {
   const p = project(t);
   holdAt(p, 45);
-  const run = (...args) => spawnSync(process.execPath, [door, ...args], { cwd: p.other, encoding: 'utf8', env: env(p) });
-  assert.notEqual(run('claim', '--owner', 'manager', '--worktree', p.wt).status, 0, 'not without saying take-over');
-  const took = run('claim', '--owner', 'manager', '--worktree', p.wt, '--take-over');
+  const run = (...args) => spawnSync(process.execPath, [door, ...args], { cwd: p.other, encoding: 'utf8', env: env(p, { MASTER_PLAN_SESSION: 'manager-session' }) });
+  assert.notEqual(run('claim', '--self', '--owner', 'manager', '--worktree', p.wt).status, 0, 'not without saying take-over');
+  const took = run('claim', '--self', '--owner', 'manager', '--worktree', p.wt, '--take-over');
   assert.equal(took.status, 0, took.stderr);
   assert.match(took.stdout, /took over .*bot-core builder/i);
   const b = board.openBoard({ cwd: p.main }); t.after(() => b.close());
   const all = b.claims({ all: true });
   assert.deepEqual(all.map((c) => [c.owner, c.releasedHow || null, c.to || null]), [['bot-core builder', 'expired', 'manager'], ['manager', null, null]]);
   const live = project(t); holdAt(live, 2);
-  const refused = spawnSync(process.execPath, [door, 'claim', '--owner', 'manager', '--worktree', live.wt, '--take-over'], { cwd: live.other, encoding: 'utf8', env: env(live) });
+  const refused = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'manager', '--worktree', live.wt, '--take-over'], { cwd: live.other, encoding: 'utf8', env: env(live, { MASTER_PLAN_SESSION: 'manager-session' }) });
   assert.notEqual(refused.status, 0); assert.match(refused.stderr, /held by bot-core builder/);
 });
 

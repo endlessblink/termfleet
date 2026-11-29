@@ -53,7 +53,9 @@ test('collision 1: a write into a worktree someone else holds is refused, naming
   assert.equal(write(p, { file: path.join(p.wt, 'a.txt'), at: p.wt, session: 's-someone' }).status, 2, 'standing in that worktree does not make another session its holder (one at a time, R-36715)');
   assert.equal(write(p, { file: path.join(p.wt, 'a.txt'), session: 's-builder' }).status, 0, 'the holder by its own session writes from anywhere');
   hold(p, { task: 'loose', owner: 'codex helper', worktree: p.elsewhere });
-  assert.equal(write(p, { file: path.join(p.elsewhere, 'a.txt'), at: p.elsewhere, session: 's-any' }).status, 0, 'a claim with no session bound: the agent working in it is its holder');
+  assert.equal(write(p, { file: path.join(p.elsewhere, 'a.txt'), at: p.elsewhere, session: 's-any' }).status, 2, 'a sessionless reservation does not belong to a visitor');
+  hold(p, { owner: 'codex helper', session: 's-helper', worktree: p.elsewhere });
+  assert.equal(write(p, { file: path.join(p.elsewhere, 'a.txt'), at: p.elsewhere, session: 's-helper' }).status, 0, 'the explicitly bound session writes');
   assert.equal(write(p, { file: path.join(p.main, 'a.txt'), at: p.main }).status, 0, 'a worktree nobody holds is free');
   assert.equal(write(p, { file: path.join(p.wt, 'b.txt'), tool: 'Edit' }).status, 2, 'Edit too');
 });
@@ -104,7 +106,7 @@ test('a Claude agent claiming through the door is bound to its own session witho
   // The door binds the claim itself, from the marker Claude Code puts in every command it runs (R-37253: the hook used to rewrite the
   // command and auto-allow it, which answered twice when a note was waiting and skipped every check on the rest of the command).
   const env = { ...process.env, CLAUDE_CODE_SESSION_ID: 's-builder' }; delete env.CODEX_THREAD_ID; delete env.MASTER_PLAN_SESSION;
-  const claimed = spawnSync(process.execPath, [door, 'claim', '--owner', 'builder', '--task', 'S2.123'], { encoding: 'utf8', cwd: p.wt, env });
+  const claimed = spawnSync(process.execPath, [door, 'claim', '--self', '--owner', 'builder', '--task', 'S2.123'], { encoding: 'utf8', cwd: p.wt, env });
   assert.equal(claimed.status, 0, claimed.stderr);
   const b = board.openBoard({ cwd: p.main });
   try { assert.equal(b.openClaims()[0].session, 's-builder'); b.addNote({ text: 'a note is waiting for everyone', by: 'someone', session: 's-else' }); } finally { b.close(); }

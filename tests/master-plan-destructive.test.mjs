@@ -54,10 +54,10 @@ test('recursive force removal cannot remove tracked work or a project parent', (
   assert.equal(p.run('Bash', { command: 'rm -rf build-cache' }).status, 0);
 });
 
-test('claimed agents write only inside their folder without symlink escapes or blocking source reads', (t) => {
+test('claimed agents may use scratch while repository writes stay confined without symlink escapes', (t) => {
   const p = fixture(t);
   fs.symlinkSync(p.main, path.join(p.own, 'escape'), 'dir');
-  for (const file of [path.join(p.main, 'new.txt'), path.join(p.root, 'new.txt'), path.join(p.own, 'escape', 'new.txt')]) {
+  for (const file of [path.join(p.main, 'new.txt'), path.join(p.own, 'escape', 'new.txt')]) {
     const r = p.run('Write', { file_path: file });
     assert.equal(r.status, 2, file); assert.match(r.stderr, /claimed folder|own folder/i);
   }
@@ -65,6 +65,10 @@ test('claimed agents write only inside their folder without symlink escapes or b
     assert.equal(p.run('Bash', { command: cmd }).status, 2, cmd);
   }
   assert.equal(p.run('Write', { file_path: path.join(p.own, 'new', 'file.txt') }).status, 0);
+  assert.equal(p.run('Write', { file_path: path.join(p.root, 'scratch.txt') }).status, 0, 'non-repository scratch is allowed');
+  assert.equal(p.run('Bash', { command: `printf x > '${p.root}/scratch.txt'` }).status, 0);
+  fs.symlinkSync(p.main, path.join(p.root, 'scratch-link'), 'dir');
+  assert.equal(p.run('Write', { file_path: path.join(p.root, 'scratch-link', 'new.txt') }).status, 2, 'scratch symlink cannot enter another repository');
   assert.equal(p.run('Bash', { command: `cp '${p.main}/tracked.txt' local.txt` }).status, 0);
   assert.equal(p.run('Bash', { command: `cat '${p.main}/tracked.txt'` }).status, 0);
   assert.equal(p.run('Bash', { command: `echo '>' '${p.main}/new.txt'` }).status, 0, 'quoted redirect is text');

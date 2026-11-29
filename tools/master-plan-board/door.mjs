@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The one door to the project board's claims (S2.123). Works in any git project, from any of its worktrees.
-//   door.mjs claim   --owner <name> [--task <id>] [--session <id>] [--worktree <dir>] [--branch <name>] [--main]
+//   door.mjs claim --self --owner <name> [--task <id>] [--session <id>] [--worktree <dir>] [--branch <name>] [--main]
 //   door.mjs release --owner <name> --how shipped|let-go|handed [--to <name>] [--worktree <dir>] [--branch <name>] [--task <id>]
 //   door.mjs claims            open claims (who, task, worktree, branch, since)
 //   door.mjs who <path>        who holds the worktree that path is in
@@ -31,7 +31,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { openBoard, locate, orphanBoards, adoptBoard } from './board.mjs';
-import { currentSession } from './session.mjs';
+import { currentSession, claimingSession, ownsClaim } from './session.mjs';
 export const offFile = () => path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 
 // The git floor: one small hook in the repository's shared hooks folder (so every worktree has it), which hands the question to the
@@ -105,7 +105,7 @@ const flags = new Map(), positional = [];
 for (let i = 0; i < rest.length; i++) {
   if (!rest[i].startsWith('--')) { positional.push(rest[i]); continue; }
   const key = rest[i].slice(2);
-  if (key === 'main' || key === 'take-over' || key === 'check') { flags.set(key, true); continue; }
+  if (key === 'main' || key === 'take-over' || key === 'check' || key === 'self') { flags.set(key, true); continue; }
   flags.set(key, rest[++i]);
 }
 const say = (line) => process.stdout.write(`${line}\n`);
@@ -202,9 +202,7 @@ try {
     } else throw Error('Use helper start or helper finish.');
   } else if (command === 'claim') {
     const worktree = flags.get('worktree') || (flags.has('branch') ? null : here.worktree);
-    // The claim is bound to the session that makes it. An agent never types its own id: Claude Code and Codex put it in every
-    // command they run; any other agent may set MASTER_PLAN_SESSION. With none of these the claim belongs to whoever works in it.
-    const session = flags.get('session') || currentSession();
+    const session = claimingSession({ self: flags.has('self'), requested: flags.get('session') });
     const c = board.claim({ owner: flags.get('owner'), task: flags.get('task') || null, session,
       worktree, branch: flags.get('branch') || (flags.has('worktree') ? null : here.branch), takeOver: flags.has('take-over') });
     // One folder per active agent, not one per task (R-37049): said, never refused, when this owner already holds another folder.
@@ -212,7 +210,7 @@ try {
     if (others.length) say(`You already hold ${others.map((o) => `${path.relative(path.dirname(here.common), o.worktree) || o.worktree} (${o.task || 'no task'})`).join(', ')}. One folder per active agent, not one per task: carry on in that folder, or release it (release --how shipped|let-go) so it can be cleaned.`);
     if (c.tookOver) say(`took over from ${c.tookOver.owner} (no sign of life since ${when(c.tookOver.seen)}); recorded as expired`);
     say(`claimed ${c.task || ''} for ${c.owner}: worktree ${c.worktree || '-'}, branch ${c.branch || '-'}, since ${when(c.since)}`);
-    say(session ? `Bound to this calling session: ${session}. This does not assign the folder to another agent; release it before that agent claims for itself.` : 'No session marker: this claim belongs to the agent working in this folder.');
+    say(`Bound to this calling session: ${session}. This does not assign the folder to another agent; release it before that agent claims for itself.`);
     if (c.worktree) {
       try { const { captureRecovery } = await import('./recovery.mjs'); const saved = captureRecovery(board, c); if (saved?.skipped.length) say(`Recovery checkpoint is partial: ${saved.skipped.length} excluded or over-limit files; inspect it before relying on recovery.`); }
       catch { say('Recovery checkpoint could not be captured; the claim still succeeded.'); }
@@ -220,7 +218,7 @@ try {
   } else if (command === 'recovery') {
     if (positional[0] === 'export') {
       const held = board.holderOf({ path: here.worktree });
-      if (!held || (held.session && held.session !== currentSession())) throw Error('Export recovery from your own claimed folder.');
+      if (!ownsClaim(held)) throw Error('Export recovery from your own claimed folder.');
       const destination = path.resolve(flags.get('to') || '');
       const parent = fs.realpathSync(path.dirname(destination));
       if (!flags.get('to') || !(parent === here.worktree || parent.startsWith(`${here.worktree}${path.sep}`))) throw Error('Choose a new recovery folder inside your own claimed folder.');

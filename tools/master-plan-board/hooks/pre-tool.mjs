@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openBoard, worktreeOf, snapshotOf, snapshotDiff, sessionWorktrees } from '../board.mjs';
-import { realTarget, contains, shellCommands, destructiveGit, gitDryRun, writeTargets, removesTracked } from '../shell-policy.mjs';
+import { ownsClaim } from '../session.mjs';
+import { realTarget, contains, shellCommands, destructiveGit, gitDryRun, resolveShellPath, writeTargetPaths, removesTracked } from '../shell-policy.mjs';
 
 const OFF_FILE = path.join(os.homedir(), '.config', 'master-plan', 'gate.off');
 const notes = [];
@@ -107,9 +108,7 @@ function main(payload) {
     }
     return boards.get(wt);
   };
-  // A claim bound to a session belongs to that session only, wherever it works; standing in the worktree does not make another agent its
-  // holder (one at a time, R-36715). A claim with no session (an agent with no hooks claimed it) belongs to whoever works in it.
-  const mine = (holder) => (holder.session ? holder.session === session : Boolean(holder.worktree) && holder.worktree === actingWorktree);
+  const mine = holder => ownsClaim(holder, session);
   let folderCache;
   const ownFolders = () => folderCache ||= [...new Set([
     ...sessionWorktrees(session),
@@ -117,25 +116,22 @@ function main(payload) {
   ])];
   const config = (wt) => { try { return JSON.parse(fs.readFileSync(path.join(wt, '.master-plan.json'), 'utf8')); } catch { return null; } };
   const checkWrite = (file, what = file) => {
-    const folders = ownFolders(), target = realTarget(file);
-    if (folders.length && !folders.some((root) => contains(root, target) && (!worktreeOf(target) || worktreeOf(target) === root))) {
+    const folders = ownFolders(), target = realTarget(file), wt = worktreeOf(target);
+    if (wt && folders.length && !folders.some(root => contains(root, target) && wt === root)) {
       block(`Refused: ${what} is outside your own claimed folder (${folders.join(', ')}). Nothing was changed.`);
     }
-    const wt = worktreeOf(file);
-    if (!wt) return;
+    if (!wt) return; // Project claims do not confine private non-repository scratch/data.
     const cfg = config(wt);
-    if (cfg?.door && (cfg.rendered || ['MASTER_PLAN.md']).includes(path.relative(wt, path.resolve(file)))) refuseRendered(path.relative(wt, file), cfg.door);
-    const holder = boardFor(wt)?.holderOf({ path: file });
+    if (cfg?.door && (cfg.rendered || ['MASTER_PLAN.md']).includes(path.relative(wt, target))) refuseRendered(path.relative(wt, file), cfg.door);
+    const holder = boardFor(wt)?.holderOf({ path: target });
     if (holder && !mine(holder)) refuse(holder, `the worktree of ${what}`);
   };
   try {
-    // Sign of life: this session's own claims are seen now (the dead-holder rule counts from here), and so is a claim with no session
-    // while someone works in its worktree.
+    // Only the bound session refreshes its claims; visitors cannot keep reservations alive.
     if (actingWorktree) {
       try {
         const b = boardFor(actingWorktree);
         if (session) b?.heartbeat(session);
-        for (const c of (b?.openClaims() || []).filter((x) => !x.session && mine(x))) b.touch(c.id);
       } catch { /* a missed heartbeat is not a refusal */ }
     }
     // Notes the other agents left through the door since this session was last told (R-37031): said once, never a refusal.
@@ -183,21 +179,30 @@ function main(payload) {
     for (const file of command.includes('*** Begin Patch') ? patchFiles(command) : []) checkWrite(path.resolve(dir, file));   // apply_patch typed into a shell
     // A door claim is bound to its session by the door itself (from the agent's own marker in the command's environment), so this hook
     // never rewrites or auto-allows a command: it answers once, and a command that starts with a claim is checked like any other.
+    const pathFor = (words, index, cwd, options) => {
+      const resolved = resolveShellPath(words, index, cwd, options);
+      if (resolved.reason) notes.push(`Shell path not checked: ${resolved.reason}. No literal variable path was assumed.`);
+      return resolved.path;
+    };
     for (const w of shellCommands(command)) {
+      for (const reason of w.coverageNotes || []) notes.push(`Shell path not checked: ${reason}.`);
       const segment = w.join(' ');
       if (!w.length) continue;
-      if (w[0] === 'cd' && w[1]) { dir = path.resolve(dir, w[1]); continue; }
+      if (w[0] === 'cd' && w[1]) { dir = pathFor(w, 1, dir); continue; }
       // Redirections write their target.
       for (const i of w.redirects || []) {
         const m = /^(\d?)(>>?)(.*)$/.exec(w[i]);
         if (!m) continue;
         const target = m[3] || w[i + 1];
-        if (target && target !== '/dev/null' && !target.startsWith('&')) checkWrite(path.resolve(dir, target));
+        if (target && target !== '/dev/null' && !target.startsWith('&')) {
+          const file = pathFor(w, m[3] ? i : i + 1, dir, { offset: m[3] ? m[1].length + m[2].length : 0 });
+          if (file) checkWrite(file);
+        }
       }
       if (path.basename(w[0]) === 'git') {
         let gdir = dir, i = 1;
         while (i < w.length && w[i].startsWith('-')) {
-          if (w[i] === '-C' && w[i + 1]) { gdir = path.resolve(gdir, w[i + 1]); i += 2; continue; }
+          if (w[i] === '-C' && w[i + 1]) { gdir = pathFor(w, i + 1, gdir); i += 2; continue; }
           // Switching git's own hooks off for one command lets everything past the git-level guard (seen 28 Nov in a throwaway repo).
           const setting = w[i] === '-c' ? w[i + 1] : w[i].startsWith('-c') ? w[i].slice(2) : null;
           if (setting !== null && /^core\.hookspath(=|$)/i.test(String(setting))) refuseHooks(segment);
@@ -211,7 +216,7 @@ function main(payload) {
           const reading = args.some((a) => /^--(get|get-all|get-regexp|list)$/.test(a) || a === '-l');
           if (!reading && (args.slice(key + 1).length || args.some((a) => /^--(unset|unset-all|replace-all|add)$/.test(a)))) refuseHooks(segment);
         }
-        const board = boardFor(gdir);
+        const board = gdir ? boardFor(gdir) : null;
         const destructive = destructiveGit(sub, args);
         if (!board) { if (destructive) block(`Refused destructive command: ${destructive}. Nothing was changed.`); continue; }
         const readOnly = gitDryRun(sub, args) || (sub === 'stash' && ['list', 'show'].includes(plain[0]));
@@ -230,14 +235,17 @@ function main(payload) {
           if (holder && !mine(holder)) refuse(holder, `git branch ${args.join(' ')}`);
         }
         if (sub === 'worktree' && ['remove', 'move', 'lock', 'unlock'].includes(plain[0])) {
-          const target = plain[1] && path.resolve(gdir, plain[1]);
+          const target = plain[1] && pathFor(w, w.indexOf(plain[1], i + 1), gdir);
           const holder = target && board.holderOf({ path: target });
           if (holder && !mine(holder)) refuse(holder, `git worktree ${plain[0]} ${plain[1]}`);
         }
         continue;
       }
       if (removesTracked(w, dir, actingWorktree, worktreeOf)) block('Refused destructive command: recursive force removal would remove tracked work. Nothing was changed.');
-      for (const arg of writeTargets(w)) checkWrite(path.resolve(dir, arg));
+      for (const target of writeTargetPaths(w, dir)) {
+        if (target.path) checkWrite(target.path);
+        else notes.push(`Shell path not checked: ${target.reason}. No literal variable path was assumed.`);
+      }
     }
   } finally { for (const b of boards.values()) b?.close(); }
 }
