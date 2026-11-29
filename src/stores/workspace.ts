@@ -25,15 +25,26 @@ import {
   terminalNodeForTab,
   normalizeCanvasState as normalizeCanvasStateWithDefaults,
 } from "./workspaceCanvasHelpers";
+import {
+  launchModeForAgent,
+  appendWorkstreamEvent,
+  createAgentWorkstreamRunId,
+  recoveryReviewPriority,
+  type WorkstreamEventInput,
+} from "./workspaceWorkstreamHelpers";
+import {
+  applyRecoveryTransfers,
+  pushRecentlyClosed,
+  type RecentlyClosedTerminal,
+  type RecoveryTransfer,
+} from "./workspaceRecoveryHelpers";
+export { createAgentWorkstreamRunId };
 import { projectSessionState } from "../lib/sessionStateAdapter";
 import type {
   CanvasNode,
   CanvasState,
   AgentProvider,
   WorkstreamCockpitObjectReviewState,
-  WorkstreamEvent,
-  WorkstreamEventKind,
-  WorkstreamStatus,
   Tab,
   Group,
   OpenFile,
@@ -99,12 +110,6 @@ function startupCommandForAgent(
   return `${command} ${quotedMission}`;
 }
 
-function launchModeForAgent(label: string, fallback: string, launchProfile: WorkstreamLaunchProfile) {
-  return launchProfile === "headless"
-    ? `${label} headless status stream`
-    : fallback;
-}
-
 function configuredTerminalRendererMode(): WorkspaceUiState["terminalRendererMode"] | null {
   const mode = import.meta.env.VITE_TERMINAL_RENDERER_MODE;
   return mode === "web-xterm" ||
@@ -151,13 +156,6 @@ export const WORKSPACE_STORAGE_KEY = FORCE_WORKSPACE_RESET_STATE
   ? "terminal-workspace.test"
   : "terminal-workspace.v1";
 
-type WorkstreamEventInput = {
-  kind: WorkstreamEventKind;
-  label: string;
-  detail?: string;
-  status?: WorkstreamStatus;
-};
-
 type QueueWorkstreamInputOptions = {
   source?: "operator" | "mission-control";
   label?: string;
@@ -168,35 +166,8 @@ type WorkstreamControlOptions = {
   label?: string;
 };
 
-type RecentlyClosedTerminal = {
-  kind: "terminal";
-  tab: Tab;
-  nodes: CanvasNode[];
-  activeTabId: string | null;
-  activeTerminalId: string | null;
-  selectedNodeId: string | null;
-  selectedNodeIds: string[];
-};
-
 type CanvasAlignMode = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
 type CanvasDistributeMode = "horizontal" | "vertical";
-
-function createWorkstreamEvent(input: WorkstreamEventInput): WorkstreamEvent {
-  return {
-    id: crypto.randomUUID(),
-    at: Date.now(),
-    ...input,
-  };
-}
-
-function appendWorkstreamEvent(events: WorkstreamEvent[] | undefined, input: WorkstreamEventInput) {
-  return [...(events ?? []), createWorkstreamEvent(input)].slice(-12);
-}
-
-export function createAgentWorkstreamRunId(provider: AgentProvider, createdAt: number) {
-  const suffix = crypto.randomUUID().slice(0, 6);
-  return `${provider}-${createdAt.toString(36)}-${suffix}`;
-}
 
 const DEFAULT_UI_STATE: WorkspaceUiState = {
   workspaceMode: FORCED_WORKSPACE_MODE ?? (MAP_IS_HOME ? "canvas" : "split"),
@@ -241,7 +212,6 @@ const DEFAULT_CANVAS_STATE: CanvasState = {
 };
 const CANVAS_PROJECT_LANE_GAP = 48;
 const CANVAS_PROJECT_TERMINAL_GAP = 40;
-const MAX_RECENTLY_CLOSED_ITEMS = 10;
 
 function recentlyClosedTerminalFor(state: WorkspaceState, tab: Tab): RecentlyClosedTerminal {
   return {
@@ -285,14 +255,6 @@ function restoreTargetForTab(
     title: tab.title?.trim() || undefined,
     providerName: tab.restoreName?.trim() || undefined,
   };
-}
-
-function pushRecentlyClosed(
-  items: RecentlyClosedTerminal[],
-  item: RecentlyClosedTerminal,
-): RecentlyClosedTerminal[] {
-  return [item, ...items.filter((candidate) => candidate.tab.id !== item.tab.id)]
-    .slice(0, MAX_RECENTLY_CLOSED_ITEMS);
 }
 
 function cockpitObjectsForReview(tab: Tab, at: number) {
@@ -525,59 +487,6 @@ interface PersistedWorkspace {
   agentRecoveryMigrationVersion?: number;
   dismissedRecoverySessionKeys?: string[];
   recoveryTransfers?: RecoveryTransfer[];
-}
-
-interface RecoveryTransfer {
-  sourceTabId: string;
-  targetTabId: string;
-  sourceTerminalId: string;
-  replacementTerminalId: string;
-  sourcePaneId: string;
-  targetPaneId: string;
-  provider: "codex" | "claude";
-  providerSessionId: string;
-}
-
-function applyRecoveryTransfers(tabs: Tab[], transfers: RecoveryTransfer[]): Tab[] {
-  let nextTabs = tabs;
-  for (const transfer of transfers) {
-    const sourceIndex = nextTabs.findIndex((tab) => tab.id === transfer.sourceTabId);
-    const targetIndex = nextTabs.findIndex((tab) => tab.id === transfer.targetTabId);
-    if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) continue;
-    const source = nextTabs[sourceIndex];
-    const target = nextTabs[targetIndex];
-    const sourceTemplate = source.terminals.find((terminal) => terminal.id !== transfer.sourceTerminalId) ?? source.terminals[0];
-    const targetTemplate = target.terminals.find((terminal) => terminal.id !== transfer.sourceTerminalId) ?? target.terminals[0];
-    if (!sourceTemplate || !targetTemplate) continue;
-    const moved = {
-      ...targetTemplate,
-      id: transfer.sourceTerminalId,
-      paneId: transfer.sourcePaneId,
-      status: "starting" as const,
-      reused: true,
-      recoveryLifecycle: "alive" as const,
-      agentProvider: transfer.provider,
-      providerSessionId: transfer.providerSessionId,
-      lastError: undefined,
-    };
-    const replacement = {
-      ...sourceTemplate,
-      id: transfer.replacementTerminalId,
-      paneId: transfer.targetPaneId,
-      status: "starting" as const,
-      reused: false,
-      recoveryLifecycle: "alive" as const,
-      agentProvider: "shell" as const,
-      providerSessionId: undefined,
-      lastError: undefined,
-    };
-    nextTabs = nextTabs.map((tab, index) => {
-      if (index === sourceIndex) return { ...tab, terminals: [replacement], activePaneId: transfer.targetPaneId, splitLayout: { ...tab.splitLayout, id: transfer.targetPaneId } };
-      if (index === targetIndex) return { ...tab, terminals: [moved], activePaneId: transfer.sourcePaneId, splitLayout: { ...tab.splitLayout, id: transfer.sourcePaneId } };
-      return tab;
-    });
-  }
-  return nextTabs;
 }
 
 function persistedTerminalSnapshot(terminal: TerminalState): TerminalState {
@@ -1198,20 +1107,6 @@ export interface RecoverySessionRecord {
 export function recoverySessionReviewKey(session: RecoverySessionRecord) {
   const providerSessionId = session.providerSessionId ?? providerSessionIdFromCommand(session.command);
   return providerSessionId ? `provider:${providerSessionId}` : `session:${session.id}`;
-}
-
-function recoveryReviewPriority(session: RecoverySessionRecord) {
-  switch (session.lifecycle) {
-    case "recoverable":
-      return 3;
-    case "unknown":
-      return 2;
-    case "backup-only":
-      return 1;
-    case "intentional-kill":
-    default:
-      return 0;
-  }
 }
 
 /** Recovery history is not a terminal inventory. */
