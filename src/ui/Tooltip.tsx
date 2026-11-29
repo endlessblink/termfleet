@@ -11,8 +11,9 @@
 //    icon-only control has an accessible name AND a real tooltip. Buttons with
 //    visible text keep their native title untouched.
 
-import { cloneElement, useEffect, useId, useRef, useState, type ReactElement } from "react";
+import { cloneElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { createPortal } from "react-dom";
+import { computeTooltipPosition, type TooltipRect } from "./tooltipPosition";
 
 const DELAY_MS = 400;
 const WARM_MS = 600;
@@ -39,17 +40,31 @@ export function upgradeIconButtons(root: ParentNode): void {
 
 interface Shown {
   text: string;
-  x: number;
-  y: number;
-  placement: "above" | "below";
+  triggerRect: TooltipRect;
 }
 
 export function TooltipHost() {
   const id = useId();
   const [shown, setShown] = useState<Shown | null>(null);
+  const [coords, setCoords] = useState<{ left: number; top: number } | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
   const timer = useRef<number | null>(null);
   const lastHiddenAt = useRef(0);
   const trigger = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!shown || !tooltipRef.current) {
+      setCoords(null);
+      return;
+    }
+    const box = tooltipRef.current.getBoundingClientRect();
+    const pos = computeTooltipPosition({
+      triggerRect: shown.triggerRect,
+      tooltipSize: { width: box.width, height: box.height },
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    });
+    setCoords({ left: pos.left, top: pos.top });
+  }, [shown]);
 
   useEffect(() => {
     upgradeIconButtons(document);
@@ -87,10 +102,19 @@ export function TooltipHost() {
       const text = el.getAttribute("data-tooltip");
       if (!text) return;
       const rect = el.getBoundingClientRect();
-      const below = rect.top < 40;
       trigger.current = el;
       el.setAttribute("aria-describedby", id);
-      setShown({ text, x: rect.left + rect.width / 2, y: below ? rect.bottom + 6 : rect.top - 6, placement: below ? "below" : "above" });
+      setShown({
+        text,
+        triggerRect: {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        },
+      });
     };
     const schedule = (el: HTMLElement) => {
       clearTimer();
@@ -139,13 +163,14 @@ export function TooltipHost() {
   if (!shown) return null;
   return createPortal(
     <div
+      ref={tooltipRef}
       id={id}
       role="tooltip"
       className="tf-tooltip"
       style={{
-        left: shown.x,
-        top: shown.y,
-        transform: shown.placement === "above" ? "translate(-50%, -100%)" : "translate(-50%, 0)",
+        left: coords ? coords.left : 8,
+        top: coords ? coords.top : 8,
+        visibility: coords ? "visible" : "hidden",
       }}
     >
       {shown.text}
