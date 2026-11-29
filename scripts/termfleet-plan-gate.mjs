@@ -12,7 +12,7 @@ export function decide(payload) {
   if (!GATED_TOOL.test(tool)) return { allow: true, why: 'not a code change' };
   const file = targetFile(tool, payload?.tool_input || payload?.toolInput || {});
   if (!file || exempt(file)) return { allow: true, why: 'exempt file' };
-  return planDecision(file);
+  return planDecision(file, { where: payload?.worktree || payload?.cwd || process.cwd() });   // the task named in this agent's worktree (S2.123)
 }
 
 const startedAsCommand = (() => { try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();

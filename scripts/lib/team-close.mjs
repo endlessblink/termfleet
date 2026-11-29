@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { claudeTranscript as claudeTranscriptPath } from '../../termcontrol/bridge/paths.mjs';
 import { transcriptPath as codexTranscriptPath } from '../../termcontrol/bridge/adapters/codex.mjs';
 import { ownedBranchDisposition, dispositionRefusal } from './branch-disposition.mjs';
+import { recordedChildren } from './helper-starter.mjs';
 
 // A successful terminal close is not proof that its branches were integrated.
 // Carry the gate's uncertainty through both machine receipts and CLI-only output.
@@ -124,7 +125,7 @@ export async function panesAfterTwoLooks(look, pause = (ms) => new Promise((r) =
  * Decide and do. `owned` lists the terminals this caller started: [{ paneId, task, at }].
  * Returns { ok, text } for the caller to print; never closes on a refusal.
  */
-export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, recordClosed, unsaved = unsavedWork, changes = filesTheAgentChanged, branchGate = ownedBranchDisposition, disposition, by }) {
+export async function closeOwnTerminal({ query, panes, owned, resolvePane, stateOf, request, record, recordClosed, beforeClose, unsaved = unsavedWork, changes = filesTheAgentChanged, branchGate = ownedBranchDisposition, disposition, by }) {
   const found = resolvePane(panes, query, {});
   if (found.error) return { ok: false, text: found.error };
   const pane = found.pane, mine = owned.find((h) => h.paneId === pane.id);
@@ -143,17 +144,23 @@ export async function closeOwnTerminal({ query, panes, owned, resolvePane, state
   }
   const branch = closeBranchCoverage(branchGate(pane, { helper: mine, disposition }));
   if (!branch.ok) return { ok: false, text: dispositionRefusal(branch), branch };
+  try { await beforeClose?.(pane, mine); } catch (error) { return { ok: false, text: `Not closed: ${error.message}` }; }
   const result = await request(pane.id, { by });
   if (!result.ok) return { ok: false, text: `Not closed: ${result.error}` };
-  if (recordClosed && !recordClosed(mine, result.closure)) return {ok:false,text:'The terminal closed, but its saved closure could not be verified. Check it before archiving the bot.'};
+  try {
+    if (recordClosed && !await recordClosed(mine, result.closure, pane)) return {ok:false,text:'The terminal closed, but its saved closure could not be verified. Check it before archiving the bot.'};
+  } catch (error) { return { ok: false, text: `The terminal closed, but follow-up is incomplete: ${error.message}` }; }
   record({ role: 'note', text: `Closed the "${name}" terminal; its work was finished.${branchCoverageText(branch)}` });
   return { ok: true, text: `Closed "${name}".${branchCoverageText(branch)}`, branch };
 }
 
 /** Terminals this agent started itself (its children on the map), as the owned list closeOwnTerminal takes. */
-export function ownedChildren(panes, selfId) {
-  if (!selfId) return [];
-  return panes.filter((p) => p.parentPaneId === selfId).map((p) => ({ paneId: p.id, task: p.statedTask || p.profile?.name || p.title || null, at: Number(p.startedAt) || 0 }));
+export function ownedChildren(panes, selfId, { starter, records = [] } = {}) {
+  const recorded = recordedChildren(panes, starter, records);
+  const attributed = new Set(records.map(r => r.paneId).filter(Boolean));
+  const legacy = selfId ? panes.filter((p) => p.parentPaneId === selfId && !attributed.has(p.id))
+    .map((p) => ({ paneId: p.id, task: p.statedTask || p.profile?.name || p.title || null, at: Number(p.startedAt) || 0 })) : [];
+  return [...recorded, ...legacy];
 }
 
 /**

@@ -138,6 +138,7 @@ export function pressureRefusal(p, limits = GATE_PRESSURE) {
 /** The private send check's steps (scripts/private-send-check.mjs); a receipt with fewer did not run all of them. */
 export const PRIVATE_SEND_STEPS = 13;
 export const PRIVATE_CHECK_TESTS = [
+  'scripts/model-choice-regression.test.mjs', 'scripts/helper-model-choice.test.mjs',
   'termcontrol/test/provider-context.test.mjs', 'termcontrol/test/provider-context-runtime.test.mjs', 'termcontrol/test/provider-switch-never-stuck.test.mjs',
   'termcontrol/test/bot-provider.test.mjs', 'termcontrol/test/bots.test.mjs', 'termcontrol/test/stale-pause-clears.test.mjs',
   'termcontrol/test/bot-state-stores.test.mjs', 'termcontrol/test/bot-stores-module.test.mjs', // S2.24: separate bot stores, one writer, atomic saves

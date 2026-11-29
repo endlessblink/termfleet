@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-28T16:04:51.831Z",
+  "updatedAt": "2026-11-29T13:10:59.854Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22099,6 +22099,92 @@
           "at": "2026-11-28T15:05:32.534Z",
           "type": "created",
           "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-240",
+      "title": "Project board allows destructive commands and writes outside owned folders",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "An agent can discard tracked or uncommitted work in its own folder and write into an unclaimed folder",
+      "rootCause": "",
+      "guard": "node --test tests/master-plan-destructive.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-11-29T13:10:59.854Z",
+          "note": "S2.124: test-first assertion failures reproduced delegated claims, sessionless universal ownership and scratch confinement; new session safety and shell path regressions now pass. Exact session ownership shared by pre/post/git guards, explicit self-claim, canonical repository path confinement, bounded variable handling. Source only; manager installs board, no live claim."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Finish guard verification and installed read-back under S2.123",
+      "history": [
+        {
+          "at": "2026-11-28T22:13:19.394Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-11-28T22:13:56.333Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "S2.123 part1; guard only checked competing claims."
+        },
+        {
+          "at": "2026-11-28T22:13:57.273Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Original three regressions failed by assertion before production edits."
+        },
+        {
+          "at": "2026-11-28T22:13:57.738Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Focused guard tests cover destructive commands, outside writes, quotes, dry runs and symlink escape."
+        },
+        {
+          "at": "2026-11-28T22:13:58.342Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Extracted shell policy and extended existing board claim lookup."
+        },
+        {
+          "at": "2026-11-28T22:14:46.105Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Original 3 assertions red; current 4 focused groups pass with quoting, option operands, symlink escape, outside-cwd claims and connected tool aliases."
+        },
+        {
+          "at": "2026-11-28T22:14:46.725Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Source guard built; installed and real-session checks next. Bounded command parser, not arbitrary-code sandbox."
+        },
+        {
+          "at": "2026-11-28T22:35:50.695Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Recovery checkpoint regressions cover staged/working/new files, safe exports, deletion, literal names, exclusions, retention and unborn HEAD; 84 board/plan tests pass. Source only for recovery/join; installed boundary validation remains pending."
+        },
+        {
+          "at": "2026-11-28T22:40:20.965Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Helper lifecycle door: own-session start, exact receipt/ended-run release, retry and replacement protection, atomic rollback and inherited-identity refusal pass. Automatic native/supervisor wiring remains outside assigned lane; not live."
+        },
+        {
+          "at": "2026-11-29T13:10:59.854Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "S2.124: test-first assertion failures reproduced delegated claims, sessionless universal ownership and scratch confinement; new session safety and shell path regressions now pass. Exact session ownership shared by pre/post/git guards, explicit self-claim, canonical repository path confinement, bounded variable handling. Source only; manager installs board, no live claim."
         }
       ]
     }

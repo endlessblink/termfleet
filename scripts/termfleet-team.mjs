@@ -22,7 +22,7 @@
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
-//   termfleet-team start --provider P --task T [--cwd D | --project-id ID] [--title X]
+//   termfleet-team start --provider P --model M --effort LEVEL --why T --task T [--cwd D | --project-id ID] [--title X]
 //                                            --project-id ID without a task starts from Noam's own request words
 //                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
@@ -50,10 +50,11 @@
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
+import { readStarters } from './lib/helper-starter.mjs';
+import { modelChoicesForPanes } from './lib/helper-model-choice.mjs';
 import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
-import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
 import { newAgentTask } from './lib/new-agent-task.mjs';
 import { readFileSync, realpathSync, writeSync } from 'node:fs';
@@ -79,7 +80,7 @@ import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../ter
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
 import { paneSidecarPath } from './lib/agent-status-paths.mjs';
-import { agentInputRequest } from '../termcontrol/bridge/agent-input.mjs';
+import { agentInputRequest, inputReach, serviceRefusal } from '../termcontrol/bridge/agent-input.mjs';
 
 /** Inside a bot (TF-096 part 6): its chat shows what it handed over and to whom. */
 function botFolder(env = process.env, callerOptions = {}) {
@@ -188,7 +189,8 @@ import { botTerminalLimit, liveBotTerminals, startFolderProblem } from './lib/sp
 async function writeAgentInput(pane, data) {
   const result = await requestDaemon(agentInputRequest(pane, data), defaultDaemonSocket());
   if (result?.ok !== true || result?.error || result?.value?.ok !== true || result?.value?.error) {
-    throw Error(`${result?.error || result?.value?.error || 'Agent input acknowledgement is unavailable'}. Do not resend automatically.`);
+    const said = result?.error || result?.value?.error;
+    throw Error(`${serviceRefusal(said) ? `NOT sent: ${serviceRefusal(said)}` : said || 'Agent input acknowledgement is unavailable'}. Do not resend automatically.`);
   }
   return result;
 }
@@ -322,12 +324,25 @@ function textArg(positional, flags) {
 
 const short = (s, n = 90) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
+// Agents whose input goes through the exact identity proof (agent-input.mjs); others keep their own path.
+const TYPED_AGENTS = new Set(['codex', 'claude']);
+
+/** What a starter sees for a helper: a live agent that cannot be typed into is "unreachable" with the reason,
+ * never "idle" (lost connection, 29 Nov). Closed and sleeping helpers keep their own state. */
+export function shownState(pane) {
+  const state = stateOf(pane);
+  if (state === 'closed' || pane?.sleeping || !TYPED_AGENTS.has(pane?.provider)) return state;
+  const reach = inputReach(pane);
+  return reach.ok ? state : `unreachable (${reach.reason})`;
+}
+
 export function describe(pane, selfId) {
   const who = pane.id === selfId ? ' (you)' : '';
   const parent = pane.parentPaneId ? `  started by ${pane.parentPaneId}` : '';
   return [
     `${pane.id}${who}`,
-    `  ${pane.profile?.name ? `${pane.profile.name}${pane.profile.job ? ` (${pane.profile.job})` : ''} · ` : ''}${pane.project} · ${pane.provider} · ${stateOf(pane)}${parent}`,
+    `  ${pane.profile?.name ? `${pane.profile.name}${pane.profile.job ? ` (${pane.profile.job})` : ''} · ` : ''}${pane.project} · ${pane.provider} · ${shownState(pane)}${parent}`,
+    pane.model ? `  Model: ${pane.model} · effort: ${pane.effort}${pane.modelChoiceConfirmed ? '' : ' (requested; not confirmed by launcher)'}` : null,
     stateOf(pane) === 'stuck' ? `  ${stuckNote(pane)}` : null,
     pane.goal ? `  Goal: ${short(pane.goal)}` : null,
     pane.statedTask ? `  Task: ${short(pane.statedTask)}` : null,
@@ -345,12 +360,18 @@ async function target(query, selfId) {
 export async function refreshSendTarget(expected, look = fleetPanes) {
   const matches = (await look()).filter(pane => pane.id === expected.id);
   const pane = matches.length === 1 ? matches[0] : null;
-  if (!pane || pane.provider !== expected.provider || pane.sessionId !== expected.sessionId
-    || pane.runtimeRunId !== expected.runtimeRunId || Boolean(pane.sleeping) !== Boolean(expected.sleeping)
-    || ['closed', 'unknown'].includes(stateOf(pane))
+  const refuse = why => { throw Error(`NOT sent: the original agent connection is unavailable or changed. Why: ${why}. No automatic restart or resend was attempted.`); };
+  if (!pane) refuse(matches.length ? 'more than one terminal has that address' : 'its terminal is no longer on the map');
+  if (pane.provider !== expected.provider || pane.sessionId !== expected.sessionId || pane.runtimeRunId !== expected.runtimeRunId
+    || Boolean(pane.sleeping) !== Boolean(expected.sleeping)
     || (expected.providerPresence?.pid && (pane.providerPresence?.pid !== expected.providerPresence.pid
       || pane.providerPresence?.startTime !== expected.providerPresence.startTime)))
-    throw Error('NOT sent: the original agent connection is unavailable or changed. No automatic restart or resend was attempted.');
+    refuse('its terminal now runs a different agent process or conversation than when this send started');
+  if (stateOf(pane) === 'closed') refuse('its agent has ended');
+  // Told at once and with the reason, before anything is typed: the same answer the helper's shown state uses.
+  const reach = pane.sleeping || !TYPED_AGENTS.has(pane.provider) ? { ok: true } : inputReach(pane);
+  if (!reach.ok) refuse(reach.reason);
+  if (stateOf(pane) === 'unknown') refuse('its state could not be read');
   return pane;
 }
 
@@ -416,8 +437,8 @@ async function main(argv) {
     return out(lines.join('\n'));
   }
   if (command === 'list') {
-    const panes = (await fleetPanes()).filter((p) => flags.all === true || p.alive);
-    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, state: stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
+    const panes = modelChoicesForPanes((await fleetPanes()).filter((p) => flags.all === true || p.alive), readStarters());
+    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, model: p.model, effort: p.effort, modelChoiceConfirmed: p.modelChoiceConfirmed, state: stateOf(p), shownState: shownState(p), reachable: shownState(p) === stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
     if (!panes.length) return out('No agents are running.');
     return out(panes.map((p) => describe(p, selfId)).join('\n\n'));
   }
@@ -568,7 +589,9 @@ async function main(argv) {
       noteDelivery({ delivery, state: sent.notSent === true ? 'refused' : 'typed', reason: sent.message || sent.error, told: true });
       if (asked && sent.notSent === true) endOwnFollow(delivery, 'not-delivered');
       recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: pane.id, session_id: pane.sessionId || null, delivery, request_ids: reqs.ids, state: 'failed' });
-      fail(sent.message || sent.error);
+      // The terminal service answers a refused input with a bare code; the starter reads it in words (29 Nov).
+      const said = sent.message || sent.error;
+      fail(serviceRefusal(said) ? `NOT sent to ${name} (${pane.id}): ${serviceRefusal(said)}.` : said);
     }
     noteDelivery({ delivery, state: sent.held ? 'held' : 'typed' });
     const unchecked = !keepsRecord(pane.provider);
@@ -654,7 +677,8 @@ async function main(argv) {
       // The task is Noam's own request words, nothing else. In a turn that holds his claim the keeper verifies the launch itself;
       // where it cannot (it has no launch source, or cannot see this turn), the same words start through the ordinary launch.
       const scope = botFolder() ? resolveBotCaller()?.workflowScope : null, claimed = scope?.kind === 'owner-request-v1' ? scope : null;
-      if (claimed && flags.provider === 'codex' && flags.req === undefined) {
+      // Explicit choices use the ordinary launch contract; the keeper reservation has a fixed profile.
+      if (claimed && flags.provider === 'codex' && flags.req === undefined && flags.model === undefined && flags.effort === undefined) {
         const { startOwnerAssignment } = await import('./lib/owner-report-client.mjs');
         const receipt = await startOwnerAssignment(claimed.claimId, byProject);
         if (receipt.ok || !KEEPER_CANNOT_VERIFY.has(receipt.code)) {
@@ -748,9 +772,9 @@ async function main(argv) {
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not started: ${error.message}`, 3); }
     const args = ['spawn'];
-    for (const key of ['provider', 'model', 'cwd', 'title', 'goal', 'near', 'why']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
+    for (const key of ['provider', 'model', 'effort', 'cwd', 'title', 'goal', 'near', 'why']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
     if (scoped) {
-      if (flags.model || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, near and goal overrides are unsupported.', 3);
+      if (flags.model || flags.effort || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, effort, near and goal overrides are unsupported.', 3);
       args.push('--scope-reservation', scoped.reservationPath, '--no-start-app');
     }
     if (taskText) {
@@ -859,45 +883,12 @@ async function main(argv) {
   }
 
   if (command === 'close') {
-    // A bot closes terminals it started; a terminal agent closes its own children, or itself
-    // ("close self") once its work is done. Never anyone else's: Noam closes those.
     const dir = botFolder();
-    const { closeOwnTerminal, panesAfterTwoLooks, closeSelf, ownedChildren } = await import('./lib/team-close.mjs');
-    const { requestClose } = await import('./lib/close-request.mjs');
-    const query = positional.join(' ').trim();
-    const disposition = ['reason', 'owner', 'next-action'].some(key => flags[key] !== undefined)
-      ? { reason: flags.reason, owner: flags.owner, nextAction: flags['next-action'] } : undefined;
-    if (disposition && !Object.values(disposition).every(value => typeof value === 'string' && value.trim())) fail('A held branch needs --reason, --owner and --next-action together.', 2);
-    if (!dir && /^(self|me|myself)$/i.test(query)) {
-      const allPanes = await fleetPanes();
-      let me = caller.paneId ? allPanes.find((p) => p.id === caller.paneId) : null;
-      if (!me) {
-        const cwd = process.cwd();
-        const inCwd = allPanes.filter((p) => p.alive && p.provider !== 'shell' && p.cwd && (p.cwd === cwd || cwd.startsWith(p.cwd + '/')));
-        if (inCwd.length === 1) me = inCwd[0];
-      }
-      const r = await closeSelf({ pane: me, disposition, schedule: async (paneId) => {
-        // A separate waiter, outside this terminal's process group, closes it once this reply is saved.
-        // Inside Codex's box that waiter dies with this command, so a note also lets Codex's Stop
-        // hook (outside the box) start it again (lib/self-close-handoff.mjs).
-        const { markSelfClose } = await import('./lib/self-close-handoff.mjs');
-        const noted = markSelfClose(paneId);
-        const child = spawn(process.execPath, [join(here, 'termfleet-close-self.mjs'), paneId], { detached: true, stdio: 'ignore' });
-        child.unref();
-        return { ok: Boolean(child.pid) || noted };
-      } });
-      if (json) return out(JSON.stringify(r));
-      return r.ok ? out(r.text) : fail(r.text, 2);
-    }
-    const panes = await panesAfterTwoLooks(fleetPanes);
-    let owned = [];
-    if (dir) { try { owned = JSON.parse(readFileSync(join(dir, 'helpers.json'), 'utf8')).filter((h) => h?.paneId && !h.followed); } catch { owned = []; } }
-    else owned = ownedChildren(panes, caller.paneId);
-    const r = await closeOwnTerminal({
-      query, panes, owned, resolvePane, stateOf, disposition,
-      recordClosed: dir ? (helper, receipt) => { noteHandOff({ pane: helper.paneId, state: 'finished' }); return recordHelperClosure(dir, helper, receipt); } : undefined, // it read the result before closing
-      request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
-    });
+    const { runCloseCommand } = await import('./lib/team-close-command.mjs');
+    const { markSelfClose } = await import('./lib/self-close-handoff.mjs');
+    const r = await runCloseCommand({ query: positional.join(' ').trim(), flags, caller, dir, markSelf: paneId => markSelfClose(paneId),
+      look: fleetPanes, resolvePane, stateOf, refreshCaller: resolveCaller, noteHandOff,
+      record: entry => dir ? recordInBot(entry) : undefined });
     if (json) return out(JSON.stringify(r));
     return r.ok ? out(r.text) : fail(r.text, 2);
   }
@@ -1023,5 +1014,5 @@ const startedAsCommand = (() => {
   try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return true; }
 })();
 if (startedAsCommand) {
-  main(process.argv.slice(2)).then(() => process.exit(0), (error) => fail(String(error?.message || error)));
+  main(process.argv.slice(2)).then(() => process.exit(0), (error) => fail(`${String(error?.message || error)}${error?.reason ? ` Why: ${error.reason}.` : ''}`));
 }

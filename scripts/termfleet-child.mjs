@@ -26,11 +26,14 @@ import { enumerateSessionSourceJournals } from './lib/session-event-journal.mjs'
 import { createHandoffCapsule, handoffTask, capsuleFreshness } from "./lib/handoff-capsule.mjs";
 import { checkBotTask, botTaskContext } from "./lib/bot-workflow-preflight.mjs";
 import { memoryGuard } from "./lib/spawn-guards.mjs";
-import { explainTaskRoute, explainProviderRoute } from "./lib/task-router.mjs";
+import { explainProviderRoute } from "./lib/task-router.mjs";
 import { assertProviderLaunch } from "./lib/provider-launch-policy.mjs";
 import { resolveBotCaller } from './lib/bot-caller.mjs';
 import { askStart, settleStart, START_ENTRY_ENV } from './lib/start-door.mjs';
 import { prepareScopedChild } from './lib/scoped-child-transport.mjs';
+import { observeStarter, publishStartedRequest, settleStarter, observeChildRun } from './lib/helper-starter.mjs';
+
+import { chooseHelperModel, confirmModelChoice } from './lib/helper-model-choice.mjs';
 
 const VERSION = "2.0.0";
 const PROVIDERS = ["claude", "codex", "opencode", "shell"];
@@ -40,9 +43,11 @@ const USAGE = `termfleet-child ${VERSION} - start an agent instance as a visible
 
 usage:
   termfleet-child spawn [--provider <${PROVIDERS.join("|")}>] (--task "<text>" | --task-file FILE | --dropoff FILE)
-                        [--goal "<one plain sentence>"] [--title "<card title>"] [--model sonnet|haiku|opus] [--project-id ID | --near PROJECT_DIR] [--separate | --replace] [--allow-thin] [--allow-no-words] [--cwd DIR] [--bot REGISTRY_ID] [--timeout SECONDS] [--no-start-app]
+                        [--goal "<one plain sentence>"] [--title "<card title>"] [--model MODEL] [--effort LEVEL] [--project-id ID | --near PROJECT_DIR] [--separate | --replace] [--allow-thin] [--allow-no-words] [--cwd DIR] [--bot REGISTRY_ID] [--timeout SECONDS] [--no-start-app]
   (no --provider: a new terminal starts in Codex; Claude requires a separately verified owner exception)
-  From an agent or bot, a helper needs --provider and --why "<how hard the task is and why this agent>": nothing is chosen for you.
+  From an agent or bot, a helper needs --provider, --model, --effort and --why "<how hard the task is and why this agent>": nothing is chosen for you.
+  Human defaults: Codex configured model/effort, else its first visible catalogue model/default effort; Claude sonnet/medium.
+  --resume continues the same Codex conversation without a fresh model default; explicit overrides are validated normally.
   termfleet-child status
   termfleet-child --help | --version
 
@@ -62,7 +67,7 @@ BOT_WORKFLOW_CHECKER and BOT_REGISTRY_PATH configure a fleet installed elsewhere
 export const CHOICE_HELP = [
   'nothing was started. You are starting a helper, so you choose its agent; nothing is chosen for you.',
   'Judge how hard the task is, then run this again with:',
-  '  --provider codex|claude --why "<one line: how hard the task is and why this agent>"   (for Claude also --model haiku|sonnet|opus)',
+  '  --provider codex|claude --model MODEL --effort LEVEL --why "<how hard the task is and why this model and effort>"',
   'Guide: routine, mechanical or well-specified work (builds, tests, clear fixes) goes to Codex.',
   'Pick Claude only when the job needs complex reasoning, a design decision or handling a conversation; it uses',
   "Noam's limited Claude allowance (haiku for lookups, sonnet for ordinary changes, opus for the hardest work).",
@@ -422,12 +427,14 @@ async function spawnScopedCommand(options, cwd) {
     caller: resolveBotCaller(), task, cwd, title: options.title }); }
   catch (error) { fail(error.message, 3); }
   const requestPath = join(dir, `${request.requestId}.request.json`), resultPath = join(dir, `${request.requestId}.result.json`);
-  writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600, flag: 'wx' });
-  renameSync(`${requestPath}.tmp`, requestPath);
+  publishStartedRequest(request, observeStarter(resolveCaller()), dir);
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     if (existsSync(resultPath)) {
-      const result = readFileSync(resultPath, 'utf8'); rmSync(resultPath);
+      const result = readFileSync(resultPath, 'utf8');
+      const reply = JSON.parse(result);
+      settleStarter(request.requestId, reply, { runtimeRunId: reply.ok ? await observeChildRun(reply.childPaneId, reply.runtimeRunId) : null });
+      rmSync(resultPath);
       settleFromApp(result);
       writeSync(1, result + '\n');
       let ok = false;
@@ -461,7 +468,9 @@ async function spawnCommand(options) {
   if (options['scope-reservation'] !== undefined) return spawnScopedCommand(options, cwd);
   const projectId=options["project-id"];
   if(projectId!==undefined && (!/^[A-Za-z0-9_-]{1,120}$/.test(projectId) || !options.cwd || options.near || options.replace || options.dropoff))fail("--project-id requires --cwd and a new task; it cannot inherit, replace or hand over a card",2);
-  const caller = projectId ? {} : resolveCaller();
+  const actualCaller = resolveCaller();
+  const starter = observeStarter(actualCaller);
+  const caller = projectId ? {} : actualCaller;
   const parentPaneId = caller.paneId;
   const { task: baseTask, title, handover, file: handoffFile } = resolveTask(options);
   let task = baseTask + botTaskContext(botWorkflow);
@@ -476,15 +485,12 @@ async function spawnCommand(options) {
     }
     provider = caller.provider;
   }
-  // An agent or bot that starts a helper says which agent it picks and why (CHOICE_HELP). A service with no
-  // judgement of its own (no agent behind the call) keeps the rule below. Handovers and project launches are not helpers.
-  const startedByAgent = Boolean(parentPaneId || process.env.TERMFLEET_BOT_ID);
-  if (startedByAgent && !handover && projectId === undefined) {
-    const why = typeof options.why === "string" ? options.why.trim() : "";
-    if (!provider || why.split(/\s+/).filter(Boolean).length < 3) fail(CHOICE_HELP, 2);
-    recordChoice({ by: parentPaneId || `bot:${process.env.TERMFLEET_BOT_ID}`, provider, model: typeof options.model === "string" ? options.model : null, why: why.slice(0, 400), title: title || null });
-    writeSync(2, `termfleet-child: ${provider}${typeof options.model === "string" ? ` (${options.model})` : ""} chosen by the starter: ${why.slice(0, 200)}\n`);
-  }
+  // Outside desktop sessions are agents too; markers only make this policy
+  // stricter and never grant starter ownership.
+  const startedByAgent = Boolean(parentPaneId || actualCaller.provider || starter.kind === 'session' || bot
+    || process.env.TERMFLEET_BOT_ID || process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID || process.env.CLAUDE_CODE_SESSION_ID);
+  const why = typeof options.why === "string" ? options.why.trim() : "";
+  if (startedByAgent && (!options.provider || why.split(/\s+/).filter(Boolean).length < 3)) fail(CHOICE_HELP, 2);
   // Automatic work stays in Codex; task prose cannot authorize Claude.
   if (!provider && !handover) {
     const picked = explainProviderRoute(baseTask);
@@ -494,17 +500,19 @@ async function spawnCommand(options) {
   if (!PROVIDERS.includes(provider)) fail(`--provider must be one of ${PROVIDERS.join(", ")}\n${USAGE}`);
   try { assertProviderLaunch(provider, { surface: handover ? 'child-handover' : 'child-spawn' }); }
   catch (error) { fail(error.message, 4); }
-  // Claude helpers start on the model their task needs (Noam 2026-10-24: "קלוד מאבד טוקנים ... אין
-  // routing למודלים זולים", "לא רוצה הארדקודינג!!!"): the task router reads the task text and picks
-  // haiku (read-only), sonnet (ordinary changes) or opus (hard jobs). --model always wins.
-  // A handover keeps the agent it continues (no default), so only a named --model changes it there.
-  const routed = provider === "claude" && typeof options.model !== "string" && !handover ? explainTaskRoute(baseTask) : undefined;
-  const model = provider !== "claude" ? undefined
-    : typeof options.model === "string" ? options.model.trim()
-    : routed?.model;
-  if (routed) writeSync(2, `termfleet-child: model ${routed.model} for this task (${routed.reasons.slice(0, 3).join("; ")}); --model overrides.\n`);
-  if (model !== undefined && !/^[a-z0-9][a-z0-9.\-\[\]]{0,60}$/i.test(model)) fail(`--model must be sonnet, haiku, opus or a Claude model name\n${USAGE}`);
-  if (options.model !== undefined && provider !== "claude") writeSync(2, `termfleet-child: --model applies to Claude helpers only; ${provider} starts on its own default.\n`);
+  // Continuing the same conversation is not a new model choice. Preserve Codex's saved
+  // settings unless the starter explicitly supplies an override; never invent a default.
+  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handover && !projectId ? options.resume : undefined;
+  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
+  const preserveConversationChoice = resume && options.model === undefined && options.effort === undefined;
+  let choice;
+  try { choice = preserveConversationChoice ? { model: null, effort: null } : chooseHelperModel(provider, options, { required: startedByAgent }); }
+  catch (error) { fail(error.message, 2); }
+  const { model, effort } = choice;
+  if (startedByAgent) {
+    recordChoice({ by: parentPaneId || (bot ? `bot:${bot.botId}` : 'outside agent'), provider, model, effort, why: why.slice(0, 400), title: title || null });
+    writeSync(2, `termfleet-child: ${preserveConversationChoice ? "continuing the saved conversation without a model override" : `${provider} ${model || ''} ${effort || ''} chosen by the starter`}: ${why.slice(0, 200)}\n`);
+  }
   // A new terminal is refused when memory is low; a handover only replaces the caller's own card.
   if (!handover) {
     const memory = memoryGuard();
@@ -555,19 +563,18 @@ async function spawnCommand(options) {
     const freshness = capsuleFreshness(retainedManifest);
     if (!freshness.ok) fail(`handoff source changed before queue publication: ${freshness.reason}`,2);
   }
-  // --resume <conversation>: the new card continues a finished helper's own conversation (its old card was closed). Codex only from
-  // the send door; the terminal service checks that no live process holds that conversation.
-  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handoff && !projectId ? options.resume : undefined;
-  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
-  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
+  const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model, effort } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
   // Write then rename, so the app never reads a half-written request.
-  writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600 });
-  renameSync(`${requestPath}.tmp`, requestPath);
+  publishStartedRequest(request, starter, dir);
 
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     if (existsSync(resultPath)) {
-      const text = readFileSync(resultPath, "utf8");
+      const reply = JSON.parse(readFileSync(resultPath, "utf8"));
+      settleStarter(requestId, reply, { runtimeRunId: reply.ok ? await observeChildRun(reply.childPaneId, reply.runtimeRunId) : null });
+      const checked = confirmModelChoice(request, reply);
+      const text = JSON.stringify(checked);
+      if (checked.ok === false && checked.reason) writeSync(2, `termfleet-child: ${checked.reason}\n`);
       rmSync(resultPath, { force: true });
       settleFromApp(text);
       writeSync(1, `${text}\n`);

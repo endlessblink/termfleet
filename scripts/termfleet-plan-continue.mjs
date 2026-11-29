@@ -39,7 +39,7 @@ const startedAsCommand = (() => { try { return realpathSync(process.argv[1] ?? '
 if (startedAsCommand) {
   let payload = null;
   try { payload = JSON.parse(readFileSync(0, 'utf8')); } catch { /* no payload: old behaviour */ }
-  const r = decide({ payload });
+  const r = decide({ payload, active: readActive({ where: payload?.worktree || payload?.cwd || process.cwd() }) });
   if (r.stop) process.exit(0);
   const prev = readJson(STATE);
   const now = Date.now();

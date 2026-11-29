@@ -34,9 +34,11 @@ test('the real launcher marks its private pointer and preserves its actual task 
  fs.writeFileSync(path.join(requestDir, '.listener'), String(Date.now()));
  const original = '# Fix the slow requests\nKeep the original attachment /synthetic/diagram.png and all task details.';
  const taskFile = path.join(dir, 'assignment.md'); fs.writeFileSync(taskFile, original);
+ const isolation = path.join(dir, 'isolate-home.mjs');
+ fs.writeFileSync(isolation, "import os from 'node:os'; const actual = os.userInfo; os.userInfo = options => ({...actual(options), homedir: process.env.HOME});");
  const cli = fileURLToPath(new URL('../../scripts/termfleet-child.mjs', import.meta.url));
- const child = spawn(process.execPath, [cli, 'spawn', '--provider', 'shell', '--task-file', taskFile, '--goal', 'Fix the slow requests', '--project-id', 'synthetic-origin', '--cwd', dir, '--timeout', '4'], {
-  env: { ...process.env, XDG_DATA_HOME: dir, BOT_WORKFLOW_CHECKER: path.join(dir, 'absent-checker'), BOT_REGISTRY_PATH: path.join(dir, 'absent-registry') },
+ const child = spawn(process.execPath, ['--import', isolation, cli, 'spawn', '--provider', 'shell', '--why', 'Exercise the private pointer fixture', '--task-file', taskFile, '--goal', 'Fix the slow requests', '--project-id', 'synthetic-origin', '--cwd', dir, '--timeout', '4'], {
+  env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: dir, TMPDIR: dir, XDG_DATA_HOME: dir, XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_CACHE_HOME: path.join(dir, 'cache'), BOT_WORKFLOW_CHECKER: path.join(dir, 'absent-checker'), BOT_REGISTRY_PATH: path.join(dir, 'absent-registry') },
  });
  let stderr = ''; child.stderr.on('data', chunk => { stderr += chunk; });
  const exited = new Promise(resolve => child.once('close', code => resolve(code)));
@@ -49,14 +51,14 @@ test('the real launcher marks its private pointer and preserves its actual task 
   assert.ok(file, `isolated launcher did not write a request: ${stderr}`);
   const request = JSON.parse(fs.readFileSync(path.join(requestDir, file), 'utf8'));
   // Only the fake listener acknowledges this request; no real app/provider starts.
-  fs.writeFileSync(path.join(requestDir, `${request.requestId}.result.json`), JSON.stringify({ ok: true }));
+  fs.writeFileSync(path.join(requestDir, `${request.requestId}.result.json`), JSON.stringify({ ok: true, requestId: request.requestId, childPaneId: 'terminal-synthetic-origin' }));
   assert.match(request.task, /^Goal: Fix the slow requests\nFull instructions: Read /);
   assert.ok(request.task.includes(MARKER));
   const pointer = /Read (\S+\.md) and carry out/.exec(request.task)?.[1];
   assert.equal(fs.readFileSync(pointer, 'utf8'), original);
   assert.equal(ownerTextOf(request.task), null);
   assert.deepEqual(asksFrom([user(request.task)]), []);
-  assert.equal(await exited, 0);
+  assert.equal(await exited, 0, stderr);
  } finally { child.kill('SIGTERM'); await exited; }
 });
 

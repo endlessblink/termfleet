@@ -107,7 +107,7 @@ test('new terminals start in Codex regardless of task prose', () => {
 test('a bot asking for Claude reaches the launch gate without silent substitution', () => {
   const team = fs.readFileSync(new URL('../scripts/termfleet-team.mjs', import.meta.url), 'utf8');
   assert.match(team, /assertProviderLaunch\(flags.provider, \{ surface: 'team-start' \}\)/);
-  assert.ok(team.indexOf('assertProviderLaunch(flags.provider') < team.indexOf("for (const key of ['provider', 'model', 'cwd'"), 'checked before the spawn arguments are built');
+  assert.ok(team.indexOf('assertProviderLaunch(flags.provider') < team.indexOf("for (const key of ['provider', 'model', 'effort', 'cwd'"), 'checked before the spawn arguments are built');
   assert.equal(explainProviderRoute('Fix the title menu and ESC on the tester site').provider, 'codex');
   assert.equal(explainProviderRoute('Use Claude: it handles the conversation with the client').provider, 'codex');
 });

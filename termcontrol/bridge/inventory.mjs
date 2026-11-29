@@ -365,11 +365,18 @@ export function attachOperatorGoal(pane, workspace) {
 export function observeProviderPresence(pane, life, { procRoot = '/proc', claudeSessions = claudeSessionsDir(), now = Date.now(), read = fs.readFileSync.bind(fs), budget = { deadline: Date.now() + 250, remaining: 4096 }, onBoundSource } = {}) {
   const base = { observedAt: now, rootPid: life?.pid ?? null, runtimeRunId: life?.runtimeRunId ?? null,
     provider: pane?.provider, sessionId: pane?.sessionId ?? null };
+  // Every state that does not prove the exact agent carries a short reason code; agent-input.mjs words it.
   const result = (state, details = {}) => ({ ...base, state, ...details });
-  if (!['codex', 'claude'].includes(pane?.provider) || typeof pane?.sessionId !== 'string' || !pane.sessionId
-    || !Number.isSafeInteger(life?.pid) || life.pid <= 0 || !life.runtimeRunId || life.alive !== true) return result('unknown');
+  if (!['codex', 'claude'].includes(pane?.provider)) return result('unknown', { reason: 'unsupported-agent' });
+  if (typeof pane?.sessionId !== 'string' || !pane.sessionId) return result('unknown', { reason: 'no-conversation' });
+  if (!Number.isSafeInteger(life?.pid) || life.pid <= 0 || !life.runtimeRunId || life.alive !== true) return result('unknown', { reason: 'no-terminal-run' });
   const proc = pid => path.join(procRoot, String(pid));
-  const checkBudget = () => { if (Date.now() > budget.deadline || --budget.remaining < 0) throw Error('Process observation budget exceeded'); };
+  const limit = reason => Object.assign(Error('Process observation budget exceeded'), { reason });
+  const checkTime = () => { if (Date.now() > budget.deadline) throw limit('timed-out'); };
+  // One unit per thing looked at (a process, a thread, an open file, a conversation header), never per byte:
+  // header size grows with each Codex release, and a helper with many sub-agents then starved every helper
+  // after it in the same look into "unknown" (lost connection, 29 Nov). The time limit bounds the reading.
+  const checkBudget = () => { checkTime(); if (--budget.remaining < 0) throw limit('work-limit'); };
   const stat = pid => {
     checkBudget();
     const raw = read(path.join(proc(pid), 'stat'), 'utf8');
@@ -406,7 +413,7 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
         // Read exactly through the newline; amortize work checks while preserving
         // the global deadline and a fixed 256 KiB maximum, never reading the body.
         for (let offset = 0; offset < 256 * 1024; offset++) {
-          if (offset % 64 === 0) checkBudget();
+          if (offset % 64 === 0) checkTime();
           if (fs.readSync(descriptor, byte, 0, 1, offset) !== 1) throw Error('Session header incomplete');
           if (byte[0] === 10) {
             checkBudget();
@@ -448,8 +455,10 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
       if (provider && !providerAncestor) {
         let sessions = [];
         if (provider === 'codex') {
-          const fd = path.join(proc(pid), 'fd');
-          for (const file of fs.readdirSync(fd)) {
+          const fd = path.join(proc(pid), 'fd'), open = fs.readdirSync(fd);
+          // The terminal service gives up on a Codex process with more than 256 open files (pty.rs); say so here too.
+          if (open.length > 256) throw limit('too-many-files');
+          for (const file of open) {
             checkBudget();
             const target = fs.readlinkSync(path.join(fd, file)), match = target.match(CODEX_ROLLOUT);
             if (match) { boundHeader(path.join(fd, file), target, match[1], pid); sessions.push(match[1]); }
@@ -512,19 +521,35 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
     const rootStartTime = nodes.get(life.pid).startTime;
     // A sub-agent's conversation names the conversation that started it as its parent, and lives in the same process. Input typed into
     // the agent reaches the parent, so the sub-agents of this pane's conversation are not other conversations (send door, 26 Nov).
+    // Only direct sub-agents count: the terminal service makes the same check before it types into Codex
+    // (src-tauri pty.rs verify_managed_codex_input), and the bridge must never call reachable what the service
+    // refuses (29 Nov: a guardian under a sub-agent passed here and was refused there as
+    // agent_input_session_changed). A deeper sub-agent is named so the refusal can say so plainly; widen both
+    // checks together (Antigravity request 7, 29 Nov).
+    let nested = false;
     for (const candidate of candidates) {
-      const subAgent = (sid) => sid !== pane.sessionId && sources.some((s) => s.pid === candidate.pid && s.sessionId === sid && s.parentThread === pane.sessionId);
-      if (candidate.sessions.includes(pane.sessionId)) candidate.sessions = candidate.sessions.filter((sid) => !subAgent(sid));
+      const own = (s) => s.pid === candidate.pid;
+      const parentOf = new Map(sources.filter(own).map((s) => [s.sessionId, s.parentThread]));
+      const subAgent = (sid) => sid !== pane.sessionId && parentOf.get(sid) === pane.sessionId;
+      const deeper = (sid) => {
+        const seen = new Set([sid]);
+        for (let at = parentOf.get(sid); at && !seen.has(at); at = parentOf.get(at)) { if (at === pane.sessionId) return true; seen.add(at); }
+        return false;
+      };
+      if (candidate.sessions.includes(pane.sessionId)) {
+        candidate.sessions = candidate.sessions.filter((sid) => !subAgent(sid));
+        if (candidate.sessions.length > 1 && candidate.sessions.every((sid) => sid === pane.sessionId || deeper(sid))) nested = true;
+      }
     }
-    if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime });
+    if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime, reason: unboundLauncher ? 'launcher-unbound' : 'no-agent' });
     // S2.90: one provider process that holds several conversation files (a helper with sub-conversations) and
     // includes this pane's own is alive and its own: 'hosted'. Never 'running', so typing into it stays refused.
     if (candidates.length === 1 && candidates[0].provider === pane.provider && candidates[0].sessions.length > 1
       && candidates[0].sessions.includes(pane.sessionId))
-      return result('hosted', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime });
-    if (candidates.length !== 1 || candidates.some(candidate => candidate.sessions.length !== 1)) return result('unknown', { rootStartTime });
+      return result('hosted', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime, reason: nested ? 'nested-sub-agent' : 'foreign-conversation' });
+    if (candidates.length !== 1 || candidates.some(candidate => candidate.sessions.length !== 1)) return result('unknown', { rootStartTime, reason: 'several-agents' });
     const exact = candidates.filter(candidate => candidate.provider === pane.provider && candidate.sessions[0] === pane.sessionId);
-    if (exact.length !== 1) return result(exact.length ? 'unknown' : 'replaced', { rootStartTime });
+    if (exact.length !== 1) return result(exact.length ? 'unknown' : 'replaced', { rootStartTime, reason: exact.length ? 'several-agents' : 'other-conversation' });
     if (onBoundSource !== undefined) {
       if (typeof onBoundSource !== 'function') throw Error('Invalid source observer');
       const bound = sources.filter(source => source.pid === exact[0].pid && source.sessionId === pane.sessionId);
@@ -536,7 +561,7 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
       onBoundSource(Object.freeze({ ...source, rootPid: life.pid, rootStartTime, startTime: exact[0].startTime, runtimeRunId: life.runtimeRunId }));
     }
     return result('running', { rootStartTime, pid: exact[0].pid, startTime: exact[0].startTime });
-  } catch { return result('unknown'); }
+  } catch (error) { return result('unknown', { reason: error?.reason || 'unreadable' }); }
 }
 
 /**
