@@ -1,4 +1,5 @@
 import { TerminalBodyTaskSidebar } from "./TerminalBodyTaskSidebar";
+import { MapMinimap } from "./MapMinimap";
 import {
   type CanvasRect,
   type SelectionBox,
@@ -7827,65 +7828,13 @@ export function MagicCanvas() {
         style={styles.terminalOverlayLayer}
       />
 
-      {canvasState.nodes.length > 0 && containerSize.width > 0 && (() => {
-        const { x: vx, y: vy, zoom: vz } = canvasState.viewport;
-        const view = {
-          minX: -vx / vz,
-          minY: -vy / vz,
-          maxX: (containerSize.width - vx) / vz,
-          maxY: (containerSize.height - vy) / vz,
-        };
-        let minX = view.minX;
-        let minY = view.minY;
-        let maxX = view.maxX;
-        let maxY = view.maxY;
-        for (const node of canvasState.nodes) {
-          minX = Math.min(minX, node.x);
-          minY = Math.min(minY, node.y);
-          maxX = Math.max(maxX, node.x + node.width);
-          maxY = Math.max(maxY, node.y + node.height);
-        }
-        const pad = 10;
-        const scale = Math.min(
-          (180 - pad * 2) / Math.max(1, maxX - minX),
-          (110 - pad * 2) / Math.max(1, maxY - minY),
-        );
-        const ox = pad + ((180 - pad * 2) - (maxX - minX) * scale) / 2;
-        const oy = pad + ((110 - pad * 2) - (maxY - minY) * scale) / 2;
-        const box = (x: number, y: number, w: number, h: number) => ({
-          left: ox + (x - minX) * scale,
-          top: oy + (y - minY) * scale,
-          width: Math.max(2, w * scale),
-          height: Math.max(2, h * scale),
-        });
-        return (
-          <div
-            style={styles.minimap}
-            data-testid="map-minimap"
-            aria-hidden="true"
-          >
-            {canvasState.nodes.map((node) => (
-              <span
-                key={node.id}
-                style={{
-                  position: "absolute",
-                  ...box(node.x, node.y, node.width, node.height),
-                  border: "1px dashed var(--border-strong)",
-                  borderRadius: 3,
-                }}
-              />
-            ))}
-            <span
-              style={{
-                position: "absolute",
-                ...box(view.minX, view.minY, view.maxX - view.minX, view.maxY - view.minY),
-                border: "1.5px solid var(--text-muted)",
-                borderRadius: 5,
-              }}
-            />
-          </div>
-        );
-      })()}
+      <MapMinimap
+        nodes={canvasState.nodes}
+        viewport={canvasState.viewport}
+        containerWidth={containerSize.width}
+        containerHeight={containerSize.height}
+        onNavigateViewport={(next) => changeCanvasViewport("manual-pan", next)}
+      />
 
       <div style={styles.viewportControls}>
         <button
