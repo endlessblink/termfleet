@@ -47,6 +47,7 @@ usage:
   (no --provider: a new terminal starts in Codex; Claude requires a separately verified owner exception)
   From an agent or bot, a helper needs --provider, --model, --effort and --why "<how hard the task is and why this agent>": nothing is chosen for you.
   Human defaults: Codex configured model/effort, else its first visible catalogue model/default effort; Claude sonnet/medium.
+  --resume continues the same Codex conversation without a fresh model default; explicit overrides are validated normally.
   termfleet-child status
   termfleet-child --help | --version
 
@@ -499,13 +500,18 @@ async function spawnCommand(options) {
   if (!PROVIDERS.includes(provider)) fail(`--provider must be one of ${PROVIDERS.join(", ")}\n${USAGE}`);
   try { assertProviderLaunch(provider, { surface: handover ? 'child-handover' : 'child-spawn' }); }
   catch (error) { fail(error.message, 4); }
+  // Continuing the same conversation is not a new model choice. Preserve Codex's saved
+  // settings unless the starter explicitly supplies an override; never invent a default.
+  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handover && !projectId ? options.resume : undefined;
+  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
+  const preserveConversationChoice = resume && options.model === undefined && options.effort === undefined;
   let choice;
-  try { choice = chooseHelperModel(provider, options, { required: startedByAgent }); }
+  try { choice = preserveConversationChoice ? { model: null, effort: null } : chooseHelperModel(provider, options, { required: startedByAgent }); }
   catch (error) { fail(error.message, 2); }
   const { model, effort } = choice;
   if (startedByAgent) {
     recordChoice({ by: parentPaneId || (bot ? `bot:${bot.botId}` : 'outside agent'), provider, model, effort, why: why.slice(0, 400), title: title || null });
-    writeSync(2, `termfleet-child: ${provider} ${model || ''} ${effort || ''} chosen by the starter: ${why.slice(0, 200)}\n`);
+    writeSync(2, `termfleet-child: ${preserveConversationChoice ? "continuing the saved conversation without a model override" : `${provider} ${model || ''} ${effort || ''} chosen by the starter`}: ${why.slice(0, 200)}\n`);
   }
   // A new terminal is refused when memory is low; a handover only replaces the caller's own card.
   if (!handover) {
@@ -557,10 +563,6 @@ async function spawnCommand(options) {
     const freshness = capsuleFreshness(retainedManifest);
     if (!freshness.ok) fail(`handoff source changed before queue publication: ${freshness.reason}`,2);
   }
-  // --resume <conversation>: the new card continues a finished helper's own conversation (its old card was closed). Codex only from
-  // the send door; the terminal service checks that no live process holds that conversation.
-  const resume = typeof options.resume === "string" && /^[0-9a-f-]{36}$/i.test(options.resume) && provider === "codex" && !handoff && !projectId ? options.resume : undefined;
-  if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
   const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model, effort } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
   // Write then rename, so the app never reads a half-written request.
   publishStartedRequest(request, starter, dir);
