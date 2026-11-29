@@ -90,7 +90,7 @@ import { AgentProviderIdentity,TerminalSignifier } from "./AgentProviderIdentity
 import { BoardNode } from "./BoardNode";
 import { CanvasNodeAgentCockpit } from "./CanvasNodeAgentCockpit";
 import { CanvasNodeHeaderActions } from "./CanvasNodeHeaderActions";
-import { CanvasNodeLiveOverlay,CanvasNodeResizeHandles } from "./CanvasNodeShellParts";
+import { CanvasNodeLiveOverlay, CanvasNodeNoteEditor, CanvasNodeResizeHandles } from "./CanvasNodeShellParts";
 import { CanvasNodeTaskBindingModal } from "./CanvasNodeTaskBindingModal";
 import { CockpitSnapshotProbe } from "./CockpitSnapshotProbe";
 import { EarlierSessionsChip } from "./EarlierSessionsChip";
@@ -2092,23 +2092,10 @@ function CanvasNodeViewImpl({
     ) : node.type === "file" ? (
       <div dir="auto">{node.filePath ?? "No file attached yet"}</div>
     ) : node.type === "note" ? (
-      <textarea
-        data-testid="canvas-note-editor"
-        aria-label={`${node.title} note`}
-        dir="auto"
-        style={styles.noteTextarea}
-        value={node.content ?? ""}
-        placeholder="Write a command, blocker, or next action..."
-        onMouseDown={(event) => {
-          event.stopPropagation();
-          selectCanvasNode(node.id);
-        }}
-        onClick={(event) => event.stopPropagation()}
-        onWheel={(event) => event.stopPropagation()}
-        onChange={(event) =>
-          updateCanvasNode(node.id, { content: event.target.value })
-        }
-        onKeyDown={(event) => event.stopPropagation()}
+      <CanvasNodeNoteEditor
+        node={node}
+        onSelect={selectCanvasNode}
+        onChangeContent={(id, content) => updateCanvasNode(id, { content })}
       />
     ) : (
       <div dir="auto">{node.content}</div>

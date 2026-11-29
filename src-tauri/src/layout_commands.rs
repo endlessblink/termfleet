@@ -172,7 +172,7 @@ fn write_cockpit_snapshot(contents: String) -> Result<(), String> {
 /// Path of the durable workspace-layout mirror. Lives next to the per-session
 /// scrollback so the tab→session mapping survives a localStorage wipe (verifier
 /// `RESET_STATE`, dev↔release origin change, browser data clear).
-fn workspace_layout_file() -> Result<PathBuf, String> {
+pub(crate) fn workspace_layout_file() -> Result<PathBuf, String> {
     let root = crate::pty::data_root_dir()
         .ok_or_else(|| "Could not resolve data directory".to_string())?;
     use std::os::unix::fs::DirBuilderExt;

@@ -88,3 +88,33 @@ export function CanvasNodeResizeHandles({
     </>
   );
 }
+
+
+export function CanvasNodeNoteEditor({
+  node,
+  onSelect,
+  onChangeContent,
+}: {
+  node: CanvasNode;
+  onSelect: (id: string) => void;
+  onChangeContent: (id: string, content: string) => void;
+}) {
+  return (
+    <textarea
+      data-testid="canvas-note-editor"
+      aria-label={`${node.title} note`}
+      dir="auto"
+      style={styles.noteTextarea}
+      value={node.content ?? ""}
+      placeholder="Write a command, blocker, or next action..."
+      onMouseDown={(event) => {
+        event.stopPropagation();
+        onSelect(node.id);
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+      onChange={(event) => onChangeContent(node.id, event.target.value)}
+      onKeyDown={(event) => event.stopPropagation()}
+    />
+  );
+}

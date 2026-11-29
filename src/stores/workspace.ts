@@ -39,6 +39,7 @@ import {
   type RecoveryTransfer,
 } from "./workspaceRecoveryHelpers";
 export { createAgentWorkstreamRunId };
+import { restoreTargetForTab, startupCommandForAgent as startupCommandForAgentWithQuote } from "./workspaceTabHelpers";
 import { projectSessionState } from "../lib/sessionStateAdapter";
 import type {
   CanvasNode,
@@ -93,21 +94,8 @@ const DEFAULT_TAB_EMOJI = "\u2B1B";
 const DEFAULT_TAB_TITLE = "Terminal";
 const DEFAULT_TAB_COLOR = "#7aa2f7";
 
-function startupCommandForAgent(
-  provider: AgentProvider,
-  command: string | undefined,
-  launchProfile: WorkstreamLaunchProfile,
-  mission: string
-) {
-  if (!command) return undefined;
-  if (launchProfile === "terminal") return command;
-  const quotedMission = shellQuote(mission);
-  if (command.includes("agent-provider-adapter.sh")) {
-    return `${command} headless ${quotedMission}`;
-  }
-  if (provider === "codex") return `${command} exec --json ${quotedMission}`;
-  if (provider === "claude") return `${command} -p --output-format=stream-json ${quotedMission}`;
-  return `${command} ${quotedMission}`;
+function startupCommandForAgent(provider: AgentProvider, command: string | undefined, launchProfile: WorkstreamLaunchProfile, mission: string) {
+  return startupCommandForAgentWithQuote(provider, command, launchProfile, mission, shellQuote);
 }
 
 function configuredTerminalRendererMode(): WorkspaceUiState["terminalRendererMode"] | null {
@@ -239,23 +227,6 @@ interface ClosedRestoreTarget {
 }
 
 export type TerminalCloseReason = "slash-exit" | "terminal-x" | "sidebar-x" | "operator";
-
-function restoreTargetForTab(
-  tab: Tab,
-  liveCwds: Record<string, string> = {},
-): ClosedRestoreTarget | null {
-  const cwd =
-    tab.initialCwd?.trim() ||
-    tab.terminals
-      .map((terminal) => liveCwds[terminal.id]?.trim())
-      .find((candidate): candidate is string => Boolean(candidate));
-  if (!cwd) return null;
-  return {
-    cwd,
-    title: tab.title?.trim() || undefined,
-    providerName: tab.restoreName?.trim() || undefined,
-  };
-}
 
 function cockpitObjectsForReview(tab: Tab, at: number) {
   if (!tab.workstream) return [];
