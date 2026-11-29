@@ -265,7 +265,48 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
     });
     match outcome {
         Ok(()) => {
-            let _ = write_record(dir, id, &change(&record, "started", now_ms, json!({})));
+            // S2.123 — Bind a board helper claim to THIS helper's own session
+            // (never the starter's), fail-open if outside a git repo or gate off.
+            let helper_board_session = format!("tf-helper-{child_pane_id}");
+            let starter_session = std::env::var("CODEX_THREAD_ID")
+                .or_else(|_| std::env::var("CLAUDE_CODE_SESSION_ID"))
+                .or_else(|_| std::env::var("MASTER_PLAN_SESSION"))
+                .ok();
+            let claim_status = if let Some(door) = crate::board_helper_lifecycle::default_board_door_path() {
+                let claim = crate::board_helper_lifecycle::HelperStartClaim {
+                    request: id.to_owned(),
+                    owner: format!("termfleet-{} helper", request.provider),
+                    task: request.raw.get("taskId").and_then(Value::as_str).map(str::to_owned),
+                    session: helper_board_session.clone(),
+                    cwd: PathBuf::from(&request.cwd),
+                };
+                match crate::board_helper_lifecycle::invoke_board_helper_start(
+                    &door,
+                    &claim,
+                    starter_session.as_deref(),
+                ) {
+                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::Applied(_)) => "claimed",
+                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedOff) => "skipped-off",
+                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedNoDoor) => "skipped-no-door",
+                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::FailedOpen(_)) => "failed-open",
+                    Err(_) => "refused",
+                }
+            } else {
+                "skipped-no-door"
+            };
+            let _ = write_record(
+                dir,
+                id,
+                &change(
+                    &record,
+                    "started",
+                    now_ms,
+                    json!({
+                        "helperBoardSession": helper_board_session,
+                        "helperBoardClaimStatus": claim_status,
+                    }),
+                ),
+            );
             let _ = write_result(dir, id, now_ms, started_result(&record, &child_pane_id));
         }
         Err(detail) => {
