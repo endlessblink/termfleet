@@ -1,7 +1,8 @@
 import { refuseRealPlanWriteInTests } from './task-store.mjs';
 /** Project-plan authority. Imported checkboxes are historical claims, never proof. */
 import { createHash, randomUUID } from 'node:crypto';
-import { completionDecision, fixedPlanPolicy, requestCompletionAdmission, consumeCompletionAdmission } from './plan-completion.mjs';
+import { completionDecision, fixedPlanPolicy, requestCompletionAdmission, consumeCompletionAdmission, agentVerificationReceipt } from './plan-completion.mjs';
+import os from 'node:os';
 import { renderMasterPlan } from '../../scripts/lib/plan-generate.mjs';
 const TASK_LINE = /^- \[( |x)\] (\S+)(.*)$/s;
 export const planDigest = value => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value)).digest('hex');
@@ -120,14 +121,24 @@ export function renderTasksMd(db, { generation } = {}) {
 export const planProgressText = notes => `Progress: ${notes.map(note => note.replace(/[&<>"'|\\[\]`*_{}()#!-]/g, character => `&#${character.charCodeAt(0)};`)).join('; ')}`;
 export function setTaskStatus(db, id, status, options = {}) {
   if (!['done', 'open', 'working', 'verifying'].includes(status)) throw Error('Invalid task status');
-  return mutate(db, { kind: 'status', id, status }, options, row => {
+  const actor=options.actor||process.env.CODEX_THREAD_ID||process.env.CLAUDE_CODE_SESSION_ID||`local user:${os.userInfo().username}`;
+  const details=Object.fromEntries(['verification','commit','reason'].filter(key=>options[key]!==undefined).map(key=>[key,options[key]]));
+  if(Object.keys(details).length)details.actor=actor;
+  return mutate(db, { kind: 'status', id, status, ...details }, options, row => {
     if (status === 'done') {
-      const receipt=consumeCompletionAdmission(db,row,options.admission);
+      const receipt=options.verification!==undefined||options.commit!==undefined
+        ?agentVerificationReceipt(row,{verification:options.verification,commit:options.commit,actor})
+        :consumeCompletionAdmission(db,row,options.admission);
       db.prepare("UPDATE plan_authority SET row_revision=row_revision+1,lifecycle='done',completion_json=? WHERE task_id=?").run(JSON.stringify(receipt),id);
-      return {id,status,revision:row.row_revision+1,evidence:receipt};
+      return {id,status,revision:row.row_revision+1,evidence:receipt,...(receipt.kind==='agent-verification'?{
+        note:`Agent-verified Done by ${actor} at ${new Date(receipt.verifiedAt).toISOString()}: ${receipt.verification}; commit ${receipt.commit}. Owner acceptance and real-use evidence are separate.`}: {})};
     }
-    db.prepare('UPDATE plan_authority SET row_revision=row_revision+1,lifecycle=?,completion_json=NULL WHERE task_id=?').run(status, id);
-    return { id, status, revision: row.row_revision + 1 };
+    const reopening=row.lifecycle==='done';
+    if(reopening) { singleLine(options.reason,'Reopening reason'); singleLine(actor,'Reopening actor'); }
+    const at=Date.now();
+    db.prepare('UPDATE plan_authority SET row_revision=row_revision+1,lifecycle=?,completion_json=NULL WHERE task_id=?').run(status==='open'?'reopened':status, id);
+    return { id, status, revision: row.row_revision + 1, ...(reopening?{actor,at,reason:options.reason,
+      note:`Reopened to ${status} by ${actor} at ${new Date(at).toISOString()}: ${options.reason}`}:{}) };
   });
 }
 export function registerPlanPolicy(db,id,recipe,options={}) {

@@ -1,4 +1,4 @@
-/** Fixed, behavior-specific completion authority. Serialized receipts are audit only. */
+/** Agent verification and registered behavior-specific checks; report admissions stay separate. */
 import {PLAN_PROGRESS_RECIPE,PLAN_PROGRESS_SCOPE,PLAN_PROGRESS_POLICY,planProofDigest,collectInstalledPlanProgress,inspectPlanProgressEvidence} from '../../scripts/lib/plan-progress-recipe.mjs';
 import {AUTOMATION_PAUSE_RECIPE,AUTOMATION_PAUSE_SCOPE,AUTOMATION_PAUSE_POLICY,collectAutomationPause,inspectAutomationPause} from '../../scripts/lib/automation-pause-recipe.mjs';
 import {RESTART_WAKE_RECIPE,RESTART_WAKE_SCOPE,RESTART_WAKE_POLICY,collectRestartWake,inspectRestartWake} from '../../scripts/lib/restart-wake-recipe.mjs';
@@ -116,14 +116,34 @@ export function completionDecision(authority,db) {
   if(!authority)return {done:false,state:'Review',gap:'Authority migration required; historical claim only.'};
   if(authority.completion_json!==null) {
     try {
-      const policy=policyFor(db,authority),receipt=JSON.parse(authority.completion_json);
+      const receipt=JSON.parse(authority.completion_json);
+      if(receipt.kind==='agent-verification') {
+        checkAgentVerification(receipt);
+        need(authority.lifecycle==='done'&&receipt.taskId===authority.task_id&&receipt.scopeRevision===authority.scope_revision&&receipt.scopeSha256===authority.scope_sha256,'Current scope differs from agent verification');
+        return {done:true,state:'Done',gap:null};
+      }
+      const policy=policyFor(db,authority);
       need(receipt.taskId===authority.task_id&&receipt.scopeRevision===authority.scope_revision&&receipt.scopeSha256===authority.scope_sha256&&receipt.policyRevision===authority.policy_revision&&receipt.policyDigest===policy.digest,'Current task/policy differs from delivered evidence');
       recipeOfPolicy(policy).inspect(receipt);
       return {done:true,state:'Done',gap:null};
     } catch(error) {return {done:false,state:'Verifying',gap:error.message};}
   }
-  if(authority.policy_revision!==null) {
+  if(authority.policy_revision!==null&&!['working','reopened'].includes(authority.lifecycle)) {
     try {policyFor(db,authority);}catch(error){return {done:false,state:'Verifying',gap:error.message};}
   }
-  return {done:false,state:({working:'Working',verifying:'Verifying'}[authority.lifecycle]||(authority.legacy_checked?'Review':'Planned')),gap:authority.policy_revision===null?'No registered task policy/verifier; installed, real-use and owner evidence are not waived.':'Fresh installed tool observation and exact canonical release admission are still required.'};
+  return {done:false,state:({working:'Working',verifying:'Verifying',reopened:'Planned'}[authority.lifecycle]||(authority.legacy_checked?'Review':'Planned')),gap:'Record agent verification and its commit, or use the registered verifier. Real-use and owner acceptance remain separate evidence.'};
+}
+
+// R-37695: agent-verified task completion is distinct from registered live/report
+// admission. This receipt is audit evidence and can never be consumed as a grant.
+function checkAgentVerification(receipt) {
+  const line=value=>typeof value==='string'&&value.trim()&&value.length<=4000&&!/[\r\n]/.test(value);
+  need(receipt.version===1&&line(receipt.verification),'Completion requires a one-line verification note describing checks and results');
+  need(/^[a-f0-9]{7,40}$/i.test(receipt.commit||''),'Completion requires the verified commit');
+  need(line(receipt.actor)&&Number.isFinite(receipt.verifiedAt)&&receipt.verifiedAt>0,'Verification actor and time are required');
+}
+export function agentVerificationReceipt(authority,{verification,commit,actor}) {
+  const receipt={version:1,kind:'agent-verification',taskId:authority.task_id,scopeRevision:authority.scope_revision,
+    scopeSha256:authority.scope_sha256,verification,commit,actor,verifiedAt:Date.now()};
+  checkAgentVerification(receipt); return receipt;
 }
