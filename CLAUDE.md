@@ -31,6 +31,7 @@ Follow this order strictly. Do not skip ahead or start side tracks while an earl
 ### Parallel Lane Ownership (Noam, 28 Nov 2026 — DO NOT COLLIDE)
 - **Antigravity owns:** (1) Pruning stale, clean, merged worktrees in `.worktrees/` (never touching `coach-record`), and (2) Desktop map & terminal reliability fixes in `src/` and `src-tauri/` (under D107).
 - **Bot-core builder owns:** `termcontrol/` and `.worktrees/coach-record/` (Slice 1 / `S1.7`). Do not edit `src/` / `src-tauri/` map/terminal reliability or prune `.worktrees/` while Antigravity holds this lane.
+- **Cross-agent coordination via `MASTER_PLAN.md` (Noam, 28 Nov 2026):** Before starting a task and right after shipping/finishing, check `MASTER_PLAN.md` and record your owner claim + progress note via `node scripts/plan-door.mjs note <id> "<agent>: ..."` / `status` (never hand-edit `MASTER_PLAN.md`) so agents never duplicate or overwrite each other's work.
 
 ## Talking to the user — ALWAYS
 
@@ -121,8 +122,7 @@ termfleet-child status        # app running + listening?
   `termfleet.experimental.helperTerminals` = "0"). It was previously opt-in, which made
   spawns time out silently.
 - lean-ctx shell allowlist: `lean-ctx allow termfleet-child` once. Skill: `/spawn-on-termfleet`.
-- Auto handover near 25% of the 1M window (about 250k tokens): `scripts/context-handoff-hook.mjs` (UserPromptSubmit
-  hook; `TERMFLEET_CONTEXT_HANDOFF=off|ask|auto`, default ask).
+- Context handover advice is OFF by default (Noam's rule, 7 and 23 Oct 2026: no handover or successor unless he asks); `TERMFLEET_CONTEXT_HANDOFF=ask|auto` turns it on (threshold 25%).
 
 ## The agent is the manager and the gate to all work — ALWAYS (Noam, 7 Nov 2026)
 
