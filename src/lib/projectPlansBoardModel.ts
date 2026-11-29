@@ -199,6 +199,48 @@ function taskIdNumber(id: string): number {
   return Number(matches[matches.length - 1]);
 }
 
+export type CalmBoardColumnId = "todo" | "working" | "review" | "done";
+
+export function isWaitingOnNoam(task: Pick<MasterPlanTask, "status" | "rawStatus" | "title">): boolean {
+  return boardColumnForTask(task) === "waiting";
+}
+
+/**
+ * Approved calm 4-column mapping (docs/design/task-board-calm-2026-11-29/desktop.html):
+ * לעשות (todo + waiting, with waiting cards marked '◆ מחכה לך'), בעבודה, בבדיקה, הושלם.
+ */
+export function calmColumnForTask(task: Pick<MasterPlanTask, "status" | "rawStatus" | "title">): CalmBoardColumnId {
+  const col = boardColumnForTask(task);
+  return col === "waiting" ? "todo" : col;
+}
+
+/** Count semicolon-separated progress notes for the quiet footer speech-bubble counter. */
+export function taskNoteCount(task: Pick<MasterPlanTask, "title" | "detail">): number {
+  const detail = (task.detail ?? "").trim();
+  if (!detail) return 0;
+  return detail.split(";").map((s) => s.trim()).filter(Boolean).length;
+}
+
+/**
+ * Side picker rule (Noam 29 Nov): only projects that actually have a plan AND
+ * open work appear in the default list; selecting a project never reorders it.
+ */
+export function splitProjectsByOpenWork(
+  roots: string[],
+  openCountByRoot: Record<string, number>,
+): { active: string[]; other: string[] } {
+  const ordered = [...new Set(roots)].sort((a, b) =>
+    projectNameFromRoot(a).localeCompare(projectNameFromRoot(b), "en", { sensitivity: "base" }),
+  );
+  const active: string[] = [];
+  const other: string[] = [];
+  for (const root of ordered) {
+    if ((openCountByRoot[root] ?? 0) > 0) active.push(root);
+    else other.push(root);
+  }
+  return { active, other };
+}
+
 export function sortTasksForBoard<T extends Pick<MasterPlanTask, "id" | "priority">>(
   tasks: T[],
   mode: BoardSortMode,

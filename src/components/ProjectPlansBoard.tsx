@@ -1,14 +1,9 @@
 import {
   AlertCircle,
-  ArrowUpDown,
-  CheckCircle2,
-  LayoutGrid,
-  PanelRightClose,
-  PanelRightOpen,
-  Pin,
+  ChevronLeft,
   RefreshCw,
   Search,
-  Users,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -17,59 +12,44 @@ import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
 import {
   AREA_META,
   boardColumnForTask,
-  KIND_META,
+  calmColumnForTask,
+  isWaitingOnNoam,
   matchesOwnerFilter,
   OWNER_FILTER_LABELS,
   OWNER_FILTER_ORDER,
-  PROJECT_BOARD_PINS_KEY,
   PROJECT_BOARD_SELECTED_KEY,
   projectNameFromRoot,
   SORT_LABELS,
   sortTasksForBoard,
-  stableOrderedProjects,
+  splitProjectsByOpenWork,
   taskAreaForTask,
-  taskKindForTask,
-  togglePinnedProject,
-  type BoardColumnId,
   type BoardSortMode,
+  type CalmBoardColumnId,
   type OwnerFilterValue,
   type TaskAreaId,
-  type TaskKindId,
 } from "../lib/projectPlansBoardModel";
 import { useWorkspaceStore } from "../stores/workspace";
 import {
   AreaIcon,
-  ColumnGlyph,
-  KindIcon,
   ProjectThumb,
   TaskCard,
   type ProjectTask,
 } from "./ProjectPlansBoardCard";
 import "./ProjectPlansBoard.css";
 
-const ALL_PROJECTS = "__all__";
-const INITIAL_VISIBLE_PER_COLUMN = 18;
+const INITIAL_VISIBLE_PER_COLUMN = 8;
 const SORT_MODES: BoardSortMode[] = ["priority", "newest", "id"];
 
 const COLUMN_DEFS: Array<{
-  id: BoardColumnId;
+  id: CalmBoardColumnId;
   label: string;
-  color: string;
+  emptyText: string;
 }> = [
-  { id: "waiting", label: "מחכה לך", color: "var(--tb-wait)" },
-  { id: "todo", label: "לעשות", color: "var(--tb-idle)" },
-  { id: "working", label: "בעבודה", color: "var(--tb-run)" },
-  { id: "review", label: "בבדיקה", color: "var(--tb-done)" },
+  { id: "todo", label: "לעשות", emptyText: "אין משימות פתוחות כרגע" },
+  { id: "working", label: "בעבודה", emptyText: "אין משימות בעבודה כרגע" },
+  { id: "review", label: "בבדיקה", emptyText: "אין משימות בבדיקה כרגע" },
+  { id: "done", label: "הושלם", emptyText: "עוד לא הושלמה כאן משימה" },
 ];
-
-function readJsonArray(key: string): string[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
-  } catch {
-    return [];
-  }
-}
 
 function readString(key: string): string {
   try {
@@ -84,18 +64,19 @@ export function ProjectPlansBoard() {
   const tabs = useWorkspaceStore((state) => state.tabs);
   const projectRoot = useWorkspaceStore((state) => state.projectRoot);
 
-  const [pinnedRoots, setPinnedRoots] = useState<string[]>(() => readJsonArray(PROJECT_BOARD_PINS_KEY));
-  const [selectedProject, setSelectedProject] = useState<string>(
-    () => readString(PROJECT_BOARD_SELECTED_KEY) || projectRoot?.replace(/\/+$/, "") || "",
-  );
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // S2.48 rule: always show ONE project and open on the last one used (no "All projects").
+  const [selectedProject, setSelectedProject] = useState<string>(() => {
+    const saved = readString(PROJECT_BOARD_SELECTED_KEY);
+    if (saved && saved !== "__all__") return saved;
+    return projectRoot?.replace(/\/+$/, "") || "";
+  });
   const [projectQuery, setProjectQuery] = useState("");
+  const [showAllProjectsInPicker, setShowAllProjectsInPicker] = useState(false);
   const [taskQuery, setTaskQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
-  const [kindFilter, setKindFilter] = useState<TaskKindId | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilterValue>("all");
   const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
-  const [showDone, setShowDone] = useState(false);
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [discoveredRoots, setDiscoveredRoots] = useState<string[]>([]);
   const [discoveryReady, setDiscoveryReady] = useState(false);
@@ -134,19 +115,34 @@ export function ProjectPlansBoard() {
   );
 
   const plans = useMasterPlanTasks(roots, refresh);
+
+  const openCountByRoot = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const root of roots) {
+      map[root] = (plans[root] ?? []).filter((t) => boardColumnForTask(t) !== "done").length;
+    }
+    return map;
+  }, [plans, roots]);
+
+  const { active: activePlanProjects, other: otherProjects } = useMemo(
+    () => splitProjectsByOpenWork(roots, openCountByRoot),
+    [roots, openCountByRoot],
+  );
+
   const currentProject = projectRoot?.replace(/\/+$/, "") ?? "";
   const activeProject =
-    selectedProject === ALL_PROJECTS || roots.includes(selectedProject)
+    selectedProject && roots.includes(selectedProject)
       ? selectedProject
       : discoveryReady
         ? roots.includes(currentProject)
           ? currentProject
-          : roots[0] ?? ""
+          : activePlanProjects[0] ?? roots[0] ?? ""
         : "";
 
   const chooseProject = (root: string) => {
     // S2.48 rule: selecting a project ONLY marks it; the list NEVER reorders.
     setSelectedProject(root);
+    setExpandedColumns({});
     try {
       localStorage.setItem(PROJECT_BOARD_SELECTED_KEY, root);
     } catch {
@@ -154,48 +150,29 @@ export function ProjectPlansBoard() {
     }
   };
 
-  const onTogglePin = (root: string) => {
-    setPinnedRoots((current) => {
-      const next = togglePinnedProject(current, root);
-      try {
-        localStorage.setItem(PROJECT_BOARD_PINS_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  };
-
-  const { pinned, rest } = useMemo(() => {
+  const visiblePickerProjects = useMemo(() => {
     const needle = projectQuery.trim().toLowerCase();
-    const filtered = needle
-      ? roots.filter((r) => projectNameFromRoot(r).toLowerCase().includes(needle))
-      : roots;
-    return stableOrderedProjects(filtered, pinnedRoots);
-  }, [roots, pinnedRoots, projectQuery]);
-
-  const totalOpenAcrossProjects = useMemo(
-    () =>
-      roots.reduce(
-        (sum, root) =>
-          sum + (plans[root] ?? []).filter((t) => boardColumnForTask(t) !== "done").length,
-        0,
-      ),
-    [plans, roots],
-  );
+    if (needle) {
+      return [...activePlanProjects, ...otherProjects].filter((r) =>
+        projectNameFromRoot(r).toLowerCase().includes(needle),
+      );
+    }
+    return showAllProjectsInPicker
+      ? [...activePlanProjects, ...otherProjects]
+      : activePlanProjects.length > 0
+        ? activePlanProjects
+        : otherProjects;
+  }, [activePlanProjects, otherProjects, projectQuery, showAllProjectsInPicker]);
 
   const tasks = useMemo<ProjectTask[]>(() => {
-    if (activeProject === ALL_PROJECTS) {
-      return roots.flatMap((root) => (plans[root] ?? []).map((task) => ({ ...task, projectRoot: root })));
-    }
+    if (!activeProject) return [];
     return (plans[activeProject] ?? []).map((task) => ({ ...task, projectRoot: activeProject }));
-  }, [plans, activeProject, roots]);
+  }, [plans, activeProject]);
 
   const filteredTasks = useMemo(() => {
     const needle = taskQuery.trim().toLowerCase();
     const matched = tasks.filter((task) => {
       if (areaFilter && taskAreaForTask(task) !== areaFilter) return false;
-      if (kindFilter && taskKindForTask(task) !== kindFilter) return false;
       if (!matchesOwnerFilter(task, ownerFilter)) return false;
       if (needle && !`${task.id} ${task.title} ${task.detail ?? ""}`.toLowerCase().includes(needle)) {
         return false;
@@ -203,185 +180,130 @@ export function ProjectPlansBoard() {
       return true;
     });
     return sortTasksForBoard(matched, sortMode);
-  }, [tasks, taskQuery, areaFilter, kindFilter, ownerFilter, sortMode]);
+  }, [tasks, taskQuery, areaFilter, ownerFilter, sortMode]);
 
   const grouped = useMemo(() => {
-    const buckets: Record<BoardColumnId, ProjectTask[]> = {
-      waiting: [],
+    const buckets: Record<CalmBoardColumnId, ProjectTask[]> = {
       todo: [],
       working: [],
       review: [],
       done: [],
     };
     for (const task of filteredTasks) {
-      buckets[boardColumnForTask(task)].push(task);
+      buckets[calmColumnForTask(task)].push(task);
     }
+    // Keep 'מחכה לך' cards at the top of 'לעשות' so they are immediately visible.
+    buckets.todo.sort((a, b) => Number(isWaitingOnNoam(b)) - Number(isWaitingOnNoam(a)));
     return buckets;
   }, [filteredTasks]);
 
   const openCount = tasks.filter((t) => boardColumnForTask(t) !== "done").length;
-  const doneCount = tasks.filter((t) => boardColumnForTask(t) === "done").length;
-  const loading = !discoveryReady || Boolean(activeProject && activeProject !== ALL_PROJECTS && !(activeProject in plans));
+  const loading = !discoveryReady || Boolean(activeProject && !(activeProject in plans));
+  const hasActiveFilter = Boolean(areaFilter || ownerFilter !== "all" || taskQuery.trim());
 
   const cycleSortMode = () => {
     setSortMode((current) => SORT_MODES[(SORT_MODES.indexOf(current) + 1) % SORT_MODES.length]);
   };
 
   const cycleOwnerFilter = () => {
-    setOwnerFilter((current) => OWNER_FILTER_ORDER[(OWNER_FILTER_ORDER.indexOf(current) + 1) % OWNER_FILTER_ORDER.length]);
+    setOwnerFilter(
+      (current) => OWNER_FILTER_ORDER[(OWNER_FILTER_ORDER.indexOf(current) + 1) % OWNER_FILTER_ORDER.length],
+    );
   };
 
-  const hasActiveFilter = Boolean(areaFilter || kindFilter || ownerFilter !== "all" || taskQuery.trim());
   const clearAllFilters = () => {
     setAreaFilter(null);
-    setKindFilter(null);
     setOwnerFilter("all");
     setTaskQuery("");
   };
 
-  const renderProjectRow = (root: string) => {
-    const list = plans[root] ?? [];
-    const open = list.filter((t) => boardColumnForTask(t) !== "done").length;
-    const waiting = list.filter((t) => boardColumnForTask(t) === "waiting").length;
-    const active = root === activeProject;
-    const isPinned = pinnedRoots.includes(root);
-
-    if (sidebarCollapsed) {
-      return (
-        <button
-          key={root}
-          type="button"
-          title={`${projectNameFromRoot(root)} (${open})`}
-          aria-label={`פתח ${projectNameFromRoot(root)}`}
-          aria-current={active ? "page" : undefined}
-          onClick={() => chooseProject(root)}
-        >
-          <ProjectThumb root={root} active={active} waitingCount={waiting} />
-        </button>
-      );
-    }
-
-    return (
-      <div key={root} className="tb-prow-wrap">
-        <button
-          type="button"
-          className={`tb-prow${active ? " tb-prow--on" : ""}`}
-          aria-current={active ? "page" : undefined}
-          title={root}
-          onClick={() => chooseProject(root)}
-        >
-          <ProjectThumb root={root} active={active} waitingCount={waiting} />
-          <span className="tb-prow-name tb-ltr">{projectNameFromRoot(root)}</span>
-          <span className="tb-prow-count">
-            {waiting > 0 && <span className="tb-prow-wait">◆{waiting}</span>}
-            <span>{list.length === 0 ? "אין תוכנית" : open}</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          className="tb-prow-pin"
-          aria-pressed={isPinned}
-          aria-label={isPinned ? `בטל הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
-          title={isPinned ? "בטל הצמדה" : "הצמד לראש הרשימה"}
-          onClick={(event) => {
-            event.stopPropagation();
-            onTogglePin(root);
-          }}
-        >
-          <Pin size={12} />
-        </button>
-      </div>
-    );
-  };
-
-  const visibleColumns = showDone
-    ? [...COLUMN_DEFS, { id: "done" as const, label: "הושלמו", color: "var(--tb-done)" }]
-    : COLUMN_DEFS;
-
   return (
     <section data-testid="project-plans-board" aria-label="לוח משימות" className="project-board" dir="rtl">
-      <aside className={`tb-pick${sidebarCollapsed ? " tb-pick--collapsed" : ""}`} aria-label="בחירת פרויקט">
-        {!sidebarCollapsed && (
-          <label className="tb-pick-search">
-            <Search size={14} aria-hidden="true" />
-            <input
-              aria-label="חיפוש פרויקט"
-              placeholder="חיפוש פרויקט"
-              value={projectQuery}
-              onChange={(event) => setProjectQuery(event.target.value)}
-            />
-          </label>
+      <aside className="tb-picker" aria-label="בחירת פרויקט">
+        <div className="tb-picker-head">
+          <h2>פרויקטים</h2>
+        </div>
+
+        <label className="tb-psearch">
+          <Search size={16} aria-hidden="true" />
+          <input
+            aria-label="חיפוש פרויקט"
+            placeholder="חיפוש פרויקט"
+            value={projectQuery}
+            onChange={(event) => setProjectQuery(event.target.value)}
+          />
+        </label>
+
+        <p className="tb-plabel">
+          {projectQuery.trim()
+            ? "תוצאות חיפוש"
+            : showAllProjectsInPicker
+              ? "כל הפרויקטים"
+              : "יש בהם תוכנית ועבודה השבוע"}
+        </p>
+
+        <nav className="tb-plist">
+          {visiblePickerProjects.map((root) => {
+            const active = root === activeProject;
+            const count = openCountByRoot[root] ?? 0;
+            return (
+              <button
+                key={root}
+                type="button"
+                className={`tb-proj${active ? " tb-proj--sel" : ""}`}
+                aria-current={active ? "page" : undefined}
+                title={root}
+                onClick={() => chooseProject(root)}
+              >
+                <ProjectThumb root={root} />
+                <span className="tb-proj-name tb-ltr">{projectNameFromRoot(root)}</span>
+                {count > 0 && <span className="tb-proj-count">{count}</span>}
+              </button>
+            );
+          })}
+        </nav>
+
+        {!projectQuery.trim() && otherProjects.length > 0 && (
+          <button
+            type="button"
+            className="tb-pmore"
+            onClick={() => setShowAllProjectsInPicker((value) => !value)}
+          >
+            <span>
+              {showAllProjectsInPicker
+                ? "הצג רק פרויקטים עם עבודה פתוחה"
+                : "שאר הפרויקטים בחיפוש"}
+            </span>
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
         )}
 
-        <button
-          type="button"
-          className={`tb-prow${activeProject === ALL_PROJECTS ? " tb-prow--on" : ""}`}
-          aria-current={activeProject === ALL_PROJECTS ? "page" : undefined}
-          title="כל הפרויקטים"
-          onClick={() => chooseProject(ALL_PROJECTS)}
-        >
-          <span className={`tb-pt tb-pt--all${activeProject === ALL_PROJECTS && sidebarCollapsed ? " tb-pt--on" : ""}`}>
-            <LayoutGrid size={16} />
-          </span>
-          {!sidebarCollapsed && (
-            <>
-              <span className="tb-prow-name">כל הפרויקטים</span>
-              <span className="tb-prow-count">{totalOpenAcrossProjects}</span>
-            </>
-          )}
-        </button>
-
-        {pinned.length > 0 && (
-          <>
-            {!sidebarCollapsed && (
-              <h5>
-                <Pin size={11} /> מוצמדים
-              </h5>
-            )}
-            {pinned.map(renderProjectRow)}
-          </>
-        )}
-
-        {rest.length > 0 && (
-          <>
-            {!sidebarCollapsed && <h5>לפי הסדר שלך</h5>}
-            {rest.map(renderProjectRow)}
-          </>
-        )}
-
-        <button
-          type="button"
-          className="tb-pick-foot"
-          onClick={() => setSidebarCollapsed((value) => !value)}
-          title={sidebarCollapsed ? "הרחב רשימת פרויקטים" : "כווץ רשימת פרויקטים"}
-        >
-          {sidebarCollapsed ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
-          {!sidebarCollapsed && <span>כווץ צד</span>}
-        </button>
+        <p className="tb-pnote">הסדר קבוע. בחירה רק מסמנת, שום דבר לא זז.</p>
       </aside>
 
       <main className="tb-main">
-        <header className="tb-header">
-          <div className="tb-title-group">
-            <h1 className={activeProject && activeProject !== ALL_PROJECTS ? "tb-ltr" : undefined}>
-              {activeProject === ALL_PROJECTS
-                ? "כל הפרויקטים"
-                : activeProject
-                  ? projectNameFromRoot(activeProject)
-                  : loading
-                    ? "טוען פרויקטים…"
-                    : "בחר פרויקט"}
+        <header className="tb-top">
+          {activeProject && <ProjectThumb root={activeProject} className="tb-top-img" />}
+          <div className="tb-top-title">
+            <h1 className={activeProject ? "tb-ltr" : undefined}>
+              {activeProject
+                ? projectNameFromRoot(activeProject)
+                : loading
+                  ? "טוען פרויקטים…"
+                  : "בחר פרויקט"}
             </h1>
-            <span className="tb-sub">משימות · {openCount} פתוחות</span>
+            <p className="tb-sub">
+              {openCount} משימות פתוחות · הפרויקט האחרון שפתחת
+            </p>
           </div>
 
-          <span className="tb-spacer" />
+          <span className="tb-sp" />
 
-          <label className="tb-search">
-            <Search size={13} aria-hidden="true" />
+          <label className="tb-find">
+            <Search size={16} aria-hidden="true" />
             <input
               aria-label="חיפוש משימה"
-              placeholder="חיפוש משימה…"
+              placeholder="חיפוש משימה"
               value={taskQuery}
               onChange={(event) => setTaskQuery(event.target.value)}
             />
@@ -389,108 +311,66 @@ export function ProjectPlansBoard() {
 
           <button
             type="button"
-            className="tb-qf"
-            aria-pressed={ownerFilter !== "all"}
-            onClick={cycleOwnerFilter}
-            title="סנן לפי אחראי"
+            className="tb-filt"
+            aria-pressed={filtersOpen || hasActiveFilter}
+            onClick={() => setFiltersOpen((value) => !value)}
           >
-            <Users size={14} />
-            <span>{OWNER_FILTER_LABELS[ownerFilter]}</span>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            <span>סינון</span>
           </button>
 
           <button
             type="button"
-            className="tb-qf"
-            onClick={cycleSortMode}
-            title="שנה סדר מיון כרטיסים"
-          >
-            <ArrowUpDown size={14} />
-            <span>מיון: {SORT_LABELS[sortMode]}</span>
-          </button>
-
-          <button
-            type="button"
-            className="tb-qf"
-            aria-pressed={showDone}
-            onClick={() => setShowDone((value) => !value)}
-            title="הצג או הסתר משימות שהושלמו"
-          >
-            <CheckCircle2 size={14} style={{ color: "var(--tb-done)" }} />
-            <span>הושלמו {doneCount}</span>
-          </button>
-
-          <button
-            type="button"
-            className="tb-qf"
+            className="tb-add"
             aria-label="רענן תוכנית"
             title="טען מחדש את MASTER_PLAN.md"
             onClick={() => setRefresh((value) => value + 1)}
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>רענן</span>
           </button>
         </header>
 
-        <div className="tb-legend-wrap">
-          <div className="tb-legend" role="group" aria-label="סינון לפי נושא וסוג">
-            <span className="tb-lh">נושא</span>
-            {(Object.keys(AREA_META) as TaskAreaId[]).map((area) => {
-              const meta = AREA_META[area];
-              return (
-                <button
-                  key={area}
-                  type="button"
-                  className="tb-lg"
-                  aria-pressed={areaFilter === area}
-                  onClick={() => setAreaFilter((current) => (current === area ? null : area))}
-                >
-                  <span
-                    className="tb-am"
-                    style={{
-                      background: `color-mix(in srgb, ${meta.colorVar} 20%, transparent)`,
-                      color: meta.colorVar,
-                    }}
-                  >
-                    <AreaIcon area={area} />
-                  </span>
-                  <span>{meta.label}</span>
-                </button>
-              );
-            })}
-
-            <span className="tb-sep" aria-hidden="true" />
-
-            <span className="tb-lh">סוג</span>
-            {(Object.keys(KIND_META) as TaskKindId[]).map((kind) => (
+        {filtersOpen && (
+          <div className="tb-filter-drawer" role="group" aria-label="מסנני לוח משימות">
+            {(Object.keys(AREA_META) as TaskAreaId[]).map((area) => (
               <button
-                key={kind}
+                key={area}
                 type="button"
-                className="tb-lg"
-                aria-pressed={kindFilter === kind}
-                onClick={() => setKindFilter((current) => (current === kind ? null : kind))}
+                className="tb-filter-pill"
+                aria-pressed={areaFilter === area}
+                onClick={() => setAreaFilter((current) => (current === area ? null : area))}
               >
-                <span className="tb-ki">
-                  <KindIcon kind={kind} />
-                </span>
-                <span>{KIND_META[kind].label}</span>
+                <AreaIcon area={area} />
+                <span>{AREA_META[area].label}</span>
               </button>
             ))}
 
+            <button
+              type="button"
+              className="tb-filter-pill"
+              aria-pressed={ownerFilter !== "all"}
+              onClick={cycleOwnerFilter}
+            >
+              <span>{OWNER_FILTER_LABELS[ownerFilter]}</span>
+            </button>
+
+            <button
+              type="button"
+              className="tb-filter-pill"
+              onClick={cycleSortMode}
+            >
+              <span>מיון: {SORT_LABELS[sortMode]}</span>
+            </button>
+
             {hasActiveFilter && (
-              <>
-                <span className="tb-sep" aria-hidden="true" />
-                <button
-                  type="button"
-                  className="tb-lg"
-                  onClick={clearAllFilters}
-                  title="אפס את כל המסננים"
-                >
-                  <X size={13} />
-                  <span>נקה סינון</span>
-                </button>
-              </>
+              <button type="button" className="tb-filter-pill" onClick={clearAllFilters}>
+                <X size={13} aria-hidden="true" />
+                <span>נקה סינון</span>
+              </button>
             )}
           </div>
-        </div>
+        )}
 
         {loading ? (
           <div className="tb-empty-state" role="status">
@@ -502,36 +382,36 @@ export function ProjectPlansBoard() {
             <h2>אין משימות בתוכנית של הפרויקט הזה</h2>
           </div>
         ) : (
-          <div className={`tb-board${showDone ? " tb-board--with-done" : ""}`}>
-            {visibleColumns.map((col) => {
+          <div className="tb-board">
+            {COLUMN_DEFS.map((col) => {
               const items = grouped[col.id];
               const isExpanded = Boolean(expandedColumns[col.id]);
               const shown = isExpanded ? items : items.slice(0, INITIAL_VISIBLE_PER_COLUMN);
               const hiddenCount = items.length - shown.length;
               return (
                 <section key={col.id} className="tb-col" aria-label={col.label}>
-                  <div className="tb-col-head">
-                    <ColumnGlyph id={col.id} color={col.color} />
-                    <span className="tb-col-name">{col.label}</span>
-                    <span className="tb-col-count">{items.length}</span>
-                  </div>
+                  <header className="tb-ch">
+                    <span className={`tb-cm tb-cm--${col.id}`} aria-hidden="true" />
+                    <h2>{col.label}</h2>
+                    <span className="tb-cnt">{items.length}</span>
+                  </header>
                   <div className="tb-col-body">
                     {shown.length > 0 ? (
                       <ul className="tb-cards">
                         {shown.map((task) => (
-                          <TaskCard key={`${task.projectRoot}:${task.id}`} task={task} column={col.id} />
+                          <TaskCard key={`${task.projectRoot}:${task.id}`} task={task} />
                         ))}
                       </ul>
                     ) : (
-                      <p className="tb-empty">אין משימות בעמודה הזו.</p>
+                      <p className="tb-empty">{col.emptyText}</p>
                     )}
                     {hiddenCount > 0 && (
                       <button
                         type="button"
-                        className="tb-more-btn"
+                        className="tb-more"
                         onClick={() => setExpandedColumns((prev) => ({ ...prev, [col.id]: true }))}
                       >
-                        ועוד {hiddenCount}
+                        עוד {hiddenCount} משימות
                       </button>
                     )}
                   </div>

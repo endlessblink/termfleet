@@ -2,10 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   boardColumnForTask,
+  calmColumnForTask,
+  isWaitingOnNoam,
   taskAreaForTask,
   taskKindForTask,
+  taskNoteCount,
   taskOwnersForTask,
   matchesOwnerFilter,
+  splitProjectsByOpenWork,
   stableOrderedProjects,
   togglePinnedProject,
   watchpostCoverUrl,
@@ -88,4 +92,22 @@ test("matchesOwnerFilter filters by specific owner, unassigned, or all", () => {
 
   assert.equal(matchesOwnerFilter(noamTask, "N"), true);
   assert.equal(matchesOwnerFilter(noamTask, "none"), false);
+});
+
+test("calmColumnForTask, isWaitingOnNoam, taskNoteCount, and splitProjectsByOpenWork match calm design rules", () => {
+  assert.equal(calmColumnForTask({ status: "blocked", rawStatus: "Blocked", title: "Wait" }), "todo");
+  assert.equal(isWaitingOnNoam({ status: "blocked", rawStatus: "Blocked", title: "Wait" }), true);
+  assert.equal(calmColumnForTask({ status: "in-progress", rawStatus: "Working", title: "Work" }), "working");
+  assert.equal(calmColumnForTask({ status: "in-progress", rawStatus: "Verifying", title: "Rev" }), "review");
+  assert.equal(calmColumnForTask({ status: "done", rawStatus: "Done", title: "Done" }), "done");
+
+  assert.equal(taskNoteCount({ title: "A", detail: "" }), 0);
+  assert.equal(taskNoteCount({ title: "A", detail: "note 1; note 2; note 3" }), 3);
+
+  const split = splitProjectsByOpenWork(
+    ["/srv/zeta", "/srv/alpha", "/srv/termfleet"],
+    { "/srv/termfleet": 59, "/srv/alpha": 0, "/srv/zeta": 4 },
+  );
+  assert.deepEqual(split.active, ["/srv/termfleet", "/srv/zeta"]);
+  assert.deepEqual(split.other, ["/srv/alpha"]);
 });
