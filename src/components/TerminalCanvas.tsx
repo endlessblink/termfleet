@@ -22,6 +22,7 @@ sanitizePasteLogLine,
 TERMINAL_FONT_FACES,
 TRANSIENT_ATTACH_RETRY_DELAYS_MS,
 } from "./terminalCanvasHelpers";
+import { TerminalCanvasDebugHud, TerminalCanvasInputOverlay } from "./TerminalCanvasHud";
 import { TerminalCanvasSearchBar,TerminalCanvasStatusOverlay } from "./TerminalCanvasOverlays";
 // TC-017b/c/d — Canvas2D terminal renderer with input.
 //
@@ -2245,32 +2246,7 @@ export function TerminalCanvas({
       {DEBUG_TERM_HUD ? (
         (() => {
           void hudTick;
-          const h = hudRef.current;
-          // Red-flag the bug: an alt-screen TUI that is NOT frozen is being
-          // reflowed/clipped wrong — that's the fragmentation/wreckage.
-          const danger = h.alt && h.layout !== "freeze" && h.layout !== "-";
-          return (
-            <div
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                top: 2,
-                left: 2,
-                zIndex: 20,
-                padding: "2px 6px",
-                background: danger ? "rgba(120,0,0,0.82)" : "rgba(0,0,0,0.74)",
-                color: danger ? "#ff8a8a" : "#46d369",
-                font: "11px/1.35 monospace",
-                pointerEvents: "none",
-                whiteSpace: "pre",
-                borderRadius: 3,
-              }}
-            >
-              {`${h.cols}x${h.rows} grid · ${h.pxW}x${h.pxH}px · box ${h.boxW}x${h.boxH}\n` +
-                `alt:${h.alt ? "Y" : "n"} mouse:${h.mouse ? "Y" : "n"} · layout:${h.layout} · off:${h.off} ty:${h.ty} · ${h.frame}\n` +
-                `wheel#${h.whN} ${h.whKind} · clip ${h.clip}`}
-            </div>
-          );
+          return <TerminalCanvasDebugHud enabled={DEBUG_TERM_HUD} hud={hudRef.current} />;
         })()
       ) : null}
       <TerminalCanvasSearchBar
@@ -2315,39 +2291,14 @@ export function TerminalCanvas({
         }}
         feedNotice={feedNotice}
       />
-      <textarea
-        ref={inputRef}
-        className="terminal-canvas-input"
-        data-terminal-session-id={sessionId}
-        aria-label="Terminal input"
-        autoCapitalize="off"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
+      <TerminalCanvasInputOverlay
+        inputRef={inputRef}
+        sessionId={sessionId}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onInput={handleInput}
         onFocus={syncFocusedTerminal}
         onBlur={handleInputBlur}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          width: "100%",
-          height: "100%",
-          margin: 0,
-          padding: 0,
-          border: "none",
-          outline: "none",
-          resize: "none",
-          background: "transparent",
-          color: "transparent",
-          caretColor: "transparent",
-          // Keep it interactive but invisible; it owns keyboard focus.
-          opacity: 0,
-          overflow: "hidden",
-          whiteSpace: "pre",
-        }}
       />
     </div>
   );
