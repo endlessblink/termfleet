@@ -7,6 +7,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { missingReleaseImports, assertReleaseImports, RELEASE_PARTS } from '../scripts/lib/release-imports.mjs';
 const repo = fileURLToPath(new URL('..', import.meta.url));
+test('ESM requires exact filenames and imported assets must exist in the artifact', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'release-import-exact-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'entry.mjs'), "import './missing.mjs'; import './data.json' with { type: 'json' };");
+  fs.writeFileSync(path.join(root, 'missing.mjs.js'), '');
+  assert.deepEqual(missingReleaseImports(root, ['entry.mjs', 'missing.mjs.js', 'data.json']), ['entry.mjs -> ./data.json', 'entry.mjs -> ./missing.mjs']);
+});
 test('every packaged local module import is contained in the release', () => {
   const files = execFileSync('git', ['ls-files', '-z', '--', ...RELEASE_PARTS], { cwd: repo, encoding: 'utf8' }).split('\0').filter(Boolean);
   assert.deepEqual(missingReleaseImports(repo, files), []);
