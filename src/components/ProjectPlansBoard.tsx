@@ -1,7 +1,9 @@
 import {
   AlertCircle,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Pin,
   RefreshCw,
   Search,
@@ -111,6 +113,7 @@ export function ProjectPlansBoard() {
   const [projectQuery, setProjectQuery] = useState("");
   const [pickerTab, setPickerTab] = useState<"pinned" | "all">("pinned");
   const [showPlanlessProjects, setShowPlanlessProjects] = useState(false);
+  const [copiedProjectRoot, setCopiedProjectRoot] = useState<string | null>(null);
   const [taskQuery, setTaskQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
@@ -205,6 +208,15 @@ export function ProjectPlansBoard() {
     } catch {
       /* ignore */
     }
+  };
+
+  const onCopyProject = (root: string) => {
+    void navigator.clipboard?.writeText(root).then(() => {
+      setCopiedProjectRoot(root);
+      window.setTimeout(() => {
+        setCopiedProjectRoot((current) => (current === root ? null : current));
+      }, 1400);
+    });
   };
 
   const onTogglePin = (root: string) => {
@@ -403,19 +415,34 @@ export function ProjectPlansBoard() {
                     </span>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className="tb-proj-pin"
-                  aria-pressed={isPinned}
-                  aria-label={isPinned ? `הסר הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
-                  title={isPinned ? "הסר הצמדה" : "הצמד למוצמדים שלי"}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onTogglePin(root);
-                  }}
-                >
-                  <Pin size={14} />
-                </button>
+                <span className="tb-proj-actions">
+                  <button
+                    type="button"
+                    className="tb-proj-act"
+                    data-copied={copiedProjectRoot === root}
+                    aria-label={`העתק נתיב של ${projectNameFromRoot(root)}`}
+                    title={copiedProjectRoot === root ? "הועתק!" : "העתק נתיב פרויקט"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCopyProject(root);
+                    }}
+                  >
+                    {copiedProjectRoot === root ? <Check size={14} /> : <Copy size={13} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="tb-proj-act"
+                    aria-pressed={isPinned}
+                    aria-label={isPinned ? `הסר הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
+                    title={isPinned ? "הסר הצמדה" : "הצמד למוצמדים שלי"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onTogglePin(root);
+                    }}
+                  >
+                    <Pin size={14} />
+                  </button>
+                </span>
               </div>
             );
           })}
