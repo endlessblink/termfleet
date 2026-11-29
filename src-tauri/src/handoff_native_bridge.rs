@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Private daemon-to-bundled-Node pipes. This is transport, not owner authority.
 //! Only an enrolled exact job and a nonserializable resource owner can enter.
 //! The daemon wrapper retains its borrowed native lease through this entire call.

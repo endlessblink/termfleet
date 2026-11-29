@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rowHasRtl, visualColumns } from "../src/lib/bidiRow.ts";
+import {
+  rowHasRtl,
+  visualColumns,
+  mirrorBidiChar,
+  isHebrewCombiningMark,
+} from "../src/lib/bidiRow.ts";
 
 function renderVisual(text) {
   const chars = [...text];
@@ -30,4 +35,19 @@ test("numbers and times inside Hebrew runs stay left-to-right", () => {
 
 test("mixed Hebrew and ASCII keeps ASCII runs intact", () => {
   assert.equal(renderVisual("שלום abc עולם"), "םולש abc םלוע");
+});
+
+test("mirrorBidiChar mirrors brackets and leaves other chars unchanged", () => {
+  assert.equal(mirrorBidiChar("("), ")");
+  assert.equal(mirrorBidiChar(")"), "(");
+  assert.equal(mirrorBidiChar("["), "]");
+  assert.equal(mirrorBidiChar("{"), "}");
+  assert.equal(mirrorBidiChar("א"), "א");
+});
+
+test("isHebrewCombiningMark recognizes nikud and rejects base letters", () => {
+  assert.equal(isHebrewCombiningMark("\u05b8"), true); // qamats
+  assert.equal(isHebrewCombiningMark("\u05bc"), true); // dagesh
+  assert.equal(isHebrewCombiningMark("א"), false);
+  assert.equal(isHebrewCombiningMark("a"), false);
 });

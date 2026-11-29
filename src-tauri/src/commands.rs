@@ -1099,6 +1099,7 @@ pub fn daemon_prepare_helper_creation(request: crate::pty::PrepareHelperCreation
     }
 }
 
+#[allow(dead_code)]
 #[tauri::command]
 pub fn daemon_read_helper_creation(request: crate::pty::SpawnPreparedHelperRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
     match send_daemon_request(DaemonRequest::ReadHelperCreation(request))? {

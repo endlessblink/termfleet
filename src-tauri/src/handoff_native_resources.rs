@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 //! Concrete participant guard for the existing per-pane source journal and
 //! enrolled immutable document snapshots. No signer, broker or second ledger.
 //! This excludes the existing publisher's mkdir-lock participants; it does not

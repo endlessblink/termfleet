@@ -2247,6 +2247,7 @@ impl PtyManager {
 
     /// Native pipe transport foundation. Public scoped spawn remains refused
     /// until configuration-source confinement is proven; no caller JSON argv.
+    #[allow(dead_code)]
     fn start_scoped_process(&self,launch:&helper_owner::ScopedProcessLaunch)->Result<HelperCreationReceipt,String>{
         let _operation=self.ordinary_operation()?;
         let request={let registry=self.ptys.lock().map_err(|_|"admission_unavailable")?;

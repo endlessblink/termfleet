@@ -42,6 +42,28 @@ function isNumericJoiner(char: string): boolean {
   return char === "." || char === "," || char === ":" || char === "/";
 }
 
+const BIDI_MIRROR_MAP: Record<string, string> = {
+  "(": ")",
+  ")": "(",
+  "[": "]",
+  "]": "[",
+  "{": "}",
+  "}": "{",
+  "<": ">",
+  ">": "<",
+};
+
+/** Mirror directional bracket glyphs when drawn inside a right-to-left run. */
+export function mirrorBidiChar(char: string): string {
+  return BIDI_MIRROR_MAP[char] ?? char;
+}
+
+/** True for Hebrew combining marks (nikud/cantillation, U+0591..U+05C7). */
+export function isHebrewCombiningMark(char: string): boolean {
+  const cp = char.codePointAt(0) ?? 0;
+  return cp >= 0x0591 && cp <= 0x05c7;
+}
+
 export function rowHasRtl(chars: ReadonlyArray<string>): boolean {
   return chars.some(isRtlChar);
 }

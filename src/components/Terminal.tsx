@@ -1,559 +1,120 @@
-import {ptySessionEnvelope} from "../lib/sessionProcessEvents";
-import { useEffect, useRef, useState, useCallback } from "react";
+import {
+activityKindForStatus,
+detectLocalhostPreviewUrl,
+inferProcessExit,
+inferProviderReadiness,
+inferWorkstreamStatus,
+isTerminalStateDowngrade,
+latestReadableOutput,
+parseStructuredAgentSignals,
+parseStructuredTodoWrites,
+phaseForStatus,
+readableOutputExcerpt,
+readableSnapshotExcerpt,
+shouldPreserveWorkstreamOnReady,
+SNAPSHOT_EXCERPT_THROTTLE_MS,
+STRUCTURED_AGENT_SIGNAL_PATTERN,
+STRUCTURED_TODO_WRITE_PATTERN,
+summaryForWorkstreamStatus,
+taskRunIdForActivity,
+terminalThemeFromTokens,
+workstreamStatusForTerminalStatus,
+} from "./terminalHelpers";
+
 import { invoke } from "@tauri-apps/api/core";
-import { AgentSleepPanel, KeepAwakeToggle, useAgentSleep } from "./AgentSleepPanel";
-import { readSleepRecord } from "../lib/agentSleep";
-import { RequestsRail } from "./RequestsRail";
-import { Terminal as XTerminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { Terminal as XTerminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { useNativeTerminalPane } from "../hooks/useNativeTerminalPane";
 import { usePty } from "../hooks/usePty";
-import { TerminalCanvas } from "./TerminalCanvas";
-import { autoRecoveryDecision } from "../lib/terminalAutoRecovery";
 import { stableAgentProvider } from "../lib/agentProviderIdentity";
-import { isReflowSafeAgentTui } from "../lib/agentTui";
-import {
-  PANE_AGENT_POLL_MS,
-  readPaneAgentProvider,
-} from "../lib/paneAgentProcess";
-import { pollTargetMatchesRun, reportedSessionChanged, preserveDurablePaneGoal } from "../lib/statusPollProjection";
-import { keepNewerReportedStatus } from "../lib/badgeLiveness";
-import {
-  syncTerminalLatencyTraceEnv,
-  traceTerminalLatency,
-} from "../lib/terminalLatencyTrace";
-import {
-  refreshProjectRootFromActiveTerminal,
-  useWorkspaceStore,
-} from "../stores/workspace";
-import {
-  agentStatusSummaryInputFromWorkstream,
-  type AgentStatusSummaryInput,
-} from "../lib/agentStatusSummary";
+import { readSleepRecord } from "../lib/agentSleep";
 import { summarizeAgentStatus } from "../lib/agentStatusSummarizer";
 import {
-  inferActivityFromOutput,
-  isWorkstreamActivityKind,
-  normalizeActivityText,
-} from "../lib/workstreamActivity";
+agentStatusSummaryInputFromWorkstream,
+type AgentStatusSummaryInput,
+} from "../lib/agentStatusSummary";
+import { isReflowSafeAgentTui } from "../lib/agentTui";
+import { keepNewerReportedStatus } from "../lib/badgeLiveness";
 import {
-  mergeCockpitObjectsFromExtractedItems,
-  mergeExtractedItems,
-  normalizeExtractedItems,
-} from "../lib/workstreamExtraction";
+GAMIFICATION_CHANGED_EVENT,
+isLiveWorkstreamTerminal,
+isWorkstreamQuestAccepted,
+loadGamificationRecord,
+} from "../lib/gamification";
+import type { GridSnapshot } from "../lib/gridSnapshot";
 import {
-  deriveTerminalActivity,
-  durableActivityIsLive,
+PANE_AGENT_POLL_MS,
+readPaneAgentProvider,
+} from "../lib/paneAgentProcess";
+import { statusForAttach } from "../lib/ptyAttachStatus";
+import { ptySessionEnvelope } from "../lib/sessionProcessEvents";
+import { pollTargetMatchesRun,preserveDurablePaneGoal,reportedSessionChanged } from "../lib/statusPollProjection";
+import { preferPaneTaskLine } from "../lib/taskLine";
+import {
+completeOpenTaskLineup,
+completeOpenTaskLineupForRun,
+mergeShellSummaryTaskLineup,
+normalizeTaskLineupItems,
+shouldApplyGatedShellStatus,
+taskLineupFromExtractedItems,
+terminalOutputClosesTaskLineup,
+} from "../lib/taskLineup";
+import {
+deriveTerminalActivity,
+durableActivityIsLive,
 } from "../lib/terminalActivity";
+import { autoRecoveryDecision } from "../lib/terminalAutoRecovery";
+import { parseTerminalChecklist } from "../lib/terminalChecklist";
+import { isExplicitTerminalExitCommand } from "../lib/terminalCloseIntent";
 import { terminalPurposeFromSubmittedInput } from "../lib/terminalHeaderDisplay";
 import {
-  GAMIFICATION_CHANGED_EVENT,
-  isLiveWorkstreamTerminal,
-  isWorkstreamQuestAccepted,
-  loadGamificationRecord,
-} from "../lib/gamification";
+syncTerminalLatencyTraceEnv,
+traceTerminalLatency,
+} from "../lib/terminalLatencyTrace";
 import {
-  mainUserAskForRunChange,
-  mainUserAskFromSummary,
-  mainUserAskFromTerminalPurpose,
-  recordTerminalHeaderLog,
+mainUserAskForRunChange,
+mainUserAskFromSummary,
+mainUserAskFromTerminalPurpose,
+recordTerminalHeaderLog,
 } from "../lib/terminalMainUserAsk";
 import {
-  completeOpenTaskLineup,
-  completeOpenTaskLineupForRun,
-  mergeShellSummaryTaskLineup,
-  normalizeTaskLineupItems,
-  shouldApplyGatedShellStatus,
-  taskLineupFromExtractedItems,
-  terminalOutputClosesTaskLineup,
-} from "../lib/taskLineup";
-import { parseTerminalChecklist } from "../lib/terminalChecklist";
-import { preferPaneTaskLine } from "../lib/taskLine";
-import type {
-  AgentProvider,
-  TaskLineupItem,
-  TerminalActivitySummary,
-  TerminalRuntimeStatus,
-  TerminalState,
-  WorkstreamActivityKind,
-  WorkstreamActivitySource,
-  WorkstreamInput,
-  WorkstreamMetadata,
-  WorkstreamPhase,
-  WorkstreamReadiness,
-  WorkstreamStatus,
-  WorkstreamStatusSummary,
-} from "../lib/types";
-import type { GridSnapshot } from "../lib/gridSnapshot";
-import { providerReadinessCue } from "../lib/providerReadinessCue";
-import { isExplicitTerminalExitCommand } from "../lib/terminalCloseIntent";
-import { inferProviderProcessExit } from "../lib/providerProcessExit";
-import {
-  effectiveTerminalPaneId,
-  statusSidecarPaneId,
+effectiveTerminalPaneId,
+statusSidecarPaneId,
 } from "../lib/terminalPaneIdentity";
-import { statusForAttach } from "../lib/ptyAttachStatus";
-
-const LOCALHOST_URL_PATTERN =
-  /https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})(?:[/?#][^\s"'<>]*)?/gi;
-const LOCALHOST_HOST_PORT_PATTERN =
-  /(?:localhost|127\.0\.0\.1|0\.0\.0\.0):(\d{2,5})(?:[/?#][^\s"'<>]*)?/gi;
-const STRUCTURED_AGENT_SIGNAL_PATTERN =
-  /\[\[TERMFLEET_AGENT_EVENT\s+({[^\]]+})\]\]/g;
-const STRUCTURED_TODO_WRITE_PATTERN =
-  /\[\[TERMFLEET_TODO_WRITE\s+([\s\S]*?)\]\]/g;
-const ANSI_SEQUENCE_PATTERN =
-  /\x1b(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))/g;
-
-function validPreviewPort(port: string) {
-  const value = Number(port);
-  return Number.isInteger(value) && value >= 80 && value <= 65535;
-}
-
-function detectLocalhostPreviewUrl(output: string): string | null {
-  const matches = [...output.matchAll(LOCALHOST_URL_PATTERN)];
-  const match = matches[matches.length - 1];
-  if (match) {
-    const raw = match[0].replace("0.0.0.0", "127.0.0.1");
-    try {
-      const url = new URL(raw);
-      return url.toString().replace(/\/$/, "");
-    } catch {
-      return null;
-    }
-  }
-
-  const hostPortMatches = [...output.matchAll(LOCALHOST_HOST_PORT_PATTERN)];
-  const hostPortMatch = hostPortMatches[hostPortMatches.length - 1];
-  if (hostPortMatch && validPreviewPort(hostPortMatch[1])) {
-    return `http://127.0.0.1:${hostPortMatch[1]}`;
-  }
-
-  return null;
-}
-
-function inferWorkstreamStatus(
-  output: string,
-): "waiting" | "failed" | "done" | null {
-  const text = output.toLowerCase();
-  if (
-    /\b(waiting for input|needs input|press enter|continue\?|yes\/no|y\/n)\b/.test(
-      text,
-    )
-  ) {
-    return "waiting";
-  }
-  if (/\b(failed|error|panic|exception|fatal)\b/.test(text)) {
-    return "failed";
-  }
-  if (
-    terminalOutputClosesTaskLineup(output) ||
-    /\b(done|completed|complete|successfully|all tests passed)\b/.test(text)
-  ) {
-    return "done";
-  }
-  return null;
-}
-
-function inferProcessExit(
-  output: string,
-): { code: number; success: boolean } | null {
-  const exit = inferProviderProcessExit(output);
-  return exit ? { code: exit.code, success: exit.code === 0 } : null;
-}
-
-function taskRunIdForActivity(
-  activity: TerminalActivitySummary | undefined,
-  fallback: string,
-) {
-  if (!activity?.command) return fallback;
-  return `${activity.startedAt ?? activity.updatedAt}:${activity.command}`;
-}
-
-function inferProviderReadiness(output: string): {
-  readiness: WorkstreamReadiness;
-  label: string;
-  detail?: string;
-  status?: WorkstreamStatus;
-  phase?: WorkstreamPhase;
-  lastSummary?: string;
-  nextAction?: string;
-} | null {
-  const cue = providerReadinessCue(output);
-  if (cue === "auth-required") {
-    return {
-      readiness: "auth-required",
-      label: "Provider auth required",
-      detail: "CLI output indicates login, API key, or sign-in is required.",
-      status: "waiting",
-      phase: "needs-input",
-      lastSummary: "Provider requires authentication",
-      nextAction:
-        "Authenticate the CLI, then restart or send a recovery prompt",
-    };
-  }
-  if (cue === "provider-ready") {
-    return {
-      readiness: "provider-ready",
-      label: "Provider session ready",
-      detail: "CLI output indicates provider session readiness.",
-      status: "running",
-      phase: "active",
-      lastSummary: "Provider session is ready",
-      nextAction: "Send a task or watch provider response",
-    };
-  }
-  if (cue === "interrupted") {
-    return {
-      readiness: "provider-ready",
-      label: "Provider interrupted",
-      detail: "CLI output indicates the run was interrupted or canceled.",
-      status: "stopped",
-      phase: "interrupted",
-      lastSummary: "Provider acknowledged cancellation",
-      nextAction: "Restart or close the workstream",
-    };
-  }
-  return null;
-}
-
-function phaseForStatus(status: WorkstreamStatus): WorkstreamPhase {
-  if (status === "waiting") return "needs-input";
-  if (status === "done") return "complete";
-  if (status === "failed") return "blocked";
-  if (status === "stopped") return "interrupted";
-  if (status === "ready") return "queued";
-  return "active";
-}
-
-function summaryForWorkstreamStatus(status: WorkstreamStatus): {
-  lastSummary: string;
-  nextAction: string;
-} {
-  if (status === "waiting") {
-    return {
-      lastSummary: "Provider is waiting for operator input",
-      nextAction: "Send a follow-up prompt",
-    };
-  }
-  if (status === "done") {
-    return {
-      lastSummary: "Provider reported completion",
-      nextAction: "Review output or restart",
-    };
-  }
-  if (status === "failed") {
-    return {
-      lastSummary: "Provider reported a failure",
-      nextAction: "Inspect output and send recovery prompt",
-    };
-  }
-  if (status === "stopped") {
-    return {
-      lastSummary: "Workstream stopped",
-      nextAction: "Restart or close the workstream",
-    };
-  }
-  if (status === "ready") {
-    return {
-      lastSummary: "Workstream queued",
-      nextAction: "Watch provider startup",
-    };
-  }
-  return {
-    lastSummary: "Provider is running",
-    nextAction: "Watch provider response",
-  };
-}
-
-function activityKindForStatus(
-  status: WorkstreamStatus,
-): WorkstreamActivityKind {
-  if (status === "waiting") return "waiting";
-  if (status === "failed") return "blocked";
-  if (status === "done") return "complete";
-  if (status === "stopped") return "idle";
-  if (status === "ready") return "starting";
-  return "running";
-}
-
-function workstreamStatusForTerminalStatus(
-  status?: TerminalRuntimeStatus,
-): WorkstreamStatus {
-  if (status === "failed") return "failed";
-  if (status === "exited") return "stopped";
-  if (status === "starting") return "ready";
-  return "running";
-}
-
-function isTerminalStateDowngrade(
-  updates: {
-    status?: WorkstreamStatus;
-    phase?: WorkstreamPhase;
-    structuredStatus?: boolean;
-  },
-  current: { phase?: WorkstreamPhase; structuredStatus?: boolean },
-) {
-  if (!current.structuredStatus || updates.structuredStatus) return false;
-  const finalPhase =
-    current.phase === "complete" ||
-    current.phase === "blocked" ||
-    current.phase === "reviewed" ||
-    current.phase === "interrupted";
-  if (!finalPhase) return false;
-  if (updates.status === "stopped" || updates.phase === "interrupted")
-    return false;
-  return Boolean(updates.status || updates.phase);
-}
-
-function shouldPreserveWorkstreamOnReady(current?: {
-  status?: WorkstreamStatus;
-  phase?: WorkstreamPhase;
-  readiness?: WorkstreamReadiness;
-}) {
-  return (
-    current?.phase === "needs-input" ||
-    current?.phase === "blocked" ||
-    current?.phase === "complete" ||
-    current?.phase === "reviewed" ||
-    current?.phase === "interrupted" ||
-    current?.phase === "cancelling" ||
-    current?.status === "waiting" ||
-    current?.status === "failed" ||
-    current?.status === "done" ||
-    current?.status === "stopped" ||
-    current?.readiness === "auth-required"
-  );
-}
-
-function latestReadableOutput(output: string) {
-  const cleaned = output
-    .replace(STRUCTURED_AGENT_SIGNAL_PATTERN, "")
-    .replace(STRUCTURED_TODO_WRITE_PATTERN, "")
-    .replace(ANSI_SEQUENCE_PATTERN, "")
-    .replace(/\r/g, "\n");
-  const lines = cleaned
-    .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length > 0)
-    .filter((line) => !/^[\w.@:/~+-]+[$#>]$/.test(line))
-    .filter((line) => !/^use\s+\/\w+/i.test(line))
-    .filter((line) => !/^[«‹›|│┃¦\s•·-]*gpt[-\w. ]+\s+default\b/i.test(line));
-  const latest = lines[lines.length - 1];
-  return latest ? normalizeActivityText(latest, 180) : undefined;
-}
-
-function readableOutputExcerpt(output: string) {
-  const cleaned = output
-    .replace(STRUCTURED_AGENT_SIGNAL_PATTERN, "")
-    .replace(STRUCTURED_TODO_WRITE_PATTERN, "")
-    .replace(ANSI_SEQUENCE_PATTERN, "")
-    .replace(/\r/g, "\n");
-  const lines = cleaned
-    .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length > 0)
-    .filter((line) => !/^[\w.@:/~+-]+[$#>]$/.test(line));
-  return lines.slice(-18).join("\n").slice(-1600) || undefined;
-}
-
-// Header/activity text does not need to track the canvas frame rate. Cap the
-// (O(rows×cols) string rebuild + regex + store write) excerpt work so terminal
-// output cannot cascade whole-cockpit React renders while the user is typing.
-const SNAPSHOT_EXCERPT_THROTTLE_MS = 500;
-
-function readableSnapshotExcerpt(snapshot: GridSnapshot) {
-  const lines = snapshot.cells
-    .map((row) =>
-      row
-        .map((cell) => (cell.c && cell.c !== "\u0000" ? cell.c : " "))
-        .join("")
-        .trimEnd(),
-    )
-    .map((line) => line.replace(/\s+/g, " ").trim())
-    .filter((line) => line.length > 0);
-  return lines.slice(-24).join("\n").slice(-1800) || undefined;
-}
-
-interface StructuredAgentSignal {
-  status?: WorkstreamStatus;
-  phase?: WorkstreamPhase;
-  readiness?: WorkstreamReadiness;
-  exitCode?: number;
-  summary?: string;
-  nextAction?: string;
-  evidence?: string;
-  memory?: string;
-  stage?: string;
-  artifact?: string;
-  confidence?: string;
-  risk?: string;
-  currentActivity?: string;
-  activityKind?: WorkstreamActivityKind;
-  providerSessionId?: string;
-  label?: string;
-  detail?: string;
-}
-
-function isWorkstreamStatus(value: unknown): value is WorkstreamStatus {
-  return (
-    value === "ready" ||
-    value === "running" ||
-    value === "waiting" ||
-    value === "failed" ||
-    value === "done" ||
-    value === "stopped"
-  );
-}
-
-function isWorkstreamPhase(value: unknown): value is WorkstreamPhase {
-  return (
-    value === "queued" ||
-    value === "launching" ||
-    value === "active" ||
-    value === "needs-input" ||
-    value === "complete" ||
-    value === "reviewed" ||
-    value === "cancelling" ||
-    value === "interrupted" ||
-    value === "blocked"
-  );
-}
-
-function isWorkstreamReadiness(value: unknown): value is WorkstreamReadiness {
-  return (
-    value === "path-checked" ||
-    value === "provider-ready" ||
-    value === "auth-required" ||
-    value === "unknown"
-  );
-}
-
-function parseStructuredAgentSignals(output: string) {
-  return [...output.matchAll(STRUCTURED_AGENT_SIGNAL_PATTERN)].flatMap(
-    (match) => {
-      const raw = match[0];
-      try {
-        const parsed = JSON.parse(match[1]) as Record<string, unknown>;
-        const signal: StructuredAgentSignal = {};
-        if (isWorkstreamStatus(parsed.status)) signal.status = parsed.status;
-        if (isWorkstreamPhase(parsed.phase)) signal.phase = parsed.phase;
-        if (isWorkstreamReadiness(parsed.readiness))
-          signal.readiness = parsed.readiness;
-        if (Number.isInteger(parsed.exitCode))
-          signal.exitCode = parsed.exitCode as number;
-        if (typeof parsed.summary === "string")
-          signal.summary = parsed.summary.slice(0, 160);
-        if (typeof parsed.nextAction === "string")
-          signal.nextAction = parsed.nextAction.slice(0, 160);
-        if (typeof parsed.evidence === "string")
-          signal.evidence = parsed.evidence.slice(0, 160);
-        if (typeof parsed.memory === "string")
-          signal.memory = parsed.memory.slice(0, 240);
-        if (typeof parsed.stage === "string")
-          signal.stage = parsed.stage.slice(0, 80);
-        if (typeof parsed.artifact === "string")
-          signal.artifact = parsed.artifact.slice(0, 160);
-        if (typeof parsed.confidence === "string")
-          signal.confidence = parsed.confidence.slice(0, 80);
-        if (typeof parsed.risk === "string")
-          signal.risk = parsed.risk.slice(0, 160);
-        if (typeof parsed.activity === "string")
-          signal.currentActivity = normalizeActivityText(parsed.activity, 140);
-        if (isWorkstreamActivityKind(parsed.activityKind))
-          signal.activityKind = parsed.activityKind;
-        if (typeof parsed.providerSessionId === "string")
-          signal.providerSessionId = parsed.providerSessionId.slice(0, 160);
-        if (typeof parsed.sessionId === "string" && !signal.providerSessionId)
-          signal.providerSessionId = parsed.sessionId.slice(0, 160);
-        if (typeof parsed.label === "string")
-          signal.label = parsed.label.slice(0, 80);
-        if (typeof parsed.detail === "string")
-          signal.detail = parsed.detail.slice(0, 240);
-        return Object.keys(signal).length > 0 ? [{ raw, signal }] : [];
-      } catch {
-        return [];
-      }
-    },
-  );
-}
-
-function parseStructuredTodoWrites(output: string) {
-  return [...output.matchAll(STRUCTURED_TODO_WRITE_PATTERN)].flatMap(
-    (match) => {
-      const raw = match[0];
-      try {
-        const parsed = JSON.parse(match[1]) as Record<string, unknown>;
-        const rawItems = Array.isArray(parsed.tasks)
-          ? parsed.tasks
-          : Array.isArray(parsed.todos)
-            ? parsed.todos
-            : [];
-        const taskLineup = normalizeTaskLineupItems(
-          rawItems.flatMap((item) =>
-            item && typeof item === "object"
-              ? [item as Partial<TaskLineupItem> & { text?: string }]
-              : [],
-          ),
-          "todo-write",
-        );
-        return [{ raw, taskLineup }];
-      } catch {
-        return [];
-      }
-    },
-  );
-}
-
-function resolveCssToken(
-  styles: CSSStyleDeclaration,
-  token: string,
-  fallback: string,
-): string {
-  const raw = styles.getPropertyValue(token).trim();
-  if (!raw) return fallback;
-
-  const variable = raw.match(/^var\((--[^),\s]+)/)?.[1];
-  if (variable) {
-    return resolveCssToken(styles, variable, fallback);
-  }
-
-  return raw;
-}
-
-function terminalThemeFromTokens(element: HTMLElement) {
-  const styles = getComputedStyle(element);
-  const color = (token: string, fallback: string) =>
-    resolveCssToken(styles, token, fallback);
-
-  return {
-    background: color("--terminal-bg", "#080c10"),
-    foreground: color("--terminal-fg", "#d8dee7"),
-    cursor: color("--terminal-cursor", "#c4ccd2"),
-    cursorAccent: color("--terminal-bg", "#080c10"),
-    selectionBackground: color("--terminal-selection-bg", "#2a3a50"),
-    selectionForeground: color("--terminal-selection-fg", "#f1f5f9"),
-    black: color("--terminal-ansi-black", "#0b0e12"),
-    red: color("--terminal-ansi-red", "#ef6f72"),
-    green: color("--terminal-ansi-green", "#7fc681"),
-    yellow: color("--terminal-ansi-yellow", "#dcb875"),
-    blue: color("--terminal-ansi-blue", "#6ea8fe"),
-    magenta: color("--terminal-ansi-magenta", "#ad8fcb"),
-    cyan: color("--terminal-ansi-cyan", "#7dbac3"),
-    white: color("--terminal-ansi-white", "#d8dee7"),
-    brightBlack: color("--terminal-ansi-bright-black", "#667383"),
-    brightRed: color("--terminal-ansi-bright-red", "#f48b8d"),
-    brightGreen: color("--terminal-ansi-bright-green", "#95d996"),
-    brightYellow: color("--terminal-ansi-bright-yellow", "#dcb875"),
-    brightBlue: color("--terminal-ansi-bright-blue", "#8bb9ff"),
-    brightMagenta: color("--terminal-ansi-bright-magenta", "#bea4d8"),
-    brightCyan: color("--terminal-ansi-bright-cyan", "#91cbd2"),
-    brightWhite: color("--terminal-ansi-bright-white", "#f1f5f9"),
-  };
-}
+import type {
+AgentProvider,
+TaskLineupItem,
+TerminalActivitySummary,
+TerminalRuntimeStatus,
+TerminalState,
+WorkstreamActivityKind,
+WorkstreamActivitySource,
+WorkstreamInput,
+WorkstreamMetadata,
+WorkstreamPhase,
+WorkstreamReadiness,
+WorkstreamStatus,
+WorkstreamStatusSummary,
+} from "../lib/types";
+import {
+inferActivityFromOutput
+} from "../lib/workstreamActivity";
+import {
+mergeCockpitObjectsFromExtractedItems,
+mergeExtractedItems,
+normalizeExtractedItems,
+} from "../lib/workstreamExtraction";
+import {
+refreshProjectRootFromActiveTerminal,
+useWorkspaceStore,
+} from "../stores/workspace";
+import { AgentSleepPanel,KeepAwakeToggle,useAgentSleep } from "./AgentSleepPanel";
+import { RequestsRail } from "./RequestsRail";
+import { TerminalCanvas } from "./TerminalCanvas";
 
 interface TerminalProps {
   tabId: string;
