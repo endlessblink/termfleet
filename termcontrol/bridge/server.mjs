@@ -50,6 +50,7 @@ import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
+import { inputReach } from './agent-input.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
 import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
@@ -1232,7 +1233,7 @@ const handle = async (req, res) => {
     req.on('close',()=>{unsubscribe();clearInterval(heartbeat);});return;
   }
   if (url.pathname === '/api/panes') {
-    const inventory = await currentPanes();const daemon=inventory.daemon;const history=visits.read(currentUser(req).id);const panes=inventory.panes.map(p=>({...p,lastUsedAt:history[p.id] || null}));
+    const inventory = await currentPanes();const daemon=inventory.daemon;const history=visits.read(currentUser(req).id);const panes=inventory.panes.map(p=>({...p,lastUsedAt:history[p.id] || null,...(p.provider && p.provider !== 'shell' && p.providerPresence ? { inputReach: inputReach(p) } : {})}));
     return json(res, 200, {
       generatedAt: new Date().toISOString(),
       version: appVersion(),

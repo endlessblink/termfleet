@@ -2190,7 +2190,8 @@ document.addEventListener('click',e=>{const h=e.target.closest?.('.a-rout-h');if
   const open=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',String(open));box.classList.toggle('open',open);box.querySelector('.a-rout-b')?.toggleAttribute('hidden',!open);
   if(mid){if(open)openRoutineRows.add(mid);else openRoutineRows.delete(mid);}});
 import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
-{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss;document.head.append(st);}
+import { resolveTerminalState, cleanTerminalHeadline, terminalStatusPresentation, phoneTerminalCss } from '/app/terminal-state.mjs';
+{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss;document.head.append(st);}
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
 const routinesLine = document.getElementById('routines-line');
@@ -2499,7 +2500,7 @@ function setTheme(theme){document.documentElement.dataset.theme=theme;localStora
 setTheme(localStorage.getItem('termcontrol-theme')==='light'?'light':'dark');
 themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 const groupColor=color=>/^#[0-9a-f]{3,8}$/i.test(String(color || ''))?color:'var(--muted)';
-const avatarState=p=>p.connection==='unavailable' || p.processState==='unknown' || p.alive===null || p.turn==='unknown'?'unknown':p.sleeping?'sleeping':p.attention?'needs-you':p.alive===false || ['exited','ended','crashed','completed','finished'].includes(p.turn)?'exited':p.producing?'producing':p.turn==='working'?'working':'idle';
+const avatarState=p=>resolveTerminalState(p);
 // Blob family: soft silhouettes in one project colour, white pill eyes. The shape is chosen from a stable hash of
 // the agent id (never list position); the eyes carry the state. Inline SVG, no network.
 const blobHues=['#e8457f','#7c5ce6','#3b7ae8','#0b9fc4','#0f9f74','#c93fd0','#5b5fd6','#0e9a98'];
@@ -2721,15 +2722,18 @@ const usageHtml=(usage)=>{const list=usage?.providers;if(!Array.isArray(list) ||
   return `<details class="usage-line" data-key="usage"${open?' open':''}><summary aria-label="${ui('Plan usage left. Tap for numbers and reset times','כמה נשאר מהמנוי. הקשה למספרים ולזמני האיפוס')}"><span class="usage-rule">${list.map(half).join('')}</span></summary><div class="usagebar" role="status" aria-label="${ui('Plan usage left','כמה נשאר מהמנוי')}">${list.map(detail).join('')}<div class="usage-row claude-approval"><span class="usage-name">${ui('Claude start','הפעלת Claude')}</span><span class="usage-windows"><span class="usage-window claude-approval-state" role="status">${esc(claudeApprovalText())}</span><button type="button" class="claude-approval-btn" data-claude-hours="87600">${ui('Allow until I stop it','אישור עד שאפסיק')}</button><button type="button" class="claude-approval-btn" data-claude-hours="0">${ui('Stop allowing','הפסקת אישור')}</button></span></div></div></details>`;};
 const stallAge = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`; };
 const statusHtml = (pane) => {
-  const unknown = avatarState(pane)==='unknown';
-  const connection = unknown ? `<span role="status">${ui('Connection unknown','החיבור לא ידוע')}</span>` : '';
-  const working = !unknown && pane.workingSince
-    ? `<span class="workingtime" data-working-since="${Number(pane.workingSince)}">Working (${duration(Date.now() - pane.workingSince)})</span>`
+  const pres = terminalStatusPresentation(pane, ui, stallAge);
+  const unknown = pres.state === 'unknown';
+  const stateBadge = (pres.state === 'stopped' || pres.state === 'exited' || pres.state === 'needs-you' || unknown)
+    ? `<span class="state-pill ${esc(pres.tone)}" role="status">${esc(pres.label)}</span>${pres.reason ? `<span class="state-reason">${esc(pres.reason)}</span>` : ''}`
     : '';
+  const working = !unknown && pres.state === 'working' && pane.workingSince
+    ? `<span class="workingtime" data-working-since="${Number(pane.workingSince)}">Working (${duration(Date.now() - pane.workingSince)})</span>`
+    : (pres.state === 'working' ? `<span class="state-pill work" role="status">${esc(pres.label)}</span>` : '');
   const quotas = quotaHtml(pane.limits);
   const memory = Number.isFinite(pane.contextPercent) ? `<span class="memfill${pane.contextPercent>=80?' high':''}" title="${ui('How full the agent’s working memory is. Near full, it summarises or hands over.','כמה מלא הזיכרון של הסוכן. כשהוא כמעט מלא הוא מסכם או מעביר הלאה.')}">${ui(`Memory ${pane.contextPercent}% full`,`זיכרון ${pane.contextPercent}% מלא`)}</span>` : '';
   const stalled = !unknown && pane.stalledForMs ? `<span class="stallnote" role="status">${ui(`No activity for ${stallAge(pane.stalledForMs)} — it may be stuck. Check its screen.`,`ללא פעילות ${stallAge(pane.stalledForMs)} — ייתכן שנתקע. בדקו את המסך.`)}</span>` : '';
-  return connection || working || quotas || stalled || memory ? `<div class="agentstatus">${connection}${stalled}${working}${memory}${quotas}</div>` : '';
+  return stateBadge || working || quotas || stalled || memory ? `<div class="agentstatus">${stateBadge}${stalled}${working}${memory}${quotas}</div>` : '';
 };
 const updateClocks = () => {
   document.querySelectorAll('[data-working-since]').forEach((el) => {
@@ -5681,23 +5685,25 @@ async function openRoom(id){
 function paneHeadline(p){
   const session=p?.sessionAuthority?p.sessionViewV2:null;
   const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p?.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(p?.task) || '';
-  const named=p?.profile?.name || p?.title || p?.name || '',projectName=projectLabel(p?.project);
-  return {headline:named && named!==p?.project && named!==projectName?named:task || projectName,task,projectName,job:p?.profile?.job || ''};
+  const projectName=projectLabel(p?.project);
+  const headline=cleanTerminalHeadline(p,projectLabel,ui);
+  return {headline,task,projectName,job:p?.profile?.job || ''};
 }
 function card(p) {
   const session=p.sessionAuthority?p.sessionViewV2:null;
-  const state=avatarState(p),stalled=state==='working' && p.stalledForMs,label=stalled?ui(`No activity ${stallAge(p.stalledForMs)}`,`ללא פעילות ${stallAge(p.stalledForMs)}`):({unknown:ui('Connection unknown','החיבור לא ידוע'),producing:ui('Working','עובד'),working:ui('Working','עובד'),'needs-you':ui('Needs you','נדרש מענה'),idle:ui('Idle','פנוי'),exited:ui('Exited','הסתיים'),sleeping:ui('Sleeping','ישן')})[state];
+  const pres=terminalStatusPresentation(p,ui,stallAge);
+  const state=pres.state,stalled=state==='stalled',label=pres.label;
   const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(p.task) || '';
-  const named=p.profile?.name || p.title || p.name || '',projectName=projectLabel(p.project);
+  const projectName=projectLabel(p.project);
   // The project is the group heading, so the row is named by what this chat is about.
-  const headline=named && named!==p.project && named!==projectName?named:task || projectName;
+  const headline=cleanTerminalHeadline(p,projectLabel,ui);
   const latest=p.sessionViewV2?.now,said=latest && !latest.stale && !/^Using\s/.test(latest.label || '')?String(latest.label || '').trim():'';
-  const detail=said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || '';
+  const detail=pres.reason || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || '');
   const at=localStorage.getItem('termcontrol-sort')==='recent'?p.lastUsedAt:(p.lastActiveAt || p.updatedAt);
   const active=['working','producing','needs-you'].includes(state) || stalled;
   const unread=hasNewAnswer(p,active);
-  const kind=stalled?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
-  const words=state==='exited'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
+  const kind=stalled?'stalled':state==='stopped'?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
+  const words=state==='exited'?label:state==='stopped'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
   const memory=p.contextPercent>=60?`<span class="memfill${p.contextPercent>=80?' high':''}">${ui(`memory ${p.contextPercent}%`,`זיכרון ${p.contextPercent}%`)}</span>`:'';
   return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
 }
