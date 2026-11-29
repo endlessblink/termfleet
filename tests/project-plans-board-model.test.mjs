@@ -5,6 +5,7 @@ import {
   taskAreaForTask,
   taskKindForTask,
   taskOwnersForTask,
+  matchesOwnerFilter,
   stableOrderedProjects,
   togglePinnedProject,
   watchpostCoverUrl,
@@ -70,4 +71,21 @@ test("sortTasksForBoard sorts by priority, newest ID, or ascending ID cleanly", 
     sortTasksForBoard(sample, "id").map((t) => t.id),
     ["S2.3", "S2.10", "S2.129"],
   );
+});
+
+test("matchesOwnerFilter filters by specific owner, unassigned, or all", () => {
+  const agTask = { title: "Antigravity helper board lifecycle" };
+  const unassignedTask = { title: "Fix scrollbar jitter" };
+  const noamTask = { title: "Approve design with נועם" };
+
+  assert.equal(matchesOwnerFilter(agTask, "all"), true);
+  assert.equal(matchesOwnerFilter(agTask, "Ag"), true);
+  assert.equal(matchesOwnerFilter(agTask, "Cx"), false);
+  assert.equal(matchesOwnerFilter(agTask, "none"), false);
+
+  assert.equal(matchesOwnerFilter(unassignedTask, "none"), true);
+  assert.equal(matchesOwnerFilter(unassignedTask, "Ag"), false);
+
+  assert.equal(matchesOwnerFilter(noamTask, "N"), true);
+  assert.equal(matchesOwnerFilter(noamTask, "none"), false);
 });

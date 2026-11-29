@@ -86,20 +86,20 @@ export function boardColumnForTask(task: Pick<MasterPlanTask, "status" | "rawSta
 
 export function taskAreaForTask(task: Pick<MasterPlanTask, "title" | "detail">): TaskAreaId {
   const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
-  if (/\b(design|mockup|ui|css|layout|board|screen|tooltip|עיצוב|מסך|לוח)\b/i.test(text)) return "design";
-  if (/\b(parallel|board claim|worktree|starter|helper|codex builder|סוכנים במקביל|עוזר)\b/i.test(text)) return "agents";
-  if (/\b(release|ship|backup|deploy|backup|gate|שחרור|גיבוי)\b/i.test(text)) return "rel";
-  if (/\b(bot|phone|mobile|chat|whatsapp|telegram|coach|בוט|טלפון|סלולרי|צ'אט)\b/i.test(text)) return "bots";
+  if (/\b(design|mockup|ui|css|layout|board|screen|tooltip)\b/i.test(text) || /(עיצוב|מסך|לוח)/.test(text)) return "design";
+  if (/\b(parallel|board claim|worktree|starter|helper|codex builder)\b/i.test(text) || /(סוכנים במקביל|עוזר)/.test(text)) return "agents";
+  if (/\b(release|ship|backup|deploy|gate)\b/i.test(text) || /(שחרור|גיבוי)/.test(text)) return "rel";
+  if (/\b(bot|phone|mobile|chat|whatsapp|telegram|coach)\b/i.test(text) || /(בוט|טלפון|סלולרי|צ'אט)/.test(text)) return "bots";
   return "term";
 }
 
 export function taskKindForTask(task: Pick<MasterPlanTask, "title" | "detail" | "status" | "rawStatus">): TaskKindId {
   const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
-  if (task.status === "blocked" || /\b(question|approve|choice|decide|שאלה|לאשר|לבחור)\b/i.test(text)) return "question";
-  if (/\b(refactor|cleanup|archive|modular|dead_code|oversized|פירוק|ניקוי)\b/i.test(text)) return "cleanup";
-  if (/\b(research|investigate|find why|evaluat|scorecard|מחקר)\b/i.test(text)) return "research";
-  if (/\b(fix|bug|stuck|broken|crash|error|clip|fail|תקלה|תקוע|נחתך)\b/i.test(text)) return "bug";
-  if (/\b(design|screen|mockup|board|ui|tooltip|מסך|עיצוב|לוח)\b/i.test(text)) return "screen";
+  if (task.status === "blocked" || /\b(question|approve|choice|decide)\b/i.test(text) || /(שאלה|לאשר|לבחור)/.test(text)) return "question";
+  if (/\b(refactor|cleanup|archive|modular|dead_code|oversized)\b/i.test(text) || /(פירוק|ניקוי)/.test(text)) return "cleanup";
+  if (/\b(research|investigate|find why|evaluat|scorecard)\b/i.test(text) || /מחקר/.test(text)) return "research";
+  if (/\b(fix|bug|stuck|broken|crash|error|clip|fail)\b/i.test(text) || /(תקלה|תקוע|נחתך)/.test(text)) return "bug";
+  if (/\b(design|screen|mockup|board|ui|tooltip)\b/i.test(text) || /(מסך|עיצוב|לוח)/.test(text)) return "screen";
   return "feature";
 }
 
@@ -109,8 +109,31 @@ export function taskOwnersForTask(task: Pick<MasterPlanTask, "title" | "detail">
   if (/\bantigravity\b/i.test(text)) owners.push("Ag");
   if (/\bcodex\b/i.test(text)) owners.push("Cx");
   if (/\b(claude|manager)\b/i.test(text)) owners.push("Cl");
-  if (/\b(noam|נועם)\b/i.test(text) && owners.length === 0) owners.push("N");
+  if ((/\bnoam\b/i.test(text) || /נועם/.test(text)) && owners.length === 0) owners.push("N");
   return owners.slice(0, 2);
+}
+
+export type OwnerFilterValue = "all" | TaskOwnerId | "none";
+
+export const OWNER_FILTER_ORDER: OwnerFilterValue[] = ["all", "Cl", "Cx", "Ag", "N", "none"];
+
+export const OWNER_FILTER_LABELS: Record<OwnerFilterValue, string> = {
+  all: "אחראים: הכל",
+  Cl: "אחראי: Claude",
+  Cx: "אחראי: Codex",
+  Ag: "אחראי: Antigravity",
+  N: "אחראי: נועם",
+  none: "ללא אחראי",
+};
+
+export function matchesOwnerFilter(
+  task: Pick<MasterPlanTask, "title" | "detail">,
+  filter: OwnerFilterValue,
+): boolean {
+  if (filter === "all") return true;
+  const owners = taskOwnersForTask(task);
+  if (filter === "none") return owners.length === 0;
+  return owners.includes(filter);
 }
 
 const STATUS_WORD =

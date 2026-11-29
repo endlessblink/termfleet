@@ -8,6 +8,8 @@ import {
   Pin,
   RefreshCw,
   Search,
+  Users,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -16,6 +18,9 @@ import {
   AREA_META,
   boardColumnForTask,
   KIND_META,
+  matchesOwnerFilter,
+  OWNER_FILTER_LABELS,
+  OWNER_FILTER_ORDER,
   PROJECT_BOARD_PINS_KEY,
   PROJECT_BOARD_SELECTED_KEY,
   projectNameFromRoot,
@@ -27,6 +32,7 @@ import {
   togglePinnedProject,
   type BoardColumnId,
   type BoardSortMode,
+  type OwnerFilterValue,
   type TaskAreaId,
   type TaskKindId,
 } from "../lib/projectPlansBoardModel";
@@ -87,6 +93,7 @@ export function ProjectPlansBoard() {
   const [taskQuery, setTaskQuery] = useState("");
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
   const [kindFilter, setKindFilter] = useState<TaskKindId | null>(null);
+  const [ownerFilter, setOwnerFilter] = useState<OwnerFilterValue>("all");
   const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
   const [showDone, setShowDone] = useState(false);
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
@@ -189,13 +196,14 @@ export function ProjectPlansBoard() {
     const matched = tasks.filter((task) => {
       if (areaFilter && taskAreaForTask(task) !== areaFilter) return false;
       if (kindFilter && taskKindForTask(task) !== kindFilter) return false;
+      if (!matchesOwnerFilter(task, ownerFilter)) return false;
       if (needle && !`${task.id} ${task.title} ${task.detail ?? ""}`.toLowerCase().includes(needle)) {
         return false;
       }
       return true;
     });
     return sortTasksForBoard(matched, sortMode);
-  }, [tasks, taskQuery, areaFilter, kindFilter, sortMode]);
+  }, [tasks, taskQuery, areaFilter, kindFilter, ownerFilter, sortMode]);
 
   const grouped = useMemo(() => {
     const buckets: Record<BoardColumnId, ProjectTask[]> = {
@@ -217,6 +225,18 @@ export function ProjectPlansBoard() {
 
   const cycleSortMode = () => {
     setSortMode((current) => SORT_MODES[(SORT_MODES.indexOf(current) + 1) % SORT_MODES.length]);
+  };
+
+  const cycleOwnerFilter = () => {
+    setOwnerFilter((current) => OWNER_FILTER_ORDER[(OWNER_FILTER_ORDER.indexOf(current) + 1) % OWNER_FILTER_ORDER.length]);
+  };
+
+  const hasActiveFilter = Boolean(areaFilter || kindFilter || ownerFilter !== "all" || taskQuery.trim());
+  const clearAllFilters = () => {
+    setAreaFilter(null);
+    setKindFilter(null);
+    setOwnerFilter("all");
+    setTaskQuery("");
   };
 
   const renderProjectRow = (root: string) => {
@@ -370,6 +390,17 @@ export function ProjectPlansBoard() {
           <button
             type="button"
             className="tb-qf"
+            aria-pressed={ownerFilter !== "all"}
+            onClick={cycleOwnerFilter}
+            title="סנן לפי אחראי"
+          >
+            <Users size={14} />
+            <span>{OWNER_FILTER_LABELS[ownerFilter]}</span>
+          </button>
+
+          <button
+            type="button"
+            className="tb-qf"
             onClick={cycleSortMode}
             title="שנה סדר מיון כרטיסים"
           >
@@ -443,6 +474,21 @@ export function ProjectPlansBoard() {
                 <span>{KIND_META[kind].label}</span>
               </button>
             ))}
+
+            {hasActiveFilter && (
+              <>
+                <span className="tb-sep" aria-hidden="true" />
+                <button
+                  type="button"
+                  className="tb-lg"
+                  onClick={clearAllFilters}
+                  title="אפס את כל המסננים"
+                >
+                  <X size={13} />
+                  <span>נקה סינון</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
