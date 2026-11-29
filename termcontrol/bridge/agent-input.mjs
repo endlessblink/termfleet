@@ -71,3 +71,36 @@ export function agentInputRequest(pane,data) {
  return {type:'writeAgentSession',version:1,id:pane.id,runtimeRunId:pane.runtimeRunId,provider:pane.provider,
   sessionId:pane.sessionId,pid:p.rootPid,rootStartTime:p.rootStartTime,providerPid:p.pid,providerStartTime:p.startTime,data};
 }
+
+const STARTUP_MENU_KEYS = new Set(['1','2','3','4','5','6','7','8','9','\r','\n','\x1b[A','\x1b[B','y','Y','n','N']);
+const STARTUP_MENU_KINDS = new Set(['hooks-review', 'folder-trust']);
+
+/** Narrow pre-conversation startup menu input (S2.106): only for TermFleet-started managed agents
+ * with no conversation id yet, recognised startup menus, and single menu keys. */
+export function startupMenuInputRequest(pane, menuKind, data) {
+ if (!['codex', 'claude'].includes(pane?.provider) || !pane?.id) throw Object.assign(Error(REFUSED), { reason: WHY['unsupported-agent'] });
+ if (pane.sessionId) throw Object.assign(Error('Startup menu input is only for agents without a conversation yet; nothing was sent.'), { reason: 'conversation-already-started' });
+ if (!STARTUP_MENU_KINDS.has(menuKind)) throw Object.assign(Error('Unsupported startup menu kind; nothing was sent.'), { reason: 'unsupported-startup-menu' });
+ if (typeof data !== 'string' || !STARTUP_MENU_KEYS.has(data)) throw Object.assign(Error('Only narrow startup menu keys are allowed; nothing was sent.'), { reason: 'rejected-startup-key' });
+ const termfleetStarted = pane.launchProvenance?.termfleetStarted === true || pane.managedAgentProvider === pane.provider;
+ if (!termfleetStarted || !pane.runtimeRunId) throw Object.assign(Error(REFUSED), { reason: 'missing-launch-provenance' });
+ const p = pane.providerPresence;
+ if (!p || p.provider !== pane.provider || p.runtimeRunId !== pane.runtimeRunId
+   || !Number.isSafeInteger(p.rootPid) || p.rootPid <= 0 || !Number.isSafeInteger(p.pid) || p.pid <= 0
+   || !/^\d+$/.test(p.rootStartTime || '') || !/^\d+$/.test(p.startTime || '')) {
+   throw Object.assign(Error(REFUSED), { reason: 'missing-provider-process' });
+ }
+ return {
+   type: 'writeStartupMenuInput',
+   version: 1,
+   id: pane.id,
+   runtime_run_id: pane.runtimeRunId,
+   provider: pane.provider,
+   menu_kind: menuKind,
+   pid: p.rootPid,
+   root_start_time: p.rootStartTime,
+   provider_pid: p.pid,
+   provider_start_time: p.startTime,
+   data,
+ };
+}

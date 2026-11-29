@@ -4,7 +4,7 @@ import path from 'node:path';
 import { requestDaemon, defaultDaemonSocket } from '../../scripts/termfleetctl.mjs';
 import { visibleScreenOf, observedScreenOf } from './screen.mjs';
 import { isSleeping, wakePane } from './sleep.mjs';
-import { agentInputRequest } from './agent-input.mjs';
+import { agentInputRequest, startupMenuInputRequest } from './agent-input.mjs';
 
 /**
  * Every keystroke this bridge puts into a live terminal is recorded. Without
@@ -28,14 +28,14 @@ async function ask(request) {
   let res = await requestDaemon(request, defaultDaemonSocket());
   // A lost write acknowledgement cannot prove no input reached the PTY. Only reads
   // can be retried here; retrying writes can duplicate text inside one send receipt.
-  for (let tries = 0; tries < 2 && !['writeSession','writeAgentSession'].includes(request.type) && res?.ok !== true && /EPIPE|ECONNREFUSED/.test(String(res?.error || '')); tries++) {
+  for (let tries = 0; tries < 2 && !['writeSession','writeAgentSession','writeStartupMenuInput'].includes(request.type) && res?.ok !== true && /EPIPE|ECONNREFUSED/.test(String(res?.error || '')); tries++) {
     await new Promise((resolve) => setTimeout(resolve, 200));
     res = await requestDaemon(request, defaultDaemonSocket());
   }
   if (!res || res.ok !== true) throw new Error(res?.error || 'the terminal service refused');
   // The terminal service answers a refusal as { type: 'error', message }. It refused, so nothing was written.
   if (res.value?.type === 'error') throw Object.assign(new Error(String(res.value.message || 'The terminal service refused.')), { refused: true });
-  if(res.value?.error || (['writeSession','writeAgentSession'].includes(request.type) && res.value?.ok!==true))throw new Error(res.value?.error || 'The terminal did not acknowledge the write.');
+  if(res.value?.error || (['writeSession','writeAgentSession','writeStartupMenuInput'].includes(request.type) && res.value?.ok!==true))throw new Error(res.value?.error || 'The terminal did not acknowledge the write.');
   return res.value;
 }
 
@@ -321,9 +321,19 @@ export async function answerPrompt(pane, choice, approval, kind) {
  * only when this same prompt is still open with the cursor on that choice, so it
  * can never land on a different prompt.
  */
+function startupMenuKindOf(prompt) {
+  const text = `${String(prompt?.title || '')}\n${String(prompt?.detail || '')}`.toLowerCase();
+  if (text.includes('hooks need review')) return 'hooks-review';
+  if (text.includes('trust this folder') || text.includes('trust the files in this folder') || text.includes('quick safety check')) return 'folder-trust';
+  return null;
+}
+
 export async function answerScreenChoice(pane, prompt, choice, {
   screen = async () => (await import('./liveness.mjs')).screenOf(pane.id),
-  write = (data) => ask(agentInputRequest(pane,data)),
+  write = (data) => {
+    const startupKind = !pane?.sessionId ? startupMenuKindOf(prompt) : null;
+    return ask(startupKind ? startupMenuInputRequest(pane, startupKind, data) : agentInputRequest(pane, data));
+  },
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   live = liveSessionIds,
   record = audit,

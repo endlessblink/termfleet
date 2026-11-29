@@ -276,7 +276,7 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       // The status says it moved on, but the menu is still on screen: the prompt is still open.
       const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
       // S2.57: an async Codex question leaves the pane idle, so an idle Codex helper's record is read for an open question too. S2.71: so is an unknown one ("Connection unknown"): the record does not depend on the connection.
-      const ask = state === 'waiting' || (['idle', 'unknown'].includes(state) && pane?.provider === 'codex') ? await readAsk(pane) : (onScreen === true ? null : onScreen);
+      const ask = (state === 'waiting' || (['idle', 'unknown'].includes(state) && pane?.provider === 'codex') ? await readAsk(pane) : null) || (onScreen === true ? null : onScreen);
       // Typed owner follows have their own exact input/completion observer and
       // one-shot return. Legacy timestamp and screen fallbacks cannot own them.
       const typedOwnerFollow = Boolean(h.followAssignment);
