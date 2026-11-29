@@ -16,6 +16,9 @@ export interface TerminalCanvasOverlaysProps {
   navigateSearch: (direction: 1 | -1) => void;
   attachFailure: TerminalAttachFailure | null;
   onRetryAttach: () => void;
+  onStartFreshShell?: () => void;
+  onRemoveCard?: () => void;
+  mapProjection?: boolean;
   feedNotice: string | null;
 }
 
@@ -147,10 +150,24 @@ export function TerminalCanvasSearchBar({
 export function TerminalCanvasStatusOverlay({
   attachFailure,
   onRetryAttach,
+  onStartFreshShell,
+  onRemoveCard,
+  mapProjection,
   feedNotice,
-}: Pick<TerminalCanvasOverlaysProps, "attachFailure" | "onRetryAttach" | "feedNotice">) {
+}: Pick<
+  TerminalCanvasOverlaysProps,
+  "attachFailure" | "onRetryAttach" | "onStartFreshShell" | "onRemoveCard" | "mapProjection" | "feedNotice"
+>) {
   if (attachFailure) {
     const view = presentTerminalAttachFailure(attachFailure);
+    const subtitle =
+      view.declaresStopped && mapProjection
+        ? "Start a fresh shell here, or remove this card from the map."
+        : view.subtitle;
+    const primaryLabel =
+      view.declaresStopped && onStartFreshShell ? "Start terminal" : "Try again";
+    const primaryAction =
+      view.declaresStopped && onStartFreshShell ? onStartFreshShell : onRetryAttach;
     return (
       <div
         className="terminal-canvas-error terminal-canvas-unreachable"
@@ -184,7 +201,7 @@ export function TerminalCanvasStatusOverlay({
             {view.title}
           </span>
           <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>
-            {view.subtitle}
+            {subtitle}
           </span>
           <span style={{ fontSize: 11, color: "var(--text-muted, var(--text-secondary))", opacity: 0.8 }}>
             {view.stageLabel}
@@ -193,7 +210,7 @@ export function TerminalCanvasStatusOverlay({
             <button
               type="button"
               data-testid="terminal-unreachable-try-again"
-              onClick={onRetryAttach}
+              onClick={primaryAction}
               style={{
                 height: 32,
                 padding: "0 14px",
@@ -207,30 +224,51 @@ export function TerminalCanvasStatusOverlay({
                 cursor: "pointer",
               }}
             >
-              Try again
+              {primaryLabel}
             </button>
           ) : null}
-          <button
-            type="button"
-            data-testid="terminal-unreachable-back-to-map"
-            onClick={() => {
-              useWorkspaceStore.getState().exitImmersiveTerminal();
-              useWorkspaceStore.getState().setWorkspaceMode("canvas");
-            }}
-            style={{
-              height: 32,
-              padding: "0 14px",
-              border: "1px solid var(--border-strong)",
-              borderRadius: 8,
-              background: "transparent",
-              color: "var(--text-primary)",
-              font: "inherit",
-              fontSize: 13,
-              cursor: "pointer",
-            }}
-          >
-            Back to map
-          </button>
+          {mapProjection && onRemoveCard ? (
+            <button
+              type="button"
+              data-testid="terminal-unreachable-remove-card"
+              onClick={onRemoveCard}
+              style={{
+                height: 32,
+                padding: "0 14px",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 8,
+                background: "transparent",
+                color: "var(--text-primary)",
+                font: "inherit",
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              Remove card
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="terminal-unreachable-back-to-map"
+              onClick={() => {
+                useWorkspaceStore.getState().exitImmersiveTerminal();
+                useWorkspaceStore.getState().setWorkspaceMode("canvas");
+              }}
+              style={{
+                height: 32,
+                padding: "0 14px",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 8,
+                background: "transparent",
+                color: "var(--text-primary)",
+                font: "inherit",
+                fontSize: 13,
+                cursor: "pointer",
+              }}
+            >
+              Back to map
+            </button>
+          )}
         </div>
       </div>
     );

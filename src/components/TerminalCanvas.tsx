@@ -2285,9 +2285,41 @@ export function TerminalCanvas({
       />
       <TerminalCanvasStatusOverlay
         attachFailure={attachFailure}
+        mapProjection={mapProjection}
         onRetryAttach={() => {
           setAttachFailure(null);
           setRetryNonce((nonce) => nonce + 1);
+        }}
+        onStartFreshShell={() => {
+          const store = useWorkspaceStore.getState();
+          const matchedTab = store.tabs.find((t) =>
+            t.terminals.some((term) => `terminal-${t.id}-${term.paneId}` === sessionId) ||
+            `terminal-${t.id}-${t.activePaneId}` === sessionId,
+          );
+          const cwd = matchedTab?.initialCwd ?? store.projectRoot ?? null;
+          setAttachFailure(null);
+          void invoke("pty_ensure", { id: sessionId, cwd, command: null })
+            .catch((err) => console.error("[TerminalCanvas] pty_ensure failed:", err))
+            .finally(() => {
+              setRetryNonce((nonce) => nonce + 1);
+            });
+        }}
+        onRemoveCard={() => {
+          const store = useWorkspaceStore.getState();
+          const matchedTab = store.tabs.find((t) =>
+            t.terminals.some((term) => `terminal-${t.id}-${term.paneId}` === sessionId) ||
+            `terminal-${t.id}-${t.activePaneId}` === sessionId,
+          );
+          if (matchedTab) {
+            store.removeTab(matchedTab.id);
+            return;
+          }
+          const matchedNode = store.canvasState.nodes.find(
+            (n) => n.terminalTabId && sessionId.startsWith(`terminal-${n.terminalTabId}-`),
+          );
+          if (matchedNode) {
+            store.removeCanvasNode(matchedNode.id);
+          }
         }}
         feedNotice={feedNotice}
       />
