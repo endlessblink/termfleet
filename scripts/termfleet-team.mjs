@@ -80,7 +80,7 @@ import { validOwnerFollowAssignment, captureOwnerFollowCheckpoint } from '../ter
 import { createAssignmentScopeStore } from './lib/assignment-scope.mjs';
 import { readAssignmentScopeSources } from './lib/scope-sources.mjs';
 import { paneSidecarPath } from './lib/agent-status-paths.mjs';
-import { agentInputRequest } from '../termcontrol/bridge/agent-input.mjs';
+import { agentInputRequest, inputReach } from '../termcontrol/bridge/agent-input.mjs';
 
 /** Inside a bot (TF-096 part 6): its chat shows what it handed over and to whom. */
 function botFolder(env = process.env, callerOptions = {}) {
@@ -323,12 +323,24 @@ function textArg(positional, flags) {
 
 const short = (s, n = 90) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 
+// Agents whose input goes through the exact identity proof (agent-input.mjs); others keep their own path.
+const TYPED_AGENTS = new Set(['codex', 'claude']);
+
+/** What a starter sees for a helper: a live agent that cannot be typed into is "unreachable" with the reason,
+ * never "idle" (lost connection, 29 Nov). Closed and sleeping helpers keep their own state. */
+export function shownState(pane) {
+  const state = stateOf(pane);
+  if (state === 'closed' || pane?.sleeping || !TYPED_AGENTS.has(pane?.provider)) return state;
+  const reach = inputReach(pane);
+  return reach.ok ? state : `unreachable (${reach.reason})`;
+}
+
 export function describe(pane, selfId) {
   const who = pane.id === selfId ? ' (you)' : '';
   const parent = pane.parentPaneId ? `  started by ${pane.parentPaneId}` : '';
   return [
     `${pane.id}${who}`,
-    `  ${pane.profile?.name ? `${pane.profile.name}${pane.profile.job ? ` (${pane.profile.job})` : ''} · ` : ''}${pane.project} · ${pane.provider} · ${stateOf(pane)}${parent}`,
+    `  ${pane.profile?.name ? `${pane.profile.name}${pane.profile.job ? ` (${pane.profile.job})` : ''} · ` : ''}${pane.project} · ${pane.provider} · ${shownState(pane)}${parent}`,
     pane.model ? `  Model: ${pane.model} · effort: ${pane.effort}${pane.modelChoiceConfirmed ? '' : ' (requested; not confirmed by launcher)'}` : null,
     stateOf(pane) === 'stuck' ? `  ${stuckNote(pane)}` : null,
     pane.goal ? `  Goal: ${short(pane.goal)}` : null,
@@ -347,12 +359,18 @@ async function target(query, selfId) {
 export async function refreshSendTarget(expected, look = fleetPanes) {
   const matches = (await look()).filter(pane => pane.id === expected.id);
   const pane = matches.length === 1 ? matches[0] : null;
-  if (!pane || pane.provider !== expected.provider || pane.sessionId !== expected.sessionId
-    || pane.runtimeRunId !== expected.runtimeRunId || Boolean(pane.sleeping) !== Boolean(expected.sleeping)
-    || ['closed', 'unknown'].includes(stateOf(pane))
+  const refuse = why => { throw Error(`NOT sent: the original agent connection is unavailable or changed. Why: ${why}. No automatic restart or resend was attempted.`); };
+  if (!pane) refuse(matches.length ? 'more than one terminal has that address' : 'its terminal is no longer on the map');
+  if (pane.provider !== expected.provider || pane.sessionId !== expected.sessionId || pane.runtimeRunId !== expected.runtimeRunId
+    || Boolean(pane.sleeping) !== Boolean(expected.sleeping)
     || (expected.providerPresence?.pid && (pane.providerPresence?.pid !== expected.providerPresence.pid
       || pane.providerPresence?.startTime !== expected.providerPresence.startTime)))
-    throw Error('NOT sent: the original agent connection is unavailable or changed. No automatic restart or resend was attempted.');
+    refuse('its terminal now runs a different agent process or conversation than when this send started');
+  if (stateOf(pane) === 'closed') refuse('its agent has ended');
+  // Told at once and with the reason, before anything is typed: the same answer the helper's shown state uses.
+  const reach = pane.sleeping || !TYPED_AGENTS.has(pane.provider) ? { ok: true } : inputReach(pane);
+  if (!reach.ok) refuse(reach.reason);
+  if (stateOf(pane) === 'unknown') refuse('its state could not be read');
   return pane;
 }
 
@@ -419,7 +437,7 @@ async function main(argv) {
   }
   if (command === 'list') {
     const panes = modelChoicesForPanes((await fleetPanes()).filter((p) => flags.all === true || p.alive), readStarters());
-    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, model: p.model, effort: p.effort, modelChoiceConfirmed: p.modelChoiceConfirmed, state: stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
+    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, model: p.model, effort: p.effort, modelChoiceConfirmed: p.modelChoiceConfirmed, state: stateOf(p), shownState: shownState(p), reachable: shownState(p) === stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
     if (!panes.length) return out('No agents are running.');
     return out(panes.map((p) => describe(p, selfId)).join('\n\n'));
   }
@@ -993,5 +1011,5 @@ const startedAsCommand = (() => {
   try { return realpathSync(process.argv[1] ?? '') === realpathSync(fileURLToPath(import.meta.url)); } catch { return true; }
 })();
 if (startedAsCommand) {
-  main(process.argv.slice(2)).then(() => process.exit(0), (error) => fail(String(error?.message || error)));
+  main(process.argv.slice(2)).then(() => process.exit(0), (error) => fail(`${String(error?.message || error)}${error?.reason ? ` Why: ${error.reason}.` : ''}`));
 }
