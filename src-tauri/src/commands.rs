@@ -1805,6 +1805,7 @@ pub fn pane_root_is_idle_shell(pid: u32) -> Result<bool, String> {
 #[cfg(test)]
 mod tc060_tests {
     use super::*;
+    use crate::latency_trace_commands::{keep_log_tail, log_is_expired, GEOMETRY_LOG_RETENTION};
 
     /// Times the transcript readers on a real session:
     /// `TF_SESSION=<uuid> cargo test --lib live_transcript_read_time -- --ignored --nocapture`

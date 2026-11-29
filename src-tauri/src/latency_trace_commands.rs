@@ -315,10 +315,10 @@ const GEOMETRY_LOG_MAX_BYTES: u64 = 8 * 1024 * 1024;
 /// file dropped the live key-routing records mid-session, and the newest lines are the
 /// ones being diagnosed.
 const GEOMETRY_LOG_KEEP_BYTES: usize = 1024 * 1024;
-const GEOMETRY_LOG_RETENTION: std::time::Duration = std::time::Duration::from_secs(2 * 24 * 60 * 60);
+pub(crate) const GEOMETRY_LOG_RETENTION: std::time::Duration = std::time::Duration::from_secs(2 * 24 * 60 * 60);
 static GEOMETRY_LOG_RETENTION_CLEANUP: OnceLock<()> = OnceLock::new();
 
-fn log_is_expired(modified: std::time::SystemTime, now: std::time::SystemTime) -> bool {
+pub(crate) fn log_is_expired(modified: std::time::SystemTime, now: std::time::SystemTime) -> bool {
     now.duration_since(modified)
         .map(|age| age >= GEOMETRY_LOG_RETENTION)
         .unwrap_or(false)
@@ -339,7 +339,7 @@ fn cleanup_expired_geometry_log(path: &std::path::Path) {
 }
 
 /// The tail of `data` starting on a whole line, keeping at most `keep` bytes.
-fn keep_log_tail(data: &[u8], keep: usize) -> &[u8] {
+pub(crate) fn keep_log_tail(data: &[u8], keep: usize) -> &[u8] {
     if data.len() <= keep {
         return data;
     }
