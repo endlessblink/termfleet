@@ -652,6 +652,7 @@ async function main(argv) {
     }
     if (json) return out(JSON.stringify(result, null, 2));
     if (result.error) fail(result.note || result.error, 2);
+    if (result.note) out(result.note);
     return out(result.reply ? result.reply.text : `${pane.project} is ${result.state}.`);
   }
 

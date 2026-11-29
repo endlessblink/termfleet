@@ -12,6 +12,7 @@ import { sendToPane } from './send.mjs';
 import { profiles } from './profiles.mjs';
 import { ownerWordsBlock } from './owner-words.mjs';
 import { paneSidecarPath } from '../../scripts/lib/agent-status-paths.mjs';
+import { inputReach } from './agent-input.mjs';
 
 /**
  * Teammates (TF-096, following Grok Bot's architecture): any agent sees every
@@ -184,23 +185,62 @@ export async function delegate(target, text, { from = null, ownerWords = null, r
  * its reply. "Finished" is the agent's own status plus a quiet screen, checked
  * twice in a row so a pause between tool calls does not count.
  */
-export async function waitForReply(paneId, { since = Date.now(), timeoutMs = 10 * 60 * 1000, pollMs = 3000, panesFn = fleetPanes } = {}) {
+export async function waitForReply(paneId, { since = Date.now(), timeoutMs = 10 * 60 * 1000, pollMs = 3000, panesFn = fleetPanes, requireStability = 2 } = {}) {
   const deadline = Date.now() + timeoutMs;
   let calm = 0;
+  let waitingPolls = 0;
   let sawWork = false;
+  const stableTarget = Math.max(1, Number(requireStability) || 2);
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, pollMs));
     const pane = (await panesFn()).find((p) => p.id === paneId);
-    if (!pane) return { error: 'That terminal closed while waiting.' };
+    if (!pane) return { error: 'That terminal closed while waiting.', state: 'closed', needsStarter: true, stoppedReason: 'closed' };
     const state = stateOf(pane);
-    if (state === 'unknown') return { error: 'The live terminal connection is unavailable; the reply is unverified.', state };
-    if (state === 'closed') return { error: 'That terminal closed while waiting.', state };
-    if (state === 'working') { sawWork = true; calm = 0; continue; }
-    if (state === 'waiting') return { state, pane, reply: lastReply(pane, { since }), note: 'The agent is waiting for a person (a question or an approval).' };
-    if (state === 'stuck') return { state, pane, reply: lastReply(pane, { since }), note: stuckNote(pane) };
+    if (state === 'unknown') return { error: 'The live terminal connection is unavailable; the reply is unverified.', state, needsStarter: true, stoppedReason: 'connection-unknown' };
+    if (state === 'closed') return { error: 'That terminal closed while waiting.', state, needsStarter: true, stoppedReason: 'closed' };
+    if (state === 'working' || pane.producing === true || pane.pendingTools === true) {
+      sawWork = true;
+      calm = 0;
+      waitingPolls = 0;
+      continue;
+    }
+    if (state === 'waiting') {
+      waitingPolls += 1;
+      calm = 0;
+      if (pane.attention || waitingPolls >= stableTarget) {
+        return {
+          state,
+          needsStarter: true,
+          stoppedReason: 'waiting-for-input',
+          pane,
+          reply: lastReply(pane, { since }),
+          note: 'The agent stopped and is waiting for a person (a question or an approval).',
+        };
+      }
+      continue;
+    }
+    if (state === 'stuck') {
+      return { state, needsStarter: true, stoppedReason: 'stuck', pane, reply: lastReply(pane, { since }), note: stuckNote(pane) };
+    }
+    waitingPolls = 0;
     calm += 1;
     const reply = lastReply(pane, { since });
-    if (calm >= 2 && (reply || sawWork)) return { state, pane, reply };
+    if (calm >= stableTarget && pane.provider && pane.provider !== 'shell' && pane.providerPresence) {
+      const reach = inputReach(pane);
+      if (!reach.ok) {
+        return {
+          state: 'unreachable',
+          needsStarter: true,
+          stoppedReason: reach.code || 'unreachable',
+          pane,
+          reply,
+          note: `The helper stopped and cannot be reached: ${reach.reason}.`,
+        };
+      }
+    }
+    if (calm >= stableTarget && (reply || sawWork)) {
+      return { state, needsStarter: true, stoppedReason: 'turn-finished', pane, reply, note: 'The helper finished its turn.' };
+    }
   }
   return { error: 'timeout', note: 'Still working; check again later.' };
 }
