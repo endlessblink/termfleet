@@ -29,6 +29,9 @@
   --a-rel: #8a8a91;
 
   display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -41,19 +44,19 @@
   container-type: inline-size;
 }
 .project-board * { box-sizing: border-box; }
-.project-board button, .project-board input { font: inherit; color: inherit; }
-.project-board button { cursor: pointer; background: transparent; border: 0; padding: 0; }
-.project-board .tb-ltr { direction: ltr; unicode-bidi: isolate; }
+:where(.project-board button, .project-board input) { font: inherit; color: inherit; }
+:where(.project-board button) { cursor: pointer; background: transparent; border: 0; padding: 0; }
+.project-board .tb-ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
-/* ---- Side project picker (264px, RTL right side) ---- */
+/* ---- Side project picker (248px, RTL right side) ---- */
 .tb-picker {
-  width: 264px;
+  width: 248px;
   flex: none;
   border-inline-end: 1px solid var(--tb-line);
-  padding: 24px 16px;
+  padding: 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   background: var(--tb-base);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -377,6 +380,7 @@
   background: var(--tb-card);
   border: 1px solid var(--tb-line);
   border-radius: 14px;
+  overflow: hidden;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 .tb-card:hover { border-color: var(--tb-line-strong); }
@@ -386,11 +390,12 @@
 }
 .tb-card-btn {
   width: 100%;
-  padding: 18px 20px 16px;
+  padding: 16px 18px 15px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  text-align: right;
+  align-items: stretch;
+  gap: 11px;
+  text-align: start;
 }
 .tb-chips {
   display: flex;
@@ -422,10 +427,13 @@
 }
 .tb-card-title {
   margin: 0;
-  font-size: 15px;
+  width: 100%;
+  font-size: 14.5px;
   font-weight: 500;
   line-height: 1.5;
   color: var(--tb-t1);
+  unicode-bidi: plaintext;
+  text-align: start;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -438,14 +446,15 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--tb-t3);
 }
 .tb-card-foot {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 12px;
+  padding-top: 11px;
   border-top: 1px solid #222220;
 }
 .tb-owners {

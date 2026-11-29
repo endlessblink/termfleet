@@ -1,5 +1,12 @@
 import { ProjectPlansBoard } from "./ProjectPlansBoard";
 
 export function AgentOperationsBoard() {
-  return <div style={{ height: "100%", minHeight: 0 }} data-testid="agent-operations-board"><ProjectPlansBoard /></div>;
+  return (
+    <div
+      style={{ width: "100%", height: "100%", minWidth: 0, minHeight: 0, overflow: "hidden" }}
+      data-testid="agent-operations-board"
+    >
+      <ProjectPlansBoard />
+    </div>
+  );
 }

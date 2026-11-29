@@ -4,6 +4,7 @@ import {
   boardColumnForTask,
   calmColumnForTask,
   isWaitingOnNoam,
+  isWorktreeProjectPath,
   taskAreaForTask,
   taskKindForTask,
   taskNoteCount,
@@ -110,4 +111,33 @@ test("calmColumnForTask, isWaitingOnNoam, taskNoteCount, and splitProjectsByOpen
   );
   assert.deepEqual(split.active, ["/srv/termfleet", "/srv/zeta"]);
   assert.deepEqual(split.other, ["/srv/alpha"]);
+});
+
+test("worktree filtering, LANE/MANAGER title cleaning, and non-TermFleet area isolation", () => {
+  assert.equal(isWorktreeProjectPath("/srv/termfleet/.worktrees/coach-record"), true);
+  assert.equal(isWorktreeProjectPath("/srv/termfleet"), false);
+
+  assert.equal(
+    cleanTaskTitle("LANE Reliability path; DEPENDS ON S2.67; A later message from Noam must never orphan"),
+    "A later message from Noam must never orphan",
+  );
+  assert.equal(
+    cleanTaskTitle("MANAGER AGENT 6/9 — Finished-agent message shows the agent's real answer"),
+    "Finished-agent message shows the agent's real answer",
+  );
+
+  // Non-TermFleet projects never receive fake TermFleet area tags.
+  assert.equal(
+    taskAreaForTask({ title: "Improve professional representation on GitHub" }, "/srv/agent-ops"),
+    null,
+  );
+  assert.equal(
+    taskAreaForTask({ title: "Recruiter portfolio pass", detail: "noam mobile chat" }, "/srv/bina-ve-ze"),
+    null,
+  );
+  // Incidental 'noam' in detail does not fabricate a Noam owner badge.
+  assert.deepEqual(
+    taskOwnersForTask({ title: "Recruiter portfolio pass", detail: "noam approved" }),
+    [],
+  );
 });

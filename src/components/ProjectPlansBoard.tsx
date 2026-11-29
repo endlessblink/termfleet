@@ -14,6 +14,7 @@ import {
   boardColumnForTask,
   calmColumnForTask,
   isWaitingOnNoam,
+  isWorktreeProjectPath,
   matchesOwnerFilter,
   OWNER_FILTER_LABELS,
   OWNER_FILTER_ORDER,
@@ -64,12 +65,14 @@ export function ProjectPlansBoard() {
   const tabs = useWorkspaceStore((state) => state.tabs);
   const projectRoot = useWorkspaceStore((state) => state.projectRoot);
 
-  // S2.48 rule: always show ONE project and open on the last one used (no "All projects").
+  // S2.48 rule: always show ONE project and open on the last one used (never a worktree or "All projects").
   const [selectedProject, setSelectedProject] = useState<string>(() => {
     const saved = readString(PROJECT_BOARD_SELECTED_KEY);
-    if (saved && saved !== "__all__") return saved;
-    return projectRoot?.replace(/\/+$/, "") || "";
+    if (saved && saved !== "__all__" && !isWorktreeProjectPath(saved)) return saved;
+    const current = projectRoot?.replace(/\/+$/, "") || "";
+    return current && !isWorktreeProjectPath(current) ? current : "";
   });
+  const [userSwitchedProject, setUserSwitchedProject] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
   const [showAllProjectsInPicker, setShowAllProjectsInPicker] = useState(false);
   const [taskQuery, setTaskQuery] = useState("");
@@ -108,7 +111,8 @@ export function ProjectPlansBoard() {
             ...tabs.map((t) => t.initialCwd),
           ]
             .filter((r): r is string => Boolean(r?.trim()))
-            .map((r) => r.replace(/\/+$/, "")),
+            .map((r) => r.replace(/\/+$/, ""))
+            .filter((r) => !isWorktreeProjectPath(r)),
         ),
       ],
     [discoveredRoots, groups, projectRoot, tabs],
@@ -142,6 +146,7 @@ export function ProjectPlansBoard() {
   const chooseProject = (root: string) => {
     // S2.48 rule: selecting a project ONLY marks it; the list NEVER reorders.
     setSelectedProject(root);
+    setUserSwitchedProject(true);
     setExpandedColumns({});
     try {
       localStorage.setItem(PROJECT_BOARD_SELECTED_KEY, root);
@@ -172,7 +177,7 @@ export function ProjectPlansBoard() {
   const filteredTasks = useMemo(() => {
     const needle = taskQuery.trim().toLowerCase();
     const matched = tasks.filter((task) => {
-      if (areaFilter && taskAreaForTask(task) !== areaFilter) return false;
+      if (areaFilter && taskAreaForTask(task, task.projectRoot) !== areaFilter) return false;
       if (!matchesOwnerFilter(task, ownerFilter)) return false;
       if (needle && !`${task.id} ${task.title} ${task.detail ?? ""}`.toLowerCase().includes(needle)) {
         return false;
@@ -293,7 +298,7 @@ export function ProjectPlansBoard() {
                   : "בחר פרויקט"}
             </h1>
             <p className="tb-sub">
-              {openCount} משימות פתוחות · הפרויקט האחרון שפתחת
+              {openCount} משימות פתוחות{!userSwitchedProject ? " · הפרויקט האחרון שפתחת" : ""}
             </p>
           </div>
 

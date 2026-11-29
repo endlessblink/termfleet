@@ -9,7 +9,7 @@ import {
   TerminalSquare,
   Users,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MasterPlanTask } from "../lib/masterPlanTasks";
 import {
   AREA_META,
@@ -50,10 +50,13 @@ export function ProjectThumb({
   className?: string;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
+  useEffect(() => {
+    setImgFailed(false);
+  }, [root]);
   return (
     <span className={className}>
       {!imgFailed ? (
-        <img src={watchpostCoverUrl(root)} alt="" onError={() => setImgFailed(true)} />
+        <img key={root} src={watchpostCoverUrl(root)} alt="" onError={() => setImgFailed(true)} />
       ) : (
         <span className="tb-proj-letter">{projectInitialFromRoot(root)}</span>
       )}
@@ -77,12 +80,13 @@ function ownerShortLetter(owner: TaskOwnerId): string {
 export function TaskCard({ task }: { task: ProjectTask }) {
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
-  const area = taskAreaForTask(task);
-  const areaMeta = AREA_META[area];
+  const area = taskAreaForTask(task, task.projectRoot);
+  const areaMeta = area ? AREA_META[area] : null;
   const owners = taskOwnersForTask(task);
   const waiting = isWaitingOnNoam(task);
   const notes = taskNoteCount(task);
   const title = cleanTaskTitle(task.title);
+  const showFooter = owners.length > 0 || notes > 0;
 
   const copyId = () => {
     void navigator.clipboard?.writeText(task.id).then(() => {
@@ -99,30 +103,34 @@ export function TaskCard({ task }: { task: ProjectTask }) {
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
       >
-        <div className="tb-chips">
-          <span
-            className="tb-area"
-            style={{ "--a": areaMeta.colorVar } as React.CSSProperties}
-          >
-            <AreaIcon area={area} />
-            <span>{areaMeta.label}</span>
-          </span>
-          {waiting && <span className="tb-need">◆ מחכה לך</span>}
-        </div>
+        {(areaMeta || waiting) && (
+          <div className="tb-chips">
+            {areaMeta && area && (
+              <span
+                className="tb-area"
+                style={{ "--a": areaMeta.colorVar } as React.CSSProperties}
+              >
+                <AreaIcon area={area} />
+                <span>{areaMeta.label}</span>
+              </span>
+            )}
+            {waiting && <span className="tb-need">◆ מחכה לך</span>}
+          </div>
+        )}
 
-        <h3 className="tb-card-title">{title}</h3>
+        <h3 className="tb-card-title" dir="auto">{title}</h3>
 
         <p className="tb-upd">
           <Calendar size={14} aria-hidden="true" />
-          <span>
-            {notes > 0 ? `עודכן · ${task.id}` : `בלי עדכון · ${task.id}`}
-          </span>
+          <span>{notes > 0 ? "עודכן" : "בלי עדכון"}</span>
+          <span>·</span>
+          <span className="tb-ltr">{task.id}</span>
         </p>
 
-        <footer className="tb-card-foot">
-          <span className="tb-owners">
-            {owners.length > 0 ? (
-              owners.map((owner) => (
+        {showFooter && (
+          <footer className="tb-card-foot">
+            <span className="tb-owners">
+              {owners.map((owner) => (
                 <span
                   key={owner}
                   className={`tb-own tb-own--${owner}`}
@@ -130,18 +138,16 @@ export function TaskCard({ task }: { task: ProjectTask }) {
                 >
                   {ownerShortLetter(owner)}
                 </span>
-              ))
-            ) : (
-              <span className="tb-own tb-own--none" title="אין אחראי" />
-            )}
-          </span>
-          {notes > 0 && (
-            <span className="tb-tk" title={`${notes} עדכונים`}>
-              <MessageSquare size={15} aria-hidden="true" />
-              <span>{notes}</span>
+              ))}
             </span>
-          )}
-        </footer>
+            {notes > 0 && (
+              <span className="tb-tk" title={`${notes} עדכונים`}>
+                <MessageSquare size={15} aria-hidden="true" />
+                <span>{notes}</span>
+              </span>
+            )}
+          </footer>
+        )}
       </button>
 
       {expanded && (

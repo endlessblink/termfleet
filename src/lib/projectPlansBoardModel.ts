@@ -37,6 +37,11 @@ export function projectNameFromRoot(root: string): string {
   return parts[parts.length - 1] || root;
 }
 
+/** Git worktrees inside `.worktrees/` must never appear as standalone projects. */
+export function isWorktreeProjectPath(root: string): boolean {
+  return /(^|\/)\.worktrees(\/|$)/i.test(root);
+}
+
 export function projectInitialFromRoot(root: string): string {
   return projectNameFromRoot(root).slice(0, 1).toUpperCase();
 }
@@ -84,17 +89,26 @@ export function boardColumnForTask(task: Pick<MasterPlanTask, "status" | "rawSta
   return "todo";
 }
 
-export function taskAreaForTask(task: Pick<MasterPlanTask, "title" | "detail">): TaskAreaId {
-  const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
-  if (/\b(design|mockup|ui|css|layout|board|screen|tooltip)\b/i.test(text) || /(עיצוב|מסך|לוח)/.test(text)) return "design";
-  if (/\b(parallel|board claim|worktree|starter|helper|codex builder)\b/i.test(text) || /(סוכנים במקביל|עוזר)/.test(text)) return "agents";
-  if (/\b(release|ship|backup|deploy|gate)\b/i.test(text) || /(שחרור|גיבוי)/.test(text)) return "rel";
+export function taskAreaForTask(
+  task: Pick<MasterPlanTask, "title" | "detail">,
+  projectRoot?: string,
+): TaskAreaId | null {
+  // TermFleet-specific domain badges must NEVER be forced onto other projects.
+  if (projectRoot && projectNameFromRoot(projectRoot).toLowerCase() !== "termfleet") {
+    return null;
+  }
+  // Classify from the cleaned title only, never from long historical progress notes.
+  const text = cleanTaskTitle(task.title).toLowerCase();
+  if (/\b(design|mockup|ui|css|layout|board|kanban|tooltip|redesign)\b/i.test(text) || /(עיצוב|לוח משימות)/.test(text)) return "design";
+  if (/\b(parallel|board claim|worktree|starter|helper|codex builder|claim)\b/i.test(text) || /(סוכנים במקביל|עוזר)/.test(text)) return "agents";
+  if (/\b(release|ship|backup|deploy|gate|watchpost)\b/i.test(text) || /(שחרור|גיבוי)/.test(text)) return "rel";
   if (/\b(bot|phone|mobile|chat|whatsapp|telegram|coach)\b/i.test(text) || /(בוט|טלפון|סלולרי|צ'אט)/.test(text)) return "bots";
-  return "term";
+  if (/\b(terminal|map|pane|canvas|pty|hebrew|bidi|cursor|scroll)\b/i.test(text) || /(מסוף|טרמינל|מפה)/.test(text)) return "term";
+  return null;
 }
 
 export function taskKindForTask(task: Pick<MasterPlanTask, "title" | "detail" | "status" | "rawStatus">): TaskKindId {
-  const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
+  const text = cleanTaskTitle(task.title).toLowerCase();
   if (task.status === "blocked" || /\b(question|approve|choice|decide)\b/i.test(text) || /(שאלה|לאשר|לבחור)/.test(text)) return "question";
   if (/\b(refactor|cleanup|archive|modular|dead_code|oversized)\b/i.test(text) || /(פירוק|ניקוי)/.test(text)) return "cleanup";
   if (/\b(research|investigate|find why|evaluat|scorecard)\b/i.test(text) || /מחקר/.test(text)) return "research";
@@ -104,7 +118,8 @@ export function taskKindForTask(task: Pick<MasterPlanTask, "title" | "detail" | 
 }
 
 export function taskOwnersForTask(task: Pick<MasterPlanTask, "title" | "detail">): TaskOwnerId[] {
-  const text = `${task.title} ${task.detail ?? ""}`;
+  // Only match explicit owner attribution in the title, never incidental mentions in history notes.
+  const text = task.title;
   const owners: TaskOwnerId[] = [];
   if (/\bantigravity\b/i.test(text)) owners.push("Ag");
   if (/\bcodex\b/i.test(text)) owners.push("Cx");
@@ -163,6 +178,9 @@ export function cleanTaskTitle(raw: string): string {
   const withoutProgress = raw.split(/\s+—\s+Progress:/)[0] ?? raw;
   const cleaned = withoutProgress
     .replace(/^TASK\s+P[0-4](?:\s+[A-Z]+)?:\s*/i, "")
+    .replace(/^(?:LANE\s+[^;]+;\s*)+/i, "")
+    .replace(/^(?:DEPENDS\s+ON\s+[^;]+;\s*)+/i, "")
+    .replace(/^(?:QUIET\s+REDESIGN|MANAGER\s+AGENT)\s+\d+\/\d+\s*[—–-]\s*/i, "")
     .replace(/\s*\[[^\]]*\]\s*/g, " ")
     .replace(/\s+[—–-]+\s*plan:.*$/i, "")
     .replace(/\s*\(([^()]*)\)/g, (match, inner: string) =>
