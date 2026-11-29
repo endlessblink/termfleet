@@ -1,16 +1,8 @@
 import {
 ArrowUpRight,
-Ban,
 Bot,
-CheckCircle2,
-ClipboardCopy,
 Globe,
-ListTodo,
-RefreshCw,
-Square,
-TerminalSquare,
-Trash2,
-X
+TerminalSquare
 } from "lucide-react";
 import {
 CSSProperties,
@@ -98,6 +90,7 @@ import { useWorkspaceStore } from "../stores/workspace";
 import { AgentProviderIdentity,TerminalSignifier } from "./AgentProviderIdentity";
 import { BoardNode } from "./BoardNode";
 import { CanvasNodeAgentCockpit } from "./CanvasNodeAgentCockpit";
+import { CanvasNodeHeaderActions } from "./CanvasNodeHeaderActions";
 import { CanvasNodeTaskBindingModal } from "./CanvasNodeTaskBindingModal";
 import { CockpitSnapshotProbe } from "./CockpitSnapshotProbe";
 import { EarlierSessionsChip } from "./EarlierSessionsChip";
@@ -2787,254 +2780,30 @@ function CanvasNodeViewImpl({
             <Globe size={13} strokeWidth={1.8} />
           </button>
         )}
-        {node.type === "terminal" && (
-          <div
-            data-testid="canvas-terminal-card-actions"
-            className="map-card-actions"
-            style={{
-              ...styles.agentHeaderActions,
-              // Column 2 of the identity row (TF-053: never on the Goal line).
-            }}
-          >
-            {workstream?.kind === "agent" && (
-              <>
-                <button
-                  style={styles.headerButton}
-                  title="Focus follow-up composer"
-                  aria-label="Focus follow-up composer"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onFocusWorkstreamComposer}
-                >
-                  <Bot size={13} strokeWidth={1.8} />
-                </button>
-                <button
-                  style={styles.headerButton}
-                  title="Copy agent run brief"
-                  aria-label="Copy agent run brief"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onCopyWorkstreamBrief}
-                >
-                  <ClipboardCopy size={13} strokeWidth={1.8} />
-                </button>
-                <button
-                  style={{
-                    ...styles.headerButton,
-                    opacity: canReviewWorkstream ? undefined : 0.45,
-                    cursor: canReviewWorkstream
-                      ? styles.headerButton.cursor
-                      : "default",
-                  }}
-                  title={
-                    canReviewWorkstream
-                      ? "Mark run reviewed"
-                      : "Proof and handoff memory are required before review"
-                  }
-                  aria-label="Mark run reviewed"
-                  disabled={!canReviewWorkstream}
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onReviewWorkstream}
-                >
-                  <CheckCircle2 size={13} strokeWidth={1.8} />
-                </button>
-                {workstream.isolationMode === "dedicated-worktree" && (
-                  <>
-                    <button
-                      style={{
-                        ...styles.headerButton,
-                        opacity: canRequestWorktreeCleanup ? undefined : 0.45,
-                        cursor: canRequestWorktreeCleanup
-                          ? styles.headerButton.cursor
-                          : "default",
-                      }}
-                      title={
-                        canRequestWorktreeCleanup
-                          ? "Request worktree cleanup"
-                          : "Worktree cleanup already requested"
-                      }
-                      aria-label="Request worktree cleanup"
-                      disabled={!canRequestWorktreeCleanup}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onClick={onRequestWorktreeCleanup}
-                    >
-                      <Trash2 size={13} strokeWidth={1.8} />
-                    </button>
-                    <button
-                      style={{
-                        ...styles.headerButton,
-                        opacity: canExecuteWorktreeCleanup ? undefined : 0.45,
-                        cursor: canExecuteWorktreeCleanup
-                          ? styles.headerButton.cursor
-                          : "default",
-                      }}
-                      title={
-                        canExecuteWorktreeCleanup
-                          ? "Execute worktree cleanup"
-                          : "Worktree cleanup is complete"
-                      }
-                      aria-label="Execute worktree cleanup"
-                      disabled={!canExecuteWorktreeCleanup}
-                      onMouseDown={(event) => event.stopPropagation()}
-                      onClick={onExecuteWorktreeCleanup}
-                    >
-                      <X size={13} strokeWidth={1.8} />
-                    </button>
-                  </>
-                )}
-                <button
-                  style={{
-                    ...styles.headerButton,
-                    opacity: cancellationPending ? 0.55 : undefined,
-                    cursor: cancellationPending
-                      ? "default"
-                      : styles.headerButton.cursor,
-                  }}
-                  title={
-                    cancellationPending
-                      ? "Cancellation already requested"
-                      : "Request graceful cancellation"
-                  }
-                  aria-label="Interrupt agent run"
-                  disabled={cancellationPending}
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onInterruptWorkstream}
-                >
-                  <Ban size={13} strokeWidth={1.8} />
-                </button>
-                <button
-                  style={styles.headerButton}
-                  title="Stop agent run"
-                  aria-label="Stop agent run"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onStopWorkstream}
-                >
-                  <Square size={12} strokeWidth={1.8} />
-                </button>
-                <button
-                  style={styles.headerButton}
-                  title="Restart agent run"
-                  aria-label="Restart agent run"
-                  onMouseDown={(event) => event.stopPropagation()}
-                  onClick={onRestartWorkstream}
-                >
-                  <RefreshCw size={13} strokeWidth={1.8} />
-                </button>
-              </>
-            )}
-            <button
-              style={styles.headerButton}
-              title={
-                node.taskBinding
-                  ? "Change task binding"
-                  : "Bind MASTER_PLAN task"
-              }
-              aria-label={
-                node.taskBinding
-                  ? "Change task binding"
-                  : "Bind MASTER_PLAN task"
-              }
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={onBindTask}
-            >
-              <ListTodo size={13} strokeWidth={1.8} />
-            </button>
-            <button
-              style={styles.headerButton}
-              title="Copy last reply"
-              aria-label="Copy last reply"
-              data-testid="canvas-terminal-copy-last-reply"
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                const button = event.currentTarget;
-                const labels = {
-                  copied: "Copied the last reply",
-                  "no-chat": "No agent chat found in this terminal",
-                  "no-reply": "No reply to copy yet",
-                  failed: "Could not copy the last reply",
-                } as const;
-                void copyPaneLastReply(terminalPaneId).then((outcome) => {
-                  button.title = labels[outcome];
-                  button.style.color =
-                    outcome === "copied" ? "var(--state-running)" : "var(--text-secondary)";
-                  window.setTimeout(() => {
-                    button.title = "Copy last reply";
-                    button.style.color = "";
-                  }, 2500);
-                });
-              }}
-            >
-              <ClipboardCopy size={13} strokeWidth={1.8} />
-            </button>
-            <button
-              style={styles.headerButton}
-              title="Open full terminal"
-              aria-label="Open full terminal"
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                      connectLinkedTerminal();
-              }}
-            >
-              <ArrowUpRight size={13} strokeWidth={1.8} />
-            </button>
-            <button
-              style={{ ...styles.closeButton, ...styles.headerButton }}
-              title="Close terminal session"
-              aria-label={
-                linkedTab ? `Close ${linkedTab.title}` : "Remove node"
-              }
-              onMouseDown={(event) => event.stopPropagation()}
-              onClick={(event) => {
-                event.stopPropagation();
-                if (linkedTab) {
-                  closeTerminalSession(linkedTab.id);
-                  return;
-                }
-                removeCanvasNode(node.id);
-              }}
-            >
-              <X size={13} strokeWidth={1.8} />
-            </button>
-          </div>
-        )}
-        {node.type !== "terminal" && (
-          <button
-            style={{ ...styles.closeButton, ...styles.headerButton }}
-            title={
-              node.type === "preview"
-                ? "Close preview pane"
-                : linkedTab
-                  ? "Close terminal session"
-                  : "Remove node"
-            }
-            aria-label={
-              node.type === "preview"
-                ? `Close ${node.title}`
-                : linkedTab
-                  ? `Close ${linkedTab.title}`
-                  : "Remove node"
-            }
-            onMouseDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              if (node.type === "preview") {
-                if (linkedTab && node.previewPaneId) {
-                  closePane(linkedTab.id, node.previewPaneId);
-                  return;
-                }
-                removeCanvasNode(node.id);
-                return;
-              }
-              if (linkedTab) {
-                closeTerminalSession(linkedTab.id);
-                return;
-              }
-              removeCanvasNode(node.id);
-            }}
-          >
-            <X size={13} strokeWidth={1.8} />
-          </button>
-        )}
+        <CanvasNodeHeaderActions
+          node={node}
+          workstream={workstream}
+          linkedTab={linkedTab}
+          terminalPaneId={terminalPaneId}
+          cancellationPending={cancellationPending}
+          canReviewWorkstream={canReviewWorkstream}
+          canRequestWorktreeCleanup={canRequestWorktreeCleanup}
+          canExecuteWorktreeCleanup={canExecuteWorktreeCleanup}
+          onFocusWorkstreamComposer={onFocusWorkstreamComposer}
+          onInterruptWorkstream={onInterruptWorkstream}
+          onStopWorkstream={onStopWorkstream}
+          onRestartWorkstream={onRestartWorkstream}
+          onReviewWorkstream={onReviewWorkstream}
+          onRequestWorktreeCleanup={onRequestWorktreeCleanup}
+          onExecuteWorktreeCleanup={onExecuteWorktreeCleanup}
+          onCopyWorkstreamBrief={onCopyWorkstreamBrief}
+          onBindTask={onBindTask}
+          connectLinkedTerminal={connectLinkedTerminal}
+          copyPaneLastReply={copyPaneLastReply}
+          closePane={closePane}
+          closeTerminalSession={closeTerminalSession}
+          removeCanvasNode={removeCanvasNode}
+        />
       </div>
       {taskPickerOpen && (
         <CanvasNodeTaskBindingModal
