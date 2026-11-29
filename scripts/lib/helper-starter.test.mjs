@@ -84,12 +84,16 @@ test('one durable ownership receipt precedes publication and binds only a launch
   const wire = JSON.parse(fs.readFileSync(path.join(root, 'new-request.request.json')));
   assert.equal(wire.starterRef, request.requestId); assert.equal(wire.starter, undefined);
   assert.equal(readStarters({ directory })[0].state, 'pending');
-  assert.throws(() => settleStarter(request.requestId, { ok: true }, { directory }), /identify/);
-  settleStarter(request.requestId, { ok: true, childPaneId: pane.id }, { directory, runtimeRunId: 'run-one' });
-  settleStarter(request.requestId, { ok: true, childPaneId: pane.id }, { directory, runtimeRunId: 'run-one' });
-  assert.throws(() => settleStarter(request.requestId, { ok: true, childPaneId: pane.id }, { directory, runtimeRunId: 'replacement' }), /differently/);
+  assert.throws(() => settleStarter(request.requestId, { ok: true, childPaneId: pane.id }, { directory }), /mismatch/);
+  assert.throws(() => settleStarter(request.requestId, { requestId: 'another', ok: true, childPaneId: pane.id }, { directory }), /mismatch/);
+  assert.throws(() => settleStarter(request.requestId, { requestId: request.requestId, ok: true }, { directory }), /identify/);
+  const acknowledgement = { requestId: request.requestId, ok: true, childPaneId: pane.id };
+  settleStarter(request.requestId, acknowledgement, { directory, runtimeRunId: 'run-one' });
+  settleStarter(request.requestId, acknowledgement, { directory, runtimeRunId: 'run-one' });
+  assert.throws(() => settleStarter(request.requestId, acknowledgement, { directory, runtimeRunId: 'replacement' }), /differently/);
   const row = readStarters({ directory })[0];
   assert.equal(row.paneId, pane.id); assert.equal(row.state, 'started');
+  assert.deepEqual(row.acknowledgement, acknowledgement);
   assert.throws(() => publishStartedRequest(request, starter, root, { directory }), /exist/i);
   assert.equal(readStarters({ directory }).length, 1);
 });
@@ -105,7 +109,7 @@ test('interrupted launcher requires an exact native intake binding', t => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(directory, 'interrupted.json'))).state, 'started');
   assert.equal(readStarters({ directory })[0].runtimeRunId, null);
   const current = { ...pane, cwd: root };
-  assert.deepEqual(ownedChildren([current], null, { starter, records: readStarters({ directory }) }), []);
+  assert.equal(ownedChildren([current], null, { starter, records: readStarters({ directory }) }).length, 1);
   fs.writeFileSync(file, JSON.stringify({ requestId: request.requestId, request, state: 'started', childPaneId: pane.id, runtimeRunId: pane.runtimeRunId,
     helperBoardSession: 'native-board-session', helperBoardClaimStatus: 'claimed' }));
   const recovered = readStarters({ directory });
@@ -114,9 +118,10 @@ test('interrupted launcher requires an exact native intake binding', t => {
   fs.writeFileSync(file, JSON.stringify({ requestId: request.requestId, request, state: 'started', childPaneId: pane.id, runtimeRunId: 'replacement', helperBoardSession: 'native-board-session', helperBoardClaimStatus: 'claimed' }));
   assert.throws(() => readStarters({ directory }), /Execution identity changed/);
 });
-test('a replacement run in the same pane and an unobserved run cannot inherit ownership', () => {
+test('known replacement runs are refused while older launch replies grant pane ownership', () => {
   assert.deepEqual(ownedChildren([{ ...pane, runtimeRunId: 'replacement' }], null, { starter, records }), []);
-  assert.deepEqual(ownedChildren([pane], null, { starter, records: [{ ...records[0], runtimeRunId: null }] }), []);
+  assert.equal(ownedChildren([pane], null, { starter, records: [{ ...records[0], runtimeRunId: null }] }).length, 1);
+  assert.deepEqual(ownedChildren([{ ...pane, id: 'terminal-other' }], null, { starter, records: [{ ...records[0], runtimeRunId: null }] }), []);
 });
 test('self and legacy parent identity require current independently observed provider presence', () => {
   const own = { ...pane, provider: 'claude', providerPresence: { state: 'running', pid: starter.pid, startTime: starter.startTicks, observedAt: 1000 } };

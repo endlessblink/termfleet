@@ -103,14 +103,16 @@ export function publishStartedRequest(request, starter, requestDirectory, option
 export function settleStarter(requestId, result, { directory = starterDirectory(), runtimeRunId = null } = {}) {
   if (!idOk(requestId)) throw Error('Invalid starter id');
   const file = path.join(directory, `${requestId}.json`), row = read(file);
-  if (row.requestId !== requestId || (result.requestId && result.requestId !== requestId)) throw Error('Starter request mismatch');
+  if (row.requestId !== requestId || result.requestId !== requestId) throw Error('Starter request mismatch');
   if (result.ok === true && (typeof result.childPaneId !== 'string' || !result.childPaneId.startsWith('terminal-'))) throw Error('Launch did not identify its helper');
   if (row.state !== 'pending') {
     if (row.state === 'started' && result.ok === true && row.paneId === result.childPaneId && row.runtimeRunId === runtimeRunId) return row;
     if (row.state === 'failed' && result.ok !== true) return row;
     throw Error('Starter record is already settled differently');
   }
-  const next = { ...row, state: result.ok === true ? 'started' : 'failed', ...(result.ok === true ? { paneId: result.childPaneId, runtimeRunId } : {}) };
+  const next = { ...row, state: result.ok === true ? 'started' : 'failed', ...(result.ok === true ? {
+    paneId: result.childPaneId, runtimeRunId, acknowledgement: { requestId, ok: true, childPaneId: result.childPaneId },
+  } : {}) };
   write(file, next); return next;
 }
 export function readStarters({ directory = starterDirectory(), intakeDirectory = path.dirname(directory) } = {}) {
@@ -128,17 +130,16 @@ export function readStarters({ directory = starterDirectory(), intakeDirectory =
         if (['started', 'attached'].includes(intake.state) && intake.requestId === row.requestId
           && intake.request?.cwd === row.cwd && intake.request?.provider === row.provider
           && intake.request?.createdAt === row.at && intake.childPaneId?.startsWith('terminal-'))
-          row = settleStarter(row.requestId, { ok: true, childPaneId: intake.childPaneId }, { directory, runtimeRunId: intake.runtimeRunId || null });
+          row = settleStarter(row.requestId, { requestId: row.requestId, ok: true, childPaneId: intake.childPaneId }, { directory, runtimeRunId: intake.runtimeRunId || null });
       } catch { /* pending without exact execution evidence grants no close */ }
     }
     if (row.state === 'started') {
       try {
         const intake = read(path.join(intakeDirectory, `${row.requestId}.intake.json`));
-        if (intake.state === 'started' && intake.requestId === row.requestId && intake.childPaneId === row.paneId
-          && intake.request?.cwd === row.cwd && intake.request?.provider === row.provider && intake.request?.createdAt === row.at
-          && typeof intake.runtimeRunId === 'string' && intake.runtimeRunId) {
-          if (row.runtimeRunId && row.runtimeRunId !== intake.runtimeRunId) throw Error('Execution identity changed');
-          if (!row.runtimeRunId) { row = { ...row, runtimeRunId: intake.runtimeRunId }; write(path.join(directory, file), row); }
+        if (['started', 'attached'].includes(intake.state) && intake.requestId === row.requestId && intake.childPaneId === row.paneId
+          && intake.request?.cwd === row.cwd && intake.request?.provider === row.provider && intake.request?.createdAt === row.at) {
+          if (row.runtimeRunId && intake.runtimeRunId && row.runtimeRunId !== intake.runtimeRunId) throw Error('Execution identity changed');
+          if (!row.runtimeRunId && typeof intake.runtimeRunId === 'string' && intake.runtimeRunId) { row = { ...row, runtimeRunId: intake.runtimeRunId }; write(path.join(directory, file), row); }
           if (intake.helperBoardClaimStatus !== 'claimed' || !idOk(intake.helperBoardSession)) return row;
           if (row.boardSession && row.boardSession !== intake.helperBoardSession) throw Error('Board identity changed');
           if (!row.boardSession) { row = { ...row, boardSession: intake.helperBoardSession }; write(path.join(directory, file), row); }
@@ -149,9 +150,10 @@ export function readStarters({ directory = starterDirectory(), intakeDirectory =
   });
 }
 export function recordedChildren(panes, starter, records) {
+  // The acknowledged pane is the ownership unit. Older launchers do not report
+  // a runtime ID; when present it adds a replacement check, not an admission gate.
   return records.filter(r => r.state === 'started' && sameStarter(r.starter, starter)
-    && typeof r.runtimeRunId === 'string' && r.runtimeRunId
-    && panes.some(p => p.id === r.paneId && p.cwd === r.cwd && p.provider === r.provider && p.runtimeRunId === r.runtimeRunId))
+    && panes.some(p => p.id === r.paneId && p.cwd === r.cwd && p.provider === r.provider && (!r.runtimeRunId || p.runtimeRunId === r.runtimeRunId)))
     .map(r => ({ ...r, starterRequestId: r.requestId }));
 }
 
@@ -159,7 +161,7 @@ export function saveStarterClosure(helper, pane, closure, { directory = starterD
   if (!idOk(helper.starterRequestId) || closure?.version !== 1 || closure.paneId !== pane.id || closure.daemonAbsent !== true
     || !Number.isFinite(closure.closedAt) || !idOk(closure.requestId)) throw Error('Terminal end could not be verified; its board claim remains held.');
   const file = path.join(directory, `${helper.starterRequestId}.json`), row = read(file);
-  if (row.paneId !== pane.id || row.cwd !== pane.cwd || row.provider !== pane.provider || !row.runtimeRunId || row.runtimeRunId !== pane.runtimeRunId || !['started', 'closed'].includes(row.state) || !sameStarter(row.starter, helper.starter)) throw Error('Starter binding changed.');
+  if (row.paneId !== pane.id || row.cwd !== pane.cwd || row.provider !== pane.provider || (row.runtimeRunId && row.runtimeRunId !== pane.runtimeRunId) || !['started', 'closed'].includes(row.state) || !sameStarter(row.starter, helper.starter)) throw Error('Starter binding changed.');
   const outcome = { version: 1, requestId: row.requestId, paneId: pane.id, session: row.boardSession || pane.sessionId || null, providerSession: pane.sessionId || null,
     cwd: pane.cwd, runtimeRunId: row.runtimeRunId, closure, outcome: 'closed by its recorded starter after safety checks' };
   if (row.state !== 'closed') write(file, { ...row, state: 'closed', outcome });

@@ -13,7 +13,7 @@ test.after(() => fs.rmSync(process.env.MASTER_PLAN_HOME, { recursive: true, forc
 const { openBoard } = await import(path.join(directory, 'board.mjs'));
 const { startHelper } = await import(path.join(directory, 'helper-lifecycle.mjs'));
 const starter = { kind: 'session', provider: 'claude', pid: 123, startTicks: '44', bootId: 'boot' };
-function fixture(t, native = false) {
+function fixture(t, native = false, withRuntime = true) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'starter-board-'));
   t.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => { const result = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }); assert.equal(result.status, 0, result.stderr); };
@@ -23,8 +23,8 @@ function fixture(t, native = false) {
   const request = { requestId: 'request-1', cwd, provider: 'codex', createdAt: 100 };
   const session = native ? 'tf-helper-terminal-child' : pane.sessionId;
   recordStarter(request, starter, { directory: receipts });
-  settleStarter(request.requestId, { ok: true, childPaneId: pane.id }, { directory: receipts, runtimeRunId: pane.runtimeRunId });
-  if (native) fs.writeFileSync(path.join(cwd, 'request-1.intake.json'), JSON.stringify({ state: 'started', requestId: request.requestId, request, childPaneId: pane.id, runtimeRunId: pane.runtimeRunId, helperBoardSession: session, helperBoardClaimStatus: 'claimed' }), { mode: 0o600 });
+  settleStarter(request.requestId, { requestId: request.requestId, ok: true, childPaneId: pane.id }, { directory: receipts, runtimeRunId: withRuntime ? pane.runtimeRunId : null });
+  if (native) fs.writeFileSync(path.join(cwd, 'request-1.intake.json'), JSON.stringify({ state: withRuntime ? 'started' : 'attached', requestId: request.requestId, request, childPaneId: pane.id, ...(withRuntime ? { runtimeRunId: pane.runtimeRunId } : {}), helperBoardSession: session, helperBoardClaimStatus: 'claimed' }), { mode: 0o600 });
   const helper = { ...readStarters({ directory: receipts })[0], starterRequestId: request.requestId };
   const board = openBoard({ cwd }); t.after(() => board.close());
   startHelper(board, { request: request.requestId, owner: 'helper', session });
@@ -32,8 +32,8 @@ function fixture(t, native = false) {
   return { cwd, receipts, pane, helper, board, closure, save: () => saveStarterClosure(helper, pane, closure, { directory: receipts }) };
 }
 
-for (const native of [false, true]) test(`verified close releases the exact ${native ? 'native board' : 'provider'} session through the real door`, async t => {
-  const f = fixture(t, native), plan = await boardClosePlan(f.pane, f.helper, { directory });
+for (const native of [false, true]) for (const withRuntime of [false, true]) test(`verified close releases the exact ${native ? 'native board' : 'provider'} session through the real door (runtime evidence: ${withRuntime})`, async t => {
+  const f = fixture(t, native, withRuntime), plan = await boardClosePlan(f.pane, f.helper, { directory });
   assert.equal(plan.needed, true);
   assert.equal(f.board.openClaims().length, 1);
   const saved = f.save(); releaseClosedHelper(plan, saved);
@@ -41,6 +41,16 @@ for (const native of [false, true]) test(`verified close releases the exact ${na
   assert.equal(f.board.record('helper-run', 'request-1').result.resultRef, `${saved.file}#outcome`);
   releaseClosedHelper(plan, saved);
   assert.equal((await boardClosePlan(f.pane, { ...f.helper, outcome: saved.outcome }, { directory })).needed, false);
+});
+
+test('verified pane closure without a native runtime releases only its matching claim', async t => {
+  const f = fixture(t);
+  const file = path.join(f.receipts, 'request-1.json');
+  const row = JSON.parse(fs.readFileSync(file)); row.runtimeRunId = null; fs.writeFileSync(file, JSON.stringify(row));
+  f.helper.runtimeRunId = null;
+  const plan = await boardClosePlan(f.pane, f.helper, { directory });
+  releaseClosedHelper(plan, f.save());
+  assert.equal(f.board.openClaims().length, 0);
 });
 
 test('unverified termination and a replaced runtime cannot produce a release receipt', async t => {

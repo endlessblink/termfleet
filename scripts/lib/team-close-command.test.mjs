@@ -37,11 +37,11 @@ test('command refuses another outside session and leaves Noam hand-started panes
   }
   assert.deepEqual(f.events, []);
 });
-test('missing launch execution evidence reports the real blocker without closing', async t => {
+test('matching launch acknowledgement authorizes the starter without a native runtime field', async t => {
   const f = fixture(t); f.row.runtimeRunId = null;
   const result = await runCloseCommand(f.args);
-  assert.equal(result.ok, false); assert.match(result.text, /you started this helper.*exact execution/);
-  assert.deepEqual(f.events, []);
+  assert.equal(result.ok, true, result.text);
+  assert.deepEqual(f.events, ['plan', 'close', 'saved', 'released']);
 });
 test('command protects real uncommitted files before any close or board operation', async t => {
   const f = fixture(t); fs.writeFileSync(path.join(f.cwd, 'unsaved.txt'), 'precious');
