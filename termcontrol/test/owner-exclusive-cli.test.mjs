@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {spawn} from 'node:child_process';
-for(const [command,choice] of [['team',false],['child',false],['team',true]])test(`owner ${command} selector ${choice?'refuses unsupported choices':'reaches one local host reservation without staging'}`,async t=>{
+for(const [command,choice] of [['team',false],['child',false],['team',true]])test(`owner ${command} selector ${choice?'never sends explicit choices to the fixed-profile reservation':'reaches one local host reservation without staging'}`,async t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-owner-cli-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const claim='11111111-1111-4111-8111-111111111111',requestId='22222222-2222-4222-8222-222222222222',paneId='terminal-private';
  const loader=path.join(root,'loader.mjs');fs.writeFileSync(loader,`export async function load(url,c,n){let source;
@@ -13,7 +13,7 @@ for(const [command,choice] of [['team',false],['child',false],['team',true]])tes
  fs.mkdirSync(path.join(root,'data','terminal-workspace'),{recursive:true});fs.writeFileSync(path.join(root,'data','terminal-workspace','workspace.json'),JSON.stringify({groups:[{id:'private-project',name:'P',projectRoot:root}],tabs:[]}));
  const child=spawn(process.execPath,['--experimental-loader',loader,new URL(`../../scripts/termfleet-${command}.mjs`,import.meta.url).pathname,command==='team'?'start':'spawn','--provider','codex','--project-id','private-project','--json',...(choice?['--model','fixture-small','--effort','low']:[])],{env:{...process.env,NODE_OPTIONS:`--experimental-loader ${loader}`,TERMFLEET_BOT_CALLER_TOKEN:'a'.repeat(64),TERMFLEET_BOT_BRIDGE_URL:`http://127.0.0.1:${server.address().port}`,XDG_DATA_HOME:path.join(root,'data'),TC_CONFIG_DIR:path.join(root,'config')},stdio:['ignore','pipe','pipe']});
  let out='',err='';child.stdout.on('data',b=>out+=b);child.stderr.on('data',b=>err+=b);const status=await new Promise(r=>child.on('close',r));
- if(choice){assert.equal(status,2,err);assert.match(err,/reserved owner-request launch does not accept --model or --effort/i);assert.equal(calls.some(c=>c.url==='/api/bot/assignment/start'),false);return;}
+ if(choice){assert.equal(status,2,err);assert.match(err,/no request of his to start from/i);assert.equal(calls.some(c=>c.url==='/api/bot/assignment/start'),false);return;}
  assert.equal(status,0,err);const result=JSON.parse(out);assert.equal(result.received,false);assert.equal(result.state,'reserved-unsent');
  assert.deepEqual(calls.map(c=>[c.url,c.body.op??null,c.body.state??null]),[['/api/bot/start','ask',null],['/api/bot/assignment/start',null,null],['/api/bot/start','settle','asked']],'one entry: asked, and a reserved card is not a started terminal');
  assert.deepEqual(calls[1].body,{assignmentId:claim,projectId:'private-project'});assert.equal(calls[0].body.form,'own-words');assert.equal(calls[2].body.assignmentId,claim);

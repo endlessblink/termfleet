@@ -656,8 +656,8 @@ async function main(argv) {
       // The task is Noam's own request words, nothing else. In a turn that holds his claim the keeper verifies the launch itself;
       // where it cannot (it has no launch source, or cannot see this turn), the same words start through the ordinary launch.
       const scope = botFolder() ? resolveBotCaller()?.workflowScope : null, claimed = scope?.kind === 'owner-request-v1' ? scope : null;
-      if (claimed && flags.provider === 'codex' && flags.req === undefined) {
-        if (flags.model !== undefined || flags.effort !== undefined) fail('Not started: the reserved owner-request launch does not accept --model or --effort yet. Use --req with the request number for an ordinary launch with an explicit choice.', 2);
+      // Explicit choices use the ordinary launch contract; the keeper reservation has a fixed profile.
+      if (claimed && flags.provider === 'codex' && flags.req === undefined && flags.model === undefined && flags.effort === undefined) {
         const { startOwnerAssignment } = await import('./lib/owner-report-client.mjs');
         const receipt = await startOwnerAssignment(claimed.claimId, byProject);
         if (receipt.ok || !KEEPER_CANNOT_VERIFY.has(receipt.code)) {
