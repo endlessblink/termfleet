@@ -225,7 +225,12 @@ fn change(record: &Value, state: &str, now_ms: u128, extra: Value) -> Value {
     next
 }
 
-fn resolve_helper_board_session(request: &SimpleRequest, child_pane_id: &str) -> String {
+/// Return the helper's exact provider session id when known at launch time
+/// (`providerSessionId` or `resume`). For a brand-new helper whose provider
+/// session id does not exist yet, returns `None` so we NEVER create an orphan
+/// board claim bound to a synthetic pane/request id that the helper's own
+/// process cannot write under or release (opus builder report, 29 Nov 15:08).
+fn resolve_helper_board_session(request: &SimpleRequest) -> Option<String> {
     if let Some(explicit) = request
         .raw
         .get("providerSessionId")
@@ -233,12 +238,12 @@ fn resolve_helper_board_session(request: &SimpleRequest, child_pane_id: &str) ->
         .map(str::trim)
         .filter(|s| !s.is_empty() && s.len() <= 200)
     {
-        return explicit.to_owned();
+        return Some(explicit.to_owned());
     }
     if let Some(resumed) = request.resume.as_deref().filter(|s| !s.trim().is_empty()) {
-        return resumed.to_owned();
+        return Some(resumed.to_owned());
     }
-    child_pane_id.to_owned()
+    None
 }
 
 fn started_result(record: &Value, pane: &str) -> Value {
@@ -303,35 +308,38 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
     });
     match outcome {
         Ok(runtime_run_id) => {
-            // S2.123 — Bind a board helper claim to the original child requestId
-            // and exact provider/helper session (never the starter's), fail-open
-            // if outside a git repo or gate off.
-            let helper_board_session = resolve_helper_board_session(request, &child_pane_id);
+            // S2.123 — Only bind a board helper claim at launch when the exact
+            // provider session id is already known (resume / providerSessionId).
+            // Brand-new helpers do not have a session id yet; deferring avoids
+            // orphan claims bound to a request/pane id that lock the folder.
+            let helper_board_session = resolve_helper_board_session(request);
             let starter_session = std::env::var("CODEX_THREAD_ID")
                 .or_else(|_| std::env::var("CLAUDE_CODE_SESSION_ID"))
                 .or_else(|_| std::env::var("MASTER_PLAN_SESSION"))
                 .ok();
-            let claim_status = if let Some(door) = crate::board_helper_lifecycle::default_board_door_path() {
-                let claim = crate::board_helper_lifecycle::HelperStartClaim {
-                    request: id.to_owned(),
-                    owner: format!("termfleet-{} helper", request.provider),
-                    task: request.raw.get("taskId").and_then(Value::as_str).map(str::to_owned),
-                    session: helper_board_session.clone(),
-                    cwd: PathBuf::from(&request.cwd),
-                };
-                match crate::board_helper_lifecycle::invoke_board_helper_start(
-                    &door,
-                    &claim,
-                    starter_session.as_deref(),
-                ) {
-                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::Applied(_)) => "claimed",
-                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedOff) => "skipped-off",
-                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedNoDoor) => "skipped-no-door",
-                    Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::FailedOpen(_)) => "failed-open",
-                    Err(_) => "refused",
+            let claim_status = match (&helper_board_session, crate::board_helper_lifecycle::default_board_door_path()) {
+                (None, _) => "deferred-to-helper",
+                (Some(session), Some(door)) => {
+                    let claim = crate::board_helper_lifecycle::HelperStartClaim {
+                        request: id.to_owned(),
+                        owner: format!("termfleet-{} helper", request.provider),
+                        task: request.raw.get("taskId").and_then(Value::as_str).map(str::to_owned),
+                        session: session.clone(),
+                        cwd: PathBuf::from(&request.cwd),
+                    };
+                    match crate::board_helper_lifecycle::invoke_board_helper_start(
+                        &door,
+                        &claim,
+                        starter_session.as_deref(),
+                    ) {
+                        Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::Applied(_)) => "claimed",
+                        Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedOff) => "skipped-off",
+                        Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::SkippedNoDoor) => "skipped-no-door",
+                        Ok(crate::board_helper_lifecycle::BoardLifecycleOutcome::FailedOpen(_)) => "failed-open",
+                        Err(_) => "refused",
+                    }
                 }
-            } else {
-                "skipped-no-door"
+                (Some(_), None) => "skipped-no-door",
             };
             let started_record = change(
                 &record,
@@ -842,7 +850,8 @@ mod tests {
         tick(&d, 1_000_600, &fake);
         let result2 = result_of(&d, &id2);
         assert_eq!(result2["helperBoardRequest"], "req-boardid-0008");
-        assert_eq!(result2["helperBoardSession"], result2["childPaneId"]);
+        assert!(result2["helperBoardSession"].is_null());
+        assert_eq!(result2["helperBoardClaimStatus"], "deferred-to-helper");
         let expected_run = format!("run-{}", result2["childPaneId"].as_str().unwrap());
         assert_eq!(result2["runtimeRunId"], expected_run);
         let intake2 = read_record(&record_path(&d, &id2)).unwrap();

@@ -232,12 +232,28 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
     if candidates!=vec![(input.provider_pid,Some("codex"))]{return Err("agent_input_provider_ambiguous_or_changed".into());}
     let mut identity = None;
     let mut count = 0;
+    // Collect open rollout headers first so multi-hop sub-agent chains
+    // (main -> sub-agent -> guardian) can be resolved against all open
+    // rollouts in the same process regardless of /proc/<pid>/fd iteration order.
+    struct OpenRollout {
+        path: std::path::PathBuf,
+        target: std::path::PathBuf,
+        name: String,
+        before_dev: u64,
+        before_ino: u64,
+        header_type: Option<String>,
+        id: Option<String>,
+        parent_thread_id: Option<String>,
+    }
+    let mut rollouts: Vec<OpenRollout> = Vec::new();
     for entry in fs::read_dir(format!("/proc/{}/fd", input.provider_pid)).map_err(|_| "agent_input_session_unknown")? {
         count += 1;
-        if count > 256 || Instant::now() > deadline { return Err("agent_input_session_unknown".into()); }
+        // Raised from 256 to 512: live Codex builders with nested sub-agents
+        // routinely hold 220+ open FDs.
+        if count > 512 || Instant::now() > deadline { return Err("agent_input_session_unknown".into()); }
         let path = entry.map_err(|_| "agent_input_session_unknown")?.path();
         let target = fs::read_link(&path).map_err(|_| "agent_input_session_unknown")?;
-        let Some(name) = target.file_name().and_then(|name| name.to_str()) else { continue; };
+        let Some(name) = target.file_name().and_then(|name| name.to_str()).map(str::to_owned) else { continue; };
         if !name.starts_with("rollout-") || !name.ends_with(".jsonl") { continue; }
         let mut file = OpenOptions::new().read(true).custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
             .open(&path).map_err(|_| "agent_input_session_unknown")?;
@@ -256,14 +272,39 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
         }
         if !complete { return Err("agent_input_session_unknown".into()); }
         let header: serde_json::Value = serde_json::from_slice(&header).map_err(|_| "agent_input_session_unknown")?;
-        // A sub-agent of the bound conversation keeps its own file open in the same process; it names the bound one as its parent.
-        if header["type"] == "session_meta" && header["payload"]["id"].as_str() != Some(input.session_id.as_str())
-            && header["payload"]["parent_thread_id"].as_str() == Some(input.session_id.as_str()) { continue; }
-        if header["type"] != "session_meta" || header["payload"]["id"].as_str() != Some(input.session_id.as_str())
-            || !name.ends_with(&format!("-{}.jsonl", input.session_id)) { return Err("agent_input_session_changed".into()); }
-        let after = fs::metadata(&path).map_err(|_| "agent_input_session_unknown")?;
-        let source = (before.dev(), before.ino());
-        if source != (after.dev(), after.ino()) || fs::read_link(&path).ok().as_ref() != Some(&target)
+        rollouts.push(OpenRollout {
+            path,
+            target,
+            name,
+            before_dev: before.dev(),
+            before_ino: before.ino(),
+            header_type: header["type"].as_str().map(str::to_owned),
+            id: header["payload"]["id"].as_str().map(str::to_owned),
+            parent_thread_id: header["payload"]["parent_thread_id"].as_str().map(str::to_owned),
+        });
+    }
+    let parent_map: std::collections::HashMap<&str, &str> = rollouts
+        .iter()
+        .filter(|r| r.header_type.as_deref() == Some("session_meta"))
+        .filter_map(|r| Some((r.id.as_deref()?, r.parent_thread_id.as_deref()?)))
+        .collect();
+    for rollout in &rollouts {
+        // Any descendant sub-agent (e.g. main -> sub-agent -> guardian) whose
+        // parent_thread_id chain reaches the bound conversation is skipped.
+        if rollout.header_type.as_deref() == Some("session_meta")
+            && rollout.id.as_deref().is_some_and(|id| is_descendant_codex_rollout(&input.session_id, id, &parent_map))
+        {
+            continue;
+        }
+        if rollout.header_type.as_deref() != Some("session_meta")
+            || rollout.id.as_deref() != Some(input.session_id.as_str())
+            || !rollout.name.ends_with(&format!("-{}.jsonl", input.session_id))
+        {
+            return Err("agent_input_session_changed".into());
+        }
+        let after = fs::metadata(&rollout.path).map_err(|_| "agent_input_session_unknown")?;
+        let source = (rollout.before_dev, rollout.before_ino);
+        if source != (after.dev(), after.ino()) || fs::read_link(&rollout.path).ok().as_ref() != Some(&rollout.target)
             || identity.is_some_and(|previous| previous != source) { return Err("agent_input_session_changed".into()); }
         identity = Some(source);
     }
@@ -276,6 +317,54 @@ fn verify_managed_codex_input(input: &AgentSessionInput) -> Result<(), String> {
 
 #[cfg(not(target_os = "linux"))]
 fn verify_managed_codex_input(_: &AgentSessionInput) -> Result<(), String> { Err("agent_input_platform_unsupported".into()) }
+
+/// Returns true when `candidate_id` is a non-root descendant of `root_session_id`
+/// in the `parent_thread_id` graph of conversation rollouts open in the same
+/// Codex process (e.g. `main -> sub-agent -> guardian`). Stops on cycles.
+fn is_descendant_codex_rollout(
+    root_session_id: &str,
+    candidate_id: &str,
+    parent_map: &std::collections::HashMap<&str, &str>,
+) -> bool {
+    if candidate_id == root_session_id {
+        return false;
+    }
+    let mut visited = std::collections::HashSet::new();
+    let mut current = candidate_id;
+    while visited.insert(current) {
+        let Some(&parent) = parent_map.get(current) else {
+            return false;
+        };
+        if parent == root_session_id {
+            return true;
+        }
+        current = parent;
+    }
+    false
+}
+
+#[cfg(test)]
+mod codex_rollout_chain_tests {
+    use super::is_descendant_codex_rollout;
+    use std::collections::HashMap;
+
+    #[test]
+    fn main_sub_guardian_chain_is_accepted_and_cycles_or_foreign_rejected() {
+        let mut parents = HashMap::new();
+        parents.insert("sub-1", "main-1");
+        parents.insert("guardian-1", "sub-1");
+        parents.insert("cycle-a", "cycle-b");
+        parents.insert("cycle-b", "cycle-a");
+        parents.insert("foreign-sub", "other-main");
+
+        assert!(!is_descendant_codex_rollout("main-1", "main-1", &parents));
+        assert!(is_descendant_codex_rollout("main-1", "sub-1", &parents));
+        assert!(is_descendant_codex_rollout("main-1", "guardian-1", &parents));
+        assert!(!is_descendant_codex_rollout("main-1", "cycle-a", &parents));
+        assert!(!is_descendant_codex_rollout("main-1", "foreign-sub", &parents));
+        assert!(!is_descendant_codex_rollout("main-1", "unlinked", &parents));
+    }
+}
 
 impl ManagedAgentLaunch {
     pub fn new(provider: &str, task: &str, model: Option<String>) -> Self {
