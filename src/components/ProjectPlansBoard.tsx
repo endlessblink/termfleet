@@ -110,6 +110,7 @@ export function ProjectPlansBoard() {
   const [userSwitchedProject, setUserSwitchedProject] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
   const [pickerTab, setPickerTab] = useState<"pinned" | "all">("pinned");
+  const [showPlanlessProjects, setShowPlanlessProjects] = useState(false);
   const [taskQuery, setTaskQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
@@ -175,14 +176,23 @@ export function ProjectPlansBoard() {
     [roots, openCountByRoot],
   );
 
+  const projectsWithPlan = useMemo(
+    () => [...activePlanProjects, ...otherProjects].filter((r) => (plans[r]?.length ?? 0) > 0),
+    [activePlanProjects, otherProjects, plans],
+  );
+  const planlessCount = useMemo(
+    () => [...activePlanProjects, ...otherProjects].filter((r) => r in plans && (plans[r]?.length ?? 0) === 0).length,
+    [activePlanProjects, otherProjects, plans],
+  );
+
   const currentProject = projectRoot?.replace(/\/+$/, "") ?? "";
   const activeProject =
-    selectedProject && roots.includes(selectedProject)
+    selectedProject && roots.includes(selectedProject) && (showPlanlessProjects || !(selectedProject in plans) || (plans[selectedProject]?.length ?? 0) > 0)
       ? selectedProject
       : discoveryReady
-        ? roots.includes(currentProject)
+        ? roots.includes(currentProject) && (plans[currentProject]?.length ?? 0) > 0
           ? currentProject
-          : activePlanProjects[0] ?? roots[0] ?? ""
+          : projectsWithPlan[0] ?? activePlanProjects[0] ?? roots[0] ?? ""
         : "";
 
   const chooseProject = (root: string) => {
@@ -210,13 +220,13 @@ export function ProjectPlansBoard() {
   };
 
   const allOrderedProjects = useMemo(
-    () => [...activePlanProjects, ...otherProjects],
-    [activePlanProjects, otherProjects],
+    () => (showPlanlessProjects ? [...activePlanProjects, ...otherProjects] : projectsWithPlan),
+    [activePlanProjects, otherProjects, projectsWithPlan, showPlanlessProjects],
   );
 
   const existingPinnedProjects = useMemo(
-    () => pinnedRoots.filter((r) => roots.includes(r)),
-    [pinnedRoots, roots],
+    () => pinnedRoots.filter((r) => allOrderedProjects.includes(r)),
+    [pinnedRoots, allOrderedProjects],
   );
 
   const visiblePickerProjects = useMemo(() => {
@@ -232,8 +242,8 @@ export function ProjectPlansBoard() {
     if (existingPinnedProjects.length > 0) {
       return existingPinnedProjects;
     }
-    return activePlanProjects.length > 0 ? activePlanProjects : otherProjects;
-  }, [allOrderedProjects, existingPinnedProjects, activePlanProjects, otherProjects, projectQuery, pickerTab]);
+    return projectsWithPlan;
+  }, [allOrderedProjects, existingPinnedProjects, projectsWithPlan, projectQuery, pickerTab]);
 
   const tasks = useMemo<ProjectTask[]>(() => {
     if (!activeProject) return [];
@@ -410,6 +420,20 @@ export function ProjectPlansBoard() {
             );
           })}
         </nav>
+
+        {planlessCount > 0 && (
+          <button
+            type="button"
+            className="tb-pmore"
+            onClick={() => setShowPlanlessProjects((value) => !value)}
+          >
+            <span>
+              {showPlanlessProjects
+                ? "הסתר פרויקטים ללא תוכנית"
+                : `הצג גם פרויקטים ללא תוכנית (${planlessCount})`}
+            </span>
+          </button>
+        )}
 
         <p className="tb-pnote">הסדר קבוע. בחירה רק מסמנת, שום דבר לא זז.</p>
       </aside>
