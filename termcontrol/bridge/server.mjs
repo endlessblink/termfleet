@@ -51,6 +51,8 @@ import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
 import { inputReach } from './agent-input.mjs';
+import { normalizeStartupPolicy } from './startup-policy.mjs';
+import { work as boardWorkOverview, folders as boardFoldersOverview } from '../../tools/master-plan-board/overview.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
 import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
@@ -1231,6 +1233,30 @@ const handle = async (req, res) => {
     const unsubscribe=subscribeSessionEventHeads(name=>{if(res.writableLength>1048576){res.destroy();return;}res.write(`data: ${JSON.stringify(name)}\n\n`);});
     const heartbeat=setInterval(()=>res.write(': heartbeat\n\n'),15000);
     req.on('close',()=>{unsubscribe();clearInterval(heartbeat);});return;
+  }
+  if (url.pathname === '/api/board/work' && req.method === 'GET') {
+    const cwd = String(url.searchParams.get('cwd') || path.resolve(here, '..', '..'));
+    try {
+      const lines = boardWorkOverview({ cwd });
+      const folderLines = boardFoldersOverview({ cwd });
+      return json(res, 200, { project: path.basename(cwd), lines, folderLines });
+    } catch (error) {
+      return json(res, 200, { project: path.basename(cwd), lines: [], folderLines: [], error: String(error?.message || error) });
+    }
+  }
+  if (url.pathname === '/api/startup-policy' && req.method === 'GET') {
+    const file = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'startup-policy.json');
+    let raw = null;
+    try { raw = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { raw = null; }
+    return json(res, 200, normalizeStartupPolicy(raw));
+  }
+  if (url.pathname === '/api/startup-policy' && req.method === 'POST') {
+    const body = await readJson(req);
+    const next = normalizeStartupPolicy(body);
+    const file = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'startup-policy.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
+    return json(res, 200, next);
   }
   if (url.pathname === '/api/panes') {
     const inventory = await currentPanes();const daemon=inventory.daemon;const history=visits.read(currentUser(req).id);const panes=inventory.panes.map(p=>({...p,lastUsedAt:history[p.id] || null,...(p.provider && p.provider !== 'shell' && p.providerPresence ? { inputReach: inputReach(p) } : {})}));

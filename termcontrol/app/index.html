@@ -2191,7 +2191,11 @@ document.addEventListener('click',e=>{const h=e.target.closest?.('.a-rout-h');if
   if(mid){if(open)openRoutineRows.add(mid);else openRoutineRows.delete(mid);}});
 import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
 import { resolveTerminalState, cleanTerminalHeadline, terminalStatusPresentation, phoneTerminalCss } from '/app/terminal-state.mjs';
-{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss;document.head.append(st);}
+import { renderStartupQuestion, renderStartupSetting } from '/app/startup-questions.mjs';
+import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-what.mjs';
+{const link=document.createElement('link');link.rel='stylesheet';link.href='/app/startup-questions.css';document.head.append(link);}
+{const st=document.createElement('style');st.textContent=taskCardCss+chatColumnCss+housekeepingCss+reportRowsCss+phoneTerminalCss+whoWorksOnWhatCss;document.head.append(st);}
+window.__termcontrolApprovedScreens={renderStartupQuestion,renderStartupSetting,renderWhoWorksOnWhatHtml};
 let releaseWorkDashboard=null;
 const main = document.getElementById('main');
 const routinesLine = document.getElementById('routines-line');

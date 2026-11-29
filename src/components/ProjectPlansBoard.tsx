@@ -42,6 +42,7 @@ import {
   TaskCard,
   type ProjectTask,
 } from "./ProjectPlansBoardCard";
+import { WhoWorksOnWhatPanel } from "./WhoWorksOnWhatPanel";
 import "./ProjectPlansBoard.css";
 
 const INITIAL_VISIBLE_PER_COLUMN = 8;
@@ -116,6 +117,7 @@ export function ProjectPlansBoard() {
   const [copiedProjectRoot, setCopiedProjectRoot] = useState<string | null>(null);
   const [taskQuery, setTaskQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [whoWorksView, setWhoWorksView] = useState(false);
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilterValue>("all");
   const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
@@ -496,6 +498,15 @@ export function ProjectPlansBoard() {
           <button
             type="button"
             className="tb-filt"
+            aria-pressed={whoWorksView}
+            onClick={() => setWhoWorksView((value) => !value)}
+          >
+            <span>מי עובד על מה</span>
+          </button>
+
+          <button
+            type="button"
+            className="tb-filt"
             aria-pressed={filtersOpen || hasActiveFilter}
             onClick={() => setFiltersOpen((value) => !value)}
           >
@@ -587,6 +598,11 @@ export function ProjectPlansBoard() {
             <AlertCircle size={20} />
             <h2>אין משימות בתוכנית של הפרויקט הזה</h2>
           </div>
+        ) : whoWorksView ? (
+          <WhoWorksOnWhatPanel
+            projectName={projectNameFromRoot(selectedProject)}
+            tasks={tasks}
+          />
         ) : (
           <div className="tb-board" style={{ gridTemplateColumns: boardGridColumns }}>
             {visibleColumnDefs.map((col) => {
