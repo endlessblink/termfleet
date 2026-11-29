@@ -657,6 +657,7 @@ async function main(argv) {
       // where it cannot (it has no launch source, or cannot see this turn), the same words start through the ordinary launch.
       const scope = botFolder() ? resolveBotCaller()?.workflowScope : null, claimed = scope?.kind === 'owner-request-v1' ? scope : null;
       if (claimed && flags.provider === 'codex' && flags.req === undefined) {
+        if (flags.model !== undefined || flags.effort !== undefined) fail('Not started: the reserved owner-request launch does not accept --model or --effort yet. Use --req with the request number for an ordinary launch with an explicit choice.', 2);
         const { startOwnerAssignment } = await import('./lib/owner-report-client.mjs');
         const receipt = await startOwnerAssignment(claimed.claimId, byProject);
         if (receipt.ok || !KEEPER_CANNOT_VERIFY.has(receipt.code)) {

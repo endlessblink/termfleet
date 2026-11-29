@@ -19,9 +19,15 @@ async function scenario() {
   const o = JSON.parse(process.env.START_DOOR_CASE), id = '92e6640f5c55';
 const root = fs.mkdtempSync('/tmp/tc-sd-');
 const b = await movedBotBridge({ root, id, automatic: true });
+const codexHome = path.join(b.home, '.codex'), shim = path.join(root, 'fixture-home.mjs');
+fs.mkdirSync(codexHome, { recursive: true });
+fs.writeFileSync(path.join(codexHome, 'models_cache.json'), JSON.stringify({ client_version: 'fixture', fetched_at: new Date().toISOString(), models: [{ slug: 'fixture-small', visibility: 'list', priority: 1, default_reasoning_level: 'low', supported_reasoning_levels: [{ effort: 'low' }] }] }));
+fs.writeFileSync(shim, `import os from 'node:os';const original=os.userInfo;os.userInfo=()=>({...original(),homedir:${JSON.stringify(b.home)}});`);
+b.env.CODEX_HOME = codexHome;
+b.env.NODE_OPTIONS = `${b.env.NODE_OPTIONS || ''} --import ${shim}`.trim();
   // Its own stand-in bot: the turn runs the one command of this case and says how it ended.
   fs.writeFileSync(path.join(root, 'bin/codex'), `#!${process.execPath}
-const fs=require('node:fs');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;const say=o=>console.log(JSON.stringify(o));
+if(process.argv.includes('--version')){console.log('codex-cli fixture');process.exit(0);}const fs=require('node:fs');(async()=>{let stdin='';if(process.argv.at(-1)==='-')for await(const p of process.stdin)stdin+=p;const say=o=>console.log(JSON.stringify(o));
 fs.appendFileSync(${JSON.stringify(path.join(root, 'launches'))},JSON.stringify({prompt:stdin||process.argv.at(-1)})+'\\n');say({type:'thread.started',thread_id:require('node:crypto').randomUUID()});
 const c=JSON.parse(fs.readFileSync(${JSON.stringify(path.join(root, 'command.json'))},'utf8')),r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(path.join(repo, 'scripts'))}+'/'+c.script,...c.args],{encoding:'utf8',cwd:c.cwd});
 fs.writeFileSync(${JSON.stringify(path.join(root, 'command-result.json'))},JSON.stringify({status:r.status,out:r.stdout,err:r.stderr}));
@@ -46,7 +52,7 @@ try {
     fs.writeFileSync(path.join(requests, '.listener'), String(Date.now()));
     for (const name of fs.readdirSync(requests).filter((n) => n.endsWith('.request.json'))) {
       const request = JSON.parse(fs.readFileSync(path.join(requests, name), 'utf8')); taken.push(request); try { tasks.set(request.task, fs.readFileSync(/Read (\S+\.md)/.exec(request.task)[1], 'utf8')); } catch { /* short task */ } fs.rmSync(path.join(requests, name));
-      fs.writeFileSync(path.join(requests, `${request.requestId}.result.json`), JSON.stringify(o.refuse ? { requestId: request.requestId, ok: false, detail: o.refuse } : { requestId: request.requestId, ok: true, childPaneId: 'terminal-standin', childTabId: 'tab', provider: request.provider }));
+      fs.writeFileSync(path.join(requests, `${request.requestId}.result.json`), JSON.stringify(o.refuse ? { requestId: request.requestId, ok: false, detail: o.refuse } : { requestId: request.requestId, ok: true, childPaneId: 'terminal-standin', childTabId: 'tab', provider: request.provider, model: request.model, effort: request.effort }));
     }
   }, 200);
   await b.start();
@@ -69,7 +75,7 @@ const run = (o) => new Promise((resolve, reject) => {
   c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; });
   c.on('close', () => { try { resolve(JSON.parse(out.trim().split('\n').at(-1))); } catch { reject(Error(`scenario: ${err.slice(-800)} ${out.slice(-300)}`)); } });
 });
-const start = (...extra) => ({ command: { args: ['start', '--provider', 'codex', '--why', 'a small well specified check', '--task', 'Look at the project and report one line', '--cwd', '$PROJECT', '--no-req', 'a private check', '--no-wait', ...extra] } });
+const start = (...extra) => ({ command: { args: ['start', '--provider', 'codex', '--model', 'fixture-small', '--effort', 'low', '--why', 'a small well specified check', '--task', 'Look at the project and report one line', '--cwd', '$PROJECT', '--no-req', 'a private check', '--no-wait', ...extra] } });
 const answer = (r) => ({ status: r.status, started: r.requests.length, helpers: r.helpers, handoffs: r.handoffs, entries: r.entries.map((e) => [e.state, e.reason ?? null, e.pane ?? null]), shown: r.shown });
 const question = { id: 'q1', at: 2, role: 'bot', text: '', question: { text: 'May I publish it?', options: ['Approve', 'Decline'] } };
 
@@ -85,15 +91,15 @@ test('a refused start is stored with its plain reason, and the reason reaches th
   for (const o of [{}, { moved: true, leftover: true }]) {
     const app = await run({ ...start(), ...o, refuse: 'Codex launch denied: the plan limit is reached' });
     assert.equal(app.status, 3); assert.equal(app.entries.length, 1); assert.equal(app.entries[0].state, 'refused'); assert.match(app.entries[0].reason, /plan limit is reached/); assert.match(app.err, /plan limit is reached/);
-    const why = await run({ ...o, command: { args: ['start', '--provider', 'codex', '--task', 'x', '--cwd', '$PROJECT', '--no-req', 'private', '--no-wait'] } });
+    const why = await run({ ...o, command: { args: ['start', '--provider', 'codex', '--model', 'fixture-small', '--effort', 'low', '--task', 'x', '--cwd', '$PROJECT', '--no-req', 'private', '--no-wait'] } });
     assert.notEqual(why.status, 0); assert.equal(why.requests.length, 0); assert.deepEqual(why.entries.map((e) => e.state), ['refused']); assert.ok(why.entries[0].reason.length > 10);
-    const folder = await run({ ...o, command: { args: ['start', '--provider', 'codex', '--why', 'a small well specified check', '--task', 'x', '--cwd', '/nowhere-at-all', '--no-req', 'private', '--no-wait'] } });
+    const folder = await run({ ...o, command: { args: ['start', '--provider', 'codex', '--model', 'fixture-small', '--effort', 'low', '--why', 'a small well specified check', '--task', 'x', '--cwd', '/nowhere-at-all', '--no-req', 'private', '--no-wait'] } });
     assert.deepEqual(folder.entries.map((e) => e.state), ['refused']); assert.match(folder.entries[0].reason, /does not exist/);
   }
 });
 
 test('a start by project uses his own request words, through the same door, and waits for an open approval', { timeout: 240000 }, async () => {
-  const command = { args: ['start', '--provider', 'codex', '--project-id', 'private-project', '--json', '--no-wait'] };
+  const command = { args: ['start', '--provider', 'codex', '--model', 'fixture-small', '--effort', 'low', '--project-id', 'private-project', '--why', 'a small well specified check', '--json', '--no-wait'] };
   for (const o of [{}, { leftover: true, moved: true }]) {
     const r = await run({ ...o, command });
     assert.equal(r.status, 0, r.err); assert.equal(r.requests.length, 1); assert.deepEqual([r.requests[0].cwd, r.requests[0].near], ['project', true]); assert.match(r.requests[0].task, /RUNCMD now/);
@@ -105,7 +111,7 @@ test('a start by project uses his own request words, through the same door, and 
 
 test('the child command goes through the same door', { timeout: 120000 }, async () => {
   for (const o of [{}, { leftover: true }]) {
-    const r = await run({ ...o, command: { script: 'termfleet-child.mjs', args: ['spawn', '--provider', 'codex', '--why', 'a small well specified check', '--task', 'Look at it', '--cwd', '$PROJECT'] } });
+    const r = await run({ ...o, command: { script: 'termfleet-child.mjs', args: ['spawn', '--provider', 'codex', '--model', 'fixture-small', '--effort', 'low', '--why', 'a small well specified check', '--task', 'Look at it', '--cwd', '$PROJECT'] } });
     assert.equal(r.status, 0, r.err); assert.deepEqual(r.entries.map((e) => [e.state, e.pane]), [['started', 'terminal-standin']]);
   }
 });
