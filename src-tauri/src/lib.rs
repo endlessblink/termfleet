@@ -2,6 +2,7 @@ mod cockpit_health;
 mod agent_connect;
 mod agent_lifecycle;
 mod bidi;
+pub mod board_helper_lifecycle;
 mod cpu_priority;
 mod commands;
 mod mutation_lock;
@@ -29,6 +30,7 @@ mod search;
 mod scoped_provider_receipt;
 mod session_events;
 mod session_native;
+pub mod startup_menu_input;
 mod user_config;
 pub mod vt_grid;
 #[cfg(target_os = "linux")]

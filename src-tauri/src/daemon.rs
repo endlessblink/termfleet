@@ -123,6 +123,7 @@ pub enum DaemonRequest {
     EnsureManagedAgentSession { id:String, cwd:Option<String>, launch:crate::pty::ManagedAgentLaunch, cols:Option<u16>, rows:Option<u16> },
     EnsureShellAfterAgentExit { id:String, #[serde(rename="runtimeRunId")] runtime_run_id:String, cols:Option<u16>, rows:Option<u16> },
     WriteAgentSession(crate::pty::AgentSessionInput),
+    WriteStartupMenuInput(crate::startup_menu_input::StartupMenuInput),
     InputStream {
         id: String,
     },
@@ -433,7 +434,7 @@ pub(crate) fn send_existing_managed_request(request:DaemonRequest)->Result<Daemo
 }
 fn send_existing_managed_at(socket_path:&std::path::Path,request:DaemonRequest)->Result<DaemonResponse,String>{
     if !matches!(&request,DaemonRequest::EnsureManagedAgentSession{..}|DaemonRequest::EnsureShellAfterAgentExit{..}|
-        DaemonRequest::WriteAgentSession(_)|DaemonRequest::ListSessions|DaemonRequest::ExclusiveOwnerLaunch(_)|DaemonRequest::ExclusiveOwnerSnapshot(_)){return Err("managed transport rejects unrelated request".into());}
+        DaemonRequest::WriteAgentSession(_)|DaemonRequest::WriteStartupMenuInput(_)|DaemonRequest::ListSessions|DaemonRequest::ExclusiveOwnerLaunch(_)|DaemonRequest::ExclusiveOwnerSnapshot(_)){return Err("managed transport rejects unrelated request".into());}
     let mut stream=daemon_ipc::connect(socket_path).map_err(|_|"existing daemon unavailable; managed effect not initiated")?;
     stream.set_read_timeout(Some(Duration::from_secs(3))).map_err(|e|e.to_string())?;
     stream.set_write_timeout(Some(Duration::from_secs(3))).map_err(|e|e.to_string())?;
@@ -1133,6 +1134,10 @@ fn handle_daemon_request(
         }
         DaemonRequest::WriteAgentSession(input) => {
             pty_manager.write_agent_session(input)?;
+            DaemonResponse::WriteSession{ok:true}
+        }
+        DaemonRequest::WriteStartupMenuInput(input) => {
+            pty_manager.write_startup_menu_input(input)?;
             DaemonResponse::WriteSession{ok:true}
         }
         DaemonRequest::WriteSession { id, data } => {

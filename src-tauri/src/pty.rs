@@ -2202,6 +2202,49 @@ impl PtyManager {
             .map_err(|_|"agent_input_write_outcome_unknown; do not retry or replay".into())
     }
 
+    /// S2.106 — Narrow pre-conversation input boundary for managed agents stuck
+    /// on a recognised startup menu ("Hooks need review", "trust this folder").
+    pub fn write_startup_menu_input(&self, input: crate::startup_menu_input::StartupMenuInput) -> Result<(), String> {
+        let _operation = self.ordinary_operation()?;
+        if self.scoped_helper_target_reserved(&input.id) {
+            return Err("scoped_input_denied".into());
+        }
+        self.deny_protected_effect(&input.id)?;
+        crate::startup_menu_input::validate_startup_menu_request(&input)?;
+        let (writer, child, terminal, _lease) = {
+            let mut registry = self.ptys.lock().map_err(|_| "startup_menu_registry_unavailable")?;
+            let entry = registry.get_mut(&input.id).ok_or("startup_menu_original_run_unavailable")?;
+            // Launch provenance: ONLY terminals TermFleet itself launched as a managed agent.
+            if entry.managed_agent.as_ref().is_none_or(|launch| launch.provider != input.provider) {
+                return Err("startup_menu_launch_provenance_missing; only TermFleet-started managed agents are eligible".into());
+            }
+            if entry.runtime_run_id != input.runtime_run_id || entry.ended.load(Ordering::Acquire) {
+                return Err("startup_menu_original_run_ended_or_changed; nothing was sent".into());
+            }
+            let child = entry.child.clone();
+            if child.try_lock().ok().and_then(|mut c| if matches!(c.try_wait(), Ok(None)) { c.process_id() } else { None }) != Some(input.pid) {
+                return Err("startup_menu_original_process_ended_or_changed; nothing was sent".into());
+            }
+            (entry.writer.clone(), child, managed_terminal_handle(entry.master.as_ref())?, entry.admission.begin_input()?)
+        };
+        let mut writer = writer.lock().map_err(|_| "startup_menu_writer_unavailable")?;
+        if child.try_lock().ok().and_then(|mut c| if matches!(c.try_wait(), Ok(None)) { c.process_id() } else { None }) != Some(input.pid) {
+            return Err("startup_menu_original_process_ended_or_changed; nothing was sent".into());
+        }
+        // Live VT screen recheck: the menu must still be open right now.
+        let live_screen = self.snapshot(&input.id).map_err(|_| "startup_menu_screen_unavailable; nothing was sent")?;
+        if !crate::startup_menu_input::screen_matches_startup_menu(&live_screen, &input.menu_kind) {
+            return Err("startup_menu_not_open; nothing was sent".into());
+        }
+        crate::startup_menu_input::verify_pre_conversation_provider_process(&input)?;
+        verify_agent_foreground(&terminal, input.provider_pid)?;
+        if child.try_lock().ok().and_then(|mut c| if matches!(c.try_wait(), Ok(None)) { c.process_id() } else { None }) != Some(input.pid) {
+            return Err("startup_menu_original_process_ended_or_changed; nothing was sent".into());
+        }
+        writer.write_all(input.data.as_bytes()).and_then(|_| writer.flush())
+            .map_err(|_| "startup_menu_write_outcome_unknown; do not retry or replay".into())
+    }
+
     /// Native pipe transport foundation. Public scoped spawn remains refused
     /// until configuration-source confinement is proven; no caller JSON argv.
     fn start_scoped_process(&self,launch:&helper_owner::ScopedProcessLaunch)->Result<HelperCreationReceipt,String>{
