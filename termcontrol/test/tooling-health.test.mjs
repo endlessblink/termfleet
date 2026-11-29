@@ -14,6 +14,10 @@ test('overload names the family; a healthy machine and plan door report nothing;
   assert.equal(bad.length, 1); assert.match(bad[0].text, /25 copies/);
   assert.deepEqual(assessTooling({ load1: 2, cpus: 12 }), []);
   assert.match(assessTooling({ load1: 1, cpus: 12, planDoor: { ok: false, detail: 'drift' } })[0].text, /drift/);
+  const badLink = assessTooling({ load1: 1, cpus: 12, releaseNodeModulesTarget: '/media/data/.dev-tmp/scratchpad/node_modules' });
+  assert.equal(badLink.length, 1);
+  assert.equal(badLink[0].kind, 'tooling-release-link');
+  assert.deepEqual(assessTooling({ load1: 1, cpus: 12, releaseNodeModulesTarget: '/media/data/my-projects/termfleet/node_modules' }), []);
 });
 
 test('S2.81: each new failing step becomes one plan task, never the same one twice', async () => {

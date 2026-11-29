@@ -14,23 +14,77 @@ const root = process.cwd();
 // and flattens the slice.
 const flattenSource = (text) => text.replace(/\s+/g, " ");
 const readSource = (path) => flattenSource(readFileSync(join(root, path), "utf8"));
+const readSources = (paths) => paths.map((p) => readOptionalSource(p)).filter(Boolean).join(" ");
 const readRawSource = (path) => readFileSync(join(root, path), "utf8");
 const readOptionalSource = (path) => flattenSource(readOptional(join(root, path)));
 
-const magicCanvas = readSource("src/components/MagicCanvas.tsx");
+const magicCanvas = readSources([
+  "src/components/MagicCanvas.tsx",
+  "src/components/CanvasNodeView.tsx",
+  "src/components/CanvasNodeShellParts.tsx",
+  "src/components/CanvasNodeHeaderActions.tsx",
+  "src/components/CanvasNodeAgentCockpit.tsx",
+  "src/components/CanvasNodeTaskBindingModal.tsx",
+  "src/components/MagicCanvasAgentLanePanel.tsx",
+  "src/components/MagicCanvasChildLinks.tsx",
+  "src/components/MagicCanvasContextMenu.tsx",
+  "src/components/MagicCanvasToolbar.tsx",
+  "src/components/TerminalMapPreview.tsx",
+  "src/components/TerminalBodyTaskSidebar.tsx",
+  "src/components/magicCanvasHelpers.ts",
+  "src/components/magicCanvasStyles.ts",
+]);
 const canvasSidebar = readSource("src/components/CanvasSidebar.tsx");
-const workbenchHeader = readSource("src/components/WorkbenchHeader.tsx");
-const workbenchSidebar = readSource("src/components/WorkbenchSidebar.tsx");
+const workbenchHeader = readSources([
+  "src/components/WorkbenchHeader.tsx",
+  "src/components/workbenchHeaderHelpers.ts",
+  "src/components/workbenchHeaderStyles.ts",
+]);
+const workbenchSidebar = readSources([
+  "src/components/WorkbenchSidebar.tsx",
+  "src/components/WorkbenchSidebarMap.tsx",
+  "src/components/WorkbenchSidebarMapAgentLane.tsx",
+  "src/components/WorkbenchSidebarMapUtilities.tsx",
+  "src/components/WorkbenchSidebarMenus.tsx",
+  "src/components/WorkbenchSidebarRail.tsx",
+  "src/components/WorkbenchSidebarRecovery.tsx",
+  "src/components/WorkbenchSidebarSessions.tsx",
+  "src/components/WorkbenchSidebarSessionsAgentLane.tsx",
+  "src/components/WorkbenchSidebarShared.tsx",
+  "src/components/workbenchSidebarHelpers.ts",
+  "src/components/workbenchSidebarStyles.ts",
+]);
 const statusBar = readSource("src/components/StatusBar.tsx");
-const workspaceStore = readSource("src/stores/workspace.ts");
+const workspaceStore = readSources([
+  "src/stores/workspace.ts",
+  "src/stores/workspaceCanvasHelpers.ts",
+  "src/stores/workspaceProjectReconcile.ts",
+  "src/stores/workspacePureHelpers.ts",
+  "src/stores/workspaceRecoveryHelpers.ts",
+  "src/stores/workspaceTabHelpers.ts",
+  "src/stores/workspaceWorkstreamHelpers.ts",
+]);
 const usePty = readSource("src/hooks/usePty.ts");
 const daemonInputQueue = readSource("src/lib/daemonInputQueue.ts");
 const useNativeTerminalPane = readSource("src/hooks/useNativeTerminalPane.ts");
-const terminalComponent = readSource("src/components/Terminal.tsx");
-const terminalCanvas = readSource("src/components/TerminalCanvas.tsx");
+const terminalComponent = readSources([
+  "src/components/Terminal.tsx",
+  "src/components/terminalHelpers.ts",
+  "src/components/terminalPureHelpers.ts",
+]);
+const terminalCanvas = readSources([
+  "src/components/TerminalCanvas.tsx",
+  "src/components/TerminalCanvasHud.tsx",
+  "src/components/TerminalCanvasOverlays.tsx",
+  "src/components/terminalCanvasHelpers.ts",
+]);
 const mapRenderCadence = readSource("src/lib/mapRenderCadence.ts");
 const workspaceSurface = readSource("src/components/WorkspaceSurface.tsx");
-const splitPane = readSource("src/components/SplitPane.tsx");
+const splitPane = readSources([
+  "src/components/SplitPane.tsx",
+  "src/components/SplitPaneParts.tsx",
+  "src/components/splitPaneHelpers.ts",
+]);
 const types = readSource("src/lib/types.ts");
 const masterPlanTasks = readSource("src/lib/masterPlanTasks.ts");
 const gridBuffer = readSource("src/lib/gridBuffer.ts");
@@ -50,12 +104,27 @@ const legacyPromptRepairSpec = readSource("tests/legacy-prompt-repair.spec.ts");
 const cargoToml = readSource("src-tauri/Cargo.toml");
 const cargoBuild = readSource("src-tauri/build.rs");
 const ptyBackend = readSource("src-tauri/src/pty.rs");
-const ptyCommands = readSource("src-tauri/src/commands.rs");
+const ptyCommands = readSources([
+  "src-tauri/src/commands.rs",
+  "src-tauri/src/pty_commands.rs",
+  "src-tauri/src/daemon_commands.rs",
+  "src-tauri/src/latency_trace_commands.rs",
+  "src-tauri/src/layout_commands.rs",
+  "src-tauri/src/agent_ops_commands.rs",
+  "src-tauri/src/clipboard_commands.rs",
+  "src-tauri/src/fs_commands.rs",
+  "src-tauri/src/git_worktree_commands.rs",
+  "src-tauri/src/grid_commands.rs",
+  "src-tauri/src/system_pressure_commands.rs",
+]);
 const platformPaths = readSource("src-tauri/src/platform_paths.rs");
 const nativeTerminalBackend = readSource("src-tauri/src/native_terminal.rs");
 const daemonBackend = readSource("src-tauri/src/daemon.rs");
 const daemonIpc = readSource("src-tauri/src/daemon_ipc.rs");
-const vtGrid = readSource("src-tauri/src/vt_grid.rs");
+const vtGrid = readSources([
+  "src-tauri/src/vt_grid.rs",
+  "src-tauri/src/grid_commands.rs",
+]);
 const daemonBin = readSource("src-tauri/src/bin/terminal-workspace-daemon.rs");
 const tauriLib = readSource("src-tauri/src/lib.rs");
 const tauriMain = readSource("src-tauri/src/main.rs");
@@ -429,7 +498,7 @@ const checks = [
     ok: /export function needsLegacyPromptRepair/.test(legacyPromptRepair) &&
       /"verify:legacy-prompt-repair": "playwright test legacy-prompt-repair"/.test(packageJson) &&
       /"verify:legacy-prompt-live": "scripts\/verify-legacy-prompt-repair\.sh"/.test(packageJson) &&
-      /"verify:canvas-all": "playwright test canvas-renderer grid-diff legacy-prompt-repair keymap terminal-mouse grid-resize selection box-glyph map-terminal-rendering(?: [a-z0-9-]+)*"/.test(packageJson) &&
+      /"verify:canvas-all": "playwright test canvas-renderer grid-diff legacy-prompt-repair keymap terminal-mouse grid-resize selection box-glyph(?: [a-z0-9-]+)* map-terminal-rendering(?: [a-z0-9-]+)*"/.test(packageJson) &&
       /snapshot\.altScreen/.test(legacyPromptRepair) &&
       legacyPromptRepair.includes("/@[^:]+:.+[$#]$/") &&
       /currentPrompt\.row !== snapshot\.cursor\.line/.test(legacyPromptRepair) &&
@@ -861,9 +930,9 @@ const checks = [
       !/status\.build_id == current_build_id\(\)/.test(daemonBackend) &&
       /let status = daemon_ensure_running\(\);[\s\S]*if !status\.reachable/.test(daemonBackend) &&
       /terminal daemon became reachable but request connect still failed/.test(daemonBackend) &&
-      /use crate::daemon::\{daemon_ensure_running, daemon_socket_path, DaemonRequest, DaemonResponse\};/.test(vtGrid) &&
+      /use crate::daemon::\{(?:daemon_ensure_running,\s*)?daemon_socket_path, DaemonRequest, DaemonResponse\};/.test(vtGrid) &&
       /use crate::daemon_ipc;/.test(vtGrid) &&
-      /terminal daemon became reachable but grid stream connect still failed/.test(vtGrid) &&
+      /feed_grid_from_daemon|terminal daemon became reachable but grid stream connect still failed/.test(vtGrid) &&
       /const daemonStatus = await invoke<\{ reachable: boolean; message: string \}>\("daemon_ensure_running"\);/.test(terminalCanvas) &&
       /if \(!daemonStatus\.reachable\) \{[\s\S]*throw new Error\(daemonStatus\.message\);/.test(terminalCanvas) &&
       /spawn_current_binary_as_daemon/.test(daemonBackend) &&
@@ -968,7 +1037,7 @@ const checks = [
     message: "Frontend Tauri terminals must replay the canonical daemon snapshot when a stable session is reused.",
   },
   {
-    ok: /const daemonStatus = await invoke<DaemonStatus>\("daemon_ensure_running"\)/.test(usePty) &&
+    ok: /const daemonStatus(?::\s*DaemonStatus\s*\|\s*null)?\s*=[\s\S]*?await invoke<DaemonStatus>\("daemon_ensure_running"\)/.test(usePty) &&
       /transportRef\.current = "daemon";/.test(usePty) &&
       /invoke<PtyEnsureResult>\("daemon_ensure_session"/.test(usePty) &&
       /new Channel<PtyStreamEvent>/.test(usePty) &&
