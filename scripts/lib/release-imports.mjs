@@ -1,9 +1,11 @@
 // Validate local module edges without executing scripts or contacting services.
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 export const RELEASE_PARTS = ['scripts', 'shared', 'termcontrol', 'package.json', 'package-lock.json'];
 export function missingReleaseImports(root, files) {
+  const ts = require('typescript'); // Invalid release authority must refuse before loading the parser.
   const included = new Set(files.map(f => f.split(path.sep).join('/'))), missing = [];
   for (const file of included) {
     if (!/\.[cm]?[jt]sx?$/.test(file)) continue;

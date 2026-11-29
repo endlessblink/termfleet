@@ -74,8 +74,8 @@ function build() {
   const dest = path.join(releases, `unify-${sha}`);
   const files = git('ls-tree', '-r', '--name-only', 'HEAD', '--', ...parts).split('\n').filter(Boolean);
   if (fs.existsSync(dest)) {
-    assertReleaseImports(dest, files);
     if (fs.realpathSync(path.join(dest, 'termcontrol/data')) !== links['termcontrol/data']) throw Error('Built release data differs from the existing live store; nothing was switched.');
+    assertReleaseImports(dest, files);
     say(`Release already built: ${dest}`); return dest;
   }
   const tmp = `${dest}.partial-${process.pid}`;
