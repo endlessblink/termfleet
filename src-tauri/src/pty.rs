@@ -397,7 +397,7 @@ pub(crate) fn valid_model_for_provider(provider: &str, model: &str) -> bool {
     if provider == "codex" && looks_like_claude_model(model) {
         return false;
     }
-    if provider == "claude" && looks_like_codex_model(model) {
+    if provider == "claude" && !looks_like_claude_model(model) {
         return false;
     }
     true
@@ -421,11 +421,12 @@ fn looks_like_codex_model(model: &str) -> bool {
         || lower.starts_with("o4")
 }
 
-fn validate_codex_catalogue(model: &str, effort: Option<&str>) -> Result<(), String> {
-    let Ok(home) = std::env::var("HOME") else {
-        return Ok(());
-    };
-    let cache_path = Path::new(&home).join(".codex").join("models_cache.json");
+fn validate_codex_catalogue_in_dir(
+    codex_dir: &Path,
+    model: &str,
+    effort: Option<&str>,
+) -> Result<(), String> {
+    let cache_path = codex_dir.join("models_cache.json");
     let Ok(raw) = fs::read_to_string(cache_path) else {
         return Ok(());
     };
@@ -459,6 +460,18 @@ fn validate_codex_catalogue(model: &str, effort: Option<&str>) -> Result<(), Str
         }
     }
     Ok(())
+}
+
+fn validate_codex_catalogue(model: &str, effort: Option<&str>) -> Result<(), String> {
+    let codex_dir = std::env::var("CODEX_HOME")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var("HOME").ok().map(|home| Path::new(&home).join(".codex")));
+    let Some(codex_dir) = codex_dir else {
+        return Ok(());
+    };
+    validate_codex_catalogue_in_dir(&codex_dir, model, effort)
 }
 
 impl ManagedAgentLaunch {
@@ -516,6 +529,9 @@ impl ManagedAgentLaunch {
             }
             if self.provider == "claude" && looks_like_codex_model(model) {
                 return Err(format!("managed_agent_model_provider_mismatch:{model}"));
+            }
+            if self.provider == "claude" && !looks_like_claude_model(model) {
+                return Err(format!("managed_agent_model_unknown:{model}"));
             }
         }
         if let Some(effort) = &self.effort {
@@ -4581,6 +4597,12 @@ mod tests {
             .unwrap_err()
             .contains("provider_mismatch"));
 
+        // Unknown Claude models are refused clearly, never passed through.
+        assert!(super::ManagedAgentLaunch::with_options("claude", "x", Some("made-up-model".into()), None)
+            .validate()
+            .unwrap_err()
+            .contains("model_unknown"));
+
         // Invalid effort levels are refused clearly, never silently dropped.
         assert!(super::ManagedAgentLaunch::with_options("codex", "x", None, Some("turbo".into()))
             .validate()
@@ -4593,6 +4615,42 @@ mod tests {
         assert!(super::ManagedAgentLaunch::with_options("opencode", "x", Some("gpt-6.2-sol".into()), None)
             .validate()
             .is_err());
+    }
+
+    #[test]
+    fn managed_launch_codex_catalogue_refuses_unknown_model_and_unsupported_effort() {
+        let dir = std::env::temp_dir().join(format!(
+            "termfleet-codex-catalogue-test-{}",
+            uuid::Uuid::new_v4()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = serde_json::json!({
+            "models": [
+                {
+                    "slug": "gpt-6.2-sol",
+                    "supported_reasoning_levels": [
+                        { "effort": "low" },
+                        { "effort": "medium" },
+                        { "effort": "high" }
+                    ]
+                }
+            ]
+        });
+        std::fs::write(dir.join("models_cache.json"), cache.to_string()).unwrap();
+
+        assert!(super::validate_codex_catalogue_in_dir(&dir, "gpt-6.2-sol", Some("medium")).is_ok());
+        assert_eq!(
+            super::validate_codex_catalogue_in_dir(&dir, "gpt-9.9-nonexistent", Some("medium"))
+                .unwrap_err(),
+            "managed_agent_model_unknown:gpt-9.9-nonexistent"
+        );
+        assert_eq!(
+            super::validate_codex_catalogue_in_dir(&dir, "gpt-6.2-sol", Some("none"))
+                .unwrap_err(),
+            "managed_agent_effort_unsupported:gpt-6.2-sol:none"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

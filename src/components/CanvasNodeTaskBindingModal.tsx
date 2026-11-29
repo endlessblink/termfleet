@@ -87,12 +87,17 @@ export function CanvasNodeTaskBindingModal({
 }: CanvasNodeTaskBindingModalProps) {
   const [filters, setFilters] = useState<TaskPickerFilters>(DEFAULT_TASK_PICKER_FILTERS);
 
+  const allPickerItems = useMemo(
+    () => buildTaskPickerItems(rootTasks, node.taskBinding?.taskId, normalizedTaskRoot),
+    [rootTasks, node.taskBinding?.taskId, normalizedTaskRoot],
+  );
+
   const pickerItems = useMemo(
     () => buildTaskPickerItems(taskOptions, node.taskBinding?.taskId, normalizedTaskRoot),
     [taskOptions, node.taskBinding?.taskId, normalizedTaskRoot],
   );
 
-  const facets = useMemo(() => availableTaskPickerFacets(pickerItems), [pickerItems]);
+  const facets = useMemo(() => availableTaskPickerFacets(allPickerItems), [allPickerItems]);
 
   const filteredItems = useMemo(
     () => filterTaskPickerItems(pickerItems, filters),

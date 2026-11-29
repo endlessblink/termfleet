@@ -1489,6 +1489,185 @@ test("terminal task binding uses an in-app searchable picker", async ({
     });
 });
 
+test("S2.133 task binding modal groups by priority, keeps active filters visible during search, and never overlaps titles with status pills", async ({
+  page,
+}) => {
+  const longP0Title =
+    "S2.133 CRITICAL REGRESSION WITH AN EXTREMELY LONG UPPERCASE TITLE THAT MUST ELLIPSIS CLEANLY WITHOUT EVER OVERLAPPING THE RIGHT ALIGNED STATUS PILL IN THE PICKER ROW";
+  const plan = `
+| ID     | Title | Priority | Status | Dependencies |
+| ------ | ----- | -------- | ------ | ------------ |
+| MC-001 | Completed baseline task | P0 | DONE | - |
+| S2-133 | ${longP0Title} | P0 | IN_PROGRESS | - |
+| S2-128 | Model and effort selector for helpers | P1 | TODO | - |
+`;
+
+  await page.addInitScript((masterPlan) => {
+    let callbackId = 1;
+    const callbacks = new Map<number, unknown>();
+    (
+      window as typeof window & {
+        __TAURI_INTERNALS__?: Record<string, unknown>;
+      }
+    ).__TAURI_INTERNALS__ = {
+      metadata: {
+        currentWindow: { label: "main" },
+        currentWebview: { label: "main" },
+      },
+      callbacks,
+      transformCallback(callback: unknown) {
+        const id = callbackId++;
+        callbacks.set(id, callback);
+        return id;
+      },
+      async invoke(cmd: string) {
+        if (cmd === "fs_read_file") return masterPlan;
+        if (cmd === "daemon_status") return { reachable: false, mode: "browser" };
+        if (cmd === "daemon_ensure_running")
+          return { reachable: false, mode: "browser", message: "browser" };
+        if (cmd === "grid_snapshot") {
+          return JSON.stringify({
+            cols: 80,
+            rows: 24,
+            cursor: { col: 0, line: 0 },
+            cursorVisible: false,
+            altScreen: false,
+            cells: [],
+          });
+        }
+        return null;
+      },
+      convertFileSrc(path: string) {
+        return path;
+      },
+    };
+  }, plan);
+
+  await page.goto("http://127.0.0.1:5177/", { waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => localStorage.removeItem("terminal-workspace.v1"));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("#termfleet-startup")).toHaveCount(0);
+  await page.waitForTimeout(400);
+
+  await page.evaluate(() => {
+    const store = (
+      window as typeof window & {
+        __termfleetWorkspaceStore?: {
+          getState: () => {
+            workspaceUiState: Record<string, unknown>;
+            reconcileProjectGroups: () => void;
+          };
+          setState: (state: Record<string, unknown>) => void;
+        };
+      }
+    ).__termfleetWorkspaceStore;
+    if (!store) throw new Error("TermFleet test store is unavailable");
+    const group = {
+      id: "group-termfleet",
+      name: "TermFleet",
+      color: "#7aa2f7",
+      projectRoot: "/workspace/termfleet",
+      lastActiveTabId: "tab-shell",
+    };
+    store.setState({
+      workspaceUiState: {
+        ...store.getState().workspaceUiState,
+        workspaceMode: "canvas",
+        canvasSidebarCollapsed: true,
+        primarySidebarCollapsed: true,
+      },
+      groups: [group],
+      terminalGroups: [group],
+      tabs: [
+        {
+          id: "tab-shell",
+          title: "Terminal",
+          emoji: "[]",
+          color: "#7aa2f7",
+          groupId: "group-termfleet",
+          initialCwd: "/workspace/termfleet",
+          terminals: [
+            {
+              id: "pty-shell",
+              paneId: "pane-shell",
+              cols: 80,
+              rows: 24,
+              status: "running",
+            },
+          ],
+          splitLayout: { id: "pane-shell", type: "terminal" },
+          activePaneId: "pane-shell",
+        },
+      ],
+      activeTabId: "tab-shell",
+      canvasState: {
+        selectedNodeId: "node-shell",
+        selectedNodeIds: ["node-shell"],
+        viewport: { x: 80, y: 80, zoom: 1 },
+        nodes: [
+          {
+            id: "node-shell",
+            type: "terminal",
+            title: "Terminal",
+            terminalTabId: "tab-shell",
+            x: 0,
+            y: 0,
+            width: 820,
+            height: 460,
+          },
+        ],
+      },
+    });
+    store.getState().reconcileProjectGroups();
+  });
+
+  await page.getByLabel("Bind MASTER_PLAN task").click();
+  await expect(page.getByTestId("task-binding-picker")).toBeVisible();
+
+  // Priority groups appear in order: P0 -> P1 -> done.
+  const groupOrder = await page
+    .locator('[data-testid^="task-binding-group-"]')
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-testid")));
+  expect(groupOrder).toEqual([
+    "task-binding-group-P0",
+    "task-binding-group-P1",
+    "task-binding-group-done",
+  ]);
+
+  // Long title column never overlaps the right-aligned status pill.
+  const geometry = await page
+    .locator('[data-testid="task-binding-option"][data-task-id="S2-133"]')
+    .evaluate((row) => {
+      const children = Array.from(row.children);
+      const bodyCol = children[1]?.getBoundingClientRect();
+      const titleEl = children[1]?.firstElementChild?.getBoundingClientRect();
+      const statusEl = children[2]?.getBoundingClientRect();
+      return {
+        bodyRight: bodyCol?.right ?? 0,
+        titleRight: titleEl?.right ?? 0,
+        statusLeft: statusEl?.left ?? 0,
+      };
+    });
+  expect(geometry.titleRight).toBeLessThanOrEqual(geometry.statusLeft + 1);
+  expect(geometry.bodyRight).toBeLessThanOrEqual(geometry.statusLeft + 1);
+
+  // Open-only chip hides done tasks.
+  await page.getByTestId("task-binding-filter-open").click();
+  await expect(page.getByTestId("task-binding-group-done")).toHaveCount(0);
+
+  // Active P0 chip stays visible even when search narrows to a P1 task, so the user can toggle it off.
+  await page.getByTestId("task-binding-filter-p0").click();
+  await page.getByTestId("task-binding-search").fill("effort");
+  await expect(page.getByTestId("task-binding-option")).toHaveCount(0);
+  await expect(page.getByTestId("task-binding-filter-p0")).toBeVisible();
+
+  // Toggling P0 off reveals the matching P1 task.
+  await page.getByTestId("task-binding-filter-p0").click();
+  await expect(page.getByTestId("task-binding-option")).toHaveCount(1);
+});
+
 test("split terminals stay smooth while map terminals enlarge with hard edges", async ({
   page,
 }) => {

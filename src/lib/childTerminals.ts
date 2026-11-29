@@ -123,9 +123,8 @@ export function parseChildRequest(raw: string, nowMs = Date.now()): ChildRequest
     if (!/^[a-z0-9][a-z0-9._\-\[\]]{0,79}$/i.test(value)) return false;
     const lower = value.toLowerCase();
     const isClaudeAlias = /^(?:haiku|sonnet|opus|opusplan)$/.test(lower) || /^(?:claude-|sonnet\[|opus\[|haiku\[)/.test(lower);
-    const isCodexAlias = /^(?:gpt-|codex-|o1|o3|o4)/.test(lower);
     if (provider === "codex" && isClaudeAlias) return false;
-    if (provider === "claude" && isCodexAlias) return false;
+    if (provider === "claude" && !isClaudeAlias) return false;
     return true;
   };
   const model =

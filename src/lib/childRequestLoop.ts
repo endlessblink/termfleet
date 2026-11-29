@@ -265,7 +265,7 @@ async function handle(raw: string) {
           reconciliationRequired:true,childPaneId,lifecycleReceipt:receipt});
         return;
       }
-      await complete(request.requestId,{ok:true,childPaneId,provider:request.provider,lifecycleReceipt:receipt});
+      await complete(request.requestId,{ok:true,childPaneId,provider:request.provider,...(request.model ? {model:request.model}:{}),...(request.effort ? {effort:request.effort}:{}),lifecycleReceipt:receipt});
     } catch(error) {
       await complete(request.requestId,{ok:false,reason:lifecycleReceipt ? "native-handoff-projection-unverified":"native-handoff-boundary-denied",
         detail:String(error),childPaneId,reconciliationRequired:true,...(lifecycleReceipt ? {lifecycleReceipt}:{})});

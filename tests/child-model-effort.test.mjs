@@ -52,6 +52,10 @@ test("parseChildRequest refuses cross-provider models, bad efforts, and shell/op
     { ok: false, reason: "bad-model" },
   );
   assert.deepEqual(
+    parseChildRequest(makeRequest({ provider: "claude", model: "made-up-model" }), NOW),
+    { ok: false, reason: "bad-model" },
+  );
+  assert.deepEqual(
     parseChildRequest(makeRequest({ provider: "codex", effort: "turbo" }), NOW),
     { ok: false, reason: "bad-effort" },
   );
