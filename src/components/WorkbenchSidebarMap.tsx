@@ -1,0 +1,3298 @@
+import {
+ArrowsClockwise,
+ArrowSquareOut,
+CaretDown,
+CaretRight,
+CheckCircle,
+ClipboardText,
+FileText,
+Note,
+Prohibit,
+SlidersHorizontal,
+Trash,
+X
+} from "@phosphor-icons/react";
+import {
+Fragment,
+useEffect,
+useMemo,
+useState
+} from "react";
+import { useFlipList } from "../hooks/useFlipList";
+import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
+import { agentProviderIdentity } from "../lib/agentProviderIdentity";
+import {
+agentLaneAuthRetryText,
+agentLaneAuthRetryTitle,
+agentLaneCleanupRequestText,
+agentLaneCleanupRequestTitle,
+agentLaneCloseoutText,
+agentLaneCloseoutTitle,
+agentLaneHealthText,
+agentLaneInterruptText,
+agentLaneInterruptTitle,
+agentLaneMemoryRequestText,
+agentLaneMemoryRequestTitle,
+agentLaneProofRequestText,
+agentLaneProofRequestTitle,
+agentLaneRestartText,
+agentLaneRestartTitle,
+agentLaneRiskMitigationText,
+agentLaneRiskMitigationTitle,
+agentLaneStatusSweepText,
+agentLaneStatusSweepTitle,
+agentLaneStatusText,
+attentionBreakdownText,
+cleanupBreakdownText,
+closeoutBreakdownText,
+formatAgentLaneBrief,
+formatAgentMissionControlBrief,
+formatAgentRunBrief,
+handoffMemoryPromptForWorkstream,
+isActiveAgentWorkstream,
+isAuthRetryableAgentWorkstream,
+isCleanupRequestableAgentWorkstream,
+isolationBreakdownText,
+isRestartableAgentWorkstream,
+isReviewItemCloseoutReady,
+latestMissionControlAskText,
+missionBreakdownText,
+missionControlAlternateText,
+missionControlDispatchBreakdownText,
+proofRequestPromptForWorkstream,
+providerBreakdownText,
+readinessBreakdownText,
+riskBreakdownText,
+statusCheckPromptForWorkstream,
+summarizeAgentLane,
+} from "../lib/agentWorkstreamLane";
+import { MAP_REVEAL_PROJECT_EVENT } from "../lib/canvasArrange";
+import {
+collectGamificationFacts,
+GAMIFICATION_CHANGED_EVENT,
+isLiveWorkstreamTerminal,
+isWorkstreamQuestAccepted,
+loadGamificationRecord,
+summarizeGamification,
+WORKSTREAM_QUEST_ID,
+WORKSTREAM_QUEST_LABEL,
+} from "../lib/gamification";
+import {
+formatLocalServiceBrief,
+summarizeLocalServices,
+type LocalServiceSummary,
+} from "../lib/localServices";
+import {
+MAP_FILTERS,
+nodeMatchesMapFilter,
+tabForMapNode,
+type MapFilter
+} from "../lib/mapNodeFilters";
+import { orderCanvasNodesByManualOrder,projectBucketsByManualOrder } from "../lib/mapNodeOrdering";
+import { mapUtilityCollapsed,saveMapUtilityCollapsed } from '../lib/mapUtilityVisibility';
+import {
+taskStatusColor,
+taskStatusLabel
+} from "../lib/masterPlanTasks";
+import { isDeclaredOnlyPane,presentPaneTask } from '../lib/paneContextPresentation';
+import { getPendingApprovals } from "../lib/pendingApprovals";
+import {
+pathTail,
+projectNameFor
+} from "../lib/projectDisplay";
+import { paneBadgeAttention } from "../lib/sessionStatus";
+import { badgeForAttention } from "../lib/terminalAttention";
+import { existingTerminalTopicLabel,terminalTopic,terminalTopicDetails } from '../lib/terminalTopic';
+import type {
+CanvasNode,
+Tab
+} from "../lib/types";
+import { workstreamActivityText } from "../lib/workstreamActivity";
+import {
+formatWorkstreamOpsContext
+} from "../lib/workstreamOpsContext";
+import {
+useWorkspaceStore
+} from "../stores/workspace";
+import { AgentProviderIdentity,ClaudeCodeMark,CodexMark,OpenCodeMark,ShellPromptMark,TerminalSignifier } from "./AgentProviderIdentity";
+import './MapUtilities.css';
+import { PendingApprovalsSection } from "./PendingApprovalsSection";
+import {
+localServiceHostText,
+localServiceStatusText,
+workstreamAttentionText,
+workstreamLabel,
+workstreamScanStatus
+} from "./workbenchSidebarHelpers";
+import { styles } from "./workbenchSidebarStyles";
+// The "Agent runs" counter panels were removed as noise (owner, 2026-10-10).
+import { nodeIcon,recordSidebarClick,SHOW_AGENT_RUN_COUNTERS,sidebarHeaderForTerminal,summarizeMapNodes,terminalForNode } from "./WorkbenchSidebarShared";
+
+export function MapPanel({
+  onOpenTerminalMenu,
+  onOpenProjectMenu,
+}: {
+  onOpenTerminalMenu: (event: React.MouseEvent, tab: Tab) => void;
+  onOpenProjectMenu: (
+    event: React.MouseEvent,
+    project: { id: string; name: string; emoji?: string },
+  ) => void;
+}) {
+  const [mapFilter, setMapFilter] = useState<MapFilter>("all");
+  const [questRecord, setQuestRecord] = useState(() =>
+    typeof window !== "undefined"
+      ? loadGamificationRecord(window.localStorage)
+      : loadGamificationRecord(undefined),
+  );
+  const [serviceActionStatus, setServiceActionStatus] = useState("");
+  const [servicesCollapsed, setServicesCollapsed] = useState(() => mapUtilityCollapsed('services'));
+  // TF-092: the sort/filter buttons took a large share of the side panel; they fold
+  // away to one summary line, remembered like the other map utilities.
+  const [filtersCollapsed, setFiltersCollapsed] = useState(() => mapUtilityCollapsed('filters'));
+  const [scopeCollapsed, setScopeCollapsed] = useState(() => mapUtilityCollapsed('scope'));
+  const tabs = useWorkspaceStore((state) => state.tabs);
+  const groups = useWorkspaceStore((state) => state.groups);
+  const liveCwds = useWorkspaceStore((state) => state.liveCwds);
+  const liveGitRoots = useWorkspaceStore((state) => state.liveGitRoots);
+  const refreshLiveCwd = useWorkspaceStore((state) => state.refreshLiveCwd);
+  const canvasState = useWorkspaceStore((state) => state.canvasState);
+  const setActiveTab = useWorkspaceStore((state) => state.setActiveTab);
+  const setWorkspaceMode = useWorkspaceStore((state) => state.setWorkspaceMode);
+  const selectCanvasNode = useWorkspaceStore((state) => state.selectCanvasNode);
+  const updateCanvasViewport = useWorkspaceStore(
+    (state) => state.updateCanvasViewport,
+  );
+  const addCanvasNode = useWorkspaceStore((state) => state.addCanvasNode);
+  const removeCanvasNode = useWorkspaceStore((state) => state.removeCanvasNode);
+  const closeTerminalSession = useWorkspaceStore(
+    (state) => state.closeTerminalSession,
+  );
+  const closePane = useWorkspaceStore((state) => state.closePane);
+  const groupOrder = useWorkspaceStore(
+    (state) => state.workspaceUiState.canvasSidebarGroupOrder,
+  );
+  const reorderSidebarGroups = useWorkspaceStore(
+    (state) => state.reorderSidebarGroups,
+  );
+  const syncSidebarCardOrder = useWorkspaceStore((state) => state.syncSidebarCardOrder);
+  const selectCard = useWorkspaceStore((state) => state.selectCard);
+  const syncSidebarGroupOrder = useWorkspaceStore(
+    (state) => state.syncSidebarGroupOrder,
+  );
+  const reorderCanvasSidebarNodes = useWorkspaceStore(
+    (state) => state.reorderCanvasSidebarNodes,
+  );
+  const updateWorkspaceUiState = useWorkspaceStore(
+    (state) => state.updateWorkspaceUiState,
+  );
+  const sortMode = useWorkspaceStore(
+    (state) => state.workspaceUiState.canvasSidebarSortMode,
+  );
+  const manualOrder = useWorkspaceStore(
+    (state) => state.workspaceUiState.canvasSidebarManualOrder,
+  );
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  // A project label on the map was clicked: show this list by project and
+  // scroll to that project's section, briefly highlighting its heading.
+  const [revealProjectKey, setRevealProjectKey] = useState<string | null>(null);
+  const [highlightProjectKey, setHighlightProjectKey] = useState<
+    string | null
+  >(null);
+  useEffect(() => {
+    const onReveal = (event: Event) => {
+      const projectId = (event as CustomEvent<{ projectId?: string }>).detail
+        ?.projectId;
+      if (!projectId) return;
+      updateWorkspaceUiState({ canvasSidebarSortMode: "project" });
+      setRevealProjectKey(projectId);
+    };
+    window.addEventListener(MAP_REVEAL_PROJECT_EVENT, onReveal);
+    return () => window.removeEventListener(MAP_REVEAL_PROJECT_EVENT, onReveal);
+  }, [updateWorkspaceUiState]);
+  useEffect(() => {
+    if (!revealProjectKey || sortMode !== "project") return;
+    const header = document.querySelector<HTMLElement>(
+      `[data-map-project-key="${CSS.escape(revealProjectKey)}"]`,
+    );
+    if (!header) {
+      // A status filter can hide every card of that project; widen to All.
+      if (mapFilter !== "all") setMapFilter("all");
+      else setRevealProjectKey(null);
+      return;
+    }
+    header.scrollIntoView({ block: "start", behavior: "smooth" });
+    setHighlightProjectKey(revealProjectKey);
+    setRevealProjectKey(null);
+  });
+  useEffect(() => {
+    if (!highlightProjectKey) return;
+    const timer = window.setTimeout(() => setHighlightProjectKey(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [highlightProjectKey]);
+  const [dropTarget, setDropTarget] = useState<{
+    id: string;
+    place: "before" | "after";
+  } | null>(null);
+
+  useEffect(() => {
+    const syncQuestState = () => {
+      setQuestRecord(loadGamificationRecord(window.localStorage));
+    };
+    window.addEventListener(GAMIFICATION_CHANGED_EVENT, syncQuestState);
+    window.addEventListener("storage", syncQuestState);
+    return () => {
+      window.removeEventListener(GAMIFICATION_CHANGED_EVENT, syncQuestState);
+      window.removeEventListener("storage", syncQuestState);
+    };
+  }, []);
+
+  const activeQuestSummary = useMemo(() => {
+    if (!isWorkstreamQuestAccepted(questRecord)) return null;
+    return (
+      summarizeGamification(questRecord).missions.find(
+        (mission) => mission.id === WORKSTREAM_QUEST_ID,
+      ) ?? null
+    );
+  }, [questRecord]);
+  const activeQuestTitle = activeQuestSummary?.title ?? WORKSTREAM_QUEST_LABEL;
+  const questTimerRunning = Boolean(
+    isWorkstreamQuestAccepted(questRecord) &&
+      collectGamificationFacts(tabs).activeWorkstreams >= 3,
+  );
+
+  const focusCanvasNode = (node: CanvasNode) => {
+    const zoom = node.type === "terminal" ? 1 : canvasState.viewport.zoom;
+    selectCanvasNode(node.id);
+    const nextX =
+      node.type === "terminal" ? 18 - node.x * zoom : 320 - node.x * zoom;
+    const nextY = 120 - node.y * zoom;
+    updateCanvasViewport({
+      zoom,
+      x: node.type === "terminal" && zoom === 1 ? Math.round(nextX) : nextX,
+      y: node.type === "terminal" && zoom === 1 ? Math.round(nextY) : nextY,
+    }, "sidebar-focus");
+  };
+
+  // Every way of opening a card from this sidebar (a row, a pending-approval card)
+  // does the same thing: select that exact card, show the map, bring it into view.
+  const openCard = (node: CanvasNode) => {
+    selectCard(node.id);
+    setWorkspaceMode("canvas");
+    focusCanvasNode(node);
+    recordSidebarClick(node.id, node.terminalTabId, node.terminalTabId);
+  };
+
+  const groupVisibleNodes = canvasState.nodes;
+  const nodeTab = (node: CanvasNode) => tabForMapNode(node, tabs);
+  const filterCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        MAP_FILTERS.map((filter) => [
+          filter.id,
+          groupVisibleNodes.filter((node) =>
+            nodeMatchesMapFilter(node, nodeTab(node), filter.id),
+          ).length,
+        ]),
+      ) as Record<MapFilter, number>,
+    [groupVisibleNodes, tabs],
+  );
+  const visibleNodes = groupVisibleNodes.filter((node) =>
+    nodeMatchesMapFilter(node, nodeTab(node), mapFilter),
+  );
+  const terminalIds = useMemo(
+    () => tabs.flatMap((tab) => tab.terminals.map((terminal) => terminal.id)).filter(Boolean).join("|"),
+    [tabs],
+  );
+  useEffect(() => {
+    if (!terminalIds) return;
+    for (const id of terminalIds.split("|")) void refreshLiveCwd(id);
+  }, [refreshLiveCwd, terminalIds]);
+  const visibleTabs = tabs;
+  const localServices = useMemo(
+    () => summarizeLocalServices(visibleTabs, groupVisibleNodes),
+    [visibleTabs, groupVisibleNodes],
+  );
+  const mapSummary = useMemo(
+    () => summarizeMapNodes(visibleNodes, tabs, groups, liveCwds),
+    [visibleNodes, tabs, groups, liveCwds],
+  );
+  const pendingApprovals = useMemo(
+    () => getPendingApprovals(groupVisibleNodes, tabs, liveCwds, groups),
+    [groupVisibleNodes, tabs, liveCwds, groups],
+  );
+  const agentLane = summarizeAgentLane(visibleTabs);
+  const activeAgentWorkstreams = agentLane.workstreams.filter(
+    ({ workstream }) => isActiveAgentWorkstream(workstream),
+  );
+  const restartableAgentWorkstreams = agentLane.workstreams.filter(
+    ({ workstream }) => isRestartableAgentWorkstream(workstream),
+  );
+  const authRetryableAgentWorkstreams = agentLane.workstreams.filter(
+    ({ workstream }) => isAuthRetryableAgentWorkstream(workstream),
+  );
+  const cleanupRequestableAgentWorkstreams = agentLane.workstreams.filter(
+    ({ workstream }) => isCleanupRequestableAgentWorkstream(workstream),
+  );
+  const closeoutReadyReviewItems = agentLane.reviewItems.filter((item) =>
+    isReviewItemCloseoutReady(item),
+  );
+  const proofRequestItems = agentLane.proofItems;
+  const memoryRequestItems = agentLane.memoryRequestItems;
+  const riskMitigationItems = agentLane.riskItems;
+  const queueAgentLaneStatusSweep = () => {
+    if (activeAgentWorkstreams.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const { tab, workstream } of activeAgentWorkstreams) {
+      store.queueWorkstreamInput(
+        tab.id,
+        statusCheckPromptForWorkstream(workstream),
+        {
+          source: "mission-control",
+          label: "Status sweep",
+        },
+      );
+    }
+    const firstTarget = activeAgentWorkstreams[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const restartRecoveryAgentFleet = () => {
+    if (restartableAgentWorkstreams.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    void Promise.all(
+      restartableAgentWorkstreams.map(({ tab }) =>
+        store.restartWorkstream(tab.id, {
+          source: "mission-control",
+          label: "Restart recovery",
+        }),
+      ),
+    );
+    const firstTarget = restartableAgentWorkstreams[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const retryAuthAgentFleet = () => {
+    if (authRetryableAgentWorkstreams.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    void Promise.all(
+      authRetryableAgentWorkstreams.map(({ tab }) =>
+        store.restartWorkstream(tab.id, {
+          source: "mission-control",
+          label: "Retry auth",
+        }),
+      ),
+    );
+    const firstTarget = authRetryableAgentWorkstreams[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const requestCleanupFromAgentFleet = () => {
+    if (cleanupRequestableAgentWorkstreams.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const { tab } of cleanupRequestableAgentWorkstreams) {
+      store.requestWorktreeCleanup(tab.id, {
+        source: "mission-control",
+        label: "Request cleanup",
+      });
+    }
+    const firstTarget = cleanupRequestableAgentWorkstreams[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const reviewReadyAgentCloseouts = () => {
+    if (closeoutReadyReviewItems.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const item of closeoutReadyReviewItems) {
+      store.reviewWorkstream(item.tabId, {
+        source: "mission-control",
+        label: "Review",
+      });
+    }
+    const firstTarget = visibleTabs.find(
+      (tab) => tab.id === closeoutReadyReviewItems[0].tabId,
+    );
+    if (!firstTarget) return;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const requestProofFromAgentFleet = () => {
+    const targets = proofRequestItems
+      .map((item) => visibleTabs.find((tab) => tab.id === item.tabId))
+      .filter((tab): tab is Tab => Boolean(tab?.workstream));
+    if (targets.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const tab of targets) {
+      const workstream = tab.workstream;
+      if (!workstream) continue;
+      store.queueWorkstreamInput(
+        tab.id,
+        proofRequestPromptForWorkstream(workstream),
+        {
+          source: "mission-control",
+          label: "Request proof",
+        },
+      );
+    }
+    const firstTarget = targets[0];
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const requestMemoryFromAgentFleet = () => {
+    const targets = memoryRequestItems
+      .map((item) => visibleTabs.find((tab) => tab.id === item.tabId))
+      .filter((tab): tab is Tab => Boolean(tab?.workstream));
+    if (targets.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const tab of targets) {
+      const workstream = tab.workstream;
+      if (!workstream) continue;
+      store.queueWorkstreamInput(
+        tab.id,
+        handoffMemoryPromptForWorkstream(workstream),
+        {
+          source: "mission-control",
+          label: "Request memory",
+        },
+      );
+    }
+    const firstTarget = targets[0];
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const requestRiskMitigationFromAgentFleet = () => {
+    const targets = riskMitigationItems
+      .map((item) => ({
+        item,
+        tab: visibleTabs.find((tab) => tab.id === item.tabId),
+      }))
+      .filter(
+        (
+          target,
+        ): target is { item: (typeof riskMitigationItems)[number]; tab: Tab } =>
+          Boolean(target.tab?.workstream),
+      );
+    if (targets.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    for (const { item, tab } of targets) {
+      store.queueWorkstreamInput(tab.id, item.prompt, {
+        source: "mission-control",
+        label: "Mitigate risk",
+      });
+    }
+    const firstTarget = targets[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const interruptActiveAgentFleet = () => {
+    if (activeAgentWorkstreams.length === 0) return;
+    const store = useWorkspaceStore.getState();
+    void Promise.all(
+      activeAgentWorkstreams.map(({ tab }) =>
+        store.interruptWorkstream(tab.id),
+      ),
+    );
+    const firstTarget = activeAgentWorkstreams[0].tab;
+    setActiveTab(firstTarget.id);
+    const linkedNode = canvasState.nodes.find(
+      (node) => node.terminalTabId === firstTarget.id,
+    );
+    if (linkedNode) focusCanvasNode(linkedNode);
+  };
+  const copyServiceText = async (text: string, label: string) => {
+    if (!navigator.clipboard?.writeText) {
+      setServiceActionStatus("Clipboard unavailable");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setServiceActionStatus(`${label} copied`);
+    } catch {
+      setServiceActionStatus(`${label} copy failed`);
+    }
+  };
+  const openServiceOnMap = (service: LocalServiceSummary) => {
+    const existingPreviewNode = service.previewNodeId
+      ? canvasState.nodes.find((node) => node.id === service.previewNodeId)
+      : canvasState.nodes.find(
+          (node) => node.type === "preview" && node.previewUrl === service.url,
+        );
+    if (existingPreviewNode) {
+      setWorkspaceMode("canvas");
+      focusCanvasNode(existingPreviewNode);
+      setServiceActionStatus("Map window focused");
+      return;
+    }
+
+    const terminalNode = service.terminalNodeId
+      ? canvasState.nodes.find((node) => node.id === service.terminalNodeId)
+      : canvasState.nodes.find(
+          (node) =>
+            node.terminalTabId === service.ownerTabId &&
+            node.type === "terminal",
+        );
+    const previewNode: CanvasNode = {
+      id: `service-preview-${(service.ownerTabId ?? "local").replace(/[^a-z0-9_-]/gi, "-")}-${service.port}`,
+      type: "preview",
+      title: `Preview ${localServiceHostText(service)}:${service.port}`,
+      x: (terminalNode?.x ?? 120) + (terminalNode?.width ?? 620) + 36,
+      y: terminalNode?.y ?? 90,
+      width: 620,
+      height: 420,
+      terminalTabId: service.ownerTabId,
+      previewUrl: service.url,
+      linkedTerminalPaneId: service.terminalPaneId,
+    };
+    addCanvasNode(previewNode);
+    setWorkspaceMode("canvas");
+    focusCanvasNode(previewNode);
+    setServiceActionStatus("Map window opened");
+  };
+  const taskRoots = visibleNodes.map((node) => {
+    const linkedTab = node.terminalTabId
+      ? tabs.find((tab) => tab.id === node.terminalTabId)
+      : undefined;
+    const linkedProjectRoot = linkedTab?.groupId
+      ? groups.find((group) => group.id === linkedTab.groupId)?.projectRoot
+      : undefined;
+    return linkedProjectRoot ?? node.terminalCwd ?? linkedTab?.initialCwd;
+  });
+  const tasksByRoot = useMasterPlanTasks(taskRoots);
+
+  const manualOrderBy = useWorkspaceStore(
+    (state) => state.workspaceUiState.canvasSidebarManualOrderBy ?? "custom",
+  );
+  // Dragging only makes sense for your own order; an automatic order decides by itself.
+  const draggable = sortMode === "project" || manualOrderBy === "custom";
+  const clearDrag = () => {
+    setDraggingId(null);
+    setDropTarget(null);
+  };
+  const handleDragStart = (node: CanvasNode, event: React.DragEvent) => {
+    setDraggingId(node.id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", node.id);
+  };
+  const handleDragOver = (node: CanvasNode, event: React.DragEvent) => {
+    if (!draggingId || draggingId === node.id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const rect = event.currentTarget.getBoundingClientRect();
+    const place: "before" | "after" =
+      event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    setDropTarget((prev) =>
+      prev?.id === node.id && prev.place === place
+        ? prev
+        : { id: node.id, place },
+    );
+  };
+  const handleDrop = (node: CanvasNode, event: React.DragEvent) => {
+    event.preventDefault();
+    const place = dropTarget?.id === node.id ? dropTarget.place : "before";
+    if (draggingId && draggingId !== node.id)
+      reorderCanvasSidebarNodes(draggingId, node.id, place);
+    clearDrag();
+  };
+
+  // Project rows follow the persisted sidebar order. Map-only movement must not
+  // reshuffle this list; explicit sidebar dragging updates both order and slots.
+  const projectBuckets = useMemo(() => {
+    return projectBucketsByManualOrder(visibleNodes, tabs, groups, manualOrder, {
+      unassignedLabel: "Unassigned",
+      groupOrder,
+    });
+  }, [visibleNodes, tabs, groups, manualOrder, groupOrder]);
+  // Remember the order the list shows so closing/opening terminals never moves a group.
+  const bucketOrderKey = projectBuckets
+    .map((bucket) => bucket.key)
+    .filter((key) => key !== "__unassigned__")
+    .join("|");
+  useEffect(() => {
+    syncSidebarGroupOrder(bucketOrderKey ? bucketOrderKey.split("|") : []);
+  }, [bucketOrderKey, syncSidebarGroupOrder]);
+  const cardOrderKey = projectBuckets
+    .flatMap((bucket) => bucket.nodes.map((node) => node.id))
+    .join("|");
+  useEffect(() => {
+    syncSidebarCardOrder(cardOrderKey ? cardOrderKey.split("|") : []);
+  }, [cardOrderKey, syncSidebarCardOrder]);
+  const [draggingGroupKey, setDraggingGroupKey] = useState<string | null>(null);
+  const dropGroupOnto = (targetKey: string) => {
+    if (!draggingGroupKey || draggingGroupKey === targetKey) return;
+    const order = bucketOrderKey.split("|");
+    const place = order.indexOf(draggingGroupKey) < order.indexOf(targetKey) ? "after" : "before";
+    reorderSidebarGroups(draggingGroupKey, targetKey, place, order);
+  };
+  const manualNodes = useMemo(() => {
+    const custom = orderCanvasNodesByManualOrder(visibleNodes, manualOrder);
+    if (manualOrderBy === "custom") return custom;
+    const tabOf = (node: CanvasNode) => tabForMapNode(node, tabs);
+    // Stable: cards that tie keep their own drag order.
+    const slot = new Map(custom.map((node, index) => [node.id, index]));
+    const byOrder = (a: CanvasNode, b: CanvasNode) => (slot.get(a.id) ?? 0) - (slot.get(b.id) ?? 0);
+    return [...custom].sort((a, b) =>
+      manualOrderBy === "recent"
+        ? (tabOf(b)?.lastUsedAt ?? 0) - (tabOf(a)?.lastUsedAt ?? 0) || byOrder(a, b)
+        : (tabOf(a)?.title ?? a.title ?? "").localeCompare(tabOf(b)?.title ?? b.title ?? "", undefined, { sensitivity: "base" }) || byOrder(a, b),
+    );
+  }, [visibleNodes, manualOrder, manualOrderBy, tabs]);
+
+  type MapListItem =
+    | { kind: "header"; key: string; projectKey: string; label: string }
+    | { kind: "node"; node: CanvasNode };
+  const mapListItems: MapListItem[] =
+    sortMode === "project"
+      ? projectBuckets.flatMap((bucket) => [
+          {
+            kind: "header" as const,
+            key: `header-${bucket.key}`,
+            projectKey: bucket.key,
+            label: bucket.label,
+          },
+          ...bucket.nodes.map((node) => ({ kind: "node" as const, node })),
+        ])
+      : manualNodes.map((node) => ({ kind: "node" as const, node }));
+  const mapListOrderKey = mapListItems
+    .map((item) => (item.kind === "header" ? item.key : item.node.id))
+    .join("|");
+  const mapNodeListRef = useFlipList<HTMLDivElement>(mapListOrderKey);
+
+  const draggedNode = draggingId
+    ? visibleNodes.find((node) => node.id === draggingId)
+    : undefined;
+  const draggedGhostLabel = (() => {
+    if (!draggedNode) return "";
+    const tab = draggedNode.terminalTabId
+      ? tabs.find((t) => t.id === draggedNode.terminalTabId)
+      : undefined;
+    return tab?.title || draggedNode.title || "Terminal";
+  })();
+  const dragGhost = (
+    <div style={styles.dragGhost} data-testid="map-drag-ghost">
+      Move “{draggedGhostLabel}” here
+    </div>
+  );
+
+  return (
+    <>
+      <div className="map-side-header" style={styles.header}>
+        <div style={styles.title}>
+          <span className="map-side-title">Map</span>
+          <span
+            className="map-side-count"
+            style={styles.count}
+            title={`${visibleNodes.length} card${visibleNodes.length === 1 ? "" : "s"} in this list`}
+          >
+            {visibleNodes.length}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="map-side-icon-button"
+          data-testid="map-view-options-toggle"
+          aria-expanded={!filtersCollapsed}
+          aria-controls="map-view-options"
+          aria-label={filtersCollapsed ? "Show view options" : "Hide view options"}
+          title={`View: ${sortMode === "project" ? "By project" : "Manual"}${visibleNodes.length > 0 ? ` · ${mapSummary.headline}` : ""}`}
+          onClick={() => { saveMapUtilityCollapsed('filters', !filtersCollapsed); setFiltersCollapsed(!filtersCollapsed); }}
+        >
+          <SlidersHorizontal size={15} />
+        </button>
+      </div>
+      {!filtersCollapsed && (<>
+      <div id="map-view-options" className="map-side-tray" data-testid="map-view-options">
+      <div className="map-side-segment" role="group" aria-label="Arrange terminals">
+        {(
+          [
+            { id: "manual", label: "Manual" },
+            { id: "project", label: "By project" },
+          ] as const
+        ).map((mode) => {
+          const active = sortMode === mode.id;
+          return (
+            <button
+              key={mode.id}
+              type="button"
+              data-testid={`map-sort-${mode.id}`}
+              aria-pressed={active}
+              className="map-side-choice"
+              onClick={() =>
+                updateWorkspaceUiState({ canvasSidebarSortMode: mode.id })
+              }
+            >
+              <span>{mode.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      {sortMode === "manual" && (
+        <div className="map-side-segment" role="group" aria-label="Order of the manual list">
+          {(
+            [
+              { id: "custom", label: "My order" },
+              { id: "recent", label: "Latest use" },
+              { id: "name", label: "A–Z" },
+            ] as const
+          ).map((order) => {
+            const active = manualOrderBy === order.id;
+            return (
+              <button
+                key={order.id}
+                type="button"
+                data-testid={`map-order-${order.id}`}
+                aria-pressed={active}
+                className="map-side-choice"
+                onClick={() => updateWorkspaceUiState({ canvasSidebarManualOrderBy: order.id })}
+              >
+                <span>{order.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+        {visibleNodes.length > 0 && (
+          <div
+            style={styles.utilityPanel}
+            className="map-utility-panel"
+            data-testid="map-workspace-summary"
+            aria-label="Map workspace grouping summary"
+            title={mapSummary.headline}
+          >
+            <div className="map-utility-header" style={styles.compactUtilityHeader}>
+              <span>Scope</span>
+              <span className="map-utility-meta" style={styles.compactUtilityMeta}>
+                {mapSummary.headline}
+              </span>
+              <button
+                type="button"
+                style={styles.compactToggle}
+                data-testid="map-workspace-summary-toggle"
+                aria-expanded={!scopeCollapsed}
+                aria-controls="map-workspace-summary-content"
+                aria-label={
+                  scopeCollapsed
+                    ? "Show map scope summary"
+                    : "Hide map scope summary"
+                }
+                onClick={() => { saveMapUtilityCollapsed('scope',!scopeCollapsed); setScopeCollapsed(!scopeCollapsed); }}
+              >
+                {scopeCollapsed ? <CaretRight size={12} /> : <CaretDown size={12} />}
+              </button>
+            </div>
+            {!scopeCollapsed && (
+              <div id="map-workspace-summary-content" className="map-utility-content">
+                <div style={styles.agentLaneStats}>
+                  <span
+                    style={styles.agentLaneChip}
+                    data-testid="map-workspace-group-count"
+                  >
+                    {mapSummary.workspaces.length} workspace
+                    {mapSummary.workspaces.length === 1 ? "" : "s"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.roles.length} role
+                    {mapSummary.roles.length === 1 ? "" : "s"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.branches.length} branch
+                    {mapSummary.branches.length === 1 ? "" : "es"}
+                  </span>
+                  <span style={styles.agentLaneChip}>
+                    {mapSummary.services.length} service
+                    {mapSummary.services.length === 1 ? "" : "s"}
+                  </span>
+                </div>
+                <div
+                  style={{ ...styles.agentLaneStats, display: "none" }}
+                  aria-label="Map workspace groups"
+                >
+                  {mapSummary.workspaces.slice(0, 4).map((workspace) => (
+                    <div
+                      key={workspace.label}
+                      style={{ ...styles.agentLaneItem, cursor: "default" }}
+                      data-testid="map-workspace-group"
+                      title={`${workspace.label}: ${workspace.count} node${workspace.count === 1 ? "" : "s"}`}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {workspace.label}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {workspace.count} node{workspace.count === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div
+                  style={styles.agentLaneStats}
+                  data-testid="map-workspace-summary-facets"
+                >
+                  {mapSummary.branches.slice(0, 3).map((branch) => (
+                    <span
+                      key={`branch-${branch.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {branch.label} · {branch.count}
+                    </span>
+                  ))}
+                  {mapSummary.roles.slice(0, 3).map((role) => (
+                    <span
+                      key={`role-${role.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {role.label} · {role.count}
+                    </span>
+                  ))}
+                  {mapSummary.services.slice(0, 2).map((service) => (
+                    <span
+                      key={`service-${service.label}`}
+                      style={styles.agentLaneChip}
+                    >
+                      {service.label} · {service.count}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      </>)}
+      <PendingApprovalsSection
+        approvals={pendingApprovals}
+        onSelect={openCard}
+      />
+      <div
+        className="map-side-filters"
+        role="group"
+        aria-label="Map filters"
+        // With no status to tell apart, a lone "All" just repeats the header count.
+        hidden={mapFilter === "all" && MAP_FILTERS.every((filter) => filter.id === "all" || filterCounts[filter.id] === 0)}
+      >
+        {MAP_FILTERS.map((filter) => {
+          const active = mapFilter === filter.id;
+          const count = filterCounts[filter.id];
+          return (
+            <button
+              key={filter.id}
+              type="button"
+              className="map-side-filter"
+              data-testid={`map-filter-${filter.id}`}
+              data-filter={filter.id}
+              aria-pressed={active}
+              aria-label={`${filter.label}, ${count}`}
+              title={filter.label}
+              // Only states that have cards show a dot; the active one always stays reachable.
+              hidden={filter.id !== "all" && count === 0 && !active}
+              onClick={() => setMapFilter(filter.id)}
+            >
+              {filter.id === "all" ? (
+                <span className="map-side-filter-word">All</span>
+              ) : (
+                <span className="map-side-dot" data-filter={filter.id} aria-hidden="true" />
+              )}
+              <span className="map-side-filter-count">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div style={styles.list}>
+        {localServices.length > 0 && (
+          <div
+            style={{ ...styles.servicePanel, order: 2 }}
+            className="map-utility-panel"
+            data-testid="map-local-services"
+            aria-label="Local services"
+            title={`${localServices.length} local service${localServices.length === 1 ? "" : "s"}`}
+          >
+            <div className="map-utility-header" style={styles.compactUtilityHeader}>
+              <span>Services</span>
+              <span className="map-utility-meta" style={styles.compactUtilityMeta}>
+                {localServices.length} detected
+              </span>
+              <button
+                type="button"
+                style={styles.compactToggle}
+                data-testid="map-local-services-toggle"
+                aria-expanded={!servicesCollapsed}
+                aria-controls="map-local-services-content"
+                aria-label={
+                  servicesCollapsed
+                    ? "Show local services"
+                    : "Hide local services"
+                }
+                onClick={() => { saveMapUtilityCollapsed('services',!servicesCollapsed); setServicesCollapsed(!servicesCollapsed); }}
+              >
+                {servicesCollapsed ? "Show" : "Hide"}
+              </button>
+            </div>
+            {!servicesCollapsed && (
+              <div id="map-local-services-content" className="map-utility-content">
+                <div
+                  style={styles.serviceActionStatus}
+                  data-testid="map-local-service-action-status"
+                >
+                  {serviceActionStatus || "Ready"}
+                </div>
+                <div style={styles.agentLaneList}>
+                  {localServices.slice(0, 3).map((service) => {
+                    const focusNode =
+                      canvasState.nodes.find(
+                        (node) => node.id === service.previewNodeId,
+                      ) ??
+                      canvasState.nodes.find(
+                        (node) => node.id === service.terminalNodeId,
+                      ) ??
+                      canvasState.nodes.find(
+                        (node) => node.terminalTabId === service.ownerTabId,
+                      );
+                    return (
+                      <div
+                        key={service.id}
+                        style={styles.serviceRow}
+                        className="map-service-row"
+                        data-testid="map-local-service-row"
+                        title={`Focus ${service.url}`}
+                        onClick={() => {
+                          if (service.ownerTabId)
+                            setActiveTab(service.ownerTabId);
+                          setWorkspaceMode("canvas");
+                          if (focusNode) focusCanvasNode(focusNode);
+                        }}
+                      >
+                        <span style={{ minWidth: 0, display: "block" }}>
+                          <span style={styles.serviceTitleRow}>
+                            <span style={styles.serviceHost}>
+                              {localServiceHostText(service)}
+                            </span>
+                            <span style={styles.servicePort}>
+                              :{service.port}
+                            </span>
+                          </span>
+                          <span style={styles.serviceMetaLine}>
+                            {localServiceStatusText(service)} ·{" "}
+                            {service.ownerTitle}
+                          </span>
+                        </span>
+                        <span className="map-service-actions" style={styles.serviceActions}>
+                          <button
+                            type="button"
+                            style={styles.serviceActionButton}
+                            title={`Copy ${service.url}`}
+                            aria-label={`Copy ${service.url}`}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void copyServiceText(service.url, "URL");
+                            }}
+                          >
+                            <ClipboardText size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            style={styles.serviceActionButton}
+                            title={`Copy logs for ${service.url}`}
+                            aria-label={`Copy logs for ${service.url}`}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void copyServiceText(
+                                formatLocalServiceBrief(service),
+                                "Logs",
+                              );
+                            }}
+                          >
+                            <Note size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            style={styles.serviceActionButton}
+                            title={`Open ${service.url} on map`}
+                            aria-label={`Open ${service.url} on map`}
+                            onMouseDown={(event) => event.stopPropagation()}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openServiceOnMap(service);
+                            }}
+                          >
+                            <ArrowSquareOut size={13} />
+                          </button>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {SHOW_AGENT_RUN_COUNTERS && agentLane.total > 0 && (
+          <div
+            style={{ ...styles.agentLanePanel, order: 4 }}
+            data-testid="map-agent-lane-summary"
+            aria-label={agentLaneStatusText(agentLane)}
+          >
+            <div style={styles.agentLaneHeader}>
+              <span>Agent runs</span>
+              <span
+                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+              >
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-status-sweep"
+                  title={agentLaneStatusSweepTitle(agentLane)}
+                  aria-label="Request active agent status sweep"
+                  disabled={activeAgentWorkstreams.length === 0}
+                  onClick={queueAgentLaneStatusSweep}
+                >
+                  <ArrowsClockwise size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-status-sweep-plan"
+                  title={agentLaneStatusSweepTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneStatusSweepText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-interrupt-active"
+                  title={agentLaneInterruptTitle(agentLane)}
+                  aria-label="Interrupt active agent fleet"
+                  disabled={activeAgentWorkstreams.length === 0}
+                  onClick={interruptActiveAgentFleet}
+                >
+                  <Prohibit size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-interrupt-plan"
+                  title={agentLaneInterruptTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneInterruptText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-restart-recovery"
+                  title={agentLaneRestartTitle(agentLane)}
+                  aria-label="Restart recovery agent fleet"
+                  disabled={restartableAgentWorkstreams.length === 0}
+                  onClick={restartRecoveryAgentFleet}
+                >
+                  <ArrowsClockwise size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-restart-plan"
+                  title={agentLaneRestartTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneRestartText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-retry-auth"
+                  title={agentLaneAuthRetryTitle(agentLane)}
+                  aria-label="Retry auth-blocked agent fleet"
+                  disabled={authRetryableAgentWorkstreams.length === 0}
+                  onClick={retryAuthAgentFleet}
+                >
+                  <ArrowsClockwise size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-auth-retry-plan"
+                  title={agentLaneAuthRetryTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneAuthRetryText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-request-cleanup"
+                  title={agentLaneCleanupRequestTitle(agentLane)}
+                  aria-label="Request cleanup for cleanup-ready agent fleet"
+                  disabled={cleanupRequestableAgentWorkstreams.length === 0}
+                  onClick={requestCleanupFromAgentFleet}
+                >
+                  <Trash size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-cleanup-plan"
+                  title={agentLaneCleanupRequestTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneCleanupRequestText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-review-ready"
+                  title={agentLaneCloseoutTitle(agentLane)}
+                  aria-label="Review ready agent closeouts"
+                  disabled={closeoutReadyReviewItems.length === 0}
+                  onClick={reviewReadyAgentCloseouts}
+                >
+                  <CheckCircle size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-closeout-plan"
+                  title={agentLaneCloseoutTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneCloseoutText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-request-proof"
+                  title={agentLaneProofRequestTitle(agentLane)}
+                  aria-label="Request proof from proof-needed agent fleet"
+                  disabled={proofRequestItems.length === 0}
+                  onClick={requestProofFromAgentFleet}
+                >
+                  <FileText size={13} weight="duotone" />
+                </button>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-request-memory"
+                  title={agentLaneMemoryRequestTitle(agentLane)}
+                  aria-label="Request handoff memory from memory-needed agent fleet"
+                  disabled={memoryRequestItems.length === 0}
+                  onClick={requestMemoryFromAgentFleet}
+                >
+                  <Note size={13} weight="duotone" />
+                </button>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-mitigate-risk"
+                  title={agentLaneRiskMitigationTitle(agentLane)}
+                  aria-label="Request risk mitigation from risky agent fleet"
+                  disabled={riskMitigationItems.length === 0}
+                  onClick={requestRiskMitigationFromAgentFleet}
+                >
+                  <Prohibit size={13} weight="duotone" />
+                </button>
+                <span
+                  data-testid="map-agent-lane-risk-plan"
+                  title={agentLaneRiskMitigationTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneRiskMitigationText(agentLane)}
+                </span>
+                <span
+                  data-testid="map-agent-lane-memory-plan"
+                  title={agentLaneMemoryRequestTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneMemoryRequestText(agentLane)}
+                </span>
+                <span
+                  data-testid="map-agent-lane-proof-plan"
+                  title={agentLaneProofRequestTitle(agentLane)}
+                  style={{ ...styles.rowMeta, marginTop: 0 }}
+                >
+                  {agentLaneProofRequestText(agentLane)}
+                </span>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-copy-mission"
+                  title="Copy mission control brief"
+                  aria-label="Copy mission control brief"
+                  onClick={() => {
+                    if (navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(
+                        formatAgentMissionControlBrief(agentLane),
+                      );
+                    }
+                  }}
+                >
+                  <ClipboardText size={13} weight="duotone" />
+                </button>
+                <button
+                  type="button"
+                  style={styles.agentLaneIconButton}
+                  data-testid="map-agent-lane-copy-brief"
+                  title="Copy agent supervision brief"
+                  aria-label="Copy agent supervision brief"
+                  onClick={() => {
+                    if (navigator.clipboard?.writeText) {
+                      void navigator.clipboard.writeText(
+                        formatAgentLaneBrief(agentLane),
+                      );
+                    }
+                  }}
+                >
+                  <ClipboardText size={13} weight="duotone" />
+                </button>
+                <span>{agentLane.total}</span>
+              </span>
+            </div>
+            <div style={styles.agentLaneStats}>
+              <span
+                style={styles.agentLaneChip}
+                data-testid="map-agent-lane-total"
+              >
+                {agentLane.total} agents
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.active} active
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.waiting} waiting
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.blocked} blocked
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.complete} complete
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.workspaceGroups.length} groups
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.missionItemCount} mission rows
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.missionActionCount} actions
+              </span>
+              {agentLane.hiddenMissionItemCount > 0 && (
+                <span style={styles.agentLaneChip}>
+                  +{agentLane.hiddenMissionItemCount} hidden rows
+                </span>
+              )}
+              {agentLane.hiddenMissionActionCount > 0 && (
+                <span style={styles.agentLaneChip}>
+                  +{agentLane.hiddenMissionActionCount} hidden actions
+                </span>
+              )}
+              <span style={styles.agentLaneChip}>
+                {agentLane.promptCount} prompts
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.missionControlPromptCount} mission prompts
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.missionControlPromptSentCount} mission sent
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.outputCount} outputs
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.nextCount} next
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.memoryItems.length} memories
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.recentEvents.length} events
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.staleItems.length} stale
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.evidenceItems.length} evidence
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.proofItems.length} proof
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.authItems.length} auth
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.riskItems.length} risk
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.recoveryItems.length} recovery
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewItems.length} review
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewCloseoutReady} closeout ready
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewCloseoutBlocked} closeout blocked
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewReadyWithProof} proven
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewNeedsProof} unproven
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewReadyWithMemory} handoff ready
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.reviewNeedsMemory} handoff missing
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.attentionItems.length} queue
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.dedicated} dedicated
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.shared} shared
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.cleanupRequested} cleanup
+              </span>
+              <span style={styles.agentLaneChip}>
+                {agentLane.attention} attention
+              </span>
+            </div>
+            <div
+              style={styles.agentLaneItem}
+              data-testid="map-agent-lane-headline"
+              aria-label="Agent cockpit headline"
+              title={agentLane.cockpitHeadline.detail}
+            >
+              <span
+                style={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {agentLane.cockpitHeadline.label}
+              </span>
+              <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                {agentLane.cockpitHeadline.detail}
+              </span>
+            </div>
+            <div
+              style={styles.agentLaneItem}
+              data-testid="map-agent-lane-health"
+              aria-label="Agent lane health"
+              title={agentLaneHealthText(agentLane)}
+            >
+              <span
+                style={{
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Health
+              </span>
+              <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                {agentLaneHealthText(agentLane)}
+              </span>
+            </div>
+            {agentLane.missionBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-mission-breakdown"
+                title={missionBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Mission mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {missionBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.missionControlDispatchBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-dispatch-breakdown"
+                title={missionControlDispatchBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Dispatch mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {missionControlDispatchBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.providerBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-provider-breakdown"
+                title={providerBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Provider mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {providerBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.isolationBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-isolation-breakdown"
+                title={isolationBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Isolation mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {isolationBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.cleanupBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-cleanup-breakdown"
+                title={cleanupBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Cleanup mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {cleanupBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.readinessBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-readiness-breakdown"
+                title={readinessBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Readiness mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {readinessBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.attentionBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-attention-breakdown"
+                title={attentionBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Attention mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {attentionBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.riskBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-risk-breakdown"
+                title={riskBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Risk mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {riskBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.closeoutBreakdown.length > 0 && (
+              <div
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-closeout-breakdown"
+                title={closeoutBreakdownText(agentLane)}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Closeout mix
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {closeoutBreakdownText(agentLane)}
+                </span>
+              </div>
+            )}
+            {agentLane.supervisorItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent mission control"
+              >
+                {agentLane.supervisorItems.map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={`${item.tabId}-${item.label}-${item.detail}`}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-supervisor-item"
+                      title={`${item.label} ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (item.action === "queue-prompt" && item.prompt) {
+                          useWorkspaceStore
+                            .getState()
+                            .queueWorkstreamInput(item.tabId, item.prompt, {
+                              source: "mission-control",
+                              label: item.label,
+                            });
+                        }
+                        if (item.action === "review") {
+                          useWorkspaceStore
+                            .getState()
+                            .reviewWorkstream(item.tabId, {
+                              source: "mission-control",
+                              label: item.label,
+                            });
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {item.label}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.runIdentity} ·{" "}
+                        {item.workspaceIdentity} · Now: {item.activity} ·
+                        Signal: {item.signalAge} · Source: {item.signalSource} ·{" "}
+                        {item.detail}
+                        {missionControlAlternateText(item)
+                          ? ` · Also: ${missionControlAlternateText(item)}`
+                          : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.hiddenMissionItemCount > 0 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-supervisor-overflow"
+                    title={`${agentLane.hiddenMissionItemCount} mission rows and ${agentLane.hiddenMissionActionCount} actions hidden below the visible queue${agentLane.hiddenSupervisorItems[0] ? `: ${agentLane.hiddenSupervisorItems[0].title} · ${agentLane.hiddenSupervisorItems[0].label} · ${agentLane.hiddenSupervisorItems[0].detail}${missionControlAlternateText(agentLane.hiddenSupervisorItems[0]) ? ` · Also: ${missionControlAlternateText(agentLane.hiddenSupervisorItems[0])}` : ""}` : ""}`}
+                  >
+                    <span>
+                      +{agentLane.hiddenMissionItemCount} rows ·{" "}
+                      {agentLane.hiddenMissionActionCount} actions
+                    </span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.hiddenSupervisorItems[0]
+                        ? `${agentLane.hiddenSupervisorItems[0].title} · ${agentLane.hiddenSupervisorItems[0].label} · ${agentLane.hiddenSupervisorItems[0].detail}${missionControlAlternateText(agentLane.hiddenSupervisorItems[0]) ? ` · Also: ${missionControlAlternateText(agentLane.hiddenSupervisorItems[0])}` : ""}`
+                        : "Mission rows hidden below the visible queue"}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.primaryAttention && (
+              <button
+                type="button"
+                style={styles.agentLaneItem}
+                data-testid="map-agent-lane-attention"
+                title={`Focus ${agentLane.primaryAttention.title}`}
+                onClick={() => {
+                  const node = canvasState.nodes.find(
+                    (candidate) =>
+                      candidate.terminalTabId ===
+                      agentLane.primaryAttention?.tabId,
+                  );
+                  setActiveTab(agentLane.primaryAttention!.tabId);
+                  setWorkspaceMode("canvas");
+                  if (node) focusCanvasNode(node);
+                }}
+              >
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {agentLane.primaryAttention.label}
+                </span>
+                <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                  {agentLane.primaryAttention.title} ·{" "}
+                  {agentLane.primaryAttention.detail}
+                </span>
+              </button>
+            )}
+            {agentLane.attentionItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent attention queue"
+              >
+                {agentLane.attentionItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-attention-item"
+                      title={`Focus ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {item.label}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.attentionItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneOverflow}
+                    data-testid="map-agent-attention-overflow"
+                  >
+                    +{agentLane.attentionItems.length - 3} more attention ·{" "}
+                    {agentLane.attentionItems[3].label} ·{" "}
+                    {agentLane.attentionItems[3].title} ·{" "}
+                    {agentLane.attentionItems[3].detail}
+                  </div>
+                )}
+              </div>
+            )}
+            <div
+              style={styles.agentLaneList}
+              aria-label="Agent workspace groups"
+            >
+              {agentLane.workspaceGroups.slice(0, 3).map((group) => {
+                const node = canvasState.nodes.find(
+                  (candidate) => candidate.terminalTabId === group.primaryTabId,
+                );
+                const cleanupText =
+                  group.cleanupRequested > 0
+                    ? ` · ${group.cleanupRequested} cleanup`
+                    : "";
+                const attentionText =
+                  group.attention > 0 ? ` · ${group.attention} attention` : "";
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-workspace-group"
+                    title={`Copy workspace group ${group.label}`}
+                    onClick={() => {
+                      if (!group.primaryTabId) return;
+                      setActiveTab(group.primaryTabId);
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(group.brief);
+                      }
+                      setWorkspaceMode("canvas");
+                      if (node) focusCanvasNode(node);
+                    }}
+                  >
+                    <span
+                      style={{
+                        minWidth: 0,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {group.label}
+                    </span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {group.total} agents · {group.active} active ·{" "}
+                      {group.detail}
+                      {cleanupText}
+                      {attentionText}
+                    </span>
+                  </button>
+                );
+              })}
+              {agentLane.workspaceGroups.length > 3 && (
+                <div
+                  style={styles.agentLaneOverflow}
+                  data-testid="map-agent-workspace-group-overflow"
+                >
+                  +{agentLane.workspaceGroups.length - 3} more groups ·{" "}
+                  {agentLane.workspaceGroups[3].label} ·{" "}
+                  {agentLane.workspaceGroups[3].total} agents ·{" "}
+                  {agentLane.workspaceGroups[3].active} active ·{" "}
+                  {agentLane.workspaceGroups[3].detail}
+                </div>
+              )}
+            </div>
+            {agentLane.recentEvents.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent recent events"
+              >
+                {agentLane.recentEvents.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={`${item.tabId}-${item.at}-${item.label}`}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-recent-event"
+                      title={`Copy event for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy event
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.label}
+                        {item.detail ? ` · ${item.detail}` : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.recentEvents.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-recent-event-overflow"
+                    title={`${agentLane.recentEvents.length - 3} recent events hidden below the visible event list`}
+                  >
+                    <span>
+                      +{agentLane.recentEvents.length - 3} more events
+                    </span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.recentEvents[3].title} ·{" "}
+                      {agentLane.recentEvents[3].label}
+                      {agentLane.recentEvents[3].detail
+                        ? ` · ${agentLane.recentEvents[3].detail}`
+                        : ""}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.inputItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent operator prompts"
+              >
+                {agentLane.inputItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={`${item.tabId}-${item.at}-${item.text}`}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-input-item"
+                      title={`Copy prompt for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy prompt
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.state} · {item.text}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.inputItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-input-overflow"
+                    title={`${agentLane.inputItems.length - 3} operator prompts hidden below the visible prompt list`}
+                  >
+                    <span>+{agentLane.inputItems.length - 3} more prompts</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.inputItems[3].title} ·{" "}
+                      {agentLane.inputItems[3].state} ·{" "}
+                      {agentLane.inputItems[3].text}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.outputItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent terminal output"
+              >
+                {agentLane.outputItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={`${item.tabId}-${item.at}-${item.output}`}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-output-item"
+                      title={`Copy terminal output for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy output
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.output}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.outputItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-output-overflow"
+                    title={`${agentLane.outputItems.length - 3} terminal outputs hidden below the visible output list`}
+                  >
+                    <span>+{agentLane.outputItems.length - 3} more output</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.outputItems[3].title} ·{" "}
+                      {agentLane.outputItems[3].output}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.nextItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent next actions">
+                {agentLane.nextItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={`${item.tabId}-${item.at}-${item.nextAction}`}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-next-item"
+                      title={`Copy next action for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy next
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.nextAction}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.nextItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-next-overflow"
+                    title={`${agentLane.nextItems.length - 3} next actions hidden below the visible next-action list`}
+                  >
+                    <span>+{agentLane.nextItems.length - 3} more next</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.nextItems[3].title} ·{" "}
+                      {agentLane.nextItems[3].nextAction}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.extractedItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Extracted cockpit objects"
+              >
+                {agentLane.extractedItems.slice(0, 4).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <div
+                      key={`${item.tabId}-${item.objectId}`}
+                      style={{
+                        ...styles.agentLaneItem,
+                        gridTemplateColumns: "minmax(0, 1fr) auto",
+                        cursor: "default",
+                      }}
+                      data-testid="map-agent-extracted-item"
+                      data-review-state={item.reviewState}
+                      title={`${item.label} ${item.reviewState} for ${item.title}`}
+                    >
+                      <span style={{ minWidth: 0 }}>
+                        <span
+                          style={{
+                            minWidth: 0,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                            display: "block",
+                          }}
+                        >
+                          {item.label} · {item.reviewState}
+                        </span>
+                        <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                          {item.title} · {item.text} · {item.source}
+                        </span>
+                      </span>
+                      <span style={styles.serviceActions}>
+                        <button
+                          type="button"
+                          style={{
+                            ...styles.serviceActionButton,
+                            width: "auto",
+                            minWidth: 42,
+                            padding: "0 6px",
+                          }}
+                          title={`Focus ${item.title}`}
+                          aria-label={`Focus ${item.label}`}
+                          onClick={() => {
+                            setActiveTab(item.tabId);
+                            setWorkspaceMode("canvas");
+                            if (node) focusCanvasNode(node);
+                          }}
+                        >
+                          Focus
+                        </button>
+                        <button
+                          type="button"
+                          style={{
+                            ...styles.serviceActionButton,
+                            width: "auto",
+                            minWidth: 40,
+                            padding: "0 6px",
+                          }}
+                          title={
+                            item.request
+                              ? `Request proof for ${item.text}`
+                              : `Convert ${item.label} to prompt`
+                          }
+                          aria-label={
+                            item.request
+                              ? `Request proof for ${item.label}`
+                              : `Convert ${item.label} to prompt`
+                          }
+                          onClick={() => {
+                            if (item.request) {
+                              useWorkspaceStore
+                                .getState()
+                                .queueWorkstreamInput(
+                                  item.tabId,
+                                  item.request,
+                                  {
+                                    source: "mission-control",
+                                    label: "Request proof",
+                                  },
+                                );
+                              useWorkspaceStore
+                                .getState()
+                                .reviewCockpitObject(
+                                  item.tabId,
+                                  item.objectId,
+                                  "proof-requested",
+                                );
+                            } else {
+                              useWorkspaceStore
+                                .getState()
+                                .queueWorkstreamInput(item.tabId, item.prompt, {
+                                  source: "mission-control",
+                                  label: "Object prompt",
+                                });
+                              useWorkspaceStore
+                                .getState()
+                                .reviewCockpitObject(
+                                  item.tabId,
+                                  item.objectId,
+                                  "prompted",
+                                );
+                            }
+                          }}
+                        >
+                          {item.request ? "Proof" : "Prompt"}
+                        </button>
+                        <button
+                          type="button"
+                          style={{
+                            ...styles.serviceActionButton,
+                            width: "auto",
+                            minWidth: 40,
+                            padding: "0 6px",
+                          }}
+                          title={`Copy ${item.label}`}
+                          aria-label={`Copy ${item.label}`}
+                          onClick={() => {
+                            if (navigator.clipboard?.writeText)
+                              void navigator.clipboard.writeText(item.brief);
+                          }}
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          style={{
+                            ...styles.serviceActionButton,
+                            width: "auto",
+                            minWidth: 48,
+                            padding: "0 6px",
+                          }}
+                          title={`Accept ${item.text}`}
+                          aria-label={`Accept ${item.label}`}
+                          onClick={() =>
+                            useWorkspaceStore
+                              .getState()
+                              .reviewCockpitObject(
+                                item.tabId,
+                                item.objectId,
+                                "accepted",
+                              )
+                          }
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          style={{
+                            ...styles.serviceActionButton,
+                            width: "auto",
+                            minWidth: 52,
+                            padding: "0 6px",
+                          }}
+                          title={`Dismiss ${item.text}`}
+                          aria-label={`Dismiss ${item.label}`}
+                          onClick={() =>
+                            useWorkspaceStore
+                              .getState()
+                              .reviewCockpitObject(
+                                item.tabId,
+                                item.objectId,
+                                "dismissed",
+                              )
+                          }
+                        >
+                          Dismiss
+                        </button>
+                      </span>
+                    </div>
+                  );
+                })}
+                {agentLane.extractedItems.length > 4 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-extracted-overflow"
+                    title={`${agentLane.extractedItems.length - 4} extracted cockpit objects hidden below the visible list`}
+                  >
+                    <span>
+                      +{agentLane.extractedItems.length - 4} more extracted
+                    </span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.extractedItems[4].title} ·{" "}
+                      {agentLane.extractedItems[4].label} ·{" "}
+                      {agentLane.extractedItems[4].text}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.staleItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent stale queue">
+                {agentLane.staleItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-stale-item"
+                      title={`Send status check to ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        useWorkspaceStore
+                          .getState()
+                          .queueWorkstreamInput(item.tabId, item.prompt, {
+                            source: "mission-control",
+                            label: "Check in",
+                          });
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Check in
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.staleItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneOverflow}
+                    data-testid="map-agent-stale-overflow"
+                  >
+                    +{agentLane.staleItems.length - 3} more stale ·{" "}
+                    {agentLane.staleItems[3].title} ·{" "}
+                    {agentLane.staleItems[3].detail}
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.riskItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent risk queue">
+                {agentLane.riskItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-risk-item"
+                      title={`Send risk mitigation prompt to ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        useWorkspaceStore
+                          .getState()
+                          .queueWorkstreamInput(item.tabId, item.prompt, {
+                            source: "mission-control",
+                            label: "Mitigate risk",
+                          });
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Mitigate
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.riskItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneOverflow}
+                    data-testid="map-agent-risk-overflow"
+                  >
+                    +{agentLane.riskItems.length - 3} more risk ·{" "}
+                    {agentLane.riskItems[3].title} ·{" "}
+                    {agentLane.riskItems[3].detail}
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.authItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent auth queue">
+                {agentLane.authItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-auth-item"
+                      title={`Copy auth handoff for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy auth
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.reason} · {item.nextAction}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.authItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-auth-overflow"
+                    title={`${agentLane.authItems.length - 3} auth blockers hidden below the visible auth queue`}
+                  >
+                    <span>+{agentLane.authItems.length - 3} more auth</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.authItems[3].title} ·{" "}
+                      {agentLane.authItems[3].reason} ·{" "}
+                      {agentLane.authItems[3].nextAction}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.recoveryItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent recovery queue"
+              >
+                {agentLane.recoveryItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-recovery-item"
+                      title={`Send recovery prompt to ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        useWorkspaceStore
+                          .getState()
+                          .queueWorkstreamInput(item.tabId, item.prompt, {
+                            source: "mission-control",
+                            label: "Recover",
+                          });
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Recover
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.reason} · {item.prompt}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.recoveryItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneOverflow}
+                    data-testid="map-agent-recovery-overflow"
+                  >
+                    +{agentLane.recoveryItems.length - 3} more recovery ·{" "}
+                    {agentLane.recoveryItems[3].title} ·{" "}
+                    {agentLane.recoveryItems[3].reason} ·{" "}
+                    {agentLane.recoveryItems[3].prompt}
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.proofItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent proof needed queue"
+              >
+                {agentLane.proofItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-proof-item"
+                      title={`Send proof request to ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        useWorkspaceStore
+                          .getState()
+                          .queueWorkstreamInput(item.tabId, item.request, {
+                            source: "mission-control",
+                            label: "Request proof",
+                          });
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Request proof
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.summary} · {item.request}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.proofItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-proof-overflow"
+                    title={`${agentLane.proofItems.length - 3} proof requests hidden below the visible proof queue`}
+                  >
+                    <span>+{agentLane.proofItems.length - 3} more proof</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.proofItems[3].title} ·{" "}
+                      {agentLane.proofItems[3].summary} ·{" "}
+                      {agentLane.proofItems[3].request}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.evidenceItems.length > 0 && (
+              <div
+                style={styles.agentLaneList}
+                aria-label="Agent evidence queue"
+              >
+                {agentLane.evidenceItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-evidence-item"
+                      title={
+                        item.artifactPath
+                          ? `Open artifact for ${item.title}`
+                          : `Copy evidence for ${item.title}`
+                      }
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (item.artifactPath) {
+                          useWorkspaceStore.getState().addOpenFile({
+                            path: item.artifactPath,
+                            name: item.artifactName ?? item.artifactPath,
+                            dirty: false,
+                          });
+                        }
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {item.artifactPath ? "Open proof" : "Copy proof"}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.evidence}
+                        {item.artifact ? ` · ${item.artifact}` : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.evidenceItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-evidence-overflow"
+                    title={`${agentLane.evidenceItems.length - 3} evidence rows hidden below the visible evidence queue`}
+                  >
+                    <span>
+                      +{agentLane.evidenceItems.length - 3} more evidence
+                    </span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.evidenceItems[3].title} ·{" "}
+                      {agentLane.evidenceItems[3].evidence}
+                      {agentLane.evidenceItems[3].artifact
+                        ? ` · ${agentLane.evidenceItems[3].artifact}`
+                        : ""}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.reviewItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent review queue">
+                {agentLane.reviewItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  const canCloseout = isReviewItemCloseoutReady(item);
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-review-item"
+                      title={
+                        canCloseout
+                          ? `Mark ${item.title} reviewed`
+                          : `Review blocked for ${item.title} until proof and handoff memory are ready`
+                      }
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                        if (canCloseout) {
+                          useWorkspaceStore
+                            .getState()
+                            .reviewWorkstream(item.tabId, {
+                              source: "mission-control",
+                              label: "Review",
+                            });
+                        }
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {canCloseout ? "Review" : "Blocked review"}
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.proofStatus} · {item.handoffStatus}{" "}
+                        · {item.summary} · {item.detail}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.reviewItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-review-overflow"
+                    title={`${agentLane.reviewItems.length - 3} review items hidden below the visible review queue`}
+                  >
+                    <span>+{agentLane.reviewItems.length - 3} more review</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.reviewItems[3].title} ·{" "}
+                      {agentLane.reviewItems[3].proofStatus} ·{" "}
+                      {agentLane.reviewItems[3].handoffStatus} ·{" "}
+                      {agentLane.reviewItems[3].summary}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            {agentLane.memoryItems.length > 0 && (
+              <div style={styles.agentLaneList} aria-label="Agent lane memory">
+                {agentLane.memoryItems.slice(0, 3).map((item) => {
+                  const node = canvasState.nodes.find(
+                    (candidate) => candidate.terminalTabId === item.tabId,
+                  );
+                  return (
+                    <button
+                      key={item.tabId}
+                      type="button"
+                      style={styles.agentLaneItem}
+                      data-testid="map-agent-lane-memory"
+                      title={`Copy memory for ${item.title}`}
+                      onClick={() => {
+                        setActiveTab(item.tabId);
+                        if (navigator.clipboard?.writeText) {
+                          void navigator.clipboard.writeText(item.brief);
+                        }
+                        setWorkspaceMode("canvas");
+                        if (node) focusCanvasNode(node);
+                      }}
+                    >
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        Copy memory
+                      </span>
+                      <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                        {item.title} · {item.memory}
+                      </span>
+                    </button>
+                  );
+                })}
+                {agentLane.memoryItems.length > 3 && (
+                  <div
+                    style={styles.agentLaneItem}
+                    data-testid="map-agent-memory-overflow"
+                    title={`${agentLane.memoryItems.length - 3} memory rows hidden below the visible handoff-memory list`}
+                  >
+                    <span>+{agentLane.memoryItems.length - 3} more memory</span>
+                    <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                      {agentLane.memoryItems[3].title} ·{" "}
+                      {agentLane.memoryItems[3].memory}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+            <div style={styles.agentLaneList}>
+              {agentLane.workstreams.slice(0, 3).map(({ tab, workstream }) => {
+                const node = canvasState.nodes.find(
+                  (candidate) => candidate.terminalTabId === tab.id,
+                );
+                const askText = latestMissionControlAskText(workstream);
+                const title =
+                  workstream.mission ?? workstream.prompt ?? tab.title;
+                const scanStatus = workstreamScanStatus(workstream);
+                const attention = workstreamAttentionText(workstream);
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    style={styles.agentRunItem}
+                    data-testid="map-agent-run-item"
+                    title={`Focus ${title}`}
+                    onClick={() => {
+                      setActiveTab(tab.id);
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(
+                          formatAgentRunBrief(tab),
+                        );
+                      }
+                      setWorkspaceMode("canvas");
+                      if (node) focusCanvasNode(node);
+                    }}
+                  >
+                    <span
+                      style={styles.agentRunTitle}
+                      data-testid="map-agent-run-title"
+                    >
+                      {title}
+                    </span>
+                    <span
+                      style={styles.agentRunMeta}
+                      data-testid="map-agent-run-status"
+                    >
+                      {scanStatus} ·{" "}
+                      {workstreamLabel(workstream.provider).toLowerCase()} ·{" "}
+                      {workstreamActivityText(workstream)} · {attention} ·{" "}
+                      {formatWorkstreamOpsContext(workstream)}
+                      {askText ? ` · ${askText}` : ""}
+                    </span>
+                  </button>
+                );
+              })}
+              {agentLane.workstreams.length > 3 && (
+                <div
+                  style={styles.agentLaneItem}
+                  data-testid="map-agent-run-overflow"
+                  title={`${agentLane.workstreams.length - 3} agent runs hidden below the visible run list`}
+                >
+                  <span>+{agentLane.workstreams.length - 3} more agents</span>
+                  <span style={{ ...styles.rowMeta, marginTop: 0 }}>
+                    {workstreamScanStatus(agentLane.workstreams[3].workstream)}{" "}
+                    ·{" "}
+                    {workstreamLabel(
+                      agentLane.workstreams[3].workstream.provider,
+                    ).toLowerCase()}{" "}
+                    ·{" "}
+                    {workstreamActivityText(
+                      agentLane.workstreams[3].workstream,
+                    )}{" "}
+                    ·{" "}
+                    {workstreamAttentionText(
+                      agentLane.workstreams[3].workstream,
+                    )}{" "}
+                    ·{" "}
+                    {formatWorkstreamOpsContext(
+                      agentLane.workstreams[3].workstream,
+                    )}
+                    {latestMissionControlAskText(
+                      agentLane.workstreams[3].workstream,
+                    )
+                      ? ` · ${latestMissionControlAskText(agentLane.workstreams[3].workstream)}`
+                      : ""}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {visibleNodes.length === 0 ? (
+          <div
+            style={{ ...styles.empty, order: 1 }}
+            data-testid="map-node-empty"
+          >
+            {mapFilter === "all"
+              ? "No map nodes yet."
+              : "No map nodes match this filter."}
+          </div>
+        ) : (
+          <div
+            data-testid="map-node-list"
+            ref={mapNodeListRef}
+            style={{ order: 1 }}
+          >
+            {mapListItems.map((item) => {
+              if (item.kind === "header") {
+                return (
+                  <div
+                    key={item.key}
+                    data-flip-key={item.key}
+                    data-map-project-key={item.projectKey}
+                    draggable={sortMode === "project" && item.projectKey !== "__unassigned__"}
+                    onDragStart={(event) => {
+                      setDraggingGroupKey(item.projectKey);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", `group:${item.projectKey}`);
+                    }}
+                    onDragOver={(event) => {
+                      if (draggingGroupKey && draggingGroupKey !== item.projectKey) {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                      }
+                    }}
+                    onDrop={(event) => {
+                      if (!draggingGroupKey) return;
+                      event.preventDefault();
+                      dropGroupOnto(item.projectKey);
+                      setDraggingGroupKey(null);
+                    }}
+                    onDragEnd={() => setDraggingGroupKey(null)}
+                    style={{
+                      ...styles.sectionLabel,
+                      ...(draggingGroupKey === item.projectKey ? { opacity: 0.45 } : null),
+                      scrollMarginTop: 8,
+                      transition: "color var(--motion-med)",
+                      ...(highlightProjectKey === item.projectKey
+                        ? { color: "var(--accent-live)" }
+                        : null),
+                    }}
+                    data-testid="map-project-group-header"
+                    className="map-side-group"
+                  >
+                    {groups.find((group) => group.id === item.projectKey)?.emoji
+                      ? `${groups.find((group) => group.id === item.projectKey)?.emoji} `
+                      : ""}
+                    {item.label}
+                  </div>
+                );
+              }
+              const node = item.node;
+              const linkedTab = node.terminalTabId
+                ? tabs.find((tab) => tab.id === node.terminalTabId)
+                : undefined;
+              const liveTermId =
+                linkedTab?.terminals.find(
+                  (t) => t.paneId === linkedTab.activePaneId,
+                )?.id ??
+                node.terminalPtyId ??
+                linkedTab?.terminals[0]?.id;
+              const liveNodeCwd = liveTermId ? liveCwds[liveTermId] : undefined;
+              // Title the row by what the node actually points at — a named project
+              // wins, otherwise the tab's own name (or its current directory). Only
+              // say "Unassigned" when there is genuinely nothing to name it by, so an
+              // opened-folder tab reads as e.g. "arthouse", not "Unassigned".
+              const linkedCwdName = (
+                liveNodeCwd ??
+                node.terminalCwd ??
+                linkedTab?.initialCwd
+              )
+                ?.split("/")
+                .filter(Boolean)
+                .pop();
+              const isDefaultTitle =
+                !linkedTab?.title || linkedTab.title === "Terminal";
+              const linkedProjectName = linkedTab?.groupId
+                ? projectNameFor(linkedTab.groupId, groups)
+                : ((isDefaultTitle ? linkedCwdName : linkedTab?.title) ??
+                  linkedCwdName ??
+                  "Unassigned");
+              const linkedProject = linkedTab?.groupId
+                ? groups.find((group) => group.id === linkedTab.groupId)
+                : undefined;
+              const taskRoot =
+                (linkedTab?.groupId
+                  ? groups.find((group) => group.id === linkedTab.groupId)
+                      ?.projectRoot
+                  : undefined) ??
+                node.terminalCwd ??
+                linkedTab?.initialCwd;
+              const normalizedTaskRoot = taskRoot?.replace(/\/+$/, "");
+              const boundTask =
+                node.taskBinding && normalizedTaskRoot
+                  ? (tasksByRoot[normalizedTaskRoot] ?? []).find(
+                      (task) =>
+                        task.id.toLowerCase() ===
+                        node.taskBinding?.taskId.toLowerCase(),
+                    )
+                  : undefined;
+              const liveTerminal = linkedTab
+                ? terminalForNode(node, linkedTab)
+                : undefined;
+              const header =
+                linkedTab && node.type !== "preview"
+                  ? sidebarHeaderForTerminal({
+                      tab: linkedTab,
+                      nodeTitle: node.title,
+                      terminal: liveTerminal,
+                      project: linkedProject,
+                      liveCwd: liveNodeCwd,
+                      liveGitRoot: liveTerminal?.id
+                        ? liveGitRoots[liveTerminal.id]
+                        : undefined,
+                      spawnCwd: node.terminalCwd ?? linkedTab.initialCwd,
+                      boundTask,
+                    })
+                  : null;
+              const taskMissing = header
+                ? header.sources.goal === "missing" ||
+                  header.sources.goal === "none"
+                : false;
+              const topic = terminalTopic({terminal:liveTerminal,manualTitle:node.topicLabel ?? linkedTab?.topicLabel,savedTitle:existingTerminalTopicLabel(node.title,header?.workspace) ?? existingTerminalTopicLabel(linkedTab?.title,header?.workspace),capturedGoal:header?.contextLabel});
+              const sidebarTaskLabel = topic.text;
+              const agentProvider =
+                linkedTab?.workstream?.provider ??
+                liveTerminal?.agentProvider ??
+                liveTerminal?.statusSummary?.provider;
+              const questVisible = Boolean(
+                isWorkstreamQuestAccepted(questRecord) &&
+                  liveTerminal &&
+                  isLiveWorkstreamTerminal(liveTerminal),
+              );
+              const questActive = questVisible && questTimerRunning;
+              const questTooltip = questVisible
+                ? `Current quest: ${activeQuestTitle}`
+                : undefined;
+              const agentLabel = agentProviderIdentity(agentProvider);
+              const attentionBadge = header
+                ? badgeForAttention(paneBadgeAttention(liveTerminal))
+                : undefined;
+              const baseRowName =
+                node.type === "preview"
+                  ? node.title
+                  : header
+                    ? header.workspace
+                    : linkedTab
+                      ? linkedProjectName
+                      : node.title;
+              // One line per card: what it is doing when that is known, else where it is.
+              // Placeholders ("No task declared", "Topic not yet known") never become the name.
+              const topicKnown =
+                topic.source !== "missing" &&
+                !/^(?:no (?:task|goal)\b|task not\b|topic not\b|current activity not\b|no active agent\b|waiting for\b|working\b|finished\b)/i.test(topic.text);
+              const rowName = header && topicKnown ? topic.text : baseRowName;
+              const kindIcon =
+                node.type === "preview" || !linkedTab ? (
+                  nodeIcon(node)
+                ) : agentProvider === "claude" ? (
+                  <ClaudeCodeMark size={14} />
+                ) : agentProvider === "codex" ? (
+                  <CodexMark size={14} />
+                ) : agentProvider === "opencode" ? (
+                  <OpenCodeMark size={14} />
+                ) : (
+                  <ShellPromptMark size={14} />
+                );
+              const showGhost =
+                draggable &&
+                dropTarget?.id === node.id &&
+                draggingId !== node.id;
+              return (
+                <Fragment key={node.id}>
+                  {showGhost && dropTarget?.place === "before" && dragGhost}
+                  <div
+                    className="workspace-sidebar-row map-side-row"
+                    data-flip-key={node.id}
+                    data-active={
+                      node.id === canvasState.selectedNodeId ? "true" : "false"
+                    }
+                    data-pane-id={header?.paneId}
+                    data-terminal-id={header?.terminalId}
+                    data-goal-source={header?.sources.goal}
+                    data-activity-source={header?.sources.activity}
+                    data-header-version={header?.version}
+                    data-panel-color={node.labelColor ?? linkedTab?.color ?? ""}
+                    data-quest-active={questActive ? "true" : "false"}
+                    data-quest-visible={questVisible ? "true" : "false"}
+                    draggable={draggable}
+                    style={{
+                      ...styles.row,
+                      ...styles.mapNodeRow,
+                      ...(node.id === canvasState.selectedNodeId
+                        ? styles.activeRow
+                        : null),
+                      ...((node.labelColor ?? linkedTab?.color)
+                        ? {
+                            ["--session-panel-color" as string]:
+                              node.labelColor ?? linkedTab?.color,
+                          }
+                        : null),
+                      ...(draggingId === node.id ? { opacity: 0.45 } : null),
+                      ...(draggable ? { cursor: "grab" } : null),
+                      ...(linkedTab?.childOf ? { marginInlineStart: 14 } : null),
+                    }}
+                    onDragStart={(event) => handleDragStart(node, event)}
+                    onDragOver={(event) => handleDragOver(node, event)}
+                    onDrop={(event) => handleDrop(node, event)}
+                    onDragEnd={clearDrag}
+                    onMouseDown={(event) => {
+                      if (!draggable) event.preventDefault();
+                    }}
+                    onClick={() => openCard(node)}
+                    onDoubleClick={() => {
+                      if (!node.terminalTabId || !linkedTab) return;
+                      setActiveTab(linkedTab.id);
+                      setWorkspaceMode("split");
+                    }}
+                    onContextMenu={(event) => {
+                      if (!linkedTab) return;
+                      onOpenTerminalMenu(event, linkedTab);
+                    }}
+                    title={
+                      [
+                        attentionBadge
+                          ? `${rowName} · ${attentionBadge.label}`
+                          : undefined,
+                        header && !topicKnown ? sidebarTaskLabel : undefined,
+                        header
+                          ? `${header.workspace} · ${header.hasCapturedGoal ? `Task: ${header.goalLabel}` : `Now: ${header.currentActivity}`} · ${header.fullPath}`
+                          : undefined,
+                        node.taskBinding
+                          ? `${node.taskBinding.taskId} · ${taskStatusLabel(boundTask?.status ?? "unknown")}`
+                          : undefined,
+                        questTooltip,
+                      ]
+                        .filter(Boolean)
+                        .join("\n") || undefined
+                    }
+                  >
+                    <span className="map-side-kind" aria-hidden="true">
+                      {kindIcon}
+                    </span>
+                    <span style={{ minWidth: 0 }}>
+                      <div style={styles.rowTitle}>
+                        {linkedTab?.childOf && (
+                          <span
+                            data-testid="map-node-helper-badge"
+                            title="Helper terminal started by another terminal"
+                            style={{ color: "var(--text-secondary)", marginInlineEnd: 4 }}
+                          >
+                            ↳
+                          </span>
+                        )}
+                        {rowName}
+                        {rowName !== baseRowName && (
+                          <span className="sr-only"> · {baseRowName}</span>
+                        )}
+                      </div>
+                      <div className="sr-only">
+                      {header && isDeclaredOnlyPane(liveTerminal?.statusSummary) && (
+                        <div
+                          style={styles.sidebarHeaderTask}
+                          data-testid="sidebar-map-node-goal-row"
+                          data-topic-source={topic.source}
+                          title={terminalTopicDetails(topic)}
+                        >
+                          {sidebarTaskLabel}
+                        </div>
+                      )}
+                      <div style={styles.rowMeta}>
+                        {header ? (
+                          <>
+                            <span
+                              data-testid="sidebar-map-node-attention"
+                              data-attention-state={
+                                badgeForAttention(
+                                  paneBadgeAttention(liveTerminal),
+                                ).state
+                              }
+                              style={{
+                                color: badgeForAttention(
+                                  paneBadgeAttention(liveTerminal),
+                                ).color,
+    fontWeight: 500,
+                              }}
+                            >
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: "50%",
+                                  background: badgeForAttention(
+                                    paneBadgeAttention(liveTerminal),
+                                  ).color,
+                                  marginInlineEnd: 5,
+                                  verticalAlign: "middle",
+                                }}
+                              />
+                              {
+                                badgeForAttention(
+                                  paneBadgeAttention(liveTerminal),
+                                ).label
+                              }
+                            </span>
+                            {agentLabel ? (
+                              <span data-testid="sidebar-map-node-agent-provider">
+                                {" "}
+                                ·{" "}
+                                <AgentProviderIdentity
+                                  provider={agentProvider}
+                                />
+                              </span>
+                            ) : (
+                              <span data-testid="sidebar-map-node-regular-signifier">
+                                {" "}
+                                ·{" "}
+                                <TerminalSignifier
+                                  provider={agentProvider}
+                                />
+                              </span>
+                            )}
+                            {" · "}
+                            {isDeclaredOnlyPane(liveTerminal?.statusSummary)
+                              ? presentPaneTask(liveTerminal?.statusSummary, "")
+                              : pathTail(header.fullPath)}
+                          </>
+                        ) : node.type === "preview" ? (
+                          (node.previewUrl ?? "Localhost preview")
+                        ) : node.terminalTabId && linkedTab ? (
+                          `${pathTail(liveNodeCwd ?? node.terminalCwd ?? linkedTab.initialCwd)} · ${linkedTab.title}`
+                        ) : (
+                          `${Math.round(node.width)} x ${Math.round(node.height)}`
+                        )}
+                      </div>
+                      {header && !isDeclaredOnlyPane(liveTerminal?.statusSummary) && (
+                        <div style={styles.sidebarHeaderLines}>
+                          <div
+                            style={{
+                              ...styles.sidebarHeaderTask,
+                              ...(taskMissing
+                                ? styles.sidebarHeaderWarning
+                                : null),
+                            }}
+                            data-testid="sidebar-map-node-task-row"
+                            title={terminalTopicDetails(topic)}
+                            data-topic-source={topic.source}
+                          >
+                            {sidebarTaskLabel}
+                          </div>
+                        </div>
+                      )}
+                      {node.taskBinding && (
+                        <div
+                          style={styles.taskInlineBadge}
+                          title={
+                            boundTask?.title ??
+                            "Task not found in MASTER_PLAN.md"
+                          }
+                        >
+                          <span
+                            style={{
+                              ...styles.taskDot,
+                              background: taskStatusColor(
+                                boundTask?.status ?? "unknown",
+                              ),
+                            }}
+                          />
+                          <span
+                            style={{
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {node.taskBinding.taskId} ·{" "}
+                            {taskStatusLabel(boundTask?.status ?? "unknown")}
+                          </span>
+                        </div>
+                      )}
+                      </div>
+                    </span>
+                    <span
+                      className="map-side-status"
+                      data-attention-state={attentionBadge?.state}
+                      aria-hidden="true"
+                      style={
+                        attentionBadge
+                          ? { background: attentionBadge.color }
+                          : { visibility: "hidden" }
+                      }
+                    />
+                    <span
+                      className="workspace-sidebar-actions map-side-actions"
+                      style={styles.rowActions}
+                    >
+                      {linkedProject && node.type !== "preview" && (
+                      <button
+                        type="button"
+                        className="workspace-sidebar-action map-side-emoji"
+                        style={styles.rowActionButton}
+                        data-testid="map-node-project-emoji"
+                        title={
+                          questVisible
+                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
+                            : `Set ${linkedProject.name} project emoji`
+                        }
+                        aria-label={
+                          questVisible
+                            ? `${questTooltip} · Set ${linkedProject.name} project emoji`
+                            : `Set ${linkedProject.name} project emoji`
+                        }
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                        }}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenProjectMenu(event, {
+                            id: linkedProject.id,
+                            name: linkedProject.name,
+                            emoji: linkedProject.emoji,
+                          });
+                        }}
+                      >
+                        {linkedProject.emoji ?? "💻"}
+                      </button>
+                      )}
+                      <button
+                        className="workspace-sidebar-action workspace-sidebar-action--danger"
+                        style={styles.rowActionButton}
+                        title={
+                          node.type === "preview"
+                            ? "Close preview pane"
+                            : linkedTab
+                              ? "Close terminal session"
+                              : "Remove map node"
+                        }
+                        aria-label={
+                          node.type === "preview"
+                            ? `Close ${node.title}`
+                            : linkedTab
+                              ? `Close ${linkedTab.title}`
+                              : `Remove ${node.title}`
+                        }
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (node.type === "preview") {
+                            if (linkedTab && node.previewPaneId) {
+                              closePane(linkedTab.id, node.previewPaneId);
+                              return;
+                            }
+                            removeCanvasNode(node.id);
+                            return;
+                          }
+                          if (linkedTab) {
+                            closeTerminalSession(linkedTab.id);
+                            return;
+                          }
+                          removeCanvasNode(node.id);
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  </div>
+                  {showGhost && dropTarget?.place === "after" && dragGhost}
+                </Fragment>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Records which card a sidebar click selected versus what the app ended up showing (TF-069 diagnosis). */
