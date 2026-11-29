@@ -18,6 +18,11 @@ process.env.PLAN_DOOR_DB = path.join(fence, 'plan.db');
 process.env.TERMFLEET_REQUESTS_DIR = path.join(fence, 'requests');
 process.env.MASTER_PLAN_HOME = path.join(fence, 'master-plan');
 delete process.env.MASTER_PLAN_BOARD;
+process.env.HOME = fence;
+const installedBoard = path.join(fence, '.local/share/master-plan/board');
+fs.mkdirSync(installedBoard, { recursive: true });
+const boardSource = new URL('../tools/master-plan-board/board.mjs', import.meta.url);
+if (fs.existsSync(boardSource)) fs.copyFileSync(boardSource, path.join(installedBoard, 'board.mjs')); // old release uses file fixtures
 const gate = await import('../scripts/lib/plan-gate.mjs');
 test.after(() => fs.rmSync(fence, { recursive: true, force: true }));
 

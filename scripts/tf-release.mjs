@@ -23,6 +23,7 @@ import { foldBotState } from '../termcontrol/bridge/bot-stores.mjs';
 import { moveToFile } from '../termcontrol/bridge/chat-record.mjs';
 import { STORE_FILE } from '../termcontrol/bridge/chat-store.mjs';
 import { privateProcessSpec,privateHomeMounted } from './lib/private-process-boundary.mjs';
+import { RELEASE_PARTS, assertReleaseImports } from './lib/release-imports.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..');
@@ -42,7 +43,7 @@ function sharedLinks() {
   if (!fs.statSync(data).isDirectory()) throw Error('Existing live release data is not a directory; nothing was built.');
   return { node_modules: path.join(repo, 'node_modules'), 'termcontrol/data': data };
 }
-const parts = ['scripts', 'shared', 'termcontrol', 'package.json', 'package-lock.json'];
+const parts = RELEASE_PARTS;
 
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
 const say = (line) => process.stdout.write(`${line}\n`);
@@ -71,7 +72,9 @@ function build() {
   const links = sharedLinks();
   const sha = git('rev-parse', '--short=10', 'HEAD');
   const dest = path.join(releases, `unify-${sha}`);
+  const files = git('ls-tree', '-r', '--name-only', 'HEAD', '--', ...parts).split('\n').filter(Boolean);
   if (fs.existsSync(dest)) {
+    assertReleaseImports(dest, files);
     if (fs.realpathSync(path.join(dest, 'termcontrol/data')) !== links['termcontrol/data']) throw Error('Built release data differs from the existing live store; nothing was switched.');
     say(`Release already built: ${dest}`); return dest;
   }
@@ -86,6 +89,7 @@ function build() {
     fs.symlinkSync(target, p);
   }
   fs.writeFileSync(path.join(tmp, 'release-info.json'), JSON.stringify({ commit: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), builtAt: new Date().toISOString() }, null, 1));
+  assertReleaseImports(tmp, files);
   fs.renameSync(tmp, dest);
   } catch (error) { fs.rmSync(tmp, { recursive: true, force: true }); throw error; }
   execFileSync('chmod', ['-R', 'a-w', dest]);

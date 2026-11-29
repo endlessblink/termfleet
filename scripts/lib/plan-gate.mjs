@@ -7,7 +7,13 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { openBoard, worktreeOf } from '../../tools/master-plan-board/board.mjs';
+import { pathToFileURL } from 'node:url';
+// The hooks and released commands share the installed board implementation.
+// Missing installation fails closed when board state is needed; legacy file fixtures need none.
+const installedBoard = await import(pathToFileURL(path.join(homedir(), '.local/share/master-plan/board/board.mjs')).href).catch(() => null);
+const boardCode = () => { if (!installedBoard) throw Error('Installed project board is unavailable'); return installedBoard; };
+const openBoard = options => boardCode().openBoard(options);
+const worktreeOf = where => boardCode().worktreeOf(where);
 
 export const REPO = process.env.TERMFLEET_PLAN_REPO || '/media/endlessblink/data/my-projects/ai-development/devops/termfleet';
 export const PLAN_DIR = process.env.TERMFLEET_PLAN_DIR || path.join(REPO, 'openspec/changes/rebuild-termcontrol-message-core');

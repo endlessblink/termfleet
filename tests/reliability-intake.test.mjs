@@ -16,6 +16,10 @@ import { openBoard } from '../tools/master-plan-board/board.mjs';
 // Fence both repository lookup and storage so a caller's real task cannot enter this fixture.
 function seedActiveTask(root, env) {
   execFileSync('git', ['init', '-q', '-b', 'main', root]);
+  env.HOME = path.join(root, 'home');
+  const installed = path.join(env.HOME, '.local/share/master-plan/board');
+  fs.mkdirSync(installed, { recursive: true });
+  fs.copyFileSync(new URL('../tools/master-plan-board/board.mjs', import.meta.url), path.join(installed, 'board.mjs'));
   env.TERMFLEET_PLAN_REPO = root;
   env.MASTER_PLAN_BOARD = path.join(root, 'fixture-board.db');
   env.MASTER_PLAN_HOME = path.join(root, 'board-home');
