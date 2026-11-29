@@ -10,13 +10,26 @@ import { loadLedger, record, captureMessage } from '../termcontrol/bridge/requir
 import { recordOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
 import { readRepairScope, digest } from '../scripts/lib/reliability-gate.mjs';
 import { filterRepairCompletions, registerCauseRepair, updateRepairEvidence, repairRequestCompletion, recordCanonicalTranscriptIntake } from '../scripts/lib/reliability-intake.mjs';
+import { openBoard } from '../tools/master-plan-board/board.mjs';
+
+// The cause command reads the worktree's board, not the retired active.json.
+// Fence both repository lookup and storage so a caller's real task cannot enter this fixture.
+function seedActiveTask(root, env) {
+  execFileSync('git', ['init', '-q', '-b', 'main', root]);
+  env.TERMFLEET_PLAN_REPO = root;
+  env.MASTER_PLAN_BOARD = path.join(root, 'fixture-board.db');
+  env.MASTER_PLAN_HOME = path.join(root, 'board-home');
+  const board = openBoard({ cwd: root, file: env.MASTER_PLAN_BOARD });
+  try { board.setRecord('active', fs.realpathSync(root), { id: 'E-1', at: Date.now(), text: 'Repair a broken rule' }); }
+  finally { board.close(); }
+}
 
 test('canonical owner capture and existing cause command automatically register exact repair ownership', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repair-intake-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const env = { ...process.env, CODEX_THREAD_ID: 'session-one', CLAUDE_SESSION_ID: '', TERMFLEET_PANE_ID: '', TERMFLEET_BOT_ID: '', TERMFLEET_REQ_DIR: path.join(root, 'requirements'), TERMFLEET_RELIABILITY_DIR: path.join(root, 'reliability'), TERMFLEET_PLAN_ACTIVE: path.join(root, 'active.json'), TERMFLEET_CAUSE_FILE: path.join(root, 'cause.json'), TERMFLEET_PLAN_DIR: path.join(root, 'plan') };
   fs.mkdirSync(env.TERMFLEET_PLAN_DIR);
-  fs.writeFileSync(env.TERMFLEET_PLAN_ACTIVE, JSON.stringify({ id: 'E-1', at: Date.now() }));
+  seedActiveTask(root, env);
   fs.writeFileSync(path.join(env.TERMFLEET_PLAN_DIR, 'exceptions.md'), '- E-1: Repair a broken rule (Noam R-1)\n');
   captureItems({ session_id: 'session-one', cwd: root }, 'Repair the broken behavior.', 1, env);
   const command = fileURLToPath(new URL('../scripts/termfleet-plan.mjs', import.meta.url));
@@ -79,7 +92,7 @@ test('desktop cause command recovers only verified canonical session metadata wi
   const source=path.join(sessions,`rollout-2026-11-04T08-59-38-${id}.jsonl`);
   fs.writeFileSync(source,JSON.stringify({type:'session_meta',payload:{id,cwd:root}})+'\nPRIVATE TRANSCRIPT MUST NOT BE PARSED\n');
   const env={...process.env,HOME:home,CODEX_HOME:path.join(home,'.codex'),CODEX_THREAD_ID:'',CODEX_SESSION_ID:'',CLAUDE_SESSION_ID:'',OPENCODE_SESSION_ID:'',TERMFLEET_PANE_ID:'',TERMFLEET_REQ_DIR:path.join(root,'requirements'),TERMFLEET_RELIABILITY_DIR:path.join(root,'reliability'),TERMFLEET_PLAN_ACTIVE:path.join(root,'active.json'),TERMFLEET_CAUSE_FILE:path.join(root,'cause.json'),TERMFLEET_PLAN_DIR:path.join(root,'plan')};
-  fs.mkdirSync(env.TERMFLEET_PLAN_DIR); fs.writeFileSync(env.TERMFLEET_PLAN_ACTIVE,JSON.stringify({id:'E-1',at:Date.now()})); fs.writeFileSync(path.join(env.TERMFLEET_PLAN_DIR,'exceptions.md'),'- E-1: Repair delivered behavior (Noam R-1)\n');
+  fs.mkdirSync(env.TERMFLEET_PLAN_DIR); seedActiveTask(root, env); fs.writeFileSync(path.join(env.TERMFLEET_PLAN_DIR,'exceptions.md'),'- E-1: Repair delivered behavior (Noam R-1)\n');
   const [item]=captureMessage({text:'Repair the missing reply.',msgId:'actual-owner-message',source,project:'fixture'},{dir:env.TERMFLEET_REQ_DIR});
   const command=fileURLToPath(new URL('../scripts/termfleet-plan.mjs',import.meta.url));
   const args=[command,'cause','The previous completion rule accepted absent delivered evidence.','The replacement requires the actual delivered behavior observation.'];

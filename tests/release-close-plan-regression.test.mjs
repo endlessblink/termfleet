@@ -60,7 +60,9 @@ const require = createRequire(import.meta.url);
 const git = (cwd, ...args) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 const PLAN = 'openspec/changes/rebuild-termcontrol-message-core';
 function repo(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-board-'));
+  // In the private runner /home is a disposable mount; /tmp is exempt from hooks.
+  const base = os.tmpdir().startsWith('/tmp/') || os.tmpdir() === '/tmp' ? os.userInfo().homedir : os.tmpdir();
+  const root = fs.mkdtempSync(path.join(base, 'plan-board-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const main = path.join(root, 'proj'), requestsDir = path.join(root, 'requests');
   fs.mkdirSync(path.join(main, PLAN), { recursive: true }); fs.mkdirSync(requestsDir);
