@@ -43,7 +43,7 @@ test("externally closed helper with no resumable conversation leaves the map ins
   );
 });
 
-test("externally closed helper WITH a resumable conversation stays recoverable and is not dropped", () => {
+test("externally closed helper WITH a resumable conversation also leaves the map automatically", () => {
   const { sessions, externallyClosedIds } = reconcileHydratedPersistedSessions(
     [
       {
@@ -58,14 +58,14 @@ test("externally closed helper WITH a resumable conversation stays recoverable a
     new Set(),
   );
 
-  assert.deepEqual(externallyClosedIds, []);
-  assert.equal(sessions[0].lifecycle, "recoverable");
+  assert.deepEqual(externallyClosedIds, ["helper-asleep-codex"]);
+  assert.equal(sessions[0].lifecycle, "intentional-kill");
   assert.equal(
     classifyPersistedMapSession(sessions[0], {
       isLive: false,
       isExplicitlyClosed: false,
     }),
-    "asleep-resumable",
+    "closed",
   );
 });
 

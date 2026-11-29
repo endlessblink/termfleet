@@ -281,6 +281,7 @@ export function TerminalCanvas({
   );
   const [attachFailure, setAttachFailure] = useState<TerminalAttachFailure | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const forceFreshDaemonShellRef = useRef(false);
   const [feedNotice, setFeedNotice] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -977,7 +978,9 @@ export function TerminalCanvas({
         }
       }
       const init = measure();
-      const ensured = scoped !== undefined
+      const bypassScoped = forceFreshDaemonShellRef.current;
+      forceFreshDaemonShellRef.current = false;
+      const ensured = scoped !== undefined && !bypassScoped
         ? await attachScopedRuntime(scoped, sessionId, invoke)
         : await invoke<{
         id: string;
@@ -987,7 +990,7 @@ export function TerminalCanvas({
       }>("daemon_ensure_session", {
         id: sessionId,
         cwd,
-        command,
+        command: bypassScoped ? null : command,
         cols: init.cols,
         rows: init.rows,
       });
@@ -2296,10 +2299,20 @@ export function TerminalCanvas({
             t.terminals.some((term) => `terminal-${t.id}-${term.paneId}` === sessionId) ||
             `terminal-${t.id}-${t.activePaneId}` === sessionId,
           );
-          const cwd = matchedTab?.initialCwd ?? store.projectRoot ?? null;
+          const targetCwd = matchedTab?.initialCwd ?? cwd ?? store.projectRoot ?? null;
+          forceFreshDaemonShellRef.current = true;
           setAttachFailure(null);
-          void invoke("pty_ensure", { id: sessionId, cwd, command: null })
-            .catch((err) => console.error("[TerminalCanvas] pty_ensure failed:", err))
+          void invoke("daemon_ensure_running")
+            .then(() =>
+              invoke("daemon_ensure_session", {
+                id: sessionId,
+                cwd: targetCwd,
+                command: null,
+                cols: 100,
+                rows: 30,
+              }),
+            )
+            .catch((err) => console.error("[TerminalCanvas] daemon_ensure_session failed:", err))
             .finally(() => {
               setRetryNonce((nonce) => nonce + 1);
             });

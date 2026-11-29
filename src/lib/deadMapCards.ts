@@ -43,7 +43,9 @@ export function classifyPersistedMapSession(
 ): DeadMapCardOutcome {
   if (options.isLive) return "live";
   if (options.isExplicitlyClosed) return "closed";
-  if (session.lifecycle === "intentional-kill" && !hasResumableConversation(session)) {
+  // Noam 29 Nov 23:32: helpers intentionally closed by their starter agent must
+  // leave the map automatically (Claude/Codex keep their conversation history).
+  if (session.lifecycle === "intentional-kill") {
     return "closed";
   }
   if (hasResumableConversation(session)) {
