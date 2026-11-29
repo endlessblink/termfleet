@@ -140,3 +140,35 @@ export function visualColumns(chars: ReadonlyArray<string>): number[] {
   }
   return map;
 }
+
+
+/**
+ * Returns a boolean mask marking each logical column that belongs to an RTL
+ * run (so directional brackets inside those runs can be mirrored when drawn).
+ */
+export function rtlRunColumns(chars: ReadonlyArray<string>): boolean[] {
+  const mask = new Array<boolean>(chars.length).fill(false);
+  const n = chars.length;
+  let i = 0;
+  while (i < n) {
+    if (!isRtlChar(chars[i])) {
+      i += 1;
+      continue;
+    }
+    let end = i;
+    let j = i + 1;
+    while (j < n) {
+      if (isRtlChar(chars[j])) {
+        end = j;
+        j += 1;
+      } else if (isNeutral(chars[j])) {
+        j += 1;
+      } else {
+        break;
+      }
+    }
+    for (let k = i; k <= end; k += 1) mask[k] = true;
+    i = end + 1;
+  }
+  return mask;
+}

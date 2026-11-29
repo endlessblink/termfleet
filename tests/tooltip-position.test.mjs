@@ -55,3 +55,14 @@ test("centers normally when trigger has plenty of room on all sides", () => {
   });
   assert.deepEqual(pos, { left: 470, top: 270, placement: "above" });
 });
+
+
+test("never produces negative coordinates even when tooltip is wider than viewport", () => {
+  const pos = computeTooltipPosition({
+    triggerRect: { left: 2, top: 2, right: 20, bottom: 20, width: 18, height: 18 },
+    tooltipSize: { width: 280, height: 40 },
+    viewport: { width: 200, height: 100 },
+  });
+  assert.equal(pos.left, 8);
+  assert.equal(pos.top, 26);
+});

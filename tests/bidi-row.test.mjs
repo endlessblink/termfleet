@@ -5,6 +5,7 @@ import {
   visualColumns,
   mirrorBidiChar,
   isHebrewCombiningMark,
+  rtlRunColumns,
 } from "../src/lib/bidiRow.ts";
 
 function renderVisual(text) {
@@ -50,4 +51,18 @@ test("isHebrewCombiningMark recognizes nikud and rejects base letters", () => {
   assert.equal(isHebrewCombiningMark("\u05bc"), true); // dagesh
   assert.equal(isHebrewCombiningMark("א"), false);
   assert.equal(isHebrewCombiningMark("a"), false);
+});
+
+
+test("rtlRunColumns marks Hebrew runs so brackets mirror visually inside Hebrew", () => {
+  const chars = [..."שלום (א) עולם"];
+  const map = visualColumns(chars);
+  const mask = rtlRunColumns(chars);
+  const out = new Array(chars.length);
+  for (let i = 0; i < chars.length; i += 1) {
+    out[map[i]] = mask[i] ? mirrorBidiChar(chars[i]) : chars[i];
+  }
+  assert.equal(out.join(""), "םלוע (א) םולש");
+  // ASCII parentheses outside Hebrew runs are NOT marked in rtlRunColumns
+  assert.deepEqual(rtlRunColumns([..."(ok)"]), [false, false, false, false]);
 });

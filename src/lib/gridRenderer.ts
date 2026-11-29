@@ -4,7 +4,7 @@
 // background rect then blit the foreground glyph tile from the atlas. No diffing
 // yet (TC-017c adds dirty-cell updates); this renders the whole visible grid.
 
-import { rowHasRtl, visualColumns } from "./bidiRow";
+import { mirrorBidiChar, rowHasRtl, rtlRunColumns, visualColumns } from "./bidiRow";
 import { drawBoxGlyph, isBoxGlyph } from "./boxGlyph";
 import { GlyphAtlas } from "./fontAtlas";
 import type { GridCell, GridSnapshot } from "./gridSnapshot";
@@ -183,9 +183,12 @@ function drawRow(
     }
   }
 
-  // S2.89: right-to-left text is drawn in visual order; the cell keeps its logical column.
+  // S2.89 / S2.91: right-to-left text is drawn in visual order; directional
+  // brackets inside RTL runs are mirrored while each cell keeps its logical column.
   const chars = line.map((c) => c.c);
-  const visual = rowHasRtl(chars) ? visualColumns(chars) : null;
+  const hasRtl = rowHasRtl(chars);
+  const visual = hasRtl ? visualColumns(chars) : null;
+  const rtlMask = hasRtl ? rtlRunColumns(chars) : null;
 
   for (let col = 0; col < line.length; col += 1) {
     const cell = line[col];
@@ -193,7 +196,8 @@ function drawRow(
     const x = Math.round((visual ? visual[col] : col) * cellW);
 
     if (!isBlank(cell.c)) {
-      const cp = cell.c.codePointAt(0) ?? 0;
+      const glyph = rtlMask?.[col] ? mirrorBidiChar(cell.c) : cell.c;
+      const cp = glyph.codePointAt(0) ?? 0;
       // Box-drawing / block elements draw geometrically so borders tile with no
       // sub-pixel gaps; everything else blits from the glyph atlas.
       if (isBoxGlyph(cp) && drawBoxGlyph(ctx, cp, x, y, cellW, cellH, fg)) {
@@ -202,7 +206,7 @@ function drawRow(
         // handled
       } else {
         const widthCells = cell.wide ? 2 : 1;
-        const tile = atlas.tile(cell.c, fg, Boolean(cell.bold), Boolean(cell.italic), widthCells);
+        const tile = atlas.tile(glyph, fg, Boolean(cell.bold), Boolean(cell.italic), widthCells);
         ctx.drawImage(tile.source as CanvasImageSource, tile.sx, tile.sy, tile.width, tile.height, x, y, tile.width, tile.height);
       }
     }

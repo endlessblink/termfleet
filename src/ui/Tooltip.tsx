@@ -141,6 +141,7 @@ export function TooltipHost() {
       if (event.key === "Escape") hide();
     };
     const onDown = () => hide();
+    const onScrollOrResize = () => hide();
 
     document.addEventListener("pointerover", onOver);
     document.addEventListener("pointerout", onOut);
@@ -148,6 +149,8 @@ export function TooltipHost() {
     document.addEventListener("focusout", onFocusOut);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("scroll", onScrollOrResize, true);
+    window.addEventListener("resize", onScrollOrResize);
     return () => {
       observer.disconnect();
       clearTimer();
@@ -157,6 +160,8 @@ export function TooltipHost() {
       document.removeEventListener("focusout", onFocusOut);
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("scroll", onScrollOrResize, true);
+      window.removeEventListener("resize", onScrollOrResize);
     };
   }, [id]);
 
