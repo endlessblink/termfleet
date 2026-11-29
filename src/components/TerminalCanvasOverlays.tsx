@@ -175,9 +175,12 @@ export function TerminalCanvasStatusOverlay({
         data-attach-stage={attachFailure.stage}
         data-session-live={String(attachFailure.sessionLiveInDaemon)}
         title={`${view.stageLabel}: ${attachFailure.detail}`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => event.stopPropagation()}
         style={{
           position: "absolute",
           inset: 0,
+          zIndex: 15,
           display: "grid",
           placeItems: "center",
           background: "var(--surface-base)",
