@@ -34,8 +34,10 @@ test('the real launcher marks its private pointer and preserves its actual task 
  fs.writeFileSync(path.join(requestDir, '.listener'), String(Date.now()));
  const original = '# Fix the slow requests\nKeep the original attachment /synthetic/diagram.png and all task details.';
  const taskFile = path.join(dir, 'assignment.md'); fs.writeFileSync(taskFile, original);
+ const isolation = path.join(dir, 'isolate-home.mjs');
+ fs.writeFileSync(isolation, "import os from 'node:os'; const actual = os.userInfo; os.userInfo = options => ({...actual(options), homedir: process.env.HOME});");
  const cli = fileURLToPath(new URL('../../scripts/termfleet-child.mjs', import.meta.url));
- const child = spawn(process.execPath, [cli, 'spawn', '--provider', 'shell', '--task-file', taskFile, '--goal', 'Fix the slow requests', '--project-id', 'synthetic-origin', '--cwd', dir, '--timeout', '4'], {
+ const child = spawn(process.execPath, ['--import', isolation, cli, 'spawn', '--provider', 'shell', '--why', 'Exercise the private pointer fixture', '--task-file', taskFile, '--goal', 'Fix the slow requests', '--project-id', 'synthetic-origin', '--cwd', dir, '--timeout', '4'], {
   env: { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME: dir, TMPDIR: dir, XDG_DATA_HOME: dir, XDG_CONFIG_HOME: path.join(dir, 'config'), XDG_CACHE_HOME: path.join(dir, 'cache'), BOT_WORKFLOW_CHECKER: path.join(dir, 'absent-checker'), BOT_REGISTRY_PATH: path.join(dir, 'absent-registry') },
  });
  let stderr = ''; child.stderr.on('data', chunk => { stderr += chunk; });

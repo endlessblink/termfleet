@@ -87,7 +87,7 @@ export function recordStarter(request, starter, { directory = starterDirectory()
   if (!idOk(request.requestId) || !path.isAbsolute(request.cwd) || !starter?.kind) throw Error('Invalid starter record');
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const row = { version: 1, requestId: request.requestId, starter, state: 'pending', cwd: request.cwd,
-    provider: request.provider, at: request.createdAt, task: String(request.title || 'helper').slice(0, 200) };
+    provider: request.provider, ...(request.model ? { model: request.model, effort: request.effort, modelChoiceConfirmed: false } : {}), at: request.createdAt, task: String(request.title || 'helper').slice(0, 200) };
   write(path.join(directory, `${request.requestId}.json`), row, true);
   return row;
 }
@@ -111,7 +111,7 @@ export function settleStarter(requestId, result, { directory = starterDirectory(
     throw Error('Starter record is already settled differently');
   }
   const next = { ...row, state: result.ok === true ? 'started' : 'failed', ...(result.ok === true ? {
-    paneId: result.childPaneId, runtimeRunId, acknowledgement: { requestId, ok: true, childPaneId: result.childPaneId },
+    paneId: result.childPaneId, runtimeRunId, ...(row.model ? { modelChoiceConfirmed: result.model === row.model && result.effort === row.effort } : {}), acknowledgement: { requestId, ok: true, childPaneId: result.childPaneId },
   } : {}) };
   write(file, next); return next;
 }

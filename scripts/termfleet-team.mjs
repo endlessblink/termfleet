@@ -22,7 +22,7 @@
 //   termfleet-team verify [<id>]             check a "Noam's own words" record (no id: list recent)
 //   termfleet-team ask <who> <text>          send, wait for the answer, print it
 //   termfleet-team wait <who>                wait for its current turn to finish
-//   termfleet-team start --provider P --task T [--cwd D | --project-id ID] [--title X]
+//   termfleet-team start --provider P --model M --effort LEVEL --why T --task T [--cwd D | --project-id ID] [--title X]
 //                                            --project-id ID without a task starts from Noam's own request words
 //                                            choose one: --task T, --task-file F or --file F
 //                                            a new helper terminal (termfleet-child); takes --req too,
@@ -50,6 +50,8 @@
 // <who> is a teammate's name, a terminal id, a unique part of one, or a project name.
 // Add --json for machine-readable output; --file F reads the text from a file.
 import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything reads the environment
+import { readStarters } from './lib/helper-starter.mjs';
+import { modelChoicesForPanes } from './lib/helper-model-choice.mjs';
 import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
@@ -327,6 +329,7 @@ export function describe(pane, selfId) {
   return [
     `${pane.id}${who}`,
     `  ${pane.profile?.name ? `${pane.profile.name}${pane.profile.job ? ` (${pane.profile.job})` : ''} · ` : ''}${pane.project} · ${pane.provider} · ${stateOf(pane)}${parent}`,
+    pane.model ? `  Model: ${pane.model} · effort: ${pane.effort}${pane.modelChoiceConfirmed ? '' : ' (requested; not confirmed by launcher)'}` : null,
     stateOf(pane) === 'stuck' ? `  ${stuckNote(pane)}` : null,
     pane.goal ? `  Goal: ${short(pane.goal)}` : null,
     pane.statedTask ? `  Task: ${short(pane.statedTask)}` : null,
@@ -415,8 +418,8 @@ async function main(argv) {
     return out(lines.join('\n'));
   }
   if (command === 'list') {
-    const panes = (await fleetPanes()).filter((p) => flags.all === true || p.alive);
-    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, state: stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
+    const panes = modelChoicesForPanes((await fleetPanes()).filter((p) => flags.all === true || p.alive), readStarters());
+    if (json) return out(JSON.stringify(panes.map((p) => ({ id: p.id, name: p.profile?.name || null, job: p.profile?.job || null, project: p.project, provider: p.provider, model: p.model, effort: p.effort, modelChoiceConfirmed: p.modelChoiceConfirmed, state: stateOf(p), goal: p.goal, task: p.statedTask, parentPaneId: p.parentPaneId, self: p.id === selfId })), null, 2));
     if (!panes.length) return out('No agents are running.');
     return out(panes.map((p) => describe(p, selfId)).join('\n\n'));
   }
@@ -747,9 +750,9 @@ async function main(argv) {
       if (scoped && !scoped.allowed) fail(scoped.reason, 3);
     } catch (error) { fail(`Scoped work was not started: ${error.message}`, 3); }
     const args = ['spawn'];
-    for (const key of ['provider', 'model', 'cwd', 'title', 'goal', 'near', 'why']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
+    for (const key of ['provider', 'model', 'effort', 'cwd', 'title', 'goal', 'near', 'why']) if (typeof flags[key] === 'string') args.push(`--${key}`, flags[key]);
     if (scoped) {
-      if (flags.model || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, near and goal overrides are unsupported.', 3);
+      if (flags.model || flags.effort || flags.near || flags.goal) fail('Scoped work uses the fixed native launch profile; model, effort, near and goal overrides are unsupported.', 3);
       args.push('--scope-reservation', scoped.reservationPath, '--no-start-app');
     }
     if (taskText) {
