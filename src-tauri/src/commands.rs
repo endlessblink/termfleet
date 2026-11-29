@@ -1,30 +1,26 @@
+pub use crate::daemon_commands::*;
+pub use crate::layout_commands::*;
+pub use crate::pty_commands::*;
 pub use crate::clipboard_commands::*;
 pub use crate::git_worktree_commands::*;
 pub use crate::grid_commands::*;
 pub use crate::fs_commands::*;
 use crate::daemon::{
-    daemon_ensure_running as current_daemon_ensure_running, daemon_socket_path,
-    daemon_status as current_daemon_status, send_daemon_request, DaemonRequest, DaemonResponse,
-    DaemonStatus,
+    daemon_socket_path, daemon_status as current_daemon_status, send_daemon_request, DaemonRequest,
+    DaemonResponse,
 };
 use crate::daemon_ipc::{self, LocalStream};
 use crate::platform_paths;
 use crate::user_config;
-use crate::pty::{
-    list_persisted_sessions,
-    AgentRecoveryManifestUpdate, PersistedSessionSummary, PtyManager, PtyOutputChunk,
-    PtySessionEvent, PtySessionSummary,
-};
+use crate::pty::{list_persisted_sessions, PersistedSessionSummary, PtySessionSummary};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::net::Shutdown;
+use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
-use tauri::ipc::Channel;
 use tauri::State;
 
 /// Close the entire desktop process after the frontend has completed its
@@ -412,35 +408,35 @@ pub fn agent_provider_statuses() -> Vec<AgentProviderStatus> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PtyEnsureResult {
-    id: String,
-    reused: bool,
+    pub(crate) id: String,
+    pub(crate) reused: bool,
     // Current PTY winsize (None if not reported). The map projection reattaches
     // a reused session at this size to avoid shrinking a wide alt-screen TUI.
-    cols: Option<u16>,
-    rows: Option<u16>,
+    pub(crate) cols: Option<u16>,
+    pub(crate) rows: Option<u16>,
 }
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PtyStreamEvent {
-    data: String,
-    snapshot: bool,
+    pub(crate) data: String,
+    pub(crate) snapshot: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentRecoveryManifestPayload {
-    id: String,
-    cwd: Option<String>,
-    provider: Option<String>,
-    launch_profile: Option<String>,
-    provider_session_id: Option<String>,
-    original_command: Option<String>,
-    mission: Option<String>,
-    dropoff_path: Option<String>,
-    sanitized_resume_command: Option<String>,
-    restore_status: Option<String>,
-    restore_failure_reason: Option<String>,
+    pub(crate) id: String,
+    pub(crate) cwd: Option<String>,
+    pub(crate) provider: Option<String>,
+    pub(crate) launch_profile: Option<String>,
+    pub(crate) provider_session_id: Option<String>,
+    pub(crate) original_command: Option<String>,
+    pub(crate) mission: Option<String>,
+    pub(crate) dropoff_path: Option<String>,
+    pub(crate) sanitized_resume_command: Option<String>,
+    pub(crate) restore_status: Option<String>,
+    pub(crate) restore_failure_reason: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -810,400 +806,6 @@ pub fn terminal_geometry_log(line: String) {
     {
         let _ = writeln!(file, "{line}");
     }
-}
-
-#[tauri::command]
-pub fn daemon_status() -> DaemonStatus {
-    current_daemon_status()
-}
-
-#[tauri::command]
-pub fn daemon_ensure_running() -> DaemonStatus {
-    current_daemon_ensure_running()
-}
-
-#[tauri::command]
-pub fn daemon_prepare_helper_creation(request: crate::pty::PrepareHelperCreationRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
-    match send_daemon_request(DaemonRequest::PrepareHelperCreation(request))? {
-        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
-        DaemonResponse::Error {message} => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[allow(dead_code)]
-#[tauri::command]
-pub fn daemon_read_helper_creation(request: crate::pty::SpawnPreparedHelperRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
-    match send_daemon_request(DaemonRequest::ReadHelperCreation(request))? {
-        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
-        DaemonResponse::Error {message} => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_spawn_prepared_helper(request: crate::pty::SpawnPreparedHelperRequest) -> Result<crate::pty::HelperCreationReceipt, String> {
-    match send_daemon_request(DaemonRequest::SpawnPreparedHelper(request))? {
-        DaemonResponse::HelperCreation {receipt} => Ok(receipt),
-        DaemonResponse::Error {message} => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_ensure_session(
-    id: Option<String>,
-    cwd: Option<String>,
-    command: Option<String>,
-    cols: Option<u16>,
-    rows: Option<u16>,
-    managed_agent: Option<crate::pty::ManagedAgentLaunch>,
-    shell_after_runtime: Option<String>,
-) -> Result<PtyEnsureResult, String> {
-    let existing_only=managed_agent.is_some() || shell_after_runtime.is_some();
-    if managed_agent.is_some() && shell_after_runtime.is_some() { return Err("managed_launch_modes_conflict".into()); }
-    let request=if let Some(launch)=managed_agent {
-        if command.is_some() { return Err("managed_launch_command_forbidden".into()); }
-        DaemonRequest::EnsureManagedAgentSession{id:id.ok_or("managed_launch_id_required")?,cwd,launch,cols,rows}
-    } else if let Some(runtime_run_id)=shell_after_runtime {
-        if command.is_some() || cwd.is_some() { return Err("fresh_shell_override_forbidden".into()); }
-        DaemonRequest::EnsureShellAfterAgentExit{id:id.ok_or("fresh_shell_id_required")?,runtime_run_id,cols,rows}
-    } else { DaemonRequest::EnsureSession {
-        id,
-        cwd,
-        command,
-        cols,
-        rows,
-    }};
-    let response=if existing_only {crate::daemon::send_existing_managed_request(request)} else {send_daemon_request(request)}?;
-    match response {
-        DaemonResponse::EnsureSession {
-            id,
-            reused,
-            cols,
-            rows,
-        } => Ok(PtyEnsureResult {
-            id,
-            reused,
-            cols,
-            rows,
-        }),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-/// A renderer proposal cannot supply the private authenticated lifecycle bridge.
-#[tauri::command]
-pub fn handoff_lifecycle_quarantine(request_id:String,descriptor:serde_json::Value,source_pane:String,source_session:String,
-    target_pane:String,provider:String,command:String,startup_task:String,cwd:Option<String>,cols:u16,rows:u16,unsent_draft:serde_json::Value)->Result<serde_json::Value,String>{
-    let proposal=serde_json::json!({"requestId":request_id,"descriptor":descriptor,"sourcePane":source_pane,
-        "sourceSession":source_session,"targetPane":target_pane,"provider":provider,"command":command,"startupTask":startup_task,
-        "cwd":cwd,"cols":cols,"rows":rows,"unsentDraft":unsent_draft});
-    match crate::daemon::send_existing_handoff_request(DaemonRequest::HandoffLifecycleQuarantine{proposal})?{
-        DaemonResponse::HandoffLifecycle{receipt}=>Ok(receipt),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native handoff reply unverified; reconcile request without retry".into())}
-}
-
-#[tauri::command]
-pub fn handoff_unsent_recover(operation_id:String,target_pane:String,target_session:String)->Result<serde_json::Value,String>{
-    let proposal=serde_json::json!({"operationId":operation_id,"targetPane":target_pane,"targetSession":target_session});
-    match crate::daemon::send_existing_handoff_request(DaemonRequest::HandoffUnsentRecover{proposal})?{
-        DaemonResponse::HandoffUnsent{recovery}=>Ok(recovery),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native unsent recovery reply unverified".into())}
-}
-
-#[tauri::command]
-pub fn handoff_framed_input(proposal:serde_json::Value)->Result<serde_json::Value,String>{
-    match crate::daemon::send_existing_handoff_request(DaemonRequest::HandoffFramedInput{proposal})?{
-        DaemonResponse::HandoffInput{receipt}=>Ok(receipt),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native framed input reply unverified; reconcile without retry".into())}
-}
-
-/// Untrusted framed proposals. No verified flag/permit is accepted; the daemon
-/// private host validates its existing journal/authenticated source before effects.
-#[tauri::command]
-pub fn handoff_provider_register(proposal:serde_json::Value)->Result<serde_json::Value,String>{
-    match crate::daemon::send_existing_handoff_request(DaemonRequest::HandoffProviderRegister{proposal})?{
-        DaemonResponse::HandoffProvider{receipt}=>Ok(receipt),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native provider registration outcome unverified; no retry".into())}
-}
-#[tauri::command]
-pub fn handoff_provider_activate(proposal:serde_json::Value)->Result<serde_json::Value,String>{
-    match crate::daemon::send_existing_handoff_request(DaemonRequest::HandoffProviderActivate{proposal})?{
-        DaemonResponse::HandoffProvider{receipt}=>Ok(receipt),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native provider activation outcome unverified; no retry".into())}
-}
-
-#[tauri::command]
-pub fn daemon_update_agent_recovery_manifest(
-    payload: AgentRecoveryManifestPayload,
-) -> Result<(), String> {
-    let update=
-        AgentRecoveryManifestUpdate {
-            cwd: payload.cwd,
-            provider: payload.provider,
-            launch_profile: payload.launch_profile,
-            provider_session_id: payload.provider_session_id,
-            original_command: payload.original_command,
-            mission: payload.mission,
-            dropoff_path: payload.dropoff_path,
-            sanitized_resume_command: payload.sanitized_resume_command,
-            restore_status: payload.restore_status,
-            restore_failure_reason: payload.restore_failure_reason,
-        };
-    match send_daemon_request(DaemonRequest::UpdateRecovery{id:payload.id,update})?{
-        DaemonResponse::RecoveryUpdated{ok:true}=>Ok(()),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native recovery update reply unverified".into())}
-}
-
-#[tauri::command]
-pub fn daemon_write_session(id: String, data: String) -> Result<(), String> {
-    let input_observation=crate::session_native::capture_input(&id,data.as_bytes());
-    match send_daemon_request(DaemonRequest::WriteSession { id:id.clone(), data:data.clone() })? {
-        DaemonResponse::WriteSession { ok: true } => {crate::session_native::commit_input(&id,input_observation);Ok(())},
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_resize_session(id: String, cols: u16, rows: u16) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::ResizeSession { id, cols, rows })? {
-        DaemonResponse::ResizeSession { ok: true } => Ok(()),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_snapshot_session(id: String) -> Result<String, String> {
-    match send_daemon_request(DaemonRequest::SnapshotSession { id })? {
-        DaemonResponse::SnapshotSession { data } => Ok(data),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_read_session(id: String, offset: u64) -> Result<PtyOutputChunk, String> {
-    match send_daemon_request(DaemonRequest::ReadSession { id, offset })? {
-        DaemonResponse::ReadSession(chunk) => Ok(chunk),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_subscribe_session(
-    id: String,
-    subscriber_id: String,
-    on_data: Channel<PtyStreamEvent>,
-) -> Result<(), String> {
-    let socket_path = daemon_socket_path();
-    let mut stream = daemon_ipc::connect(&socket_path).map_err(|error| error.to_string())?;
-    let cleanup_id = id.clone();
-    let cleanup_subscriber_id = subscriber_id.clone();
-    let request = serde_json::to_vec(&DaemonRequest::SubscribeSession { id, subscriber_id })
-        .map_err(|error| error.to_string())?;
-    stream
-        .write_all(&request)
-        .map_err(|error| error.to_string())?;
-    let _ = stream.shutdown(Shutdown::Write);
-    std::thread::spawn(move || {
-        let cleanup = || {
-            let _ = send_daemon_request(DaemonRequest::UnsubscribeSession {
-                id: cleanup_id.clone(),
-                subscriber_id: cleanup_subscriber_id.clone(),
-            });
-        };
-        let reader = BufReader::new(stream);
-        for line in reader.lines() {
-            let line = match line {
-                Ok(line) => line,
-                Err(error) => {
-                    eprintln!("terminal workspace daemon stream read failed: {error}");
-                    break;
-                }
-            };
-            let response = match serde_json::from_str::<DaemonResponse>(&line) {
-                Ok(response) => response,
-                Err(error) => {
-                    eprintln!("terminal workspace daemon stream parse failed: {error}");
-                    break;
-                }
-            };
-
-            let event = match response {
-                DaemonResponse::SnapshotSession { data } => PtyStreamEvent {
-                    data,
-                    snapshot: true,
-                },
-                DaemonResponse::SessionData { data } => PtyStreamEvent {
-                    data,
-                    snapshot: false,
-                },
-                DaemonResponse::Error { message } => {
-                    eprintln!("terminal workspace daemon stream error: {message}");
-                    break;
-                }
-                _ => continue,
-            };
-
-            if on_data.send(event).is_err() {
-                // The WebView channel can close before the daemon notices that this
-                // stream's socket is stale. Unsubscribe over a fresh control request
-                // immediately, otherwise every subsequent PTY chunk repeats a
-                // Broken pipe against the dead subscriber (observed ~300/5 min).
-                cleanup();
-                break;
-            }
-        }
-        cleanup();
-    });
-
-    Ok(())
-}
-
-#[tauri::command]
-pub fn daemon_unsubscribe_session(id: String, subscriber_id: String) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::UnsubscribeSession { id, subscriber_id })? {
-        DaemonResponse::UnsubscribeSession { ok: true } => Ok(()),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_get_session_cwd(id: String) -> Result<String, String> {
-    match send_daemon_request(DaemonRequest::GetSessionCwd { id })? {
-        DaemonResponse::GetSessionCwd { cwd } => Ok(cwd),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_kill_session(id: String, user_requested: Option<bool>) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::KillSession {
-        id,
-        user_requested: user_requested.unwrap_or(false),
-    })? {
-        DaemonResponse::KillSession { ok: true } => Ok(()),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_restore_session(id: String, reviewed: Option<bool>) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::RestoreSession {
-        id,
-        reviewed: reviewed.unwrap_or(false),
-    })? {
-        DaemonResponse::RestoreSession { ok: true } => Ok(()),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_list_sessions(existing_only:Option<bool>) -> Result<Vec<PtySessionSummary>, String> {
-    let response=if existing_only==Some(true){crate::daemon::send_existing_managed_request(DaemonRequest::ListSessions)}
-        else{send_daemon_request(DaemonRequest::ListSessions)}?;
-    match response {
-        DaemonResponse::ListSessions { sessions } => Ok(sessions),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn daemon_list_session_events() -> Result<Vec<PtySessionEvent>, String> {
-    match send_daemon_request(DaemonRequest::ListSessionEvents)? {
-        DaemonResponse::ListSessionEvents { events } => Ok(events),
-        DaemonResponse::Error { message } => Err(message),
-        response => Err(format!("Unexpected daemon response: {response:?}")),
-    }
-}
-
-#[tauri::command]
-pub fn lifecycle_audit(id: String, kind: String, reason: Option<String>) {
-    crate::pty::append_lifecycle_audit(&id, &kind, reason.as_deref());
-}
-
-#[tauri::command]
-pub fn terminal_matrix() -> Vec<crate::pty::TerminalMatrixRecord> {
-    crate::pty::terminal_matrix()
-}
-
-#[tauri::command]
-pub fn pty_spawn(
-    state: State<'_, PtyManager>,
-    app: tauri::AppHandle,
-    id: Option<String>,
-    cwd: Option<String>,
-    command: Option<String>,
-) -> Result<String, String> {
-    state.spawn(&app, id, cwd, command)
-}
-
-#[tauri::command]
-pub fn pty_ensure(
-    state: State<'_, PtyManager>,
-    app: tauri::AppHandle,
-    id: Option<String>,
-    cwd: Option<String>,
-    command: Option<String>,
-) -> Result<PtyEnsureResult, String> {
-    let (id, reused) = state.ensure(&app, id, cwd, command)?;
-    let (cols, rows) = match state.session_size(&id) {
-        Some((c, r)) => (Some(c), Some(r)),
-        None => (None, None),
-    };
-    Ok(PtyEnsureResult {
-        id,
-        reused,
-        cols,
-        rows,
-    })
-}
-
-#[tauri::command]
-pub fn pty_write(state: State<'_, PtyManager>, id: String, data: String) -> Result<(), String> {
-    state.write(&id, &data)
-}
-
-#[tauri::command]
-pub fn pty_resize(
-    state: State<'_, PtyManager>,
-    id: String,
-    cols: u16,
-    rows: u16,
-) -> Result<(), String> {
-    state.resize(&id, cols, rows)
-}
-
-#[tauri::command]
-pub fn pty_kill(state: State<'_, PtyManager>, id: String) -> Result<(), String> {
-    state.kill(&id)
-}
-
-#[tauri::command]
-pub fn pty_forget_persisted_session(id: String) -> Result<(), String> {
-    match send_daemon_request(DaemonRequest::ForgetCheckpoint{id})?{
-        DaemonResponse::RecoveryUpdated{ok:true}=>Ok(()),DaemonResponse::Error{message}=>Err(message),
-        _=>Err("native checkpoint removal reply unverified".into())}
-}
-
-#[tauri::command]
-pub fn pty_get_cwd(state: State<'_, PtyManager>, id: String) -> Result<String, String> {
-    state.get_cwd(&id)
-}
-
-#[tauri::command]
-pub fn pty_snapshot(state: State<'_, PtyManager>, id: String) -> Result<String, String> {
-    state.snapshot(&id)
 }
 
 #[tauri::command]
@@ -1973,237 +1575,6 @@ pub fn fs_open_external(path: String) -> Result<(), String> {
 #[tauri::command]
 pub fn fs_write_file(path: String, contents: String) -> Result<(), String> {
     fs::write(path, contents).map_err(|error| error.to_string())
-}
-
-#[tauri::command]
-pub async fn cockpit_snapshot_write(contents: String) -> Result<(), String> {
-    let Some(permit) = crate::cockpit_health::SNAPSHOT_WRITER.try_acquire() else {
-        return Ok(()); // Keep at most one blocking writer, even after a deadline.
-    };
-    let write = tauri::async_runtime::spawn_blocking(move || {
-        let _permit = permit; // Worker owns the guard; timeout does not release it.
-        let started = std::time::Instant::now();
-        let result = write_cockpit_snapshot(contents);
-        if started.elapsed() > std::time::Duration::from_secs(2) {
-            eprintln!("cockpit snapshot write slow: {} ms", started.elapsed().as_millis());
-        }
-        result
-    });
-    tokio::time::timeout(std::time::Duration::from_secs(3), write)
-        .await.map_err(|_| "Cockpit snapshot write deadline exceeded".to_string())?
-        .map_err(|error| error.to_string())?
-}
-
-#[tauri::command]
-pub async fn cockpit_heartbeat_write() -> Result<(), String> {
-    let Some(permit) = crate::cockpit_health::HEARTBEAT_WRITER.try_acquire() else {
-        return Ok(());
-    };
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(std::path::PathBuf::from)
-        .ok_or_else(|| "Runtime directory unavailable".to_string())?;
-    let write = tauri::async_runtime::spawn_blocking(move || {
-        let _permit = permit;
-        crate::cockpit_health::write_heartbeat(&runtime, std::process::id())
-            .map(|_| ()).map_err(|error| error.to_string())
-    });
-    tokio::time::timeout(std::time::Duration::from_secs(3), write)
-        .await.map_err(|_| "Cockpit heartbeat deadline exceeded".to_string())?
-        .map_err(|error| error.to_string())?
-}
-
-fn write_cockpit_snapshot(contents: String) -> Result<(), String> {
-    use std::io::Write;
-    const MAX_TRACE_BYTES: u64 = 25 * 1024 * 1024;
-
-    // Older dock windows can outlive a release restart and still call this command.
-    // Drop only their retired synthetic panes; one stale pane must not suppress the
-    // current dock's rendered evidence for every other pane.
-    let contents = match serde_json::from_str::<serde_json::Value>(&contents) {
-        Ok(mut payload) => {
-            if let Some(terminals) = payload
-                .get_mut("terminals")
-                .and_then(serde_json::Value::as_array_mut)
-            {
-                terminals.retain(|entry| {
-                    let text = entry.to_string();
-                    !text.contains("Working toward:")
-                        && !text.contains("Ready to work in the ")
-                        && !text.contains("Supporting work in the ")
-                        && !text.contains("Ready to receive work in ")
-                });
-                for entry in terminals.iter_mut() {
-                    let Some(record) = entry.as_object_mut() else {
-                        continue;
-                    };
-                    let task = record
-                        .get("task")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::trim)
-                        .unwrap_or_default()
-                        .to_string();
-                    let context = record
-                        .get("context")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::trim)
-                        .unwrap_or_default()
-                        .to_string();
-                    if !task.is_empty() && task.eq_ignore_ascii_case(&context) {
-                        record.insert(
-                            "context".to_string(),
-                            serde_json::Value::String(String::new()),
-                        );
-                        record.insert(
-                            "contextSource".to_string(),
-                            serde_json::Value::String("missing".to_string()),
-                        );
-                        record.remove("mainUserAsk");
-                    }
-                    let context = record
-                        .get("context")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::trim)
-                        .unwrap_or_default()
-                        .to_string();
-                    let normalized_task = task.split_whitespace().collect::<Vec<_>>().join(" ");
-                    let task_is_neutral = normalized_task.is_empty()
-                        || normalized_task.len() < 8
-                        || matches!(
-                            normalized_task.to_ascii_lowercase().as_str(),
-                            "task not captured"
-                                | "activity not captured"
-                                | "goal not captured"
-                                | "context not captured"
-                                | "status unavailable"
-                                | "waiting for a clear task"
-                                | "no task declared"
-                                | "no active work"
-                                | "ready"
-                                | "idle"
-                                | "working"
-                                | "unknown"
-                        );
-                    if task_is_neutral && context.starts_with("Keep this pane focused on ") {
-                        record.insert(
-                            "context".to_string(),
-                            serde_json::Value::String(String::new()),
-                        );
-                        record.insert(
-                            "contextSource".to_string(),
-                            serde_json::Value::String("missing".to_string()),
-                        );
-                        record.remove("mainUserAsk");
-                        continue;
-                    }
-                    if context.is_empty() {
-                        record.insert(
-                            "contextSource".to_string(),
-                            serde_json::Value::String("missing".to_string()),
-                        );
-                    }
-                }
-            }
-            serde_json::to_string(&payload).map_err(|error| error.to_string())?
-        }
-        Err(_) => contents,
-    };
-
-    let root = std::env::var_os("TERMFLEET_COCKPIT_SNAPSHOT_PATH")
-        .map(std::path::PathBuf::from)
-        .and_then(|path| path.parent().map(std::path::Path::to_path_buf))
-        .or_else(|| crate::pty::data_root_dir().map(|dir| dir.join("agent-status")))
-        .ok_or_else(|| "Could not resolve data directory".to_string())?;
-    fs::create_dir_all(&root).map_err(|error| error.to_string())?;
-    let snapshot = std::env::var_os("TERMFLEET_COCKPIT_SNAPSHOT_PATH")
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| root.join("cockpit-snapshot.json"));
-    let temporary = snapshot.with_extension("json.tmp");
-    fs::write(&temporary, contents.as_bytes()).map_err(|error| error.to_string())?;
-    fs::rename(&temporary, &snapshot).map_err(|error| error.to_string())?;
-
-    let trace = root.join("cockpit-header-trace.jsonl");
-    let incoming_bytes = contents.len() as u64 + 1;
-    if fs::metadata(&trace)
-        .map(|metadata| metadata.len().saturating_add(incoming_bytes) > MAX_TRACE_BYTES)
-        .unwrap_or(false)
-    {
-        let previous = root.join("cockpit-header-trace.jsonl.1");
-        let _ = fs::remove_file(&previous);
-        fs::rename(&trace, &previous).map_err(|error| error.to_string())?;
-    }
-    let mut file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(trace)
-        .map_err(|error| error.to_string())?;
-    writeln!(file, "{contents}").map_err(|error| error.to_string())?;
-
-    Ok(())
-}
-
-/// Path of the durable workspace-layout mirror. Lives next to the per-session
-/// scrollback so the tab→session mapping survives a localStorage wipe (verifier
-/// `RESET_STATE`, dev↔release origin change, browser data clear).
-fn workspace_layout_file() -> Result<PathBuf, String> {
-    let root = crate::pty::data_root_dir()
-        .ok_or_else(|| "Could not resolve data directory".to_string())?;
-    use std::os::unix::fs::DirBuilderExt;
-    if !root.exists() {
-        fs::DirBuilder::new().recursive(true).mode(0o700).create(&root).map_err(|error| error.to_string())?;
-    }
-    Ok(root.join("workspace.json"))
-}
-
-#[tauri::command]
-pub fn workspace_layout_save(contents: String) -> Result<(), String> {
-    use std::io::Write;
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-    let path = workspace_layout_file()?;
-    let source_lock = crate::mutation_lock::MutationLock::acquire(&path)?;
-    let parent = path.parent().ok_or("Workspace parent is unavailable")?;
-    let metadata = fs::symlink_metadata(parent).map_err(|error| error.to_string())?;
-    if !metadata.is_dir() || metadata.uid() != unsafe { libc::geteuid() }
-        || fs::canonicalize(parent).ok().as_deref() != Some(parent) {
-        return Err("Workspace parent is not a canonical owned secure directory".into());
-    }
-    let validate_destination = || -> Result<(), String> {
-        match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.is_file() && meta.uid() == unsafe { libc::geteuid() }
-                && meta.nlink() == 1 && meta.mode() & 0o022 == 0 => Ok(()),
-            Ok(_) => Err("Workspace destination is not an owned secure regular file".into()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error.to_string()),
-        }
-    };
-    validate_destination()?;
-    // A unique create_new temporary cannot follow the historical json.tmp link.
-    let tmp = parent.join(format!(".workspace-{}.tmp", uuid::Uuid::new_v4()));
-    let result = (|| {
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC).open(&tmp).map_err(|error| error.to_string())?;
-        file.write_all(contents.as_bytes()).and_then(|_| file.sync_all()).map_err(|error| error.to_string())?;
-        source_lock.validate()?;
-        validate_destination()?;
-        fs::rename(&tmp, &path).map_err(|error| error.to_string())?;
-        fs::File::open(parent).and_then(|directory| directory.sync_all()).map_err(|error| error.to_string())
-    })();
-    if result.is_err() { let _ = fs::remove_file(&tmp); }
-    result
-}
-
-#[tauri::command]
-pub fn workspace_layout_load() -> Result<Option<String>, String> {
-    let path = workspace_layout_file()?;
-    match fs::read_to_string(&path) {
-        Ok(contents) => Ok(Some(contents)),
-        Err(ref error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
-#[tauri::command]
-pub fn workspace_persisted_sessions() -> Vec<crate::pty::PersistedSessionSummary> {
-    crate::pty::list_persisted_sessions()
 }
 
 #[cfg(test)]
