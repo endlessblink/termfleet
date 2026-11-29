@@ -31,6 +31,7 @@ import { assertProviderLaunch } from "./lib/provider-launch-policy.mjs";
 import { resolveBotCaller } from './lib/bot-caller.mjs';
 import { askStart, settleStart, START_ENTRY_ENV } from './lib/start-door.mjs';
 import { prepareScopedChild } from './lib/scoped-child-transport.mjs';
+import { observeStarter, publishStartedRequest, settleStarter, observeChildRun } from './lib/helper-starter.mjs';
 
 const VERSION = "2.0.0";
 const PROVIDERS = ["claude", "codex", "opencode", "shell"];
@@ -422,12 +423,14 @@ async function spawnScopedCommand(options, cwd) {
     caller: resolveBotCaller(), task, cwd, title: options.title }); }
   catch (error) { fail(error.message, 3); }
   const requestPath = join(dir, `${request.requestId}.request.json`), resultPath = join(dir, `${request.requestId}.result.json`);
-  writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600, flag: 'wx' });
-  renameSync(`${requestPath}.tmp`, requestPath);
+  publishStartedRequest(request, observeStarter(resolveCaller()), dir);
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     if (existsSync(resultPath)) {
-      const result = readFileSync(resultPath, 'utf8'); rmSync(resultPath);
+      const result = readFileSync(resultPath, 'utf8');
+      const reply = JSON.parse(result);
+      settleStarter(request.requestId, reply, { runtimeRunId: reply.ok ? await observeChildRun(reply.childPaneId, reply.runtimeRunId) : null });
+      rmSync(resultPath);
       settleFromApp(result);
       writeSync(1, result + '\n');
       let ok = false;
@@ -561,13 +564,14 @@ async function spawnCommand(options) {
   if (options.resume !== undefined && !resume) fail("--resume needs a Codex conversation id and a plain helper start.", 2);
   const request = { version: handoff ? 3 : projectId ? 2 : 1, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, ...(resume ? { resume } : {}), createdAt: Date.now() };
   // Write then rename, so the app never reads a half-written request.
-  writeFileSync(`${requestPath}.tmp`, JSON.stringify(request), { mode: 0o600 });
-  renameSync(`${requestPath}.tmp`, requestPath);
+  publishStartedRequest(request, observeStarter(resolveCaller()), dir);
 
   const deadline = Date.now() + timeoutSeconds * 1000;
   while (Date.now() < deadline) {
     if (existsSync(resultPath)) {
       const text = readFileSync(resultPath, "utf8");
+      const reply = JSON.parse(text);
+      settleStarter(requestId, reply, { runtimeRunId: reply.ok ? await observeChildRun(reply.childPaneId, reply.runtimeRunId) : null });
       rmSync(resultPath, { force: true });
       settleFromApp(text);
       writeSync(1, `${text}\n`);

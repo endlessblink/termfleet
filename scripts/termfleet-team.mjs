@@ -53,7 +53,6 @@ import './lib/turn-env-apply.mjs'; // S2.95: this turn's values, before anything
 import { agentLabel } from '../termcontrol/app/housekeeping.mjs';
 import { readBotJson } from '../termcontrol/bridge/provider-state.mjs';
 import { updateBotState } from '../termcontrol/bridge/bot-stores.mjs';
-import { recordHelperClosure } from './lib/helper-close-disposition.mjs';
 import { mutateHelperHistory } from './lib/helper-history.mjs';
 import { newAgentTask } from './lib/new-agent-task.mjs';
 import { readFileSync, realpathSync, writeSync } from 'node:fs';
@@ -859,45 +858,12 @@ async function main(argv) {
   }
 
   if (command === 'close') {
-    // A bot closes terminals it started; a terminal agent closes its own children, or itself
-    // ("close self") once its work is done. Never anyone else's: Noam closes those.
     const dir = botFolder();
-    const { closeOwnTerminal, panesAfterTwoLooks, closeSelf, ownedChildren } = await import('./lib/team-close.mjs');
-    const { requestClose } = await import('./lib/close-request.mjs');
-    const query = positional.join(' ').trim();
-    const disposition = ['reason', 'owner', 'next-action'].some(key => flags[key] !== undefined)
-      ? { reason: flags.reason, owner: flags.owner, nextAction: flags['next-action'] } : undefined;
-    if (disposition && !Object.values(disposition).every(value => typeof value === 'string' && value.trim())) fail('A held branch needs --reason, --owner and --next-action together.', 2);
-    if (!dir && /^(self|me|myself)$/i.test(query)) {
-      const allPanes = await fleetPanes();
-      let me = caller.paneId ? allPanes.find((p) => p.id === caller.paneId) : null;
-      if (!me) {
-        const cwd = process.cwd();
-        const inCwd = allPanes.filter((p) => p.alive && p.provider !== 'shell' && p.cwd && (p.cwd === cwd || cwd.startsWith(p.cwd + '/')));
-        if (inCwd.length === 1) me = inCwd[0];
-      }
-      const r = await closeSelf({ pane: me, disposition, schedule: async (paneId) => {
-        // A separate waiter, outside this terminal's process group, closes it once this reply is saved.
-        // Inside Codex's box that waiter dies with this command, so a note also lets Codex's Stop
-        // hook (outside the box) start it again (lib/self-close-handoff.mjs).
-        const { markSelfClose } = await import('./lib/self-close-handoff.mjs');
-        const noted = markSelfClose(paneId);
-        const child = spawn(process.execPath, [join(here, 'termfleet-close-self.mjs'), paneId], { detached: true, stdio: 'ignore' });
-        child.unref();
-        return { ok: Boolean(child.pid) || noted };
-      } });
-      if (json) return out(JSON.stringify(r));
-      return r.ok ? out(r.text) : fail(r.text, 2);
-    }
-    const panes = await panesAfterTwoLooks(fleetPanes);
-    let owned = [];
-    if (dir) { try { owned = JSON.parse(readFileSync(join(dir, 'helpers.json'), 'utf8')).filter((h) => h?.paneId && !h.followed); } catch { owned = []; } }
-    else owned = ownedChildren(panes, caller.paneId);
-    const r = await closeOwnTerminal({
-      query, panes, owned, resolvePane, stateOf, disposition,
-      recordClosed: dir ? (helper, receipt) => { noteHandOff({ pane: helper.paneId, state: 'finished' }); return recordHelperClosure(dir, helper, receipt); } : undefined, // it read the result before closing
-      request: requestClose, record: (entry) => (dir ? recordInBot(entry) : undefined), by: dir ? `bot:${process.env.TERMFLEET_BOT_NAME || process.env.TERMFLEET_BOT_ID}` : `agent:${caller.paneId || 'unknown'}`,
-    });
+    const { runCloseCommand } = await import('./lib/team-close-command.mjs');
+    const { markSelfClose } = await import('./lib/self-close-handoff.mjs');
+    const r = await runCloseCommand({ query: positional.join(' ').trim(), flags, caller, dir, markSelf: paneId => markSelfClose(paneId),
+      look: fleetPanes, resolvePane, stateOf, refreshCaller: resolveCaller, noteHandOff,
+      record: entry => dir ? recordInBot(entry) : undefined });
     if (json) return out(JSON.stringify(r));
     return r.ok ? out(r.text) : fail(r.text, 2);
   }
