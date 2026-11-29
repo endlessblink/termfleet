@@ -1,28 +1,28 @@
+import {
+classifyAttachFailureStage,
+type TerminalAttachFailure,
+type TerminalAttachStage
+} from "../lib/terminalAttachState";
 import { isTerminalNavigationShortcut } from "../lib/terminalNavigation";
 import {
-  classifyAttachFailureStage,
-  presentTerminalAttachFailure,
-  type TerminalAttachFailure,
-  type TerminalAttachStage,
-} from "../lib/terminalAttachState";
-import {
-  FONT_FAMILY,
-  FONT_SIZE_PX,
-  BACKGROUND_SNAPSHOT_INTERVAL_MS,
-  LINE_HEIGHT,
-  FONT_WEIGHT_BOOST_PX,
-  TERMINAL_FONT_FACES,
-  TRANSIENT_ATTACH_RETRY_DELAYS_MS,
-  FONT_LOAD_TIMEOUT_MS,
-  MAP_PROJECTION_MAX_DPR,
-  GTK_TERMINAL_CLIPBOARD_SHORTCUT_EVENT,
-  DEFAULT_TERMINAL_MODES,
-  isTransientAttachError,
-  delay,
-  isTauriRuntime,
-  sanitizePasteLogLine,
-  newCorrId,
+BACKGROUND_SNAPSHOT_INTERVAL_MS,
+DEFAULT_TERMINAL_MODES,
+delay,
+FONT_FAMILY,
+FONT_LOAD_TIMEOUT_MS,
+FONT_SIZE_PX,
+FONT_WEIGHT_BOOST_PX,
+GTK_TERMINAL_CLIPBOARD_SHORTCUT_EVENT,
+isTauriRuntime,
+isTransientAttachError,
+LINE_HEIGHT,
+MAP_PROJECTION_MAX_DPR,
+newCorrId,
+sanitizePasteLogLine,
+TERMINAL_FONT_FACES,
+TRANSIENT_ATTACH_RETRY_DELAYS_MS,
 } from "./terminalCanvasHelpers";
+import { TerminalCanvasSearchBar,TerminalCanvasStatusOverlay } from "./TerminalCanvasOverlays";
 // TC-017b/c/d — Canvas2D terminal renderer with input.
 //
 // Attaches the headless-VT grid, subscribes to the Rust binary dirty-diff
@@ -32,75 +32,75 @@ import {
 // the grid updates via diffs. A plain DOM <canvas>, so it pans/zooms with CSS
 // transforms (split-pane and map cases both covered).
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Channel, invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import {
-  createDaemonInputQueue,
-  nextTerminalInputSequence,
-  type DaemonInputQueue,
-} from "../lib/daemonInputQueue";
-import { getSharedAtlas, measureCell } from "../lib/fontAtlas";
-import { register as registerExitWatch, unregister as unregisterExitWatch } from "../lib/exitWatcher";
-import { GridBuffer } from "../lib/gridBuffer";
-import { acceptGridFeedStatus, gridFeedNotice, type GridFeedStatus } from "../lib/gridFeedStatus";
-import { decodeFrame } from "../lib/gridDiff";
-import { useTerminalRenderTheme } from "../lib/tokens";
-import { needsLegacyPromptRepair } from "../lib/legacyPromptRepair";
-import { mapTerminalFrameGapMs, mapTerminalTransportMode, shouldRefreshMapSnapshot, terminalCanvasImageRendering } from "../lib/mapRenderCadence";
-import {
-  computeGridSize,
-  mapNodeGridSize,
-  mapNodeLayoutMode,
-  renderPartial,
-  renderSnapshot,
-  sizeCanvasToGrid,
-  type RenderTheme,
-} from "../lib/gridRenderer";
-import { decidePasteAction, encodePaste, isTerminalPasteShortcut, keyEventToBytes, shouldBracketAgentPromptPaste } from "../lib/keymap";
-import {
-  encodeMouseReport,
-  pointerButtonToTerminalButton,
-  shouldSendMouseMotionDragToTerminalApp,
-  terminalWheelAction,
-} from "../lib/terminalMouse";
-import {
-  computeSelectionAutoScrollDelta,
-  hasSelectionExtent,
-  normalizeRange,
-  pointToCell,
-  SELECTION_AUTO_SCROLL_INTERVAL_MS,
-  selectionToText,
-  visiblePointToAbsolute,
-  visibleRowSpan,
-  type CellPoint,
-  type SelectionRange,
-} from "../lib/selection";
-import { useWorkspaceStore } from "../stores/workspace";
-import { attachScopedRuntime, isExclusiveOwnerBinding, scopedRuntimeForSession } from "../lib/scopedRuntime";
-import type { GridSnapshot } from "../lib/gridSnapshot";
-import type { WorkstreamInput } from "../lib/types";
-import { syncTerminalLatencyTraceEnv, traceTerminalLatency } from "../lib/terminalLatencyTrace";
+import { Channel,invoke } from "@tauri-apps/api/core";
+import { listen,type UnlistenFn } from "@tauri-apps/api/event";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { scheduleCanvasRender } from "../lib/canvasRenderScheduler";
 import {
-  cycleMatchIndex,
-  scrollDeltaToReveal,
-  type SearchMatch,
+createDaemonInputQueue,
+nextTerminalInputSequence,
+type DaemonInputQueue,
+} from "../lib/daemonInputQueue";
+import { register as registerExitWatch,unregister as unregisterExitWatch } from "../lib/exitWatcher";
+import { getSharedAtlas,measureCell } from "../lib/fontAtlas";
+import { GridBuffer } from "../lib/gridBuffer";
+import { decodeFrame } from "../lib/gridDiff";
+import { acceptGridFeedStatus,gridFeedNotice,type GridFeedStatus } from "../lib/gridFeedStatus";
+import {
+computeGridSize,
+mapNodeGridSize,
+mapNodeLayoutMode,
+renderPartial,
+renderSnapshot,
+sizeCanvasToGrid,
+type RenderTheme,
+} from "../lib/gridRenderer";
+import type { GridSnapshot } from "../lib/gridSnapshot";
+import { decidePasteAction,encodePaste,isTerminalPasteShortcut,keyEventToBytes,shouldBracketAgentPromptPaste } from "../lib/keymap";
+import { needsLegacyPromptRepair } from "../lib/legacyPromptRepair";
+import { mapTerminalFrameGapMs,mapTerminalTransportMode,shouldRefreshMapSnapshot,terminalCanvasImageRendering } from "../lib/mapRenderCadence";
+import { attachScopedRuntime,isExclusiveOwnerBinding,scopedRuntimeForSession } from "../lib/scopedRuntime";
+import {
+cycleMatchIndex,
+scrollDeltaToReveal,
+type SearchMatch,
 } from "../lib/searchOverlay";
 import {
-  consumeTerminalWheelRows,
-  terminalWheelNotchDelta,
-  terminalViewportAction,
-  terminalWheelRowDelta,
-} from "../lib/terminalViewport";
+computeSelectionAutoScrollDelta,
+hasSelectionExtent,
+normalizeRange,
+pointToCell,
+SELECTION_AUTO_SCROLL_INTERVAL_MS,
+selectionToText,
+visiblePointToAbsolute,
+visibleRowSpan,
+type CellPoint,
+type SelectionRange,
+} from "../lib/selection";
 import {
-  recordTerminalGeometry,
-  recordTerminalKeyRoute,
-  recordTerminalInteractionLatency,
-  recordTerminalWheelRoute,
-  recordTerminalDragRoute,
+recordTerminalDragRoute,
+recordTerminalGeometry,
+recordTerminalInteractionLatency,
+recordTerminalKeyRoute,
+recordTerminalWheelRoute,
 } from "../lib/terminalGeometryLog";
 import { createTerminalInteractionLatencyBatcher } from "../lib/terminalInteractionLatency";
+import { syncTerminalLatencyTraceEnv,traceTerminalLatency } from "../lib/terminalLatencyTrace";
+import {
+encodeMouseReport,
+pointerButtonToTerminalButton,
+shouldSendMouseMotionDragToTerminalApp,
+terminalWheelAction,
+} from "../lib/terminalMouse";
+import {
+consumeTerminalWheelRows,
+terminalViewportAction,
+terminalWheelNotchDelta,
+terminalWheelRowDelta,
+} from "../lib/terminalViewport";
+import { useTerminalRenderTheme } from "../lib/tokens";
+import type { WorkstreamInput } from "../lib/types";
+import { useWorkspaceStore } from "../stores/workspace";
 
 // Hack is the terminal buffer font (Warp's default terminal font), bundled via
 // @font-face. Fallbacks keep things sane before the face loads / on other systems.
@@ -2273,63 +2273,18 @@ export function TerminalCanvas({
           );
         })()
       ) : null}
-      {searchOpen ? (
-        <div
-          role="search"
-          aria-label="Find in terminal"
-          data-testid="terminal-buffer-search"
-          onPointerDown={(event) => event.stopPropagation()}
-          style={{
-            position: "absolute",
-            top: 8,
-            right: 8,
-            zIndex: 30,
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            padding: "5px 6px",
-  border: "1px solid transparent",
-            borderRadius: 7,
-            background: "rgba(23, 27, 30, 0.96)",
-            boxShadow: "0 10px 28px rgba(0,0,0,0.36)",
-            color: "#d8dce0",
-            fontFamily: FONT_FAMILY,
-            fontSize: 12,
-          }}
-        >
-          <input
-            ref={searchInputRef}
-            aria-label="Search terminal buffer"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                closeSearch();
-              } else if (event.key === "Enter") {
-                event.preventDefault();
-                navigateSearch(event.shiftKey ? -1 : 1);
-              }
-            }}
-            placeholder="Find in terminal"
-            style={{
-              width: 190,
-              border: 0,
-              background: "transparent",
-              color: "inherit",
-              font: "inherit",
-            }}
-          />
-          <span data-testid="terminal-buffer-search-count" aria-live="polite" style={{ minWidth: 40, textAlign: "center", color: "#9ba3aa" }}>
-            {searchMatches.length > 0 ? `${activeSearchIndex + 1}/${searchMatches.length}` : "0/0"}
-          </span>
-          <button type="button" aria-label="Match case" aria-pressed={searchCaseSensitive} onClick={() => setSearchCaseSensitive((value) => !value)} style={{ color: searchCaseSensitive ? "var(--accent-live)" : "#9ba3aa", background: "transparent", border: 0, font: "inherit", cursor: "pointer" }}>Aa</button>
-          <button type="button" aria-label="Previous terminal match" onClick={() => navigateSearch(-1)} disabled={searchMatches.length === 0} style={{ color: "inherit", background: "transparent", border: 0, cursor: "pointer" }}>↑</button>
-          <button type="button" aria-label="Next terminal match" onClick={() => navigateSearch(1)} disabled={searchMatches.length === 0} style={{ color: "inherit", background: "transparent", border: 0, cursor: "pointer" }}>↓</button>
-          <button type="button" aria-label="Close terminal search" onClick={closeSearch} style={{ color: "#9ba3aa", background: "transparent", border: 0, cursor: "pointer" }}>×</button>
-        </div>
-      ) : null}
+      <TerminalCanvasSearchBar
+        searchOpen={searchOpen}
+        searchInputRef={searchInputRef}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        searchMatchesLength={searchMatches.length}
+        activeSearchIndex={activeSearchIndex}
+        searchCaseSensitive={searchCaseSensitive}
+        toggleSearchCaseSensitive={() => setSearchCaseSensitive((value) => !value)}
+        closeSearch={closeSearch}
+        navigateSearch={navigateSearch}
+      />
       <canvas
         ref={canvasRef}
         className="terminal-canvas"
@@ -2352,76 +2307,14 @@ export function TerminalCanvas({
           imageRendering: terminalCanvasImageRendering(mapProjection),
         }}
       />
-      {attachFailure ? (() => {
-        const view = presentTerminalAttachFailure(attachFailure);
-        return (
-        // Quiet look (Noam 2026-11-06) + TF-181 honest stage separation:
-        // never declare a live daemon process "not running" on a display/feed error,
-        // and let "Try again" genuinely reattach on both the map and focus views.
-        <div
-          className="terminal-canvas-error terminal-canvas-unreachable"
-          role="status"
-          data-attach-stage={attachFailure.stage}
-          data-session-live={String(attachFailure.sessionLiveInDaemon)}
-          title={`${view.stageLabel}: ${attachFailure.detail}`}
-          style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", background: "var(--surface-base)", fontFamily: "var(--font-ui)" }}
-        >
-          <div style={{ display: "grid", justifyItems: "center", gap: 12, maxWidth: 360, textAlign: "center" }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--state-waiting)" }} />
-            <span style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>{view.title}</span>
-            <span style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: "20px" }}>{view.subtitle}</span>
-            <span style={{ fontSize: 11, color: "var(--text-muted, var(--text-secondary))", opacity: 0.8 }}>{view.stageLabel}</span>
-            {view.canRetry ? (
-              <button
-                type="button"
-                data-testid="terminal-unreachable-try-again"
-                onClick={() => {
-                  setAttachFailure(null);
-                  setRetryNonce((nonce) => nonce + 1);
-                }}
-                style={{ height: 32, padding: "0 14px", border: 0, borderRadius: 8, background: "var(--accent-fill)", color: "var(--surface-base)", font: "inherit", fontSize: 13, fontWeight: 500, cursor: "pointer" }}
-              >
-                Try again
-              </button>
-            ) : null}
-            <button
-              type="button"
-              data-testid="terminal-unreachable-back-to-map"
-              onClick={() => { useWorkspaceStore.getState().exitImmersiveTerminal(); useWorkspaceStore.getState().setWorkspaceMode("canvas"); }}
-              style={{ height: 32, padding: "0 14px", border: "1px solid var(--border-strong)", borderRadius: 8, background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 13, cursor: "pointer" }}
-            >
-              Back to map
-            </button>
-          </div>
-        </div>
-        );
-      })() : feedNotice ? (
-        <div
-          className="terminal-canvas-error"
-          data-testid="terminal-feed-status"
-          role="status"
-          title={feedNotice}
-          style={{
-            position: "absolute",
-            top: 10,
-            left: 10,
-            right: 10,
-            display: "flex",
-            alignItems: "flex-start",
-            padding: "8px 10px",
-  border: "1px solid transparent",
-            borderRadius: 6,
-            color: "var(--accent-danger)",
-            background: "rgba(29, 32, 34, 0.88)",
-            fontFamily: FONT_FAMILY,
-            fontSize: 12,
-            pointerEvents: "none",
-            whiteSpace: "pre-wrap",
-          }}
-        >
-          {feedNotice}
-        </div>
-      ) : null}
+      <TerminalCanvasStatusOverlay
+        attachFailure={attachFailure}
+        onRetryAttach={() => {
+          setAttachFailure(null);
+          setRetryNonce((nonce) => nonce + 1);
+        }}
+        feedNotice={feedNotice}
+      />
       <textarea
         ref={inputRef}
         className="terminal-canvas-input"
