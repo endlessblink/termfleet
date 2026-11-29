@@ -101,6 +101,9 @@ pub struct ManagedAgentLaunch {
     pub provider: String,
     pub task: String,
     pub model: Option<String>,
+    /// Thinking / reasoning effort level for Codex (`-c model_reasoning_effort=<level>`) or Claude (`--effort <level>`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<String>,
     /// Continue this exact provider conversation (a finished helper's) instead of starting a new one. Only for Codex and Claude, only
     /// in the card that ran it, and only when no live process holds that conversation (one writer per conversation).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -366,36 +369,212 @@ mod codex_rollout_chain_tests {
     }
 }
 
+pub(crate) fn valid_model_token(model: &str) -> bool {
+    let bytes = model.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 80
+        && bytes[0].is_ascii_alphanumeric()
+        && bytes
+            .iter()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, b'-' | b'_' | b'.' | b'[' | b']'))
+}
+
+pub(crate) fn valid_effort_for_provider(provider: &str, effort: &str) -> bool {
+    match provider {
+        "codex" => matches!(
+            effort,
+            "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra"
+        ),
+        "claude" => matches!(effort, "low" | "medium" | "high" | "max"),
+        _ => false,
+    }
+}
+
+pub(crate) fn valid_model_for_provider(provider: &str, model: &str) -> bool {
+    if !matches!(provider, "claude" | "codex") || !valid_model_token(model) {
+        return false;
+    }
+    if provider == "codex" && looks_like_claude_model(model) {
+        return false;
+    }
+    if provider == "claude" && looks_like_codex_model(model) {
+        return false;
+    }
+    true
+}
+
+fn looks_like_claude_model(model: &str) -> bool {
+    let lower = model.to_ascii_lowercase();
+    matches!(lower.as_str(), "haiku" | "sonnet" | "opus" | "opusplan")
+        || lower.starts_with("claude-")
+        || lower.starts_with("sonnet[")
+        || lower.starts_with("opus[")
+        || lower.starts_with("haiku[")
+}
+
+fn looks_like_codex_model(model: &str) -> bool {
+    let lower = model.to_ascii_lowercase();
+    lower.starts_with("gpt-")
+        || lower.starts_with("codex-")
+        || lower.starts_with("o1")
+        || lower.starts_with("o3")
+        || lower.starts_with("o4")
+}
+
+fn validate_codex_catalogue(model: &str, effort: Option<&str>) -> Result<(), String> {
+    let Ok(home) = std::env::var("HOME") else {
+        return Ok(());
+    };
+    let cache_path = Path::new(&home).join(".codex").join("models_cache.json");
+    let Ok(raw) = fs::read_to_string(cache_path) else {
+        return Ok(());
+    };
+    let Ok(parsed) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return Ok(());
+    };
+    let Some(models) = parsed.get("models").and_then(|v| v.as_array()) else {
+        return Ok(());
+    };
+    if models.is_empty() {
+        return Ok(());
+    }
+    let Some(entry) = models
+        .iter()
+        .find(|entry| entry.get("slug").and_then(|v| v.as_str()) == Some(model))
+    else {
+        return Err(format!("managed_agent_model_unknown:{model}"));
+    };
+    if let Some(level) = effort {
+        if let Some(levels) = entry
+            .get("supported_reasoning_levels")
+            .and_then(|v| v.as_array())
+        {
+            if !levels.is_empty()
+                && !levels
+                    .iter()
+                    .any(|item| item.get("effort").and_then(|v| v.as_str()) == Some(level))
+            {
+                return Err(format!("managed_agent_effort_unsupported:{model}:{level}"));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl ManagedAgentLaunch {
     pub fn new(provider: &str, task: &str, model: Option<String>) -> Self {
-        Self { version: 1, provider: provider.into(), task: task.into(), model, resume: None, #[cfg(test)] test_program: None }
+        Self::with_options(provider, task, model, None)
+    }
+    pub fn with_options(
+        provider: &str,
+        task: &str,
+        model: Option<String>,
+        effort: Option<String>,
+    ) -> Self {
+        Self {
+            version: 1,
+            provider: provider.into(),
+            task: task.into(),
+            model,
+            effort,
+            resume: None,
+            #[cfg(test)]
+            test_program: None,
+        }
     }
     pub fn resuming(provider: &str, conversation: &str, task: &str) -> Self {
-        Self { resume: Some(conversation.into()), ..Self::new(provider, task, None) }
+        Self::resuming_with_options(provider, conversation, task, None, None)
+    }
+    pub fn resuming_with_options(
+        provider: &str,
+        conversation: &str,
+        task: &str,
+        model: Option<String>,
+        effort: Option<String>,
+    ) -> Self {
+        Self {
+            resume: Some(conversation.into()),
+            ..Self::with_options(provider, task, model, effort)
+        }
     }
     fn validate(&self) -> Result<(), String> {
-        if self.version != 1 || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
-            || self.task.is_empty() || self.task.trim_start().starts_with('-') || self.task.len() > 128 * 1024 || self.task.contains('\0')
-            || self.model.as_ref().is_some_and(|model| self.provider != "claude" || model.is_empty()
-                || model.len() > 80 || !model.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.')))
-        { return Err("managed_agent_launch_invalid".into()); }
+        if self.version != 1
+            || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")
+            || self.task.is_empty()
+            || self.task.trim_start().starts_with('-')
+            || self.task.len() > 128 * 1024
+            || self.task.contains('\0')
+        {
+            return Err("managed_agent_launch_invalid".into());
+        }
+        if let Some(model) = &self.model {
+            if !matches!(self.provider.as_str(), "claude" | "codex") || !valid_model_token(model) {
+                return Err(format!("managed_agent_model_invalid:{model}"));
+            }
+            if self.provider == "codex" && looks_like_claude_model(model) {
+                return Err(format!("managed_agent_model_provider_mismatch:{model}"));
+            }
+            if self.provider == "claude" && looks_like_codex_model(model) {
+                return Err(format!("managed_agent_model_provider_mismatch:{model}"));
+            }
+        }
+        if let Some(effort) = &self.effort {
+            if !valid_effort_for_provider(&self.provider, effort) {
+                return Err(format!("managed_agent_effort_invalid:{effort}"));
+            }
+        }
+        if self.provider == "codex" {
+            if let Some(model) = &self.model {
+                validate_codex_catalogue(model, self.effort.as_deref())?;
+            }
+        }
         if let Some(id) = &self.resume {
-            if !matches!(self.provider.as_str(), "codex" | "claude") || uuid::Uuid::parse_str(id).is_err() { return Err("managed_agent_resume_invalid".into()); }
+            if !matches!(self.provider.as_str(), "codex" | "claude")
+                || uuid::Uuid::parse_str(id).is_err()
+            {
+                return Err("managed_agent_resume_invalid".into());
+            }
         }
         Ok(())
     }
     fn command(&self) -> CommandBuilder {
         #[cfg(test)]
-        if let Some(program) = &self.test_program { return CommandBuilder::new(program); }
-        let mut command = CommandBuilder::new(&self.provider);
-        if let Some(id) = &self.resume {
-            if self.provider == "codex" { command.arg("resume"); command.arg(id); } else { command.arg("--resume"); command.arg(id); }
+        if let Some(program) = &self.test_program {
+            return CommandBuilder::new(program);
         }
-        if self.provider == "opencode" { command.arg("--prompt"); }
-        if let Some(model) = &self.model {
-            command.arg("--model"); command.arg(model);
-            if model.to_ascii_lowercase().contains("haiku") {
-                command.arg("--permission-mode"); command.arg("acceptEdits");
+        let mut command = CommandBuilder::new(&self.provider);
+        if self.provider == "codex" {
+            if let Some(model) = &self.model {
+                command.arg("-m");
+                command.arg(model);
+            }
+            if let Some(effort) = &self.effort {
+                command.arg("-c");
+                command.arg(format!("model_reasoning_effort={effort}"));
+            }
+            if let Some(id) = &self.resume {
+                command.arg("resume");
+                command.arg(id);
+            }
+        } else {
+            if let Some(id) = &self.resume {
+                command.arg("--resume");
+                command.arg(id);
+            }
+            if self.provider == "opencode" {
+                command.arg("--prompt");
+            }
+            if let Some(model) = &self.model {
+                command.arg("--model");
+                command.arg(model);
+                if self.provider == "claude" && model.to_ascii_lowercase().contains("haiku") {
+                    command.arg("--permission-mode");
+                    command.arg("acceptEdits");
+                }
+            }
+            if let Some(effort) = &self.effort {
+                command.arg("--effort");
+                command.arg(effort);
             }
         }
         command.arg(&self.task);
@@ -1510,7 +1689,7 @@ impl PtyManager {
         let exclusive_guard=if let Some(request)=exclusive {
             let guard=self.validate_exclusive_launch(request)?;
             if id!=guard.envelope.pane_id||cwd.as_deref()!=Some(&guard.envelope.checkout)||command.is_some()||handoff.is_some()||scoped.is_some()||shell_after.is_some()
-                ||managed.is_none_or(|m|m.provider!="codex"||m.version!=1||m.model.is_some()||m.task!=guard.envelope.task) {return Err("exclusive_binding".into());}
+                ||managed.is_none_or(|m|m.provider!="codex"||m.version!=1||m.model.is_some()||m.effort.is_some()||m.task!=guard.envelope.task) {return Err("exclusive_binding".into());}
             self.consume_exclusive_launch(request,&guard)?;Some(guard)
         } else {None};
         if let Some(launch) = managed { launch.validate()?; }
@@ -4333,11 +4512,93 @@ mod tests {
         assert!(super::ManagedAgentLaunch::resuming("codex", "not-a-conversation", "Continue.").validate().is_err());
         let old: super::ManagedAgentLaunch = serde_json::from_value(serde_json::json!({"version":1,"provider":"codex","task":"x","model":null})).unwrap();
         assert_eq!(old.resume, None, "an older bridge's launch is still accepted and never resumes");
+        assert_eq!(old.effort, None, "an older bridge's launch defaults effort to None");
     }
+
+    #[test]
+    fn managed_launch_supports_model_and_effort_for_codex_and_claude_and_refuses_invalid() {
+        let codex = super::ManagedAgentLaunch::with_options(
+            "codex",
+            "Run checks",
+            Some("gpt-6.2-sol".into()),
+            Some("medium".into()),
+        );
+        let codex_argv: Vec<String> = codex
+            .command()
+            .get_argv()
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            codex_argv,
+            vec!["codex", "-m", "gpt-6.2-sol", "-c", "model_reasoning_effort=medium", "Run checks"]
+        );
+
+        let id = "01a218b1-4484-7d33-afef-53fd40f380b0";
+        let codex_resume = super::ManagedAgentLaunch::resuming_with_options(
+            "codex",
+            id,
+            "Continue",
+            Some("gpt-6.2-sol".into()),
+            Some("high".into()),
+        );
+        let codex_resume_argv: Vec<String> = codex_resume
+            .command()
+            .get_argv()
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            codex_resume_argv,
+            vec!["codex", "-m", "gpt-6.2-sol", "-c", "model_reasoning_effort=high", "resume", id, "Continue"]
+        );
+
+        let claude = super::ManagedAgentLaunch::with_options(
+            "claude",
+            "Inspect docs",
+            Some("haiku".into()),
+            Some("low".into()),
+        );
+        assert!(claude.validate().is_ok());
+        let claude_argv: Vec<String> = claude
+            .command()
+            .get_argv()
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            claude_argv,
+            vec!["claude", "--model", "haiku", "--permission-mode", "acceptEdits", "--effort", "low", "Inspect docs"]
+        );
+
+        // Cross-provider models are refused clearly.
+        assert!(super::ManagedAgentLaunch::with_options("codex", "x", Some("sonnet".into()), None)
+            .validate()
+            .unwrap_err()
+            .contains("provider_mismatch"));
+        assert!(super::ManagedAgentLaunch::with_options("claude", "x", Some("gpt-6.2-sol".into()), None)
+            .validate()
+            .unwrap_err()
+            .contains("provider_mismatch"));
+
+        // Invalid effort levels are refused clearly, never silently dropped.
+        assert!(super::ManagedAgentLaunch::with_options("codex", "x", None, Some("turbo".into()))
+            .validate()
+            .unwrap_err()
+            .contains("effort_invalid"));
+        assert!(super::ManagedAgentLaunch::with_options("claude", "x", None, Some("ultra".into()))
+            .validate()
+            .unwrap_err()
+            .contains("effort_invalid"));
+        assert!(super::ManagedAgentLaunch::with_options("opencode", "x", Some("gpt-6.2-sol".into()), None)
+            .validate()
+            .is_err());
+    }
+
     #[test]
     fn managed_launch_rejects_option_shaped_tasks_without_vendor_execution() {
         for task in ["--help"," -c bad","\n--resume"] {
-            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,resume:None,test_program:None};
+            let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:task.into(),model:None,effort:None,resume:None,test_program:None};
             assert!(launch.validate().is_err());
         }
     }
@@ -4355,7 +4616,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=super::PtyManager::with_persistence_dir(dir.join("sessions"));
         manager.ensure_managed_agent("private-siblings".into(),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,effort:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let deadline=std::time::Instant::now()+std::time::Duration::from_secs(3);
         let first=loop {
             if let (Ok(first),Ok(second))=(std::fs::read_to_string(dir.join("first")),std::fs::read_to_string(dir.join("second"))) {
@@ -4400,7 +4661,7 @@ mod tests {
         std::fs::set_permissions(&program,std::fs::Permissions::from_mode(0o700)).unwrap();
         let manager=std::sync::Arc::new(super::PtyManager::with_persistence_dir(dir.join("sessions")));
         manager.ensure_managed_agent(format!("private-managed-{}",uuid::Uuid::new_v4()),Some(dir.to_string_lossy().into_owned()),super::ManagedAgentLaunch{
-            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
+            version:1,provider:"codex".into(),task:"private fixture".into(),model:None,effort:None,resume:None,test_program:Some(program.to_string_lossy().into_owned())},None,None).unwrap();
         let summary=manager.list_sessions().into_iter().next().unwrap();
         let pid=summary.pid.unwrap();
         let stat=std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();

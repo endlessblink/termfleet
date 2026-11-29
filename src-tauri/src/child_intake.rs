@@ -40,6 +40,7 @@ pub struct SimpleRequest {
     pub parent_pane_id: Option<String>,
     pub provider: String,
     pub model: Option<String>,
+    pub effort: Option<String>,
     pub task: String,
     pub cwd: String,
     /// The conversation a closed card's finished helper continues in its new card (send door, 26 Nov): Codex or Claude only.
@@ -66,14 +67,6 @@ fn is_uuid(text: &str) -> bool {
 /// `terminal-<tabUuid>-<paneUuid>`.
 fn is_runtime_pane_id(id: &str) -> bool {
     id.len() == 82 && id.starts_with("terminal-") && is_uuid(&id[9..45]) && &id[45..46] == "-" && is_uuid(&id[46..])
-}
-
-fn valid_model(model: &str) -> bool {
-    let b = model.as_bytes();
-    !b.is_empty()
-        && b.len() <= 61
-        && b[0].is_ascii_alphanumeric()
-        && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'[' | b']'))
 }
 
 fn present(record: &serde_json::Map<String, Value>, key: &str) -> bool {
@@ -116,7 +109,16 @@ pub fn classify(raw: &str, now_ms: u128) -> Option<SimpleRequest> {
     };
     let model = match record.get("model") {
         None | Some(Value::Null) => None,
-        Some(Value::String(m)) if provider == "claude" && valid_model(m) => Some(m.clone()),
+        Some(Value::String(m)) if crate::pty::valid_model_for_provider(provider, m) => {
+            Some(m.clone())
+        }
+        _ => return None,
+    };
+    let effort = match record.get("effort") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(e)) if crate::pty::valid_effort_for_provider(provider, e) => {
+            Some(e.clone())
+        }
         _ => return None,
     };
     let resume = match record.get("resume") {
@@ -133,6 +135,7 @@ pub fn classify(raw: &str, now_ms: u128) -> Option<SimpleRequest> {
         parent_pane_id,
         provider: provider.to_string(),
         model,
+        effort,
         task: task.to_string(),
         cwd: cwd.to_string(),
         resume,
@@ -261,6 +264,12 @@ fn started_result(record: &Value, pane: &str) -> Value {
         if let Some(session) = record.get("helperBoardSession") {
             map.insert("helperBoardSession".into(), session.clone());
         }
+        if let Some(model) = record.get("model").filter(|v| !v.is_null()) {
+            map.insert("model".into(), model.clone());
+        }
+        if let Some(effort) = record.get("effort").filter(|v| !v.is_null()) {
+            map.insert("effort".into(), effort.clone());
+        }
         if let Some(status) = record.get("helperBoardClaimStatus") {
             map.insert("helperBoardClaimStatus".into(), status.clone());
         }
@@ -288,11 +297,19 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
     let tab_id = uuid::Uuid::new_v4().to_string();
     let pane_id = uuid::Uuid::new_v4().to_string();
     let child_pane_id = format!("terminal-{tab_id}-{pane_id}");
-    let record = json!({
+    let mut record = json!({
         "requestId": id, "state": "starting", "request": request.raw, "provider": request.provider,
         "parentPaneId": request.parent_pane_id, "childTabId": tab_id, "childPaneId": child_pane_id,
         "activePaneId": pane_id, "startedAt": now_ms as u64, "updatedAt": now_ms as u64,
     });
+    if let Some(map) = record.as_object_mut() {
+        if let Some(model) = &request.model {
+            map.insert("model".into(), json!(model));
+        }
+        if let Some(effort) = &request.effort {
+            map.insert("effort".into(), json!(effort));
+        }
+    }
     // Written BEFORE the start, so a crash in between is found and reconciled, never started twice.
     if let Err(error) = write_record(dir, id, &record) {
         let _ = write_result(dir, id, now_ms, json!({"ok": false, "reason": "intake-unwritable", "detail": error}));
@@ -506,8 +523,19 @@ impl Starter for DaemonStarter {
                 id: session_id.to_string(),
                 cwd: Some(request.cwd.clone()),
                 launch: match &request.resume {
-                    Some(conversation) => crate::pty::ManagedAgentLaunch::resuming(&request.provider, conversation, &request.task),
-                    None => crate::pty::ManagedAgentLaunch::new(&request.provider, &request.task, request.model.clone()),
+                    Some(conversation) => crate::pty::ManagedAgentLaunch::resuming_with_options(
+                        &request.provider,
+                        conversation,
+                        &request.task,
+                        request.model.clone(),
+                        request.effort.clone(),
+                    ),
+                    None => crate::pty::ManagedAgentLaunch::with_options(
+                        &request.provider,
+                        &request.task,
+                        request.model.clone(),
+                        request.effort.clone(),
+                    ),
                 },
                 cols: Some(START_COLS),
                 rows: Some(START_ROWS),
@@ -856,6 +884,60 @@ mod tests {
         assert_eq!(result2["runtimeRunId"], expected_run);
         let intake2 = read_record(&record_path(&d, &id2)).unwrap();
         assert_eq!(intake2["runtimeRunId"], expected_run);
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn codex_and_claude_model_and_effort_are_classified_and_echoed_in_receipt() {
+        let d = dir("model-effort");
+        let fake = Fake::default();
+        let codex_id = drop_request(
+            &d,
+            &request_json(json!({
+                "requestId": "req-model-codex-1",
+                "provider": "codex",
+                "model": "gpt-6.2-sol",
+                "effort": "medium",
+            })),
+        );
+        let claude_id = drop_request(
+            &d,
+            &request_json(json!({
+                "requestId": "req-model-claude-1",
+                "provider": "claude",
+                "model": "sonnet",
+                "effort": "high",
+            })),
+        );
+        tick(&d, 1_000_500, &fake);
+        let codex_res = result_of(&d, &codex_id);
+        assert_eq!(codex_res["ok"], true);
+        assert_eq!(codex_res["model"], "gpt-6.2-sol");
+        assert_eq!(codex_res["effort"], "medium");
+        let claude_res = result_of(&d, &claude_id);
+        assert_eq!(claude_res["ok"], true);
+        assert_eq!(claude_res["model"], "sonnet");
+        assert_eq!(claude_res["effort"], "high");
+
+        // Invalid effort or shell model is never silently accepted by backend classify.
+        assert!(classify(
+            &request_json(json!({
+                "requestId": "req-bad-effort-1",
+                "provider": "codex",
+                "effort": "turbo",
+            })),
+            1_000_500,
+        )
+        .is_none());
+        assert!(classify(
+            &request_json(json!({
+                "requestId": "req-bad-shell-1",
+                "provider": "shell",
+                "model": "gpt-6.2-sol",
+            })),
+            1_000_500,
+        )
+        .is_none());
         fs::remove_dir_all(d).unwrap();
     }
 }

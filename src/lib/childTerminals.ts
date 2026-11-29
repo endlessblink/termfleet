@@ -1,6 +1,6 @@
 import type { AgentProvider, CanvasNode, Tab, ManagedAgentLaunch } from "./types";
 import type { HandoffDescriptor } from "./handoffFreshness";
-import { findFreeCanvasSpot, projectTerminalPlacement, type CanvasPosition } from "./canvasArrange";
+import { findFreeCanvasSpot, projectTerminalPlacement, type CanvasPosition } from "./canvasArrange.ts";
 
 // FEATURE-64: an agent running in a TermFleet pane asks for a child agent in its
 // own visible terminal. The request names the parent by the pane's own
@@ -29,8 +29,10 @@ export interface ChildTerminalRequest {
   /** Absent for a top-level instance started from outside any TermFleet pane. */
   parentPaneId?: string;
   provider: AgentProvider;
-  /** Claude only: the model the helper starts on (sonnet by default from termfleet-child). */
+  /** Model override for Claude or Codex helpers (refused for shell/opencode). */
   model?: string;
+  /** Thinking / reasoning effort override for Claude or Codex helpers. */
+  effort?: string;
   task: string;
   /** A handover: the new session takes over the parent's card instead of adding one. */
   replace?: boolean;
@@ -116,14 +118,61 @@ export function parseChildRequest(raw: string, nowMs = Date.now()): ChildRequest
   } else if (record.handoff !== undefined || record.kind === "handoff" || task.startsWith("TermFleet handoff v1 "))
     return {ok:false,reason:"handoff-requires-version-3"};
   // A model name only, never shell text: it goes into the start command.
-  const model = record.model === undefined ? undefined : typeof record.model === "string" && provider === "claude" && /^[a-z0-9][a-z0-9.\-\[\]]{0,60}$/i.test(record.model) ? record.model : null;
+  const modelValidForProvider = (value: string): boolean => {
+    if (provider !== "claude" && provider !== "codex") return false;
+    if (!/^[a-z0-9][a-z0-9._\-\[\]]{0,79}$/i.test(value)) return false;
+    const lower = value.toLowerCase();
+    const isClaudeAlias = /^(?:haiku|sonnet|opus|opusplan)$/.test(lower) || /^(?:claude-|sonnet\[|opus\[|haiku\[)/.test(lower);
+    const isCodexAlias = /^(?:gpt-|codex-|o1|o3|o4)/.test(lower);
+    if (provider === "codex" && isClaudeAlias) return false;
+    if (provider === "claude" && isCodexAlias) return false;
+    return true;
+  };
+  const model =
+    record.model === undefined || record.model === null
+      ? undefined
+      : typeof record.model === "string" && modelValidForProvider(record.model)
+        ? record.model
+        : null;
   if (model === null) return { ok: false, reason: "bad-model" };
+  const effortValidForProvider = (value: string): boolean => {
+    if (provider === "codex") {
+      return /^(?:none|minimal|low|medium|high|xhigh|max|ultra)$/.test(value);
+    }
+    if (provider === "claude") {
+      return /^(?:low|medium|high|max)$/.test(value);
+    }
+    return false;
+  };
+  const effort =
+    record.effort === undefined || record.effort === null
+      ? undefined
+      : typeof record.effort === "string" && effortValidForProvider(record.effort)
+        ? record.effort
+        : null;
+  if (effort === null) return { ok: false, reason: "bad-effort" };
   const createdAt = typeof record.createdAt === "number" ? record.createdAt : NaN;
   if (!Number.isFinite(createdAt)) return { ok: false, reason: "bad-created-at" };
   if (nowMs - createdAt > CHILD_REQUEST_MAX_AGE_MS) return { ok: false, reason: "expired" };
   return {
     ok: true,
-    request: { version: record.version as 1|2|3, kind: handoff ? "handoff" : undefined, handoff, requestId, parentPaneId, projectId, provider, ...(model ? { model } : {}), task, title, near, replace, cwd, createdAt },
+    request: {
+      version: record.version as 1 | 2 | 3,
+      kind: handoff ? "handoff" : undefined,
+      handoff,
+      requestId,
+      parentPaneId,
+      projectId,
+      provider,
+      ...(model ? { model } : {}),
+      ...(effort ? { effort } : {}),
+      task,
+      title,
+      near,
+      replace,
+      cwd,
+      createdAt,
+    },
   };
 }
 
@@ -332,8 +381,15 @@ function shellQuote(value: string) {
 }
 
 /** Managed providers own their PTY for one run; a shell needs a fresh runtime. */
-export function managedChildLaunch(provider: AgentProvider, task: string, model?: string): ManagedAgentLaunch | null {
-  return provider === "shell" ? null : {version: 1, provider, task, ...(model ? {model} : {})};
+export function managedChildLaunch(
+  provider: AgentProvider,
+  task: string,
+  model?: string,
+  effort?: string,
+): ManagedAgentLaunch | null {
+  return provider === "shell"
+    ? null
+    : { version: 1, provider, task, ...(model ? { model } : {}), ...(effort ? { effort } : {}) };
 }
 
 export function verifyManagedChildSession(raw: unknown, id: string, provider: string): boolean {
@@ -351,18 +407,37 @@ export function verifyManagedChildSession(raw: unknown, id: string, provider: st
  * you can keep talking to it, then a normal shell so the terminal stays usable
  * after the agent exits. A `shell` helper runs the task as a command.
  */
-export function childStartupCommand(provider: AgentProvider, task: string, handoff?: HandoffDescriptor, model?: string): string {
+export function childStartupCommand(
+  provider: AgentProvider,
+  task: string,
+  handoff?: HandoffDescriptor,
+  model?: string,
+  effort?: string,
+): string {
   const quoted = shellQuote(task);
-  const start =
-    provider === "shell"
-      ? task
-      : provider === "opencode"
-        ? `opencode --prompt ${quoted}`
-        : provider === "claude" && model
-          // Haiku has no auto mode (31 of 31 Haiku helpers ran ask-first, 2026-10-26), so every edit
-          // in its own folder asked Noam; it accepts file edits there instead. Commands still ask.
-          ? `claude --model ${shellQuote(model)}${/haiku/i.test(model) ? " --permission-mode acceptEdits" : ""} ${quoted}`
-          : `${provider} ${quoted}`;
+  let start: string;
+  if (provider === "shell") {
+    start = task;
+  } else if (provider === "opencode") {
+    start = `opencode --prompt ${quoted}`;
+  } else if (provider === "claude") {
+    const flags: string[] = [];
+    if (model) {
+      // Haiku has no auto mode (31 of 31 Haiku helpers ran ask-first, 2026-10-26), so every edit
+      // in its own folder asked Noam; it accepts file edits there instead. Commands still ask.
+      flags.push(`--model ${shellQuote(model)}`);
+      if (/haiku/i.test(model)) flags.push("--permission-mode acceptEdits");
+    }
+    if (effort) flags.push(`--effort ${shellQuote(effort)}`);
+    start = flags.length ? `claude ${flags.join(" ")} ${quoted}` : `claude ${quoted}`;
+  } else if (provider === "codex") {
+    const flags: string[] = [];
+    if (model) flags.push(`-m ${shellQuote(model)}`);
+    if (effort) flags.push(`-c ${shellQuote(`model_reasoning_effort=${effort}`)}`);
+    start = flags.length ? `codex ${flags.join(" ")} ${quoted}` : `codex ${quoted}`;
+  } else {
+    start = `${provider} ${quoted}`;
+  }
   const bound = handoff ? `TERMFLEET_HANDOFF_DESCRIPTOR=${shellQuote(JSON.stringify(handoff))} ${start}` : start;
   return `${bound}; exec "\${SHELL:-bash}" -l`;
 }

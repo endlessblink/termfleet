@@ -121,8 +121,8 @@ async function handle(raw: string) {
   const predecessorIdentity = predecessor ? handoffProjectionIdentity(predecessor) : undefined;
   let draft = "";
   let earlierText: string | undefined;
-  const command = childStartupCommand(request.provider, request.task, request.handoff, request.model);
-  const managedAgent = !request.handoff ? managedChildLaunch(request.provider, request.task, request.model) : null;
+  const command = childStartupCommand(request.provider, request.task, request.handoff, request.model, request.effort);
+  const managedAgent = !request.handoff ? managedChildLaunch(request.provider, request.task, request.model, request.effort) : null;
   // Opening a helper must not pull the operator away from what they are doing.
   const previousTabId = store.activeTabId;
   const previousTerminalId = store.activeTerminalId;
@@ -338,6 +338,8 @@ async function handle(raw: string) {
     childTabId: tab.id,
     childPaneId,
     ...(runtimeRunId ? { runtimeRunId } : {}),
+    ...(request.model ? { model: request.model } : {}),
+    ...(request.effort ? { effort: request.effort } : {}),
     replacedTabId: predecessor?.id ?? null,
     provider: request.provider,
   });

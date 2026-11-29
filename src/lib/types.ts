@@ -207,6 +207,7 @@ export interface ManagedAgentLaunch {
   provider: Exclude<AgentProvider, "shell">;
   task: string;
   model?: string;
+  effort?: string;
 }
 export type WorkstreamStatus =
   | "ready"

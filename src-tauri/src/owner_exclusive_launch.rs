@@ -301,7 +301,7 @@ impl super::PtyManager {
     pub fn exclusive_owner_launch(&self,request:ExclusiveOwnerLaunchRequest)->Result<serde_json::Value,String>{
         let e=self.read_exclusive_envelope(&request)?;
         let _operation=self.ordinary_operation()?;self.deny_protected_effect(&e.pane_id)?;
-        let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:e.task.clone(),model:None,resume:None,#[cfg(test)]test_program:None};
+        let launch=super::ManagedAgentLaunch{version:1,provider:"codex".into(),task:e.task.clone(),model:None,effort:None,resume:None,#[cfg(test)]test_program:None};
         let(id,reused)=self.ensure_with_sink_mode(super::DetachedPtyEventSink,Some(e.pane_id.clone()),Some(e.checkout.clone()),None,Some(80),Some(24),None,None,Some(&launch),None,Some(&request))?;
         let registry=self.ptys.lock().map_err(|_|"exclusive_outcome_unknown")?;
         let entry=registry.get(&id).ok_or("exclusive_outcome_unknown")?;
