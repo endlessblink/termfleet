@@ -1,0 +1,156 @@
+import type { MasterPlanTask } from "./masterPlanTasks";
+
+export type BoardColumnId = "waiting" | "todo" | "working" | "review" | "done";
+export type TaskAreaId = "bots" | "term" | "agents" | "design" | "rel";
+export type TaskKindId = "bug" | "feature" | "screen" | "research" | "cleanup" | "question";
+export type TaskOwnerId = "Cl" | "Cx" | "Ag" | "N";
+
+export const PROJECT_BOARD_PINS_KEY = "termfleet.projectBoard.pins.v1";
+export const PROJECT_BOARD_SELECTED_KEY = "termfleet.projectBoard.selected.v1";
+
+export const AREA_META: Record<TaskAreaId, { label: string; colorVar: string }> = {
+  bots: { label: "בוטים וטלפון", colorVar: "var(--a-bots)" },
+  term: { label: "מסופים ומפה", colorVar: "var(--a-term)" },
+  agents: { label: "סוכנים במקביל", colorVar: "var(--a-agents)" },
+  design: { label: "עיצוב", colorVar: "var(--a-design)" },
+  rel: { label: "שחרורים", colorVar: "var(--a-rel)" },
+};
+
+export const KIND_META: Record<TaskKindId, { label: string }> = {
+  bug: { label: "תקלה" },
+  feature: { label: "יכולת חדשה" },
+  screen: { label: "מסך" },
+  research: { label: "מחקר" },
+  cleanup: { label: "ניקוי" },
+  question: { label: "שאלה אליך" },
+};
+
+export const OWNER_META: Record<TaskOwnerId, { label: string; badge: string }> = {
+  Cl: { label: "Claude", badge: "Cl" },
+  Cx: { label: "Codex", badge: "Cx" },
+  Ag: { label: "Antigravity", badge: "Ag" },
+  N: { label: "נועם", badge: "נ" },
+};
+
+export function projectNameFromRoot(root: string): string {
+  const parts = root.split("/").filter(Boolean);
+  return parts[parts.length - 1] || root;
+}
+
+export function projectInitialFromRoot(root: string): string {
+  return projectNameFromRoot(root).slice(0, 1).toUpperCase();
+}
+
+/** Watchpost live cover endpoint (no second copy stored). */
+export function watchpostCoverUrl(root: string): string {
+  return `http://localhost:6010/api/projects/${encodeURIComponent(projectNameFromRoot(root))}/cover`;
+}
+
+/** Deterministic subtle background tint for letter-tile fallback when a project has no cover. */
+export function projectTileTint(root: string): string {
+  const palette = ["#2c3a35", "#3a3330", "#2f3340", "#3a2f3a", "#33392e", "#2d373d"];
+  const name = projectNameFromRoot(root);
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
+  }
+  return palette[Math.abs(hash) % palette.length];
+}
+
+/**
+ * Choosing a project NEVER reorders the list. Pinned projects stay in their
+ * pinned order; remaining projects stay in deterministic alphabetical order.
+ */
+export function stableOrderedProjects(roots: string[], pinnedRoots: string[]) {
+  const unique = [...new Set(roots)];
+  const pinnedSet = new Set(pinnedRoots.filter((r) => unique.includes(r)));
+  const pinned = pinnedRoots.filter((r) => pinnedSet.has(r));
+  const rest = unique
+    .filter((r) => !pinnedSet.has(r))
+    .sort((a, b) => projectNameFromRoot(a).localeCompare(projectNameFromRoot(b), "en", { sensitivity: "base" }));
+  return { pinned, rest };
+}
+
+export function togglePinnedProject(pinned: string[], root: string): string[] {
+  return pinned.includes(root) ? pinned.filter((item) => item !== root) : [...pinned, root];
+}
+
+export function boardColumnForTask(task: Pick<MasterPlanTask, "status" | "rawStatus" | "title">): BoardColumnId {
+  const raw = (task.rawStatus ?? "").trim().toLowerCase();
+  if (task.status === "done" || raw === "done" || raw === "shipped" || raw === "completed") return "done";
+  if (task.status === "blocked" || /\b(blocked|waiting|needs?\s*input|decision)\b/i.test(raw)) return "waiting";
+  if (/\b(review|verifying|in[ _-]review)\b/i.test(raw)) return "review";
+  if (task.status === "in-progress" || /\b(working|in[ _-]progress|active|wip)\b/i.test(raw)) return "working";
+  return "todo";
+}
+
+export function taskAreaForTask(task: Pick<MasterPlanTask, "title" | "detail">): TaskAreaId {
+  const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
+  if (/\b(design|mockup|ui|css|layout|board|screen|tooltip|עיצוב|מסך|לוח)\b/i.test(text)) return "design";
+  if (/\b(parallel|board claim|worktree|starter|helper|codex builder|סוכנים במקביל|עוזר)\b/i.test(text)) return "agents";
+  if (/\b(release|ship|backup|deploy|backup|gate|שחרור|גיבוי)\b/i.test(text)) return "rel";
+  if (/\b(bot|phone|mobile|chat|whatsapp|telegram|coach|בוט|טלפון|סלולרי|צ'אט)\b/i.test(text)) return "bots";
+  return "term";
+}
+
+export function taskKindForTask(task: Pick<MasterPlanTask, "title" | "detail" | "status" | "rawStatus">): TaskKindId {
+  const text = `${task.title} ${task.detail ?? ""}`.toLowerCase();
+  if (task.status === "blocked" || /\b(question|approve|choice|decide|שאלה|לאשר|לבחור)\b/i.test(text)) return "question";
+  if (/\b(refactor|cleanup|archive|modular|dead_code|oversized|פירוק|ניקוי)\b/i.test(text)) return "cleanup";
+  if (/\b(research|investigate|find why|evaluat|scorecard|מחקר)\b/i.test(text)) return "research";
+  if (/\b(fix|bug|stuck|broken|crash|error|clip|fail|תקלה|תקוע|נחתך)\b/i.test(text)) return "bug";
+  if (/\b(design|screen|mockup|board|ui|tooltip|מסך|עיצוב|לוח)\b/i.test(text)) return "screen";
+  return "feature";
+}
+
+export function taskOwnersForTask(task: Pick<MasterPlanTask, "title" | "detail">): TaskOwnerId[] {
+  const text = `${task.title} ${task.detail ?? ""}`;
+  const owners: TaskOwnerId[] = [];
+  if (/\bantigravity\b/i.test(text)) owners.push("Ag");
+  if (/\bcodex\b/i.test(text)) owners.push("Cx");
+  if (/\b(claude|manager)\b/i.test(text)) owners.push("Cl");
+  if (/\b(noam|נועם)\b/i.test(text) && owners.length === 0) owners.push("N");
+  return owners.slice(0, 2);
+}
+
+const STATUS_WORD =
+  /^(?:in[ _-]?progress|todo|to[ -]do|done|blocked|pending|planned|proposed|review|in[ _-]review|verifying|wip|next|open|ready|paused|stuck|shipped)$/i;
+const CODE_TOKEN =
+  /^(?:p[0-4]|xs|s|m|l|xl|[sml]\s*[–-]\s*[sml]|[a-z]{1,4}-?\d+(?:[–-][a-z]?\d+)?…?|[a-z]{1,4}-\d+|noam\s+r-\d+(?:\/r-\d+)*)$/i;
+const FILE_TOKEN =
+  /^(?:see\s+)?[\w./-]+\.(?:md|mdx|ts|tsx|js|mjs|json|py|sh|rs|html|css)$/i;
+
+function isBookkeeping(inner: string) {
+  const tokens = inner
+    .split(/\s*(?:[,;/·&+]|\band\b)\s*/)
+    .map((token) => token.trim())
+    .filter(Boolean);
+  return (
+    tokens.length > 0 &&
+    tokens.every(
+      (token) =>
+        STATUS_WORD.test(token) ||
+        CODE_TOKEN.test(token) ||
+        FILE_TOKEN.test(token),
+    )
+  );
+}
+
+export function cleanTaskTitle(raw: string): string {
+  const withoutProgress = raw.split(/\s+—\s+Progress:/)[0] ?? raw;
+  const cleaned = withoutProgress
+    .replace(/^TASK\s+P[0-4](?:\s+[A-Z]+)?:\s*/i, "")
+    .replace(/\s*\[[^\]]*\]\s*/g, " ")
+    .replace(/\s+[—–-]+\s*plan:.*$/i, "")
+    .replace(/\s*\(([^()]*)\)/g, (match, inner: string) =>
+      isBookkeeping(inner) ? "" : match,
+    )
+    .replace(/\s*\(([^()]*)$/, (match, inner: string) =>
+      isBookkeeping(inner.replace(/…$/, "")) ? "" : match,
+    )
+    .replace(/\*\*/g, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s*[—–:;,-]\s*$/, "")
+    .trim();
+  return cleaned || withoutProgress.trim();
+}

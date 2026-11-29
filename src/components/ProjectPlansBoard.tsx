@@ -1,285 +1,685 @@
-import { AlertCircle, Check, ChevronDown, ChevronRight, Copy, FolderKanban, RefreshCw, Search } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { useEffect } from "react";
+import {
+  AlertCircle,
+  Bug,
+  Check,
+  CheckCircle2,
+  Copy,
+  FlaskConical,
+  HelpCircle,
+  LayoutGrid,
+  Package,
+  Paintbrush,
+  PanelRightClose,
+  PanelRightOpen,
+  Pin,
+  RefreshCw,
+  Search,
+  Smartphone,
+  Sparkles,
+  Terminal,
+  Users,
+  Wand2,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
-import { taskStatusLabel, type MasterPlanTask } from "../lib/masterPlanTasks";
+import type { MasterPlanTask } from "../lib/masterPlanTasks";
+import {
+  AREA_META,
+  boardColumnForTask,
+  cleanTaskTitle,
+  KIND_META,
+  OWNER_META,
+  PROJECT_BOARD_PINS_KEY,
+  PROJECT_BOARD_SELECTED_KEY,
+  projectInitialFromRoot,
+  projectNameFromRoot,
+  projectTileTint,
+  stableOrderedProjects,
+  taskAreaForTask,
+  taskKindForTask,
+  taskOwnersForTask,
+  togglePinnedProject,
+  watchpostCoverUrl,
+  type BoardColumnId,
+  type TaskAreaId,
+  type TaskKindId,
+} from "../lib/projectPlansBoardModel";
 import { useWorkspaceStore } from "../stores/workspace";
-import { PROJECT_BOARD_HISTORY_KEY, projectShortcuts, readProjectBoardHistory, recordProjectVisit } from "../lib/projectBoardHistory";
-import { StatusDot } from "../ui";
 import "./ProjectPlansBoard.css";
 
 type ProjectTask = MasterPlanTask & { projectRoot: string };
 
-const NO_PRIORITY = "none";
-const PRIORITY_LABEL: Record<string, string> = { P0: "P0 · Urgent", P1: "P1 · High", P2: "P2 · Normal", P3: "P3 · Low", P4: "P4 · Someday", [NO_PRIORITY]: "No priority set" };
+const ALL_PROJECTS = "__all__";
+const INITIAL_VISIBLE_PER_COLUMN = 18;
 
-function projectName(root: string) { const parts = root.split("/").filter(Boolean); return parts[parts.length - 1] || root; }
-function projectInitial(root: string) { return projectName(root).slice(0, 2).toUpperCase(); }
-function taskStatus(task: ProjectTask) { return task.status === "in-progress" ? "In progress" : taskStatusLabel(task.status); }
-function priorityKey(task: ProjectTask) { return task.priority ?? NO_PRIORITY; }
-function priorityRank(key: string) { return key === NO_PRIORITY ? 9 : Number(key.slice(1)); }
-function idNumber(task: ProjectTask) { return Number(task.id.match(/(\d+)/)?.[1] ?? 0); }
-function byPriorityThenId(a: ProjectTask, b: ProjectTask) {
-  return priorityRank(priorityKey(a)) - priorityRank(priorityKey(b)) || idNumber(a) - idNumber(b) || a.id.localeCompare(b.id);
-}
-function checks(task: ProjectTask) {
-  const items = task.checklist ?? [];
-  return { done: items.filter((item) => item.status === "done").length, total: items.length };
-}
-function taskDetails(task: ProjectTask) {
-  return [`${task.id}: ${task.title}`, ...(task.detail ? ["", task.detail, ""] : []), `Project: ${projectName(task.projectRoot)}`,
-    `Source: ${task.projectRoot}/MASTER_PLAN.md`, `Status: ${taskStatus(task)}`, `Raw status: ${task.rawStatus}`,
-    ...(task.priority ? [`Priority: ${task.priority}`] : []), ...(task.size ? [`Size: ${task.size}`] : []),
-    ...(task.checklist?.length ? ["Checklist:", ...task.checklist.map((item) => `- [${item.status === "done" ? "x" : " "}] ${item.text}`)] : [])].join("\n");
-}
+const COLUMN_DEFS: Array<{
+  id: BoardColumnId;
+  label: string;
+  color: string;
+}> = [
+  { id: "waiting", label: "מחכה לך", color: "var(--tb-wait)" },
+  { id: "todo", label: "לעשות", color: "var(--tb-idle)" },
+  { id: "working", label: "בעבודה", color: "var(--tb-run)" },
+  { id: "review", label: "בבדיקה", color: "var(--tb-done)" },
+];
 
-const DONE_RECENT = 10;
-const STATUS_WORD = /^(?:in[ _-]?progress|todo|to[ -]do|done|blocked|pending|planned|proposed|review|in[ _-]review|verifying|wip|next|open|ready|paused|stuck|shipped)$/i;
-const CODE_TOKEN = /^(?:p[0-4]|xs|s|m|l|xl|[sml]\s*[–-]\s*[sml]|[a-z]{1,4}-?\d+(?:[–-][a-z]?\d+)?…?|[a-z]{1,4}-\d+|noam\s+r-\d+(?:\/r-\d+)*)$/i;
-const FILE_TOKEN = /^(?:see\s+)?[\w./-]+\.(?:md|mdx|ts|tsx|js|mjs|json|py|sh|rs|html|css)$/i;
-/** Parentheses that only carry plan bookkeeping (status, priority, size, decision refs) are noise on a card. */
-function isBookkeeping(inner: string) {
-  const tokens = inner.split(/\s*(?:[,;/·&+]|\band\b)\s*/).map((token) => token.trim()).filter(Boolean);
-  return tokens.length > 0 && tokens.every((token) => STATUS_WORD.test(token) || CODE_TOKEN.test(token) || FILE_TOKEN.test(token));
-}
-/** The card headline: the plan title without status/priority/size/repo tags. The full text stays in the tooltip. */
-function cleanTaskTitle(raw: string) {
-  const cleaned = raw
-    .replace(/\s*\[[^\]]*\]\s*/g, " ")
-    .replace(/\s+[—–-]+\s*plan:.*$/i, "")
-    .replace(/\s*\(([^()]*)\)/g, (match, inner: string) => isBookkeeping(inner) ? "" : match)
-    .replace(/\s*\(([^()]*)$/, (match, inner: string) => isBookkeeping(inner.replace(/…$/, "")) ? "" : match)
-    .replace(/\*\*/g, "")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s*[—–:;,-]\s*$/, "")
-    .trim();
-  return cleaned || raw.trim();
-}
-function priorityTone(key: string) { return key === "P0" ? "p0" : key === "P1" ? "p1" : key === NO_PRIORITY ? "none" : "low"; }
-function cardTooltip(task: ProjectTask) {
-  return [task.title, [task.id, task.priority && PRIORITY_LABEL[task.priority], task.size && `Size ${task.size}`, `Plan says ${task.rawStatus}`]
-    .filter(Boolean).join(" · ")].join("\n");
+function readJsonArray(key: string): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
-function TaskDetail({ task }: { task: ProjectTask }) {
-  const [copied, setCopied] = useState(false);
-  const checklist = task.checklist ?? [];
-  const { done, total } = checks(task);
-  const headline = cleanTaskTitle(task.title);
-  return <div className="pb-detail">
-    {headline !== task.title && <p className="pb-detail-full">{task.title}</p>}
-    {task.detail && <p className="pb-detail-text">{task.detail}</p>}
-    {checklist.length > 0 && <ul className="pb-checklist" aria-label={`${done} of ${total} checks done`}>{checklist.map((item) => <li key={item.id} data-done={item.status === "done"}>
-      <Check size={13} aria-hidden="true" /><span>{item.text}</span></li>)}</ul>}
-    <dl className="pb-detail-facts">
-      {task.priority && <div><dt>Priority</dt><dd>{PRIORITY_LABEL[task.priority] ?? task.priority}</dd></div>}
-      {task.size && <div><dt>Size</dt><dd>{task.size}</dd></div>}
-      <div><dt>Plan says</dt><dd><q>{task.rawStatus}</q></dd></div>
-    </dl>
-    <div className="pb-detail-foot">
-      <button type="button" aria-label={`Copy details for ${task.id}`} onClick={() => {
-        void navigator.clipboard?.writeText(taskDetails(task)); setCopied(true); window.setTimeout(() => setCopied(false), 1400);
-      }}>{copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy for an agent"}</button>
-    </div>
-  </div>;
+function readString(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
 }
 
-/** One kanban card: a clean headline (two lines at most) over one quiet line of priority + ID. */
-function TaskCard({ task }: { task: ProjectTask }) {
+function AreaIcon({ area, size = 12 }: { area: TaskAreaId; size?: number }) {
+  if (area === "bots") return <Smartphone size={size} strokeWidth={2} />;
+  if (area === "term") return <Terminal size={size} strokeWidth={2} />;
+  if (area === "agents") return <Users size={size} strokeWidth={2} />;
+  if (area === "design") return <Paintbrush size={size} strokeWidth={2} />;
+  return <Package size={size} strokeWidth={2} />;
+}
+
+function KindIcon({ kind, size = 14 }: { kind: TaskKindId; size?: number }) {
+  if (kind === "bug") return <Bug size={size} strokeWidth={1.7} />;
+  if (kind === "feature") return <Sparkles size={size} strokeWidth={1.7} />;
+  if (kind === "screen") return <Paintbrush size={size} strokeWidth={1.7} />;
+  if (kind === "research") return <FlaskConical size={size} strokeWidth={1.7} />;
+  if (kind === "cleanup") return <Wand2 size={size} strokeWidth={1.7} />;
+  return <HelpCircle size={size} strokeWidth={1.7} />;
+}
+
+function ColumnGlyph({ id, color }: { id: BoardColumnId; color: string }) {
+  if (id === "waiting") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
+        <path d="M12 4l8 8-8 8-8-8z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (id === "todo") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="2.6 3" />
+      </svg>
+    );
+  }
+  if (id === "working") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" />
+      </svg>
+    );
+  }
+  if (id === "review") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" style={{ color, flex: "none" }} aria-hidden="true">
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M12 4a8 8 0 1 1-8 8h8z" fill="currentColor" />
+      </svg>
+    );
+  }
+  return <CheckCircle2 size={14} style={{ color, flex: "none" }} aria-hidden="true" />;
+}
+
+function ProjectThumb({ root, active, waitingCount }: { root: string; active: boolean; waitingCount: number }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  return (
+    <span
+      className={`tb-pt${active ? " tb-pt--on" : ""}`}
+      style={imgFailed ? { background: projectTileTint(root) } : undefined}
+    >
+      {!imgFailed ? (
+        <img
+          src={watchpostCoverUrl(root)}
+          alt=""
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <b>{projectInitialFromRoot(root)}</b>
+      )}
+      {waitingCount > 0 && <span className="tb-pt-dot" aria-hidden="true" />}
+    </span>
+  );
+}
+
+function taskCopyText(task: ProjectTask) {
+  return [
+    `${task.id}: ${cleanTaskTitle(task.title)}`,
+    ...(task.detail ? ["", task.detail] : []),
+    `Project: ${projectNameFromRoot(task.projectRoot)}`,
+    `Source: ${task.projectRoot}/MASTER_PLAN.md`,
+    `Plan status: ${task.rawStatus}`,
+  ].join("\n");
+}
+
+function TaskCard({ task, column }: { task: ProjectTask; column: BoardColumnId }) {
   const [expanded, setExpanded] = useState(false);
-  const key = priorityKey(task);
-  return <li className="watchpost-task-card pb-card" data-status={task.status} data-expanded={expanded}>
-    <button type="button" className="pb-card-head" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} title={cardTooltip(task)}>
-      <span className="pb-card-title">{cleanTaskTitle(task.title)}</span>
-      <span className="pb-card-meta">
-        {task.status === "blocked" && <span className="pb-stuck" aria-label="Stuck">◆</span>}
-        <span className="pb-prio" data-tone={priorityTone(key)} role="img" aria-label={PRIORITY_LABEL[key] ?? key} />
-        <span className="pb-id">{task.id}</span>
-      </span>
-    </button>
-    {expanded && <TaskDetail task={task} />}
-  </li>;
-}
+  const [copied, setCopied] = useState(false);
+  const area = taskAreaForTask(task);
+  const kind = taskKindForTask(task);
+  const owners = taskOwnersForTask(task);
+  const areaMeta = AREA_META[area];
+  const kindMeta = KIND_META[kind];
+  const checklist = task.checklist ?? [];
+  const doneChecks = checklist.filter((item) => item.status === "done").length;
 
-function Cards({ tasks }: { tasks: ProjectTask[] }) {
-  return <ul className="pb-cards">{tasks.map((task) => <TaskCard key={task.id} task={task} />)}</ul>;
+  return (
+    <li
+      className={`watchpost-task-card tb-card tb-card--${column}`}
+      data-status={task.status}
+      data-column={column}
+      data-expanded={expanded}
+    >
+      <button
+        type="button"
+        className="tb-card-btn"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+        title={`${task.id} · ${task.rawStatus}\n${task.title}`}
+      >
+        <div className="tb-card-top">
+          <span
+            className="tb-am"
+            style={{
+              background: `color-mix(in srgb, ${areaMeta.colorVar} 20%, transparent)`,
+              color: areaMeta.colorVar,
+            }}
+            aria-hidden="true"
+          >
+            <AreaIcon area={area} />
+          </span>
+          <span>{areaMeta.label}</span>
+          {column === "waiting" && <span className="tb-card-need">· ◆ ממתין לך</span>}
+          <span className="tb-spacer" />
+          <span className="tb-shs">
+            {owners.length > 0 ? (
+              owners.map((owner) => (
+                <span
+                  key={owner}
+                  className={`tb-sh tb-sh--${owner}`}
+                  title={OWNER_META[owner].label}
+                >
+                  {OWNER_META[owner].badge}
+                </span>
+              ))
+            ) : (
+              <span className="tb-sh tb-sh--none" title="אין אחראי רשום" />
+            )}
+          </span>
+        </div>
+
+        <div className="tb-card-title-row">
+          <span className="tb-ki" title={kindMeta.label}>
+            <KindIcon kind={kind} />
+          </span>
+          <h3 className="tb-card-title">{cleanTaskTitle(task.title)}</h3>
+        </div>
+
+        <div className="tb-chips">
+          <span className="tb-chip tb-ltr">{task.id}</span>
+          {task.priority && <span className="tb-chip tb-ltr">{task.priority}</span>}
+          {checklist.length > 0 && (
+            <span className="tb-chip tb-ltr">
+              {doneChecks}/{checklist.length}
+            </span>
+          )}
+        </div>
+      </button>
+
+      {expanded && (
+        <div className="tb-detail">
+          <p className="tb-detail-text">{task.detail || task.title}</p>
+          {checklist.length > 0 && (
+            <ul className="tb-checklist">
+              {checklist.map((item) => (
+                <li key={item.id} data-done={item.status === "done"}>
+                  <Check size={12} style={{ flex: "none", marginTop: 3 }} />
+                  <span>{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="tb-detail-foot">
+            <span className="tb-ltr" style={{ marginInlineEnd: "auto", color: "var(--tb-t3)", fontSize: 11 }}>
+              {task.rawStatus}
+            </span>
+            <button
+              type="button"
+              className="tb-copy-btn"
+              onClick={() => {
+                void navigator.clipboard?.writeText(taskCopyText(task));
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 1400);
+              }}
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+              {copied ? "הועתק" : "העתק לסוכן"}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
 }
 
 export function ProjectPlansBoard() {
   const groups = useWorkspaceStore((state) => state.groups);
   const tabs = useWorkspaceStore((state) => state.tabs);
   const projectRoot = useWorkspaceStore((state) => state.projectRoot);
-  const [history, setHistory] = useState(readProjectBoardHistory);
-  const [selectedProject, setSelectedProject] = useState(() => readProjectBoardHistory().selected || projectRoot?.replace(/\/+$/, "") || "");
-  const [query, setQuery] = useState("");
-  const [showDone, setShowDone] = useState(false);
-  const [priorityFilter, setPriorityFilter] = useState("all");
-  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const [pinnedRoots, setPinnedRoots] = useState<string[]>(() => readJsonArray(PROJECT_BOARD_PINS_KEY));
+  const [selectedProject, setSelectedProject] = useState<string>(
+    () => readString(PROJECT_BOARD_SELECTED_KEY) || projectRoot?.replace(/\/+$/, "") || "",
+  );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
+  const [taskQuery, setTaskQuery] = useState("");
+  const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
+  const [kindFilter, setKindFilter] = useState<TaskKindId | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [discoveredRoots, setDiscoveredRoots] = useState<string[]>([]);
   const [discoveryReady, setDiscoveryReady] = useState(false);
-  const [discoveryFailed, setDiscoveryFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const pickerRef = useRef<HTMLDivElement>(null);
-  const pickerButtonRef = useRef<HTMLButtonElement>(null);
-  const recordedProject = useRef("");
 
   useEffect(() => {
     let cancelled = false;
-    void invoke<string[]>("fs_find_master_plan_roots").then((found) => {
-      if (!cancelled) { setDiscoveredRoots(found); setDiscoveryFailed(false); }
-    }).catch(() => { if (!cancelled) setDiscoveryFailed(true); })
-      .finally(() => { if (!cancelled) setDiscoveryReady(true); });
-    return () => { cancelled = true; };
+    void invoke<string[]>("fs_find_master_plan_roots")
+      .then((found) => {
+        if (!cancelled) setDiscoveredRoots(found);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDiscoveryReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [refresh]);
-  const roots = useMemo(() => [...new Set([projectRoot, ...discoveredRoots, ...groups.map((group) => group.projectRoot), ...tabs.map((tab) => tab.initialCwd)]
-    .filter((root): root is string => Boolean(root?.trim())).map((root) => root.replace(/\/+$/, "")))].sort(), [discoveredRoots, groups, projectRoot, tabs]);
+
+  const roots = useMemo(
+    () =>
+      [
+        ...new Set(
+          [
+            projectRoot,
+            ...discoveredRoots,
+            ...groups.map((g) => g.projectRoot),
+            ...tabs.map((t) => t.initialCwd),
+          ]
+            .filter((r): r is string => Boolean(r?.trim()))
+            .map((r) => r.replace(/\/+$/, "")),
+        ),
+      ],
+    [discoveredRoots, groups, projectRoot, tabs],
+  );
+
   const plans = useMasterPlanTasks(roots, refresh);
   const currentProject = projectRoot?.replace(/\/+$/, "") ?? "";
-  const activeProject = roots.includes(selectedProject) ? selectedProject : discoveryReady
-    ? roots.includes(currentProject) ? currentProject : roots[0] ?? "" : "";
-  useEffect(() => {
-    if (!discoveryReady || !activeProject || recordedProject.current === activeProject) return;
-    recordedProject.current = activeProject;
-    const next = recordProjectVisit(readProjectBoardHistory(), activeProject);
-    try { localStorage.setItem(PROJECT_BOARD_HISTORY_KEY, JSON.stringify(next)); } catch { /* Shortcuts still work for this visit. */ }
-    setHistory(next);
-  }, [activeProject, discoveryReady]);
-  useEffect(() => {
-    const sync = (event: StorageEvent) => { if (event.key === PROJECT_BOARD_HISTORY_KEY) setHistory(readProjectBoardHistory()); };
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, []);
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const closeOutside = (event: PointerEvent) => { if (!pickerRef.current?.contains(event.target as Node)) setPickerOpen(false); };
-    document.addEventListener("pointerdown", closeOutside);
-    return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [pickerOpen]);
-  const shortcuts = useMemo(() => projectShortcuts(history, roots), [history, roots]);
-  // The two shortcut lists used to repeat the same projects; "Most used" now shows only what Recent does not.
-  const frequentOnly = shortcuts.frequent.filter((item) => !shortcuts.recent.some((recent) => recent.root === item.root));
-  const tasks = useMemo<ProjectTask[]>(() => (plans[activeProject] ?? []).map((task) => ({ ...task, projectRoot: activeProject })), [plans, activeProject]);
-  const matching = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return tasks.filter((task) => (priorityFilter === "all" || priorityKey(task) === priorityFilter) &&
-      (!needle || `${task.id} ${task.title} ${task.detail ?? ""}`.toLocaleLowerCase().includes(needle))).sort(byPriorityThenId);
-  }, [query, tasks, priorityFilter]);
-  const count = (status: MasterPlanTask["status"]) => tasks.filter((task) => task.status === status).length;
-  const done = count("done");
-  const priorities = useMemo(() => [...new Set(tasks.filter((task) => task.status !== "done").map(priorityKey))]
-    .sort((a, b) => priorityRank(a) - priorityRank(b)), [tasks]);
-  const inStatus = (status: MasterPlanTask["status"]) => matching.filter((task) => task.status === status);
-  const moving = inStatus("in-progress"), stuck = inStatus("blocked"), next = inStatus("todo"), unsorted = inStatus("unknown"), finished = inStatus("done").sort((a, b) => idNumber(b) - idNumber(a) || b.id.localeCompare(a.id));
-  const filtering = Boolean(query.trim()) || priorityFilter !== "all";
-  const loading = !discoveryReady || Boolean(activeProject && !(activeProject in plans));
-  const pickerRoots = roots.filter((root) => root.toLocaleLowerCase().includes(projectQuery.trim().toLocaleLowerCase()));
-  const chooseProject = (root: string) => {
-    setSelectedProject(root); setPickerOpen(false); setProjectQuery(""); setQuery(""); setPriorityFilter("all");
-    pickerButtonRef.current?.focus();
-  };
-  const projectRow = (root: string) => <button type="button" key={root} className="project-board-project-row"
-    aria-label={`Open ${projectName(root)}`} aria-current={root === activeProject ? "page" : undefined}
-    title={root} onClick={() => chooseProject(root)}>
-    <span className="project-board-monogram">{projectInitial(root)}</span>
-    <span className="project-board-project-name">{projectName(root)}</span>
-    <span className="project-board-project-count">{plans[root]?.length ?? "–"}</span>
-  </button>;
-  const doneShown = showDone ? finished : finished.slice(0, DONE_RECENT);
-  const summary = `${tasks.length} tasks · ${count("in-progress")} in progress · ${count("blocked") ? `${count("blocked")} stuck` : "nothing stuck"} · ${count("todo")} up next · ${done} done`;
-  const emptyLine = (text: string) => <p className="project-board-empty">{filtering ? "Nothing here matches your search." : text}</p>;
+  const activeProject =
+    selectedProject === ALL_PROJECTS || roots.includes(selectedProject)
+      ? selectedProject
+      : discoveryReady
+        ? roots.includes(currentProject)
+          ? currentProject
+          : roots[0] ?? ""
+        : "";
 
-  return <section data-testid="project-plans-board" aria-label="Project plans" className="project-board">
-    <aside className="project-board-sidebar" aria-label="Project shortcuts">
-      <div className="project-board-sidebar-title"><FolderKanban size={17} /> Projects</div>
-      <button className="project-board-browse" type="button" onClick={() => setPickerOpen(true)}><Search size={15} /> Find a project <ChevronRight size={14} /></button>
-      <section aria-label="Recent projects" className="project-board-shortcuts"><h2>Recent</h2>
-        {shortcuts.recent.map((item) => projectRow(item.root))}
-        {!shortcuts.recent.length && <p>Projects you open will appear here.</p>}
-      </section>
-      {frequentOnly.length > 0 && <section aria-label="Most used projects" className="project-board-shortcuts"><h2>Also used often</h2>
-        {frequentOnly.map((item) => projectRow(item.root))}
-      </section>}
-    </aside>
-    <main className="project-board-main">
-      <header className="project-board-header">
-        <div className="project-board-heading">
-          <div className="project-board-picker" ref={pickerRef} onKeyDown={(event) => {
-            if (event.key === "Escape") { setPickerOpen(false); pickerButtonRef.current?.focus(); }
-          }}>
-            <button type="button" className="project-board-picker-trigger" ref={pickerButtonRef}
-              aria-label="Choose project" aria-expanded={pickerOpen} aria-controls="project-board-picker"
-              onClick={() => setPickerOpen((value) => !value)}>
-              <h1>{activeProject ? projectName(activeProject) : loading ? "Finding projects…" : "Choose a project"}</h1><ChevronDown size={16} />
-            </button>
-            {pickerOpen && <div id="project-board-picker" role="dialog" aria-label="Project picker" className="project-board-picker-panel">
-              <label className="project-board-project-search"><Search size={16} /><input autoFocus aria-label="Search projects"
-                placeholder="Find a project…" value={projectQuery} onChange={(event) => setProjectQuery(event.target.value)} /></label>
-              <div className="project-board-picker-list">{pickerRoots.map((root) => <button type="button" key={root}
-                className="project-board-picker-option" aria-label={`Open ${projectName(root)}`} aria-current={root === activeProject ? "page" : undefined}
-                onClick={() => chooseProject(root)}>
-                <span className="project-board-monogram">{projectInitial(root)}</span>
-                <span className="project-board-option-copy"><strong>{projectName(root)}</strong><small>{root}</small></span>
-                {root === activeProject ? <Check size={16} /> : <span className="project-board-project-count">{plans[root]?.length ?? "–"}</span>}
-              </button>)}
-              {!pickerRoots.length && <p className="project-board-empty">No projects match. Try a different name.</p>}</div>
-              <div className="project-board-picker-footer">{roots.length} projects</div>
-            </div>}
+  const chooseProject = (root: string) => {
+    // S2.48 rule: selecting a project ONLY marks it; the list NEVER reorders.
+    setSelectedProject(root);
+    try {
+      localStorage.setItem(PROJECT_BOARD_SELECTED_KEY, root);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const onTogglePin = (root: string) => {
+    setPinnedRoots((current) => {
+      const next = togglePinnedProject(current, root);
+      try {
+        localStorage.setItem(PROJECT_BOARD_PINS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const { pinned, rest } = useMemo(() => {
+    const needle = projectQuery.trim().toLowerCase();
+    const filtered = needle
+      ? roots.filter((r) => projectNameFromRoot(r).toLowerCase().includes(needle))
+      : roots;
+    return stableOrderedProjects(filtered, pinnedRoots);
+  }, [roots, pinnedRoots, projectQuery]);
+
+  const totalOpenAcrossProjects = useMemo(
+    () =>
+      roots.reduce(
+        (sum, root) =>
+          sum + (plans[root] ?? []).filter((t) => boardColumnForTask(t) !== "done").length,
+        0,
+      ),
+    [plans, roots],
+  );
+
+  const tasks = useMemo<ProjectTask[]>(() => {
+    if (activeProject === ALL_PROJECTS) {
+      return roots.flatMap((root) => (plans[root] ?? []).map((task) => ({ ...task, projectRoot: root })));
+    }
+    return (plans[activeProject] ?? []).map((task) => ({ ...task, projectRoot: activeProject }));
+  }, [plans, activeProject, roots]);
+
+  const filteredTasks = useMemo(() => {
+    const needle = taskQuery.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (areaFilter && taskAreaForTask(task) !== areaFilter) return false;
+      if (kindFilter && taskKindForTask(task) !== kindFilter) return false;
+      if (needle && !`${task.id} ${task.title} ${task.detail ?? ""}`.toLowerCase().includes(needle)) {
+        return false;
+      }
+      return true;
+    });
+  }, [tasks, taskQuery, areaFilter, kindFilter]);
+
+  const grouped = useMemo(() => {
+    const buckets: Record<BoardColumnId, ProjectTask[]> = {
+      waiting: [],
+      todo: [],
+      working: [],
+      review: [],
+      done: [],
+    };
+    for (const task of filteredTasks) {
+      buckets[boardColumnForTask(task)].push(task);
+    }
+    return buckets;
+  }, [filteredTasks]);
+
+  const openCount = tasks.filter((t) => boardColumnForTask(t) !== "done").length;
+  const doneCount = tasks.filter((t) => boardColumnForTask(t) === "done").length;
+  const loading = !discoveryReady || Boolean(activeProject && activeProject !== ALL_PROJECTS && !(activeProject in plans));
+
+  const renderProjectRow = (root: string) => {
+    const list = plans[root] ?? [];
+    const open = list.filter((t) => boardColumnForTask(t) !== "done").length;
+    const waiting = list.filter((t) => boardColumnForTask(t) === "waiting").length;
+    const active = root === activeProject;
+    const isPinned = pinnedRoots.includes(root);
+
+    if (sidebarCollapsed) {
+      return (
+        <button
+          key={root}
+          type="button"
+          title={`${projectNameFromRoot(root)} (${open})`}
+          aria-label={`פתח ${projectNameFromRoot(root)}`}
+          aria-current={active ? "page" : undefined}
+          onClick={() => chooseProject(root)}
+        >
+          <ProjectThumb root={root} active={active} waitingCount={waiting} />
+        </button>
+      );
+    }
+
+    return (
+      <div key={root} className="tb-prow-wrap">
+        <button
+          type="button"
+          className={`tb-prow${active ? " tb-prow--on" : ""}`}
+          aria-current={active ? "page" : undefined}
+          title={root}
+          onClick={() => chooseProject(root)}
+        >
+          <ProjectThumb root={root} active={active} waitingCount={waiting} />
+          <span className="tb-prow-name tb-ltr">{projectNameFromRoot(root)}</span>
+          <span className="tb-prow-count">
+            {waiting > 0 && <span className="tb-prow-wait">◆{waiting}</span>}
+            <span>{list.length === 0 ? "אין תוכנית" : open}</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          className="tb-prow-pin"
+          aria-pressed={isPinned}
+          aria-label={isPinned ? `בטל הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
+          title={isPinned ? "בטל הצמדה" : "הצמד לראש הרשימה"}
+          onClick={(event) => {
+            event.stopPropagation();
+            onTogglePin(root);
+          }}
+        >
+          <Pin size={12} />
+        </button>
+      </div>
+    );
+  };
+
+  const visibleColumns = showDone
+    ? [...COLUMN_DEFS, { id: "done" as const, label: "הושלמו", color: "var(--tb-done)" }]
+    : COLUMN_DEFS;
+
+  return (
+    <section data-testid="project-plans-board" aria-label="לוח משימות" className="project-board" dir="rtl">
+      <aside className={`tb-pick${sidebarCollapsed ? " tb-pick--collapsed" : ""}`} aria-label="בחירת פרויקט">
+        {!sidebarCollapsed && (
+          <label className="tb-pick-search">
+            <Search size={14} aria-hidden="true" />
+            <input
+              aria-label="חיפוש פרויקט"
+              placeholder="חיפוש פרויקט"
+              value={projectQuery}
+              onChange={(event) => setProjectQuery(event.target.value)}
+            />
+          </label>
+        )}
+
+        <button
+          type="button"
+          className={`tb-prow${activeProject === ALL_PROJECTS ? " tb-prow--on" : ""}`}
+          aria-current={activeProject === ALL_PROJECTS ? "page" : undefined}
+          title="כל הפרויקטים"
+          onClick={() => chooseProject(ALL_PROJECTS)}
+        >
+          <span className={`tb-pt tb-pt--all${activeProject === ALL_PROJECTS && sidebarCollapsed ? " tb-pt--on" : ""}`}>
+            <LayoutGrid size={16} />
+          </span>
+          {!sidebarCollapsed && (
+            <>
+              <span className="tb-prow-name">כל הפרויקטים</span>
+              <span className="tb-prow-count">{totalOpenAcrossProjects}</span>
+            </>
+          )}
+        </button>
+
+        {pinned.length > 0 && (
+          <>
+            {!sidebarCollapsed && (
+              <h5>
+                <Pin size={11} /> מוצמדים
+              </h5>
+            )}
+            {pinned.map(renderProjectRow)}
+          </>
+        )}
+
+        {rest.length > 0 && (
+          <>
+            {!sidebarCollapsed && <h5>לפי הסדר שלך</h5>}
+            {rest.map(renderProjectRow)}
+          </>
+        )}
+
+        <button
+          type="button"
+          className="tb-pick-foot"
+          onClick={() => setSidebarCollapsed((value) => !value)}
+          title={sidebarCollapsed ? "הרחב רשימת פרויקטים" : "כווץ רשימת פרויקטים"}
+        >
+          {sidebarCollapsed ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
+          {!sidebarCollapsed && <span>כווץ צד</span>}
+        </button>
+      </aside>
+
+      <main className="tb-main">
+        <header className="tb-header">
+          <div className="tb-title-group">
+            <h1 className={activeProject && activeProject !== ALL_PROJECTS ? "tb-ltr" : undefined}>
+              {activeProject === ALL_PROJECTS
+                ? "כל הפרויקטים"
+                : activeProject
+                  ? projectNameFromRoot(activeProject)
+                  : loading
+                    ? "טוען פרויקטים…"
+                    : "בחר פרויקט"}
+            </h1>
+            <span className="tb-sub">משימות · {openCount} פתוחות</span>
           </div>
-          {!loading && tasks.length > 0 && <div className="project-board-progress" aria-label="Project totals" title={summary}>
-            <span className="project-board-completion" role="progressbar" aria-label="Project completion" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={Math.round(done / tasks.length * 100)}><span style={{ width: `${done / tasks.length * 100}%` }} /></span>
-            <span className="project-board-ratio">{done}/<strong>{tasks.length}</strong></span>
-          </div>}
+
+          <span className="tb-spacer" />
+
+          <label className="tb-search">
+            <Search size={13} aria-hidden="true" />
+            <input
+              aria-label="חיפוש משימה"
+              placeholder="חיפוש משימה…"
+              value={taskQuery}
+              onChange={(event) => setTaskQuery(event.target.value)}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="tb-qf"
+            aria-pressed={showDone}
+            onClick={() => setShowDone((value) => !value)}
+            title="הצג או הסתר משימות שהושלמו"
+          >
+            <CheckCircle2 size={14} style={{ color: "var(--tb-done)" }} />
+            <span>הושלמו {doneCount}</span>
+          </button>
+
+          <button
+            type="button"
+            className="tb-qf"
+            aria-label="רענן תוכנית"
+            title="טען מחדש את MASTER_PLAN.md"
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            <RefreshCw size={14} />
+          </button>
+        </header>
+
+        <div className="tb-legend-wrap">
+          <div className="tb-legend" role="group" aria-label="סינון לפי נושא וסוג">
+            <span className="tb-lh">נושא</span>
+            {(Object.keys(AREA_META) as TaskAreaId[]).map((area) => {
+              const meta = AREA_META[area];
+              return (
+                <button
+                  key={area}
+                  type="button"
+                  className="tb-lg"
+                  aria-pressed={areaFilter === area}
+                  onClick={() => setAreaFilter((current) => (current === area ? null : area))}
+                >
+                  <span
+                    className="tb-am"
+                    style={{
+                      background: `color-mix(in srgb, ${meta.colorVar} 20%, transparent)`,
+                      color: meta.colorVar,
+                    }}
+                  >
+                    <AreaIcon area={area} />
+                  </span>
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+
+            <span className="tb-sep" aria-hidden="true" />
+
+            <span className="tb-lh">סוג</span>
+            {(Object.keys(KIND_META) as TaskKindId[]).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="tb-lg"
+                aria-pressed={kindFilter === kind}
+                onClick={() => setKindFilter((current) => (current === kind ? null : kind))}
+              >
+                <span className="tb-ki">
+                  <KindIcon kind={kind} />
+                </span>
+                <span>{KIND_META[kind].label}</span>
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="project-board-toolbar">
-          <label className="project-board-task-search" title="Search tasks by name or ID"><Search size={14} aria-hidden="true" /><input aria-label="Search project plan tasks" value={query}
-            onChange={(event) => setQuery(event.target.value)} placeholder="Find a task" /></label>
-          {priorities.length > 1 && <div className="pb-segments" role="group" aria-label="Filter by priority">
-            {["all", ...priorities].map((key) => <button type="button" key={key} aria-pressed={priorityFilter === key}
-              aria-label={key === "all" ? "All" : key === NO_PRIORITY ? "Unset" : key}
-              onClick={() => setPriorityFilter(key)} title={key === "all" ? "Every priority" : PRIORITY_LABEL[key]}>
-              <span className="pb-prio" data-tone={key === "all" ? "all" : priorityTone(key)} aria-hidden="true" /></button>)}
-          </div>}
-          <button type="button" className="project-board-refresh" aria-label="Refresh project plans" onClick={() => setRefresh((value) => value + 1)} title="Reload the plan from disk"><RefreshCw size={15} /></button>
-        </div>
-      </header>
-      {discoveryFailed && <p role="status" className="project-board-notice">The project list could not be refreshed. Projects open in your workspace are still here.</p>}
-      {loading ? <div className="project-board-loading" role="status">Reading the project plan…</div> :
-        !tasks.length ? <div className="project-board-empty-state"><AlertCircle size={18} aria-hidden="true" /><h2>No tasks in this project’s plan yet</h2><p>Pick another project, or ask an agent to add tasks to this project’s plan.</p><button type="button" onClick={() => setPickerOpen(true)}>Choose a project</button></div> :
-        <div className="pb-board">
-          <section className="pb-col pb-col--now" aria-label="In Progress">
-            <h2 title="Working on now"><StatusDot state="running" /><span>Now</span><span className="pb-count">{moving.length + stuck.length}</span></h2>
-            <div className="pb-col-body">
-              {stuck.length > 0 && <section className="pb-sub pb-sub--stuck" aria-label="Blocked">
-                <h3 title="Stuck — needs a decision">Stuck <span className="pb-count">{stuck.length}</span></h3>
-                <Cards tasks={stuck} />
-              </section>}
-              {moving.length ? <Cards tasks={moving} /> : !stuck.length && emptyLine("Nothing is in progress.")}
-            </div>
-          </section>
-          <section className="pb-col pb-col--next" aria-label="To Do">
-            <h2 title="Up next, most urgent first"><StatusDot state="idle" /><span>Next</span><span className="pb-count">{next.length}</span></h2>
-            <div className="pb-col-body">
-              {next.length ? <Cards tasks={next} /> : emptyLine("Nothing waiting. The plan is clear.")}
-              {unsorted.length > 0 && <section className="pb-sub" aria-label="Unsorted">
-                <h3 title="The plan doesn’t say where these stand">No status <span className="pb-count">{unsorted.length}</span></h3>
-                <Cards tasks={unsorted} />
-              </section>}
-            </div>
-          </section>
-          <section className="pb-col pb-col--done" aria-label="Done">
-            <h2 title="Most recent first"><StatusDot state="done" /><span>Done</span><span className="pb-count">{finished.length}</span></h2>
-            <div className="pb-col-body">
-              {finished.length ? <Cards tasks={doneShown} /> : emptyLine("Nothing finished yet.")}
-              {finished.length > DONE_RECENT && <label className="pb-show-all">
-                <input type="checkbox" aria-label="Show Done" checked={showDone} onChange={(event) => setShowDone(event.target.checked)} />
-                {showDone ? "Show recent only" : `Show all ${finished.length}`}
-              </label>}
-            </div>
-          </section>
-        </div>}
-    </main>
-  </section>;
+
+        {loading ? (
+          <div className="tb-empty-state" role="status">
+            קורא את תוכנית הפרויקט…
+          </div>
+        ) : tasks.length === 0 ? (
+          <div className="tb-empty-state">
+            <AlertCircle size={20} />
+            <h2>אין משימות בתוכנית של הפרויקט הזה</h2>
+          </div>
+        ) : (
+          <div className={`tb-board${showDone ? " tb-board--with-done" : ""}`}>
+            {visibleColumns.map((col) => {
+              const items = grouped[col.id];
+              const isExpanded = Boolean(expandedColumns[col.id]);
+              const shown = isExpanded ? items : items.slice(0, INITIAL_VISIBLE_PER_COLUMN);
+              const hiddenCount = items.length - shown.length;
+              return (
+                <section key={col.id} className="tb-col" aria-label={col.label}>
+                  <div className="tb-col-head">
+                    <ColumnGlyph id={col.id} color={col.color} />
+                    <span className="tb-col-name">{col.label}</span>
+                    <span className="tb-col-count">{items.length}</span>
+                  </div>
+                  <div className="tb-col-body">
+                    {shown.length > 0 ? (
+                      <ul className="tb-cards">
+                        {shown.map((task) => (
+                          <TaskCard key={`${task.projectRoot}:${task.id}`} task={task} column={col.id} />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="tb-empty">אין משימות בעמודה הזו.</p>
+                    )}
+                    {hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        className="tb-more-btn"
+                        onClick={() => setExpandedColumns((prev) => ({ ...prev, [col.id]: true }))}
+                      >
+                        ועוד {hiddenCount}
+                      </button>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </section>
+  );
 }
