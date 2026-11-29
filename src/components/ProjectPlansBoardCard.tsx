@@ -1,5 +1,4 @@
 import {
-  Calendar,
   Check,
   Copy,
   MessageSquare,
@@ -13,7 +12,7 @@ import { useEffect, useState } from "react";
 import type { MasterPlanTask } from "../lib/masterPlanTasks";
 import {
   AREA_META,
-  cleanTaskTitle,
+  formatCardTitle,
   isWaitingOnNoam,
   OWNER_META,
   projectInitialFromRoot,
@@ -85,7 +84,7 @@ export function TaskCard({ task }: { task: ProjectTask }) {
   const owners = taskOwnersForTask(task);
   const waiting = isWaitingOnNoam(task);
   const notes = taskNoteCount(task);
-  const title = cleanTaskTitle(task.title);
+  const { headline, overflow } = formatCardTitle(task.title);
   const showFooter = owners.length > 0 || notes > 0;
 
   const copyId = () => {
@@ -118,13 +117,22 @@ export function TaskCard({ task }: { task: ProjectTask }) {
           </div>
         )}
 
-        <h3 className="tb-card-title" dir="auto">{title}</h3>
+        <h3 className="tb-card-title" dir="auto">{headline}</h3>
 
         <p className="tb-upd">
-          <Calendar size={14} aria-hidden="true" />
-          <span>{notes > 0 ? "עודכן" : "בלי עדכון"}</span>
-          <span>·</span>
           <span className="tb-ltr">{task.id}</span>
+          {task.priority && (
+            <>
+              <span>·</span>
+              <span className="tb-ltr">{task.priority}</span>
+            </>
+          )}
+          {notes > 0 && (
+            <>
+              <span>·</span>
+              <span>עודכן</span>
+            </>
+          )}
         </p>
 
         {showFooter && (
@@ -152,11 +160,14 @@ export function TaskCard({ task }: { task: ProjectTask }) {
 
       {expanded && (
         <div className="tb-detail">
-          {task.detail ? (
-            <p className="tb-detail-text">{task.detail}</p>
-          ) : (
-            <p className="tb-detail-text">אין הערות נוספות למשימה זו.</p>
+          {overflow && (
+            <p className="tb-detail-text" dir="auto">{overflow}</p>
           )}
+          {task.detail ? (
+            <p className="tb-detail-text" dir="auto">{task.detail}</p>
+          ) : !overflow ? (
+            <p className="tb-detail-text">אין הערות נוספות למשימה זו.</p>
+          ) : null}
           {task.checklist && task.checklist.length > 0 && (
             <ul className="tb-checklist">
               {task.checklist.map((item) => (

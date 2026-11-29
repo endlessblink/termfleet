@@ -205,6 +205,98 @@ export function cleanTaskTitle(raw: string): string {
 }
 
 
+const PRESERVED_TOKENS: Record<string, string> = {
+  api: "API",
+  ui: "UI",
+  ux: "UX",
+  rtl: "RTL",
+  ltr: "LTR",
+  sql: "SQL",
+  sqlite: "SQLite",
+  db: "DB",
+  cli: "CLI",
+  pr: "PR",
+  id: "ID",
+  ids: "IDs",
+  url: "URL",
+  ssh: "SSH",
+  pty: "PTY",
+  css: "CSS",
+  html: "HTML",
+  json: "JSON",
+  mcp: "MCP",
+  ai: "AI",
+  os: "OS",
+  pc: "PC",
+  qa: "QA",
+  github: "GitHub",
+  noam: "Noam",
+  claude: "Claude",
+  codex: "Codex",
+  termfleet: "TermFleet",
+  watchpost: "Watchpost",
+  flowstate: "FlowState",
+  p0: "P0",
+  p1: "P1",
+  p2: "P2",
+  p3: "P3",
+  p4: "P4",
+};
+
+function softenAllCaps(text: string): string {
+  const letters = text.match(/[A-Za-z]/g);
+  if (!letters || letters.length < 8) return text;
+  const upperCount = letters.filter((ch) => ch >= "A" && ch <= "Z").length;
+  if (upperCount / letters.length < 0.75) return text;
+  const lowered = text.toLowerCase();
+  const capitalized = lowered.replace(/[a-z]/, (ch) => ch.toUpperCase());
+  return capitalized.replace(/\b[a-z0-9]+\b/g, (word) => PRESERVED_TOKENS[word] ?? word);
+}
+
+/**
+ * Produces a calm, scannable card headline from raw MASTER_PLAN.md task text:
+ * - strips leading duplicate section numbers (16.6 16.6, 4.4 P0)
+ * - moves trailing parenthetical notes & long `: explanation` tails into `overflow`
+ * - softens ALL CAPS shouting into readable Sentence case
+ * - trims dangling unclosed punctuation/backticks
+ */
+export function formatCardTitle(raw: string): { headline: string; overflow: string | null } {
+  let text = cleanTaskTitle(raw)
+    // Strip leading section/step numbers (including duplicates like "16.6 16.6" or "11.20 11.8")
+    .replace(/^(?:\d+(?:\.\d+)+[a-z]?\s+)+/i, "")
+    // Strip leading priority token like "P0 " / "P1 "
+    .replace(/^P[0-4]\s+/i, "")
+    .trim();
+
+  const overflowParts: string[] = [];
+
+  // Strip trailing parenthetical (complete or truncated) when a meaningful headline precedes it.
+  const parenIndex = text.indexOf(" (");
+  if (parenIndex >= 14) {
+    const tail = text.slice(parenIndex + 1).trim();
+    text = text.slice(0, parenIndex).trim();
+    if (tail) overflowParts.push(tail);
+  }
+
+  // Split "Short headline: long detail" so the card face stays crisp.
+  const colonIndex = text.indexOf(": ");
+  if (colonIndex >= 12 && colonIndex <= 68 && text.length - colonIndex > 18) {
+    const tail = text.slice(colonIndex + 2).trim();
+    text = text.slice(0, colonIndex).trim();
+    if (tail) overflowParts.unshift(tail);
+  }
+
+  // Remove dangling unclosed backtick fragments or trailing punctuation.
+  text = text
+    .replace(/`[^`]*$/, "")
+    .replace(/[\s,;:\-—–]+$/, "")
+    .trim();
+
+  const headline = softenAllCaps(text || cleanTaskTitle(raw));
+  const overflow = overflowParts.length > 0 ? overflowParts.join(" · ") : null;
+  return { headline, overflow };
+}
+
 export type BoardSortMode = "priority" | "newest" | "id";
 
 export const SORT_LABELS: Record<BoardSortMode, string> = {

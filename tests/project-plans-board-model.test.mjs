@@ -15,6 +15,7 @@ import {
   togglePinnedProject,
   watchpostCoverUrl,
   cleanTaskTitle,
+  formatCardTitle,
   sortTasksForBoard,
 } from "../src/lib/projectPlansBoardModel.ts";
 
@@ -144,4 +145,22 @@ test("worktree filtering, LANE/MANAGER title cleaning, and non-TermFleet area is
     taskOwnersForTask({ title: "Recruiter portfolio pass", detail: "noam approved" }),
     [],
   );
+});
+
+test("formatCardTitle strips duplicate numbers, softens ALL CAPS, and moves parenthetical/colon tails to overflow", () => {
+  const caps = formatCardTitle("1.3 THE DESK NEVER CLAIMS IT ASKED SOMETHING IT DID NOT SHOW (N-9743, N-...");
+  assert.equal(caps.headline, "The desk never claims it asked something it did not show");
+  assert.equal(caps.overflow, "(N-9743, N-...");
+
+  const dup = formatCardTitle("16.6 16.6 Release gate: fast required checks, slow and flaky tests in a separate");
+  assert.equal(dup.headline, "Release gate");
+  assert.equal(dup.overflow, "fast required checks, slow and flaky tests in a separate");
+
+  const prio = formatCardTitle("4.4 P0 ONE DOOR FOR TASKS: AGENTS AND THE TIMELINE WRITER GO THROUGH THE DB");
+  assert.equal(prio.headline, "One door for tasks");
+  assert.equal(prio.overflow, "AGENTS AND THE TIMELINE WRITER GO THROUGH THE DB");
+
+  const hebrew = formatCardTitle("לוח משימות שקט ושמיש");
+  assert.equal(hebrew.headline, "לוח משימות שקט ושמיש");
+  assert.equal(hebrew.overflow, null);
 });
