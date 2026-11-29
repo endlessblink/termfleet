@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 process.env.MASTER_PLAN_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-home-'));
+delete process.env.MASTER_PLAN_BOARD;
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-floor-home-'));
 test.after(() => { fs.rmSync(process.env.MASTER_PLAN_HOME, { recursive: true, force: true }); fs.rmSync(HOME, { recursive: true, force: true }); });
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,11 +20,10 @@ const door = path.join(dir, 'door.mjs'), floor = path.join(dir, 'hooks/git-floor
 const board = await import(path.join(dir, 'board.mjs'));
 
 // Plain git from outside any agent: no agent's session markers, a throwaway home (so the real machine-wide switch never decides a test).
-const MARKERS = ['CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'MASTER_PLAN_SESSION', 'MASTER_PLAN_GATE', 'MASTER_PLAN_BOARD'];
 const outside = (extra = {}) => {
-  const env = { ...process.env, HOME, MASTER_PLAN_FLOOR: floor, GIT_CONFIG_NOSYSTEM: '1', ...extra };
-  for (const k of MARKERS) if (!(k in extra)) delete env[k];
-  return env;
+  return { PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`, HOME,
+    MASTER_PLAN_HOME: process.env.MASTER_PLAN_HOME, MASTER_PLAN_FLOOR: floor,
+    GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: path.join(HOME, 'empty-gitconfig'), ...extra };
 };
 const raw = (cwd, args, extra) => spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', env: outside(extra) });
 const git = (cwd, ...args) => { const r = raw(cwd, args); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };

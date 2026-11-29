@@ -17,6 +17,7 @@ process.env.TERMFLEET_PLAN_DIR = path.join(fence, 'plan');
 process.env.PLAN_DOOR_DB = path.join(fence, 'plan.db');
 process.env.TERMFLEET_REQUESTS_DIR = path.join(fence, 'requests');
 process.env.MASTER_PLAN_HOME = path.join(fence, 'master-plan');
+delete process.env.MASTER_PLAN_BOARD;
 const gate = await import('../scripts/lib/plan-gate.mjs');
 test.after(() => fs.rmSync(fence, { recursive: true, force: true }));
 
@@ -24,7 +25,9 @@ const require = createRequire(import.meta.url);
 const git = (cwd, ...args) => { const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 const PLAN = 'openspec/changes/rebuild-termcontrol-message-core';
 function repo(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-board-'));
+  // The private runner mounts a disposable home; /tmp is exempt from the hook.
+  const base = os.tmpdir().startsWith('/tmp/') || os.tmpdir() === '/tmp' ? os.userInfo().homedir : os.tmpdir();
+  const root = fs.mkdtempSync(path.join(base, 'plan-board-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const main = path.join(root, 'proj'), requestsDir = path.join(root, 'requests');
   fs.mkdirSync(path.join(main, PLAN), { recursive: true }); fs.mkdirSync(requestsDir);
