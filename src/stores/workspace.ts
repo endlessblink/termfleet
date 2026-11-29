@@ -1,92 +1,83 @@
 import { create } from "zustand";
-import { providerSessionIdFromCommand, withoutLiveProviderTombstones } from "../lib/providerTombstones";
-import { reconcileHydratedPersistedSessions } from "../lib/deadMapCards";
-import {
-  snapCanvasCoordinate,
-  cloneCanvasNode,
-  tabForFreshRestore,
-  normalizeProjectPath,
-  projectNameFromPath,
-  withoutLegacyRecoveredTabs,
-  groupLooksAutoNamed,
-  projectNameAfterRootChange,
-  projectIdFromPath,
-  pathBelongsToProject,
-  bestProjectGroupForPath,
-  shouldDropEmptyGeneratedProjectGroup,
-  shouldDropEmptyGeneratedAncestorGroup,
-  disambiguateGeneratedProjectNames,
-  terminalLiveCwd,
-  terminalProjectPath,
-  isScratchPath,
-} from "./workspacePureHelpers";
-import {
-  TERMINAL_MAP_NODE_SIZE,
-  terminalNodeForTab,
-  normalizeCanvasState as normalizeCanvasStateWithDefaults,
-} from "./workspaceCanvasHelpers";
-import {
-  launchModeForAgent,
-  appendWorkstreamEvent,
-  createAgentWorkstreamRunId,
-  recoveryReviewPriority,
-  type WorkstreamEventInput,
-} from "./workspaceWorkstreamHelpers";
-import {
-  applyRecoveryTransfers,
-  pushRecentlyClosed,
-  type RecentlyClosedTerminal,
-  type RecoveryTransfer,
-} from "./workspaceRecoveryHelpers";
-export { createAgentWorkstreamRunId };
-import { restoreTargetForTab, startupCommandForAgent as startupCommandForAgentWithQuote } from "./workspaceTabHelpers";
-import { projectSessionState } from "../lib/sessionStateAdapter";
-import type {
-  CanvasNode,
-  CanvasState,
-  AgentProvider,
-  WorkstreamCockpitObjectReviewState,
-  Tab,
-  Group,
-  OpenFile,
-  TerminalState,
-  TaskLineupItem,
-  WorkspaceMode,
-  WorkspaceUiState,
-  WorkstreamLaunchProfile,
-  SplitNode,
-} from "../lib/types";
-import { preserveDurablePaneGoal } from "../lib/statusPollProjection";
-import { cockpitObjectReviewPatch, mergeCockpitObjectsFromExtractedItems } from "../lib/workstreamExtraction";
-import {
-  splitNodeInTree,
-  removeNodeFromTree,
-  updateSizesInTree,
-  getAllLeafIds,
-  getLeafNode,
-  updatePaneCwdInTree,
-  updatePanePreviewUrlInTree,
-} from "../lib/splitUtils";
-import { destroyBrowserPtys, writeBrowserPtys } from "../hooks/usePty";
+import { destroyBrowserPtys,writeBrowserPtys } from "../hooks/usePty";
 import type { AgentProviderAvailability } from "../lib/agentProviders";
 import { providerDefinition } from "../lib/agentProviders";
-import type { WorkstreamOpsContext } from "../lib/workstreamOpsContext";
-import { projectEmojiFor } from "../lib/projectEmoji";
-import { saveWorkstreamQuestEnabled, workstreamQuestEnabledPreference } from "../lib/gamification";
-import { persistedMainUserAsk } from "../lib/terminalMainUserAsk";
-import {pendingOwnerProjectionMatches,type ExclusiveOwnerChildRequest} from '../lib/exclusiveOwnerChild';
-import {
-  planCanvasLanes,
-  planCanvasRow,
-  resolveCanvasNodeProjects,
-} from "../lib/canvasArrange";
-import { waitForClosePersistence } from "../lib/closePersistence";
 import { registerTaskRun } from "../lib/canonicalTaskRuntime";
-import { recordCanvasNodeMovement, recordMapViewportChange } from "../lib/terminalGeometryLog";
-import type { MapViewportTrigger } from "../lib/mapViewportTrace";
-import { flushStorageWrites } from "../lib/storageGovernor";
+import {
+planCanvasLanes,
+planCanvasRow,
+resolveCanvasNodeProjects,
+} from "../lib/canvasArrange";
 import { mergeEarlierSessions } from "../lib/childTerminals";
+import { waitForClosePersistence } from "../lib/closePersistence";
+import { reconcileHydratedPersistedSessions } from "../lib/deadMapCards";
+import { pendingOwnerProjectionMatches,type ExclusiveOwnerChildRequest } from '../lib/exclusiveOwnerChild';
+import { saveWorkstreamQuestEnabled,workstreamQuestEnabledPreference } from "../lib/gamification";
+import type { MapViewportTrigger } from "../lib/mapViewportTrace";
+import { projectEmojiFor } from "../lib/projectEmoji";
+import { providerSessionIdFromCommand,withoutLiveProviderTombstones } from "../lib/providerTombstones";
+import { projectSessionState } from "../lib/sessionStateAdapter";
+import {
+getAllLeafIds,
+getLeafNode,
+removeNodeFromTree,
+splitNodeInTree,
+updatePaneCwdInTree,
+updatePanePreviewUrlInTree,
+updateSizesInTree,
+} from "../lib/splitUtils";
+import { preserveDurablePaneGoal } from "../lib/statusPollProjection";
+import { flushStorageWrites } from "../lib/storageGovernor";
+import { recordCanvasNodeMovement,recordMapViewportChange } from "../lib/terminalGeometryLog";
+import { persistedMainUserAsk } from "../lib/terminalMainUserAsk";
 import { IDENTITY_COLORS } from "../lib/tokens";
+import type {
+AgentProvider,
+CanvasNode,
+CanvasState,
+Group,
+OpenFile,
+SplitNode,
+Tab,
+TaskLineupItem,
+TerminalState,
+WorkspaceMode,
+WorkspaceUiState,
+WorkstreamCockpitObjectReviewState,
+WorkstreamLaunchProfile,
+} from "../lib/types";
+import { cockpitObjectReviewPatch,mergeCockpitObjectsFromExtractedItems } from "../lib/workstreamExtraction";
+import type { WorkstreamOpsContext } from "../lib/workstreamOpsContext";
+import {
+normalizeCanvasState as normalizeCanvasStateWithDefaults,
+TERMINAL_MAP_NODE_SIZE,
+terminalNodeForTab,
+} from "./workspaceCanvasHelpers";
+import { activeProjectContextAfterReconcile,reconcileProjectGroups } from "./workspaceProjectReconcile";
+import {
+cloneCanvasNode,
+normalizeProjectPath,
+projectNameAfterRootChange,
+snapCanvasCoordinate,
+tabForFreshRestore,
+withoutLegacyRecoveredTabs
+} from "./workspacePureHelpers";
+import {
+applyRecoveryTransfers,
+pushRecentlyClosed,
+type RecentlyClosedTerminal,
+type RecoveryTransfer,
+} from "./workspaceRecoveryHelpers";
+import { terminal100SoakWorkspace } from "./workspaceSoakFixture";
+import { restoreTargetForTab,startupCommandForAgent as startupCommandForAgentWithQuote } from "./workspaceTabHelpers";
+import {
+appendWorkstreamEvent,
+createAgentWorkstreamRunId,
+launchModeForAgent,
+recoveryReviewPriority,
+type WorkstreamEventInput,
+} from "./workspaceWorkstreamHelpers";
+export { createAgentWorkstreamRunId };
 
 // Muted identity palette (--identity-1..6); the hex values live once in lib/tokens.ts.
 const GROUP_COLORS = IDENTITY_COLORS;
@@ -608,245 +599,8 @@ function normalizeWorkspaceUiState(uiState: Partial<WorkspaceUiState> | undefine
   };
 }
 
-function reconcileProjectGroups(
-  tabs: Tab[],
-  groups: Group[],
-  canvasState: CanvasState,
-  liveCwds?: Record<string, string>,
-  liveGitRoots?: Record<string, string>
-) {
-  const nodesByTabId = new Map(
-    canvasState.nodes
-      .filter((node) => node.type === "terminal" && node.terminalTabId)
-      .map((node) => [node.terminalTabId as string, node])
-  );
-  // One canonical group per normalized project path. The first group seen for a
-  // root wins; later groups with the SAME root are duplicates (e.g. a folder
-  // re-opened, which used to mint a fresh random group id each time) — they are
-  // dropped and their tabs remapped onto the canonical group. (TC-034)
-  const groupsByRoot = new Map<string, Group>();
-  // A group keeps the icon it has: auto-picks happen once, for groups with none,
-  // and avoid every icon already in use. Only the user changes it afterwards.
-  const generatedEmojis = new Set<string>(
-    groups.map((group) => group.emoji).filter((value): value is string => Boolean(value)),
-  );
-  const remap = new Map<string, string>(); // duplicate group id -> canonical id
-  const nextGroups: Group[] = [];
-  for (const group of groups) {
-    const projectRoot = normalizeProjectPath(group.projectRoot);
-    const generatedName = projectRoot ? projectNameFromPath(projectRoot) : group.name;
-    const name = projectRoot && groupLooksAutoNamed(group, projectRoot) ? generatedName : group.name;
-    const emoji = group.emoji ?? projectEmojiFor(projectRoot ?? group.name, generatedEmojis);
-    generatedEmojis.add(emoji);
-    const emojiSource: Group["emojiSource"] = group.emojiSource === "user" ? "user" : "generated";
-    const normalizedGroup =
-      (projectRoot && projectRoot !== group.projectRoot) ||
-      group.name !== name ||
-      group.emoji !== emoji ||
-      group.emojiSource !== emojiSource
-      ? { ...group, name, projectRoot: projectRoot ?? group.projectRoot, emoji, emojiSource }
-      : group;
-    if (projectRoot) {
-      const canonical = groupsByRoot.get(projectRoot);
-      if (canonical) {
-        remap.set(group.id, canonical.id);
-        continue; // collapse duplicate project group
-      }
-      groupsByRoot.set(projectRoot, normalizedGroup);
-    }
-    nextGroups.push(normalizedGroup);
-  }
-  const groupIds = new Set(nextGroups.map((group) => group.id));
-
-  const ensureGroupForPath = (path: string) => {
-    const existing = groupsByRoot.get(path);
-    if (existing) return existing;
-
-    const group: Group = {
-      id: projectIdFromPath(path, nextGroups),
-      name: projectNameFromPath(path),
-      color: GROUP_COLORS[nextGroups.length % GROUP_COLORS.length],
-      emoji: projectEmojiFor(path, generatedEmojis),
-      emojiSource: "generated",
-      projectRoot: path,
-    };
-    if (group.emoji) generatedEmojis.add(group.emoji);
-    nextGroups.push(group);
-    groupsByRoot.set(path, group);
-    groupIds.add(group.id);
-    return group;
-  };
-
-  const adoptParentGroupIds = new Set<string>();
-  const nextTabsByPath = tabs.map((rawTab) => {
-    // A card sits in the project its terminal is working in. The folder it works in
-    // is remembered on the card (projectCwd), so a restart or a click that refreshes
-    // the live folder never flips it back to where it began; it only moves when the
-    // terminal really enters another project folder.
-    let tab = rawTab;
-    const liveFolder = normalizeProjectPath(terminalLiveCwd(tab, liveCwds));
-    const liveGroup = liveFolder ? bestProjectGroupForPath(liveFolder, nextGroups) : undefined;
-    const currentGroupId = tab.groupId ? remap.get(tab.groupId) ?? tab.groupId : null;
-    const ownedFolder = normalizeProjectPath(tab.projectCwd ?? tab.initialCwd ?? nodesByTabId.get(tab.id)?.terminalCwd);
-    // A live terminal entering a separate folder needs its own project even
-    // before a group exists. Browsing within/above the owner and scratch work
-    // keeps the existing project; remembered ownership still wins without live cwd.
-    const separateUnknownFolder = liveFolder && !liveGroup && ownedFolder &&
-      !isScratchPath(liveFolder) &&
-      !pathBelongsToProject(liveFolder, ownedFolder) &&
-      !pathBelongsToProject(ownedFolder, liveFolder);
-    if (liveFolder && ((liveGroup && liveGroup.id !== currentGroupId) || separateUnknownFolder) && liveFolder !== tab.projectCwd) {
-      tab = { ...tab, projectCwd: liveFolder };
-    }
-    // Path-based project membership: when nested project roots match the same cwd,
-    // the deepest root wins (e.g. parent checkout vs nested app). Otherwise
-    // same-path terminals collapse into one canonical project. (TC-034)
-    const path = terminalProjectPath(tab, nodesByTabId, liveCwds, liveGitRoots);
-    if (!path && tab.groupId && remap.has(tab.groupId)) {
-      return { ...tab, groupId: remap.get(tab.groupId) ?? null };
-    }
-    if (!path) return tab.groupId ? { ...tab, groupId: null } : tab;
-
-    const known = bestProjectGroupForPath(path, nextGroups);
-    if (!known && tab.childOf && isScratchPath(path)) {
-      // A helper started in a throwaway scratch folder must not mint a project of its
-      // own: it follows its parent (below). A helper in any real project folder (even
-      // one with no group yet, like botson started from a termfleet card) gets that
-      // project's own group.
-      adoptParentGroupIds.add(tab.id);
-      return tab;
-    }
-    const group = known ?? ensureGroupForPath(path);
-    if (tab.groupId === group.id) return tab;
-    return { ...tab, groupId: group.id };
-  });
-
-  // A helper terminal an agent started lives in the project of the folder it works
-  // in (its link line still shows who started it). Only a helper with no folder of
-  // its own falls back to its parent's project.
-  const nextTabs = nextTabsByPath.map((tab) => {
-    const parentTabId = tab.childOf?.parentTabId;
-    if (!parentTabId || terminalProjectPath(tab, nodesByTabId, liveCwds, liveGitRoots)) return tab;
-    const parent = nextTabsByPath.find((candidate) => candidate.id === parentTabId);
-    return adoptParentGroupIds.has(tab.id) && parent?.groupId && tab.groupId !== parent.groupId
-      ? { ...tab, groupId: parent.groupId }
-      : tab;
-  });
-
-  const usedGroupIds = new Set(nextTabs.map((tab) => tab.groupId).filter((id): id is string => Boolean(id)));
-  const finalGroups = disambiguateGeneratedProjectNames(nextGroups.filter((group) =>
-    !shouldDropEmptyGeneratedProjectGroup(group, usedGroupIds) &&
-    !shouldDropEmptyGeneratedAncestorGroup(group, nextGroups, usedGroupIds)
-  ));
-
-  const changed =
-    finalGroups.length !== groups.length ||
-    finalGroups.some((group, index) => group !== groups[index]) ||
-    nextTabs.some((tab, index) => tab !== tabs[index]);
-
-  return changed ? { tabs: nextTabs, groups: finalGroups } : { tabs, groups };
-}
-
-function activeProjectContextAfterReconcile(
-  state: Pick<WorkspaceState, "tabs" | "activeTabId" | "activeGroupFilter" | "activeGroupId" | "projectRoot">,
-  tabs: Tab[],
-  groups: Group[]
-) {
-  const previousActiveTab = state.tabs.find((tab) => tab.id === state.activeTabId);
-  const nextActiveTab = tabs.find((tab) => tab.id === state.activeTabId);
-  if (!previousActiveTab || !nextActiveTab || previousActiveTab.groupId === nextActiveTab.groupId) {
-    return {};
-  }
-  if (previousActiveTab.groupId === null) return {};
-  const wasFollowingPreviousProject =
-    state.activeGroupFilter === previousActiveTab.groupId ||
-    state.activeGroupId === previousActiveTab.groupId;
-  if (!wasFollowingPreviousProject) return {};
-  const nextProject = nextActiveTab.groupId
-    ? groups.find((group) => group.id === nextActiveTab.groupId)
-    : null;
-  return {
-    activeGroupFilter: nextActiveTab.groupId,
-    activeGroupId: nextActiveTab.groupId,
-    projectRoot: nextProject?.projectRoot ?? nextActiveTab.initialCwd ?? state.projectRoot,
-  };
-}
-
 function normalizeCanvasState(canvasState: CanvasState | undefined, tabs: Tab[]): CanvasState {
   return normalizeCanvasStateWithDefaults(canvasState, tabs, DEFAULT_CANVAS_STATE, DEFAULT_UI_STATE.previewUrl);
-}
-
-function terminal100SoakWorkspace(): PersistedWorkspace {
-  const now = Date.now();
-  const terminals = Array.from({ length: 100 }, (_, index) => {
-    const suffix = String(index + 1).padStart(3, "0");
-    const paneId = `terminal-100-soak-pane-${suffix}`;
-    const terminalId = `terminal-100-soak-pty-${suffix}`;
-    return {
-      id: terminalId,
-        paneId,
-        cols: 100,
-        rows: 30,
-        status: "running" as const,
-        currentActivity: "Generating controlled terminal load",
-        activityUpdatedAt: now,
-        statusSummaryUpdatedAt: now,
-        statusSummarySource: "process" as const,
-        lastStatusAt: now,
-    } satisfies TerminalState;
-  });
-  const splitLayout = (start: number, count: number): Tab["splitLayout"] => {
-    if (count === 1) return { id: terminals[start].paneId, type: "terminal", cwd: "/tmp" };
-    const leftCount = Math.floor(count / 2);
-    return {
-      id: `terminal-100-soak-split-${start}-${count}`,
-      type: "split",
-      direction: count % 2 === 0 ? "horizontal" : "vertical",
-      sizes: [leftCount / count * 100, (count - leftCount) / count * 100],
-      children: [splitLayout(start, leftCount), splitLayout(start + leftCount, count - leftCount)],
-    };
-  };
-  const tabId = "terminal-100-soak-tab";
-  const tabs = [{
-    id: tabId,
-    title: "100-terminal soak",
-    emoji: "▣",
-    color: GROUP_COLORS[0],
-    groupId: "terminal-100-soak-group",
-    initialCwd: "/tmp",
-    workstream: {
-      kind: "terminal" as const,
-      mission: "Measuring 100 live terminal responsiveness",
-      status: "running" as const,
-      createdAt: now,
-    },
-    terminals,
-    splitLayout: splitLayout(0, terminals.length),
-    activePaneId: terminals[0].paneId,
-  } satisfies Tab];
-
-  return {
-    tabs,
-    groups: [{
-      id: "terminal-100-soak-group",
-      name: "100-terminal soak",
-      color: GROUP_COLORS[0],
-      emoji: "▣",
-      projectRoot: "/tmp",
-      lastActiveTabId: tabs[0].id,
-    }],
-    activeTabId: tabs[0].id,
-    activeGroupId: "terminal-100-soak-group",
-    activeGroupFilter: "terminal-100-soak-group",
-    projectRoot: "/tmp",
-    workspaceUiState: {
-      workspaceMode: "canvas",
-      terminalRendererMode: "canvas2d",
-      primarySidebarCollapsed: true,
-      terminalSidebarCollapsed: true,
-      canvasSidebarCollapsed: true,
-    },
-  };
 }
 
 function loadPersistedWorkspace(): PersistedWorkspace {
