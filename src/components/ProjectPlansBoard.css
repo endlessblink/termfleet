@@ -59,6 +59,7 @@
   gap: 12px;
   background: var(--tb-base);
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--tb-line) transparent;
 }
@@ -78,6 +79,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 40px;
   padding: 0 12px;
   border: 1px solid var(--tb-line);
@@ -89,6 +93,7 @@
 .tb-psearch input {
   all: unset;
   flex: 1;
+  width: 0;
   min-width: 0;
   font-size: 14px;
   color: var(--tb-t1);
