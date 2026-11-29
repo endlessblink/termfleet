@@ -1,5 +1,7 @@
 import {
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
   Pin,
   RefreshCw,
   Search,
@@ -42,6 +44,25 @@ import "./ProjectPlansBoard.css";
 
 const INITIAL_VISIBLE_PER_COLUMN = 8;
 const SORT_MODES: BoardSortMode[] = ["priority", "newest", "id"];
+const HIDDEN_COLS_KEY = "termfleet.projectBoard.hiddenCols.v1";
+const COLLAPSED_COLS_KEY = "termfleet.projectBoard.collapsedCols.v1";
+
+function readColMap(key: string, fallback: Record<CalmBoardColumnId, boolean>): Record<CalmBoardColumnId, boolean> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (parsed && typeof parsed === "object") {
+      return {
+        todo: Boolean(parsed.todo),
+        working: Boolean(parsed.working),
+        review: Boolean(parsed.review),
+        done: typeof parsed.done === "boolean" ? parsed.done : fallback.done,
+      };
+    }
+  } catch {
+    /* ignore */
+  }
+  return fallback;
+}
 
 const COLUMN_DEFS: Array<{
   id: CalmBoardColumnId;
@@ -94,6 +115,13 @@ export function ProjectPlansBoard() {
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilterValue>("all");
   const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
+  const [hiddenCols, setHiddenCols] = useState<Record<CalmBoardColumnId, boolean>>(() =>
+    readColMap(HIDDEN_COLS_KEY, { todo: false, working: false, review: false, done: false }),
+  );
+  // Done column starts collapsed by default so active work gets full breathing room.
+  const [collapsedCols, setCollapsedCols] = useState<Record<CalmBoardColumnId, boolean>>(() =>
+    readColMap(COLLAPSED_COLS_KEY, { todo: false, working: false, review: false, done: true }),
+  );
   const [expandedColumns, setExpandedColumns] = useState<Record<string, boolean>>({});
   const [discoveredRoots, setDiscoveredRoots] = useState<string[]>([]);
   const [discoveryReady, setDiscoveryReady] = useState(false);
@@ -260,6 +288,38 @@ export function ProjectPlansBoard() {
     setTaskQuery("");
   };
 
+  const toggleColumnHidden = (colId: CalmBoardColumnId) => {
+    setHiddenCols((current) => {
+      const next = { ...current, [colId]: !current[colId] };
+      // Never hide all 4 columns at once.
+      if (Object.values(next).every(Boolean)) return current;
+      try {
+        localStorage.setItem(HIDDEN_COLS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const toggleColumnCollapsed = (colId: CalmBoardColumnId) => {
+    setCollapsedCols((current) => {
+      const next = { ...current, [colId]: !current[colId] };
+      try {
+        localStorage.setItem(COLLAPSED_COLS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const isTermfleetProject = projectNameFromRoot(activeProject).toLowerCase() === "termfleet";
+  const visibleColumnDefs = COLUMN_DEFS.filter((col) => !hiddenCols[col.id]);
+  const boardGridColumns = visibleColumnDefs
+    .map((col) => (collapsedCols[col.id] ? "56px" : "minmax(0, 1fr)"))
+    .join(" ");
+
   return (
     <section data-testid="project-plans-board" aria-label="לוח משימות" className="project-board" dir="rtl">
       <aside className="tb-picker" aria-label="בחירת פרויקט">
@@ -404,20 +464,42 @@ export function ProjectPlansBoard() {
           </button>
         </header>
 
+        <div className="tb-status-bar" role="group" aria-label="הצגת עמודות לפי סטטוס">
+          <span className="tb-status-label">סטטוסים:</span>
+          {COLUMN_DEFS.map((col) => {
+            const visible = !hiddenCols[col.id];
+            return (
+              <button
+                key={col.id}
+                type="button"
+                className="tb-status-toggle"
+                aria-pressed={visible}
+                title={visible ? `הסתר עמודת ${col.label}` : `הצג עמודת ${col.label}`}
+                onClick={() => toggleColumnHidden(col.id)}
+              >
+                <span className={`tb-cm tb-cm--${col.id}`} aria-hidden="true" />
+                <span>{col.label}</span>
+                <span className="tb-status-toggle-cnt">{grouped[col.id].length}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {filtersOpen && (
           <div className="tb-filter-drawer" role="group" aria-label="מסנני לוח משימות">
-            {(Object.keys(AREA_META) as TaskAreaId[]).map((area) => (
-              <button
-                key={area}
-                type="button"
-                className="tb-filter-pill"
-                aria-pressed={areaFilter === area}
-                onClick={() => setAreaFilter((current) => (current === area ? null : area))}
-              >
-                <AreaIcon area={area} />
-                <span>{AREA_META[area].label}</span>
-              </button>
-            ))}
+            {isTermfleetProject &&
+              (Object.keys(AREA_META) as TaskAreaId[]).map((area) => (
+                <button
+                  key={area}
+                  type="button"
+                  className="tb-filter-pill"
+                  aria-pressed={areaFilter === area}
+                  onClick={() => setAreaFilter((current) => (current === area ? null : area))}
+                >
+                  <AreaIcon area={area} />
+                  <span>{AREA_META[area].label}</span>
+                </button>
+              ))}
 
             <button
               type="button"
@@ -455,9 +537,31 @@ export function ProjectPlansBoard() {
             <h2>אין משימות בתוכנית של הפרויקט הזה</h2>
           </div>
         ) : (
-          <div className="tb-board">
-            {COLUMN_DEFS.map((col) => {
+          <div className="tb-board" style={{ gridTemplateColumns: boardGridColumns }}>
+            {visibleColumnDefs.map((col) => {
               const items = grouped[col.id];
+              const isCollapsed = collapsedCols[col.id];
+              if (isCollapsed) {
+                return (
+                  <section
+                    key={col.id}
+                    className={`tb-col tb-col--${col.id} tb-col--collapsed`}
+                    aria-label={`${col.label} (מקופל)`}
+                  >
+                    <button
+                      type="button"
+                      className="tb-col-rail-btn"
+                      title={`פתח עמודת ${col.label}`}
+                      onClick={() => toggleColumnCollapsed(col.id)}
+                    >
+                      <ChevronLeft size={15} aria-hidden="true" />
+                      <span className={`tb-cm tb-cm--${col.id}`} aria-hidden="true" />
+                      <span className="tb-cnt">{items.length}</span>
+                      <span className="tb-col-rail-title">{col.label}</span>
+                    </button>
+                  </section>
+                );
+              }
               const isExpanded = Boolean(expandedColumns[col.id]);
               const shown = isExpanded ? items : items.slice(0, INITIAL_VISIBLE_PER_COLUMN);
               const hiddenCount = items.length - shown.length;
@@ -467,6 +571,15 @@ export function ProjectPlansBoard() {
                     <span className={`tb-cm tb-cm--${col.id}`} aria-hidden="true" />
                     <h2>{col.label}</h2>
                     <span className="tb-cnt">{items.length}</span>
+                    <button
+                      type="button"
+                      className="tb-col-collapse-btn"
+                      title={`קפל עמודת ${col.label}`}
+                      aria-label={`קפל עמודת ${col.label}`}
+                      onClick={() => toggleColumnCollapsed(col.id)}
+                    >
+                      <ChevronRight size={15} aria-hidden="true" />
+                    </button>
                   </header>
                   <div className="tb-col-body">
                     {shown.length > 0 ? (

@@ -360,12 +360,56 @@
   color: var(--tb-t1);
 }
 
+/* ---- Persistent status visibility bar ---- */
+.tb-status-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 36px;
+  border-bottom: 1px solid var(--tb-line);
+  background: #141413;
+}
+.tb-status-label {
+  font-size: 12px;
+  color: var(--tb-t3);
+  margin-inline-end: 4px;
+}
+.tb-status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--tb-line) !important;
+  font-size: 12.5px;
+  color: var(--tb-t2);
+  background: var(--tb-card);
+  transition: border-color 120ms ease, background-color 120ms ease, opacity 120ms ease, color 120ms ease;
+}
+.tb-status-toggle:hover { border-color: var(--tb-line-strong) !important; color: var(--tb-t1); }
+.tb-status-toggle[aria-pressed="true"] {
+  border-color: var(--tb-line-strong) !important;
+  background: var(--tb-sel);
+  color: var(--tb-t1);
+}
+.tb-status-toggle[aria-pressed="false"] {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.tb-status-toggle-cnt {
+  font-size: 11.5px;
+  color: var(--tb-t3);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---- 4 Equal Kanban Columns with subtle muted status tints ---- */
 .tb-board {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   padding: 16px 20px;
   overflow: hidden;
@@ -380,6 +424,39 @@
   min-width: 0;
   min-height: 0;
 }
+.tb-col--collapsed {
+  padding: 14px 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.tb-col-rail-btn {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  color: var(--tb-t2);
+}
+.tb-col-rail-btn:hover { color: var(--tb-t1); }
+.tb-col-rail-title {
+  writing-mode: vertical-rl;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.tb-col-collapse-btn {
+  margin-inline-start: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--tb-t3);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.tb-col-collapse-btn:hover { background: var(--tb-hover); color: var(--tb-t1); }
 .tb-col--todo {
   background: color-mix(in srgb, var(--tb-idle) 5%, var(--tb-base));
   border-color: color-mix(in srgb, var(--tb-idle) 18%, var(--tb-line));
