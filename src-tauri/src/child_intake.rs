@@ -221,11 +221,39 @@ fn change(record: &Value, state: &str, now_ms: u128, extra: Value) -> Value {
     next
 }
 
+fn resolve_helper_board_session(request: &SimpleRequest, child_pane_id: &str) -> String {
+    if let Some(explicit) = request
+        .raw
+        .get("providerSessionId")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && s.len() <= 200)
+    {
+        return explicit.to_owned();
+    }
+    if let Some(resumed) = request.resume.as_deref().filter(|s| !s.trim().is_empty()) {
+        return resumed.to_owned();
+    }
+    child_pane_id.to_owned()
+}
+
 fn started_result(record: &Value, pane: &str) -> Value {
-    json!({
+    let mut out = json!({
         "ok": true, "parentPaneId": record["parentPaneId"], "childTabId": record["childTabId"],
         "childPaneId": pane, "replacedTabId": Value::Null, "provider": record["provider"], "attached": false,
-    })
+    });
+    if let Some(map) = out.as_object_mut() {
+        if let Some(req_id) = record.get("requestId") {
+            map.insert("helperBoardRequest".into(), req_id.clone());
+        }
+        if let Some(session) = record.get("helperBoardSession") {
+            map.insert("helperBoardSession".into(), session.clone());
+        }
+        if let Some(status) = record.get("helperBoardClaimStatus") {
+            map.insert("helperBoardClaimStatus".into(), status.clone());
+        }
+    }
+    out
 }
 
 fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dyn Starter) {
@@ -265,9 +293,10 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
     });
     match outcome {
         Ok(()) => {
-            // S2.123 — Bind a board helper claim to THIS helper's own session
-            // (never the starter's), fail-open if outside a git repo or gate off.
-            let helper_board_session = format!("tf-helper-{child_pane_id}");
+            // S2.123 — Bind a board helper claim to the original child requestId
+            // and exact provider/helper session (never the starter's), fail-open
+            // if outside a git repo or gate off.
+            let helper_board_session = resolve_helper_board_session(request, &child_pane_id);
             let starter_session = std::env::var("CODEX_THREAD_ID")
                 .or_else(|_| std::env::var("CLAUDE_CODE_SESSION_ID"))
                 .or_else(|_| std::env::var("MASTER_PLAN_SESSION"))
@@ -294,20 +323,18 @@ fn start_request(dir: &Path, request: &SimpleRequest, now_ms: u128, starter: &dy
             } else {
                 "skipped-no-door"
             };
-            let _ = write_record(
-                dir,
-                id,
-                &change(
-                    &record,
-                    "started",
-                    now_ms,
-                    json!({
-                        "helperBoardSession": helper_board_session,
-                        "helperBoardClaimStatus": claim_status,
-                    }),
-                ),
+            let started_record = change(
+                &record,
+                "started",
+                now_ms,
+                json!({
+                    "helperBoardRequest": id,
+                    "helperBoardSession": helper_board_session,
+                    "helperBoardClaimStatus": claim_status,
+                }),
             );
-            let _ = write_result(dir, id, now_ms, started_result(&record, &child_pane_id));
+            let _ = write_record(dir, id, &started_record);
+            let _ = write_result(dir, id, now_ms, started_result(&started_record, &child_pane_id));
         }
         Err(detail) => {
             let _ = write_record(dir, id, &change(&record, "failed", now_ms, json!({"reason": "start-failed", "detail": detail})));
@@ -758,5 +785,38 @@ mod tests {
     fn shell_command_matches_the_window_builder() {
         // Golden string shared with tests/child-intake-backend.spec.ts (childStartupCommand("shell", ...)).
         assert_eq!(shell_startup_command("echo hi"), "echo hi; exec \"${SHELL:-bash}\" -l");
+    }
+
+    #[test]
+    fn helper_board_session_uses_original_request_id_and_exact_provider_session() {
+        let d = dir("board-identity");
+        let fake = Fake::default();
+        let resumed_uuid = "11111111-2222-3333-4444-555555555555";
+        let id = drop_request(
+            &d,
+            &request_json(json!({
+                "requestId": "req-boardid-0007",
+                "provider": "codex",
+                "resume": resumed_uuid,
+            })),
+        );
+        tick(&d, 1_000_500, &fake);
+        let result = result_of(&d, &id);
+        assert_eq!(result["helperBoardRequest"], "req-boardid-0007");
+        assert_eq!(result["helperBoardSession"], resumed_uuid);
+        assert!(result.get("helperBoardClaimStatus").is_some());
+
+        let id2 = drop_request(
+            &d,
+            &request_json(json!({
+                "requestId": "req-boardid-0008",
+                "provider": "codex",
+            })),
+        );
+        tick(&d, 1_000_600, &fake);
+        let result2 = result_of(&d, &id2);
+        assert_eq!(result2["helperBoardRequest"], "req-boardid-0008");
+        assert_eq!(result2["helperBoardSession"], result2["childPaneId"]);
+        fs::remove_dir_all(d).unwrap();
     }
 }
