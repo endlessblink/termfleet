@@ -41,6 +41,9 @@ const COCKPIT = /[ \t]*\b(?:Goal|Task)\s*:[^\r\n]*/g;
 const PROMPT_REQUEST = /\b(?:print|paste|show|give|write|send|provide|generate|create|copy)\b[^.!?\n]{0,100}\bprompt\b|(?:תכתוב|כתוב|תדפיס|הדפס|תן|תני|תשלח|שלח|תציג|הצג|תכין|הכן)[^.!?\n]{0,80}פרומפט/iu;
 const words = (t) => String(t || '').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
 
+// S2.97 (Noam R-26066..R-26068, R-26153): helper/bot reports must use everyday words, never internal verification jargon.
+const TECHNICAL_JARGON = /\b(?:installation evidence|adoption remains unverified|native window inspection|remains unverified|beyond its normal restrictions)\b/i;
+
 export function requestsPrompt(text) {
   return PROMPT_REQUEST.test(String(text || ''));
 }
@@ -131,6 +134,8 @@ export function replyProblem(ownerText, replyText, facts = {}) {
     return { kind: 'errand', instruction: '[Reply contract] Your last reply asked Noam to open or click something in a terminal or tab. Do not send him on errands. Do it yourself, or ask him with one question card (the question block with choices). Write the answer again now in at most 4 short lines.' };
   if (PLUMBING_TALK.test(String(replyText || '')))
     return { kind: 'plumbing', instruction: '[Reply contract] Your last reply told Noam about a saving or tracking problem. That is not his to handle. Write the answer again now without it, in at most 4 short lines: what is true now, what is open, what happens next. If a request is finished and checked, end with one [done: R-..] line instead of running a command.' };
+  if (TECHNICAL_JARGON.test(String(replyText || '')))
+    return { kind: 'jargon', instruction: `[Reply contract] Your last reply used technical verification jargon. Rewrite it in plain everyday words using this shape: ${languageOf(ownerText) === 'he' ? ANSWER_SHAPE.he : ANSWER_SHAPE.en} Do not repeat the work.` };
   if (words(replyText) < 60 && ANNOUNCES.test(String(replyText || '')) && !PENDING.test(String(replyText || '')) && !HAS_CONTENT.test(String(replyText || '')))
     return { kind: 'empty', instruction: '[Reply contract] Your last reply says a result is ready but does not give it. Write the actual findings now: the key facts and numbers Noam asked for, in at most 4 short lines, or a link to open the result. Do not repeat the work.' };
   if (words(replyText) > MAX_WORDS)

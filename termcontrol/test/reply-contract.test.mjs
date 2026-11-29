@@ -137,3 +137,10 @@ test('every answer is told one shape: what it is about first, then Done / Not do
   const { replyProblem: check } = await import('../bridge/reply-contract.mjs');
   assert.match(check('tell me', long)?.instruction || '', /what this is about/);
 });
+
+test('S2.97: technical verification jargon in bot/helper reports is caught and sent back for plain words', () => {
+  const hit = replyProblem('status?', 'About: updating Claude\nDone: installation evidence collected; adoption remains unverified.');
+  assert.equal(hit?.kind, 'jargon');
+  const clean = replyProblem('status?', 'About: updating Claude\nDone: updated Claude to the latest version.\nNext: nothing needed from you.');
+  assert.equal(clean, null);
+});
