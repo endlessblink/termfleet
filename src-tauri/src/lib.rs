@@ -5,6 +5,7 @@ mod bidi;
 pub mod board_helper_lifecycle;
 mod cpu_priority;
 mod commands;
+mod fs_commands;
 mod mutation_lock;
 mod child_intake;
 mod child_request_claim;
