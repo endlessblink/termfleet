@@ -13,7 +13,6 @@ useMemo,
 useRef,
 useState,
 } from "react";
-import { createPortal } from "react-dom";
 import { useMasterPlanTasks } from "../hooks/useMasterPlanTasks";
 import { agentBudgetSignal } from "../lib/agentBudget";
 import { agentProviderIdentity } from "../lib/agentProviderIdentity";
@@ -91,6 +90,7 @@ import { AgentProviderIdentity,TerminalSignifier } from "./AgentProviderIdentity
 import { BoardNode } from "./BoardNode";
 import { CanvasNodeAgentCockpit } from "./CanvasNodeAgentCockpit";
 import { CanvasNodeHeaderActions } from "./CanvasNodeHeaderActions";
+import { CanvasNodeLiveOverlay,CanvasNodeResizeHandles } from "./CanvasNodeShellParts";
 import { CanvasNodeTaskBindingModal } from "./CanvasNodeTaskBindingModal";
 import { CockpitSnapshotProbe } from "./CockpitSnapshotProbe";
 import { EarlierSessionsChip } from "./EarlierSessionsChip";
@@ -102,7 +102,6 @@ clampNodeSize,
 currentLineupTaskRows,
 cursorForDirection,
 firstTaskIdFromText,
-handleStyle,
 isDesktopNativeRuntime,
 isMetaOpeningRequest,
 mapTerminalRenderScaleForZoom,
@@ -2823,26 +2822,13 @@ function CanvasNodeViewImpl({
           closeTaskPicker={closeTaskPicker}
         />
       )}
-      {shouldOverlayTerminal &&
-        terminalOverlayRoot &&
-        terminalOverlayBounds &&
-        liveTerminalComponent &&
-        createPortal(
-          <div
-            data-testid="canvas-terminal-live-overlay"
-            data-node-id={node.id}
-            style={{
-              ...styles.terminalOverlayPane,
-              left: terminalOverlayBounds.left,
-              top: terminalOverlayBounds.top,
-              width: terminalOverlayBounds.width,
-              height: terminalOverlayBounds.height,
-            }}
-          >
-            {liveTerminalComponent}
-          </div>,
-          terminalOverlayRoot,
-        )}
+      <CanvasNodeLiveOverlay
+        shouldOverlayTerminal={shouldOverlayTerminal}
+        terminalOverlayRoot={terminalOverlayRoot}
+        terminalOverlayBounds={terminalOverlayBounds}
+        liveTerminalComponent={liveTerminalComponent}
+        nodeId={node.id}
+      />
       <div
         style={
           node.type === "terminal"
@@ -2944,25 +2930,12 @@ function CanvasNodeViewImpl({
           />
         )}
       </div>
-      {selected && (
-        <>
-          {(
-            ["n", "s", "e", "w", "ne", "nw", "se", "sw"] as ResizeDirection[]
-          ).map((direction) => (
-            <div
-              key={direction}
-              style={handleStyle(direction, styles)}
-              onMouseDown={(event) => onResizeMouseDown(event, direction)}
-              title={`Resize ${direction.toUpperCase()}`}
-            />
-          ))}
-          {isResizing && (
-            <div style={styles.sizeBadge}>
-              {Math.round(node.width)} × {Math.round(node.height)}
-            </div>
-          )}
-        </>
-      )}
+      <CanvasNodeResizeHandles
+        selected={selected}
+        isResizing={isResizing}
+        node={node}
+        onResizeMouseDown={onResizeMouseDown}
+      />
     </section>
   );
 }

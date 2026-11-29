@@ -205,6 +205,7 @@ fn load_from_path(path: &std::path::Path) -> UserConfig {
 
 /// Synthetic fixture entry for sibling-module tests; never a runtime setter.
 #[cfg(test)]
+#[allow(dead_code)]
 pub(crate) fn load_test_config(path: &std::path::Path) -> UserConfig {
     load_from_path(path)
 }
