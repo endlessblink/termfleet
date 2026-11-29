@@ -48,12 +48,12 @@
 :where(.project-board button) { cursor: pointer; background: transparent; border: 0; padding: 0; }
 .project-board .tb-ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
 
-/* ---- Side project picker (248px, RTL right side) ---- */
+/* ---- Side project picker (276px, RTL right side) ---- */
 .tb-picker {
-  width: 248px;
+  width: 276px;
   flex: none;
   border-inline-end: 1px solid var(--tb-line);
-  padding: 20px 14px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -67,13 +67,40 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 8px;
+  padding: 0 6px;
 }
 .tb-picker-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 500;
+  color: var(--tb-t1);
+}
+.tb-picker-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--tb-card);
+  border: 1px solid var(--tb-line);
+}
+.tb-picker-tab {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12.5px;
   color: var(--tb-t2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.tb-picker-tab:hover { color: var(--tb-t1); }
+.tb-picker-tab[aria-pressed="true"] {
+  background: var(--tb-sel);
+  color: var(--tb-t1);
+  border: 1px solid var(--tb-line-strong) !important;
 }
 .tb-psearch {
   display: flex;
@@ -109,14 +136,24 @@
 .tb-plist {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+}
+.tb-proj-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 .tb-proj {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 8px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 9px 12px;
+  padding-inline-end: 36px;
   border-radius: 12px;
   color: var(--tb-t1);
   border: 1px solid transparent !important;
@@ -127,12 +164,12 @@
 .tb-proj--sel {
   background: var(--tb-sel);
   border-color: var(--tb-line-strong) !important;
-  box-shadow: inset -2px 0 0 var(--tb-accent);
+  box-shadow: inset -3px 0 0 var(--tb-accent);
 }
 .tb-proj-thumb {
-  width: 52px;
-  height: 39px;
-  border-radius: 7px;
+  width: 56px;
+  height: 42px;
+  border-radius: 8px;
   overflow: hidden;
   flex: none;
   border: 1px solid var(--tb-line);
@@ -149,23 +186,44 @@
 .tb-proj-letter {
   color: #e8a283;
   font-weight: 500;
-  font-size: 16px;
+  font-size: 17px;
 }
-.tb-proj-name {
+.tb-proj-meta {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tb-proj-name {
   font-size: 14.5px;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   text-align: right;
 }
 .tb-proj-count {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--tb-t3);
   font-variant-numeric: tabular-nums;
-  flex: none;
 }
+.tb-proj-pin {
+  position: absolute;
+  inset-inline-end: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--tb-t3);
+  opacity: 0;
+  transition: opacity 120ms ease, color 120ms ease, background-color 120ms ease;
+}
+.tb-proj-row:hover .tb-proj-pin,
+.tb-proj-pin[aria-pressed="true"] { opacity: 1; }
+.tb-proj-pin:hover { background: var(--tb-raised); color: var(--tb-t1); }
+.tb-proj-pin[aria-pressed="true"] { color: var(--tb-accent); }
 .tb-pmore {
   display: flex;
   align-items: center;

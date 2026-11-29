@@ -1,6 +1,6 @@
 import {
   AlertCircle,
-  ChevronLeft,
+  Pin,
   RefreshCw,
   Search,
   SlidersHorizontal,
@@ -18,12 +18,14 @@ import {
   matchesOwnerFilter,
   OWNER_FILTER_LABELS,
   OWNER_FILTER_ORDER,
+  PROJECT_BOARD_PINS_KEY,
   PROJECT_BOARD_SELECTED_KEY,
   projectNameFromRoot,
   SORT_LABELS,
   sortTasksForBoard,
   splitProjectsByOpenWork,
   taskAreaForTask,
+  togglePinnedProject,
   type BoardSortMode,
   type CalmBoardColumnId,
   type OwnerFilterValue,
@@ -60,11 +62,23 @@ function readString(key: string): string {
   }
 }
 
+function readStringArray(key: string): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export function ProjectPlansBoard() {
   const groups = useWorkspaceStore((state) => state.groups);
   const tabs = useWorkspaceStore((state) => state.tabs);
   const projectRoot = useWorkspaceStore((state) => state.projectRoot);
 
+  const [pinnedRoots, setPinnedRoots] = useState<string[]>(() =>
+    readStringArray(PROJECT_BOARD_PINS_KEY).filter((r) => !isWorktreeProjectPath(r)),
+  );
   // S2.48 rule: always show ONE project and open on the last one used (never a worktree or "All projects").
   const [selectedProject, setSelectedProject] = useState<string>(() => {
     const saved = readString(PROJECT_BOARD_SELECTED_KEY);
@@ -74,7 +88,7 @@ export function ProjectPlansBoard() {
   });
   const [userSwitchedProject, setUserSwitchedProject] = useState(false);
   const [projectQuery, setProjectQuery] = useState("");
-  const [showAllProjectsInPicker, setShowAllProjectsInPicker] = useState(false);
+  const [pickerTab, setPickerTab] = useState<"pinned" | "all">("pinned");
   const [taskQuery, setTaskQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
@@ -155,19 +169,43 @@ export function ProjectPlansBoard() {
     }
   };
 
+  const onTogglePin = (root: string) => {
+    setPinnedRoots((current) => {
+      const next = togglePinnedProject(current, root);
+      try {
+        localStorage.setItem(PROJECT_BOARD_PINS_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const allOrderedProjects = useMemo(
+    () => [...activePlanProjects, ...otherProjects],
+    [activePlanProjects, otherProjects],
+  );
+
+  const existingPinnedProjects = useMemo(
+    () => pinnedRoots.filter((r) => roots.includes(r)),
+    [pinnedRoots, roots],
+  );
+
   const visiblePickerProjects = useMemo(() => {
     const needle = projectQuery.trim().toLowerCase();
     if (needle) {
-      return [...activePlanProjects, ...otherProjects].filter((r) =>
+      return allOrderedProjects.filter((r) =>
         projectNameFromRoot(r).toLowerCase().includes(needle),
       );
     }
-    return showAllProjectsInPicker
-      ? [...activePlanProjects, ...otherProjects]
-      : activePlanProjects.length > 0
-        ? activePlanProjects
-        : otherProjects;
-  }, [activePlanProjects, otherProjects, projectQuery, showAllProjectsInPicker]);
+    if (pickerTab === "all") {
+      return allOrderedProjects;
+    }
+    if (existingPinnedProjects.length > 0) {
+      return existingPinnedProjects;
+    }
+    return activePlanProjects.length > 0 ? activePlanProjects : otherProjects;
+  }, [allOrderedProjects, existingPinnedProjects, activePlanProjects, otherProjects, projectQuery, pickerTab]);
 
   const tasks = useMemo<ProjectTask[]>(() => {
     if (!activeProject) return [];
@@ -229,6 +267,30 @@ export function ProjectPlansBoard() {
           <h2>פרויקטים</h2>
         </div>
 
+        <div className="tb-picker-tabs" role="tablist" aria-label="תצוגת פרויקטים">
+          <button
+            type="button"
+            className="tb-picker-tab"
+            aria-pressed={pickerTab === "pinned"}
+            onClick={() => setPickerTab("pinned")}
+          >
+            <Pin size={13} aria-hidden="true" />
+            <span>
+              {existingPinnedProjects.length > 0
+                ? `מוצמדים (${existingPinnedProjects.length})`
+                : "פרויקטים שלי"}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="tb-picker-tab"
+            aria-pressed={pickerTab === "all"}
+            onClick={() => setPickerTab("all")}
+          >
+            <span>הכל ({allOrderedProjects.length})</span>
+          </button>
+        </div>
+
         <label className="tb-psearch">
           <Search size={16} aria-hidden="true" />
           <input
@@ -242,46 +304,52 @@ export function ProjectPlansBoard() {
         <p className="tb-plabel">
           {projectQuery.trim()
             ? "תוצאות חיפוש"
-            : showAllProjectsInPicker
-              ? "כל הפרויקטים"
-              : "יש בהם תוכנית ועבודה השבוע"}
+            : pickerTab === "all"
+              ? "כל הפרויקטים — לחץ על הסיכה כדי להצמיד"
+              : existingPinnedProjects.length > 0
+                ? "הפרויקטים המוצמדים שלך"
+                : "פרויקטים עם עבודה פתוחה (הצמד כדי לסנן)"}
         </p>
 
         <nav className="tb-plist">
           {visiblePickerProjects.map((root) => {
             const active = root === activeProject;
             const count = openCountByRoot[root] ?? 0;
+            const isPinned = pinnedRoots.includes(root);
             return (
-              <button
-                key={root}
-                type="button"
-                className={`tb-proj${active ? " tb-proj--sel" : ""}`}
-                aria-current={active ? "page" : undefined}
-                title={root}
-                onClick={() => chooseProject(root)}
-              >
-                <ProjectThumb root={root} />
-                <span className="tb-proj-name tb-ltr">{projectNameFromRoot(root)}</span>
-                {count > 0 && <span className="tb-proj-count">{count}</span>}
-              </button>
+              <div key={root} className="tb-proj-row">
+                <button
+                  type="button"
+                  className={`tb-proj${active ? " tb-proj--sel" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                  title={root}
+                  onClick={() => chooseProject(root)}
+                >
+                  <ProjectThumb root={root} />
+                  <span className="tb-proj-meta">
+                    <span className="tb-proj-name tb-ltr">{projectNameFromRoot(root)}</span>
+                    <span className="tb-proj-count">
+                      {count > 0 ? `${count} משימות פתוחות` : "בלי משימות פתוחות"}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="tb-proj-pin"
+                  aria-pressed={isPinned}
+                  aria-label={isPinned ? `הסר הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
+                  title={isPinned ? "הסר הצמדה" : "הצמד למוצמדים שלי"}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onTogglePin(root);
+                  }}
+                >
+                  <Pin size={14} />
+                </button>
+              </div>
             );
           })}
         </nav>
-
-        {!projectQuery.trim() && otherProjects.length > 0 && (
-          <button
-            type="button"
-            className="tb-pmore"
-            onClick={() => setShowAllProjectsInPicker((value) => !value)}
-          >
-            <span>
-              {showAllProjectsInPicker
-                ? "הצג רק פרויקטים עם עבודה פתוחה"
-                : "שאר הפרויקטים בחיפוש"}
-            </span>
-            <ChevronLeft size={16} aria-hidden="true" />
-          </button>
-        )}
 
         <p className="tb-pnote">הסדר קבוע. בחירה רק מסמנת, שום דבר לא זז.</p>
       </aside>

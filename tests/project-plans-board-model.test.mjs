@@ -115,6 +115,10 @@ test("calmColumnForTask, isWaitingOnNoam, taskNoteCount, and splitProjectsByOpen
 
 test("worktree filtering, LANE/MANAGER title cleaning, and non-TermFleet area isolation", () => {
   assert.equal(isWorktreeProjectPath("/srv/termfleet/.worktrees/coach-record"), true);
+  assert.equal(isWorktreeProjectPath("/srv/termfleet-parent-flow-20261030-09"), true);
+  assert.equal(isWorktreeProjectPath("/srv/termfleet-recovery-live-123"), true);
+  assert.equal(isWorktreeProjectPath("/srv/rc-paused-duration-wt"), true);
+  assert.equal(isWorktreeProjectPath("/tmp/some-test-repo"), true);
   assert.equal(isWorktreeProjectPath("/srv/termfleet"), false);
 
   assert.equal(

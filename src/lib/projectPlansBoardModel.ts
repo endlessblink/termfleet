@@ -37,9 +37,17 @@ export function projectNameFromRoot(root: string): string {
   return parts[parts.length - 1] || root;
 }
 
-/** Git worktrees inside `.worktrees/` must never appear as standalone projects. */
+/**
+ * Git worktrees, temp directories, and timestamped test/recovery fixtures
+ * (e.g. `.worktrees/`, `.dev-tmp/`, `/tmp/`, `termfleet-parent-flow-2026...`,
+ * `termfleet-recovery-live-...`, `*-wt`) must never appear as real projects.
+ */
 export function isWorktreeProjectPath(root: string): boolean {
-  return /(^|\/)\.worktrees(\/|$)/i.test(root);
+  if (/(^|\/)(\.worktrees|\.dev-tmp|tmp)(\/|$)/i.test(root)) return true;
+  const name = projectNameFromRoot(root);
+  if (/^termfleet-(?:parent-flow|recovery-live)-/i.test(name)) return true;
+  if (/-wt$/i.test(name)) return true;
+  return false;
 }
 
 export function projectInitialFromRoot(root: string): string {
