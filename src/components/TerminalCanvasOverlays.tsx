@@ -217,10 +217,10 @@ export function TerminalCanvasStatusOverlay({
               style={{
                 height: 32,
                 padding: "0 14px",
-                border: 0,
+                border: "1px solid var(--btn-primary-border)",
                 borderRadius: 8,
-                background: "var(--accent-fill)",
-                color: "var(--surface-base)",
+                background: "var(--btn-primary-bg)",
+                color: "var(--btn-primary-fg)",
                 font: "inherit",
                 fontSize: 13,
                 fontWeight: 500,

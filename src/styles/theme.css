@@ -37,6 +37,14 @@
   --accent-fill: #d97757; /* focus ring, selected edge, active indicator, active pane border */
   --accent-tint: #261d19; /* selection wash / active chip background */
 
+  /* ---- Primary action buttons: Option B (Crisp Outline — zero heavy solid fill) ---- */
+  --btn-primary-bg:           #1a1917;
+  --btn-primary-bg-hover:     var(--accent-tint);
+  --btn-primary-bg-active:    color-mix(in srgb, var(--accent-fill) 18%, var(--surface-raised));
+  --btn-primary-border:       rgba(232, 162, 131, 0.52);
+  --btn-primary-border-hover: var(--accent);
+  --btn-primary-fg:           var(--accent-hi);
+
   /* ---- Agent state (shared by A/B/C). Always pair with glyph + label, never colour alone ---- */
   --state-running: #93bda1; /* filled circle  — "Running" */
   --state-waiting: #e0a07e; /* diamond        — "Waiting for you": orange means "needs you" */

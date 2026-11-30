@@ -176,19 +176,36 @@ export function SettingsModal({
             aria-label={`הפעל או כבה ${plugin.hebrewName}`}
             onClick={() => togglePlugin(plugin.id)}
             style={{
-              minWidth: 52,
+              minWidth: 58,
               height: 28,
               borderRadius: 999,
-              border: "1px solid var(--border-subtle, #3a3a40)",
-              background: on ? "var(--accent-fill, #d97757)" : "#26262a",
-              color: on ? "#141414" : "#9a9aa2",
+              border: on
+                ? "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))"
+                : "1px solid var(--border-subtle, #343430)",
+              background: on ? "var(--btn-primary-bg, #1a1917)" : "#232320",
+              color: on ? "var(--btn-primary-fg, #f0b49a)" : "#8f8e88",
               fontSize: 12,
               fontWeight: 500,
               cursor: "pointer",
-              padding: "0 10px",
+              padding: "0 11px",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
               flexShrink: 0,
             }}
           >
+            {on && (
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: "var(--accent, #e8a283)",
+                }}
+              />
+            )}
             {on ? "פעיל" : "כבוי"}
           </button>
         </div>
@@ -311,9 +328,11 @@ export function SettingsModal({
                   padding: "9px 11px",
                   borderRadius: 8,
                   border: "1px solid",
-                  background: selected ? "var(--surface-elevated, #222226)" : "transparent",
-                  borderColor: selected ? "var(--border-subtle, #323238)" : "transparent",
+                  background: selected ? "var(--surface-elevated, #1d1c1a)" : "transparent",
+                  borderColor: selected ? "#35322e" : "transparent",
+                  boxShadow: selected ? "inset -2px 0 0 var(--accent, #e8a283)" : "none",
                   color: selected ? "var(--text-primary, #f2f2f5)" : "var(--text-secondary, #9a9aa2)",
+                  outline: "none",
                   fontSize: 13,
                   fontWeight: selected ? 500 : 400,
                   cursor: "pointer",
@@ -465,9 +484,11 @@ export function SettingsModal({
                           style={{
                             padding: "6px 12px",
                             borderRadius: 8,
-                            border: "1px solid var(--border-subtle, #3a3a40)",
-                            background: active ? "var(--accent-fill, #d97757)" : "#242428",
-                            color: active ? "#141414" : "#c8c8d0",
+                            border: active
+                              ? "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))"
+                              : "1px solid var(--border-subtle, #3a3a40)",
+                            background: active ? "var(--btn-primary-bg, #1a1917)" : "#242428",
+                            color: active ? "var(--btn-primary-fg, #f0b49a)" : "#c8c8d0",
                             fontSize: 12,
                             fontWeight: 500,
                             cursor: "pointer",

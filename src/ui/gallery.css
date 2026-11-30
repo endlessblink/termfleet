@@ -13,8 +13,8 @@
 .tf-btn[data-force="hover"] { background: var(--surface-hover); color: var(--text-1); }
 .tf-btn[data-force="active"] { background: var(--surface-selected); color: var(--text-1); }
 .tf-btn--outlined[data-force="hover"] { background: var(--surface-hover); }
-.tf-btn--primary[data-force="hover"] { background: var(--accent); color: var(--surface-base); }
-.tf-btn--primary[data-force="active"] { background: var(--accent-hi); color: var(--surface-base); }
+.tf-btn--primary[data-force="hover"] { background: var(--btn-primary-bg-hover); border-color: var(--btn-primary-border-hover); color: var(--btn-primary-fg); }
+.tf-btn--primary[data-force="active"] { background: var(--btn-primary-bg-active); border-color: var(--btn-primary-border-hover); color: var(--btn-primary-fg); }
 .tf-btn--warn[data-force="hover"] { filter: brightness(1.08); background: var(--state-waiting); color: var(--surface-base); }
 .tf-icon-btn[data-force="hover"] { background: var(--surface-hover); color: var(--text-1); }
 .tf-row[data-force="hover"] { background: var(--surface-raised); color: var(--text-1); }

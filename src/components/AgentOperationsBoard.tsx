@@ -34,9 +34,9 @@ export function AgentOperationsBoard() {
               style={{
                 padding: "8px 16px",
                 borderRadius: 10,
-                border: "1px solid var(--border-subtle, #3a3a40)",
-                background: "var(--accent-fill, #d97757)",
-                color: "#141414",
+                border: "1px solid var(--btn-primary-border, rgba(232, 162, 131, 0.52))",
+                background: "var(--btn-primary-bg, #1a1917)",
+                color: "var(--btn-primary-fg, #f0b49a)",
                 fontWeight: 500,
                 cursor: "pointer",
               }}

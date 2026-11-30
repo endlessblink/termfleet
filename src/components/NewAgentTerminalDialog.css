@@ -98,7 +98,8 @@
 .new-agent-error { margin: 12px 24px 0; padding: 8px 0 8px 10px; border: 0; border-left: 2px solid var(--state-failed); border-radius: 0; background: transparent; color: var(--state-failed); font-size: 12px; line-height: 1.45; }
 .new-agent-buttons { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 24px 20px; }
 .new-agent-actions { display: flex; gap: 8px; }
-.new-agent-dialog .new-agent-primary { min-width: 112px; height: 40px; padding: 0 18px; border-color: var(--accent-fill); border-radius: 12px; background: var(--accent-fill); color: var(--surface-base); font-size: 14px; font-weight: 500; }
+.new-agent-dialog .new-agent-primary { min-width: 112px; height: 40px; padding: 0 18px; border: 1px solid var(--btn-primary-border); border-radius: 12px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-size: 14px; font-weight: 500; }
+.new-agent-dialog .new-agent-primary:hover { background: var(--btn-primary-bg-hover); border-color: var(--btn-primary-border-hover); }
 .new-agent-dialog .new-agent-primary:hover:not(:disabled) { background: var(--accent-hi); }
 .new-agent-dialog .new-agent-back { border-color: transparent; background: none; color: var(--text-2); }
 .new-agent-actions > button:not(.new-agent-primary) { border-color: transparent; color: var(--text-2); }

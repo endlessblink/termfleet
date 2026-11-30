@@ -266,7 +266,7 @@ const styles: Record<string, CSSProperties> = {
   agentActions: { display: "inline-flex", gap: 8, marginLeft: "auto" },
   nextAction: { color: "var(--text-secondary)", fontSize: 12 },
   pendingAction: { color: "var(--text-secondary)", fontSize: 12 },
-  primaryAction: { border: 0, borderRadius: 8, height: 28, padding: "0 12px", background: "var(--accent-fill)", color: "var(--surface-base)", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
+  primaryAction: { border: "1px solid var(--btn-primary-border)", borderRadius: 8, height: 28, padding: "0 12px", background: "var(--btn-primary-bg)", color: "var(--btn-primary-fg)", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
   secondaryAction: { border: "1px solid var(--border-default)", borderRadius: 8, height: 28, padding: "0 12px", background: "transparent", color: "var(--text-primary)", font: "inherit", fontSize: 12, fontWeight: 500, cursor: "pointer" },
   empty: { padding: "48px 20px", textAlign: "center", color: "var(--text-tertiary)", fontSize: 13 },
   history: { maxWidth: 1080, margin: "12px auto 0", padding: "0 20px", display: "flex", alignItems: "center", gap: 8, color: "var(--text-secondary)", fontSize: 12 },
