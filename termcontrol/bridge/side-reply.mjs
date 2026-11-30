@@ -21,6 +21,19 @@ import { isAck } from './requirements.mjs';
 import { followUp } from '../../scripts/termfleet-asks.mjs';
 import { brainTokenUsage, traceTokenUsage } from './token-monitor.mjs';
 
+const DIRECTIVE_VERB = /(?:^|\s)(?:\/[a-z][\w-]*|bug|fix|implement)(?:\s|$)|תקן|תתקן|תבנה|תוסיף|באג|שגיאה/i;
+
+/** Reserve LLM side-reply for short status/factual questions or tiny mid-turn nudges; skip attachments and new work directives. */
+export function shouldUseSideReply(text, { pictures = [], attached = [] } = {}) {
+  if (pictures.length > 0 || attached.length > 0) return false;
+  const value = String(text || '').trim();
+  if (!value) return false;
+  if (/^\s*\/[a-z][\w-]*/i.test(value)) return false;
+  if (value.length > 260) return false;
+  if (DIRECTIVE_VERB.test(value) && !/[?？]\s*$/.test(value)) return false;
+  return true;
+}
+
 /** Clear short corrections need exact transport, not a model's paraphrase.
  * This recognizes a routing shape; it never resolves or guesses a folder. */
 export function isCorrectionFragment(text) {
@@ -29,6 +42,7 @@ export function isCorrectionFragment(text) {
   if (/^(?:hi|hello|hey|why|where|what|how|when|who|status|progress|שלום|היי|למה|איפה|מה|איך|מתי|מי)[.!]*$/iu.test(value)) return false;
   if (/^(?:I (?:meant|mean)|correction\s*:|התכוונתי|בעצם)(?:\s|:)/iu.test(value)) return true;
   if (/^(?:not|לא)\s+\S+$|^\S+\s+(?:not|לא)$/iu.test(value)) return true;
+  if (/^\s*\/[a-z][\w-]*/i.test(value)) return false;
   return /^[\p{L}\p{N}_./-]+$/u.test(value);
 }
 
@@ -111,7 +125,7 @@ export const claimsDelivery = reply => /\b(?:I (?:have )?(?:passed|sent|forwarde
 export function withPassedOn(reply, forward, incoming = []) {
   if (!forward) return reply;
   const he = HEBREW.test(incoming.join(' ')) || HEBREW.test(reply);
-  return `${reply}${reply ? '\n\n' : ''}${he ? 'השאלה נשמרה בתור של העבודה; עדיין אין אישור שהעובד קרא אותה.' : 'I have passed your message to the agent; it has not confirmed reading it yet.'}`;
+  return `${reply}${reply ? '\n\n' : ''}${he ? 'נכנס לתור העבודה.' : 'Queued for the worker.'}`;
 }
 
 /** The command for one side answer: the bot's plan, no tools, no hooks, no saved session. */

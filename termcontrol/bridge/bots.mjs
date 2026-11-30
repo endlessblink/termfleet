@@ -59,7 +59,7 @@ import { recordOwnerWords, findOwnerWords } from './owner-words.mjs';
 import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements, messageProblem } from './requirements.mjs';
 import { testingHandoffProblem, readyThisTurn, saveTestingHandoff, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
 import { filterRepairCompletions } from '../../scripts/lib/reliability-intake.mjs';
-import { sidePrompt, parseSide, claimsDelivery, withPassedOn, putSteer, takeSteer, nextTurnText, steerDir, isCorrectionFragment } from './side-reply.mjs';
+import { sidePrompt, parseSide, claimsDelivery, withPassedOn, putSteer, takeSteer, nextTurnText, steerDir, isCorrectionFragment, shouldUseSideReply } from './side-reply.mjs';
 import { questionStateContext } from './question-context.mjs';
 import { retrieveActionEvidence, needsDiagnosis } from './action-evidence.mjs';
 import { formatActionEvidence } from './compact-action-evidence.mjs';
@@ -2268,6 +2268,9 @@ export class Bots {
         // acknowledgement may rewrite it, and queued never means the worker read it.
         if (receipt.state === 'failed') this.append(id, { role: 'error', text: receipt.retained ? 'The correction could not reach the running turn; it is retained for the next turn.' : 'The correction could not reach the running turn. Your original message remains in this chat.' });
         return { ok: true, message: msg, queued: receipt.state === 'queued' || receipt.retained === true, correction: true, receipt };
+      }
+      if (!shouldUseSideReply(said0, { pictures, attached })) {
+        return this.waitInLine(id, msg, items, forBrain);
       }
       this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
       return { ok: true, message: msg, queued: true, side: true };

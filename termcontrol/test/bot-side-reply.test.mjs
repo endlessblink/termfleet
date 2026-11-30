@@ -310,7 +310,7 @@ test('an instruction the turn never got to starts the next turn, marked as alrea
   assert.match(b.turns[1].text, /use the blue theme/);
   assert.match(b.turns[1].text, /already answered this in the chat: "The action outcomes and delivery/);
   const order = b.bots.messages(b.id).filter((m) => m.role === 'bot').map((m) => m.text);
-  assert.match(order[0], /passed your message to the agent.*not confirmed reading it yet/, 'the quick answer came first with the actual receipt state');
+  assert.match(order[0], /Queued for the worker\./, 'the quick answer came first with the actual receipt state');
 });
 
 test('if the side answer fails, the message still reaches the bot as before', async () => {
@@ -366,7 +366,7 @@ test('the side responder is read-only on the bot\'s own plan, and its answer is 
   assert.deepEqual(parseSide('REPLY: Yes, Monday works.\nPASS_ON: no'), { reply: 'Yes, Monday works.', forward: false });
   assert.deepEqual(parseSide('REPLY: Will do.\nPASS_ON: yes'), { reply: 'Will do.', forward: true });
   assert.equal(parseSide('Just some text').forward, true, 'unclear: pass it on, never lose an instruction');
-  assert.match(withPassedOn('בסדר.', true, ['תעשה את זה כחול']), /נשמרה בתור.*אין אישור/);
+  assert.match(withPassedOn('בסדר.', true, ['תעשה את זה כחול']), /נכנס לתור העבודה\./);
   assert.equal(withPassedOn('Sure.', false, ['?']), 'Sure.');
   assert.deepEqual(sideOutput('claude', '{"type":"result","subtype":"success","result":"REPLY: hi\\nPASS_ON: no"}'), { text: 'REPLY: hi\nPASS_ON: no' });
   assert.equal(sideOutput('codex', '{"type":"item.completed","item":{"type":"agent_message","text":"REPLY: a"}}').text, 'REPLY: a');
@@ -426,7 +426,7 @@ test('a model forwarding claim cannot bypass inbox delivery or fabricate acknowl
   assert.equal(reply.side.forward, true);
   assert.equal(reply.side.receipts[0].state, 'queued');
   assert.doesNotMatch(reply.text, /the worker read it|I passed it on/);
-  assert.match(reply.text, /not confirmed reading it yet/);
+  assert.match(reply.text, /Queued for the worker\./);
   assert.equal(takeSteer(b.bots.folder(b.id)).length, 1);
   b.release();
   await until(() => !b.bots.running.has(b.id));
