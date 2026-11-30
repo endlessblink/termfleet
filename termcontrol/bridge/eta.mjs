@@ -26,6 +26,58 @@ export function durationsFromBots(botsDir) {
 const pick = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 const mins = (ms) => Math.max(1, Math.round(ms / MIN));
 
+/** S2.59: structured wait estimate naming who we wait for (machine or Noam), a time range (even with thin history), and slipped-estimate detection. */
+export function waitEstimate({ waitingFor = 'machine', runningMs = 0, durations = [] } = {}) {
+  const runningMinutes = mins(runningMs);
+  if (waitingFor === 'noam') {
+    return {
+      waitingFor: 'noam',
+      runningMinutes,
+      minMinutes: null,
+      maxMinutes: null,
+      slipped: false,
+      summary: 'Waiting on Noam for an answer or decision.',
+    };
+  }
+  const sorted = [...durations].sort((a, b) => a - b);
+  if (sorted.length < 3) {
+    const minMinutes = Math.max(1, 2);
+    const maxMinutes = Math.max(minMinutes + 2, 8);
+    const slipped = runningMinutes > maxMinutes;
+    return {
+      waitingFor: 'machine',
+      runningMinutes,
+      minMinutes,
+      maxMinutes,
+      slipped,
+      summary: slipped
+        ? `Waiting on machine (running ${runningMinutes} min — past the initial ${minMinutes}–${maxMinutes} min estimate; still running, will report as soon as it finishes).`
+        : `Waiting on machine (running ${runningMinutes} min; typical initial range ${minMinutes}–${maxMinutes} min, thin history).`,
+    };
+  }
+  const typical = pick(sorted, 0.5), slow = pick(sorted, 0.8), fast = pick(sorted, 0.2);
+  if (runningMs > slow) {
+    return {
+      waitingFor: 'machine',
+      runningMinutes,
+      minMinutes: mins(fast),
+      maxMinutes: mins(slow),
+      slipped: true,
+      summary: `Waiting on machine (running ${runningMinutes} min — slipped past the usual ${mins(typical)} min / ${mins(slow)} min range across ${sorted.length} past runs; will update as soon as state changes).`,
+    };
+  }
+  const minLeft = Math.max(1, mins(fast - runningMs));
+  const maxLeft = Math.max(minLeft, mins(slow - runningMs));
+  return {
+    waitingFor: 'machine',
+    runningMinutes,
+    minMinutes: minLeft,
+    maxMinutes: maxLeft,
+    slipped: false,
+    summary: `Waiting on machine (running ${runningMinutes} min; about ${minLeft}–${maxLeft} min left based on ${sorted.length} past runs).`,
+  };
+}
+
 /** The timing line for one running agent, as facts the bot turns into a plain answer. */
 export function timingLine(runningMs, durations = []) {
   const running = mins(runningMs);

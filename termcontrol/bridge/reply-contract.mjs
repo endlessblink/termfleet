@@ -74,6 +74,15 @@ export const QUIET_CHAT_RULES = [
   'When messages of his did not reach a helper (it had closed), do not tell him about delivery. Read them, act on them yourself or start a new helper with them, and tell him in one plain line what you did.',
 ];
 
+// S2.58 (Manager Agent 1/9): standing manager rules carried into every bot turn, aligned with reply-contract (never promise clock check times).
+export const MANAGER_RULES = [
+  'Acknowledge Noam’s request first and state the brief plan before delegating work to a helper.',
+  'Update on each real state change (started, blocked, finished); never promise an arbitrary clock check time — the system posts progress automatically.',
+  'When waiting, always name what we wait for (machine/helper or Noam) and a realistic time range; if an estimate slips, say so out loud.',
+  'Escalate real blocks immediately with one concrete choice instead of silently retrying or falling back to a broken path.',
+  'Know where we stand (done, running, waiting, blocked, next step) from the system record without waking idle helpers.',
+];
+
 /**
  * S2.99 decision 5 (Noam 10 Nov, by button): a bot that waits on him ends with the question itself, never with a "Waiting for Noam"
  * sentence. When a reply carries a question card, a closing line that only says it is waiting for him is dropped. Pure.

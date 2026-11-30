@@ -16,7 +16,7 @@ import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createHash, randomUUID } from 'node:crypto';
@@ -52,7 +52,7 @@ import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
 import { inputReach } from './agent-input.mjs';
 import { normalizeStartupPolicy } from './startup-policy.mjs';
-import { work as boardWorkOverview, folders as boardFoldersOverview } from '../../tools/master-plan-board/overview.mjs';
+import { buildWhereWeStand } from './where-we-stand.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
 import { hasVerifiedHelperClosure } from '../../scripts/lib/helper-close-disposition.mjs';
 import { createBotBatchSnapshot } from './bot-batch-snapshot.mjs';
@@ -1234,9 +1234,25 @@ const handle = async (req, res) => {
     const heartbeat=setInterval(()=>res.write(': heartbeat\n\n'),15000);
     req.on('close',()=>{unsubscribe();clearInterval(heartbeat);});return;
   }
+  if (url.pathname === '/api/where-we-stand' && req.method === 'GET') {
+    const inventory = await currentPanes();
+    const panes = inventory.panes.map((p) => ({
+      ...p,
+      ...(p.provider && p.provider !== 'shell' && p.providerPresence ? { inputReach: inputReach(p) } : {}),
+    }));
+    const pendingQuestions = bots.list().flatMap((b) => bots.pendingQuestionsFor?.(b.id) || []);
+    return json(res, 200, buildWhereWeStand({ panes, pendingQuestions }));
+  }
   if (url.pathname === '/api/board/work' && req.method === 'GET') {
     const cwd = String(url.searchParams.get('cwd') || path.resolve(here, '..', '..'));
     try {
+      const candidates = [
+        path.resolve(here, '../../tools/master-plan-board/overview.mjs'),
+        path.join(os.homedir(), '.local/share/master-plan/board/overview.mjs'),
+      ];
+      const modPath = candidates.find((p) => fs.existsSync(p));
+      if (!modPath) return json(res, 200, { project: path.basename(cwd), lines: [], folderLines: [] });
+      const { work: boardWorkOverview, folders: boardFoldersOverview } = await import(pathToFileURL(modPath).href);
       const lines = boardWorkOverview({ cwd });
       const folderLines = boardFoldersOverview({ cwd });
       return json(res, 200, { project: path.basename(cwd), lines, folderLines });
