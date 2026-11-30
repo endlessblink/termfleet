@@ -106,3 +106,65 @@ test('chat UI hugs user bubble, attaches 👀 badge unclipped, and isolates LTR 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('mobile terminals tab second row does not overlap usage-line', async ({ page }) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-mob-row2-'));
+  const configDir = path.join(dir, 'config');
+  const botsHome = path.join(dir, 'home');
+  fs.mkdirSync(configDir);
+  fs.mkdirSync(botsHome);
+  const port = 7900 + Math.floor(Math.random() * 200);
+  const base = `http://127.0.0.1:${port}`;
+  const server = spawn(process.execPath, ['termcontrol/bridge/server.mjs'], {
+    env: {
+      ...process.env,
+      TC_PORT: String(port),
+      TC_CONFIG_DIR: configDir,
+      TC_HOST: '127.0.0.1',
+      TC_BOTS_HOME: botsHome,
+      TC_NO_AGENT_HEALTH: '1',
+      TC_NO_WATCHDOG: '1',
+    },
+    stdio: 'ignore',
+  });
+
+  try {
+    for (let i = 0; i < 80; i++) {
+      try {
+        await fetch(`${base}/login`);
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'terminals'));
+    await page.goto(base);
+    await page.evaluate(() => {
+      (document.querySelector('#email') as HTMLInputElement).value = 'owner@example.test';
+      (document.querySelector('#password') as HTMLInputElement).value = 'synthetic-password';
+      document.querySelector('form')?.requestSubmit();
+    });
+    await page.waitForSelector('.fleet-content[data-tab="terminals"]');
+
+    const fleetbarBox = await page.locator('.fleet-content .fleetbar').boundingBox();
+    const toolsBox = await page.locator('.fleet-content .fleet-tools').boundingBox();
+    expect(fleetbarBox).toBeTruthy();
+    expect(toolsBox).toBeTruthy();
+
+    const usageCount = await page.locator('.fleet-content .usage-line').count();
+    if (usageCount > 0) {
+      const usageBox = await page.locator('.fleet-content .usage-line').boundingBox();
+      expect(usageBox).toBeTruthy();
+      expect(usageBox!.y + usageBox!.height).toBeLessThanOrEqual(fleetbarBox!.y + 1);
+      expect(usageBox!.y + usageBox!.height).toBeLessThanOrEqual(toolsBox!.y + 1);
+    }
+
+    fs.mkdirSync('.captures', { recursive: true });
+    await page.screenshot({ path: '.captures/mobile-terminals-row2.png' });
+  } finally {
+    server.kill('SIGKILL');
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
