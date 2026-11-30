@@ -207,7 +207,13 @@ function apply(release, links) {
     fs.renameSync(`${p}.tf-new`, p);
   }
   execFileSync('systemctl', ['--user', 'daemon-reload']);
-  execFileSync('systemctl', ['--user', 'restart', unit], { timeout: 180000 });
+  try {
+    execFileSync('systemctl', ['--user', 'restart', unit], { timeout: 180000 });
+  } catch (firstError) {
+    // TF-238 (S2.121): retry once if the first restart raced the old bridge exiting, never skipping the health check.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);
+    execFileSync('systemctl', ['--user', 'restart', unit], { timeout: 180000 });
+  }
 }
 
 async function healthy() {
@@ -247,7 +253,11 @@ async function ship(yes) {
   if (from === dest) { say('Already live.'); return; }
   if (!yes) { say(`Would switch ${from} -> ${dest}. Run again with --yes.`); return; }
   const saved = record(`before shipping ${path.basename(dest)}`);
-  apply(dest, retarget(releaseLinks(), dest));
+  try {
+    apply(dest, retarget(releaseLinks(), dest));
+  } catch (restartError) {
+    say(`Restart reported an error (${restartError.message || restartError}); running health check before deciding.`);
+  }
   if (await healthy()) {
     say(`Live: ${dest}\nUndo: node scripts/tf-release.mjs rollback --yes (restores ${path.basename(from)})`);
     // D101: an advisory second-model review runs detached after the ship; it never delays or blocks anything. Off: TERMFLEET_FIX_REVIEW=off or ~/.config/termfleet/fix-review.off

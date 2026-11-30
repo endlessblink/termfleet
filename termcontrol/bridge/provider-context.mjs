@@ -217,8 +217,19 @@ export function receiptPrompt(context) {
 
 export function verifyReceipt(context, text) {
   try {
-    const actual = JSON.parse(String(text).trim()), expected = context.receipt;
-    return Object.keys(actual).length === Object.keys(expected).length && Object.entries(expected).every(([key, value]) => JSON.stringify(actual[key]) === JSON.stringify(value));
+    let raw = String(text ?? '').trim();
+    // S2.3b: Claude frequently wraps a JSON receipt in ```json ... ``` fences.
+    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenced) raw = fenced[1].trim();
+    else if (!raw.startsWith('{')) {
+      const start = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      if (start >= 0 && end > start) raw = raw.slice(start, end + 1).trim();
+    }
+    const actual = JSON.parse(raw), expected = context.receipt;
+    return actual !== null && typeof actual === 'object' && !Array.isArray(actual)
+      && Object.keys(actual).length === Object.keys(expected).length
+      && Object.entries(expected).every(([key, value]) => JSON.stringify(actual[key]) === JSON.stringify(value));
   } catch { return false; }
 }
 
