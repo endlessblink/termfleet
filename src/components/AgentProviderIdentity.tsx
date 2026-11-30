@@ -35,6 +35,14 @@ export function OpenCodeMark({ size = 13 }: { size?: number }) {
   );
 }
 
+export function AgyMark({ size = 13 }: { size?: number }) {
+  return (
+    <svg data-testid="agent-provider-logo-agy" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="M12 3L4 20h3.5l2-4.5h5l2 4.5H20L12 3zm0 5.5L13.8 13h-3.6L12 8.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function ShellPromptMark({ size = 13 }: { size?: number }) {
   return (
     <svg

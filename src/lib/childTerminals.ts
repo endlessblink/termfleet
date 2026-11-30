@@ -1,6 +1,8 @@
 import type { AgentProvider, CanvasNode, Tab, ManagedAgentLaunch } from "./types";
 import type { HandoffDescriptor } from "./handoffFreshness";
 import { findFreeCanvasSpot, projectTerminalPlacement, type CanvasPosition } from "./canvasArrange.ts";
+import { getProviderCommand } from "./providerConfig";
+import { buildAgyStartupCommand } from "../stores/workspaceTabHelpers";
 
 // FEATURE-64: an agent running in a TermFleet pane asks for a child agent in its
 // own visible terminal. The request names the parent by the pane's own
@@ -16,7 +18,7 @@ export const MAX_CHILD_TASK_LENGTH = 4000;
 /** Requests older than this were abandoned by their CLI and must not appear later. */
 export const CHILD_REQUEST_MAX_AGE_MS = 5 * 60_000;
 
-const CHILD_PROVIDERS: readonly AgentProvider[] = ["claude", "codex", "opencode", "shell"];
+const CHILD_PROVIDERS: readonly AgentProvider[] = ["claude", "codex", "opencode", "agy", "shell"];
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const RUNTIME_PANE_ID = new RegExp(`^terminal-(${UUID})-(${UUID})$`, "i");
 
@@ -434,6 +436,13 @@ export function childStartupCommand(
     if (model) flags.push(`-m ${shellQuote(model)}`);
     if (effort) flags.push(`-c ${shellQuote(`model_reasoning_effort=${effort}`)}`);
     start = flags.length ? `codex ${flags.join(" ")} ${quoted}` : `codex ${quoted}`;
+  } else if (provider === "agy") {
+    start = buildAgyStartupCommand(getProviderCommand("agy"), {
+      model,
+      effort,
+      task,
+      quoteFn: shellQuote,
+    });
   } else {
     start = `${provider} ${quoted}`;
   }

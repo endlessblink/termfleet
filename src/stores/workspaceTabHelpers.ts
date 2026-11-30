@@ -1,4 +1,5 @@
 import type { AgentProvider, Tab, WorkstreamLaunchProfile } from "../lib/types";
+import { getProviderCommand } from "../lib/providerConfig";
 
 export interface ClosedRestoreTargetShape {
   cwd: string;
@@ -23,6 +24,29 @@ export function restoreTargetForTab(
   };
 }
 
+export function buildAgyStartupCommand(
+  baseCommand: string,
+  {
+    model,
+    effort,
+    task,
+    quoteFn,
+  }: {
+    model?: string;
+    effort?: string;
+    task?: string;
+    quoteFn: (value: string) => string;
+  },
+): string {
+  const trimmedBase = baseCommand.trim() || "agy";
+  const args: string[] = [];
+  if (model?.trim()) args.push(`--model ${quoteFn(model.trim())}`);
+  if (effort?.trim()) args.push(`--effort ${quoteFn(effort.trim())}`);
+  if (task?.trim()) args.push(`-i ${quoteFn(task)}`);
+  const envPrefix = `TC_CONFIG_DIR="\${TC_CONFIG_DIR:-$HOME/.config/termcontrol}" MASTER_PLAN_HOME="\${MASTER_PLAN_HOME:-$HOME/.local/share/master-plan}"`;
+  return args.length ? `${envPrefix} ${trimmedBase} ${args.join(" ")}` : `${envPrefix} ${trimmedBase}`;
+}
+
 export function startupCommandForAgent(
   provider: AgentProvider,
   command: string | undefined,
@@ -30,6 +54,13 @@ export function startupCommandForAgent(
   mission: string,
   quoteFn: (value: string) => string,
 ) {
+  if (provider === "agy") {
+    const resolved = command?.trim() || getProviderCommand("agy");
+    return buildAgyStartupCommand(resolved, {
+      task: launchProfile === "terminal" ? undefined : mission,
+      quoteFn,
+    });
+  }
   if (!command) return undefined;
   if (launchProfile === "terminal") return command;
   const quotedMission = quoteFn(mission);

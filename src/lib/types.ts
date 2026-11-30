@@ -201,7 +201,7 @@ export interface EarlierSession {
 }
 
 export type WorkstreamKind = "terminal" | "agent";
-export type AgentProvider = "codex" | "claude" | "opencode" | "shell";
+export type AgentProvider = "codex" | "claude" | "opencode" | "agy" | "shell";
 export interface ManagedAgentLaunch {
   version: 1;
   provider: Exclude<AgentProvider, "shell">;

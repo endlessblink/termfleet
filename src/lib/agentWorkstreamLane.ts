@@ -300,6 +300,7 @@ export function needsAgentProofRequest(workstream?: Pick<WorkstreamMetadata, "ph
 
 function providerLabel(provider?: string) {
   if (provider === "opencode") return "OpenCode";
+  if (provider === "agy") return "AGY";
   if (provider === "claude") return "Claude";
   if (provider === "shell") return "Shell";
   return "Codex";

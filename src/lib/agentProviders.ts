@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getProviderCommand, loadProvidersConfig } from "./providerConfig";
 import type { AgentProvider } from "./types";
 
 export interface AgentProviderDefinition {
@@ -60,6 +61,17 @@ export const AGENT_PROVIDERS: Record<AgentProvider, AgentProviderDefinition> = {
     controlProtocol: "TermFleet prompt queue plus PTY Ctrl-C/kill fallback.",
     structuredStatus: false,
   },
+  agy: {
+    id: "agy",
+    label: "Antigravity (AGY)",
+    command: "agy",
+    launchMode: "interactive CLI",
+    readinessCheck: "PATH check only; auth/session readiness is confirmed by CLI output.",
+    authCheck: "CLI output scan for login, API key, OAuth, or sign-in prompts.",
+    stopBehavior: "PTY interrupt/kill until provider-native cancel is available.",
+    controlProtocol: "TermFleet prompt queue plus PTY Ctrl-C/kill fallback.",
+    structuredStatus: false,
+  },
   shell: {
     id: "shell",
     label: "Shell",
@@ -81,7 +93,13 @@ export function providerDefinition(provider: AgentProvider) {
 }
 
 export async function checkAgentProvider(provider: AgentProvider): Promise<AgentProviderAvailability> {
-  const definition = providerDefinition(provider);
+  if (provider === "agy") {
+    await loadProvidersConfig();
+  }
+  const baseDefinition = providerDefinition(provider);
+  const definition = provider === "agy"
+    ? { ...baseDefinition, command: getProviderCommand("agy") }
+    : baseDefinition;
   if (provider === "shell") {
     return { ...definition, available: true, message: "Built-in shell workstream" };
   }

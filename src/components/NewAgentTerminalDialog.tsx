@@ -8,11 +8,12 @@ import { createAgentWorkstream, createAgentWorkstreamRunId, createDefaultTab, us
 import { childStartupCommand } from '../lib/childTerminals';
 import type { AgentProvider, WorkstreamIsolationMode, WorkstreamLaunchProfile } from '../lib/types';
 import { focusTerminal } from '../lib/terminalNavigationActions';
-import { ClaudeCodeMark, CodexMark, OpenCodeMark, ShellPromptMark } from './AgentProviderIdentity';
+import { ClaudeCodeMark, CodexMark, OpenCodeMark, AgyMark, ShellPromptMark } from './AgentProviderIdentity';
 
 const AGENTS:Array<{id:AgentProvider;name:string;line:string;mark:ReactNode}>=[
  {id:'claude',name:'Claude',line:'Anthropic’s coding agent',mark:<ClaudeCodeMark size={26}/>},
  {id:'codex',name:'Codex',line:'OpenAI’s coding agent',mark:<CodexMark size={26}/>},
+ {id:'agy',name:'AGY',line:'Antigravity CLI agent',mark:<AgyMark size={26}/>},
  {id:'opencode',name:'OpenCode',line:'Open-source agent, any model',mark:<OpenCodeMark size={26}/>},
  {id:'shell',name:'Shell',line:'A plain terminal, no agent',mark:<ShellPromptMark size={26}/>},
 ];

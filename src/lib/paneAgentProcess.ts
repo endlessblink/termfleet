@@ -12,7 +12,7 @@ import type { AgentProvider } from "./types";
  * actually work. This asks the operating system instead, so a hand-started agent is
  * recognised with no setup, no restart, and no cooperation from the agent.
  */
-const KNOWN_PROVIDERS = new Set<AgentProvider>(["opencode", "claude", "codex"]);
+const KNOWN_PROVIDERS = new Set<AgentProvider>(["opencode", "claude", "codex", "agy"]);
 
 function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;

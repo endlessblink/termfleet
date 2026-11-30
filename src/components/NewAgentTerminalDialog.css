@@ -35,6 +35,7 @@
 .new-agent-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: transparent; border: 0; color: var(--text-1); }
 .new-agent-agent[data-provider="codex"] .new-agent-mark, .new-agent-mark[data-provider="codex"] { color: #e8e8ea; }
 .new-agent-agent[data-provider="opencode"] .new-agent-mark, .new-agent-mark[data-provider="opencode"] { color: #c9c9ce; }
+.new-agent-agent[data-provider="agy"] .new-agent-mark, .new-agent-mark[data-provider="agy"] { color: #60a5fa; }
 .new-agent-agent[data-provider="shell"] .new-agent-mark, .new-agent-mark[data-provider="shell"] { color: var(--state-running); }
 
 .new-agent-agent-text { display: grid; justify-items: center; min-width: 0; }

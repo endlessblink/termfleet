@@ -97,6 +97,8 @@ export function agentReconnectCommand(target: AgentRecoveryTarget): string {
       return `claude --resume ${target.sessionId}`;
     case "opencode":
       return `opencode --session ${target.sessionId}`;
+    case "agy":
+      return `TC_CONFIG_DIR="\${TC_CONFIG_DIR:-$HOME/.config/termcontrol}" MASTER_PLAN_HOME="\${MASTER_PLAN_HOME:-$HOME/.local/share/master-plan}" agy --resume ${target.sessionId}`;
   }
 }
 

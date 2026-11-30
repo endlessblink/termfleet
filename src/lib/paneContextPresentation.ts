@@ -77,7 +77,7 @@ export function presentPaneGoal(input: {
   return result('','unknown','missing');
 }
 
-const DECLARED_ONLY_PROVIDERS = new Set(['claude', 'codex', 'opencode']);
+const DECLARED_ONLY_PROVIDERS = new Set(['claude', 'codex', 'opencode', 'agy']);
 
 /** Agent panes follow the declared-only rule (TF-091); shell panes keep their own ladder. */
 export function isDeclaredOnlyPane(summary?: WorkstreamStatusSummary): boolean {
