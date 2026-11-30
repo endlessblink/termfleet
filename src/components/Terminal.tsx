@@ -113,6 +113,7 @@ refreshProjectRootFromActiveTerminal,
 useWorkspaceStore,
 } from "../stores/workspace";
 import { AgentSleepPanel,KeepAwakeToggle,useAgentSleep } from "./AgentSleepPanel";
+import { usePluginEnabled } from "../plugins/pluginStore";
 import { RequestsRail } from "./RequestsRail";
 import { TerminalCanvas } from "./TerminalCanvas";
 
@@ -162,6 +163,7 @@ export function TerminalComponent({
   renderScale = 1,
   mapProjection = false,
 }: TerminalProps) {
+  const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const containerRef = useRef<HTMLDivElement>(null);
   const questShellRef = useRef<HTMLDivElement>(null);
   const [containerElement, setContainerElement] =
@@ -2303,7 +2305,7 @@ export function TerminalComponent({
         <span className="terminal-block-marker" />
         <span className="terminal-block-context-dot" />
       </div>
-      {canvasMode && agentSleep.state !== "awake" ? (
+      {canvasMode && agentProvidersPluginEnabled && agentSleep.state !== "awake" ? (
         <AgentSleepPanel
           record={agentSleep.record}
           pending={agentSleep.state === "unknown"}

@@ -5,6 +5,7 @@ import { CanvasSidebar } from "./CanvasSidebar";
 import { AgentOperationsBoard } from "./AgentOperationsBoard";
 import { GitMonitoringView } from "./GitMonitoringView";
 import { AgentsView } from "./AgentsView";
+import { usePluginEnabled, usePluginStore } from "../plugins/pluginStore";
 
 const MagicCanvas = lazy(() => import("./MagicCanvas").then((module) => ({ default: module.MagicCanvas })));
 const SplitPaneLayout = lazy(() => import("./SplitPane").then((module) => ({ default: module.SplitPaneLayout })));
@@ -183,6 +184,8 @@ function SplitWorkspace({
 }
 
 export function WorkspaceSurface() {
+  const termControlEnabled = usePluginEnabled("termcontrol");
+  const setPluginEnabled = usePluginStore((state) => state.setPluginEnabled);
   const activeTab = useWorkspaceStore((state) =>
     state.tabs.find((tab) => tab.id === state.activeTabId),
   );
@@ -267,7 +270,42 @@ export function WorkspaceSurface() {
         )}
         {effectiveWorkspaceMode === "agents" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
-            <AgentsView />
+            {termControlEnabled ? (
+              <AgentsView />
+            ) : (
+              <div
+                dir="rtl"
+                style={{
+                  height: "100%",
+                  display: "grid",
+                  placeItems: "center",
+                  padding: 24,
+                  color: "var(--text-secondary, #9a9aa2)",
+                  textAlign: "center",
+                }}
+              >
+                <div style={{ display: "grid", gap: 12, justifyItems: "center" }}>
+                  <div style={{ fontSize: 15, color: "var(--text-primary, #ececee)" }}>
+                    תוסף השלט הסלולרי והבוטים (`termcontrol`) כבוי כרגע.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPluginEnabled("termcontrol", true)}
+                    style={{
+                      padding: "8px 16px",
+                      borderRadius: 10,
+                      border: "1px solid var(--border-subtle, #3a3a40)",
+                      background: "var(--accent-fill, #d97757)",
+                      color: "#141414",
+                      fontWeight: 500,
+                      cursor: "pointer",
+                    }}
+                  >
+                    הפעל תוסף TermControl
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
         {effectiveWorkspaceMode === "tasks" && (

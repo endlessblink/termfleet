@@ -77,6 +77,7 @@ STATUS_LABELS
 import { AgentTaskSidebar,PaneContextMenu,PaneToolbar,ResizeHandle,STATUS_COLORS } from "./SplitPaneParts";
 import { TerminalComponent } from "./Terminal";
 import { TokenBudgetIndicator } from "./TokenBudgetIndicator";
+import { usePluginEnabled } from "../plugins/pluginStore";
 
 interface SplitPaneLayoutProps {
   tab: Tab;
@@ -157,6 +158,7 @@ function MeasuringFallback() {
 }
 
 export function SplitPaneLayout({ tab, sessionLabel }: SplitPaneLayoutProps) {
+  const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const groups = useWorkspaceStore((state) => state.groups);
   const panelColor = useWorkspaceStore(
     (state) =>
@@ -1074,7 +1076,7 @@ export function SplitPaneLayout({ tab, sessionLabel }: SplitPaneLayoutProps) {
                       <span data-testid="split-attention" data-attention-state={splitAttentionState} style={{display:"inline-flex",alignItems:"center",gap:6,fontSize:15,fontWeight:500,minHeight:28,color:splitAttention.color}}>
                         <StatusDot state={attentionToAgentState(splitAttentionState)} />{splitAttention.label}
                       </span>
-                      {budgetSignal && <TokenBudgetIndicator signal={budgetSignal} detailsAlign="left" onOpenModelPicker={()=>openCodexModelPicker(`terminal-${tab.id}-${paneId}`,paneTerminal?.id)} />}
+                      {agentProvidersPluginEnabled && budgetSignal && <TokenBudgetIndicator signal={budgetSignal} detailsAlign="left" onOpenModelPicker={()=>openCodexModelPicker(`terminal-${tab.id}-${paneId}`,paneTerminal?.id)} />}
                       <PaneToolbar paneId={paneId} tabId={tab.id} canClose={multiplePanes} visible={showActions} />
                     </div>
                     <PaneContextPanel goal={panelGoal} task={presentPaneTask(paneTerminal?.statusSummary ?? preferredPaneStatusSummary, isAgentPane?visibleAgentTaskLabel:shellTaskLabel ?? "Task not yet known")} now={panelNow} prefix="split-pane" compact title={paneTopic.text} />

@@ -2,7 +2,7 @@
 
 Date: 2026-11-30
 Owner: Noam
-Status: Phase 0 (Plugin Registry + Settings UI) and Phase 1 (`quests` pilot) BUILT & VERIFIED; ready for Phase 2 (`master-plan`) -> Phase 3 (`agent-providers`) -> Phase 4 (`termcontrol`).
+Status: ALL PHASES (0, 1 quests, 2 master-plan, 3 agent-providers, 4 termcontrol) BUILT & VERIFIED on `main`. Ready for optional `npm run release:install` when approved by Noam.
 
 ---
 

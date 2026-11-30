@@ -63,6 +63,7 @@ useWorkspaceStore
 import { StatusDot } from "../ui";
 import { AgentProviderIdentity,TerminalSignifier } from "./AgentProviderIdentity";
 import { BotsSidebarSection } from "./BotsSidebarSection";
+import { usePluginEnabled } from "../plugins/pluginStore";
 import { FolderPicker } from "./FolderPicker";
 import './MapUtilities.css';
 import { NewTerminalLaunchMenu } from "./WorkbenchSidebarMenus";
@@ -86,6 +87,7 @@ export function SessionsPanel({
     project: { id: string; name: string; emoji?: string },
   ) => void;
 }) {
+  const termControlPluginEnabled = usePluginEnabled("termcontrol");
   const tabs = useWorkspaceStore((state) => state.tabs);
   const groups = useWorkspaceStore((state) => state.groups);
   const pinnedProjects = useWorkspaceStore((state) => state.pinnedProjects);
@@ -793,7 +795,7 @@ export function SessionsPanel({
               </div>
             ) : (
               <div style={styles.projectGrid}>
-                <BotsSidebarSection />
+                {termControlPluginEnabled && <BotsSidebarSection />}
                 {projectModel.inUse.length > 0 && (
                   <section aria-labelledby="project-section-in-use">
                     <div

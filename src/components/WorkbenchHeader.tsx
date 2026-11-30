@@ -47,6 +47,7 @@ import { checkAgentProvider } from "../lib/agentProviders";
 import { promptWorkstreamIsolation, promptWorkstreamLaunchProfile, resolveWorkstreamOpsContext } from "../lib/workstreamOpsContext";
 import type { AgentProvider } from "../lib/types";
 import { PluginSlot } from "../plugins/PluginSlot";
+import { usePluginEnabled } from "../plugins/pluginStore";
 import { PluginsSettingsModal } from "./PluginsSettingsModal";
 import { copyCockpitPaneDetails } from "../lib/cockpitSnapshot";
 
@@ -70,6 +71,7 @@ export function WorkbenchHeader() {
   );
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const closeNewAgent = useCallback(() => setNewAgentOpen(false), []);
+  const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const closePlugins = useCallback(() => setPluginsOpen(false), []);
   useEffect(() => {
@@ -617,7 +619,7 @@ export function WorkbenchHeader() {
 
   return (
     <header className="workbench-header" style={styles.header}>
-      {newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} />}
+      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} />}
       <span
         className="workbench-header-context"
         style={styles.contextCrumb}

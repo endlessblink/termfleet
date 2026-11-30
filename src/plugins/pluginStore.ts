@@ -31,7 +31,7 @@ export function defaultPluginSettings(isExistingUser: boolean): PluginSettingsSt
     version: 1,
     enabled: {
       quests: false,
-      "master-plan": false,
+      "master-plan": true,
       "agent-providers": true,
       termcontrol: false,
     },

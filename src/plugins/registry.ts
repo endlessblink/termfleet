@@ -18,7 +18,7 @@ export const BUILT_IN_PLUGINS: readonly TermFleetPlugin[] = [
     hebrewName: "לוח משימות ותיאום סוכנים",
     description: "Project task board, task binding on map cards, Who Works on What, and per-project multi-agent git coordination.",
     hebrewDescription: "לוח משימות, קישור משימה לטרמינל, תצוגת מי עובד על מה, ותיאום סוכנים לכל פרויקט.",
-    defaultEnabledForNewUsers: false,
+    defaultEnabledForNewUsers: true,
     supportsPerProjectToggle: true,
   },
   {

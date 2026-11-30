@@ -120,6 +120,7 @@ import { TerminalComponent } from "./Terminal";
 import { TerminalBodyTaskSidebar } from "./TerminalBodyTaskSidebar";
 import { TerminalMapPreview } from "./TerminalMapPreview";
 import { TokenBudgetIndicator } from "./TokenBudgetIndicator";
+import { usePluginEnabled } from "../plugins/pluginStore";
 // A temporary status poll must not erase a pane's last accepted purpose. The key is
 // pane-owned, so one terminal can never borrow another terminal's Goal.
 const lastKnownPaneGoal = new Map<string, string>();
@@ -146,6 +147,8 @@ function CanvasNodeViewImpl({
   onOpenNodeLabelMenu: (nodeId: string, event: React.MouseEvent) => void;
   onPanStart: (event: React.MouseEvent) => void;
 }) {
+  const masterPlanPluginEnabled = usePluginEnabled("master-plan");
+  const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const groups = useWorkspaceStore((state) => state.groups);
   const selectedNodeId = useWorkspaceStore(
     (state) => state.canvasState.selectedNodeId,
@@ -2550,7 +2553,7 @@ function CanvasNodeViewImpl({
                   </span>
                 )}
               </span>
-              {terminalBudgetSignal && (
+              {agentProvidersPluginEnabled && terminalBudgetSignal && (
                 <TokenBudgetIndicator
                   signal={terminalBudgetSignal}
                   testId="canvas-terminal-token-budget"
@@ -2791,7 +2794,7 @@ function CanvasNodeViewImpl({
           removeCanvasNode={removeCanvasNode}
         />
       </div>
-      {taskPickerOpen && (
+      {masterPlanPluginEnabled && taskPickerOpen && (
         <CanvasNodeTaskBindingModal
           workspaceLabel={workspaceLabel}
           taskPlanPath={taskPlanPath}
@@ -2865,7 +2868,7 @@ function CanvasNodeViewImpl({
             style={styles.terminalBodyTaskContent}
             data-testid="canvas-terminal-task-content"
           >
-            {workstream?.kind === "agent" ? (
+            {agentProvidersPluginEnabled && workstream?.kind === "agent" ? (
               <CanvasNodeAgentCockpit
                 workstream={workstream}
                 terminalHeaderAttention={terminalHeaderAttention}
@@ -2895,7 +2898,7 @@ function CanvasNodeViewImpl({
         ) : (
           body
         )}
-        {node.type === "terminal" && (
+        {masterPlanPluginEnabled && node.type === "terminal" && (
           <TerminalBodyTaskSidebar
             rows={terminalBodyTasks}
             testIdPrefix={terminalBodyTaskPrefix}

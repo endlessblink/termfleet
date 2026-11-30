@@ -43,6 +43,7 @@ import {
   type ProjectTask,
 } from "./ProjectPlansBoardCard";
 import { WhoWorksOnWhatPanel } from "./WhoWorksOnWhatPanel";
+import { normalizeProjectKey, usePluginStore } from "../plugins/pluginStore";
 import "./ProjectPlansBoard.css";
 
 const INITIAL_VISIBLE_PER_COLUMN = 8;
@@ -118,6 +119,12 @@ export function ProjectPlansBoard() {
   const [taskQuery, setTaskQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [whoWorksView, setWhoWorksView] = useState(false);
+  const masterPlanProjects = usePluginStore((state) => state.settings.masterPlanProjects);
+  const setMasterPlanProjectEnabled = usePluginStore((state) => state.setMasterPlanProjectEnabled);
+  const selectedProjectBoardKey = normalizeProjectKey(selectedProject);
+  const projectBoardCoordinationOn = selectedProjectBoardKey
+    ? Boolean(masterPlanProjects[selectedProjectBoardKey])
+    : false;
   const [areaFilter, setAreaFilter] = useState<TaskAreaId | null>(null);
   const [ownerFilter, setOwnerFilter] = useState<OwnerFilterValue>("all");
   const [sortMode, setSortMode] = useState<BoardSortMode>("priority");
@@ -494,6 +501,23 @@ export function ProjectPlansBoard() {
               onChange={(event) => setTaskQuery(event.target.value)}
             />
           </label>
+
+          {selectedProjectBoardKey && (
+            <button
+              type="button"
+              className="tb-filt"
+              aria-pressed={projectBoardCoordinationOn}
+              title="הפעל או כבה תיאום סוכנים במקביל (master-plan-board) לפרויקט זה"
+              onClick={() =>
+                setMasterPlanProjectEnabled(
+                  selectedProjectBoardKey,
+                  !projectBoardCoordinationOn,
+                )
+              }
+            >
+              <span>{projectBoardCoordinationOn ? "תיאום סוכנים: פעיל" : "תיאום סוכנים: כבוי"}</span>
+            </button>
+          )}
 
           <button
             type="button"
