@@ -9,7 +9,7 @@ import {archiveItem,carriedItemSha,verifyArchiveItem,archiveRecipes} from './lib
 import {mutateCarried} from './lib/carried-store.mjs';
 
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const file=path.join(repo,'docs/plan-review/carried.json'),args=process.argv.slice(2),id=args.shift();
+const file=process.env.CARRIED_FILE || path.join(repo,'docs/plan-review/carried.json'),args=process.argv.slice(2),id=args.shift();
 const flags={},paneIds=[];
 try{
   if(!id || id.startsWith('--'))throw Error('Name one carried item; use --inspect to see exact candidates and the supported recipe.');

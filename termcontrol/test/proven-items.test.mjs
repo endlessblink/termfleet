@@ -27,11 +27,12 @@ test('unsupported items remain open with a concrete gap; known recipe cannot be 
   assert.equal(archiveRecipes[0].id,'TF-138');assert.ok(archiveRecipes[0].ownTest);assert.ok(archiveRecipes[0].scenario);
 });
 test('archive CLI refuses legacy proof flags and inspects duplicate identities without changing carried evidence',()=>{
-  const file=new URL('../../docs/plan-review/carried.json',import.meta.url),before=fs.readFileSync(file);
+  const file=new URL('../../docs/plan-review/carried-archive-2026-11.json',import.meta.url),before=fs.readFileSync(file);
   const command=new URL('../../scripts/archive-proven.mjs',import.meta.url).pathname;
-  const refused=spawnSync(process.execPath,[command,'TF-069','--proof','/tmp/nonexistent-proof'],{encoding:'utf8'});
+  const env={...process.env,CARRIED_FILE:file.pathname};
+  const refused=spawnSync(process.execPath,[command,'TF-069','--proof','/tmp/nonexistent-proof'],{encoding:'utf8',env});
   assert.equal(refused.status,2);assert.match(refused.stderr,/not archival authority/);
-  const inspect=spawnSync(process.execPath,[command,'TF-069','--inspect'],{encoding:'utf8'});
+  const inspect=spawnSync(process.execPath,[command,'TF-069','--inspect'],{encoding:'utf8',env});
   assert.equal(inspect.status,0,inspect.stderr);
   const candidates=JSON.parse(inspect.stdout).candidates;
   assert.equal(candidates.length,2);assert.notEqual(candidates[0].itemSha,candidates[1].itemSha);

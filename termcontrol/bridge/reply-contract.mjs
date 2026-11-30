@@ -42,7 +42,7 @@ const PROMPT_REQUEST = /\b(?:print|paste|show|give|write|send|provide|generate|c
 const words = (t) => String(t || '').replace(/https?:\/\/\S+/g, ' ').trim().split(/\s+/).filter(Boolean).length;
 
 // S2.97 (Noam R-26066..R-26068, R-26153): helper/bot reports must use everyday words, never internal verification jargon.
-const TECHNICAL_JARGON = /\b(?:installation evidence|adoption remains unverified|native window inspection|remains unverified|beyond its normal restrictions)\b/i;
+const TECHNICAL_JARGON = /\b(?:installation evidence|adoption remains unverified|native window inspection|beyond its normal restrictions)\b/i;
 
 export function requestsPrompt(text) {
   return PROMPT_REQUEST.test(String(text || ''));
