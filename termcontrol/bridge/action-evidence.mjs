@@ -85,20 +85,24 @@ export function createActionEvidence(db, { now = Date.now } = {}) {
   return { recordActionEvidence, queryActionEvidence, pendingActionDeliveries };
 }
 
+const isHighSignalEvent = event => !(event?.kind === 'tool' && event?.state === 'succeeded');
+
 /** Bounded per-item retrieval prevents noisy recent tools from burying another request. */
-export function retrieveActionEvidence({ query, bot_id, requests = [], now = Date.now(), maxAgeMs = 10 * 60_000 }) {
+export function retrieveActionEvidence({ query, bot_id, requests = [], now = Date.now(), maxAgeMs = 10 * 60_000, maxBytes = 16000 }) {
   try {
     const items = requests.slice(0, 15).map(item => {
-      const events = query({ bot_id, request_id: item.id, limit: 5 }).filter(e => e.bot_id === bot_id && e.request_ids?.includes(item.id));
+      const events = query({ bot_id, request_id: item.id, limit: 5 })
+        .filter(e => e.bot_id === bot_id && e.request_ids?.includes(item.id) && isHighSignalEvent(e))
+        .slice(0, 2);
       return { request_id: item.id, status: item.status, owner: item.where || null, assignment_receipt: item.delivery || null, ...(item.arrival ? { arrival: item.arrival } : {}),
         events, fresh: events.some(e => { const age = now - Date.parse(e.created_at); return age >= 0 && age <= maxAgeMs; }),
         missing: events.length ? 'Tool success is not product completion; no scheduling reason unless recorded.' : 'No recorded action outcome for this request.' };
     });
     const result = { available: true, generated_at: new Date(now).toISOString(), items, omitted: Math.max(0, requests.length - items.length),
-      recent: query({ bot_id, limit: 12 }).filter(e => e.bot_id === bot_id),
+      recent: query({ bot_id, limit: 12 }).filter(e => e.bot_id === bot_id && isHighSignalEvent(e)).slice(0, 3),
       coverage: 'Platform bot tools, turns, team delivery/start receipts and bot inbox writes only. Arbitrary terminal shell actions, hook consumption and unrecorded decisions are not covered.' };
     // Keep complete structured rows within a fixed prompt budget; never cut JSON mid-record.
-    while (Buffer.byteLength(JSON.stringify(result)) > 16000) {
+    while (Buffer.byteLength(JSON.stringify(result)) > maxBytes) {
       result.truncated = true;
       if (result.recent.length) { result.recent.pop(); continue; }
       const item = [...items].reverse().find(item => item.events.length);

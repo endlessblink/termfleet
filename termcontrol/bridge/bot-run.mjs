@@ -523,7 +523,7 @@ export function runBrain(bot, text, options = {}) {
       let nl;
       while ((nl = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, nl); buffer = buffer.slice(nl + 1);
-        if (!seenThread && line.includes('"thread.started"')) { seenThread = true; stamp('brain-thread-started'); }
+        if (!seenThread && line.includes('"thread.started"')) { seenThread = true; stamp(bot.sessions?.codex && !extras?.toolFreeRewrite ? 'brain-thread-resumed' : 'brain-thread-started'); }
         if (!seenMessage && line.includes('"agent_message"')) { seenMessage = true; stamp('brain-first-message'); }
         recordUsage(line);
         // An action is logged only once its call succeeded: a denied or failed call never happened.
