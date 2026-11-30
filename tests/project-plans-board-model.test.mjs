@@ -17,6 +17,8 @@ import {
   cleanTaskTitle,
   formatCardTitle,
   sortTasksForBoard,
+  projectCategoryFromRoot,
+  groupProjectsByCategory,
 } from "../src/lib/projectPlansBoardModel.ts";
 
 test("stableOrderedProjects never reorders projects when one is selected", () => {
@@ -163,4 +165,45 @@ test("formatCardTitle strips duplicate numbers, softens ALL CAPS, and moves pare
   const hebrew = formatCardTitle("לוח משימות שקט ושמיש");
   assert.equal(hebrew.headline, "לוח משימות שקט ושמיש");
   assert.equal(hebrew.overflow, null);
+});
+
+test("projectCategoryFromRoot and groupProjectsByCategory group projects into parent category folders cleanly", () => {
+  assert.equal(
+    projectCategoryFromRoot("/media/endlessblink/data/my-projects/ai-development/devops/termfleet"),
+    "devops",
+  );
+  assert.equal(
+    projectCategoryFromRoot("/media/endlessblink/data/my-projects/ai-development/bots+automation/desk"),
+    "bots+automation",
+  );
+  assert.equal(projectCategoryFromRoot("/home/endlessblink/my-projects/solo"), "כללי");
+
+  const roots = [
+    "/repo/devops/termfleet",
+    "/repo/bots+automation/desk",
+    "/repo/productivity/master-plan",
+    "/repo/devops/watchpost",
+  ];
+  const pins = ["/repo/devops/termfleet"];
+
+  const withPinnedSeparate = groupProjectsByCategory(roots, pins, { separatePinned: true });
+  assert.deepEqual(
+    withPinnedSeparate.map((g) => ({ id: g.id, roots: g.roots })),
+    [
+      { id: "__pinned__", roots: ["/repo/devops/termfleet"] },
+      { id: "bots+automation", roots: ["/repo/bots+automation/desk"] },
+      { id: "devops", roots: ["/repo/devops/watchpost"] },
+      { id: "productivity", roots: ["/repo/productivity/master-plan"] },
+    ],
+  );
+
+  const withoutSeparatePinned = groupProjectsByCategory(roots, pins, { separatePinned: false });
+  assert.deepEqual(
+    withoutSeparatePinned.map((g) => ({ id: g.id, roots: g.roots })),
+    [
+      { id: "bots+automation", roots: ["/repo/bots+automation/desk"] },
+      { id: "devops", roots: ["/repo/devops/termfleet", "/repo/devops/watchpost"] },
+      { id: "productivity", roots: ["/repo/productivity/master-plan"] },
+    ],
+  );
 });

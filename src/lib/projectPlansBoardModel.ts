@@ -377,3 +377,86 @@ export function sortTasksForBoard<T extends Pick<MasterPlanTask, "id" | "priorit
       a.id.localeCompare(b.id),
   );
 }
+
+const GENERIC_PARENT_DIRS = new Set([
+  "",
+  "home",
+  "users",
+  "endlessblink",
+  "media",
+  "data",
+  "my-projects",
+  "ai-development",
+  "projects",
+  "repos",
+  "workspace",
+  "scratch",
+]);
+
+/** Derive a clean category folder name from a project's parent directory on disk. */
+export function projectCategoryFromRoot(root: string): string {
+  const cleaned = String(root || "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  if (!cleaned) return "כללי";
+  const parts = cleaned.split("/").filter(Boolean);
+  if (parts.length < 2) return "כללי";
+  const parent = parts[parts.length - 2];
+  if (!parent || GENERIC_PARENT_DIRS.has(parent.toLowerCase())) {
+    return "כללי";
+  }
+  return parent;
+}
+
+export interface ProjectCategoryGroup {
+  id: string;
+  label: string;
+  isPinnedGroup?: boolean;
+  roots: string[];
+}
+
+export function groupProjectsByCategory(
+  roots: string[],
+  pinnedRoots: readonly string[],
+  options: { separatePinned?: boolean } = {},
+): ProjectCategoryGroup[] {
+  const separatePinned = Boolean(options.separatePinned);
+  const pinnedSet = new Set(pinnedRoots);
+  const pinnedList: string[] = [];
+  const byCategory = new Map<string, string[]>();
+
+  for (const root of roots) {
+    if (separatePinned && pinnedSet.has(root)) {
+      pinnedList.push(root);
+      continue;
+    }
+    const category = projectCategoryFromRoot(root);
+    const list = byCategory.get(category) ?? [];
+    list.push(root);
+    byCategory.set(category, list);
+  }
+
+  const groups: ProjectCategoryGroup[] = [];
+  if (pinnedList.length > 0) {
+    groups.push({
+      id: "__pinned__",
+      label: "מוצמדים",
+      isPinnedGroup: true,
+      roots: pinnedList,
+    });
+  }
+
+  const sortedCategories = [...byCategory.keys()].sort((a, b) => {
+    if (a === "כללי") return 1;
+    if (b === "כללי") return -1;
+    return a.localeCompare(b, "en", { sensitivity: "base" });
+  });
+
+  for (const cat of sortedCategories) {
+    groups.push({
+      id: cat,
+      label: cat,
+      roots: byCategory.get(cat) ?? [],
+    });
+  }
+
+  return groups;
+}

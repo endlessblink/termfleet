@@ -145,6 +145,50 @@
   width: 100%;
   min-width: 0;
 }
+.tb-cat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.tb-cat-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--tb-t2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: right;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.tb-cat-header:hover {
+  background: var(--tb-hover);
+  color: var(--tb-t1);
+}
+.tb-cat-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-cat-count {
+  font-size: 11px;
+  color: var(--tb-t3);
+  font-variant-numeric: tabular-nums;
+}
+.tb-cat-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 10px;
+}
 .tb-proj {
   display: flex;
   align-items: center;

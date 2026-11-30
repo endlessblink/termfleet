@@ -1,9 +1,11 @@
 import {
   AlertCircle,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Folder,
   Pin,
   RefreshCw,
   Search,
@@ -17,6 +19,7 @@ import {
   AREA_META,
   boardColumnForTask,
   calmColumnForTask,
+  groupProjectsByCategory,
   isWaitingOnNoam,
   isWorktreeProjectPath,
   matchesOwnerFilter,
@@ -45,6 +48,18 @@ import {
 import { WhoWorksOnWhatPanel } from "./WhoWorksOnWhatPanel";
 import { normalizeProjectKey, usePluginStore } from "../plugins/pluginStore";
 import "./ProjectPlansBoard.css";
+
+const COLLAPSED_CATEGORIES_KEY = "termfleet.projectBoard.collapsedCategories.v1";
+
+function loadCollapsedCategories(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(COLLAPSED_CATEGORIES_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 
 const INITIAL_VISIBLE_PER_COLUMN = 8;
 const SORT_MODES: BoardSortMode[] = ["priority", "newest", "id"];
@@ -345,6 +360,21 @@ export function ProjectPlansBoard() {
     });
   };
 
+  const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>(
+    () => loadCollapsedCategories(),
+  );
+  const toggleCategoryCollapsed = (categoryId: string) => {
+    setCollapsedCategories((current) => {
+      const next = { ...current, [categoryId]: !current[categoryId] };
+      try {
+        localStorage.setItem(COLLAPSED_CATEGORIES_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
   const isTermfleetProject = projectNameFromRoot(activeProject).toLowerCase() === "termfleet";
   const visibleColumnDefs = COLUMN_DEFS.filter((col) => !hiddenCols[col.id]);
   const boardGridColumns = visibleColumnDefs
@@ -403,58 +433,100 @@ export function ProjectPlansBoard() {
         </p>
 
         <nav className="tb-plist">
-          {visiblePickerProjects.map((root) => {
-            const active = root === activeProject;
-            const count = openCountByRoot[root] ?? 0;
-            const isPinned = pinnedRoots.includes(root);
-            return (
-              <div key={root} className="tb-proj-row">
-                <button
-                  type="button"
-                  className={`tb-proj${active ? " tb-proj--sel" : ""}`}
-                  aria-current={active ? "page" : undefined}
-                  title={root}
-                  onClick={() => chooseProject(root)}
-                >
-                  <ProjectThumb root={root} />
-                  <span className="tb-proj-meta">
-                    <span className="tb-proj-name tb-ltr">{projectNameFromRoot(root)}</span>
-                    <span className="tb-proj-count">
-                      {count > 0 ? `${count} משימות פתוחות` : "בלי משימות פתוחות"}
+          {(() => {
+            const renderProjectRow = (root: string) => {
+              const active = root === activeProject;
+              const count = openCountByRoot[root] ?? 0;
+              const isPinned = pinnedRoots.includes(root);
+              return (
+                <div key={root} className="tb-proj-row">
+                  <button
+                    type="button"
+                    className={`tb-proj${active ? " tb-proj--sel" : ""}`}
+                    aria-current={active ? "page" : undefined}
+                    title={root}
+                    onClick={() => chooseProject(root)}
+                  >
+                    <ProjectThumb root={root} />
+                    <span className="tb-proj-meta">
+                      <span className="tb-proj-name tb-ltr">{projectNameFromRoot(root)}</span>
+                      <span className="tb-proj-count">
+                        {count > 0 ? `${count} משימות פתוחות` : "בלי משימות פתוחות"}
+                      </span>
                     </span>
+                  </button>
+                  <span className="tb-proj-actions">
+                    <button
+                      type="button"
+                      className="tb-proj-act"
+                      data-copied={copiedProjectRoot === root}
+                      aria-label={`העתק נתיב של ${projectNameFromRoot(root)}`}
+                      title={copiedProjectRoot === root ? "הועתק!" : "העתק נתיב פרויקט"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onCopyProject(root);
+                      }}
+                    >
+                      {copiedProjectRoot === root ? <Check size={14} /> : <Copy size={13} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="tb-proj-act"
+                      aria-pressed={isPinned}
+                      aria-label={isPinned ? `הסר הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
+                      title={isPinned ? "הסר הצמדה" : "הצמד למוצמדים שלי"}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onTogglePin(root);
+                      }}
+                    >
+                      <Pin size={14} />
+                    </button>
                   </span>
-                </button>
-                <span className="tb-proj-actions">
+                </div>
+              );
+            };
+
+            if (projectQuery.trim()) {
+              return visiblePickerProjects.map(renderProjectRow);
+            }
+
+            const groups = groupProjectsByCategory(visiblePickerProjects, pinnedRoots, {
+              separatePinned: pickerTab === "all",
+            });
+
+            return groups.map((group) => {
+              const collapsed = Boolean(collapsedCategories[group.id]);
+              return (
+                <div key={group.id} className="tb-cat-group" data-category={group.id}>
                   <button
                     type="button"
-                    className="tb-proj-act"
-                    data-copied={copiedProjectRoot === root}
-                    aria-label={`העתק נתיב של ${projectNameFromRoot(root)}`}
-                    title={copiedProjectRoot === root ? "הועתק!" : "העתק נתיב פרויקט"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onCopyProject(root);
-                    }}
+                    className="tb-cat-header"
+                    aria-expanded={!collapsed}
+                    onClick={() => toggleCategoryCollapsed(group.id)}
                   >
-                    {copiedProjectRoot === root ? <Check size={14} /> : <Copy size={13} />}
+                    {collapsed ? (
+                      <ChevronLeft size={13} aria-hidden="true" />
+                    ) : (
+                      <ChevronDown size={13} aria-hidden="true" />
+                    )}
+                    {group.isPinnedGroup ? (
+                      <Pin size={13} aria-hidden="true" />
+                    ) : (
+                      <Folder size={13} aria-hidden="true" />
+                    )}
+                    <span className={`tb-cat-name${group.isPinnedGroup || group.label === "כללי" ? "" : " tb-ltr"}`}>
+                      {group.label}
+                    </span>
+                    <span className="tb-cat-count">{group.roots.length}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="tb-proj-act"
-                    aria-pressed={isPinned}
-                    aria-label={isPinned ? `הסר הצמדה של ${projectNameFromRoot(root)}` : `הצמד את ${projectNameFromRoot(root)}`}
-                    title={isPinned ? "הסר הצמדה" : "הצמד למוצמדים שלי"}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onTogglePin(root);
-                    }}
-                  >
-                    <Pin size={14} />
-                  </button>
-                </span>
-              </div>
-            );
-          })}
+                  {!collapsed && (
+                    <div className="tb-cat-items">{group.roots.map(renderProjectRow)}</div>
+                  )}
+                </div>
+              );
+            });
+          })()}
         </nav>
 
         {planlessCount > 0 && (
