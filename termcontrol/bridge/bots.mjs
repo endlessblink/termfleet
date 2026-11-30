@@ -4407,13 +4407,14 @@ export class Bots {
     // S2.22: named sections of the prompt. section(name) marks where the NEXT append starts, so the recorded prompt can be cut back into its pieces.
     const sections = [{ name: 'message', from: 0 }];
     const section = (name) => sections.push({ name, from: text.length });
-    let identity = this.read(id);
-    if (identity && identity.generationId == null) {
-      const migrated = this.initializeLegacyGeneration(id, { generationId: null, ownerMessageId: this.messages(id).findLast(m => m.role === 'operator')?.id || null, provider: identity.active || identity.provider });
-      if (migrated.ok) identity = migrated.bot;
+    const identity = this.read(id);
+    if (identity && (typeof identity.generationId !== 'string' || !identity.generationId.trim())) {
+      const legacyMsg = 'This legacy bot needs an authenticated identity update or a fresh owner message before execution.';
+      if (this.messages(id).at(-1)?.role === 'error' && this.messages(id).at(-1)?.text === legacyMsg) {
+        return { error: legacyMsg, suppressed: true };
+      }
+      return { error: legacyMsg };
     }
-    if (identity && (typeof identity.generationId !== 'string' || !identity.generationId.trim()))
-      return { error: 'This legacy bot needs an authenticated identity update or a fresh owner message before execution.' };
     if (this.read(id)?.providerSwitch) {
       const transferError = await this.verifyProviderChange(id);
       if (transferError) return transferError;
