@@ -20,6 +20,7 @@ import {
   PanelBottom,
   PanelRight,
   Plus,
+  Puzzle,
   Rocket,
   RotateCcw,
   Search,
@@ -45,7 +46,8 @@ import { terminalHasKeyboardFocus } from "../lib/terminalFocus";
 import { checkAgentProvider } from "../lib/agentProviders";
 import { promptWorkstreamIsolation, promptWorkstreamLaunchProfile, resolveWorkstreamOpsContext } from "../lib/workstreamOpsContext";
 import type { AgentProvider } from "../lib/types";
-import { GamificationPanel } from "./GamificationPanel";
+import { PluginSlot } from "../plugins/PluginSlot";
+import { PluginsSettingsModal } from "./PluginsSettingsModal";
 import { copyCockpitPaneDetails } from "../lib/cockpitSnapshot";
 
 type CommandAction = BaseCommandAction & { Icon: typeof Terminal };
@@ -68,6 +70,8 @@ export function WorkbenchHeader() {
   );
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const closeNewAgent = useCallback(() => setNewAgentOpen(false), []);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const closePlugins = useCallback(() => setPluginsOpen(false), []);
   useEffect(() => {
     const open = () => setNewAgentOpen(true);
     window.addEventListener("workspace:new-agent-terminal", open);
@@ -377,6 +381,18 @@ export function WorkbenchHeader() {
         run: () => {
           window.dispatchEvent(new Event(CONNECT_AGENTS_EVENT));
           setCommandStatus("connecting agents");
+        },
+      },
+      {
+        id: "manage-built-in-plugins",
+        label: "Manage Built-in Plugins",
+        detail: "Enable or disable quests, master-plan, agent-providers, termcontrol",
+        keywords: ["plugins", "extensions", "settings", "תוספים", "master-plan", "quests"],
+        scope: "actions",
+        Icon: Puzzle,
+        run: () => {
+          setPluginsOpen(true);
+          setCommandStatus("plugins");
         },
       },
       {
@@ -700,7 +716,22 @@ export function WorkbenchHeader() {
         <Copy size={16} strokeWidth={1.7} />
         {copyStatus && <span className="workbench-copy-status" aria-live="polite">{copyStatus}</span>}
       </button>
-      {workstreamQuestEnabled && <GamificationPanel />}
+      <button
+        type="button"
+        className="workbench-copy-pane-details workbench-icon-button"
+        title="Built-in plugins (תוספים מובנים)"
+        aria-label="Manage built-in plugins"
+        onClick={() => setPluginsOpen(true)}
+      >
+        <Puzzle size={16} strokeWidth={1.7} />
+      </button>
+      <PluginSlot slot="headerActions" />
+      <PluginsSettingsModal
+        open={pluginsOpen}
+        onClose={closePlugins}
+        activeProjectRoot={useWorkspaceStore.getState().projectRoot}
+        activeProjectName={projectLabel}
+      />
       {commandOpen && (
         <div className="workbench-command-menu" style={styles.menu}>
           <div style={styles.scopeRow}>
