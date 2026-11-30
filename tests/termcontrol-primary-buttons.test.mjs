@@ -13,4 +13,7 @@ test('TermControl primary buttons (+ new, submit, approve) use Option B Crisp Ou
   assert.match(html, /\.fleet-primary,\.fleetbar \.global-new-agent\{[^}]*background:var\(--btn-primary-bg\)/);
   assert.match(html, /\.bot-head-actions \.head-new\{[^}]*background:var\(--btn-primary-bg\)/);
   assert.match(html, /\.q-submit\{[^}]*background:var\(--btn-primary-bg\)/);
+  assert.match(html, /dialog\.room-dialog\.bot-sheet \.room-actions :is\(\.room-next,\.room-create\)\{[^}]*background:var\(--btn-primary-bg\)/);
+  assert.match(html, /\.room-actions \.room-create\{background:var\(--btn-primary-bg\)/);
+  assert.match(html, /\.composer button\.send\{[^}]*background:var\(--btn-primary-bg\)/);
 });
