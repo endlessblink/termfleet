@@ -3,7 +3,7 @@ import { unwokenNoteDue } from './unwoken-note.mjs';
 import { HandOffs, isOwed } from './hand-offs.mjs';
 import { Deliveries, withAgent } from './deliveries.mjs';
 import { WaitingList, turnCause } from './waiting-list.mjs';
-import { lastCommitAt } from './code-age.mjs';
+import { lastCommitAt, gitSnapshot } from './code-age.mjs';
 import {questionTaskDigest, questionRowDigest, questionBudgetCurrent, questionContinuationCurrent, questionTaskOrigins} from '../../scripts/lib/question-task-binding.mjs';
 import { mutateHelperHistory, withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { validOwnerFollowAssignment, validOwnerFollowProof, validOwnerFollowResultCapture, ownerFollowEnrollmentKey } from './owner-follow-completion.mjs';
@@ -24,7 +24,6 @@ import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
@@ -244,25 +243,7 @@ export function defaultFill(bot, read = contextFill) {
  * words and the latest messages, verbatim (research: hand over from the request
  * list and the record, not from a model's summary).
  */
-export function gitSnapshot(cwd) {
-  if (!cwd) return null;
-  try {
-    const statusOut = execFileSync('git', ['status', '--porcelain=v1', '-b'], { cwd, timeout: 200, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const lines = statusOut.trimEnd().split('\n');
-    const branchLine = lines[0]?.startsWith('## ') ? lines[0].slice(3).split('...')[0].trim() : '';
-    const modifiedCount = lines.slice(1).filter(Boolean).length;
-    let commits = [];
-    try {
-      const logOut = execFileSync('git', ['log', '-n', '2', '--format=%h %s'], { cwd, timeout: 200, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-      commits = logOut.trim().split('\n').filter(Boolean).map((l) => l.slice(0, 100));
-    } catch { /* empty repo or no commits */ }
-    if (!branchLine && !commits.length) return null;
-    return { branch: branchLine || 'HEAD', modifiedCount, commits };
-  } catch {
-    return null;
-  }
-}
-
+export { gitSnapshot };
 export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = [], gitState = undefined } = {}) {
   const open = (asks || []).filter((a) => ['open', 'partial', 'ready', 'waiting', 'assigned', 'blocked'].includes(a.status));
   const recentAll = (chat || []).filter((m) => m.role === 'operator' || m.role === 'bot').slice(-10);

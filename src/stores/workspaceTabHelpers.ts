@@ -1,5 +1,5 @@
 import type { AgentProvider, Tab, WorkstreamLaunchProfile } from "../lib/types";
-import { getProviderCommand } from "../lib/providerConfig";
+import { getProviderCommand } from "../lib/providerConfig.ts";
 
 export interface ClosedRestoreTargetShape {
   cwd: string;

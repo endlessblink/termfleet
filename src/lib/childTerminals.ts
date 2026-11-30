@@ -1,8 +1,8 @@
 import type { AgentProvider, CanvasNode, Tab, ManagedAgentLaunch } from "./types";
 import type { HandoffDescriptor } from "./handoffFreshness";
 import { findFreeCanvasSpot, projectTerminalPlacement, type CanvasPosition } from "./canvasArrange.ts";
-import { getProviderCommand } from "./providerConfig";
-import { buildAgyStartupCommand } from "../stores/workspaceTabHelpers";
+import { getProviderCommand } from "./providerConfig.ts";
+import { buildAgyStartupCommand } from "../stores/workspaceTabHelpers.ts";
 
 // FEATURE-64: an agent running in a TermFleet pane asks for a child agent in its
 // own visible terminal. The request names the parent by the pane's own
