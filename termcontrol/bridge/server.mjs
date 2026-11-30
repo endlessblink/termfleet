@@ -1758,7 +1758,7 @@ const handle = async (req, res) => {
     const holdUntil = Math.max(0, ...Object.values(status.quota?.latch?.windows || {}).map((w) => Number(w.resetAt) || 0).filter((t) => t > Date.now())) || null;
     return json(res, 200, { allowed: Boolean(grant), until: grant?.until || null, holdUntil, usage: status.quota?.reason || null, lastRefusal: status.recent.filter(entry => entry.outcome === 'denied').at(-1) || null });
   }
-  if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
+  if (['/api/bots', '/api/provider', '/api/bot/send', '/api/bot/update', '/api/bot/delete', '/api/bot/retract', '/api/bot/retry', '/api/bot/stop', '/api/bot/stop-helpers', '/api/bot/profile/accept', '/api/bot/profile/dismiss'].includes(url.pathname) && req.method === 'POST') {
     let body;
     try { body = await readJson(req, 64 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
     let result;
@@ -1769,6 +1769,7 @@ const handle = async (req, res) => {
           : url.pathname === '/api/bot/update' ? bots.update(body.id, body)
             : url.pathname === '/api/bot/retry' ? bots.retry(body.id)
             : url.pathname === '/api/bot/stop' ? bots.stop(body.id)
+            : url.pathname === '/api/bot/stop-helpers' ? await bots.stopHelpers(body.id)
             : url.pathname === '/api/bot/retract' ? bots.retract(body.id, body.msgId)
               : url.pathname === '/api/bot/profile/accept' ? bots.acceptProfile(body.id, body)
                 : url.pathname === '/api/bot/profile/dismiss' ? bots.dismissProfile(body.id)

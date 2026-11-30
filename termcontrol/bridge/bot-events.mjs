@@ -402,11 +402,12 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       let { crashed = baseline && state === 'stuck' } = before;
       // The work handed to it is over: what the terminal looks like now is not work (TF-216).
       const handedOver = bots.handOffs?.overAt?.(b.id, h.paneId) != null;
-      if (state === 'stuck' && !asking && !crashed && !handedOver && !h.followed && !recoveryHandled(b.id, pane)) {
+      const stalledWorking = state === 'working' && Number(pane?.stalledForMs) >= 3 * 60_000;
+      if ((state === 'stuck' || stalledWorking) && !asking && !crashed && !handedOver && !h.followed && !recoveryHandled(b.id, pane)) {
         crashed = true;
-        const minutes = Math.round((Number(pane.stalledForMs) || 0) / 60_000);
+        const minutes = Math.max(3, Math.round((Number(pane.stalledForMs) || 0) / 60_000));
         // Silence alone is not a crash (a long tool call is silent too): say what is known, never order a close.
-        bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `Terminal "${label}" has no recorded activity for ${minutes} minutes; its state is unconfirmed.` });
+        bots.append(b.id, { role: 'stuck', pane: h.paneId, text: `הטרמינל "${label}" לא הראה התקדמות כבר ${minutes} דקות; מצבו לא אומת.` });
         bots.wake(b.id, `Your terminal agent for "${label}" has no recorded activity for ${minutes} minutes while it still says it is working. Its state is unconfirmed (Noam already sees one line about it). Read it now (termfleet-team read ${h.paneId}): if it is still busy, leave it; if it truly stopped, tell Noam in one plain sentence what you found and what you suggest. Silence alone is not a reason to close or replace it.` + leftOpen(bots, b.id, h.paneId), 'helper-quiet');
         alert({ title: `${b.name}: a terminal went quiet`, body: `"${label}" has no recorded activity for ${minutes} min`.slice(0, 200), url: `/#bot:${b.id}` });
       } else if (state === 'working' || state === 'idle') crashed = false;

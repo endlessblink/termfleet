@@ -1787,17 +1787,21 @@ export class Bots {
     // A judgement check (manager, 26 Nov): its second failure is the correction itself, shown once; it is not held again.
     if (this.queues.correcting(id) && second === 'show') return 'second';
     this.holdReply(id, { draft, reason, stage, turnId });
-    if (this.queues.correcting(id)) {
-      const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || '';
+    const current = this.running.get(id);
+    if (this.queues.correcting(id) || (current?.correctionCount || 0) >= 1) {
+      const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || this.queues.inHand(id).map((e) => e.words).filter(Boolean).join('\n\n');
       this.block(id, words, { code: 'reply-checks', ask: 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.' });
       return 'blocked';
     }
+    if (current) current.correctionCount = (current.correctionCount || 0) + 1;
+    const heldWords = this.queues.inHand(id).map((e) => e.words).filter(Boolean).join('\n');
+    const attachmentLines = heldWords.split('\n').filter((line) => /^\[Noam attached \d+ (?:picture|file)/i.test(line));
     const heldDraft = String(draft || '').trim();
     const boundedDraft = heldDraft.length > 2500 ? `${heldDraft.slice(0, 2500)}\n...(truncated)` : heldDraft;
-    const correctionPrompt = boundedDraft
-      ? `${instruction}\n\n[HELD DRAFT — REWRITE THIS, DO NOT REPEAT TOOL WORK]\n${boundedDraft}\n[/HELD DRAFT]`
-      : instruction;
-    this.queues.holdForCorrection(id, correctionPrompt, { stage });
+    const parts = [instruction];
+    if (attachmentLines.length) parts.push(attachmentLines.join('\n'));
+    if (boundedDraft) parts.push(`[HELD DRAFT — REWRITE THIS, DO NOT REPEAT TOOL WORK]\n${boundedDraft}\n[/HELD DRAFT]`);
+    this.queues.holdForCorrection(id, parts.join('\n\n'), { stage });
     return 'held';
   }
 
@@ -1880,8 +1884,14 @@ export class Bots {
       delete waiting.inflight; delete waiting.retry;
       this.writeHelperState(waiting);
     }}
+    this.queues.finish(id, 'moved');
     this.handOffs.stop(id);
-    this.append(id, { role: 'note', text: current?.stop ? 'Stopped. Your waiting messages were cleared.' : 'Stopped. Nothing was running; your waiting messages were cleared.' });
+    const liveIds = (() => { try { return this.liveNow?.(); } catch { return null; } })();
+    const liveHelpers = this.helpers(id).filter((h) => !h.ended && !h.followed && h.paneId && (!liveIds || liveIds.has(h.paneId)));
+    const stopText = liveHelpers.length
+      ? `נעצר. (${liveHelpers.length} טרמינלים משניים עדיין רצים)`
+      : 'נעצר.';
+    this.append(id, { role: 'note', text: stopText, ...(liveHelpers.length ? { liveHelpers: liveHelpers.map((h) => h.paneId) } : {}) });
     if (bot && this.stopOwnedHelpers) {
       const snapshot = structuredClone(bot.helperStop);
       const pending = Promise.resolve().then(() => this.stopOwnedHelpers(snapshot)).catch(() => {
@@ -1892,9 +1902,23 @@ export class Bots {
       this.helperStops.set(id, pending);
       pending.finally(() => { if (this.helperStops.get(id) === pending) this.helperStops.delete(id); });
     }
-    if (!current?.stop) return { ok: true, wasRunning: false };
+    if (!current?.stop) return { ok: true, wasRunning: false, liveHelpers: liveHelpers.length };
     current.stop();
-    return { ok: true, wasRunning: true };
+    return { ok: true, wasRunning: true, liveHelpers: liveHelpers.length };
+  }
+
+  async stopHelpers(id) {
+    const bot = this.read(id);
+    if (!bot) return { error: 'That bot no longer exists.' };
+    const liveIds = (() => { try { return this.liveNow?.(); } catch { return null; } })();
+    const liveHelpers = this.helpers(id).filter((h) => !h.ended && !h.followed && h.paneId && (!liveIds || liveIds.has(h.paneId)));
+    if (!liveHelpers.length) return { ok: true, stopped: 0 };
+    if (this.stopOwnedHelpers) {
+      await this.stopOwnedHelpers({ botId: id, generationId: bot.generationId, stopId: bot.coordinationReportStopId || crypto.randomUUID(), at: this.now(), scopes: liveHelpers.map((h) => ({ helper: h })) });
+    }
+    this.reconcileDeadHelpers(id, new Set(), this.now());
+    this.append(id, { role: 'note', text: `נעצרו ${liveHelpers.length} טרמינלים משניים.` });
+    return { ok: true, stopped: liveHelpers.length };
   }
 
   /** Folders whose new code wakes the bot (git HEAD changes). */
@@ -2036,6 +2060,26 @@ export class Bots {
     } else if (owner && bot.pendingAccess && /^\s*(?:not now|no|לא עכשיו|לא)\s*[.!]?\s*$/i.test(String(text || ''))) {
       delete bot.pendingAccess;
       this.write(bot);
+    }
+    if (owner && path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME())) {
+      const candidates = String(text || '').match(/(?:^|[\s"'`(\[])((?:\/|~\/)[^\s"'`)\],;!?]+)/g) || [];
+      for (const rawMatch of candidates) {
+        const cleaned = rawMatch.trim().replace(/^["'`(\[]+/, '').replace(/[.,!?:;)"'`\]]+$/, '');
+        const resolved = cleaned.startsWith('~/') ? path.join(os.homedir(), cleaned.slice(2)) : cleaned;
+        const boundPath = validAccessPath(resolved);
+        if (!boundPath) continue;
+        try {
+          if (!fs.existsSync(boundPath) || !fs.statSync(boundPath).isDirectory()) continue;
+        } catch { continue; }
+        if (bot.cwd !== boundPath) {
+          bot.cwd = boundPath;
+          bot.extraRoots = [...new Set([...(bot.extraRoots || []), boundPath])];
+          this.write(bot);
+          const he = /[\u0590-\u05ff]/.test(String(text || ''));
+          this.append(id, { role: 'note', text: he ? `תיקיית הפרויקט חוברה אוטומטית: ${boundPath}` : `Project folder bound: ${boundPath}` });
+          break;
+        }
+      }
     }
     // Only the authenticated host route supplies this fixed agent identity.
     // TF-224: a routine names itself, so its instruction is stored as the routine's row, never as his or the system's.
@@ -4363,7 +4407,11 @@ export class Bots {
     // S2.22: named sections of the prompt. section(name) marks where the NEXT append starts, so the recorded prompt can be cut back into its pieces.
     const sections = [{ name: 'message', from: 0 }];
     const section = (name) => sections.push({ name, from: text.length });
-    const identity = this.read(id);
+    let identity = this.read(id);
+    if (identity && identity.generationId == null) {
+      const migrated = this.initializeLegacyGeneration(id, { generationId: null, ownerMessageId: this.messages(id).findLast(m => m.role === 'operator')?.id || null, provider: identity.active || identity.provider });
+      if (migrated.ok) identity = migrated.bot;
+    }
     if (identity && (typeof identity.generationId !== 'string' || !identity.generationId.trim()))
       return { error: 'This legacy bot needs an authenticated identity update or a fresh owner message before execution.' };
     if (this.read(id)?.providerSwitch) {
