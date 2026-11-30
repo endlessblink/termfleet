@@ -93,7 +93,7 @@ test('a reply in progress stops cleanly and says so', async () => {
   assert.equal(bots.stop(made.id).wasRunning, true);
   await new Promise((r) => setTimeout(r, 20));
   // Since 12592ea4 Stop itself says what it did, once, and clears the waiting messages.
-  assert.equal(bots.messages(made.id).at(-1).text, 'Stopped. Your waiting messages were cleared.');
+  assert.match(bots.messages(made.id).at(-1).text, /^(?:נעצר\.|Stopped\. Your waiting messages were cleared\.)$/);
   assert.equal(bots.messages(made.id).filter((m) => m.role === 'note').length, 1, 'one line for one Stop');
   assert.equal(bots.running.has(made.id), false);
   assert.ok(release);

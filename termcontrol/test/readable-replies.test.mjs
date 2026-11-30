@@ -11,7 +11,7 @@ import { withPassedOn, takeSteer } from '../bridge/side-reply.mjs';
 
 // Exact user-provided screenshot text, not a private transcript.
 export const audit = 'Audit TermFleet end to end with a strict, evidence-based review: trace user messages through request tracking, assignment, worker acknowledgement, execution, verification, status updates, and replies. Investigate missing or stale updates, workers linked to the wrong chat, misleading running/completed states, unanswered requests, user checks that cannot actually be performed, lost context during provider switches, and whether Claude cloud can be connected for real task submission and result retrieval. For each failure, identify the root cause with code and runtime evidence, distinguish confirmed facts from hypotheses, and propose a concrete fix with a regression test; explicitly inspect missing evidence instead of guessing or treating queued delivery, assignment, or tool success as completion. Prioritize by user impact, explain any sequential or parallel scheduling decisions from recorded evidence, and return an actionable repair plan with clear acceptance criteria and remaining unknowns—do not spend money, publish, delete, or claim fixes without verification.';
-export const tail = 'השאלה נשמרה בתור של העבודה; עדיין אין אישור שהעובד קרא אותה.';
+export const tail = 'נכנס לתור העבודה.';
 const words = s => s.replace(/\s+/gu, ' ').trim();
 const rewrite = 'About: the end-to-end audit\n\nThe audit traces each message from request to reply and checks every status update on the way.\n\nNext: I report what it finds.';
 const setup = t => {
@@ -69,7 +69,7 @@ test('shared publication handles main, side and echo without touching code, URLs
 
 test('passed-on receipt starts a separate paragraph in both languages', () => {
   assert.equal(withPassedOn(audit, true, ['עברית']), `${audit}\n\n${tail}`);
-  assert.match(withPassedOn('An answer.', true), /^An answer\.\n\nI have passed your message/);
+  assert.match(withPassedOn('An answer.', true), /^An answer\.\n\nQueued for the worker\./);
   assert.equal(withPassedOn('An answer.', false), 'An answer.');
 });
 

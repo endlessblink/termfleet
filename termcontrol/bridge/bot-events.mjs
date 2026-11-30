@@ -229,12 +229,12 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
   try { recordStatusTruth(panes, { now }); } catch { /* evidence only */ }
   const alert = (note) => { try { notify(note); } catch { /* a notification never blocks the events */ } };
   for (const b of bots.list()) {
-    if (available) bots.reconcileDeadHelpers?.(b.id, panes, now);
     projectHelperCompletions(bots, b.id);
     bots.reconcileHelperEvents?.(b.id);
     try { bots.kick?.(b.id); } catch { /* a kick never blocks the sweep */ }   // queued work must never wait for a new event (Noam 2 Nov)
     // One entry per terminal: a bot that followed the same agent twice is woken once.
     bots.handOffs.kept.delete(b.id); bots.handOffs.settleOld(b.id);
+    if (available) bots.reconcileDeadHelpers?.(b.id, panes, now);
     // First what reached its agent: everything below is about work that did.
     bots.deliveries.kept.delete(b.id);
     try { bots.deliveries.settle(b.id, { panes, available, now, stateOf }); } catch (error) { console.error('[deliveries]', error.message); }
