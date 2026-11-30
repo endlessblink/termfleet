@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process';
 import { closeOwnTerminal, panesAfterTwoLooks, closeSelf, ownedChildren } from './team-close.mjs';
 import { requestClose } from './close-request.mjs';
 import { recordHelperClosure } from './helper-close-disposition.mjs';
+import { mutateHelperHistory } from './helper-history.mjs';
 import { observeStarter, readStarters, sameStarter, saveStarterClosure, verifiedStarterPane } from './helper-starter.mjs';
 import { boardClosePlan, releaseClosedHelper } from './helper-board-close.mjs';
 
@@ -68,6 +69,15 @@ export async function runCloseCommand({ query, flags, caller, dir, look, resolve
       if (dir) {
         const original = historical.find(h => h.paneId === helper.paneId);
         if (original && !recordHelperClosure(dir, original, receipt)) return false;
+        try {
+          mutateHelperHistory(join(dir, 'helpers.json'), list => {
+            let changed = 0;
+            const next = (Array.isArray(list) ? list : []).map(h => (h?.paneId === helper.paneId && !h.followed && !h.ended
+              ? (changed += 1, { ...h, ended: true, endedAt: receipt?.closedAt || Date.now(), endedReason: 'closed' })
+              : h));
+            return { next: changed ? next : null, value: changed };
+          });
+        } catch { /* helper-closures.jsonl already holds the durable closure receipt */ }
         noteHandOff({ pane: helper.paneId, state: 'finished' });
       }
       return true;

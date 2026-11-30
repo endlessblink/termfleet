@@ -764,6 +764,24 @@ export class Bots {
   /** Terminal agents this bot started (newest last). */
   helpers(id) { return this.allHelpers(id).slice(-20); }
   allHelpers(id) { try { return JSON.parse(fs.readFileSync(path.join(this.folder(id), 'helpers.json'), 'utf8')); } catch { return []; } }
+  reconcileDeadHelpers(id, panesOrLiveIds, now = this.now()) {
+    const liveIds = panesOrLiveIds instanceof Set
+      ? panesOrLiveIds
+      : new Set((Array.isArray(panesOrLiveIds) ? panesOrLiveIds : []).filter((p) => p?.alive !== false && p?.id).map((p) => p.id));
+    const file = path.join(this.folder(id), 'helpers.json');
+    if (!fs.existsSync(file)) return 0;
+    try {
+      return mutateHelperHistory(file, (list) => {
+        let changed = 0;
+        const next = (Array.isArray(list) ? list : []).map((h) => {
+          if (!h?.paneId || h.ended || liveIds.has(h.paneId)) return h;
+          changed += 1;
+          return { ...h, ended: true, endedAt: h.endedAt || now, endedReason: 'pane-gone' };
+        });
+        return { next: changed ? next : null, value: changed };
+      });
+    } catch { return 0; }
+  }
 
   /** What became of the work this bot handed off: the one reader and writer (hand-offs.mjs). */
   get handOffs() { return this.handOffsOf ||= new HandOffs(this); }
