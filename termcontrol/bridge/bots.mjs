@@ -24,6 +24,7 @@ import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
@@ -124,6 +125,12 @@ export const LIMITS = { name: 40, job: 80, rules: 4000, message: 20000 };
 // A bot now starts fresh from its record and handover at 20% (~200k), which caps what each turn pays for.
 // The fields of a bot that say which provider runs it and how it got there (S2.12). Their one home is provider-state.json.
 export const FRESH_AT = Number(process.env.TC_BOT_FRESH_AT) || 10; // S2.5: Noam chose 10 on 9 Nov (was 20)
+export const FRESH_TOKENS = Number(process.env.TC_BOT_FRESH_TOKENS) || 100_000;
+export function freshAtForProvider(provider) {
+  if (process.env.TC_BOT_FRESH_AT) return FRESH_AT;
+  if (provider === 'codex' || provider === 'agy') return 45;
+  return FRESH_AT;
+}
 const MAX_CHAT_RETURNED = 300;
 
 /**
@@ -237,18 +244,71 @@ export function defaultFill(bot, read = contextFill) {
  * words and the latest messages, verbatim (research: hand over from the request
  * list and the record, not from a model's summary).
  */
-export function handoverText(bot, chat, { asks = [] } = {}) {
-  const open = asks.filter((a) => a.status === 'open' || a.status === 'partial' || a.status === 'ready');
-  const recent = chat.filter((m) => m.role === 'operator' || m.role === 'bot').slice(-12);
-  // Question cards commonly have empty text. Carry their exact structured authority across a fresh session.
+export function gitSnapshot(cwd) {
+  if (!cwd) return null;
+  try {
+    const statusOut = execFileSync('git', ['status', '--porcelain=v1', '-b'], { cwd, timeout: 200, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const lines = statusOut.trimEnd().split('\n');
+    const branchLine = lines[0]?.startsWith('## ') ? lines[0].slice(3).split('...')[0].trim() : '';
+    const modifiedCount = lines.slice(1).filter(Boolean).length;
+    let commits = [];
+    try {
+      const logOut = execFileSync('git', ['log', '-n', '2', '--format=%h %s'], { cwd, timeout: 200, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      commits = logOut.trim().split('\n').filter(Boolean).map((l) => l.slice(0, 100));
+    } catch { /* empty repo or no commits */ }
+    if (!branchLine && !commits.length) return null;
+    return { branch: branchLine || 'HEAD', modifiedCount, commits };
+  } catch {
+    return null;
+  }
+}
+
+export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = [], gitState = undefined } = {}) {
+  const open = (asks || []).filter((a) => ['open', 'partial', 'ready', 'waiting', 'assigned', 'blocked'].includes(a.status));
+  const recentAll = (chat || []).filter((m) => m.role === 'operator' || m.role === 'bot').slice(-10);
   const pendingQuestions = questionStates(chat).filter(q => q.state === 'pending');
-  return [
-    open.length ? "Noam's unfinished requests, in his words:\n" + open.map((a) => `- [${a.status}] "${a.text.slice(0, 800)}"${a.note ? ` (${a.note})` : ''}`).join('\n') : '',
+  const liveHelpers = (helpers || []).filter((h) => h && !h.ended && !h.followed && h.paneId);
+  const git = gitState === undefined ? gitSnapshot(bot?.cwd) : gitState;
+  const workOrderChecks = bot?.workOrder?.state === 'confirmed' ? (bot.workOrder.checks || []) : [];
+
+  const workspaceLines = [
+    bot?.cwd ? `cwd: ${bot.cwd}` : '',
+    bot?.extraRoots?.length ? `extraRoots: ${bot.extraRoots.join(', ')}` : '',
+    memoryCard ? `Approved rules/decisions:\n${String(memoryCard).slice(0, 900)}` : '',
+  ].filter(Boolean);
+  const workspaceBlock = workspaceLines.length ? `Workspace state:\n${workspaceLines.join('\n')}` : '';
+
+  const ledgerParts = [
+    open.length ? "Noam's unfinished requests, in his words:\n" + open.map((a) => `- ${a.id ? `${a.id} ` : ''}[${a.status}] "${String(a.text || '').slice(0, 400)}"${a.note ? ` (${a.note})` : ''}`).join('\n') : '',
     pendingQuestions.length ? 'Original questions still awaiting an explicit owner answer or resolution. Preserve each question; do not perform actions dependent on its answer:\n'
       + pendingQuestions.map(q => JSON.stringify({ id: q.id || null, question: q.question })).join('\n') : '',
-    recent.length ? 'The latest messages, word for word:\n' + recent.map((m) => `${m.role === 'operator' ? 'Noam' : m.guest ? m.guest.name : 'You'}: ${String(m.text).slice(0, 1500)}`).join('\n') : '',
-    'Older conversation: search it with termfleet-memory search.',
+    workOrderChecks.length ? `Confirmed work order checks:\n${workOrderChecks.map((c, i) => `${i + 1}. [${c.met ? 'met' : 'open'}] ${String(c.text || '').slice(0, 200)}`).join('\n')}` : '',
+    liveHelpers.length ? `Live helper terminals:\n${liveHelpers.map((h) => `- ${h.paneId} [${h.provider || 'agent'}] ${String(h.task || '').slice(0, 140)}`).join('\n')}` : '',
+  ].filter(Boolean);
+
+  const gitBlock = git ? `Git save-state: branch=${git.branch}, modified=${git.modifiedCount}${git.commits?.length ? `, recent=${git.commits.join(' | ')}` : ''}` : '';
+  const footer = 'Older conversation: search it with termfleet-memory search.';
+
+  const buildWithWindow = (msgs, msgCap) => [
+    workspaceBlock,
+    ...ledgerParts,
+    gitBlock,
+    msgs.length ? 'The latest messages, word for word:\n' + msgs.map((m) => `${m.role === 'operator' ? 'Noam' : m.guest ? m.guest.name : 'You'}: ${String(m.text).slice(0, msgCap)}`).join('\n') : '',
+    footer,
   ].filter(Boolean).join('\n\n');
+
+  let msgCap = 600;
+  let windowMsgs = [...recentAll];
+  let out = buildWithWindow(windowMsgs, msgCap);
+  while (out.length >= 6000 && windowMsgs.length > 3) {
+    windowMsgs.shift();
+    out = buildWithWindow(windowMsgs, msgCap);
+  }
+  while (out.length >= 6000 && msgCap > 150) {
+    msgCap = Math.floor(msgCap / 2);
+    out = buildWithWindow(windowMsgs, msgCap);
+  }
+  return out.length >= 6000 ? out.slice(0, 5990) : out;
 }
 
 /**
@@ -1185,10 +1245,15 @@ export class Bots {
     if (!bot || bot.providerSwitch) return;
     let percent = null;
     try { percent = this.fill(bot); } catch { percent = null; }
-    if (percent == null || percent < FRESH_AT) return;
-    let asks = [];
-    try { const file = claudeTranscript(bot.cwd, bot.sessions.claude.id); if (file) asks = asksForFile(file); } catch { asks = []; }
-    bot.handover = handoverText(bot, this.messages(id), { asks });
+    const threshold = freshAtForProvider(bot.active || bot.provider);
+    if (percent == null || percent < threshold) return;
+    let transcriptAsks = [];
+    try { const file = bot.sessions?.claude?.id ? claudeTranscript(bot.cwd, bot.sessions.claude.id) : null; if (file) transcriptAsks = asksForFile(file); } catch { transcriptAsks = []; }
+    const canonicalAsks = (this.openWork(id) || []).map((w) => ({ id: w.id, status: w.status || 'open', text: w.words || '', note: w.where ? `handed to ${w.where}` : '' }));
+    const seenTexts = new Set(canonicalAsks.map((a) => a.text));
+    const asks = [...canonicalAsks, ...transcriptAsks.filter((a) => !seenTexts.has(a.text))];
+    const memoryCard = (() => { try { return this.memory(id).card(); } catch { return ''; } })();
+    bot.handover = handoverText(bot, this.messages(id), { asks, memoryCard, helpers: this.helpers(id) });
     bot.sessions = { ...bot.sessions, claude: { id: crypto.randomUUID(), started: false }, codex: null };
     this.write(bot);
     // Internal housekeeping: logged, never printed into the chat (R-21704 "again systemic fix").
