@@ -20,10 +20,10 @@ import {
   PanelBottom,
   PanelRight,
   Plus,
-  Puzzle,
   Rocket,
   RotateCcw,
   Search,
+  Settings,
   Terminal,
   X,
 } from "lucide-react";
@@ -48,7 +48,7 @@ import { promptWorkstreamIsolation, promptWorkstreamLaunchProfile, resolveWorkst
 import type { AgentProvider } from "../lib/types";
 import { PluginSlot } from "../plugins/PluginSlot";
 import { usePluginEnabled } from "../plugins/pluginStore";
-import { PluginsSettingsModal } from "./PluginsSettingsModal";
+import { SettingsModal } from "./SettingsModal";
 import { copyCockpitPaneDetails } from "../lib/cockpitSnapshot";
 
 type CommandAction = BaseCommandAction & { Icon: typeof Terminal };
@@ -74,6 +74,16 @@ export function WorkbenchHeader() {
   const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const closePlugins = useCallback(() => setPluginsOpen(false), []);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key === ",") {
+        event.preventDefault();
+        setPluginsOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   useEffect(() => {
     const open = () => setNewAgentOpen(true);
     window.addEventListener("workspace:new-agent-terminal", open);
@@ -387,14 +397,14 @@ export function WorkbenchHeader() {
       },
       {
         id: "manage-built-in-plugins",
-        label: "Manage Built-in Plugins",
-        detail: "Enable or disable quests, master-plan, agent-providers, termcontrol",
-        keywords: ["plugins", "extensions", "settings", "תוספים", "master-plan", "quests"],
+        label: "Settings & Add-ons",
+        detail: "Manage add-ons (map, kanban, git, agents, quests), terminal, and shortcuts",
+        keywords: ["plugins", "addons", "extensions", "settings", "הגדרות", "תוספים", "master-plan", "quests"],
         scope: "actions",
-        Icon: Puzzle,
+        Icon: Settings,
         run: () => {
           setPluginsOpen(true);
-          setCommandStatus("plugins");
+          setCommandStatus("settings");
         },
       },
       {
@@ -721,14 +731,14 @@ export function WorkbenchHeader() {
       <button
         type="button"
         className="workbench-copy-pane-details workbench-icon-button"
-        title="Built-in plugins (תוספים מובנים)"
-        aria-label="Manage built-in plugins"
+        title="Settings & Add-ons (Ctrl+,)"
+        aria-label="Settings"
         onClick={() => setPluginsOpen(true)}
       >
-        <Puzzle size={16} strokeWidth={1.7} />
+        <Settings size={16} strokeWidth={1.7} />
       </button>
       <PluginSlot slot="headerActions" />
-      <PluginsSettingsModal
+      <SettingsModal
         open={pluginsOpen}
         onClose={closePlugins}
         activeProjectRoot={useWorkspaceStore.getState().projectRoot}

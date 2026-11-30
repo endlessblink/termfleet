@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const APP_URL = "http://127.0.0.1:5177/";
 
-test("built-in plugins modal toggles views, hides rail icons, falls back to terminals when map is off, and persists across reload", async ({
+test("settings modal has categorized tabs, toggles add-ons, hides rail icons, falls back when map is off, and persists across reload", async ({
   page,
 }) => {
   await page.goto(APP_URL, { waitUntil: "domcontentloaded" });
@@ -24,15 +24,27 @@ test("built-in plugins modal toggles views, hides rail icons, falls back to term
   await expect(rail.getByRole("button", { name: "Tasks" })).toBeVisible();
   await expect(rail.getByRole("button", { name: "Drawing board" })).toHaveCount(0);
 
-  // Open Built-in Plugins modal from header button
-  const pluginsBtn = page.getByRole("button", { name: "Manage built-in plugins" });
-  await expect(pluginsBtn).toBeVisible();
-  await pluginsBtn.click();
+  // Open Settings modal from the gear button in the header
+  const settingsBtn = page.getByRole("button", { name: "Settings" });
+  await expect(settingsBtn).toBeVisible();
+  await settingsBtn.click();
 
-  const dialog = page.getByRole("dialog", { name: "תוספים מובנים ב-TermFleet" });
+  const dialog = page.getByTestId("settings-modal");
   await expect(dialog).toBeVisible();
 
-  // All 6 built-in plugins are listed
+  // Verify all 4 category tabs exist and can be switched
+  for (const tabId of ["addons", "general", "terminal", "shortcuts"]) {
+    await expect(dialog.getByTestId(`settings-tab-${tabId}`)).toBeVisible();
+  }
+  await dialog.getByTestId("settings-tab-general").click();
+  await expect(dialog.getByText("Preview URL")).toBeVisible();
+  await dialog.getByTestId("settings-tab-terminal").click();
+  await expect(dialog.getByText("Native GPU")).toBeVisible();
+  await dialog.getByTestId("settings-tab-shortcuts").click();
+  await expect(dialog.getByText("Ctrl + ,")).toBeVisible();
+  await dialog.getByTestId("settings-tab-addons").click();
+
+  // All 6 built-in add-ons are listed inside Add-ons tab
   for (const id of ["map", "master-plan", "agent-providers", "git-monitor", "termcontrol", "quests"]) {
     await expect(dialog.getByTestId(`plugin-row-${id}`)).toBeVisible();
   }
@@ -57,7 +69,7 @@ test("built-in plugins modal toggles views, hides rail icons, falls back to term
   await expect(rail.getByRole("button", { name: "Map" })).toHaveCount(0);
 
   // Close modal and verify fallback to terminal surface
-  await dialog.getByRole("button", { name: "סגור הגדרות תוספים" }).click();
+  await dialog.getByRole("button", { name: "סגור הגדרות" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator("[data-magic-canvas-shell]")).toHaveCount(0);
   await expect(page.locator(".terminal-area")).toBeVisible();
@@ -72,7 +84,7 @@ test("built-in plugins modal toggles views, hides rail icons, falls back to term
   await expect(page.locator(".terminal-area")).toBeVisible();
 
   // Re-enable map and verify Map returns cleanly
-  await page.getByRole("button", { name: "Manage built-in plugins" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
   await page.getByTestId("plugin-row-map").getByRole("switch").click();
   await expect(rail.getByRole("button", { name: "Map" })).toBeVisible();
 });
