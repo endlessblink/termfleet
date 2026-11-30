@@ -95,7 +95,11 @@ export const surfaces: Record<string, (page: Page) => Promise<void>> = {
   async board(page) {
     await page.evaluate(seed, { mode: "canvas", extra: { primarySidebarPanel: "map" } });
     await page.waitForTimeout(1200);
-    await page.locator('button[aria-label="Drawing board"]').first().click();
+    const showTools = page.locator('button[aria-label="Show map tools"]');
+    if (await showTools.isVisible().catch(() => false)) {
+      await showTools.click();
+    }
+    await page.locator('button[aria-label="Add drawing board"]').first().click();
     await page.waitForTimeout(1500);
   },
   async tasks(page) {

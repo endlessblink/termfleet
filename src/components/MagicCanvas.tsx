@@ -1205,7 +1205,10 @@ export function MagicCanvas() {
   }, [addCanvasNode, canvasState.nodes.length]);
 
   const addBoard = useCallback(() => {
-    const pos = nextNodePosition(canvasState.nodes.length);
+    const { viewport, nodes } = useWorkspaceStore.getState().canvasState;
+    const zoom = Math.max(1, viewport.zoom);
+    const pos = nextNodePosition(nodes.length);
+    updateCanvasViewport({ zoom }, "board-open");
     addCanvasNode({
       type: "board",
       title: "Drawing board",
@@ -1214,7 +1217,7 @@ export function MagicCanvas() {
       width: BOARD_DEFAULT_SIZE.width,
       height: BOARD_DEFAULT_SIZE.height,
     });
-  }, [addCanvasNode, canvasState.nodes.length]);
+  }, [addCanvasNode, updateCanvasViewport]);
 
   const addTerminal = useCallback(() => {
     createNewTab();

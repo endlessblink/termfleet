@@ -2,13 +2,19 @@ import { CSSProperties, Suspense, lazy } from "react";
 import type { Tab } from "../lib/types";
 import { useWorkspaceStore } from "../stores/workspace";
 import { CanvasSidebar } from "./CanvasSidebar";
-import { AgentOperationsBoard } from "./AgentOperationsBoard";
-import { GitMonitoringView } from "./GitMonitoringView";
-import { AgentsView } from "./AgentsView";
 import { usePluginEnabled, usePluginStore } from "../plugins/pluginStore";
 
 const MagicCanvas = lazy(() => import("./MagicCanvas").then((module) => ({ default: module.MagicCanvas })));
 const SplitPaneLayout = lazy(() => import("./SplitPane").then((module) => ({ default: module.SplitPaneLayout })));
+const AgentOperationsBoard = lazy(() =>
+  import("./AgentOperationsBoard").then((module) => ({ default: module.AgentOperationsBoard })),
+);
+const GitMonitoringView = lazy(() =>
+  import("./GitMonitoringView").then((module) => ({ default: module.GitMonitoringView })),
+);
+const AgentsView = lazy(() =>
+  import("./AgentsView").then((module) => ({ default: module.AgentsView })),
+);
 
 const styles: Record<string, CSSProperties> = {
   shell: {
@@ -286,7 +292,9 @@ export function WorkspaceSurface() {
         {renderedWorkspaceMode === "agents" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             {termControlEnabled ? (
-              <AgentsView />
+              <Suspense fallback={<MapSurfaceFallback />}>
+                <AgentsView />
+              </Suspense>
             ) : (
               <div
                 dir="rtl"
@@ -325,7 +333,9 @@ export function WorkspaceSurface() {
         )}
         {renderedWorkspaceMode === "tasks" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
-            <AgentOperationsBoard />
+            <Suspense fallback={<MapSurfaceFallback />}>
+              <AgentOperationsBoard />
+            </Suspense>
           </div>
         )}
       </div>
