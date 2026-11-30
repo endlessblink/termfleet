@@ -2504,7 +2504,7 @@ function setTheme(theme){document.documentElement.dataset.theme=theme;localStora
 setTheme(localStorage.getItem('termcontrol-theme')==='light'?'light':'dark');
 themeButton.onclick=()=>setTheme(document.documentElement.dataset.theme==='light'?'dark':'light');
 const groupColor=color=>/^#[0-9a-f]{3,8}$/i.test(String(color || ''))?color:'var(--muted)';
-const avatarState=p=>p.connection==='unavailable'?'unknown':p.sleeping?'sleeping':p.attention || p.turn==='waiting'?'needs-you':p.alive===false || ['exited','ended','crashed','completed','finished'].includes(p.turn)?'exited':p.producing?'producing':p.turn==='working'?'working':(p.unreachable || p.inputReach?.ok===false || (p.provider && p.provider!=='shell' && ['hosted','replaced','absent'].includes(p.providerPresence?.state)) || p.stoppedReason)?'stopped':p.processState==='unknown' || p.alive===null || p.turn==='unknown'?'unknown':'idle';
+const avatarState=p=>p.connection==='unavailable'?'unknown':p.sleeping?'sleeping':p.attention?'needs-you':p.alive===false || ['exited','ended','crashed','completed','finished'].includes(p.turn)?'exited':p.producing?'producing':p.turn==='working'?'working':(p.unreachable || p.inputReach?.ok===false || (p.provider && p.provider!=='shell' && ['hosted','replaced','absent'].includes(p.providerPresence?.state)) || p.stoppedReason)?'stopped':p.processState==='unknown' || p.alive===null || p.turn==='unknown'?'unknown':'idle';
 // Blob family: soft silhouettes in one project colour, white pill eyes. The shape is chosen from a stable hash of
 // the agent id (never list position); the eyes carry the state. Inline SVG, no network.
 const blobHues=['#e8457f','#7c5ce6','#3b7ae8','#0b9fc4','#0f9f74','#c93fd0','#5b5fd6','#0e9a98'];

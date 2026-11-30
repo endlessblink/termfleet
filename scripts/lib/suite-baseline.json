@@ -1,270 +1,266 @@
 [
- {
-  "file": "termcontrol/test/action-log.test.mjs",
-  "test": "tool calls become plain actions; reads and checks are not recorded"
- },
- {
-  "file": "termcontrol/test/bot-attention-ui.test.mjs",
-  "test": "attention explains current reason and opens original without writes at 1400px"
- },
- {
-  "file": "termcontrol/test/bot-attention-ui.test.mjs",
-  "test": "attention explains current reason and opens original without writes at 390px"
- },
- {
-  "file": "termcontrol/test/bot-browser.test.mjs",
-  "test": "a bot that cannot start Chrome itself asks the agents app, which opens it"
- },
- {
-  "file": "termcontrol/test/bot-browser.test.mjs",
-  "test": "a Codex run that stops partway is reported as a failure, not as its opening plan"
- },
- {
-  "file": "termcontrol/test/bot-browser.test.mjs",
-  "test": "a real hidden Chrome: open, picture, teach a task, password left out"
- },
- {
-  "file": "termcontrol/test/bot-menu-reply.test.mjs",
-  "test": "a message menu stays open while the chat refreshes; Reply quotes the message; Model and plan is its own row"
- },
- {
-  "file": "termcontrol/test/bot-message-delete.test.mjs",
-  "test": "phone: a long press on his own message opens Delete; two taps delete it and the chat says so"
- },
- {
-  "file": "termcontrol/test/bot-message-eyes.test.mjs",
-  "test": "PC: his message shows eyes while the bot works, then a check"
- },
- {
-  "file": "termcontrol/test/bot-message-eyes.test.mjs",
-  "test": "phone: his message shows eyes while the bot works, then a check"
- },
- {
-  "file": "termcontrol/test/bot-message-reply.test.mjs",
-  "test": "Reply from a message menu: preview with ×, sent with the message id, kept with Edit when sending fails"
- },
- {
-  "file": "termcontrol/test/bot-progress-question-server.test.mjs",
-  "test": "isolated authenticated bridge registers progress-only question, renders options, and settles answer across reload"
- },
- {
-  "file": "termcontrol/test/bot-question-dot-rtl.test.mjs",
-  "test": "the recommended dot never sits over the option text, in Hebrew or English"
- },
- {
-  "file": "termcontrol/test/bot-question-resolution-live.test.mjs",
-  "test": "real isolated question panel reconciles answers and resolves one old card without waking a model"
- },
- {
-  "file": "termcontrol/test/bot-stop-button.test.mjs",
-  "test": "PC: a working bot shows Stop, and one tap stops it at once"
- },
- {
-  "file": "termcontrol/test/bot-stop-button.test.mjs",
-  "test": "phone: a working bot shows Stop, and one tap stops it at once"
- },
- {
-  "file": "termcontrol/test/bot-unanswered-navigation.test.mjs",
-  "test": "buried unanswered questions keep exact jump and answer controls at 1400px"
- },
- {
-  "file": "termcontrol/test/bot-unanswered-navigation.test.mjs",
-  "test": "buried unanswered questions keep exact jump and answer controls at 390px"
- },
- {
-  "file": "termcontrol/test/bot-unread.test.mjs",
-  "test": "the bot list shows the unread number instead of the grey dot; opening the chat clears it"
- },
- {
-  "file": "termcontrol/test/bot-windows-phone.test.mjs",
-  "test": "the phone shows each bot's window; take over, then hand back with a note the bot receives"
- },
- {
-  "file": "termcontrol/test/bubble-contained.test.mjs",
-  "test": "nothing in a message leaves its bubble: list numbers, inline code, code blocks, long lines"
- },
- {
-  "file": "termcontrol/test/chat-rendering.test.mjs",
-  "test": "the conversation a running agent holds open beats a stale status record"
- },
- {
-  "file": "termcontrol/test/chat-swipe-feel.test.mjs",
-  "test": "native touch releases without a network pause or loading flash and respects flick momentum"
- },
- {
-  "file": "termcontrol/test/chat-swipe-motion.test.mjs",
-  "test": "phone-width dark/light RTL/LTR progress, snapback and commit screenshots"
- },
- {
-  "file": "termcontrol/test/chat-view-ui.test.mjs",
-  "test": "chat group close and status dismissal affect only local view at 1400"
- },
- {
-  "file": "termcontrol/test/chat-view-ui.test.mjs",
-  "test": "chat group close and status dismissal affect only local view at 390"
- },
- {
-  "file": "termcontrol/test/continuation-file-command-process.test.mjs",
-  "test": "actual brain subprocess uses restricted cwd, stdin and fixed arguments; prior cwd behavior fails the same check"
- },
- {
-  "file": "termcontrol/test/desk-mobile.test.mjs",
-  "test": "custom answer editor preserves bilingual drafts, local back and real acknowledgment states"
- },
- {
-  "file": "termcontrol/test/desk-mobile.test.mjs",
-  "test": "mobile fixture: native day, readable conversation, copy and safe choices"
- },
- {
-  "file": "termcontrol/test/experience-mobile.test.mjs",
-  "test": "coherent agent navigation, inline requests and recorded day in Hebrew and English"
- },
- {
-  "file": "termcontrol/test/goal-scope-gate.test.mjs",
-  "test": "the gate is registered on every prompt in the user settings"
- },
- {
-  "file": "termcontrol/test/handoff-fold.test.mjs",
-  "test": "the same hand-off to several terminals in a row shows once, with how many terminals"
- },
- {
-  "file": "termcontrol/test/helper-liveness-safety.test.mjs",
-  "test": "automatic close rechecks each offered target immediately and defaults to refusal"
- },
- {
-  "file": "termcontrol/test/helper-parent-process.test.mjs",
-  "test": "a fresh parent receives its original unresolved dependent approval without answering or executing it"
- },
- {
-  "file": "termcontrol/test/inline-media-live.test.mjs",
-  "test": "PC size (the PC app engine): the same"
- },
- {
-  "file": "termcontrol/test/inline-media-live.test.mjs",
-  "test": "phone size: pictures, a GIF and a video show and play inside the chat"
- },
- {
-  "file": "termcontrol/test/internal-message-ui.test.mjs",
-  "test": "internal coordination stays folded beside a real question at 1400"
- },
- {
-  "file": "termcontrol/test/internal-message-ui.test.mjs",
-  "test": "internal coordination stays folded beside a real question at 390"
- },
- {
-  "file": "termcontrol/test/inventory-parity.test.mjs",
-  "test": "the phone lists each live, still-owned terminal exactly once (no handed-over or exited ones)"
- },
- {
-  "file": "termcontrol/test/list-folders.test.mjs",
-  "test": "phone: a clear, compact New folder button on the Bots and Terminals tabs"
- },
- {
-  "file": "termcontrol/test/memory.test.mjs",
-  "test": "when its memory is full the bot starts fresh, keeps one chat, and carries his open requests and latest words"
- },
- {
-  "file": "termcontrol/test/native-choice-http.test.mjs",
-  "test": "ordinary mobile choices advance one of three questions and confirm only a matching provider record"
- },
- {
-  "file": "termcontrol/test/owner-assignment-review-process.test.mjs",
-  "test": "private backup task survives a real status-turn acknowledgment and restart with one original-scope return"
- },
- {
-  "file": "termcontrol/test/owner-helper-return-process.test.mjs",
-  "test": "private authenticated Claude-configured Codex-backup owner intake and offline CLI return survive server restart once without unpausing"
- },
- {
-  "file": "termcontrol/test/passive-delivery-observation-process.test.mjs",
-  "test": "the real paused server observes a late receipt without dispatching or changing retained work"
- },
- {
-  "file": "termcontrol/test/project-native-consumer.test.mjs",
-  "test": "actual native consumer rejects unavailable/deleted projects and starts one exact selected provider without inherited grouping"
- },
- {
-  "file": "termcontrol/test/push.test.mjs",
-  "test": "a bot notifies on its reply and on a needs-you, unless its notifications are off"
- },
- {
-  "file": "termcontrol/test/question-links-live.test.mjs",
-  "test": "PC size (the PC app engine): the same"
- },
- {
-  "file": "termcontrol/test/question-links-live.test.mjs",
-  "test": "phone size: the choice has working links, the old card is no longer needed, the repeat shows once"
- },
- {
-  "file": "termcontrol/test/redesign-mobile.test.mjs",
-  "test": "dense local themes, stable avatar nodes, map grouping and wide chat survive refresh"
- },
- {
-  "file": "termcontrol/test/rejected-reply-preservation.test.mjs",
-  "test": "publication rejection keeps the exact draft and actionable reason across retries and restart"
- },
- {
-  "file": "termcontrol/test/request-docs.test.mjs",
-  "test": "marking ready writes the note; marking done updates the same note; partial writes nothing"
- },
- {
-  "file": "termcontrol/test/restart-invisible.test.mjs",
-  "test": "on a phone, a restart keeps the open chat and reconnects without an error screen"
- },
- {
-  "file": "termcontrol/test/restricted-file-continuation.test.mjs",
-  "test": "installed Claude accepts arguments in help-only preflight without a model turn"
- },
- {
-  "file": "termcontrol/test/shutdown-outbox.test.mjs",
-  "test": "shutdown refusal keeps owner text unaccepted and manual resend explicit at 1400px"
- },
- {
-  "file": "termcontrol/test/shutdown-outbox.test.mjs",
-  "test": "shutdown refusal keeps owner text unaccepted and manual resend explicit at 390px"
- },
- {
-  "file": "termcontrol/test/site-consent-startup.test.mjs",
-  "test": "full server inventory bootstraps privately and stops at durable-budget boundary before any model turn"
- },
- {
-  "file": "termcontrol/test/skills.test.mjs",
-  "test": "every bot kind can run skills: Claude bots may use the Skill tool, both get the steps in the message"
- },
- {
-  "file": "termcontrol/test/startup-menu-end-to-end.test.mjs",
-  "test": "a helper frozen on a startup menu gets a card with its real options, a push, and the tap types the digit"
- },
- {
-  "file": "termcontrol/test/status-complaints-browser.test.mjs",
-  "test": "phone and desktop show actual cards and open bot tasks"
- },
- {
-  "file": "termcontrol/test/token-monitor.test.mjs",
-  "test": "Claude totals parse without a launch, and the Codex response stream reaches the mocked monitor"
- },
- {
-  "file": "termcontrol/test/turn-timing-stamp.test.mjs",
-  "test": "the bot drain stamps its start into turn-timing.jsonl"
- },
- {
-  "file": "termcontrol/test/waiting-disclosure.test.mjs",
-  "test": "phone Waiting stays compact, remembers repeated toggles, and opens the exact last question without sending"
- },
- {
-  "file": "tests/provider-launch-boundaries.test.mjs",
-  "test": "bot and side responders deny Claude before spawning even an absolute binary"
- },
- {
-  "file": "tests/provider-launch-boundaries.test.mjs",
-  "test": "explicit helper Claude selection is denied before queue publication"
- },
- {
-  "file": "tests/termfleet-issues.test.mjs",
-  "test": "desktop issues require installed and live evidence before resolution"
- },
- {
-  "file": "tests/termfleet-issues.test.mjs",
-  "test": "every seeded issue links back to the historical regression matrix"
- }
+  {
+    "file": "termcontrol/test/action-log.test.mjs",
+    "test": "tool calls become plain actions; reads and checks are not recorded"
+  },
+  {
+    "file": "termcontrol/test/bot-attention-ui.test.mjs",
+    "test": "attention explains current reason and opens original without writes at 1400px"
+  },
+  {
+    "file": "termcontrol/test/bot-attention-ui.test.mjs",
+    "test": "attention explains current reason and opens original without writes at 390px"
+  },
+  {
+    "file": "termcontrol/test/bot-browser.test.mjs",
+    "test": "a bot that cannot start Chrome itself asks the agents app, which opens it"
+  },
+  {
+    "file": "termcontrol/test/bot-browser.test.mjs",
+    "test": "a Codex run that stops partway is reported as a failure, not as its opening plan"
+  },
+  {
+    "file": "termcontrol/test/bot-browser.test.mjs",
+    "test": "a real hidden Chrome: open, picture, teach a task, password left out"
+  },
+  {
+    "file": "termcontrol/test/bot-menu-reply.test.mjs",
+    "test": "a message menu stays open while the chat refreshes; Reply quotes the message; Model and plan is its own row"
+  },
+  {
+    "file": "termcontrol/test/bot-message-delete.test.mjs",
+    "test": "phone: a long press on his own message opens Delete; two taps delete it and the chat says so"
+  },
+  {
+    "file": "termcontrol/test/bot-message-eyes.test.mjs",
+    "test": "PC: his message shows eyes while the bot works, then a check"
+  },
+  {
+    "file": "termcontrol/test/bot-message-eyes.test.mjs",
+    "test": "phone: his message shows eyes while the bot works, then a check"
+  },
+  {
+    "file": "termcontrol/test/bot-message-reply.test.mjs",
+    "test": "Reply from a message menu: preview with ×, sent with the message id, kept with Edit when sending fails"
+  },
+  {
+    "file": "termcontrol/test/bot-progress-question-server.test.mjs",
+    "test": "isolated authenticated bridge registers progress-only question, renders options, and settles answer across reload"
+  },
+  {
+    "file": "termcontrol/test/bot-question-dot-rtl.test.mjs",
+    "test": "the recommended dot never sits over the option text, in Hebrew or English"
+  },
+  {
+    "file": "termcontrol/test/bot-question-resolution-live.test.mjs",
+    "test": "real isolated question panel reconciles answers and resolves one old card without waking a model"
+  },
+  {
+    "file": "termcontrol/test/bot-stop-button.test.mjs",
+    "test": "PC: a working bot shows Stop, and one tap stops it at once"
+  },
+  {
+    "file": "termcontrol/test/bot-stop-button.test.mjs",
+    "test": "phone: a working bot shows Stop, and one tap stops it at once"
+  },
+  {
+    "file": "termcontrol/test/bot-unanswered-navigation.test.mjs",
+    "test": "buried unanswered questions keep exact jump and answer controls at 1400px"
+  },
+  {
+    "file": "termcontrol/test/bot-unanswered-navigation.test.mjs",
+    "test": "buried unanswered questions keep exact jump and answer controls at 390px"
+  },
+  {
+    "file": "termcontrol/test/bot-unread.test.mjs",
+    "test": "the bot list shows the unread number instead of the grey dot; opening the chat clears it"
+  },
+  {
+    "file": "termcontrol/test/bot-windows-phone.test.mjs",
+    "test": "the phone shows each bot's window; take over, then hand back with a note the bot receives"
+  },
+  {
+    "file": "termcontrol/test/bubble-contained.test.mjs",
+    "test": "nothing in a message leaves its bubble: list numbers, inline code, code blocks, long lines"
+  },
+  {
+    "file": "termcontrol/test/chat-rendering.test.mjs",
+    "test": "the conversation a running agent holds open beats a stale status record"
+  },
+  {
+    "file": "termcontrol/test/chat-swipe-feel.test.mjs",
+    "test": "native touch releases without a network pause or loading flash and respects flick momentum"
+  },
+  {
+    "file": "termcontrol/test/chat-swipe-motion.test.mjs",
+    "test": "phone-width dark/light RTL/LTR progress, snapback and commit screenshots"
+  },
+  {
+    "file": "termcontrol/test/chat-view-ui.test.mjs",
+    "test": "chat group close and status dismissal affect only local view at 1400"
+  },
+  {
+    "file": "termcontrol/test/chat-view-ui.test.mjs",
+    "test": "chat group close and status dismissal affect only local view at 390"
+  },
+  {
+    "file": "termcontrol/test/continuation-file-command-process.test.mjs",
+    "test": "actual brain subprocess uses restricted cwd, stdin and fixed arguments; prior cwd behavior fails the same check"
+  },
+  {
+    "file": "termcontrol/test/desk-mobile.test.mjs",
+    "test": "custom answer editor preserves bilingual drafts, local back and real acknowledgment states"
+  },
+  {
+    "file": "termcontrol/test/desk-mobile.test.mjs",
+    "test": "mobile fixture: native day, readable conversation, copy and safe choices"
+  },
+  {
+    "file": "termcontrol/test/experience-mobile.test.mjs",
+    "test": "coherent agent navigation, inline requests and recorded day in Hebrew and English"
+  },
+  {
+    "file": "termcontrol/test/goal-scope-gate.test.mjs",
+    "test": "the gate is registered on every prompt in the user settings"
+  },
+  {
+    "file": "termcontrol/test/handoff-fold.test.mjs",
+    "test": "the same hand-off to several terminals in a row shows once, with how many terminals"
+  },
+  {
+    "file": "termcontrol/test/helper-liveness-safety.test.mjs",
+    "test": "automatic close rechecks each offered target immediately and defaults to refusal"
+  },
+  {
+    "file": "termcontrol/test/helper-parent-process.test.mjs",
+    "test": "a fresh parent receives its original unresolved dependent approval without answering or executing it"
+  },
+  {
+    "file": "termcontrol/test/inline-media-live.test.mjs",
+    "test": "PC size (the PC app engine): the same"
+  },
+  {
+    "file": "termcontrol/test/inline-media-live.test.mjs",
+    "test": "phone size: pictures, a GIF and a video show and play inside the chat"
+  },
+  {
+    "file": "termcontrol/test/internal-message-ui.test.mjs",
+    "test": "internal coordination stays folded beside a real question at 1400"
+  },
+  {
+    "file": "termcontrol/test/internal-message-ui.test.mjs",
+    "test": "internal coordination stays folded beside a real question at 390"
+  },
+  {
+    "file": "termcontrol/test/inventory-parity.test.mjs",
+    "test": "the phone lists each live, still-owned terminal exactly once (no handed-over or exited ones)"
+  },
+  {
+    "file": "termcontrol/test/list-folders.test.mjs",
+    "test": "phone: a clear, compact New folder button on the Bots and Terminals tabs"
+  },
+  {
+    "file": "termcontrol/test/memory.test.mjs",
+    "test": "when its memory is full the bot starts fresh, keeps one chat, and carries his open requests and latest words"
+  },
+  {
+    "file": "termcontrol/test/native-choice-http.test.mjs",
+    "test": "ordinary mobile choices advance one of three questions and confirm only a matching provider record"
+  },
+  {
+    "file": "termcontrol/test/owner-assignment-review-process.test.mjs",
+    "test": "private backup task survives a real status-turn acknowledgment and restart with one original-scope return"
+  },
+  {
+    "file": "termcontrol/test/owner-helper-return-process.test.mjs",
+    "test": "private authenticated Claude-configured Codex-backup owner intake and offline CLI return survive server restart once without unpausing"
+  },
+  {
+    "file": "termcontrol/test/passive-delivery-observation-process.test.mjs",
+    "test": "the real paused server observes a late receipt without dispatching or changing retained work"
+  },
+  {
+    "file": "termcontrol/test/project-native-consumer.test.mjs",
+    "test": "actual native consumer rejects unavailable/deleted projects and starts one exact selected provider without inherited grouping"
+  },
+  {
+    "file": "termcontrol/test/push.test.mjs",
+    "test": "a bot notifies on its reply and on a needs-you, unless its notifications are off"
+  },
+  {
+    "file": "termcontrol/test/question-links-live.test.mjs",
+    "test": "PC size (the PC app engine): the same"
+  },
+  {
+    "file": "termcontrol/test/question-links-live.test.mjs",
+    "test": "phone size: the choice has working links, the old card is no longer needed, the repeat shows once"
+  },
+  {
+    "file": "termcontrol/test/redesign-mobile.test.mjs",
+    "test": "dense local themes, stable avatar nodes, map grouping and wide chat survive refresh"
+  },
+  {
+    "file": "termcontrol/test/rejected-reply-preservation.test.mjs",
+    "test": "publication rejection keeps the exact draft and actionable reason across retries and restart"
+  },
+  {
+    "file": "termcontrol/test/request-docs.test.mjs",
+    "test": "marking ready writes the note; marking done updates the same note; partial writes nothing"
+  },
+  {
+    "file": "termcontrol/test/restart-invisible.test.mjs",
+    "test": "on a phone, a restart keeps the open chat and reconnects without an error screen"
+  },
+  {
+    "file": "termcontrol/test/restricted-file-continuation.test.mjs",
+    "test": "installed Claude accepts arguments in help-only preflight without a model turn"
+  },
+  {
+    "file": "termcontrol/test/shutdown-outbox.test.mjs",
+    "test": "shutdown refusal keeps owner text unaccepted and manual resend explicit at 1400px"
+  },
+  {
+    "file": "termcontrol/test/shutdown-outbox.test.mjs",
+    "test": "shutdown refusal keeps owner text unaccepted and manual resend explicit at 390px"
+  },
+  {
+    "file": "termcontrol/test/site-consent-startup.test.mjs",
+    "test": "full server inventory bootstraps privately and stops at durable-budget boundary before any model turn"
+  },
+  {
+    "file": "termcontrol/test/skills.test.mjs",
+    "test": "every bot kind can run skills: Claude bots may use the Skill tool, both get the steps in the message"
+  },
+  {
+    "file": "termcontrol/test/status-complaints-browser.test.mjs",
+    "test": "phone and desktop show actual cards and open bot tasks"
+  },
+  {
+    "file": "termcontrol/test/token-monitor.test.mjs",
+    "test": "Claude totals parse without a launch, and the Codex response stream reaches the mocked monitor"
+  },
+  {
+    "file": "termcontrol/test/turn-timing-stamp.test.mjs",
+    "test": "the bot drain stamps its start into turn-timing.jsonl"
+  },
+  {
+    "file": "termcontrol/test/waiting-disclosure.test.mjs",
+    "test": "phone Waiting stays compact, remembers repeated toggles, and opens the exact last question without sending"
+  },
+  {
+    "file": "tests/provider-launch-boundaries.test.mjs",
+    "test": "bot and side responders deny Claude before spawning even an absolute binary"
+  },
+  {
+    "file": "tests/provider-launch-boundaries.test.mjs",
+    "test": "explicit helper Claude selection is denied before queue publication"
+  },
+  {
+    "file": "tests/termfleet-issues.test.mjs",
+    "test": "desktop issues require installed and live evidence before resolution"
+  },
+  {
+    "file": "tests/termfleet-issues.test.mjs",
+    "test": "every seeded issue links back to the historical regression matrix"
+  }
 ]
