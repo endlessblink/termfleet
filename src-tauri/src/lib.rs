@@ -108,6 +108,8 @@ pub fn run() {
             commands::pane_foreground_command,
             commands::pane_root_is_idle_shell,
             commands::agent_provider_statuses,
+            commands::provider_config_read,
+            commands::provider_config_write,
             commands::pane_agent_provider,
             commands::pane_agent_lifecycle,
             commands::pane_agent_runtime_info,

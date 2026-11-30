@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { TerminalRendererMode } from "../lib/types";
+import { getProviderCommand, loadProvidersConfig, saveProvidersConfig, type ProvidersConfig } from "../lib/providerConfig";
 import type { BuiltInPluginId } from "../plugins/types";
 import { BUILT_IN_PLUGINS } from "../plugins/registry";
 import { normalizeProjectKey, usePluginStore } from "../plugins/pluginStore";
@@ -545,72 +546,76 @@ export function SettingsModal({
               </>
             )}
 
-            {activeTab === "terminal" &&
-              RENDERER_OPTIONS.map((opt) => {
-                const selected = ui.terminalRendererMode === opt.value;
-                const OptIcon = opt.icon;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => updateUi({ terminalRendererMode: opt.value })}
-                    style={{
-                      textAlign: "right",
-                      border: "1px solid",
-                      borderColor: selected
-                        ? "var(--accent-fill, #d97757)"
-                        : "var(--border-subtle, #2a2a2e)",
-                      borderRadius: 10,
-                      padding: "12px 14px",
-                      background: selected
-                        ? "rgba(217, 119, 87, 0.1)"
-                        : "var(--surface-elevated, #1c1c20)",
-                      color: "var(--text-primary, #ececee)",
-                      cursor: "pointer",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-                      <div
-                        style={{
-                          ...iconBadgeStyle,
-                          color: selected
-                            ? "var(--accent-fill, #d97757)"
-                            : "var(--text-secondary, #9a9aa2)",
-                        }}
-                      >
-                        <OptIcon size={16} aria-hidden="true" />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 13.5, fontWeight: 500 }}>{opt.label}</div>
-                        <div
-                          style={{
-                            fontSize: 12,
-                            color: "var(--text-secondary, #9a9aa2)",
-                            marginTop: 2,
-                          }}
-                        >
-                          {opt.desc}
-                        </div>
-                      </div>
-                    </div>
-                    <span
+            {activeTab === "terminal" && (
+              <>
+                {RENDERER_OPTIONS.map((opt) => {
+                  const selected = ui.terminalRendererMode === opt.value;
+                  const OptIcon = opt.icon;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => updateUi({ terminalRendererMode: opt.value })}
                       style={{
-                        fontSize: 11.5,
-                        color: selected
+                        textAlign: "right",
+                        border: "1px solid",
+                        borderColor: selected
                           ? "var(--accent-fill, #d97757)"
-                          : "var(--text-secondary, #7a7a82)",
-                        fontWeight: 500,
+                          : "var(--border-subtle, #2a2a2e)",
+                        borderRadius: 10,
+                        padding: "12px 14px",
+                        background: selected
+                          ? "rgba(217, 119, 87, 0.1)"
+                          : "var(--surface-elevated, #1c1c20)",
+                        color: "var(--text-primary, #ececee)",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
                       }}
                     >
-                      {selected ? "נבחר" : ""}
-                    </span>
-                  </button>
-                );
-              })}
+                      <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+                        <div
+                          style={{
+                            ...iconBadgeStyle,
+                            color: selected
+                              ? "var(--accent-fill, #d97757)"
+                              : "var(--text-secondary, #9a9aa2)",
+                          }}
+                        >
+                          <OptIcon size={16} aria-hidden="true" />
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 13.5, fontWeight: 500 }}>{opt.label}</div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text-secondary, #9a9aa2)",
+                              marginTop: 2,
+                            }}
+                          >
+                            {opt.desc}
+                          </div>
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          color: selected
+                            ? "var(--accent-fill, #d97757)"
+                            : "var(--text-secondary, #7a7a82)",
+                          fontWeight: 500,
+                        }}
+                      >
+                        {selected ? "נבחר" : ""}
+                      </span>
+                    </button>
+                  );
+                })}
+                <AgyCommandSettingRow />
+              </>
+            )}
 
             {activeTab === "shortcuts" && (
               <div
@@ -655,6 +660,100 @@ export function SettingsModal({
             )}
           </div>
         </section>
+      </div>
+    </div>
+  );
+}
+
+function AgyCommandSettingRow() {
+  const [config, setConfig] = useState<ProvidersConfig>({});
+  const [value, setValue] = useState("");
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    void loadProvidersConfig().then((loaded) => {
+      if (!active) return;
+      setConfig(loaded);
+      setValue(loaded.agy?.command ?? "");
+    });
+    return () => { active = false; };
+  }, []);
+
+  const save = async (nextCommand: string) => {
+    const trimmed = nextCommand.trim();
+    const nextConfig: ProvidersConfig = { ...config };
+    if (trimmed) nextConfig.agy = { command: trimmed };
+    else delete nextConfig.agy;
+    try {
+      const saved = await saveProvidersConfig(nextConfig);
+      setConfig(saved);
+      setStatus(trimmed ? "נשמר" : "אופס לברירת מחדל (agy)");
+    } catch {
+      setStatus("שגיאה בשמירה");
+    }
+  };
+
+  return (
+    <div
+      style={{
+        border: "1px solid var(--border-subtle, #2a2a2e)",
+        borderRadius: 10,
+        padding: "12px 14px",
+        background: "var(--surface-elevated, #1c1c20)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 8,
+        marginTop: 6,
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <label htmlFor="agy-launch-command" style={{ fontSize: 13.5, fontWeight: 500 }}>
+          פקודת הפעלה ל-AGY CLI
+        </label>
+        {status && (
+          <span style={{ fontSize: 11.5, color: "var(--accent-fill, #d97757)" }}>{status}</span>
+        )}
+      </div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input
+          id="agy-launch-command"
+          type="text"
+          dir="ltr"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="agy (או ~/.local/bin/agy-api 1)"
+          style={{
+            flex: 1,
+            padding: "8px 10px",
+            borderRadius: 8,
+            border: "1px solid var(--border-subtle, #34343a)",
+            background: "var(--surface-sunken, #121214)",
+            color: "var(--text-primary, #ececee)",
+            fontFamily: "var(--font-mono, monospace)",
+            fontSize: 12.5,
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => void save(value)}
+          style={{
+            padding: "8px 14px",
+            borderRadius: 8,
+            border: "1px solid var(--accent-fill, #d97757)",
+            background: "rgba(217, 119, 87, 0.14)",
+            color: "var(--text-primary, #ececee)",
+            fontSize: 12.5,
+            fontWeight: 500,
+            cursor: "pointer",
+          }}
+        >
+          שמור
+        </button>
+      </div>
+      <div style={{ fontSize: 11.5, color: "var(--text-secondary, #9a9aa2)" }}>
+        ברירת מחדל: <code dir="ltr">{getProviderCommand("agy", {})}</code> · נשמר ב-
+        <code dir="ltr">~/.config/termfleet/providers.json</code>
       </div>
     </div>
   );

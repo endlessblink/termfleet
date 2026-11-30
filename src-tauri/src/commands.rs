@@ -242,32 +242,76 @@ pub fn pane_agent_runtime_info(
     }
 }
 
+fn provider_config_path() -> Result<std::path::PathBuf, String> {
+    let home = dirs::home_dir().ok_or_else(|| "no home directory".to_string())?;
+    Ok(home.join(".config").join("termfleet").join("providers.json"))
+}
+
+fn configured_provider_command(provider: &str) -> Option<String> {
+    let path = provider_config_path().ok()?;
+    let raw = std::fs::read_to_string(path).ok()?;
+    let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let cmd = json.get(provider)?.get("command")?.as_str()?.trim();
+    if cmd.is_empty() { None } else { Some(cmd.to_string()) }
+}
+
+#[tauri::command]
+pub fn provider_config_read() -> Result<String, String> {
+    let path = provider_config_path()?;
+    match std::fs::read_to_string(path) {
+        Ok(raw) => Ok(raw),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok("{}".to_string()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn provider_config_write(json: String) -> Result<(), String> {
+    let parsed: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    if !parsed.is_object() {
+        return Err("providers.json must be a JSON object".to_string());
+    }
+    let path = provider_config_path()?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, json).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn agent_provider_statuses() -> Vec<AgentProviderStatus> {
     let adapter_path = std::env::current_dir()
         .ok()
         .map(|dir| dir.join("scripts").join("agent-provider-adapter.sh"));
+    let agy_custom = configured_provider_command("agy");
+    let agy_cmd = agy_custom.clone().unwrap_or_else(|| "agy".to_string());
     [
-        ("codex", "Codex", "codex"),
-        ("claude", "Claude", "claude"),
-        ("opencode", "OpenCode", "opencode"),
+        ("codex".to_string(), "Codex".to_string(), "codex".to_string(), false),
+        ("claude".to_string(), "Claude".to_string(), "claude".to_string(), false),
+        ("opencode".to_string(), "OpenCode".to_string(), "opencode".to_string(), false),
+        ("agy".to_string(), "Antigravity (AGY)".to_string(), agy_cmd, agy_custom.is_some()),
     ]
     .into_iter()
-    .map(|(id, label, command)| {
-        let check = format!("command -v {command}");
+    .map(|(id, label, command, has_custom)| {
+        let bin = command.split_whitespace().next().unwrap_or(command.as_str());
+        let check = format!("command -v {}", shell_quote(bin));
         let output = Command::new("sh").args(["-lc", check.as_str()]).output();
         match output {
             Ok(result) if result.status.success() => {
                 let path = String::from_utf8_lossy(&result.stdout).trim().to_string();
                 AgentProviderStatus {
-                    id: id.to_string(),
-                    label: label.to_string(),
-                    command: adapter_path
-                        .as_ref()
-                        .map(|path| {
-                            format!("sh {} {command}", shell_quote(&path.display().to_string()))
-                        })
-                        .or_else(|| Some(command.to_string())),
+                    id: id.clone(),
+                    label,
+                    command: if has_custom {
+                        Some(command.clone())
+                    } else {
+                        adapter_path
+                            .as_ref()
+                            .map(|path| {
+                                format!("sh {} {command}", shell_quote(&path.display().to_string()))
+                            })
+                            .or_else(|| Some(command.clone()))
+                    },
                     available: true,
                     message: if path.is_empty() {
                         format!("{command} is available")
