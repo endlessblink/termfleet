@@ -185,6 +185,26 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
     if (bot.provider === 'codex') return { bin: bins.codex || 'codex', args: ['exec', '--json', '--ignore-user-config', '--skip-git-repo-check', '-C', bot.cwd, '-s', 'read-only', '-c', 'approval_policy="never"', '-c', 'sandbox_read_only.network_access=false', ...['shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'multi_agent', 'browser_use', 'computer_use', 'image_generation'].flatMap(f => ['--disable', f]), '-'], stdin: text };
     return { bin: bins.claude || 'claude', args: ['-p', '--output-format', 'stream-json', '--verbose', '--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--permission-mode', 'dontAsk', '--session-id', bot.sessions.claude.id, text] };
   }
+  if (extras.toolFreeRewrite) {
+    // Pure language/format rewrites do not need tools or full thread reload; keep effort low so rewrites finish in < 8s.
+    if (bot.provider === 'codex') {
+      return {
+        bin: bins.codex || 'codex',
+        args: ['exec', '--json', '--skip-git-repo-check', '-C', bot.cwd, '-s', 'read-only',
+          ...(bot.model ? ['-m', bot.model] : []), '-c', 'model_reasoning_effort="low"', '-c', 'approval_policy="never"',
+          ...['shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'multi_agent', 'browser_use', 'computer_use', 'image_generation'].flatMap(f => ['--disable', f]),
+          '-'],
+        stdin: text,
+      };
+    }
+    return {
+      bin: bins.claude || 'claude',
+      args: ['-p', '--output-format', 'stream-json', '--verbose',
+        ...(bot.model ? ['--model', bot.model] : []), '--effort', 'low',
+        '--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--permission-mode', 'dontAsk',
+        text],
+    };
+  }
   if (bot.provider === 'codex') {
     const bin = bins.codex || 'codex';
     const first = !bot.sessions?.codex;

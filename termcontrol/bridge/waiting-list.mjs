@@ -166,12 +166,12 @@ export class WaitingList {
    * The reply of the turn in hand failed a check and was not shown. Its entries end `held`; one correction waits before everything,
    * owing what they owed, and keeps his words for Retry should the correction fail too. Returns the correction entry.
    */
-  holdForCorrection(id, instruction) {
+  holdForCorrection(id, instruction, { stage = null } = {}) {
     this.ready(id);
     const took = this.inHand(id).slice(), owes = took.some(owesReply) ? 'reply' : 'none', words = took.map((e) => e.words).filter(Boolean);
     for (const e of took) { this.change(id, e, 'held'); this.mine.delete(e.id); }
     const rank = Math.min(1, ...this.live(id).map((e) => e.rank)) - 1;
-    return this.add(id, instruction, { rank, cause: turnCause(took), owes, correctionOf: took.map((e) => e.id), heldWords: words.join('\n\n').slice(0, 20_000) });
+    return this.add(id, instruction, { rank, cause: turnCause(took), owes, correctionOf: took.map((e) => e.id), ...(stage ? { correctionStage: stage } : {}), heldWords: words.join('\n\n').slice(0, 20_000) });
   }
 
   /**

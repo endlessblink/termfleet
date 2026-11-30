@@ -112,7 +112,12 @@ export function questionLanguageProblem(ownerText, question) {
   if (!question || languageOf(ownerText) !== 'he') return null;
   const words = [question.text, ...(question.options || [])].filter(Boolean).join('\n');
   if (!replyLanguageProblem(ownerText, words)) return null;
-  return { kind: 'card-language', instruction: '[Reply contract] Noam wrote to you in Hebrew, but your question card (the question or its choices) was not in Hebrew. Send the same reply and the same question card again now, in Hebrew only: the question, every choice and the words around it. Do not repeat the work.' };
+  const optionLines = (question.options || []).map((opt, idx) => `${idx + 1}. ${opt}`).join('\n');
+  const cardDetail = [question.text ? `Question: ${question.text}` : '', optionLines ? `Choices:\n${optionLines}` : ''].filter(Boolean).join('\n');
+  return {
+    kind: 'card-language',
+    instruction: `[Reply contract] Noam wrote to you in Hebrew, but your question card (the question or its choices) was not in Hebrew. Send the same reply and the same question card again now, in Hebrew only: the question, every choice and the words around it. Do not repeat the work.${cardDetail ? `\n\nHeld question card:\n${cardDetail}` : ''}`,
+  };
 }
 
 /** { kind, instruction } when the reply breaks the contract, else null. */
