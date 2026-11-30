@@ -184,6 +184,9 @@ function SplitWorkspace({
 }
 
 export function WorkspaceSurface() {
+  const mapEnabled = usePluginEnabled("map");
+  const gitMonitorEnabled = usePluginEnabled("git-monitor");
+  const masterPlanEnabled = usePluginEnabled("master-plan");
   const termControlEnabled = usePluginEnabled("termcontrol");
   const setPluginEnabled = usePluginStore((state) => state.setPluginEnabled);
   const activeTab = useWorkspaceStore((state) =>
@@ -219,6 +222,18 @@ export function WorkspaceSurface() {
       ? "split"
       : restoredPanelMode;
 
+  const fallbackMode = mapEnabled ? "canvas" : "split";
+  const renderedWorkspaceMode =
+    effectiveWorkspaceMode === "canvas" && !mapEnabled
+      ? "split"
+      : effectiveWorkspaceMode === "graph" && !gitMonitorEnabled
+        ? fallbackMode
+        : effectiveWorkspaceMode === "tasks" && !masterPlanEnabled
+          ? fallbackMode
+          : effectiveWorkspaceMode === "agents" && !termControlEnabled
+            ? fallbackMode
+            : effectiveWorkspaceMode;
+
   // Hold terminals from mounting until the durable layout is loaded, so they
   // spawn against the restored tab/pane ids (not the default tab's) — otherwise
   // a session would be created and then orphaned when the real tabs swap in.
@@ -237,7 +252,7 @@ export function WorkspaceSurface() {
   return (
     <main className="workspace-surface" style={styles.shell}>
       <div style={styles.stage}>
-        {effectiveWorkspaceMode === "canvas" && (
+        {renderedWorkspaceMode === "canvas" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             <div style={styles.canvasShell}>
               {/* The left sidebar's Map panel already lists every card (and more);
@@ -251,7 +266,7 @@ export function WorkspaceSurface() {
             </div>
           </div>
         )}
-        {effectiveWorkspaceMode === "split" && (
+        {renderedWorkspaceMode === "split" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             <SplitWorkspace
               activeTab={activeTab}
@@ -259,7 +274,7 @@ export function WorkspaceSurface() {
             />
           </div>
         )}
-        {effectiveWorkspaceMode === "graph" && (
+        {renderedWorkspaceMode === "graph" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             <div style={styles.graph}>
               <Suspense fallback={<MapSurfaceFallback />}>
@@ -268,7 +283,7 @@ export function WorkspaceSurface() {
             </div>
           </div>
         )}
-        {effectiveWorkspaceMode === "agents" && (
+        {renderedWorkspaceMode === "agents" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             {termControlEnabled ? (
               <AgentsView />
@@ -308,7 +323,7 @@ export function WorkspaceSurface() {
             )}
           </div>
         )}
-        {effectiveWorkspaceMode === "tasks" && (
+        {renderedWorkspaceMode === "tasks" && (
           <div style={{ ...styles.surfacePane, zIndex: 1 }}>
             <AgentOperationsBoard />
           </div>

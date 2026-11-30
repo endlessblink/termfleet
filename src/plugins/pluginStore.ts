@@ -4,10 +4,12 @@ import type { BuiltInPluginId, PluginSettingsState } from "./types";
 export const TERMFLEET_PLUGINS_STORAGE_KEY = "termfleet.plugins.v1";
 
 export const ALL_PLUGIN_IDS: readonly BuiltInPluginId[] = [
-  "quests",
+  "map",
   "master-plan",
   "agent-providers",
+  "git-monitor",
   "termcontrol",
+  "quests",
 ] as const;
 
 export function normalizeProjectKey(projectRoot: string): string {
@@ -19,10 +21,12 @@ export function defaultPluginSettings(isExistingUser: boolean): PluginSettingsSt
     return {
       version: 1,
       enabled: {
-        quests: true,
+        map: true,
         "master-plan": true,
         "agent-providers": true,
+        "git-monitor": true,
         termcontrol: true,
+        quests: true,
       },
       masterPlanProjects: {},
     };
@@ -30,10 +34,12 @@ export function defaultPluginSettings(isExistingUser: boolean): PluginSettingsSt
   return {
     version: 1,
     enabled: {
-      quests: false,
+      map: true,
       "master-plan": true,
       "agent-providers": true,
+      "git-monitor": true,
       termcontrol: false,
+      quests: false,
     },
     masterPlanProjects: {},
   };

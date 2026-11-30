@@ -2,22 +2,19 @@ import type { BuiltInPluginId, PluginSlotName, TermFleetPlugin } from "./types";
 
 export const BUILT_IN_PLUGINS: readonly TermFleetPlugin[] = [
   {
-    id: "quests",
-    name: "Quests & Focus Timer",
-    hebrewName: "קווסטים וטיימר פוקוס",
-    description: "Focus timer, workstream quests, and progress beam in the header.",
-    hebrewDescription: "טיימר פוקוס, משימות קווסט וגיימיפיקציה בסרגל העליון.",
-    defaultEnabledForNewUsers: false,
-    slots: {
-      headerActions: () => import("./quests/QuestsHeaderSlot"),
-    },
+    id: "map",
+    name: "Operations Map & Drawing Board",
+    hebrewName: "מפת טרמינלים ולוח ציור",
+    description: "Spatial terminal map canvas, cards, lanes, and embedded drawing board.",
+    hebrewDescription: "מפת הטרמינלים האינטראקטיבית, כרטיסים ולוח הציור שבתוכה. כשכבוי — עבודה בטרמינלים רגילים.",
+    defaultEnabledForNewUsers: true,
   },
   {
     id: "master-plan",
     name: "Master Plan & Agent Board",
-    hebrewName: "לוח משימות ותיאום סוכנים",
+    hebrewName: "קאנבן, משימות ותיאום סוכנים",
     description: "Project task board, task binding on map cards, Who Works on What, and per-project multi-agent git coordination.",
-    hebrewDescription: "לוח משימות, קישור משימה לטרמינל, תצוגת מי עובד על מה, ותיאום סוכנים לכל פרויקט.",
+    hebrewDescription: "לוח המשימות (קאנבן), קישור משימה לטרמינל, ותיאום סוכנים לכל פרויקט.",
     defaultEnabledForNewUsers: true,
     supportsPerProjectToggle: true,
   },
@@ -30,12 +27,31 @@ export const BUILT_IN_PLUGINS: readonly TermFleetPlugin[] = [
     defaultEnabledForNewUsers: true,
   },
   {
+    id: "git-monitor",
+    name: "Git Monitor",
+    hebrewName: "תצוגת Git ומעקב שינויים",
+    description: "Git status, branch graph, and repository monitoring view in the sidebar rail.",
+    hebrewDescription: "תצוגת סטטוס Git, ענפים ומעקב שינויים בסרגל הצד.",
+    defaultEnabledForNewUsers: true,
+  },
+  {
     id: "termcontrol",
     name: "TermControl Remote & Bots",
     hebrewName: "שלט סלולרי ובוטים (TermControl)",
     description: "Mobile remote control, bot sidebar, startup question cards, and push notifications.",
-    hebrewDescription: "שליטה מהסלולרי, בוטים, כרטיסי שאלות הפעלה והתראות.",
+    hebrewDescription: "שליטה מהסלולרי, מסך סוכנים ובוטים, כרטיסי שאלות הפעלה והתראות.",
     defaultEnabledForNewUsers: false,
+  },
+  {
+    id: "quests",
+    name: "Quests & Focus Timer",
+    hebrewName: "קווסטים וטיימר פוקוס",
+    description: "Focus timer, workstream quests, and progress beam in the header.",
+    hebrewDescription: "טיימר פוקוס, משימות קווסט וגיימיפיקציה בסרגל העליון.",
+    defaultEnabledForNewUsers: false,
+    slots: {
+      headerActions: () => import("./quests/QuestsHeaderSlot"),
+    },
   },
 ] as const;
 

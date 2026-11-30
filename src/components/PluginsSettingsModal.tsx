@@ -49,6 +49,8 @@ export function PluginsSettingsModal({
         onClick={(e) => e.stopPropagation()}
         style={{
           width: "min(560px, 100%)",
+          maxHeight: "85vh",
+          overflowY: "auto",
           background: "var(--surface-panel, #161618)",
           border: "1px solid var(--border-subtle, #2c2c30)",
           borderRadius: 14,
@@ -74,7 +76,7 @@ export function PluginsSettingsModal({
                 תוספים מובנים (Core Plugins)
               </h2>
               <div style={{ fontSize: 12.5, color: "var(--text-secondary, #9a9aa2)" }}>
-                הפעל או כבה יכולות מעל ליבת מפת הטרמינלים
+                הפעל או כבה תצוגות ויכולות מעל ליבת הטרמינלים
               </div>
             </div>
           </div>

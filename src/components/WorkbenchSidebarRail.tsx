@@ -18,6 +18,7 @@ import {
   useWorkspaceStore,
 } from "../stores/workspace";
 import type { Tab } from "../lib/types";
+import { usePluginEnabled } from "../plugins/pluginStore";
 import { styles } from "./workbenchSidebarStyles";
 
 export type OperationsPanel = "sessions" | "map" | "tasks";
@@ -238,6 +239,10 @@ export function DrawingBoardButton() {
 
 export function SidebarRail({ collapsed }: { collapsed: boolean }) {
   const updateUi = useWorkspaceStore((state) => state.updateWorkspaceUiState);
+  const mapEnabled = usePluginEnabled("map");
+  const gitMonitorEnabled = usePluginEnabled("git-monitor");
+  const termControlEnabled = usePluginEnabled("termcontrol");
+  const masterPlanEnabled = usePluginEnabled("master-plan");
 
   return (
     <nav
@@ -253,11 +258,10 @@ export function SidebarRail({ collapsed }: { collapsed: boolean }) {
       <FileTreeButton />
       <div style={styles.railSeparator} aria-hidden="true" />
       <PanelButton panel="sessions" />
-      <PanelButton panel="map" />
-      <GitMonitorButton />
-      <AgentsButton />
-      <PanelButton panel="tasks" />
-      <DrawingBoardButton />
+      {mapEnabled && <PanelButton panel="map" />}
+      {gitMonitorEnabled && <GitMonitorButton />}
+      {termControlEnabled && <AgentsButton />}
+      {masterPlanEnabled && <PanelButton panel="tasks" />}
       <PreviewButton />
       <div style={styles.railSpacer} aria-hidden="true" />
       <button

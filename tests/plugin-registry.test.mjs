@@ -25,21 +25,25 @@ const registryMod = await loadTsModule('src/plugins/registry.ts', (src) =>
   src.replace(/import type .*?;\n/g, ''),
 );
 
-test('Phase 0: existing users default all 4 built-in plugins ON; fresh users default core dev plugins ON and keep per-project hooks opt-in', () => {
+test('Phase 0: existing users default all 6 built-in plugins ON; fresh users default core dev plugins ON and keep per-project hooks opt-in', () => {
   const existing = storeMod.defaultPluginSettings(true);
   assert.deepEqual(existing.enabled, {
-    quests: true,
+    map: true,
     'master-plan': true,
     'agent-providers': true,
+    'git-monitor': true,
     termcontrol: true,
+    quests: true,
   });
 
   const fresh = storeMod.defaultPluginSettings(false);
   assert.deepEqual(fresh.enabled, {
-    quests: false,
+    map: true,
     'master-plan': true,
     'agent-providers': true,
+    'git-monitor': true,
     termcontrol: false,
+    quests: false,
   });
   assert.deepEqual(fresh.masterPlanProjects, {});
 });
@@ -85,7 +89,7 @@ test('Phase 1: quests pilot slot loads ONLY when quests plugin is enabled', () =
   assert.equal(mp?.supportsPerProjectToggle, true);
 });
 
-test('Phases 2-4: master-plan, agent-providers, and termcontrol UI gates are wired cleanly across TermFleet', () => {
+test('Phases 2-4: all view plugins are gated cleanly across rail and surface, and DrawingBoardButton is removed from main rail', () => {
   const read = (p) => readFileSync(path.join(root, p), 'utf8');
   assert.match(read('src/components/AgentOperationsBoard.tsx'), /usePluginEnabled\("master-plan"\)/);
   assert.match(read('src/components/ProjectPlansBoard.tsx'), /setMasterPlanProjectEnabled/);
@@ -94,6 +98,15 @@ test('Phases 2-4: master-plan, agent-providers, and termcontrol UI gates are wir
   assert.match(read('src/components/SplitPane.tsx'), /usePluginEnabled\("agent-providers"\)/);
   assert.match(read('src/components/Terminal.tsx'), /usePluginEnabled\("agent-providers"\)/);
   assert.match(read('src/components/WorkbenchHeader.tsx'), /usePluginEnabled\("agent-providers"\)/);
+  assert.match(read('src/components/WorkspaceSurface.tsx'), /usePluginEnabled\("map"\)/);
+  assert.match(read('src/components/WorkspaceSurface.tsx'), /usePluginEnabled\("git-monitor"\)/);
   assert.match(read('src/components/WorkspaceSurface.tsx'), /usePluginEnabled\("termcontrol"\)/);
   assert.match(read('src/components/WorkbenchSidebarSessions.tsx'), /usePluginEnabled\("termcontrol"\)/);
+
+  const rail = read('src/components/WorkbenchSidebarRail.tsx');
+  assert.match(rail, /usePluginEnabled\("map"\)/);
+  assert.match(rail, /usePluginEnabled\("git-monitor"\)/);
+  assert.match(rail, /usePluginEnabled\("termcontrol"\)/);
+  assert.match(rail, /usePluginEnabled\("master-plan"\)/);
+  assert.doesNotMatch(rail, /<DrawingBoardButton\s*\/>/);
 });

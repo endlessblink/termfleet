@@ -1,10 +1,12 @@
 import type { ComponentType } from "react";
 
 export type BuiltInPluginId =
-  | "quests"
+  | "map"
   | "master-plan"
   | "agent-providers"
-  | "termcontrol";
+  | "git-monitor"
+  | "termcontrol"
+  | "quests";
 
 export type PluginSlotName =
   | "headerActions"
