@@ -67,6 +67,7 @@ import {
 import { keepsRecord } from '../termcontrol/bridge/deliveries.mjs';
 import { endFollows, endSentFollow } from '../termcontrol/bridge/follows.mjs';
 import { resolveCaller, stageChildTask } from './termfleet-child.mjs';
+import { resolveProviderCommand } from './lib/provider-config.mjs';
 import { assertProviderLaunch } from './lib/provider-launch-policy.mjs';
 import { findOwnerWords, recentOwnerWords } from '../termcontrol/bridge/owner-words.mjs';
 import { Routines, describeDays } from '../termcontrol/bridge/routines.mjs';
@@ -783,7 +784,15 @@ async function main(argv) {
       args.push('--task-file', file);
     }
     const enrollmentStartedAt = Date.now();
-    const run = spawnSync(process.execPath, [join(here, 'termfleet-child.mjs'), ...args], { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8' });
+    const spawnEnv = flags.provider === 'agy'
+      ? {
+          ...process.env,
+          TC_CONFIG_DIR: process.env.TC_CONFIG_DIR || join(homedir(), '.config', 'termcontrol'),
+          MASTER_PLAN_HOME: process.env.MASTER_PLAN_HOME || join(homedir(), '.local', 'share', 'master-plan'),
+          TERMFLEET_AGY_COMMAND: resolveProviderCommand('agy').command,
+        }
+      : process.env;
+    const run = spawnSync(process.execPath, [join(here, 'termfleet-child.mjs'), ...args], { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', env: spawnEnv });
     process.stdout.write(run.stdout || '');
     let made = {};
     try { made = JSON.parse(String(run.stdout || '').trim().split('\n').filter((l) => l.startsWith('{')).pop() || '{}'); } catch { made = {}; }
@@ -800,7 +809,7 @@ async function main(argv) {
       // caller flags are not evidence of what actually launched. Scoped creation
       // has its separate fixed-Codex native contract and never uses this receipt.
       if (ownDir && !scoped && (run.status !== 0 || made.ok !== true
-        || !['codex', 'claude', 'opencode', 'shell'].includes(made.provider)
+        || !['codex', 'claude', 'opencode', 'agy', 'shell'].includes(made.provider)
         || flags.provider && made.provider !== flags.provider))
         failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its agent identity was not confirmed. Preserve it and inspect its creation receipt before continuing; do not start another worker.`, 3);
       if (worktreeMeta?.worktree) {

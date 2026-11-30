@@ -36,7 +36,7 @@ import { observeStarter, publishStartedRequest, settleStarter, observeChildRun }
 import { chooseHelperModel, confirmModelChoice } from './lib/helper-model-choice.mjs';
 
 const VERSION = "2.0.0";
-const PROVIDERS = ["claude", "codex", "opencode", "shell"];
+const PROVIDERS = ["claude", "codex", "opencode", "agy", "shell"];
 const LISTENER_FRESH_MS = 8_000;
 const INLINE_TASK_LIMIT = 1_500;
 const USAGE = `termfleet-child ${VERSION} - start an agent instance as a visible TermFleet terminal
@@ -329,7 +329,7 @@ function resolveTask(options) {
 export function callerProvider(paneId) {
   try {
     const record = JSON.parse(readFileSync(paneSidecarPath(paneId), "utf8"));
-    return ["claude", "codex", "opencode"].includes(record?.provider) ? record.provider : undefined;
+    return ["claude", "codex", "opencode", "agy"].includes(record?.provider) ? record.provider : undefined;
   } catch {
     return undefined;
   }

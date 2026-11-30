@@ -86,7 +86,7 @@ pub fn classify(raw: &str, now_ms: u128) -> Option<SimpleRequest> {
         return None;
     }
     let provider = record.get("provider")?.as_str()?;
-    if !matches!(provider, "claude" | "codex" | "opencode" | "shell") {
+    if !matches!(provider, "claude" | "codex" | "opencode" | "agy" | "shell") {
         return None;
     }
     let task = record.get("task")?.as_str()?.trim();

@@ -56,10 +56,12 @@ export function codexCatalogue({ env = process.env, home = os.homedir(), run = i
   return { models, configured, version, catalogueVersion: cache?.client_version || null };
 }
 
+const AGY_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
 export function chooseHelperModel(provider, options, { required = false, catalogue = codexCatalogue, run = installedRun } = {}) {
   for (const key of ['model', 'effort']) if (options[key] !== undefined && (typeof options[key] !== 'string' || !options[key].trim()))
     throw Error(`--${key} needs a value; nothing was started.`);
-  if (!['codex', 'claude'].includes(provider)) {
+  if (!['codex', 'claude', 'agy'].includes(provider)) {
     if (options.model !== undefined || options.effort !== undefined) throw Error(`Model and effort selection is not supported for ${provider}.`);
     return {};
   }
@@ -74,6 +76,10 @@ export function chooseHelperModel(provider, options, { required = false, catalog
     if (!selected) throw Error(`Unknown Codex model '${model}'. Available models: ${models.map(item => item.model).join(', ')}.`);
     effort ??= model === configured.model && configured.effort ? configured.effort : selected.effort;
     if (!selected.efforts.includes(effort)) throw Error(`Unknown effort '${effort}' for Codex model '${model}'. Available efforts: ${selected.efforts.join(', ')}.`);
+  } else if (provider === 'agy') {
+    model ??= 'gemini-2.5-pro'; effort ??= 'medium';
+    if (!AGY_EFFORTS.includes(effort)) throw Error(`AGY effort '${effort}' is unavailable. Choices: ${AGY_EFFORTS.join(', ')}.`);
+    if (!validName(model)) throw Error('AGY --model must be a valid model name.');
   } else {
     // One human default, documented in --help; agents must always choose.
     model ??= 'sonnet'; effort ??= 'medium';
