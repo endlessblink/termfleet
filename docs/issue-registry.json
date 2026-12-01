@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-01T22:41:08.332Z",
+  "updatedAt": "2026-12-01T22:55:13.854Z",
   "issues": [
     {
       "id": "TF-001",
@@ -19392,8 +19392,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-01T22:38:42.254Z",
-          "note": "Exact old9902cb native binary rejects effort; installeda2a10216 starts inert Codex with explicit model/high effort and reuses duplicate. Private proof roots tf-managed-probe-wkDvh3 and tf-managed-probe-VRJcbl. Live keeper36201 still owns8 sessions; zero GPT calls, no activation or real-chat completion proof."
+          "at": "2026-12-01T22:55:13.854Z",
+          "note": "Fresh private native probe against current installed530ef53 binary passed actual model/high-effort argv, duplicate reuse, zero remaining sessions and daemon exit; receipt tf-managed-probe-96mH6z. Old canonical keeper still has eight protected live sessions, so production activation remains unproven."
         }
       ],
       "owner": "termfleet",
@@ -19557,6 +19557,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact old9902cb native binary rejects effort; installeda2a10216 starts inert Codex with explicit model/high effort and reuses duplicate. Private proof roots tf-managed-probe-wkDvh3 and tf-managed-probe-VRJcbl. Live keeper36201 still owns8 sessions; zero GPT calls, no activation or real-chat completion proof."
+        },
+        {
+          "at": "2026-12-01T22:55:13.854Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh private native probe against current installed530ef53 binary passed actual model/high-effort argv, duplicate reuse, zero remaining sessions and daemon exit; receipt tf-managed-probe-96mH6z. Old canonical keeper still has eight protected live sessions, so production activation remains unproven."
         }
       ]
     },

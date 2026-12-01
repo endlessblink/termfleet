@@ -1,0 +1,926 @@
+{
+  "version": 1,
+  "collectedAt": "2026-12-01T22:46:43.332Z",
+  "status": "in_progress",
+  "purpose": "Read-only maintenance readiness; no authorization to terminate sessions.",
+  "keeper": {
+    "type": "status",
+    "socketPath": "/run/user/1000/terminal-workspace/daemon.sock",
+    "reachable": true,
+    "mode": "externalDaemon",
+    "protocolVersion": 1,
+    "pid": 36201,
+    "buildId": "1:1795988201710",
+    "cgroup": "/user.slice/user-1000.slice/user@1000.service/app.slice/termfleet-daemon-prestart-36178.service",
+    "message": "External terminal daemon is reachable.",
+    "executable": "/home/endlessblink/.local/share/termfleet/releases/9902cb206d72-7dca81348e2f-c693c5cc65ca-eea2fd87a10a/termfleet",
+    "installedExecutable": "/home/endlessblink/.local/share/termfleet/releases/530ef53bcec1-f5ad24c09b4b-af4b3677f148-eea2fd87a10a/termfleet"
+  },
+  "liveSessionCount": 8,
+  "sessions": [
+    {
+      "id": "terminal-1aed07c4-755e-490f-b2e5-893d4fbb3936-e2bcb5ae-bbe8-4e96-9386-2113a62bdfd4",
+      "pid": 2856581,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "runtimeRunId": "7c839f6a-27cf-4062-ae35-37898f6ff615",
+      "managedAgentProvider": null,
+      "subscriberCount": 4,
+      "projectLabel": "termfleet",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-072bbb68.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 2856581,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 2856996,
+          "ppid": 2856581,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-70573193-f255-46b0-a5ca-cf29c49e1f75-95a4d424-c6ab-4ceb-a402-c82eb37b88d5",
+      "pid": 3120228,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "runtimeRunId": "5621536f-b435-4740-a103-f4247f1a5213",
+      "managedAgentProvider": null,
+      "subscriberCount": 1,
+      "projectLabel": "termfleet",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "recoveryMetadata": {
+        "recoveryKind": "agent-terminal",
+        "provider": "codex",
+        "providerSessionId": "01a2339e-17e0-7040-b908-c4d4766005e2",
+        "launchProfile": "terminal",
+        "restoreStatus": "live-attached",
+        "launchedAsRegularTerminal": true
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-cfc5e547.json",
+        "exists": true,
+        "exactPaneMatch": true,
+        "paneId": "terminal-70573193-f255-46b0-a5ca-cf29c49e1f75-95a4d424-c6ab-4ceb-a402-c82eb37b88d5",
+        "provider": "codex",
+        "sessionId": "01a2339e-17e0-7040-b908-c4d4766005e2",
+        "updatedAt": 1796163760605,
+        "status": null
+      },
+      "descendantProcessCount": 51,
+      "processNames": {
+        "bash": 1,
+        "codex": 1,
+        "npm exec @playw": 6,
+        "npm exec chrome": 2,
+        "python3": 8,
+        "lean-ctx": 4,
+        "ResolvePython": 2,
+        "uv-real": 2,
+        "node_repl": 6,
+        "codex-code-mode": 1,
+        "sh": 8,
+        "python": 2,
+        "node": 7,
+        "chrome-devtools": 2
+      },
+      "processTree": [
+        {
+          "pid": 3120228,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 3120915,
+          "ppid": 3120228,
+          "name": "codex",
+          "state": "S"
+        },
+        {
+          "pid": 3122263,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3122265,
+          "ppid": 3120915,
+          "name": "npm exec chrome",
+          "state": "S"
+        },
+        {
+          "pid": 3122266,
+          "ppid": 3120915,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3122267,
+          "ppid": 3120915,
+          "name": "lean-ctx",
+          "state": "S"
+        },
+        {
+          "pid": 3122275,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3122286,
+          "ppid": 3120915,
+          "name": "ResolvePython",
+          "state": "S"
+        },
+        {
+          "pid": 3122287,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3122295,
+          "ppid": 3120915,
+          "name": "uv-real",
+          "state": "S"
+        },
+        {
+          "pid": 3122297,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3122304,
+          "ppid": 3120915,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3122323,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3139347,
+          "ppid": 3120915,
+          "name": "codex-code-mode",
+          "state": "S"
+        },
+        {
+          "pid": 3269546,
+          "ppid": 3120915,
+          "name": "lean-ctx",
+          "state": "S"
+        },
+        {
+          "pid": 3305456,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3644849,
+          "ppid": 3120915,
+          "name": "lean-ctx",
+          "state": "S"
+        },
+        {
+          "pid": 3721360,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3741960,
+          "ppid": 3120915,
+          "name": "npm exec chrome",
+          "state": "S"
+        },
+        {
+          "pid": 3741962,
+          "ppid": 3120915,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3741972,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3741986,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3742005,
+          "ppid": 3120915,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 3742022,
+          "ppid": 3120915,
+          "name": "uv-real",
+          "state": "S"
+        },
+        {
+          "pid": 3742039,
+          "ppid": 3120915,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3742055,
+          "ppid": 3120915,
+          "name": "ResolvePython",
+          "state": "S"
+        },
+        {
+          "pid": 3742062,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3869864,
+          "ppid": 3120915,
+          "name": "lean-ctx",
+          "state": "S"
+        },
+        {
+          "pid": 3969538,
+          "ppid": 3120915,
+          "name": "node_repl",
+          "state": "S"
+        },
+        {
+          "pid": 3123630,
+          "ppid": 3122263,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3123643,
+          "ppid": 3122265,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3122445,
+          "ppid": 3122266,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3123629,
+          "ppid": 3122275,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3123664,
+          "ppid": 3122287,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3123341,
+          "ppid": 3122295,
+          "name": "python",
+          "state": "S"
+        },
+        {
+          "pid": 3122452,
+          "ppid": 3122304,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 4058373,
+          "ppid": 3269546,
+          "name": "node",
+          "state": "R"
+        },
+        {
+          "pid": 3742434,
+          "ppid": 3741960,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3742061,
+          "ppid": 3741962,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3742448,
+          "ppid": 3741972,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3742468,
+          "ppid": 3741986,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3742516,
+          "ppid": 3742005,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 3742306,
+          "ppid": 3742022,
+          "name": "python",
+          "state": "S"
+        },
+        {
+          "pid": 3742122,
+          "ppid": 3742039,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 3123632,
+          "ppid": 3123630,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 3123646,
+          "ppid": 3123643,
+          "name": "chrome-devtools",
+          "state": "S"
+        },
+        {
+          "pid": 3123631,
+          "ppid": 3123629,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 3123665,
+          "ppid": 3123664,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 3742435,
+          "ppid": 3742434,
+          "name": "chrome-devtools",
+          "state": "S"
+        },
+        {
+          "pid": 3742449,
+          "ppid": 3742448,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 3742478,
+          "ppid": 3742468,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 3742517,
+          "ppid": 3742516,
+          "name": "node",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [
+        {
+          "pid": 3120915,
+          "ppid": 3120228,
+          "name": "codex",
+          "state": "S"
+        },
+        {
+          "pid": 3139347,
+          "ppid": 3120915,
+          "name": "codex-code-mode",
+          "state": "S"
+        }
+      ],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": true,
+        "automaticAgentRestoreManifest": true,
+        "manifestMatchesPaneConversation": true,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-0f8acc3f-18ad-4751-9727-b6ce737fc1a5-258c8075-a249-4c18-8df7-2a6f204748ad",
+      "pid": 2987852,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+      "runtimeRunId": "7587b503-9cfc-47f8-ae75-ef6a3a2c001a",
+      "managedAgentProvider": null,
+      "subscriberCount": 2,
+      "projectLabel": "termfleet",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/eat-train-repeat",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-623a741a.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 2987852,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 2992065,
+          "ppid": 2987852,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-b7fa090c-89a3-4048-a2a7-9edffa2d1d90-8f9b9995-e015-4ced-960d-3a418f11e0b0",
+      "pid": 2890627,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "runtimeRunId": "1bc908ca-02d7-477d-863d-1414115957aa",
+      "managedAgentProvider": null,
+      "subscriberCount": 0,
+      "projectLabel": "desk",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-19b12e37.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 2890627,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 2891152,
+          "ppid": 2890627,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-1af1a410-e297-4cae-93db-ca565437c524-380c61ce-efad-4c5d-bf9d-d2a2c458cd1d",
+      "pid": 3940867,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development",
+      "runtimeRunId": "45396d77-e2dd-42e0-9bfc-9a0f8689e9f8",
+      "managedAgentProvider": null,
+      "subscriberCount": 0,
+      "projectLabel": "ai-development",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/productivity/master-plan",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-a9a36c0f.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 3940867,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 3941875,
+          "ppid": 3940867,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-796ce43a-f306-4915-a664-b4cac45942a6-8c89ad05-3863-44c0-8ad5-244c217a59ae",
+      "pid": 2997747,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/eat-train-repeat",
+      "runtimeRunId": "00b2e4f0-da18-4618-9ac2-c621baef388f",
+      "managedAgentProvider": null,
+      "subscriberCount": 4,
+      "projectLabel": "eat-train-repeat",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/app-plugins/blender/imaginebox",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-1db2ea41.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 2997747,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 3008485,
+          "ppid": 2997747,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-08bf1bac-d7cc-4119-a355-93b35124a9b0-b2b5c629-8978-4225-bc7e-b6e37df86aa8",
+      "pid": 2657419,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development",
+      "runtimeRunId": "8043b25e-2857-4e0c-afe0-3d8bca282313",
+      "managedAgentProvider": null,
+      "subscriberCount": 7,
+      "projectLabel": "ai-development",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/bots+automation/desk",
+      "recoveryMetadata": {
+        "recoveryKind": null,
+        "provider": null,
+        "providerSessionId": null,
+        "launchProfile": null,
+        "restoreStatus": null,
+        "launchedAsRegularTerminal": null
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-f9e74a9b.json",
+        "exists": false,
+        "exactPaneMatch": false,
+        "paneId": null,
+        "provider": null,
+        "sessionId": null,
+        "updatedAt": null,
+        "status": null
+      },
+      "descendantProcessCount": 1,
+      "processNames": {
+        "bash": 1,
+        "agy": 1
+      },
+      "processTree": [
+        {
+          "pid": 2657419,
+          "ppid": 36201,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 2659627,
+          "ppid": 2657419,
+          "name": "agy",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": false,
+        "automaticAgentRestoreManifest": false,
+        "manifestMatchesPaneConversation": false,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Establish exact provider conversation binding if this is an agent; never infer from cwd or last conversation.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    },
+    {
+      "id": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",
+      "pid": 36404,
+      "initialCwd": "/media/endlessblink/data/my-projects/ai-development/cc-linux-enhancments",
+      "runtimeRunId": "4e67cba9-d7fa-487a-8835-a0dc5dd640a9",
+      "managedAgentProvider": null,
+      "subscriberCount": 0,
+      "projectLabel": "cc-linux-enhancments",
+      "processCwd": "/media/endlessblink/data/my-projects/ai-development/cc-linux-enhancments",
+      "recoveryMetadata": {
+        "recoveryKind": "agent-terminal",
+        "provider": "claude",
+        "providerSessionId": "a08bb6fd-703a-4c65-b8a0-413c8e73ce4d",
+        "launchProfile": "terminal",
+        "restoreStatus": "resuming",
+        "launchedAsRegularTerminal": true
+      },
+      "paneSidecar": {
+        "path": "/home/endlessblink/.local/share/terminal-workspace/agent-status/pane-ac2cc217.json",
+        "exists": true,
+        "exactPaneMatch": true,
+        "paneId": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",
+        "provider": "claude",
+        "sessionId": "a08bb6fd-703a-4c65-b8a0-413c8e73ce4d",
+        "updatedAt": 1793971830050,
+        "status": null
+      },
+      "descendantProcessCount": 14,
+      "processNames": {
+        "claude": 1,
+        "ResolvePython": 1,
+        "node": 3,
+        "bun": 1,
+        "lean-ctx": 1,
+        "bash": 2,
+        "uv-real": 1,
+        "python3": 2,
+        "npm exec @playw": 1,
+        "python": 1,
+        "sh": 1
+      },
+      "processTree": [
+        {
+          "pid": 36404,
+          "ppid": 36201,
+          "name": "claude",
+          "state": "S"
+        },
+        {
+          "pid": 36817,
+          "ppid": 36404,
+          "name": "ResolvePython",
+          "state": "S"
+        },
+        {
+          "pid": 36818,
+          "ppid": 36404,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 36837,
+          "ppid": 36404,
+          "name": "bun",
+          "state": "S"
+        },
+        {
+          "pid": 37032,
+          "ppid": 36404,
+          "name": "lean-ctx",
+          "state": "S"
+        },
+        {
+          "pid": 37045,
+          "ppid": 36404,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 37122,
+          "ppid": 36404,
+          "name": "uv-real",
+          "state": "S"
+        },
+        {
+          "pid": 38498,
+          "ppid": 36404,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 38585,
+          "ppid": 36404,
+          "name": "node",
+          "state": "S"
+        },
+        {
+          "pid": 38890,
+          "ppid": 37045,
+          "name": "npm exec @playw",
+          "state": "S"
+        },
+        {
+          "pid": 38548,
+          "ppid": 37122,
+          "name": "python",
+          "state": "S"
+        },
+        {
+          "pid": 38523,
+          "ppid": 38498,
+          "name": "python3",
+          "state": "S"
+        },
+        {
+          "pid": 38891,
+          "ppid": 38890,
+          "name": "bash",
+          "state": "S"
+        },
+        {
+          "pid": 40417,
+          "ppid": 38890,
+          "name": "sh",
+          "state": "S"
+        },
+        {
+          "pid": 40418,
+          "ppid": 40417,
+          "name": "node",
+          "state": "S"
+        }
+      ],
+      "directProviderProcesses": [
+        {
+          "pid": 36404,
+          "ppid": 36201,
+          "name": "claude",
+          "state": "S"
+        }
+      ],
+      "recoveryAssessment": {
+        "exactPaneConversationRecorded": true,
+        "automaticAgentRestoreManifest": true,
+        "manifestMatchesPaneConversation": true,
+        "safeToEnd": false,
+        "required": [
+          "Current owner must save/checkpoint work and explicitly finish or agree to end this exact session.",
+          "Confirm provider conversation is no longer running before any resume; never run it twice."
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Process names do not reliably identify Node-wrapped providers.",
+    "Metadata and shell-idle labels do not establish saved work or permission to kill.",
+    "Sidecar metadata can be stale and does not prove the current provider PID owns that conversation.",
+    "No terminal output, transcript, command arguments, environment, credentials or unsaved editor text inspected."
+  ],
+  "readinessSummary": {
+    "sessionsWithMissingPaneConversationAndAgentManifest": 6,
+    "missingBindingProcessPattern": "Each has one bash and one agy process; this is not evidence of an idle or disposable shell.",
+    "codexSidecarUpdatedAtUtc": "2026-12-01T22:22:40.605Z",
+    "claudeSidecarUpdatedAtUtc": "2026-11-06T13:30:30.050Z",
+    "claudeBindingCaution": "The recorded sidecar and manifest agree, but the sidecar is old. Confirm the current provider conversation through its owner before relying on resume metadata.",
+    "approvalToEndAnySession": false
+  },
+  "maintenanceGate": "Owners save and end exact sessions; verify canonical live-session count is zero before stopping keeper. Preserve per-pane identity and verify only one resumed instance per conversation."
+}
