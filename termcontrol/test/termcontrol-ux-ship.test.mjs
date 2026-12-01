@@ -10,7 +10,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 test('T-013..T-016: optimistic send, real activity labels, report hierarchy without footer spam, and compact pills', () => {
   const appHtml = fs.readFileSync(path.join(process.cwd(), 'termcontrol/app/index.html'), 'utf8');
   assert.match(appHtml, /paintPendingNow\(\)/);
-  assert.match(appHtml, /#main \.bot-feed \.bot-q-opts\{display:flex;flex-wrap:wrap;gap:8px/);
+  assert.match(appHtml, /#main \.bot-feed \.bot-q-opts:not\(:has\(\.bot-q-thumb\)\)\{display:flex;flex-wrap:wrap;gap:8px/);
 
   assert.equal(activityLine('Read', { file_path: '/tmp/foo.txt' }), 'Reading foo.txt');
   assert.equal(activityLine('Edit', { file_path: '/tmp/foo.txt' }), 'Editing foo.txt');

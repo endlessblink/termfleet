@@ -2088,15 +2088,14 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .bot-question{margin:0 0 30px;padding:14px 16px 6px;border:1px solid var(--q-line);border-radius:10px;background:none;box-shadow:none;gap:8px}
 #main .bot-feed .msg .bot-question{grid-column:2;margin:12px 0 0}
 #main .bot-feed .bot-question>p{font-size:15px;font-weight:500;line-height:1.55;color:var(--text)}
-#main .bot-feed .bot-q-opts{display:flex;flex-wrap:wrap;gap:8px;border-top:0;padding-top:4px}
-#main .bot-feed .bot-q-row{display:inline-flex;align-items:center;gap:6px;border-bottom:0;max-width:100%}
-#main .bot-feed .bot-q-row:has(.bot-q-thumb){display:grid;flex:1 1 100%}
-#main .bot-feed .bot-q-opts button{position:relative;width:auto;min-height:40px;padding:8px 14px;border:1px solid var(--q-line);border-radius:999px;background:var(--surface-2,rgba(127,127,127,.08));color:var(--text);font:14px/1.4 var(--ui);justify-content:center}
-#main .bot-feed .bot-q-opts button:hover:not(:disabled){background:var(--q-hover);border-color:var(--accent)}
-#main .bot-feed .bot-q-opts button.recommended{border:1px solid var(--accent);padding-inline-start:22px}
-#main .bot-feed .bot-q-opts button.recommended::before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
-#main .bot-feed .bot-q-opts button small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#main .bot-feed .bot-q-opts button[aria-pressed=true]{background:var(--q-hover);border-color:var(--accent);color:var(--text)}
+#main .bot-feed .bot-q-opts:not(:has(.bot-q-thumb)){display:flex;flex-wrap:wrap;gap:8px;border-top:0;padding-top:4px}
+#main .bot-feed .bot-q-opts:not(:has(.bot-q-thumb)) .bot-q-row{display:inline-flex;align-items:center;gap:6px;border-bottom:0;max-width:100%}
+#main .bot-feed .bot-q-opts button[data-answer]{position:relative;width:auto;min-height:40px;padding:8px 14px;border:1px solid var(--q-line);border-radius:999px;background:var(--surface-2,rgba(127,127,127,.08));color:var(--text);font:14px/1.4 var(--ui);justify-content:center}
+#main .bot-feed .bot-q-opts button[data-answer]:hover:not(:disabled){background:var(--q-hover);border-color:var(--accent)}
+#main .bot-feed .bot-q-opts button[data-answer].recommended{border:1px solid var(--accent);padding-inline-start:22px}
+#main .bot-feed .bot-q-opts button[data-answer].recommended::before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+#main .bot-feed .bot-q-opts button[data-answer] small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#main .bot-feed .bot-q-opts button[data-answer][aria-pressed=true]{background:var(--q-hover);border-color:var(--accent);color:var(--text)}
 #main .bot-feed .bot-question .bot-q-own{min-height:44px;padding:0 14px 0 0;color:var(--q-mid);font-size:13px;text-decoration:none}
 #main .bot-feed .bot-question .bot-q-own:hover{color:var(--text)}
 #main .bot-feed .bot-question{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}

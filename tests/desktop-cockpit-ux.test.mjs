@@ -88,7 +88,7 @@ test('T-013..T-016: TermControl optimistic send, concrete progress, hierarchy pr
   assert.match(botRun, /Editing \$\{baseName\}/);
   assert.doesNotMatch(reportRows, /if \(plainCount >= 3\) return null;/);
   assert.doesNotMatch(bots, /reported\.report\.missing\.filter/);
-  assert.match(appHtml, /#main \.bot-feed \.bot-q-opts\{display:flex;flex-wrap:wrap;gap:8px/);
+  assert.match(appHtml, /#main \.bot-feed \.bot-q-opts:not\(:has\(\.bot-q-thumb\)\)\{display:flex;flex-wrap:wrap;gap:8px/);
 });
 
 test('Map project strip Option A: single slim non-wrapping row with hide/show toggle persisted in localStorage', () => {
