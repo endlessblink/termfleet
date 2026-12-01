@@ -65,7 +65,7 @@ test('announcing a finished result without giving it is a problem; giving it is 
 });
 test('the finished-agent wake asks for the findings themselves', async () => {
   const fs = await import('node:fs');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Lead with the key facts or findings he asked for/);
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Lead with the findings themselves/);
 });
 
 test('a prompt for outside use must be a copy-ready fenced block', async () => {
