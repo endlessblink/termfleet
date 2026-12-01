@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { searchFolders } from '../termcontrol/bridge/bot-folders.mjs';
+import * as botFolders from '../termcontrol/bridge/bot-folders.mjs';
 
 test('searchFolders finds nested project directories by name and skips node_modules/.git', () => {
+  assert.equal(typeof botFolders.searchFolders, 'function');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-folder-search-'));
   try {
     const desk = path.join(tmp, 'bots+automation', 'freelance-desk');
@@ -15,7 +16,7 @@ test('searchFolders finds nested project directories by name and skips node_modu
     fs.mkdirSync(deskOther, { recursive: true });
     fs.mkdirSync(ignored, { recursive: true });
 
-    const hits = searchFolders(tmp, 'desk');
+    const hits = botFolders.searchFolders(tmp, 'desk');
     assert.deepEqual(
       hits.map((h) => h.name),
       ['desk-notes', 'freelance-desk'],
