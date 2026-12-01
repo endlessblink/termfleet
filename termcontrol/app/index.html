@@ -4467,6 +4467,7 @@ function botDialog(existing,data,{only=null}={}){
   const folderCall=async(url,options)=>{const r=await fetch(url,{...options,signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error || ui('That did not work.','זה לא עבד.'));return d;};
   const showFolder=view=>{
     browsing=view;folderErr.textContent='';
+    folderBox.querySelector('.folder-use').textContent=ui('Use this folder','להשתמש בתיקייה הזו');
     folderBox.querySelector('.folder-here').textContent=view.path;folderBox.querySelector('.folder-here').title=view.path;
     folderBox.querySelector('.folder-up').disabled=!view.parent;
     const list=folderBox.querySelector('.folder-list');
@@ -4478,9 +4479,12 @@ function botDialog(existing,data,{only=null}={}){
   let folderLoaded=false,allKnown=[],searchTimer=null;
   const recentBox=folderBox.querySelector('.folder-recent'),recentLabel=folderBox.querySelector('.folder-recent-label');
   const renderRecent=(items,labelText)=>{
+    const shown=items.slice(0,12);
+    const counts=new Map();
+    for(const k of shown)counts.set(k.name,(counts.get(k.name)||0)+1);
     recentLabel.textContent=labelText;
-    recentBox.innerHTML=items.slice(0,12).map(k=>`<button type="button" data-cwd="${esc(k.cwd)}" title="${esc(k.cwd)}"><bdi dir="auto">${esc(k.name)}</bdi></button>`).join('');
-    recentLabel.hidden=!items.length;
+    recentBox.innerHTML=shown.map(k=>{const dup=(counts.get(k.name)||0)>1;const text=dup?k.cwd.split('/').filter(Boolean).slice(-2).join('/'):k.name;return `<button type="button" data-cwd="${esc(k.cwd)}" title="${esc(k.cwd)}"><bdi dir="auto">${esc(text)}</bdi></button>`;}).join('');
+    recentLabel.hidden=!shown.length;
     recentBox.querySelectorAll('button').forEach(b=>{b.onclick=()=>pickFolder(b.dataset.cwd);});
   };
   const loadFolders=async()=>{
@@ -4511,7 +4515,15 @@ function botDialog(existing,data,{only=null}={}){
   };
   folderBox.querySelector('.folder-clear').onclick=()=>{clearTimeout(searchTimer);cwdInput.value='';showChosen();renderRecent(allKnown,ui('Recent projects','פרויקטים אחרונים'));};
   folderBox.querySelector('.folder-up').onclick=()=>{if(browsing?.parent)openFolder(browsing.parent);};
-  folderBox.querySelector('.folder-use').onclick=()=>{if(browsing){cwdInput.value=browsing.path;showChosen();}};
+  const useBtn=folderBox.querySelector('.folder-use');
+  useBtn.onclick=()=>{
+    if(!browsing)return;
+    cwdInput.value=browsing.path;
+    showChosen();
+    const leaf=browsing.path.replace(/\/+$/,'').split('/').pop()||browsing.path;
+    useBtn.textContent=`✓ ${ui('Selected','נבחרה')}: ${leaf}`;
+    cwdInput.scrollIntoView({block:'nearest',behavior:'smooth'});
+  };
   const newBox=folderBox.querySelector('.folder-new');
   folderBox.querySelector('.folder-new-open').onclick=()=>{newBox.hidden=!newBox.hidden;if(!newBox.hidden)form.elements.newfolder.focus();};
   const makeNew=async()=>{

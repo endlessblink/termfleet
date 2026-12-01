@@ -10,9 +10,10 @@ test('searchFolders finds nested project directories by name and skips node_modu
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-folder-search-'));
   try {
     const desk = path.join(tmp, 'bots+automation', 'freelance-desk');
+    const deskSub = path.join(desk, 'docs');
     const deskOther = path.join(tmp, 'desk-notes');
     const ignored = path.join(tmp, 'node_modules', 'desk-pkg');
-    fs.mkdirSync(desk, { recursive: true });
+    fs.mkdirSync(deskSub, { recursive: true });
     fs.mkdirSync(deskOther, { recursive: true });
     fs.mkdirSync(ignored, { recursive: true });
 
@@ -21,6 +22,7 @@ test('searchFolders finds nested project directories by name and skips node_modu
       hits.map((h) => h.name),
       ['desk-notes', 'freelance-desk'],
     );
+    assert.ok(!hits.some((h) => h.name === 'docs'));
     assert.ok(hits.some((h) => h.cwd === desk));
     assert.ok(!hits.some((h) => h.cwd.includes('node_modules')));
   } finally {

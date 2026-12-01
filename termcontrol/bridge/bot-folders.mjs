@@ -73,7 +73,8 @@ export function searchFolders(root, query, { known = [], maxDepth = 3, limit = 2
     const resolved = path.resolve(cwd);
     if (seen.has(resolved)) return;
     const label = String(name || path.basename(resolved) || resolved);
-    if (label.toLowerCase().includes(q) || resolved.toLowerCase().includes(q)) {
+    const matchTarget = q.includes('/') ? resolved.toLowerCase() : label.toLowerCase();
+    if (matchTarget.includes(q)) {
       seen.set(resolved, { name: label, cwd: resolved });
     }
   };
