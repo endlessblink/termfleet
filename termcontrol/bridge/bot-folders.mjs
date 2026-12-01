@@ -61,6 +61,49 @@ export function subfolders(dir) {
   return { path: folder, parent: parent === folder ? null : parent, dirs };
 }
 
+const SKIP_SEARCH_DIRS = new Set(['node_modules', 'target', 'dist', 'build', '__pycache__', '.git', '.worktrees']);
+
+/** Case-insensitive folder search under `root` (and `known`), bounded by depth and limit. */
+export function searchFolders(root, query, { known = [], maxDepth = 3, limit = 20 } = {}) {
+  const q = String(query ?? '').trim().toLowerCase();
+  if (!q) return [];
+  const seen = new Map();
+  const add = (cwd, name) => {
+    if (typeof cwd !== 'string' || !path.isAbsolute(cwd)) return;
+    const resolved = path.resolve(cwd);
+    if (seen.has(resolved)) return;
+    const label = String(name || path.basename(resolved) || resolved);
+    if (label.toLowerCase().includes(q) || resolved.toLowerCase().includes(q)) {
+      seen.set(resolved, { name: label, cwd: resolved });
+    }
+  };
+  for (const k of known) add(k?.cwd, k?.name);
+  const base = checkFolder(root).folder;
+  if (base) {
+    const queue = [{ dir: base, depth: 0 }];
+    while (queue.length && seen.size < limit * 3) {
+      const { dir, depth } = queue.shift();
+      let entries = [];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        if (e.name.startsWith('.') || SKIP_SEARCH_DIRS.has(e.name)) continue;
+        const full = path.join(dir, e.name);
+        if (!(e.isDirectory() || (e.isSymbolicLink() && isDir(full)))) continue;
+        add(full, e.name);
+        if (depth + 1 < maxDepth) queue.push({ dir: full, depth: depth + 1 });
+      }
+    }
+  }
+  return [...seen.values()]
+    .sort((a, b) => {
+      const aPre = a.name.toLowerCase().startsWith(q) ? 0 : 1;
+      const bPre = b.name.toLowerCase().startsWith(q) ? 0 : 1;
+      if (aPre !== bPre) return aPre - bPre;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    })
+    .slice(0, limit);
+}
+
 /** Makes one empty new folder named `name` inside `dir`. Fails if anything has that name. */
 export function makeFolder(dir, name) {
   const { folder: parent, error } = checkFolder(dir);

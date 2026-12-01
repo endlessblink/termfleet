@@ -102,7 +102,7 @@ import { profiles, rulesMessage } from './profiles.mjs';
 import { Bots, runBrain, PROVIDERS as BOT_PROVIDERS, modelChoices } from './bots.mjs';
 import { taskCardFacts, doneTodayRows } from './task-check.mjs';
 import { runSide } from './side-reply.mjs';
-import { knownFolders, startFolder, subfolders, makeFolder } from './bot-folders.mjs';
+import { knownFolders, startFolder, subfolders, makeFolder, searchFolders } from './bot-folders.mjs';
 import { listSkills, approveSkill, rejectSkill, suggestSkill, checkSkill } from './skills.mjs';
 import { BotBrowser, BROWSER_PORT } from './bot-browser.mjs';
 import { sweepWindows, setTakeover, clearTakeover, handBackText, readWindows } from './bot-windows.mjs';
@@ -1378,10 +1378,15 @@ const handle = async (req, res) => {
   // Where a bot works (Noam 2026-10-22): folders the fleet knows, browsing, and one empty new folder.
   if (url.pathname === '/api/bot/folders' && req.method === 'GET') {
     const under = url.searchParams.get('under');
+    const q = (url.searchParams.get('q') || '').trim();
     let known = [];
-    if (!under) {
+    if (!under || q) {
       const panes = await currentPanes().then((r) => r.panes || []).catch(() => []);
       known = knownFolders({ projects: projectCatalog(readWorkspace()), panes, bots: bots.list().filter((b) => !b.ownFolder) });
+    }
+    if (q) {
+      const matches = searchFolders(startFolder(known), q, { known });
+      return json(res, 200, { matches, home: os.homedir() });
     }
     const view = subfolders(under || startFolder(known));
     if (view.error) return json(res, 400, view);

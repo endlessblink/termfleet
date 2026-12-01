@@ -4431,7 +4431,7 @@ function botDialog(existing,data,{only=null}={}){
     <details class="folder-pick"${steps?' open':''}><summary><span>${ui('Project folder (optional)','תיקיית פרויקט (לא חובה)')}</span><bdi class="folder-now" dir="auto"></bdi></summary><div class="folder-body">
       ${steps?`<button type="button" class="folder-own" aria-pressed="true" title="${ui('Leave it empty and the bot gets its own new, empty folder.','השאירו ריק והבוט יקבל תיקייה חדשה וריקה משלו.')}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8L10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2zM12 10v6M9 13h6"/></svg><span>${ui('Its own new folder','תיקייה חדשה משלו')}</span><small>${ui('default','ברירת מחדל')}</small></button>`:''}
       <p class="folder-hint">${existing?ui('Leave it empty to keep the bot in its own folder. Changing it starts a fresh conversation there; your open requests and latest messages carry over.','השאירו ריק כדי שהבוט יישאר בתיקייה משלו. שינוי פותח שיחה חדשה שם; הבקשות הפתוחות וההודעות האחרונות עוברות איתו.'):ui('Leave it empty and the bot gets its own new, empty folder.','השאירו ריק והבוט יקבל תיקייה חדשה וריקה משלו.')}</p>
-      <div class="folder-chosen"><input name="cwd" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${steps?ui('Or type a folder path','או הקלידו נתיב תיקייה'):ui('Its own new folder','תיקייה חדשה משלו')}"><button type="button" class="folder-clear">${ui('Clear','ניקוי')}</button></div>
+      <div class="folder-chosen"><input name="cwd" dir="ltr" autocomplete="off" spellcheck="false" placeholder="${ui('Search project or type path','חפשו פרויקט או הקלידו נתיב')}"><button type="button" class="folder-clear">${ui('Clear','ניקוי')}</button></div>
       <p class="folder-label folder-recent-label" hidden>${ui('Recent projects','פרויקטים אחרונים')}</p><div class="folder-recent"></div>
       <div class="folder-browser"><p class="folder-label">${ui('Browse the PC','עיון במחשב')}</p><div class="folder-path"><button type="button" class="folder-up" aria-label="${ui('Up one folder','תיקייה אחת למעלה')}">↑ ${ui('Up','למעלה')}</button><span class="folder-here" dir="ltr"></span></div><div class="folder-list"></div>
         <div class="folder-actions"><button type="button" class="folder-use">${ui('Use this folder','להשתמש בתיקייה הזו')}</button><button type="button" class="folder-new-open">${ui('New folder here','תיקייה חדשה כאן')}</button></div>
@@ -4475,21 +4475,41 @@ function botDialog(existing,data,{only=null}={}){
   };
   const openFolder=async under=>{try{showFolder(await folderCall('/api/bot/folders?under='+encodeURIComponent(under)));}catch(e){folderErr.textContent=e.message;}};
   const pickFolder=cwd=>{cwdInput.value=cwd;showChosen();openFolder(cwd);};
-  let folderLoaded=false;
+  let folderLoaded=false,allKnown=[],searchTimer=null;
+  const recentBox=folderBox.querySelector('.folder-recent'),recentLabel=folderBox.querySelector('.folder-recent-label');
+  const renderRecent=(items,labelText)=>{
+    recentLabel.textContent=labelText;
+    recentBox.innerHTML=items.slice(0,12).map(k=>`<button type="button" data-cwd="${esc(k.cwd)}" title="${esc(k.cwd)}"><bdi dir="auto">${esc(k.name)}</bdi></button>`).join('');
+    recentLabel.hidden=!items.length;
+    recentBox.querySelectorAll('button').forEach(b=>{b.onclick=()=>pickFolder(b.dataset.cwd);});
+  };
   const loadFolders=async()=>{
     if(folderLoaded)return;folderLoaded=true;
     try{
       const data=await folderCall('/api/bot/folders');
-      const recent=folderBox.querySelector('.folder-recent');
-      recent.innerHTML=data.known.slice(0,12).map(k=>`<button type="button" data-cwd="${esc(k.cwd)}" title="${esc(k.cwd)}"><bdi dir="auto">${esc(k.name)}</bdi></button>`).join('');
-      folderBox.querySelector('.folder-recent-label').hidden=!data.known.length;
-      recent.querySelectorAll('button').forEach(b=>{b.onclick=()=>pickFolder(b.dataset.cwd);});
+      allKnown=Array.isArray(data.known)?data.known:[];
+      renderRecent(allKnown,ui('Recent projects','פרויקטים אחרונים'));
       if(startCwd)await openFolder(startCwd);else showFolder(data);
     }catch(e){folderErr.textContent=e.message;folderLoaded=false;}
   };
   folderBox.addEventListener('toggle',()=>{if(folderBox.open)loadFolders();});
-  cwdInput.oninput=showChosen;
-  folderBox.querySelector('.folder-clear').onclick=()=>{cwdInput.value='';showChosen();};
+  cwdInput.oninput=()=>{
+    showChosen();
+    clearTimeout(searchTimer);
+    const q=cwdInput.value.trim();
+    if(!q){renderRecent(allKnown,ui('Recent projects','פרויקטים אחרונים'));return;}
+    if(q.startsWith('/') || q.startsWith('~'))return;
+    const ql=q.toLowerCase();
+    const local=allKnown.filter(k=>String(k.name||'').toLowerCase().includes(ql) || String(k.cwd||'').toLowerCase().includes(ql));
+    renderRecent(local,ui('Matching projects','פרויקטים תואמים'));
+    searchTimer=setTimeout(async()=>{
+      try{
+        const res=await folderCall('/api/bot/folders?q='+encodeURIComponent(q));
+        if(cwdInput.value.trim()===q && Array.isArray(res.matches))renderRecent(res.matches,ui('Matching projects','פרויקטים תואמים'));
+      }catch{}
+    },180);
+  };
+  folderBox.querySelector('.folder-clear').onclick=()=>{clearTimeout(searchTimer);cwdInput.value='';showChosen();renderRecent(allKnown,ui('Recent projects','פרויקטים אחרונים'));};
   folderBox.querySelector('.folder-up').onclick=()=>{if(browsing?.parent)openFolder(browsing.parent);};
   folderBox.querySelector('.folder-use').onclick=()=>{if(browsing){cwdInput.value=browsing.path;showChosen();}};
   const newBox=folderBox.querySelector('.folder-new');
