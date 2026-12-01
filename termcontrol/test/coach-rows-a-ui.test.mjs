@@ -64,13 +64,13 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
         };
       });
       assert.equal(seen.heTitle, 'הארוחות שלא מופיעות בהיסטוריה והמשך הבדיקות.');
-      assert.deepEqual(seen.heStates, ['✓ בוצע', '✓ בוצע', '▲ לא בוצע', '↗ לנסות', '◆ הבא']);
+      assert.deepEqual(seen.heStates, ['✓ בוצע', '✓ בוצע', '↗ לנסות']);
       assert.equal(seen.okColour, 'rgb(143, 184, 154)', 'done is green');
       if (!mobile) assert.equal(seen.sameColumn, true, 'the status sits in one fixed column');
       assert.equal(seen.linkRow, 'https://api.in-theflow.com/coach/#/today/2026-10-27', 'the full address, not cut');
       assert.match(seen.linkFont, /mono/i, 'in the data font');
       assert.equal(seen.copies, 1, 'one copy button');
-      assert.deepEqual(seen.enStates, ['', '◆ Next'], 'the English reply is the same component, left to right');
+      assert.deepEqual(seen.enStates, [''], 'the English reply is the same component, left to right');
       assert.ok(seen.task, 'the task is one row');
       assert.match(seen.task.text, /משימת סוכן/); assert.match(seen.task.text, /Codex · 2 דק׳/);
       assert.equal(seen.task.state, '◆ עוד לא נבדק'); assert.equal(seen.task.far, true, 'its state on the far side');

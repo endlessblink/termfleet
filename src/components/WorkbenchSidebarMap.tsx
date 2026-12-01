@@ -57,6 +57,7 @@ projectNameFor
 } from "../lib/projectDisplay";
 import { paneBadgeAttention } from "../lib/sessionStatus";
 import { badgeForAttention } from "../lib/terminalAttention";
+import { contextualizeTopicSummary } from "../lib/contextualTopic";
 import { resolveTerminalOrigin } from "../lib/terminalOrigin";
 import { existingTerminalTopicLabel,terminalTopic,terminalTopicDetails } from '../lib/terminalTopic';
 import type {
@@ -1023,7 +1024,13 @@ export function MapPanel({
               const topicKnown =
                 topic.source !== "missing" &&
                 !/^(?:no (?:task|goal)\b|task not\b|topic not\b|current activity not\b|no active agent\b|waiting for\b|working\b|finished\b)/i.test(topic.text);
-              const rowName = header && topicKnown ? topic.text : baseRowName;
+              const contextual = contextualizeTopicSummary({
+                topicText: topicKnown ? topic.text : undefined,
+                fullText: topicKnown ? topic.fullText : undefined,
+                goalLabel: header?.hasCapturedGoal ? header.goalLabel : undefined,
+                currentActivity: header?.currentActivity,
+              });
+              const rowName = header && topicKnown ? (contextual.title || topic.text) : baseRowName;
               const kindIcon =
                 node.type === "preview" || !linkedTab ? (
                   nodeIcon(node)
@@ -1148,19 +1155,7 @@ export function MapPanel({
                         )}
                       </div>
                       {(() => {
-                        const rawCandidate =
-                          (header?.hasCapturedGoal ? header.goalLabel : undefined) ??
-                          (header?.currentActivity &&
-                          !/^(?:ready|current activity not|no (?:task|goal)|just a command prompt|idle|waiting)/i.test(header.currentActivity)
-                            ? header.currentActivity
-                            : undefined) ??
-                          (topicKnown && topic.fullText && topic.fullText !== rowName ? topic.fullText : undefined);
-                        if (!rawCandidate) return null;
-                        const cleaned = rawCandidate
-                          .replace(/`([^`]+)`/g, "$1")
-                          .replace(/(?:^|\s)(?:~|\/)[\w.\-~/@%+]+\/([\w.-]+)/g, " $1")
-                          .replace(/\s+/g, " ")
-                          .trim();
+                        const cleaned = contextual.subtitle;
                         if (!cleaned || cleaned === rowName) return null;
                         return (
                           <div

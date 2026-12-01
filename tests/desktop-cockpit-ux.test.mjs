@@ -121,5 +121,14 @@ test('Sidebar map row renders visible plain-language 2nd line outside sr-only', 
 test('statusPollLoop reads daemon_snapshot_session/grid_screen_text for unmounted map terminals', () => {
   const pollSrc = fs.readFileSync(path.join(process.cwd(), 'src/lib/statusPollLoop.ts'), 'utf8');
   assert.match(pollSrc, /readDaemonScreenText/);
+  assert.match(pollSrc, /daemon_clean_screen_text/);
   assert.match(pollSrc, /daemon_snapshot_session/);
+});
+
+test('contextualizeTopicSummary normalizes typos and synthesizes contextual title + subtitle', () => {
+  const ctxSrc = fs.readFileSync(path.join(process.cwd(), 'src/lib/contextualTopic.ts'), 'utf8');
+  const sideMap = fs.readFileSync(path.join(process.cwd(), 'src/components/WorkbenchSidebarMap.tsx'), 'utf8');
+  assert.match(ctxSrc, /normalizePromptTypos/);
+  assert.match(ctxSrc, /contextualizeTopicSummary/);
+  assert.match(sideMap, /contextualizeTopicSummary/);
 });

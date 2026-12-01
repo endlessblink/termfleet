@@ -562,6 +562,12 @@ async function readDaemonScreenText(terminalId: string): Promise<string | undefi
     return undefined;
   }
   try {
+    const cleanText = await invoke<string>("daemon_clean_screen_text", { id: terminalId });
+    if (cleanText && cleanText.trim()) return cleanText.slice(-4000);
+  } catch {
+    // Fall back to grid_screen_text / raw snapshot on older daemon builds.
+  }
+  try {
     const gridText = await invoke<string>("grid_screen_text", { id: terminalId });
     if (gridText && gridText.trim()) return gridText.slice(-4000);
   } catch {

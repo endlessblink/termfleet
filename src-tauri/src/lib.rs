@@ -148,6 +148,7 @@ pub fn run() {
             commands::grid_attach,
             commands::grid_snapshot,
             commands::grid_screen_text,
+            commands::daemon_clean_screen_text,
             commands::grid_revision,
             commands::grid_feed_status,
             commands::grid_selection_text,

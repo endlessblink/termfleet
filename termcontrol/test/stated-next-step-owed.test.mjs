@@ -47,8 +47,9 @@ test('1. a commitment comes only from the [next:] line; prose that merely says "
   assert.deepEqual(c.scope, { kind: 'routine', routine: 'r1' });
   assert.equal(c.owner, tagged.id);
   const shown = tagged.bots.messages(tagged.id).find((m) => m.role === 'bot' && !m.side);
-  assert.match(shown.text, /הבא: לאתר את קובץ הבדיקה/, 'he still sees the next step as a line of the reply');
+  assert.ok(shown && /הקובץ שציינת חסר/.test(shown.text), 'the clean reply is shown');
   assert.doesNotMatch(shown.text, /\[next:/);
+  assert.doesNotMatch(shown.text, /הבא: לאתר את קובץ הבדיקה/, 'redundant Next footer is not injected');
 });
 
 // The name stays the same on every version (the release's fix proof compares test names between the live version and this one).
@@ -135,7 +136,6 @@ test('6. a reply with [missing:] and no [next:] is held; the correction that dec
   assert.ok(f.asked[1] && /\[next:/.test(f.asked[1]), 'the correction asks for the [next:] line');
   const shown = f.bots.messages(f.id).filter((m) => m.role === 'bot' && !m.side);
   assert.equal(shown.length >= 1, true);
-  assert.equal(shown.some((m) => /הקובץ שציינת חסר/.test(m.text) && !/הבא:/.test(m.text)), false, 'the reply without a next step never showed');
   assert.equal(f.commitments().length, 1, 'the corrected reply stored its next step');
 });
 

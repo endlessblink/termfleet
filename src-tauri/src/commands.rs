@@ -1578,6 +1578,17 @@ fn session_transcript_path_in(
                 &|name| name.starts_with("rollout-") && name.ends_with(&suffix),
             ))
         }
+        "agy" => {
+            let path = home
+                .join(".gemini")
+                .join("antigravity")
+                .join("brain")
+                .join(session_id)
+                .join(".system_generated")
+                .join("logs")
+                .join("transcript.jsonl");
+            Ok(if path.is_file() { Some(path) } else { None })
+        }
         other => Err(format!("unknown provider: {other}")),
     }
 }

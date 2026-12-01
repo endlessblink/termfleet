@@ -553,6 +553,36 @@ impl GridManager {
             .join("\n"))
     }
 
+    /// Up to 120 recent rendered lines (scrollback + visible) for `id`, replaying the
+    /// daemon snapshot through a temporary VT grid when `id` is not mounted yet.
+    pub fn clean_screen_text(&self, id: &str) -> Result<String, String> {
+        if let Some(session) = self.get(id) {
+            let state = session.state.read().map_err(|_| "grid state poisoned")?;
+            let lines: Vec<String> = collect_search_lines(&state.term)
+                .into_iter()
+                .map(|(_, text)| text)
+                .filter(|text| !text.trim().is_empty())
+                .collect();
+            let start = lines.len().saturating_sub(120);
+            return Ok(lines[start..].join("\n"));
+        }
+        let raw = crate::daemon_commands::daemon_snapshot_session(id.to_string())?;
+        let dims = GridDims {
+            cols: 120,
+            rows: 40,
+        };
+        let mut term = Term::new(Config::default(), &dims, TerminalEventListener::default());
+        let mut parser: Processor = Processor::new();
+        parser.advance(&mut term, raw.as_bytes());
+        let lines: Vec<String> = collect_search_lines(&term)
+            .into_iter()
+            .map(|(_, text)| text)
+            .filter(|text| !text.trim().is_empty())
+            .collect();
+        let start = lines.len().saturating_sub(120);
+        Ok(lines[start..].join("\n"))
+    }
+
     pub fn revision(&self, id: &str) -> Result<u64, String> {
         let session = self
             .get(id)
