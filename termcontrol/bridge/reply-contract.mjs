@@ -5,12 +5,7 @@ import { replyParts } from '../app/reply-content.mjs';
 export { replyParts, replyProse, mapReplyProse, matchReplyProse } from '../app/reply-content.mjs';
 
 const MAX_WORDS = 90;
-const MAX_WORDS_DETAILED = 450;
-const DETAILED_REQUEST = /\b(?:review|audit|critique|scan|explain|detail|summarize|summary|analyze|analysis|overview|walkthrough|architecture|what works|what is missing)\b|ביקורת|סקירה|תסרוק|סריקה|תלמד|הסבר|תסביר|תפרט|פירוט|סיכום|איפה\s+(?:הוא|זה|הפרויקט)\s+עומד|מה\s+עובד|מה\s+חסר|מה\s+לשפר|ניתוח/iu;
-
-export function requestsDetailedAnswer(text) {
-  return DETAILED_REQUEST.test(String(text || ''));
-}
+const MAX_WORDS_STRUCTURED = 450;
 // The system reports progress itself; a promised check time is a promise with no timer behind it (R-21942).
 const CHECK_TIME_PROMISE = /(?:(?:schedul\w*|set)\s+(?:another |a |the next |one more )?(?:next )?(?:follow-?up |status )?(?:check|reminder|follow-?up)[^.\n]{0,24}(?:\d{1,2}:\d{2}|\bin \d+)|another (?:check|reminder|follow-?up)[^.\n]{0,24}schedul\w*[^.\n]{0,16}(?:\d{1,2}:\d{2}|\bin \d+)|(?:next )?(?:follow-?up )?check (?:scheduled )?(?:for|at) \**\d{1,2}:\d{2}|scheduled check|next check (?:is )?(?:at|in)|check (?:back |again )?(?:at \d|in \d+)|i(?:'|’)ll (?:report|check|update) (?:you )?(?:at \d|in \d+ ?min)|בדיקה (?:מתוזמנת|הבאה)|אבדוק שוב ב)/i;
 // A claim that work is in progress must match a real running process (R-21911/12): the panel and the words agree, or it is a failure.
@@ -69,8 +64,8 @@ export function stripCockpitLines(text) {
 // "concise, less technical, with bullet points ... super clear where we are and what is the status and what we need to do".
 // One shape for every answer, in every language: what it is about first, then only the groups that have something.
 export const ANSWER_SHAPE = {
-  en: 'Line 1 says what this is about, in a few everyday words Noam would use himself ("About: updating Claude"). If you report on work, follow with short bullets, one line each, only the groups that have something: "Done:", "Not done:", "Needs you:" (what exactly he has to do or decide). Last line: what happens next. A simple question gets one or two plain lines after the About line, no bullets. Exception: when Noam asks for a project review, audit, critique, or explanation, do not force "Done/Not done" bullets—give a clear, readable breakdown in plain words answering every part he asked for. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths. Keep status updates to at most 8 short lines; reviews/explanations may be longer when needed.',
-  he: 'השורה הראשונה אומרת על מה מדובר, בכמה מילים פשוטות שנועם עצמו היה משתמש בהן ("על מה: עדכון Claude"). אם זה דיווח על עבודה שוטפת, אחריה תבליטים קצרים, שורה לכל אחד, ורק הקבוצות שיש בהן משהו: "בוצע:", "לא בוצע:", "צריך אותך:" (מה בדיוק עליו לעשות או להחליט), ושורה אחרונה: מה קורה הלאה. חריג חשוב: כשנועם מבקש ביקורת, סקירה, הסבר או ניתוח של פרויקט — אל תדחוס לתבנית "בוצע / לא בוצע" ואל תחתוך ל-8 שורות; תן תשובה ברורה, מסודרת ומלאה במילים פשוטות שעונה ישירות על כל מה שביקש. מילים יומיומיות בלבד: בלי מזהים, קודים או נתיבי קבצים.',
+  en: 'Answer concisely and to the point, in everyday words Noam would use himself. Lead directly with the answer or result; use short bullets or headings only when they make the answer clearer—never force a rigid summary template. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths.',
+  he: 'ענה בצורה תמציתית ועניינית, במילים פשוטות ויומיומיות. התחל ישר מהתשובה או התוצאה, והשתמש בתבליטים או כותרות קצרות רק כשזה עוזר לסדר — בלי תבנית סיכום קבועה ומאולצת. בלי מזהים, קודים או נתיבי קבצים.',
 };
 // S2.99 (Noam 10 Nov, decided by button on his real screens): how a bot behaves around his answers and its own bookkeeping.
 export const QUIET_CHAT_RULES = [
@@ -104,15 +99,8 @@ export function dropWaitingLine(text) {
 
 export function replyHint(ownerText) {
   const lang = languageOf(ownerText);
-  const detailed = requestsDetailedAnswer(ownerText);
   if (lang === 'he') {
-    if (detailed) {
-      return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). Start with a short "על מה:" line, then answer his review/audit/explanation request thoroughly and clearly in plain, everyday Hebrew with natural headings or bullets—do NOT squeeze it into the 8-line "בוצע / לא בוצע" status template. No ids, hashes or terminal ids. Links and names can stay as they are.]';
-    }
-    return '[Reply contract: write to Noam only in Hebrew, labels included (no "Try:", "Goal:", "Task:"). Use the answer shape from your instructions: first line "על מה:", then only what applies of "בוצע:", "לא בוצע:", "צריך אותך:", then what happens next. Short lines, everyday words, no ids, hashes or terminal ids (say which agent in plain words); details only if he asks. Links and names can stay as they are.]';
-  }
-  if (detailed) {
-    return '[Reply contract: Noam asked for a review, audit, or explanation. Do not squeeze the reply into "Done/Not done" bullets or 8 lines; give a clear, readable breakdown in plain everyday words answering everything he asked.]';
+    return '[Reply contract: write to Noam in Hebrew only (including any [question]...[/question] card and its options). Answer concisely and to the point, in plain everyday words—no rigid summary template, no ids, hashes or terminal ids. Links and names can stay as they are.]';
   }
   return '';
 }
@@ -166,7 +154,7 @@ export function replyProblem(ownerText, replyText, facts = {}) {
   if (words(replyText) < 60 && ANNOUNCES.test(String(replyText || '')) && !PENDING.test(String(replyText || '')) && !HAS_CONTENT.test(String(replyText || '')))
     return { kind: 'empty', instruction: '[Reply contract] Your last reply says a result is ready but does not give it. Write the actual findings now: the key facts and numbers Noam asked for, in at most 4 short lines, or a link to open the result. Do not repeat the work.' };
   const isStructured = String(replyText || '').trim().split('\n').filter((l) => l.trim()).length >= 3;
-  const wordLimit = requestsDetailedAnswer(ownerText) && isStructured ? MAX_WORDS_DETAILED : MAX_WORDS;
+  const wordLimit = isStructured ? MAX_WORDS_STRUCTURED : MAX_WORDS;
   if (words(replyText) > wordLimit)
     return { kind: 'long', instruction: `[Reply contract] Your last reply was too long. Write the same answer again now, much shorter, in this shape: ${languageOf(ownerText) === 'he' ? ANSWER_SHAPE.he : ANSWER_SHAPE.en} Do not repeat the work.` };
   return null;

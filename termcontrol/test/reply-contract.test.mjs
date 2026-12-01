@@ -6,8 +6,7 @@ const he = 'אני רוצה שהתיקון יהיה בפרודקשן';
 const long = Array.from({ length: 140 }, (_, i) => 'מילה' + i).join(' ');
 
 test('every turn is told the contract in Noam\'s language', () => {
-  // S2.97: one answer shape in every language: what it is about first, then Done / Not done / Needs you.
-  assert.match(replyHint(he), /Hebrew[\s\S]*על מה[\s\S]*בוצע[\s\S]*לא בוצע[\s\S]*צריך אותך/);
+  assert.match(replyHint(he), /Hebrew[\s\S]*concisely and to the point[\s\S]*no rigid summary template/);
   assert.equal(replyHint('please fix this today'), '');
   assert.equal(replyHint('ok'), '');
 });
@@ -66,7 +65,7 @@ test('announcing a finished result without giving it is a problem; giving it is 
 });
 test('the finished-agent wake asks for the findings themselves', async () => {
   const fs = await import('node:fs');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /The findings themselves go under Done/);
+  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Lead with the key facts or findings he asked for/);
 });
 
 test('a prompt for outside use must be a copy-ready fenced block', async () => {
@@ -126,16 +125,16 @@ test('a question card in English for a Hebrew chat is a problem; a Hebrew card, 
 });
 
 // Noam R-26153/R-26154 (10 Nov, pc-helper's report): "I have no clue what this is about and I must know always".
-test('every answer is told one shape: what it is about first, then Done / Not done / Needs you, in plain words; a too-long reply is sent back to that shape', async () => {
+test('every answer is told to be concise, to the point, and in plain words; a too-long unstructured reply is sent back', async () => {
   const { ANSWER_SHAPE } = await import('../bridge/reply-contract.mjs');
   const fs = await import('node:fs');
   for (const lang of ['en', 'he']) assert.ok(ANSWER_SHAPE[lang].length > 100);
-  assert.match(ANSWER_SHAPE.en, /Line 1 says what this is about/);
+  assert.match(ANSWER_SHAPE.en, /Answer concisely and to the point/);
   assert.match(ANSWER_SHAPE.en, /no technical terms/);
   assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /Host reporting obligation\][\s\S]{0,300}\$\{ANSWER_SHAPE\.en\}/, 'a helper report is told the same shape');
   const long = Array.from({ length: 120 }, (_, i) => `word${i}`).join(' ') + '.';
   const { replyProblem: check } = await import('../bridge/reply-contract.mjs');
-  assert.match(check('tell me', long)?.instruction || '', /what this is about/);
+  assert.match(check('tell me', long)?.instruction || '', /concisely and to the point/);
 });
 
 test('S2.97: technical verification jargon in bot/helper reports is caught and sent back for plain words', () => {

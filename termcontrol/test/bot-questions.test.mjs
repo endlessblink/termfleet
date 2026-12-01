@@ -24,10 +24,10 @@ test('no block, or a block with one answer, stays plain text; at most four answe
   assert.equal(many.text, '');
 });
 
-test('every bot is told to ask Noam in English with the card', () => {
+test('every bot is told to ask Noam in his language with the card', () => {
   const brief = brainBrief({ name: 'Q', job: 'x' });
   assert.ok(brief.includes(QUESTION_RULE));
-  assert.match(QUESTION_RULE, /in English as a question card/);
+  assert.match(QUESTION_RULE, /in the same language he writes to you/);
 });
 
 test('the chat stores the question on the bot message so the page can draw buttons', async () => {

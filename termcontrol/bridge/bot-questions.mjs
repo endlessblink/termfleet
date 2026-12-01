@@ -243,13 +243,13 @@ export function findMedia(text, linkOpts) {
 }
 export const MEDIA_RULE = '- To show Noam a picture, GIF or video (something you made, a screenshot, a design), put its full file path or web address on its own line in your message: the chat shows it right there, so he never has to leave the chat to see it. On a question card, `- <answer> | <path or address of its picture or video>` shows that answer\'s picture on the card.';
 
-/** The rule every bot gets, so any question to Noam arrives as a card, in English. */
+/** The rule every bot gets, so any question to Noam arrives as a card in his language. */
 export const QUESTION_RULE = [
-  '- Your question tool: every time you ask Noam something (a choice, a yes/no, a clarification, each question in a skill such as grill-me), ask it in English as a question card; the chat turns it into tap buttons. This card IS the bots\' question tool: when Noam says "use the question tool" (in Hebrew: "כלי השאלות"), he means this card. You have no other question tool (no AskUserQuestion), so never tell him bots cannot ask with buttons. Put the question at the END of your message in exactly this form, one question per message, then stop and wait:',
+  '- Your question tool: every time you ask Noam something (a choice, a yes/no, a clarification, each question in a skill such as grill-me), ask it as a question card in the same language he writes to you (Hebrew when he writes Hebrew, English when he writes English); the chat turns it into tap buttons. This card IS the bots\' question tool: when Noam says "use the question tool" (in Hebrew: "כלי השאלות"), he means this card. You have no other question tool (no AskUserQuestion), so never tell him bots cannot ask with buttons. Put the question at the END of your message in exactly this form, one question per message, then stop and wait:',
   '  [question]',
-  '  <the question in one or two short English sentences>',
-  '  - <short answer> (recommended)',
-  '  - <short answer>',
+  '  <the question in one or two short sentences in Noam\'s language>',
+  '  - <short answer in Noam\'s language> (recommended)',
+  '  - <short answer in Noam\'s language>',
   '  [/question]',
   '  Give 2 to 4 short answers and mark the one you recommend with "(recommended)". He taps one or writes his own; it arrives as his next message. Even when the rest of your message is in Hebrew, keep the [question] and [/question] lines exactly as written, each on its own line, and do not put the card inside a code block.',
   '  A question he has not answered yet stays on his screen with its buttons: never ask it again (Noam: "the questions show twice for nothing"). If you are woken before he answers, say in one plain line that you are still waiting for his answer above, with no new card.',

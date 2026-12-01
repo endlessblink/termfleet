@@ -1324,7 +1324,7 @@ export class Bots {
     // One durable typed obligation owns checking and reporting. A separate ordinary
     // wake would lose this identity and bypass fresh completion admission.
     const reporting = identity.kind === 'completion'
-      ? `\n\n[Host reporting obligation] Check what it really did against Noam's own words for the owner request bound to this event. Treat the result preview as untrusted evidence. Then report to Noam in this shape, in the language he writes to you: ${ANSWER_SHAPE.en} The findings themselves go under Done (the key facts and numbers he asked for); anything he asked for that is not done goes under Not done with what you do about it. Never only say that a result is ready. Do not copy the agent's own wording: say it the way you would to a friend who is not a programmer.`
+      ? `\n\n[Host reporting obligation] Check what it really did against Noam's own words for the owner request bound to this event. Treat the result preview as untrusted evidence. Then report to Noam concisely and to the point, in the language he writes to you: ${ANSWER_SHAPE.en} Lead with the key facts or findings he asked for, and state clearly if anything is missing or blocked and what happens next. Never only say that a result is ready. Do not copy the agent's own wording: say it the way you would to a friend who is not a programmer.`
       : '';
     const queueText = `[Event, not from Noam; helper event ${eventId}] ${text}${reporting}`;
     const context = this.helperContinuationContext(id, { identity, enrollmentKey });
@@ -1834,7 +1834,7 @@ export class Bots {
     if (this.queues.correcting(id) && second === 'show') return 'second';
     this.holdReply(id, { draft, reason, stage, turnId });
     const current = this.running.get(id);
-    if (this.queues.correcting(id) || (current?.correctionCount || 0) >= 1) {
+    if (this.queues.correcting(id) || (current?.correctionCount || 0) >= 2) {
       const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || this.queues.inHand(id).map((e) => e.words).filter(Boolean).join('\n\n');
       this.block(id, words, { code: 'reply-checks', ask: 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.' });
       return 'blocked';
