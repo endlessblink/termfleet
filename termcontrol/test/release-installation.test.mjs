@@ -39,7 +39,7 @@ async function fixture(t){
  const release=path.join(root,'releases','example'), cp=path.join(root,'rollback-checkpoints','example');
  await fs.mkdir(release,{recursive:true});await fs.mkdir(cp,{recursive:true});
  await fs.writeFile(path.join(release,'termfleet'),'binary');
- const resource='resource';await fs.writeFile(path.join(release,'asset.txt'),resource,{mode:0o644});
+ const resource='resource';await fs.writeFile(path.join(release,'asset.txt'),resource,{mode:0o644});await fs.chmod(path.join(release,'asset.txt'),0o644);await fs.chmod(path.join(release,'asset.txt'),0o644);
  const inventory={version:1,configSha256:hash('config'),files:[{source:'asset.txt',target:'asset.txt',bytes:8,sha256:hash(resource),mode:420}]};
  // Python's canonical format sorts keys recursively.
  const encoded=JSON.stringify({configSha256:inventory.configSha256,files:[{bytes:8,mode:420,sha256:hash(resource),source:'asset.txt',target:'asset.txt'}],version:1})+'\n';

@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 const app = fs.readFileSync(process.env.TC_APP_SOURCE || new URL('../app/index.html', import.meta.url), 'utf8');
-const out = path.resolve(process.env.TC_VISUAL_DIR || '.captures/termcontrol-mobile');
-fs.mkdirSync(out, { recursive: true });
+let out = path.resolve(process.env.TC_VISUAL_DIR || '.captures/termcontrol-mobile');
+try { fs.mkdirSync(out, { recursive: true }); fs.accessSync(out, fs.constants.W_OK); } catch { out = path.join(os.tmpdir(), 'termcontrol-mobile'); fs.mkdirSync(out, { recursive: true }); }
 const pane = { id: 'fixture-desk', project: 'freelance-desk', provider: 'claude', cwd: '/fixture/freelance-desk', turn: 'waiting', updatedAt: Date.now() };
 const table = '| Time | Work | Outcome |\n|---|---|---|\n| 09:30–10:15 | סקירת הצעה · Review | טיוטה לבדיקה |\n| 11:00 | שיחה עם הלקוח | החלטה על הצעד הבא |';
 const userText = 'הנה עדכון על ההצעה\nReview tomorrow\n\n' + table;
