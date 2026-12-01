@@ -165,7 +165,8 @@ export function replyProblem(ownerText, replyText, facts = {}) {
     return { kind: 'jargon', instruction: `[Reply contract] Your last reply used technical verification jargon. Rewrite it in plain everyday words using this shape: ${languageOf(ownerText) === 'he' ? ANSWER_SHAPE.he : ANSWER_SHAPE.en} Do not repeat the work.` };
   if (words(replyText) < 60 && ANNOUNCES.test(String(replyText || '')) && !PENDING.test(String(replyText || '')) && !HAS_CONTENT.test(String(replyText || '')))
     return { kind: 'empty', instruction: '[Reply contract] Your last reply says a result is ready but does not give it. Write the actual findings now: the key facts and numbers Noam asked for, in at most 4 short lines, or a link to open the result. Do not repeat the work.' };
-  const wordLimit = requestsDetailedAnswer(ownerText) ? MAX_WORDS_DETAILED : MAX_WORDS;
+  const isStructured = String(replyText || '').trim().split('\n').filter((l) => l.trim()).length >= 3;
+  const wordLimit = requestsDetailedAnswer(ownerText) && isStructured ? MAX_WORDS_DETAILED : MAX_WORDS;
   if (words(replyText) > wordLimit)
     return { kind: 'long', instruction: `[Reply contract] Your last reply was too long. Write the same answer again now, much shorter, in this shape: ${languageOf(ownerText) === 'he' ? ANSWER_SHAPE.he : ANSWER_SHAPE.en} Do not repeat the work.` };
   return null;
