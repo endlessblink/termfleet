@@ -281,3 +281,78 @@ pub fn fs_read_file(path: String) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| error.to_string())
 }
 
+fn encode_base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let triple = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+        out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((triple >> 6) & 0x3f) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(triple & 0x3f) as usize] as char } else { '=' });
+    }
+    out
+}
+
+fn read_project_cover_from_dir(covers_dir: &std::path::Path, project_name: &str) -> Result<Option<String>, String> {
+    let trimmed = project_name.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains('\0')
+    {
+        return Ok(None);
+    }
+    const EXTS: [(&str, &str); 4] = [
+        ("png", "image/png"),
+        ("jpg", "image/jpeg"),
+        ("jpeg", "image/jpeg"),
+        ("webp", "image/webp"),
+    ];
+    for (ext, mime) in EXTS {
+        let candidate = covers_dir.join(format!("{trimmed}.{ext}"));
+        if candidate.is_file() {
+            let bytes = fs::read(&candidate).map_err(|error| error.to_string())?;
+            if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
+                continue;
+            }
+            return Ok(Some(format!("data:{mime};base64,{}", encode_base64(&bytes))));
+        }
+    }
+    Ok(None)
+}
+
+#[tauri::command]
+pub fn fs_read_project_cover(project_name: String) -> Result<Option<String>, String> {
+    let Some(home) = std::env::var_os("HOME") else {
+        return Ok(None);
+    };
+    let covers_dir = PathBuf::from(home).join(".watchpost").join("data").join("covers");
+    read_project_cover_from_dir(&covers_dir, &project_name)
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::*;
+
+    #[test]
+    fn reads_local_cover_as_data_url_and_rejects_traversal() {
+        let tmp = std::env::temp_dir().join(format!("tf-cover-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::write(tmp.join("termfleet.png"), b"\x89PNG\r\n").unwrap();
+
+        let found = read_project_cover_from_dir(&tmp, "termfleet").unwrap();
+        assert!(found.as_deref().unwrap_or("").starts_with("data:image/png;base64,"));
+        assert_eq!(read_project_cover_from_dir(&tmp, "missing").unwrap(), None);
+        assert_eq!(read_project_cover_from_dir(&tmp, "../etc/passwd").unwrap(), None);
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
+

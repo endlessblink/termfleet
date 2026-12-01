@@ -8,6 +8,7 @@ import {
   TerminalSquare,
   Users,
 } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import type { MasterPlanTask } from "../lib/masterPlanTasks";
 import {
@@ -16,6 +17,7 @@ import {
   isWaitingOnNoam,
   OWNER_META,
   projectInitialFromRoot,
+  projectNameFromRoot,
   taskAreaForTask,
   taskNoteCount,
   taskOwnersForTask,
@@ -23,6 +25,9 @@ import {
   type TaskAreaId,
   type TaskOwnerId,
 } from "../lib/projectPlansBoardModel";
+
+const isTauriRuntime = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const localCoverCache = new Map<string, string | null>();
 
 export type ProjectTask = MasterPlanTask & { projectRoot: string };
 
@@ -48,14 +53,44 @@ export function ProjectThumb({
   root: string;
   className?: string;
 }) {
+  const projectName = projectNameFromRoot(root);
+  const tauri = isTauriRuntime();
+  const [src, setSrc] = useState<string | null>(() => {
+    if (!tauri) return watchpostCoverUrl(root);
+    return localCoverCache.has(projectName) ? localCoverCache.get(projectName) ?? null : null;
+  });
   const [imgFailed, setImgFailed] = useState(false);
+
   useEffect(() => {
     setImgFailed(false);
-  }, [root]);
+    if (!tauri) {
+      setSrc(watchpostCoverUrl(root));
+      return;
+    }
+    if (localCoverCache.has(projectName)) {
+      setSrc(localCoverCache.get(projectName) ?? null);
+      return;
+    }
+    let cancelled = false;
+    setSrc(null);
+    invoke<string | null>("fs_read_project_cover", { projectName })
+      .then((dataUrl) => {
+        localCoverCache.set(projectName, dataUrl || null);
+        if (!cancelled) setSrc(dataUrl || null);
+      })
+      .catch(() => {
+        localCoverCache.set(projectName, null);
+        if (!cancelled) setSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectName, root, tauri]);
+
   return (
     <span className={className}>
-      {!imgFailed ? (
-        <img key={root} src={watchpostCoverUrl(root)} alt="" onError={() => setImgFailed(true)} />
+      {src && !imgFailed ? (
+        <img key={root} src={src} alt="" onError={() => setImgFailed(true)} />
       ) : (
         <span className="tb-proj-letter">{projectInitialFromRoot(root)}</span>
       )}

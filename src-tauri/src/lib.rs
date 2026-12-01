@@ -177,6 +177,7 @@ pub fn run() {
             commands::fs_rename,
             commands::fs_delete,
             commands::fs_read_file,
+            commands::fs_read_project_cover,
             commands::agent_ops,
             commands::task_run_registry_read,
             commands::task_run_registry_write,

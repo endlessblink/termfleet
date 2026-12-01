@@ -1748,7 +1748,7 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .bots-home .bots-actions{padding:24px 20px 4px}
 /* Noam 2026-11-07: "this small text shouldnt appear there" - the hover age ("8h ago") landed on top of the message text; the age now lives in the message's tooltip. */
 #main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
-#main .bot-feed .msg.user>.msg-time{justify-self:end}
+#main .bot-feed .msg.user>.msg-time{justify-self:start}
 /* Waiting popup, quieter (Noam 2026-11-07: "still feels noisy and messy"): a small dot, the name, the question - the tag word and the action line stay out; a tap does the action. */
 .waiting-list .waiting-row{align-items:center;gap:12px;padding:12px 10px}
 .waiting-list .waiting-tag{flex:none;min-width:0;width:7px;height:7px;margin:0;border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
@@ -2122,11 +2122,11 @@ body.bot-view main>.bot-feed{max-width:720px}
 #main .bot-feed .msg,#main .bot-feed .msg.user,#main .bot-feed .msg:not(.user){grid-template-columns:minmax(0,1fr) 44px;column-gap:4px;row-gap:6px;margin:0 0 32px}
 #main .bot-feed .msg::before{display:none}
 #main .bot-feed .msg>.bubble,#main .bot-feed .msg.user>.bubble,#main .bot-feed .msg.assistant>.bubble{grid-row:1;grid-column:1;font-size:17px;line-height:1.7}
-#main .bot-feed .msg.user>.bubble{justify-self:end;max-width:82%;text-align:end;color:var(--q-name)}
+#main .bot-feed .msg.user>.bubble{justify-self:start;max-width:82%;text-align:start;color:var(--q-name)}
 #main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:1;grid-row:auto;margin:0}
 #main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:2;align-self:start}
 #main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
-#main .bot-feed .msg.user>.msg-time{justify-self:end}
+#main .bot-feed .msg.user>.msg-time{justify-self:start}
 #main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0;border:0;background:none;color:var(--q-mid);font:14.5px var(--ui);list-style:none;cursor:pointer}
 #main .bot-feed .steps-fold.live{position:relative;padding-bottom:10px}
 #main .bot-feed .steps-fold.live .bot-progress{inset-inline:0;bottom:0}
