@@ -1521,7 +1521,7 @@ export class Bots {
       if (closing?.kept) target = this.commitments.done(id, target, closing.kept, reply?.id);
       else if (closing?.dropped) target = this.commitments.withdraw(id, target, closing.dropped, 'bot', reply?.id);
       else if (card) target = this.commitments.asked(id, target, card.id);
-    } else if (report?.next && scope && !(eventIds || []).length && !this.commitments.ofOrigin(id, cause?.of).length) {
+    } else if (!card && report?.next && scope && !(eventIds || []).length && !this.commitments.ofOrigin(id, cause?.of).length) {
       target = opened = this.commitments.create(id, { words: report.next, scope, origin: cause?.of || null, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
     }
     if (target?.state === 'open' && (wake || opened)) {

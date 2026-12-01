@@ -108,3 +108,26 @@ test('AUDIT.8: Claude brain call includes --add-dir for approved extraRoots', ()
     fs.rmSync(extra, { recursive: true, force: true });
   }
 });
+
+test('keepCommitments does not wake bot for a new [next:] when the reply just opened a question card', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-commit-card-'));
+  try {
+    const bots = new Bots({ dir });
+    const { bot } = bots.create({ name: 'story-bot', provider: 'claude', cwd: dir });
+    const now = bots.now();
+    bots.append(bot.id, { id: 'op1', role: 'operator', text: 'do something', at: now });
+    bots.append(bot.id, { id: 'b1', role: 'bot', text: 'Question?', question: { text: 'Which?', options: ['A', 'B'] }, at: now + 10 });
+    bots.keepCommitments(bot.id, {
+      cause: { kind: 'message', of: 'op1' },
+      texts: ['Question?'],
+      report: { next: 'Wait for answer and continue' },
+      closing: null,
+      eventIds: [],
+      asked: { text: 'Question?', question: { text: 'Which?', options: ['A', 'B'] } },
+      answered: now,
+    });
+    assert.equal(bots.queues.get(bot.id)?.length || 0, 0, 'must not queue a self-wake turn when a question card was just opened');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
