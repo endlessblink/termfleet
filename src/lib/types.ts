@@ -183,6 +183,8 @@ export interface Tab {
   activePaneId: string;
   /** Set when a parent agent's terminal opened this one as its helper (FEATURE-64). */
   childOf?: { parentPaneId: string; parentTabId: string; requestId: string };
+  /** Explicit origin when opened by a bot or agent outside a parent pane. */
+  openedBy?: { kind: "bot" | "agent" | "operator"; label?: string };
   /** Idempotent explicit project launch, independent of any parent terminal. */
   launchRequestId?: string;
   /** Sessions that handed over to this card's current one; their agents have stopped. */

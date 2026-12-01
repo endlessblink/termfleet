@@ -103,18 +103,27 @@ export function reconcileProjectGroups(
     // terminal really enters another project folder.
     let tab = rawTab;
     const liveFolder = normalizeProjectPath(terminalLiveCwd(tab, liveCwds));
+    const liveGitRoot = normalizeProjectPath(
+      tab.terminals.map((terminal) => liveGitRoots?.[terminal.id]).find(Boolean),
+    );
     const liveGroup = liveFolder ? bestProjectGroupForPath(liveFolder, nextGroups) : undefined;
     const currentGroupId = tab.groupId ? remap.get(tab.groupId) ?? tab.groupId : null;
     const ownedFolder = normalizeProjectPath(tab.projectCwd ?? tab.initialCwd ?? nodesByTabId.get(tab.id)?.terminalCwd);
-    // A live terminal entering a separate folder needs its own project even
-    // before a group exists. Browsing within/above the owner and scratch work
-    // keeps the existing project; remembered ownership still wins without live cwd.
+    // A live terminal entering a separate folder (or a nested git repository under a
+    // parent workspace folder like ai-development/master-plan) needs its own project
+    // even before a group exists. Browsing subfolders of the same git repo keeps it.
+    const enteredNestedRepo =
+      Boolean(liveGitRoot) &&
+      Boolean(ownedFolder) &&
+      liveGitRoot !== ownedFolder &&
+      (!liveFolder || pathBelongsToProject(liveFolder, liveGitRoot!));
     const separateUnknownFolder = liveFolder && !liveGroup && ownedFolder &&
       !isScratchPath(liveFolder) &&
-      !pathBelongsToProject(liveFolder, ownedFolder) &&
-      !pathBelongsToProject(ownedFolder, liveFolder);
+      ((!pathBelongsToProject(liveFolder, ownedFolder) &&
+        !pathBelongsToProject(ownedFolder, liveFolder)) ||
+        enteredNestedRepo);
     if (liveFolder && ((liveGroup && liveGroup.id !== currentGroupId) || separateUnknownFolder) && liveFolder !== tab.projectCwd) {
-      tab = { ...tab, projectCwd: liveFolder };
+      tab = { ...tab, projectCwd: enteredNestedRepo && liveGitRoot ? liveGitRoot : liveFolder };
     }
     // Path-based project membership: when nested project roots match the same cwd,
     // the deepest root wins (e.g. parent checkout vs nested app). Otherwise

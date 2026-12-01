@@ -3927,13 +3927,6 @@ export class Bots {
         // E-25: [kept: ..] and [dropped: ..] close the commitment this turn answers for; they leave the reply too.
         const closing = takeCommitmentTags(asked.text);
         if (closing.kept || closing.dropped) { commitClose = closing; asked.text = closing.text; }
-        // On a turn that is not one finished task's report, the report lines are the reply's own: he keeps seeing them as its rows.
-        if (reported.report && !eventIds.length) {
-          const he = /[\u0590-\u05ff]/.test(asked.text) || /[\u0590-\u05ff]/.test(reported.report.next || '') || languageOf(ownWords(this.messages(id))) === 'he';
-          const add = [...reported.report.missing.filter((m) => !asked.text.includes(m)).map((m) => `${he ? 'לא בוצע' : 'Not done'}: ${m}`),
-            ...(reported.report.next && !asked.text.includes(reported.report.next) ? [`${he ? 'הבא' : 'Next'}: ${reported.report.next}`] : [])];
-          if (add.length) asked.text = `${asked.text.trim()}\n\n${add.join('\n')}`.trim();
-        }
         // R-35009: a terminal question rewritten for Noam: the block leaves the reply and the rewrite is stored on that question.
         const rewritten = takeAskRewrite(asked.text);
         if (rewritten.rewrites.length) {

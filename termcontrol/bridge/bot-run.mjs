@@ -266,7 +266,7 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
 
 /** Short plain line for a tool the brain used, shown while it works. */
 export function activityLine(name, input = {}) {
-  const cmd = String(input.command || '');
+  const cmd = String(input.command || '').trim();
   if (/termfleet-team\s+start/.test(cmd)) return 'Starting a terminal agent';
   if (/termfleet-team\s+ask/.test(cmd)) return 'Waiting for a terminal agent\'s answer';
   if (/termfleet-team\s+wait/.test(cmd)) return 'Waiting for a terminal agent to finish';
@@ -278,9 +278,22 @@ export function activityLine(name, input = {}) {
   if (/termfleet-skill\s+save/.test(cmd)) return 'Saving a skill for Noam to approve';
   if (/termfleet-browser\s+start/.test(cmd)) return 'Opening the bots\' browser';
   if (String(name).startsWith('mcp__browser__')) return 'Using the browser';
+  const desc = typeof input.description === 'string' ? input.description.trim() : '';
+  if (desc) return desc.slice(0, 80);
+  const filePath = typeof (input.file_path ?? input.path) === 'string' ? String(input.file_path ?? input.path).trim() : '';
+  const baseName = filePath ? filePath.split('/').filter(Boolean).pop() : '';
+  if (name === 'Read' && baseName) return `Reading ${baseName}`;
+  if ((name === 'Edit' || name === 'MultiEdit' || name === 'Write') && baseName) return `Editing ${baseName}`;
+  if ((name === 'Grep' || name === 'Glob') && typeof input.pattern === 'string' && input.pattern.trim()) {
+    return `Searching for ${input.pattern.trim().slice(0, 40)}`;
+  }
   if (name === 'Read' || name === 'Grep' || name === 'Glob') return 'Reading files';
   if (name === 'WebSearch' || name === 'WebFetch') return 'Searching the web';
-  if (name === 'Bash' || name === 'command_execution') return 'Checking something';
+  if (name === 'Bash' || name === 'command_execution') {
+    const tokens = cmd.split(/\s+/).filter(Boolean);
+    if (tokens.length >= 2) return `Running ${tokens.slice(0, 2).join(' ').slice(0, 50)}`;
+    return 'Checking something';
+  }
   return 'Working';
 }
 

@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
   Browser,
   ClipboardText,
   FolderOpen,
@@ -58,7 +60,15 @@ export function TerminalContextMenu({
 
   const commitTitle = () => {
     const trimmed = title.trim();
-    if (trimmed && trimmed !== tab.title) updateTab(tab.id, { title: trimmed, topicLabel: trimmed });
+    if (!trimmed) return;
+    if (trimmed !== tab.title || trimmed !== tab.topicLabel) {
+      updateTab(tab.id, { title: trimmed, topicLabel: trimmed });
+      const { canvasState, renameCanvasNode } = useWorkspaceStore.getState();
+      const linkedNode = canvasState.nodes.find(
+        (candidate) => candidate.type === "terminal" && candidate.terminalTabId === tab.id,
+      );
+      if (linkedNode) renameCanvasNode(linkedNode.id, trimmed);
+    }
   };
 
   const copyInstanceReference = () => {
@@ -287,6 +297,21 @@ export function ProjectContextMenu({
     input?.select();
   }, []);
 
+  const groups = useWorkspaceStore((state) => state.groups);
+  const sidebarGroupOrder = useWorkspaceStore((state) => state.workspaceUiState.canvasSidebarGroupOrder);
+  const reorderSidebarGroups = useWorkspaceStore((state) => state.reorderSidebarGroups);
+  const effectiveOrder = sidebarGroupOrder.length > 0 ? sidebarGroupOrder : groups.map((g) => g.id);
+  const groupIdx = effectiveOrder.indexOf(id);
+  const canMoveUp = groupIdx > 0;
+  const canMoveDown = groupIdx >= 0 && groupIdx < effectiveOrder.length - 1;
+  const moveGroup = (dir: -1 | 1) => {
+    if (groupIdx < 0) return;
+    const targetId = effectiveOrder[groupIdx + dir];
+    if (!targetId) return;
+    reorderSidebarGroups(id, targetId, dir < 0 ? "before" : "after", effectiveOrder);
+    onClose();
+  };
+
   const commit = () => {
     const trimmed = value.trim();
     if (trimmed && trimmed !== name) updateGroup(id, { name: trimmed });
@@ -363,6 +388,61 @@ export function ProjectContextMenu({
           }
         />
       </div>
+
+      {groupIdx >= 0 && (
+        <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+          <button
+            type="button"
+            className="workspace-explorer-context-item"
+            disabled={!canMoveUp}
+            onClick={() => moveGroup(-1)}
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              padding: "6px 8px",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--radius-md)",
+              background: "transparent",
+              color: canMoveUp ? "var(--text-primary)" : "var(--text-tertiary)",
+              cursor: canMoveUp ? "pointer" : "default",
+              opacity: canMoveUp ? 1 : 0.45,
+              fontFamily: "var(--font-ui)",
+              fontSize: 12,
+            }}
+          >
+            <ArrowUp size={13} />
+            <span>Move up</span>
+          </button>
+          <button
+            type="button"
+            className="workspace-explorer-context-item"
+            disabled={!canMoveDown}
+            onClick={() => moveGroup(1)}
+            style={{
+              flex: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              padding: "6px 8px",
+              border: "1px solid var(--border-subtle)",
+              borderRadius: "var(--radius-md)",
+              background: "transparent",
+              color: canMoveDown ? "var(--text-primary)" : "var(--text-tertiary)",
+              cursor: canMoveDown ? "pointer" : "default",
+              opacity: canMoveDown ? 1 : 0.45,
+              fontFamily: "var(--font-ui)",
+              fontSize: 12,
+            }}
+          >
+            <ArrowDown size={13} />
+            <span>Move down</span>
+          </button>
+        </div>
+      )}
 
       {projectRoot && (
         <button

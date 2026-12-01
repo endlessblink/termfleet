@@ -1,6 +1,8 @@
 import type { CanvasNode, Group, Tab, AgentProvider } from "./types";
 import { linkedTerminalForMapNode, tabForMapNode } from "./mapNodeFilters";
 import { paneBadgeAttention } from "./sessionStatus";
+import { terminalScreenAttention } from "./operatorQuestionState";
+import { approvalPromptOnScreen } from "./approveAll";
 import { pathTail, projectForTab } from "./projectDisplay";
 
 export type PendingApprovalCategory =
@@ -113,15 +115,25 @@ export function getPendingApproval(
     terminal,
     terminal ? undefined : workstream?.statusSummary?.status ?? workstream?.status,
   );
+  const screenText = terminal?.terminalVisibleText ?? "";
+  const livePrompt = screenText.trim() ? approvalPromptOnScreen(screenText) : null;
+  const screenAttention = screenText.trim() ? terminalScreenAttention(screenText) : null;
 
-  // Listed exactly when the card's badge reads Waiting — never from leftover words
-  // (operator decision, TF-044).
-  const isWaiting = badgeAttention === "waiting";
+  // Live screen truth beats lagged polling:
+  // 1) If an approval prompt is open on the live screen right now, show immediately (<1s).
+  // 2) If the live screen is actively running with no open prompt, clear immediately.
+  const isWaiting = livePrompt
+    ? true
+    : screenAttention === "running"
+      ? false
+      : badgeAttention === "waiting";
   if (!isWaiting) return null;
 
-  const screenText = terminal?.terminalVisibleText ?? "";
-  const outputTail = terminal?.terminalOutput ? terminal.terminalOutput.slice(-3000) : "";
-  const combinedTail = (screenText || outputTail).replace(/\r/g, "\n");
+  const activeScreenTail = screenText
+    ? screenText.replace(/\r/g, "\n").split("\n").slice(-25).join("\n")
+    : "";
+  const outputTail = !screenText && terminal?.terminalOutput ? terminal.terminalOutput.slice(-1500) : "";
+  const combinedTail = (activeScreenTail || outputTail).replace(/\r/g, "\n");
 
   const statusSummary = terminal?.statusSummary ?? workstream?.statusSummary;
   const taskLine = (terminal?.taskLine?.text ?? "").trim();

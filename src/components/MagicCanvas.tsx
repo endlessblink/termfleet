@@ -1,12 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import {
+Columns2,
 Columns3,
 Folder,
 LocateFixed,
 Maximize2,
+Minimize2,
 Minus,
 Plus,
 RotateCcw,
+Rows2,
 } from "lucide-react";
 import {
 useCallback,
@@ -47,6 +50,7 @@ import { recordMapViewportChange } from "../lib/terminalGeometryLog";
 import type { CanvasNode,Tab } from "../lib/types";
 import { createNewTab,useWorkspaceStore } from "../stores/workspace";
 import { CanvasNodeView } from "./CanvasNodeView";
+import { SplitPaneLayout } from "./SplitPane";
 import { MagicCanvasAgentLanePanel } from "./MagicCanvasAgentLanePanel";
 import { MagicCanvasChildLinks } from "./MagicCanvasChildLinks";
 import { MagicCanvasContextMenu } from "./MagicCanvasContextMenu";
@@ -113,6 +117,22 @@ export function MagicCanvas() {
       return false;
     }
   });
+  const [projectStripHidden, setProjectStripHidden] = useState(() => {
+    try {
+      return window.localStorage.getItem("termfleet.mapProjectStripHidden") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleProjectStrip = useCallback((hidden: boolean) => {
+    setProjectStripHidden(hidden);
+    try {
+      if (hidden) window.localStorage.setItem("termfleet.mapProjectStripHidden", "1");
+      else window.localStorage.removeItem("termfleet.mapProjectStripHidden");
+    } catch {
+      // Session-only fallback.
+    }
+  }, []);
   const hideAgentLane = useCallback(() => {
     setAgentLaneHidden(true);
     try {
@@ -488,6 +508,70 @@ export function MagicCanvas() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [tidyMenuOpen]);
+  const [maximizedNodeId, setMaximizedNodeId] = useState<string | null>(null);
+  const preMaximizeViewportRef = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const splitPane = useWorkspaceStore((state) => state.splitPane);
+
+  const maximizedNode = useMemo(
+    () =>
+      maximizedNodeId
+        ? canvasState.nodes.find((n) => n.id === maximizedNodeId && n.type === "terminal") ?? null
+        : null,
+    [canvasState.nodes, maximizedNodeId],
+  );
+  const maximizedTab = useMemo(
+    () =>
+      maximizedNode?.terminalTabId
+        ? tabs.find((t) => t.id === maximizedNode.terminalTabId) ?? null
+        : null,
+    [maximizedNode, tabs],
+  );
+
+  useEffect(() => {
+    if (maximizedNodeId && !maximizedNode) {
+      setMaximizedNodeId(null);
+    }
+  }, [maximizedNodeId, maximizedNode]);
+
+  const exitMaximizeNode = useCallback(() => {
+    setMaximizedNodeId(null);
+    const saved = preMaximizeViewportRef.current;
+    preMaximizeViewportRef.current = null;
+    if (saved) {
+      changeCanvasViewport("reset-view", saved);
+    }
+  }, [changeCanvasViewport]);
+
+  const toggleMaximizeNode = useCallback(
+    (node: CanvasNode) => {
+      if (node.type !== "terminal") return;
+      if (maximizedNodeId === node.id) {
+        exitMaximizeNode();
+        return;
+      }
+      preMaximizeViewportRef.current = { ...canvasState.viewport };
+      selectCanvasNodes([node.id]);
+      if (node.terminalTabId) setActiveTab(node.terminalTabId);
+      setMaximizedNodeId(node.id);
+    },
+    [canvasState.viewport, exitMaximizeNode, maximizedNodeId, selectCanvasNodes, setActiveTab],
+  );
+
+  useEffect(() => {
+    if (!maximizedNodeId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target as HTMLElement | null;
+      const inTerminalInput = Boolean(target?.closest("textarea, input, [contenteditable='true']"));
+      if (!event.shiftKey && inTerminalInput) return;
+      event.preventDefault();
+      event.stopPropagation();
+      exitMaximizeNode();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [exitMaximizeNode, maximizedNodeId]);
+
   const liveNodeIds = useMemo(() => {
     const live = new Set<string>();
     if (!MAP_LIVE_TERMINALS_ENABLED) return live;
@@ -1256,7 +1340,28 @@ export function MagicCanvas() {
       onWheel={onCanvasWheel}
       onContextMenu={openCanvasMenu}
     >
-      {mapProjects.length > 0 && (
+      {mapProjects.length > 0 && projectStripHidden && (
+        <button
+          type="button"
+          className="magic-canvas-glass magic-canvas-button"
+          style={{
+            ...styles.projectStrip,
+            ...styles.projectChip,
+            padding: "0 10px",
+            height: 28,
+          }}
+          data-testid="map-project-strip-toggle"
+          title="Show projects bar"
+          aria-label="Show projects bar"
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={() => toggleProjectStrip(false)}
+        >
+          <Folder size={13} strokeWidth={1.7} />
+          <span>Projects</span>
+          <span style={styles.projectChipCount}>{mapProjects.length}</span>
+        </button>
+      )}
+      {mapProjects.length > 0 && !projectStripHidden && (
         <nav
           className="magic-canvas-glass magic-canvas-project-strip"
           style={styles.projectStrip}
@@ -1283,6 +1388,17 @@ export function MagicCanvas() {
               <span style={styles.projectChipCount}>{project.count}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className="magic-canvas-button"
+            style={{ ...styles.projectChip, padding: "0 7px", color: "var(--text-tertiary)" }}
+            data-testid="map-project-strip-hide"
+            title="Hide projects bar"
+            aria-label="Hide projects bar"
+            onClick={() => toggleProjectStrip(true)}
+          >
+            ×
+          </button>
         </nav>
       )}
       <MagicCanvasToolbar
@@ -1395,6 +1511,8 @@ export function MagicCanvas() {
             focusNode={centerNode}
             terminalPreview={terminalPreviews[node.id]}
             onTerminalSnapshot={updateTerminalPreview}
+            isMaximized={maximizedNodeId === node.id}
+            onToggleMaximize={toggleMaximizeNode}
             onOpenNodeLabelMenu={openNodeLabelMenu}
             onPanStart={startCanvasPan}
           />
@@ -1478,6 +1596,105 @@ export function MagicCanvas() {
           <RotateCcw size={14} strokeWidth={1.8} />
         </button>
       </div>
+
+      {maximizedNode && maximizedTab && (
+        <div
+          data-testid="canvas-maximized-terminal-overlay"
+          style={{
+            position: "absolute",
+            inset: 0,
+            zIndex: 35,
+            display: "flex",
+            flexDirection: "column",
+            background: "var(--surface-base)",
+          }}
+        >
+          <div
+            data-testid="canvas-maximized-header"
+            onDoubleClick={exitMaximizeNode}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "6px 12px",
+              borderBottom: "1px solid var(--border-subtle)",
+              background: "var(--surface-panel)",
+              userSelect: "none",
+            }}
+          >
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 500,
+                color: "var(--text-primary)",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+              dir="auto"
+            >
+              {maximizedTab.title || maximizedNode.title}
+            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <button
+                type="button"
+                data-testid="canvas-maximized-split-right"
+                style={{ ...styles.button, display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", width: "auto" }}
+                title="Split terminal side by side"
+                aria-label="Split terminal right"
+                onClick={() => {
+                  const primaryPaneId =
+                    maximizedNode.linkedTerminalPaneId ??
+                    maximizedTab.terminals[0]?.paneId ??
+                    maximizedTab.activePaneId;
+                  if (!maximizedNode.linkedTerminalPaneId && primaryPaneId) {
+                    updateCanvasNode(maximizedNode.id, { linkedTerminalPaneId: primaryPaneId });
+                  }
+                  splitPane(maximizedTab.id, maximizedTab.activePaneId, "horizontal");
+                }}
+              >
+                <Columns2 size={13} strokeWidth={1.8} />
+                <span style={{ fontSize: 12 }}>Split right</span>
+              </button>
+              <button
+                type="button"
+                data-testid="canvas-maximized-split-down"
+                style={{ ...styles.button, display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 8px", width: "auto" }}
+                title="Split terminal stacked"
+                aria-label="Split terminal down"
+                onClick={() => {
+                  const primaryPaneId =
+                    maximizedNode.linkedTerminalPaneId ??
+                    maximizedTab.terminals[0]?.paneId ??
+                    maximizedTab.activePaneId;
+                  if (!maximizedNode.linkedTerminalPaneId && primaryPaneId) {
+                    updateCanvasNode(maximizedNode.id, { linkedTerminalPaneId: primaryPaneId });
+                  }
+                  splitPane(maximizedTab.id, maximizedTab.activePaneId, "vertical");
+                }}
+              >
+                <Rows2 size={13} strokeWidth={1.8} />
+                <span style={{ fontSize: 12 }}>Split down</span>
+              </button>
+              <button
+                type="button"
+                data-testid="canvas-exit-maximize-button"
+                style={{ ...styles.button, display: "inline-flex", alignItems: "center", gap: 5, padding: "4px 10px", width: "auto" }}
+                title="Back to map (Shift+Esc or double-click header)"
+                aria-label="Back to map"
+                onClick={exitMaximizeNode}
+              >
+                <Minimize2 size={13} strokeWidth={1.8} />
+                <span style={{ fontSize: 12 }}>Back to map</span>
+              </button>
+            </div>
+          </div>
+          <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
+            <SplitPaneLayout tab={maximizedTab} sessionLabel={maximizedTab.title} />
+          </div>
+        </div>
+      )}
 
       <MagicCanvasContextMenu
         menu={menu}

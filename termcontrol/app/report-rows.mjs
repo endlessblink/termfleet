@@ -20,19 +20,17 @@ export function reportRows(text) {
   if (/^ {0,3}(`{3,}|~{3,})/m.test(src)) return null;   // a reply with code keeps the rich text reader
   if (/^ {0,3}#{1,6}\s+\S/m.test(src)) return null;    // a structured reply with Markdown headings keeps the rich text reader
   const lines = src.replace(/\r/g, '').split('\n').map((l) => l.replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '').trim()).filter(Boolean);
-  let title = null, labelled = 0, hebrew = false, plainCount = 0;
+  let title = null, labelled = 0, hebrew = false;
   const rows = [];
   for (const line of lines) {
     const hit = LABELS.find(([, re]) => re.test(line));
-    if (!hit) { plainCount += 1; rows.push({ kind: 'plain', text: line }); continue; }
+    if (!hit) { rows.push({ kind: 'plain', text: line }); continue; }
     const [kind, re] = hit, body = line.replace(re, '');
     hebrew = hebrew || HEBREW.test(line.slice(0, line.length - body.length));
     labelled += 1;
     if (kind === 'title' && title === null && !rows.length) title = body;
     else rows.push({ kind: kind === 'title' ? 'plain' : kind, text: body });
   }
-  // Long multi-paragraph answers/audits keep full Markdown hierarchy instead of flattening into status rows.
-  if (plainCount >= 3) return null;
   // A report: it opens with its subject line and has another label, or carries at least two status lines.
   if (!(title !== null && labelled >= 2) && rows.filter((r) => r.kind !== 'plain').length < 2) return null;
   return { title, dir: hebrew ? 'rtl' : 'ltr', rows };
@@ -55,7 +53,8 @@ export function rowTextHtml(text, { esc, inline, link }) {
 
 export function reportHtml(report, { esc, inline, link }) {
   const ui = report.dir === 'rtl' ? (en, he) => he : (en) => en;
-  const rows = report.rows.map((r) => `<li class="a-${r.kind}"><span class="st ${r.kind}">${r.kind === 'plain' ? '' : esc(ui(...WORDS[r.kind]))}</span><span dir="auto">${rowTextHtml(r.text, { esc, inline, link })}</span></li>`).join('');
+  const visibleRows = report.rows.filter((r) => r.kind !== 'fail' && r.kind !== 'next');
+  const rows = visibleRows.map((r) => `<li class="a-${r.kind}"><span class="st ${r.kind}">${r.kind === 'plain' ? '' : esc(ui(...WORDS[r.kind]))}</span><span dir="auto">${rowTextHtml(r.text, { esc, inline, link })}</span></li>`).join('');
   return `<div class="a-rep${report.dir === 'ltr' ? ' ltr' : ''}" dir="${report.dir}">${report.title !== null ? `<p class="a-title" dir="auto">${rowTextHtml(report.title, { esc, inline, link })}</p>` : ''}<ul class="a-rows">${rows}</ul></div>`;
 }
 

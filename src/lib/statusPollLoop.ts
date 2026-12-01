@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import {sessionAuthorityEnabled} from "./sessionStateAdapter";
 import {startSessionEventWatcher} from "./sessionEventWatcher";
 // Central status poll (2026-07-04): ONE loop that keeps every terminal's header
@@ -186,6 +187,32 @@ async function pollOnce() {
         const liveCwd = store.liveCwds[terminal.id];
         try {
           const key = panePollKey(tab, terminal);
+          const screenMissingOrStale =
+            !terminal.terminalVisibleText?.trim() ||
+            !terminal.terminalVisibleTextUpdatedAt ||
+            Date.now() - terminal.terminalVisibleTextUpdatedAt > SCREEN_POLL_STALE_MS;
+          const fetchedScreen = screenMissingOrStale
+            ? await readDaemonScreenText(terminal.id)
+            : undefined;
+          const effectiveVisibleText =
+            fetchedScreen ?? terminal.terminalVisibleText;
+          if (fetchedScreen && fetchedScreen !== terminal.terminalVisibleText) {
+            const latest = useWorkspaceStore.getState();
+            const latestTab = latestTabForPollTarget(latest.tabs, target);
+            if (latestTab) {
+              latest.updateTab(latestTab.id, {
+                terminals: latestTab.terminals.map((candidate) =>
+                  terminalMatchesPollTarget(candidate, terminal)
+                    ? {
+                        ...candidate,
+                        terminalVisibleText: fetchedScreen,
+                        terminalVisibleTextUpdatedAt: Date.now(),
+                      }
+                    : candidate,
+                ),
+              });
+            }
+          }
           // Fast, independent evidence first: the badge never waits on the summary.
           const providerPromise = readPaneAgentProvider(terminal.id || key);
           const alivePromise = readPaneAgentAlive(key);
@@ -201,7 +228,7 @@ async function pollOnce() {
           cwd: liveCwd,
           currentActivity: terminal.currentActivity,
           terminalOutput: terminal.terminalOutput,
-          terminalVisibleText: terminal.terminalVisibleText,
+          terminalVisibleText: effectiveVisibleText,
         }, {
           // Background polling uses the same local evidence as the visible pane:
           // the pane sidecar plus the provider's own session record. Disabling the
@@ -524,6 +551,31 @@ async function pollOnce() {
     }
   } finally {
     ticking = false;
+  }
+}
+
+const SCREEN_POLL_STALE_MS = 15_000;
+const ANSI_ESCAPE_RE = /\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-_]/g;
+
+async function readDaemonScreenText(terminalId: string): Promise<string | undefined> {
+  if (!terminalId || typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) {
+    return undefined;
+  }
+  try {
+    const gridText = await invoke<string>("grid_screen_text", { id: terminalId });
+    if (gridText && gridText.trim()) return gridText.slice(-4000);
+  } catch {
+    // Grid may not be attached yet for unmounted/zoomed-out map cards; fall back to daemon buffer.
+  }
+  try {
+    const raw = await invoke<string>("daemon_snapshot_session", { id: terminalId });
+    const clean = String(raw || "")
+      .replace(ANSI_ESCAPE_RE, "")
+      .replace(/\r/g, "\n")
+      .trim();
+    return clean ? clean.slice(-4000) : undefined;
+  } catch {
+    return undefined;
   }
 }
 

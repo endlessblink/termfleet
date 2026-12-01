@@ -11,7 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { terminalScreenAttention } from "./operatorQuestionState";
 import type { PendingApprovalItem } from "./pendingApprovals";
 
-export type ApprovalPromptKind = "codex-command" | "claude-permission";
+export type ApprovalPromptKind = "codex-command" | "claude-permission" | "agy-permission";
 
 function lastIndex(text: string, pattern: RegExp) {
   const matches = [...text.matchAll(pattern)];
@@ -29,18 +29,22 @@ export function approvalPromptOnScreen(screen: string): ApprovalPromptKind | nul
   const codexFooter = lastIndex(text, /\bPress enter to confirm or esc to cancel\b/gi);
   const claude = lastIndex(text, /\b(?:Do|Would) you (?:want|like) to (?:proceed|make this edit|create|run)\b[^\n?]*\?/gi);
   const claudeFooter = lastIndex(text, /\b(?:esc to cancel|tab to amend|enter to confirm)\b/gi);
+  const agy = lastIndex(text, /\b(?:Allow once|Allow for this session|Approve command|Run this command\?)\b/gi);
+  const agyFooter = lastIndex(text, /\b(?:esc to cancel|enter to confirm|y\/n)\b/gi);
   const codexOpen = codex >= 0 && codexFooter > codex;
   const claudeOpen = claude >= 0 && claudeFooter > claude;
+  const agyOpen = agy >= 0 && agyFooter > agy;
   // Codex's wording also fits the Claude pattern ("Would you like to run…"), so the
   // same position is Codex's prompt.
   if (codexOpen && (!claudeOpen || codex >= claude)) return "codex-command";
   if (claudeOpen) return "claude-permission";
+  if (agyOpen) return "agy-permission";
   return null;
 }
 
 /** The key that picks "Yes" in each agent's approval menu. */
 export function approvalKey(kind: ApprovalPromptKind): string {
-  // Codex: "1. Yes, proceed (y)". Claude: "❯ 1. Yes" — the number selects that option.
+  // Codex: "1. Yes, proceed (y)". Claude/AGY: "❯ 1. Yes" — the number selects that option.
   return kind === "codex-command" ? "y" : "1";
 }
 

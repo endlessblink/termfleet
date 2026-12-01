@@ -57,6 +57,7 @@ projectNameFor
 } from "../lib/projectDisplay";
 import { paneBadgeAttention } from "../lib/sessionStatus";
 import { badgeForAttention } from "../lib/terminalAttention";
+import { resolveTerminalOrigin } from "../lib/terminalOrigin";
 import { existingTerminalTopicLabel,terminalTopic,terminalTopicDetails } from '../lib/terminalTopic';
 import type {
 CanvasNode,
@@ -1112,21 +1113,75 @@ export function MapPanel({
                       {kindIcon}
                     </span>
                     <span style={{ minWidth: 0 }}>
-                      <div style={styles.rowTitle}>
-                        {linkedTab?.childOf && (
-                          <span
-                            data-testid="map-node-helper-badge"
-                            title="Helper terminal started by another terminal"
-                            style={{ color: "var(--text-secondary)", marginInlineEnd: 4 }}
-                          >
-                            ↳
-                          </span>
-                        )}
+                      <div
+                        style={{
+                          ...styles.rowTitle,
+                          whiteSpace: "normal",
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                          lineHeight: "17px",
+                        }}
+                      >
+                        {(() => {
+                          const origin = resolveTerminalOrigin(linkedTab);
+                          if (!origin) return null;
+                          return (
+                            <span
+                              data-testid="map-node-helper-badge"
+                              title={origin.title}
+                              style={{
+                                color: origin.accentColor,
+                                fontSize: 11,
+                                fontWeight: 500,
+                                marginInlineEnd: 5,
+                              }}
+                            >
+                              {origin.shortBadge}
+                            </span>
+                          );
+                        })()}
                         {rowName}
                         {rowName !== baseRowName && (
                           <span className="sr-only"> · {baseRowName}</span>
                         )}
                       </div>
+                      {(() => {
+                        const rawCandidate =
+                          (header?.hasCapturedGoal ? header.goalLabel : undefined) ??
+                          (header?.currentActivity &&
+                          !/^(?:ready|current activity not|no (?:task|goal)|just a command prompt|idle|waiting)/i.test(header.currentActivity)
+                            ? header.currentActivity
+                            : undefined) ??
+                          (topicKnown && topic.fullText && topic.fullText !== rowName ? topic.fullText : undefined);
+                        if (!rawCandidate) return null;
+                        const cleaned = rawCandidate
+                          .replace(/`([^`]+)`/g, "$1")
+                          .replace(/(?:^|\s)(?:~|\/)[\w.\-~/@%+]+\/([\w.-]+)/g, " $1")
+                          .replace(/\s+/g, " ")
+                          .trim();
+                        if (!cleaned || cleaned === rowName) return null;
+                        return (
+                          <div
+                            data-testid="sidebar-map-node-plain-summary"
+                            style={{
+                              fontSize: 11,
+                              lineHeight: "15px",
+                              color: "var(--text-tertiary)",
+                              marginTop: 2,
+                              display: "-webkit-box",
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: "vertical",
+                              overflow: "hidden",
+                            }}
+                            dir="auto"
+                            title={cleaned}
+                          >
+                            {cleaned}
+                          </div>
+                        );
+                      })()}
                       <div className="sr-only">
                       {header && isDeclaredOnlyPane(liveTerminal?.statusSummary) && (
                         <div

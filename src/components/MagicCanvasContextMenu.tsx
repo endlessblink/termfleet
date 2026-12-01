@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   ClipboardCopy,
   NotebookText,
@@ -42,6 +43,24 @@ export function MagicCanvasContextMenu({
   labelMenuRecoveryLoading,
   updateCanvasNode,
 }: MagicCanvasContextMenuProps) {
+  const labelNode = labelMenu
+    ? useWorkspaceStore
+        .getState()
+        .canvasState.nodes.find((candidate) => candidate.id === labelMenu.nodeId)
+    : undefined;
+  const [renameDraft, setRenameDraft] = useState("");
+  useEffect(() => {
+    if (!labelMenu) return;
+    setRenameDraft(
+      labelNode?.topicLabel ?? labelMenuTab?.topicLabel ?? labelNode?.title ?? labelMenuTab?.title ?? "",
+    );
+  }, [labelMenu?.nodeId]);
+  const commitLabelRename = () => {
+    if (!labelMenu) return;
+    const trimmed = renameDraft.trim();
+    if (trimmed) useWorkspaceStore.getState().renameCanvasNode(labelMenu.nodeId, trimmed);
+  };
+
   return (
     <>
       {menu && (
@@ -163,6 +182,40 @@ export function MagicCanvasContextMenu({
               border: "1px solid var(--border-strong)",
             }}
           >
+            <div style={{ padding: "4px 6px 8px", borderBottom: "1px solid var(--border-subtle)", marginBottom: 4 }}>
+              <div style={{ fontSize: 11, fontWeight: 500, color: "var(--text-tertiary)", marginBottom: 4 }}>
+                Rename
+              </div>
+              <input
+                type="text"
+                aria-label="Rename terminal"
+                value={renameDraft}
+                onChange={(e) => setRenameDraft(e.target.value)}
+                onBlur={commitLabelRename}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    commitLabelRename();
+                    setLabelMenu(null);
+                  }
+                  if (e.key === "Escape") {
+                    e.preventDefault();
+                    setLabelMenu(null);
+                  }
+                }}
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "5px 8px",
+                  borderRadius: 6,
+                  border: "1px solid var(--border-strong)",
+                  background: "var(--surface-base)",
+                  color: "var(--text-primary)",
+                  fontSize: 12.5,
+                  outline: "none",
+                }}
+              />
+            </div>
             <UrgentMenuItem
               paneId={priorityPaneId(
                 labelMenuTab?.id,

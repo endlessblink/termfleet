@@ -29,7 +29,6 @@ needsAgentProofRequest,
 proofRequestPromptForWorkstream,
 statusCheckPromptForWorkstream
 } from "../lib/agentWorkstreamLane";
-import { HELPER_TERMINAL_COLOR } from "../lib/childTerminals";
 import { openCodexModelPicker } from "../lib/codexModelPicker";
 import { copyPaneLastReply } from "../lib/copyLastReply";
 import { describeMapConnectOutcome } from '../lib/deadMapCards';
@@ -75,6 +74,7 @@ activityAddsInfo,
 headerTextsEquivalent,
 } from "../lib/terminalHeaderViewModel";
 import { traceTerminalLatency } from "../lib/terminalLatencyTrace";
+import { resolveTerminalOrigin } from "../lib/terminalOrigin";
 import { existingTerminalTopicLabel,terminalTopic,terminalTopicDetails } from '../lib/terminalTopic';
 import { truncateAtWordBoundary } from "../lib/textTruncation";
 import type {
@@ -128,11 +128,13 @@ const lastKnownPaneGoal = new Map<string, string>();
 function CanvasNodeViewImpl({
   node,
   live,
+  isMaximized = false,
   terminalOverlayRoot,
   focusNode,
   terminalPreview,
   onTerminalSnapshot,
   onOpenNodeLabelMenu,
+  onToggleMaximize,
   onPanStart,
 }: {
   node: CanvasNode;
@@ -140,11 +142,13 @@ function CanvasNodeViewImpl({
   // screen / over the live cap) it shows the cheap snapshot preview instead.
   // Computed once per render by the parent live-node set.
   live: boolean;
+  isMaximized?: boolean;
   terminalOverlayRoot: HTMLDivElement | null;
   focusNode: (node: CanvasNode, zoom: number) => void;
   terminalPreview?: TerminalPreviewEntry;
   onTerminalSnapshot: (nodeId: string, snapshot: GridSnapshot) => void;
   onOpenNodeLabelMenu: (nodeId: string, event: React.MouseEvent) => void;
+  onToggleMaximize?: (node: CanvasNode) => void;
   onPanStart: (event: React.MouseEvent) => void;
 }) {
   const masterPlanPluginEnabled = usePluginEnabled("master-plan");
@@ -251,6 +255,7 @@ function CanvasNodeViewImpl({
   );
   const shouldMountTerminal =
     node.type === "terminal" &&
+    !isMaximized &&
     (live || connectionActive) &&
     !tabUnstarted &&
     !showTerminalPreview;
@@ -662,7 +667,10 @@ function CanvasNodeViewImpl({
   const linkedTerminalId = linkedTerminal?.id;
   const isAgentTerminal =
     workstream?.kind === "agent" ||
-    Boolean(linkedTerminal?.agentProvider && linkedTerminal.agentProvider !== "shell");
+    Boolean(linkedTerminal?.agentProvider && linkedTerminal.agentProvider !== "shell") ||
+    /\bGemini\s+\d|Thought for \d|accept-edits\b/i.test(linkedTerminal?.terminalVisibleText ?? "");
+  const terminalOrigin = resolveTerminalOrigin(linkedTab);
+  const extraSplitCount = Math.max(0, (linkedTab?.terminals.length ?? 1) - 1);
   const liveTerminalRoot = useWorkspaceStore((state) =>
     linkedTerminalId ? state.liveCwds[linkedTerminalId] : undefined,
   );
@@ -1408,6 +1416,19 @@ function CanvasNodeViewImpl({
                 screenAt: terminalPreview?.updatedAt ?? linkedTerminal?.terminalVisibleTextUpdatedAt,
               }) : terminalHeaderNowDisplay;
   const topic = terminalTopic({terminal:linkedTerminal,manualTitle:node.topicLabel ?? linkedTab?.topicLabel,savedTitle:existingTerminalTopicLabel(node.title,workspaceLabel) ?? existingTerminalTopicLabel(linkedTab?.title,workspaceLabel),capturedGoal:terminalPanelGoal.text});
+  const autoTaskSubtitle = topic.source === "operator-label"
+    ? terminalTopic({terminal:linkedTerminal,capturedGoal:terminalPanelGoal.text})
+    : null;
+  const topicKnown =
+    topic.source !== "missing" &&
+    !/^(?:no (?:task|goal)\b|task not\b|topic not\b|current activity not\b|no active agent\b|waiting for\b|working\b|finished\b)/i.test(topic.text);
+  const manualTaskSubtitleText =
+    autoTaskSubtitle &&
+    !autoTaskSubtitle.inferred &&
+    autoTaskSubtitle.source !== "missing" &&
+    !headerTextsEquivalent(autoTaskSubtitle.text, topic.text)
+      ? autoTaskSubtitle.text
+      : null;
   const detectedLaneTaskId =
     node.taskBinding?.taskId ??
     firstTaskIdFromText(
@@ -2123,6 +2144,7 @@ function CanvasNodeViewImpl({
             : selected
               ? 15
               : 1,
+        ...(terminalOrigin ? { borderInlineStart: `3px solid ${terminalOrigin.accentColor}` } : null),
         border: selected
           ? "1px solid var(--accent-fill)"
           : node.type === "terminal" && terminalHeaderAttention.state === "waiting"
@@ -2167,6 +2189,33 @@ function CanvasNodeViewImpl({
         }
       }}
     >
+      {node.type === "terminal" &&
+        terminalOrigin &&
+        zoom < READABLE_TERMINAL_ZOOM && (
+          <span
+            style={{
+              position: "absolute",
+              top: 8,
+              right: 10,
+              zIndex: 6,
+              padding: "2px 7px",
+              borderRadius: 999,
+              fontSize: 11,
+              fontWeight: 600,
+              lineHeight: "16px",
+              color: "#fff",
+              background: terminalOrigin.accentColor,
+              boxShadow: "0 2px 6px rgba(0, 0, 0, 0.35)",
+              pointerEvents: "none",
+              transform: `scale(${Math.min(2.2, Math.max(1, 1 / Math.max(zoom, 0.35)))})`,
+              transformOrigin: "top right",
+            }}
+            data-testid="canvas-terminal-origin-zoom-badge"
+            title={terminalOrigin.title}
+          >
+            {terminalOrigin.shortBadge}
+          </span>
+        )}
       {node.type === "terminal" &&
         projectEmoji &&
         zoom < READABLE_TERMINAL_ZOOM && (
@@ -2213,6 +2262,12 @@ function CanvasNodeViewImpl({
         onContextMenu={(event) => {
           if (node.type === "terminal") {
             onOpenNodeLabelMenu(node.id, event);
+          }
+        }}
+        onDoubleClick={(event) => {
+          if (node.type === "terminal") {
+            event.stopPropagation();
+            onToggleMaximize?.(node);
           }
         }}
       >
@@ -2321,7 +2376,6 @@ function CanvasNodeViewImpl({
               }
               onMouseDown(event);
             }}
-            onDoubleClick={onRename}
           >
             <div style={styles.terminalStatusKicker}>
               <span
@@ -2335,15 +2389,61 @@ function CanvasNodeViewImpl({
                   overflow: "hidden",
                 }}
               >
-                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,flex:'1 1 auto',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>}
+                {topicKnown && (
+                  <span
+                    style={{ display: "grid", minWidth: 0, flex: "1 1 auto" }}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      onRename(event);
+                    }}
+                  >
+                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
+                    {manualTaskSubtitleText && (
+                      <span data-testid="canvas-terminal-task-subtitle" style={{fontSize:11,lineHeight:'14px',color:'var(--text-secondary)',minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{manualTaskSubtitleText}</span>
+                    )}
+                  </span>
+                )}
                 <span
-                  style={{...styles.workspacePill, ...(!topic.inferred && topic.source!=='missing' ? {display:"none"} : null)}}
+                  style={{...styles.workspacePill, ...(topicKnown ? {display:"none"} : null)}}
                   data-testid="canvas-agent-node-workspace"
                   title={workspaceLabel}
                 >
                   {workspaceLabel}
                 </span>
               </span>
+              {terminalOrigin && (
+                <span
+                  style={{
+                    ...styles.workspacePill,
+                    flex: "none",
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: terminalOrigin.accentColor,
+                    border: `1px solid color-mix(in srgb, ${terminalOrigin.accentColor} 40%, transparent)`,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                  }}
+                  data-testid="canvas-terminal-node-helper"
+                  title={terminalOrigin.title}
+                >
+                  {terminalOrigin.badge}
+                </span>
+              )}
+              {extraSplitCount > 0 && (
+                <span
+                  style={{
+                    ...styles.workspacePill,
+                    flex: "none",
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: "var(--text-secondary)",
+                  }}
+                  data-testid="canvas-terminal-split-badge"
+                  title={`${extraSplitCount + 1} split panes in expanded view`}
+                >
+                  1+{extraSplitCount}
+                </span>
+              )}
               {terminalAgentLabel ? (
                 <span
                   style={{ ...styles.agentStatusChip, ...(terminalAgentProvider === "codex" ? { color: "var(--provider-codex)" } : null) }}
@@ -2431,7 +2531,6 @@ function CanvasNodeViewImpl({
               }
               onMouseDown(event);
             }}
-            onDoubleClick={onRename}
           >
             {renaming && renameEditor}
             <div
@@ -2450,21 +2549,58 @@ function CanvasNodeViewImpl({
                   overflow: "hidden",
                 }}
               >
-                {!topic.inferred && topic.source!=='missing' && <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,flex:'1 1 auto',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>}
+                {topicKnown && (
+                  <span
+                    style={{ display: "grid", minWidth: 0, flex: "1 1 auto" }}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      onRename(event);
+                    }}
+                  >
+                    <span data-testid="canvas-terminal-topic" data-topic-source={topic.source} title={terminalTopicDetails(topic)} style={{fontSize:13.5,lineHeight:'20px',color:'var(--text-primary)',fontWeight:500,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{topic.text}</span>
+                    {manualTaskSubtitleText && (
+                      <span data-testid="canvas-terminal-task-subtitle" style={{fontSize:11,lineHeight:'14px',color:'var(--text-secondary)',minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} dir="auto">{manualTaskSubtitleText}</span>
+                    )}
+                  </span>
+                )}
                 <span
-                  style={{...styles.workspacePill, ...(!topic.inferred && topic.source!=='missing' ? {display:"none"} : null)}}
+                  style={{...styles.workspacePill, ...(topicKnown ? {display:"none"} : null)}}
                   data-testid="canvas-terminal-node-workspace"
                   title={workspaceLabel}
                 >
                   {workspaceLabel}
                 </span>
-                {linkedTab?.childOf && (
+                {terminalOrigin && (
                   <span
-                    style={{ ...styles.workspacePill, flex: "none", fontSize: 12, fontWeight: 400, color: HELPER_TERMINAL_COLOR }}
+                    style={{
+                      ...styles.workspacePill,
+                      flex: "none",
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: terminalOrigin.accentColor,
+                      border: `1px solid color-mix(in srgb, ${terminalOrigin.accentColor} 40%, transparent)`,
+                      padding: "1px 6px",
+                      borderRadius: 999,
+                    }}
                     data-testid="canvas-terminal-node-helper"
-                    title="Opened by the terminal the dashed line leads to"
+                    title={terminalOrigin.title}
                   >
-                    Helper
+                    {terminalOrigin.badge}
+                  </span>
+                )}
+                {extraSplitCount > 0 && (
+                  <span
+                    style={{
+                      ...styles.workspacePill,
+                      flex: "none",
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: "var(--text-secondary)",
+                    }}
+                    data-testid="canvas-terminal-split-badge"
+                    title={`${extraSplitCount + 1} split panes in expanded view`}
+                  >
+                    1+{extraSplitCount}
                   </span>
                 )}
                 {linkedTab?.earlierSessions && linkedTab.earlierSessions.length > 0 && (
@@ -2787,6 +2923,7 @@ function CanvasNodeViewImpl({
           onExecuteWorktreeCleanup={onExecuteWorktreeCleanup}
           onCopyWorkstreamBrief={onCopyWorkstreamBrief}
           onBindTask={onBindTask}
+          onToggleMaximize={onToggleMaximize}
           connectLinkedTerminal={connectLinkedTerminal}
           copyPaneLastReply={copyPaneLastReply}
           closePane={closePane}

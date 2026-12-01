@@ -5,6 +5,7 @@ Bot,
 CheckCircle2,
 ClipboardCopy,
 ListTodo,
+Maximize2,
 RefreshCw,
 Square,
 Trash2,
@@ -37,6 +38,7 @@ export interface CanvasNodeHeaderActionsProps {
   onExecuteWorktreeCleanup: (event: MouseEvent) => void;
   onCopyWorkstreamBrief: (event: MouseEvent) => void;
   onBindTask: (event: MouseEvent) => void;
+  onToggleMaximize?: (node: CanvasNode) => void;
   connectLinkedTerminal: () => void;
   copyPaneLastReply: (paneId: string) => Promise<"copied" | "no-chat" | "no-reply" | "failed">;
   closePane: (tabId: string, paneId: string) => void;
@@ -62,6 +64,7 @@ export function CanvasNodeHeaderActions({
   onExecuteWorktreeCleanup,
   onCopyWorkstreamBrief,
   onBindTask,
+  onToggleMaximize,
   connectLinkedTerminal,
   copyPaneLastReply,
   closePane,
@@ -249,6 +252,21 @@ export function CanvasNodeHeaderActions({
             >
               <ClipboardCopy size={13} strokeWidth={1.8} />
             </button>
+            {onToggleMaximize && (
+              <button
+                style={styles.headerButton}
+                title="Expand terminal full screen"
+                aria-label="Expand terminal full screen"
+                data-testid="canvas-terminal-maximize-button"
+                onMouseDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleMaximize(node);
+                }}
+              >
+                <Maximize2 size={13} strokeWidth={1.8} />
+              </button>
+            )}
             <button
               style={styles.headerButton}
               title="Open full terminal"

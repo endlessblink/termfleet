@@ -2088,14 +2088,15 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .bot-question{margin:0 0 30px;padding:14px 16px 6px;border:1px solid var(--q-line);border-radius:10px;background:none;box-shadow:none;gap:8px}
 #main .bot-feed .msg .bot-question{grid-column:2;margin:12px 0 0}
 #main .bot-feed .bot-question>p{font-size:15px;font-weight:500;line-height:1.55;color:var(--text)}
-#main .bot-feed .bot-q-opts{gap:0;border-top:1px solid var(--q-line)}
-#main .bot-feed .bot-q-row{border-bottom:1px solid var(--q-line)}
-#main .bot-feed .bot-q-opts button{position:relative;width:100%;min-height:44px;padding:10px 8px;padding-inline-start:20px;border:0;border-radius:0;background:none;color:var(--text);font:14px/1.45 var(--ui);justify-content:flex-start}
-#main .bot-feed .bot-q-opts button:hover:not(:disabled){background:var(--q-hover)}
-#main .bot-feed .bot-q-opts button.recommended{border:0}
-#main .bot-feed .bot-q-opts button.recommended::before{content:"";position:absolute;inset-inline-start:6px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
+#main .bot-feed .bot-q-opts{display:flex;flex-wrap:wrap;gap:8px;border-top:0;padding-top:4px}
+#main .bot-feed .bot-q-row{display:inline-flex;align-items:center;gap:6px;border-bottom:0;max-width:100%}
+#main .bot-feed .bot-q-row:has(.bot-q-thumb){display:grid;flex:1 1 100%}
+#main .bot-feed .bot-q-opts button{position:relative;width:auto;min-height:40px;padding:8px 14px;border:1px solid var(--q-line);border-radius:999px;background:var(--surface-2,rgba(127,127,127,.08));color:var(--text);font:14px/1.4 var(--ui);justify-content:center}
+#main .bot-feed .bot-q-opts button:hover:not(:disabled){background:var(--q-hover);border-color:var(--accent)}
+#main .bot-feed .bot-q-opts button.recommended{border:1px solid var(--accent);padding-inline-start:22px}
+#main .bot-feed .bot-q-opts button.recommended::before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
 #main .bot-feed .bot-q-opts button small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#main .bot-feed .bot-q-opts button[aria-pressed=true]{background:var(--q-hover);color:var(--text)}
+#main .bot-feed .bot-q-opts button[aria-pressed=true]{background:var(--q-hover);border-color:var(--accent);color:var(--text)}
 #main .bot-feed .bot-question .bot-q-own{min-height:44px;padding:0 14px 0 0;color:var(--q-mid);font-size:13px;text-decoration:none}
 #main .bot-feed .bot-question .bot-q-own:hover{color:var(--text)}
 #main .bot-feed .bot-question{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}
@@ -5004,10 +5005,11 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   // Each message keeps one send id for every try, so the bridge stores it once however often
   // it is resent (Noam 2026-10-24: one message arrived three times); a second tap while it is
   // on its way does nothing, and an answer lost on the way is checked against the chat.
+  const paintPendingNow=()=>{const feed=main.querySelector('.bot-feed');if(!feed)return;feed.querySelectorAll('[data-pending-optimistic]').forEach(el=>el.remove());for(const [i,e] of pendingSends.entries()){if(feed.querySelector(`[data-pending="${i}"]`))continue;const wrap=document.createElement('div');wrap.innerHTML=`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}" data-pending-optimistic="1">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${esc(ui('Sending…','שולח…'))}</div></div>`;const busy=feed.querySelector('.busyline');if(busy && wrap.firstElementChild)feed.insertBefore(wrap.firstElementChild,busy);else if(wrap.firstElementChild)feed.append(wrap.firstElementChild);}if(following)main.scrollTop=main.scrollHeight;};
   const deliver=async entry=>{
     if(entry.delivering)return;entry.delivering=true;
     entry.sendId||=(crypto.randomUUID?.() || `s-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    entry.state='sending';render();
+    entry.state='sending';paintPendingNow();render();
     try{
       const response=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:entry.sendId,text:entry.text,images:entry.images || [],...(entry.files?.length?{files:entry.files}:{}),...(entry.answerTo?{answerTo:entry.answerTo,questionAnswer:entry.questionAnswer}:{}),...(entry.replyTo?{replyTo:entry.replyTo.id}:{}),...(entry.replyTo?.media?{replyMedia:entry.replyTo.media.href}:{}),...(entry.listTo?{listTo:entry.listTo,choices:entry.choices}:{})}),signal:AbortSignal.timeout(20000)});
       const result=await response.json();
