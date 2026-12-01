@@ -64,8 +64,8 @@ export function stripCockpitLines(text) {
 // "concise, less technical, with bullet points ... super clear where we are and what is the status and what we need to do".
 // One shape for every answer, in every language: what it is about first, then only the groups that have something.
 export const ANSWER_SHAPE = {
-  en: 'Answer concisely and to the point, in everyday words Noam would use himself. Lead directly with the answer or result; use short bullets or headings only when they make the answer clearer—never force a rigid summary template. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths.',
-  he: 'ענה בצורה תמציתית ועניינית, במילים פשוטות ויומיומיות. התחל ישר מהתשובה או התוצאה, והשתמש בתבליטים או כותרות קצרות רק כשזה עוזר לסדר — בלי תבנית סיכום קבועה ומאולצת. בלי מזהים, קודים או נתיבי קבצים.',
+  en: 'Answer concisely and to the point, in everyday words Noam would use himself. Lead directly with the answer or result. For multi-point answers or reviews, structure with short ### headings and `- **Topic:** detail` bullets so it scans in 2 seconds—never dump a wall of paragraphs and never force a rigid summary template. Everyday words only: no technical terms ("verified", "evidence", "unverified", "inspection", "coverage", "installed copy"), no ids, hashes, codes or file paths.',
+  he: 'ענה בצורה תמציתית ועניינית, במילים פשוטות ויומיומיות. התחל ישר מהתשובה או התוצאה. בתשובה מרובת נקודות או ביקורת, חלק לכותרות קצרות (`###`) ונקודות (`- **נושא:** הסבר קצר`) כדי שאפשר יהיה לסרוק ב-2 שניות — בלי קיר של פסקאות ובלי תבנית סיכום קבועה. בלי מזהים, קודים או נתיבי קבצים.',
 };
 // S2.99 (Noam 10 Nov, decided by button on his real screens): how a bot behaves around his answers and its own bookkeeping.
 export const QUIET_CHAT_RULES = [

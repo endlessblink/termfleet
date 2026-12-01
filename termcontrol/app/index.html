@@ -1749,6 +1749,20 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 /* Noam 2026-11-07: "this small text shouldnt appear there" - the hover age ("8h ago") landed on top of the message text; the age now lives in the message's tooltip. */
 #main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
 #main .bot-feed .msg.user>.msg-time{justify-self:start}
+/* Option B (Noam 2026-12-01): structured side-rail sections for multi-point Markdown replies; Option A via body.msg-style-a */
+.rich .rich-sec{padding-inline-start:14px;border-inline-start:2px solid var(--line);margin:14px 0}
+.rich .rich-sec.warn{border-inline-start-color:#d4944c}
+.rich .rich-sec.ok{border-inline-start-color:#6ea87d}
+.rich .rich-sec.next{border-inline-start-color:var(--accent)}
+.rich .rich-sec>h4{margin:0 0 6px;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.rich .rich-sec.warn>h4{color:#d4944c}
+.rich .rich-sec.ok>h4{color:#6ea87d}
+.rich .rich-sec.next>h4{color:var(--accent)}
+.rich .rich-sec>ul,.rich .rich-sec>ol{margin:4px 0 0;padding-inline-start:18px;display:grid;gap:6px}
+.rich .rich-sec>p{margin:4px 0 0}
+.rich .rich-sec li strong,.rich .rich-sec p strong{color:var(--text);font-weight:500}
+body.msg-style-a .rich .rich-sec{padding-inline-start:0;border-inline-start:0;margin:16px 0}
+body.msg-style-a .rich .rich-sec>h4,body.msg-style-a .rich .rich-sec.warn>h4,body.msg-style-a .rich .rich-sec.ok>h4{color:var(--muted)}
 /* Waiting popup, quieter (Noam 2026-11-07: "still feels noisy and messy"): a small dot, the name, the question - the tag word and the action line stay out; a tap does the action. */
 .waiting-list .waiting-row{align-items:center;gap:12px;padding:12px 10px}
 .waiting-list .waiting-tag{flex:none;min-width:0;width:7px;height:7px;margin:0;border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
@@ -2127,6 +2141,20 @@ body.bot-view main>.bot-feed{max-width:720px}
 #main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:2;align-self:start}
 #main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
 #main .bot-feed .msg.user>.msg-time{justify-self:start}
+/* Option B (Noam 2026-12-01): structured side-rail sections for multi-point Markdown replies; Option A via body.msg-style-a */
+.rich .rich-sec{padding-inline-start:14px;border-inline-start:2px solid var(--line);margin:14px 0}
+.rich .rich-sec.warn{border-inline-start-color:#d4944c}
+.rich .rich-sec.ok{border-inline-start-color:#6ea87d}
+.rich .rich-sec.next{border-inline-start-color:var(--accent)}
+.rich .rich-sec>h4{margin:0 0 6px;font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.rich .rich-sec.warn>h4{color:#d4944c}
+.rich .rich-sec.ok>h4{color:#6ea87d}
+.rich .rich-sec.next>h4{color:var(--accent)}
+.rich .rich-sec>ul,.rich .rich-sec>ol{margin:4px 0 0;padding-inline-start:18px;display:grid;gap:6px}
+.rich .rich-sec>p{margin:4px 0 0}
+.rich .rich-sec li strong,.rich .rich-sec p strong{color:var(--text);font-weight:500}
+body.msg-style-a .rich .rich-sec{padding-inline-start:0;border-inline-start:0;margin:16px 0}
+body.msg-style-a .rich .rich-sec>h4,body.msg-style-a .rich .rich-sec.warn>h4,body.msg-style-a .rich .rich-sec.ok>h4{color:var(--muted)}
 #main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0;border:0;background:none;color:var(--q-mid);font:14.5px var(--ui);list-style:none;cursor:pointer}
 #main .bot-feed .steps-fold.live{position:relative;padding-bottom:10px}
 #main .bot-feed .steps-fold.live .bot-progress{inset-inline:0;bottom:0}
@@ -2193,6 +2221,7 @@ import { reportRows, reportHtml, instructionHtml, routineHtml, reportRowsCss } f
 import { layoutDir, layoutChoice, LAYOUT_KEY } from '/app/layout.mjs';
 // Reminder rows he opened in this view (reminder.html, R-36035): kept in memory so a refresh does not fold them again; never stored.
 const openRoutineRows=new Set();
+try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-style-a',a);try{localStorage.setItem('termcontrol-msg-style',a?'a':'b');}catch{}};applyMsgStyle(localStorage.getItem('termcontrol-msg-style')||'b');window.setMsgStyle=applyMsgStyle;}catch{}
 document.addEventListener('click',e=>{const h=e.target.closest?.('.a-rout-h');if(!h)return;const box=h.closest('.a-rout'),mid=box?.dataset.mid;if(!box)return;
   const open=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',String(open));box.classList.toggle('open',open);box.querySelector('.a-rout-b')?.toggleAttribute('hidden',!open);
   if(mid){if(open)openRoutineRows.add(mid);else openRoutineRows.delete(mid);}});
@@ -2893,7 +2922,9 @@ function readableText(src) {
 }
 function richText(src) {
   const out = [];
-  let para = [];
+  let para = [], secOpen = false;
+  const closeSec = () => { if (secOpen) { out.push('</section>'); secOpen = false; } };
+  const secTone = (h) => /בעי|חסר|לטיפול|לא בוצע|סיכונ|אמינות|כשל|bug|issue|problem|risk|missing|not done/i.test(h) ? ' warn' : /עובד|הגנות|תקין|בוצע|טוב|works|good|done|passing/i.test(h) ? ' ok' : /המלצ|הבא|צעד|מסקנ|next|recommend|summary/i.test(h) ? ' next' : '';
   const flush = () => {
     if (para.length) out.push(`<p dir="${dirOf(para.join(' '))}">${para.length===1?inlineRich(para[0]):para.map(line=>`<span class="text-line" dir="${dirOf(line)}">${inlineRich(line)}</span>`).join('')}</p>`);
     para = [];
@@ -2941,7 +2972,7 @@ function richText(src) {
     }
     if (BOX_RULE.test(line) && /[─━═]{3,}|-{3,}/.test(line)) { flush(); out.push('<hr>'); i += 1; continue; }
     const heading = line.match(/^\s*#{1,6}\s+(.*)$/);
-    if (heading) { flush(); out.push(`<h4 dir="${dirOf(heading[1])}">${inlineRich(heading[1])}</h4>`); i += 1; continue; }
+    if (heading) { flush(); closeSec(); const d = dirOf(heading[1]); out.push(`<section class="rich-sec${secTone(heading[1])}" dir="${d}"><h4 dir="${d}">${inlineRich(heading[1])}</h4>`); secOpen = true; i += 1; continue; }
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/;
     if (bullet.test(line)) {
       flush();
@@ -2959,6 +2990,7 @@ function richText(src) {
     }
   }
   flush();
+  closeSec();
   return `<div class="rich">${out.join('')}</div>`;
 }
 

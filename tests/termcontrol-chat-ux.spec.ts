@@ -58,7 +58,19 @@ test('chat UI hugs user bubble, attaches 👀 badge unclipped, and isolates LTR 
     const bots = new Bots({ dir: path.join(configDir, 'bots') });
     const botMsg = bots.append(id, {
       role: 'bot',
-      text: 'בדקתי את הקבצים, הכל תקין.',
+      text: [
+        'בסיס טוב ב-Desk, אבל 3 נקודות עלולות לפגוע באמינות:',
+        '',
+        '### נקודות לטיפול',
+        '- **הודעות קודמות נשמטות:** נשלחות עד 29 הודעות בלבד למודל.',
+        '- **קריאת אתר מעכבת שמירה:** אתר איטי נועל את השמירה.',
+        '',
+        '### הגנות שכבר עובדות',
+        '- ביטול שינויים לפי רישום שמירה ובדיקת גיבויים לפני החלפה.',
+        '',
+        '### המלצה והצעד הבא',
+        'לטפל קודם ברציפות השיחה והשמירה.',
+      ].join('\n'),
     });
     const shortMsg = bots.append(id, {
       role: 'operator',
