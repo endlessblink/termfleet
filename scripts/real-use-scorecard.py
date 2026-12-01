@@ -111,7 +111,7 @@ def score(bot_dir, start, end, now):
         if isinstance(row.get('at'), (int, float)) and start <= row['at'] < end:
             rows.append(row)
     s = {'bot': bot.get('name') or bot['id'], 'owner': 0, 'silent': 0, 'slow': 0, 'answers': 0,
-         'errors': 0, 'not_delivered': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0,
+         'errors': 0, 'not_delivered': 0, 'failed_starts': 0, 'stuck_results': 0, 'same_minute_owner': 0, 'activity': 0,
          # S2.66 (manager rule 9): what he actually sat through. Seconds from his message to the first thing he could see,
          # and questions to him that nobody has answered.
          'longest_wait_s': 0, 'open_questions': 0, 'oldest_question_min': 0,
@@ -130,6 +130,7 @@ def score(bot_dir, start, end, now):
         s['errors'] += role == 'error'
         s['activity'] += role == 'activity'
         s['not_delivered'] += 'NOT delivered' in text
+        s['failed_starts'] += role == 'handoff' and text.strip().lower().startswith('not started:')
         if role != 'operator':
             continue
         s['owner'] += 1
@@ -208,12 +209,12 @@ def main():
         t = use.get(r['name'], {'tokens': 0, 'turns': 0})
         r['turns'], r['k_tokens'] = t['turns'], round(t['tokens'] / 1000)
         r['k_per_turn'] = round(t['tokens'] / t['turns'] / 1000) if t['turns'] else 0
-    results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results'] or r['promises']]
+    results = [r for r in results if r['owner'] or r['errors'] or r['answers'] or r['stuck_results'] or r['promises'] or r['failed_starts']]
     share_pct(results)
     if args.json:
         print(json.dumps(results, indent=2))
         return
-    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'errors', 'promises', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'share_pct', 'k_per_turn']
+    cols = ['owner', 'silent', 'slow', 'stuck_results', 'not_delivered', 'failed_starts', 'errors', 'promises', 'same_minute_owner', 'answers', 'activity', 'turns', 'k_tokens', 'share_pct', 'k_per_turn']
     print('bot'.ljust(30) + ''.join(c[:13].rjust(14) for c in cols))
     for r in results:
         print(r['bot'][:29].ljust(30) + ''.join(str(r[c]).rjust(14) for c in cols))
@@ -243,9 +244,9 @@ def main():
     if lost:
         reasons = sorted({f"{r.get('kind')}: {r.get('why')}" for r in lost})
         print(f"Taps that did nothing or failed to send: {len(lost)} ({'; '.join(reasons)[:200]})")
-    bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['errors'] + total['promises']
+    bad = total['silent'] + total['slow'] + total['stuck_results'] + total['not_delivered'] + total['failed_starts'] + total['errors'] + total['promises']
     print(f"\nThings Noam would have hit: {bad} (silent {total['silent']}, slow {total['slow']}, "
-          f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, errors {total['errors']}, "
+          f"results never reached him {total['stuck_results']}, failed hand-offs {total['not_delivered']}, failed starts {total['failed_starts']}, errors {total['errors']}, "
           f"promises not kept {total['promises']})")
 
 

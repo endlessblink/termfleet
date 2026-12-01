@@ -59,7 +59,7 @@ test('a bot not switched on runs the one-shot way; so does one whose engine cann
   assert.equal(broken.engines.engines.size, 0, 'the failed engine is gone, so it never shares the conversation with the one-shot run');
 });
 
-test('Stop interrupts the turn and keeps the engine; an engine that dies mid-turn reads as killed, so the turn is re-run', async (t) => {
+test('Stop interrupts and keeps the engine; an unexplained crash cannot authorize repeating accepted work', async (t) => {
   const f = setup(t, 'hang');
   let stop; const running = runBrain(f.bot, 'long job', { ...f.options, onStart: (fn) => { stop = fn; } });
   for (let i = 0; i < 200 && !f.lines().some((l) => l.startsWith('turn 1')); i++) await new Promise((r) => setTimeout(r, 10));
@@ -70,7 +70,9 @@ test('Stop interrupts the turn and keeps the engine; an engine that dies mid-tur
   assert.equal(f.engines.engines.size, 1, 'the engine stays for the next message');
   const d = setup(t, 'die-mid-turn');
   const died = await runBrain(d.bot, 'job', d.options);
-  assert.equal(died.killed, true);
+  assert.equal(died.killed, undefined, 'do not trigger the automatic new-turn retry');
+  assert.ok(died.error);
+  assert.equal(d.lines().filter(line => line.startsWith('turn ')).length, 1);
 });
 
 test('a message stopped by a standing rule before the model saw it ends with the reason, never as a silent empty answer', async (t) => {
@@ -78,6 +80,84 @@ test('a message stopped by a standing rule before the model saw it ends with the
   const result = await runBrain(f.bot, 'hello', f.options);
   assert.equal(result.text, '');
   assert.match(String(result.error), /stopped before the bot saw it: The caller could not be confirmed/);
+});
+
+for (const mode of ['lost-ack-completed', 'lost-ack-active']) {
+  test(`${mode}: recover the original accepted work without executing it twice`, async (t) => {
+    const f = setup(t, mode);
+    f.engines.turnStartMs = 80;
+    const result = await runBrain(f.bot, 'perform this once', f.options);
+    assert.equal(f.lines().filter(line => line === 'exec').length, 0, 'no fallback after dispatch');
+    assert.equal(f.lines().filter(line => line.startsWith('turn ')).length, 1, 'only one submitted turn');
+    assert.equal(result.error, null);
+    assert.equal(result.text, 'Original work completed.');
+    assert.equal(f.events.filter(event => event.text === 'Original work completed.').length, 1);
+  });
+}
+
+for (const mode of ['lost-ack-missing', 'lost-ack-wrong-client']) {
+  test(`${mode}: uncertain acceptance cannot replay work or steal another request's result`, async (t) => {
+    const f = setup(t, mode);
+    f.engines.turnStartMs = 80;
+    const result = await runBrain(f.bot, 'perform this once', f.options);
+    assert.equal(f.lines().filter(line => line === 'exec').length, 0, 'no fallback after dispatch');
+    assert.equal(result.text, '');
+    assert.ok(result.error);
+  });
+}
+
+test('late events from another turn in the same conversation cannot complete this request', async (t) => {
+  const f = setup(t, 'late-prior-turn');
+  const result = await runBrain(f.bot, 'current request', f.options);
+  assert.equal(result.error, null);
+  assert.match(result.text, /^Engine answer 1:/);
+  assert.ok(!f.events.some(event => event.text === 'WRONG OLD ANSWER'));
+});
+
+test('stopping while the engine is opening cannot submit the request afterward', async (t) => {
+  const f = setup(t);
+  const result = await runBrain(f.bot, 'cancel before starting', { ...f.options, onStart: stop => stop() });
+  assert.equal(result.stopped, true);
+  await new Promise(resolve => setTimeout(resolve, 80));
+  assert.ok(!f.lines().some(line => line.startsWith('turn ')), 'no turn after cancellation');
+  assert.ok(!f.lines().includes('exec'), 'no fallback after cancellation');
+});
+
+test('engine crash after completed work recovers the saved original result without resubmission', async (t) => {
+  const f = setup(t, 'die-after-work');
+  const result = await runBrain(f.bot, 'complete once', f.options);
+  assert.equal(result.error, null);
+  assert.equal(result.text, 'Work survived the engine restart.');
+  assert.equal(f.lines().filter(line => line.startsWith('turn ')).length, 1);
+  assert.equal(f.lines().filter(line => line === 'exec').length, 0);
+});
+
+test('concurrent requests to one bot queue without mixing results or per-request authority', async (t) => {
+  const f = setup(t, 'queue-probe');
+  const launch = name => runBrain({ ...f.bot, callerToken: 'synthetic-caller', requirementsContext: { turnId: name, generationId: 'test-generation', url: 'http://example.invalid' } }, name, { ...f.options, timeoutMs: 1500 });
+  const results = await Promise.all([launch('request-a'), launch('request-b')]);
+  assert.deepEqual(results.map(result => result.text), ['request-a', 'request-b']);
+  assert.ok(results.every(result => result.error === null));
+  assert.ok(f.lines().includes('identity-at-start request-a request-a'));
+  assert.ok(f.lines().includes('identity-at-end request-a request-a'));
+  assert.ok(f.lines().includes('identity-at-start request-b request-b'));
+  assert.ok(f.lines().includes('identity-at-end request-b request-b'));
+  assert.equal(f.lines().filter(line => line === 'exec').length, 0);
+});
+
+test('cancelling during engine opening does not kill the next queued request', async (t) => {
+  const f = setup(t, 'slow-open');
+  let stop;
+  const first = runBrain(f.bot, 'cancel this one', { ...f.options, onStart: fn => { stop = fn; }, timeoutMs: 1500 });
+  for (let i = 0; i < 100 && !f.lines().some(line => line.startsWith('start ')); i++) await new Promise(resolve => setTimeout(resolve, 5));
+  const second = runBrain(f.bot, 'keep this one', { ...f.options, timeoutMs: 1500 });
+  stop();
+  const [cancelled, completed] = await Promise.all([first, second]);
+  assert.equal(cancelled.stopped, true);
+  assert.equal(completed.error, null);
+  assert.match(completed.text, /keep this one$/);
+  assert.equal(f.lines().filter(line => line.startsWith('turn ')).length, 1);
+  assert.equal(f.lines().filter(line => line === 'exec').length, 0);
 });
 
 test('the pure pieces: item shapes, the on/off file, and the per-message file rules', (t) => {

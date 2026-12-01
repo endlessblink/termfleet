@@ -4,14 +4,16 @@
 //
 // A turn is handed back as an object shaped like the child process the bridge already reads: the same output lines the
 // one-shot run prints (thread.started, item.started, item.completed, turn.completed), so everything after it is unchanged.
-// Anything that goes wrong BEFORE the turn is accepted ends with code FALLBACK and the caller runs the turn the old way.
+// Only failures BEFORE dispatch may fall back. Lost start receipts reconcile the original turn.
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
+import { recoverDispatchedTurn, completedTurnItems } from './engine-turn-recovery.mjs';
+import { writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
 
 export const FALLBACK = 75;
 // Nobody is at a bot's keyboard: the same write-limited box and never-ask rule as the one-shot run, stated outright, not left to defaults.
@@ -88,6 +90,7 @@ class Engine {
 
   stop() {
     if (this.gone) return;
+    this.stopRequested = true;
     const send = (signal) => { try { process.kill(-this.child.pid, signal); } catch { try { this.child.kill(signal); } catch { /* already gone */ } } };
     send('SIGTERM');
     setTimeout(() => { if (!this.gone) send('SIGKILL'); }, 3000).unref?.();
@@ -99,10 +102,16 @@ export class CodexEngines {
     Object.assign(this, { spawnImpl, idleMs, max, startMs, resumeMs, turnStartMs });
     this.engines = new Map(); // bot id -> Engine
     this.idleTimers = new Map();
+    this.turnQueues = new Map();
+    this.pendingTurns = new Set();
   }
 
   stop(botId) { const engine = this.engines.get(botId); this.engines.delete(botId); clearTimeout(this.idleTimers.get(botId)); this.idleTimers.delete(botId); engine?.stop(); }
-  stopAll() { for (const id of [...this.engines.keys()]) this.stop(id); }
+  stopAll() {
+    this.closed = true;
+    for (const child of [...this.pendingTurns]) child.kill('SIGKILL');
+    for (const id of [...this.engines.keys()]) this.stop(id);
+  }
 
   async ready(botId, spec) {
     const key = createHash('sha256').update(spec.key || JSON.stringify([spec.bin, spec.args, spec.cwd])).digest('hex');
@@ -112,7 +121,7 @@ export class CodexEngines {
     if (engine?.turn) throw new Error('The bot engine is still busy with another turn.');
     if (!engine) {
       // Never more than `max` engines: the one unused longest makes room.
-      if (this.engines.size >= this.max) { const idle = [...this.engines.entries()].filter(([, e]) => !e.turn).sort((a, b) => (a[1].usedAt || 0) - (b[1].usedAt || 0))[0]; if (!idle) throw new Error('Too many bot engines are busy.'); this.stop(idle[0]); }
+      if (this.engines.size >= this.max) { const idle = [...this.engines.entries()].filter(([id, e]) => !e.turn && !this.turnQueues.has(id)).sort((a, b) => (a[1].usedAt || 0) - (b[1].usedAt || 0))[0]; if (!idle) throw new Error('Too many bot engines are busy.'); this.stop(idle[0]); }
       engine = new Engine({ key, bin: spec.bin, args: spec.args, cwd: spec.cwd, env: spec.env, spawnImpl: this.spawnImpl, onGone: (gone) => { if (this.engines.get(botId) === gone) this.engines.delete(botId); } });
       this.engines.set(botId, engine);
       await engine.request('initialize', { clientInfo: { name: 'termfleet-bridge', title: 'TermFleet', version: '1' } }, this.startMs);
@@ -135,60 +144,134 @@ export class CodexEngines {
    */
   turn(botId, spec) {
     const child = new EventEmitter();
+    this.pendingTurns.add(child);
     child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.pid = undefined;
-    let engine = null, turnId = null, usage = null, closed = false, accepted = false, interrupted = false;
+    let engine = null, turnId = null, usage = null, closed = false, dispatched = false, interrupted = false, reconnecting = null, opening = false;
+    const clientId = randomUUID(), completedItems = new Set(), pending = [];
+    const previous = this.turnQueues.get(botId) || Promise.resolve();
+    let release;
+    const finished = new Promise(resolve => { release = resolve; });
+    const queued = previous.then(() => finished);
+    this.turnQueues.set(botId, queued);
+    queued.then(() => { if (this.turnQueues.get(botId) === queued) this.turnQueues.delete(botId); });
     const line = (event) => { if (!closed) child.stdout.write(`${JSON.stringify(event)}\n`); };
     const close = (code, signal = null) => {
       if (closed) return;
       closed = true;
-      if (engine) { engine.turn = null; engine.usedAt = Date.now(); }
-      clearTimeout(this.idleTimers.get(botId));
-      const timer = setTimeout(() => { if (!this.engines.get(botId)?.turn) this.stop(botId); }, this.idleMs);
-      timer.unref?.(); this.idleTimers.set(botId, timer);
+      this.pendingTurns.delete(child);
+      if (!opening) release();
+      if (engine?.turn === handle) {
+        engine.turn = null; engine.usedAt = Date.now();
+        clearTimeout(this.idleTimers.get(botId));
+        const timer = setTimeout(() => { if (!this.engines.get(botId)?.turn && !this.turnQueues.has(botId)) this.stop(botId); }, this.idleMs);
+        timer.unref?.(); this.idleTimers.set(botId, timer);
+      }
       child.stdout.end(); child.stderr.end();
       setImmediate(() => child.emit('close', code, signal));
     };
     const handle = {
       notify: (method, params) => {
+        if (closed) return;
         if (params.threadId && engine && params.threadId !== engine.threadId) return;
-        if (method === 'item/started' || method === 'item/completed') line({ type: method === 'item/started' ? 'item.started' : 'item.completed', item: execItem(params.item) });
+        // Notifications may arrive before the start response, or late from a previous turn.
+        if (!turnId) { pending.push([method, params]); return; }
+        const eventTurn = params.turnId || params.turn?.id;
+        if (eventTurn && eventTurn !== turnId) return;
+        if (method === 'item/started' || method === 'item/completed') {
+          if (method === 'item/completed' && params.item?.id) {
+            if (completedItems.has(params.item.id)) return;
+            completedItems.add(params.item.id);
+          }
+          line({ type: method === 'item/started' ? 'item.started' : 'item.completed', item: execItem(params.item) });
+        }
         else if (method === 'thread/tokenUsage/updated') usage = params.tokenUsage?.total || usage;
         // One of the owner's standing rules stopped the message before the model saw it (real test 10 Nov: the turn then 'completed' with no answer and no reason). Say why.
         else if (method === 'hook/completed' && params.run?.eventName === 'userPromptSubmit' && params.run?.status === 'blocked') line({ type: 'error', message: `The message was stopped before the bot saw it: ${String((params.run.entries || []).map((entry) => entry.text).filter(Boolean).join(' ') || 'no reason given').slice(0, 300)}` });
         else if (method === 'error' && params.willRetry !== true) line({ type: 'error', message: String(params.error?.message || 'The run failed.') });
         else if (method === 'turn/completed') {
+          for (const item of completedTurnItems(params.turn)) handle.notify('item/completed', { threadId: engine.threadId, turnId, item });
           const status = params.turn?.status;
           if (status === 'completed') { line({ type: 'turn.completed', usage: usage ? { input_tokens: usage.inputTokens, cached_input_tokens: usage.cachedInputTokens, output_tokens: usage.outputTokens } : undefined }); close(0); }
           else if (status === 'interrupted') close(interrupted ? 130 : 1);
           else { line({ type: 'turn.failed', error: { message: String(params.turn?.error?.message || 'The run failed.') } }); close(1); }
         }
       },
-      // The engine died under a running turn: the same as a one-shot run killed from outside, which the bridge re-runs.
-      engineGone: () => close(null, 'SIGKILL'),
+      engineGone: () => {
+        if (closed) return;
+        if (interrupted) { close(130); return; }
+        if (!dispatched || engine?.stopRequested) { close(null, 'SIGKILL'); return; }
+        if (reconnecting) { fail(new Error('The bot engine stopped again during recovery.')); return; }
+        const threadId = engine.threadId;
+        // Reopen the exact conversation for read-back; never submit another turn.
+        // Defer until Engine.onGone has removed the dead owner from the pool.
+        reconnecting = Promise.resolve().then(async () => {
+          if (closed || this.closed) { close(130); return; }
+          opening = true;
+          try { engine = await this.ready(botId, { ...spec, threadId }); } finally { opening = false; }
+          if (closed) { this.stop(botId); return; }
+          engine.turn = handle;
+          const turn = await recoverDispatchedTurn(engine, clientId);
+          if (closed) return;
+          if (!turn || turn.status === 'inProgress') throw new Error('The interrupted work has no confirmed final result yet; it was not repeated.');
+          acceptTurn(turn);
+        }).catch(fail).finally(() => { if (closed) release(); });
+      },
+    };
+    const acceptTurn = turn => {
+      turnId = turn.id;
+      for (const item of completedTurnItems(turn)) handle.notify('item/completed', { threadId: engine.threadId, turnId, item });
+      for (const [method, params] of pending.splice(0)) handle.notify(method, params);
+      if (turn.status !== 'inProgress') handle.notify('turn/completed', { threadId: engine.threadId, turn });
+    };
+    const fail = error => {
+      if (closed) return;
+      child.stderr.write(`[engine] ${String(error.message || error)}\n`);
+      if (engine) engine.turn = null;
+      this.stop(botId);
+      close(dispatched ? 1 : FALLBACK);
     };
     child.kill = (signal = 'SIGTERM') => {
       if (closed) return false;
-      if (signal === 'SIGKILL' || !engine || !turnId) { this.stop(botId); if (!engine) close(null, 'SIGKILL'); return true; }
+      if (!engine) { interrupted = true; close(130); return true; }
+      if (engine.gone) { interrupted = true; this.stop(botId); close(130); return true; }
+      if (signal === 'SIGKILL' || !turnId) { interrupted = true; this.stop(botId); return true; }
       interrupted = true;
       engine.request('turn/interrupt', { threadId: engine.threadId, turnId }, 5000).catch(() => this.stop(botId));
       return true;
     };
     (async () => {
       try {
-        engine = await this.ready(botId, spec);
+        await previous;
+        if (closed) return;
+        if (this.closed) { close(130); return; }
+        opening = true;
+        try { engine = await this.ready(botId, spec); } finally { opening = false; }
+        if (closed) { this.stop(botId); return; }
         engine.turn = handle;
+        if (spec.turnEnv) writeTurnEnv(spec.turnEnv.file, botId, spec.turnEnv.values);
         line({ type: 'thread.started', thread_id: engine.threadId });
         const input = [{ type: 'text', text: spec.prompt, text_elements: [] }, ...(spec.images || []).map((file) => ({ type: 'localImage', path: file }))];
-        const started = await engine.request('turn/start', { threadId: engine.threadId, input, ...(spec.model ? { model: spec.model } : {}), ...(spec.effort ? { effort: spec.effort } : {}) }, this.turnStartMs);
-        turnId = started?.turn?.id || null;
-        accepted = true;
+        dispatched = true;
+        let turn;
+        try {
+          const started = await engine.request('turn/start', { threadId: engine.threadId, clientUserMessageId: clientId, input, ...(spec.model ? { model: spec.model } : {}), ...(spec.effort ? { effort: spec.effort } : {}) }, this.turnStartMs);
+          turn = started?.turn;
+          if (!turn?.id) throw new Error('The bot engine returned no turn identity.');
+        } catch (error) {
+          if (closed) return;
+          if (reconnecting) { await reconnecting; return; }
+          turn = await recoverDispatchedTurn(engine, clientId).catch(() => null);
+          if (!turn) throw error;
+        }
+        if (closed) return;
+        acceptTurn(turn);
       } catch (error) {
         if (closed) return;
-        // Nothing of this turn has run: stop the engine (so the old way never shares its conversation) and let the caller fall back.
-        child.stderr.write(`[engine] ${String(error.message || error)}\n`);
-        if (engine) engine.turn = null;
-        this.stop(botId);
-        close(accepted ? 1 : FALLBACK);
+        // Once dispatched, absence of a receipt does not establish that no work ran.
+        fail(error);
+      } finally {
+        // Cancellation during ready() retains the slot until its async cleanup ends.
+        if (closed) release();
       }
     })();
     return child;

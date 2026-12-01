@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-11-29T13:10:59.854Z",
+  "updatedAt": "2026-12-01T22:41:08.332Z",
   "issues": [
     {
       "id": "TF-001",
@@ -969,7 +969,7 @@
     {
       "id": "TF-008",
       "title": "Mixed daemon and dock releases are unclear",
-      "state": "resolved",
+      "state": "reopened",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -1071,6 +1071,13 @@
           "from": "verifying",
           "to": "resolved",
           "note": "Doctor now reports DOCTOR_OK and explicitly identifies protocol-compatible mixed-release preservation; live daemon pid 68827 and dock remained running unchanged."
+        },
+        {
+          "at": "2026-12-01T22:26:18.913Z",
+          "type": "transition",
+          "from": "resolved",
+          "to": "reopened",
+          "note": "Fresh live PID36201 still rejects managed effort, while installed native binary supports it; 8 live sessions prevent safe replacement."
         }
       ]
     },
@@ -19379,14 +19386,14 @@
       "guard": "Identity-bound durable assignment and owed-report lifecycle with safe disconnect reconciliation and receiver-confirmed checked results",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-11-05T12:26:48.078Z",
-          "note": "Actual supported-ingress native008 private trial005 passed held and ended-caller original-chat delivery cases, independently audited CLEAR. Exact task/input/provider/native/card/original signed owner row and genuine8-check recipe verified; duplicate launch/report refused or idempotent; cleanup4true. Proof3202d246944c45a474b2071098e3d992312dab2702ee45e9007f127c1d9164e8. Synthetic/private only; live keeper/config, vendor and real-chat proof remain open. No further automatic fixture loop; production cutover priority."
-        },
-        {
           "kind": "source",
           "at": "2026-11-12T20:04:12.094Z",
           "note": "2026-11-12 R-27905/R-27906/R-27908/R-27909: owner reports agent-terminal disconnection, requests causing no action, and work without reciprocal updates. Read-only baseline: doctor passes wiring but reports newest pane status 5h old and no active status in 30 minutes; ctl reports reachable daemon and 4 live sessions. These do not prove request acceptance, provider activity or checked original-chat delivery. Existing continuity design remains the repair contract; no runtime change or end-to-end success claimed."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-01T22:38:42.254Z",
+          "note": "Exact old9902cb native binary rejects effort; installeda2a10216 starts inert Codex with explicit model/high effort and reuses duplicate. Private proof roots tf-managed-probe-wkDvh3 and tf-managed-probe-VRJcbl. Live keeper36201 still owns8 sessions; zero GPT calls, no activation or real-chat completion proof."
         }
       ],
       "owner": "termfleet",
@@ -19544,6 +19551,12 @@
           "type": "evidence",
           "kind": "source",
           "note": "2026-11-12 R-27905/R-27906/R-27908/R-27909: owner reports agent-terminal disconnection, requests causing no action, and work without reciprocal updates. Read-only baseline: doctor passes wiring but reports newest pane status 5h old and no active status in 30 minutes; ctl reports reachable daemon and 4 live sessions. These do not prove request acceptance, provider activity or checked original-chat delivery. Existing continuity design remains the repair contract; no runtime change or end-to-end success claimed."
+        },
+        {
+          "at": "2026-12-01T22:38:42.254Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact old9902cb native binary rejects effort; installeda2a10216 starts inert Codex with explicit model/high effort and reuses duplicate. Private proof roots tf-managed-probe-wkDvh3 and tf-managed-probe-VRJcbl. Live keeper36201 still owns8 sessions; zero GPT calls, no activation or real-chat completion proof."
         }
       ]
     },
@@ -22211,6 +22224,73 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "S2.124: test-first assertion failures reproduced delegated claims, sessionless universal ownership and scratch confinement; new session safety and shell path regressions now pass. Exact session ownership shared by pre/post/git guards, explicit self-claim, canonical repository path confinement, bounded variable handling. Source only; manager installs board, no live claim."
+        }
+      ]
+    },
+    {
+      "id": "TF-241",
+      "title": "Lost agent start acknowledgment repeats accepted work",
+      "state": "fixing",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "An accepted task is repeated when its start response is lost",
+      "rootCause": "",
+      "guard": "Isolated Codex engine fault tests with exact turn correlation",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-01T22:41:08.332Z",
+          "note": "23/23 engine tests now pass, including four lifecycle RED defects plus shutdown racing crash recovery. Bounded history lookup and authority isolation covered. Broader runner6 pass/1 systemd skip. Full bridge-process restart durability and live deployment remain unverified."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Recover the accepted turn without resubmitting work",
+      "history": [
+        {
+          "at": "2026-12-01T22:24:29.731Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-01T22:25:31.982Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Lost turn/start response can trigger a second exec; exact correlation recovery is the candidate."
+        },
+        {
+          "at": "2026-12-01T22:33:23.294Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Fresh regressions reproduced four lost-ack duplicate execs and crash-after-completion result loss. First concurrent request test hung until 20s timeout. Current engine tests prove exact-turn readback, crash result recovery, stale-turn filtering, serialization and authority isolation; lifecycle edge review ongoing. No live deployment."
+        },
+        {
+          "at": "2026-12-01T22:38:42.757Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Lost acknowledgment, crash-result and concurrency defects reproduced with fake providers; exact native old/new mismatch separately confirmed."
+        },
+        {
+          "at": "2026-12-01T22:38:43.238Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Regression suite covers duplicate execution, exact result recovery, late events, queue authority, cancellation, shutdown, startup eviction and paginated lookup."
+        },
+        {
+          "at": "2026-12-01T22:38:43.662Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Current21 engine regressions pass; crash-reconnection cancellation review and durable bridge restart recovery remain active."
+        },
+        {
+          "at": "2026-12-01T22:41:08.332Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "23/23 engine tests now pass, including four lifecycle RED defects plus shutdown racing crash recovery. Bounded history lookup and authority isolation covered. Broader runner6 pass/1 systemd skip. Full bridge-process restart durability and live deployment remain unverified."
         }
       ]
     }

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { foldSteps, stepsHtml } from '../app/housekeeping.mjs';
+import { handoffHtml } from '../app/handoff-view.mjs';
 const a = (text, id) => ({ id, role: 'activity', text, at: 1 });
 const ui = (en) => en;
 
@@ -18,6 +19,16 @@ test('the folded line says how many steps and merges repeats when opened', () =>
   assert.match(html, /Checking something[\s\S]{0,40}×2/);
 });
 
+test('a refused launch stays a failed start when work is folded, in both languages', () => {
+  const row = { id: 'refused', items: [{ role: 'handoff', to: 'Researcher', text: 'NOT started: unsupported command: unknown field effort' }] };
+  const en = stepsHtml(row, { ui });
+  const he = stepsHtml(row, { ui: (_en, hebrew) => hebrew });
+  assert.match(en, /Agent did not start/);
+  assert.match(he, /הסוכן לא התחיל/);
+  assert.doesNotMatch(en, /Handed to/);
+  assert.doesNotMatch(he, /הועבר אל/);
+});
+
 test('a single step row is left alone', () => {
   assert.deepEqual(foldSteps([a('↳ Checking something', 1)]).map((m) => m.role), ['activity']);
 });
@@ -27,12 +38,23 @@ test('Goal/Task declarations and waiting lines fold with the steps (R-21561)', (
   assert.deepEqual(out.map((m) => m.role), ['steps']);
 });
 
-test('a handoff row shows only who it went to, not the instruction text', async () => {
-  const fs = await import('node:fs');
-  const src = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
-  const line = src.split('\n').find((l) => l.includes("m.role==='handoff')return `<a class=\"bot-handoff\""));
-  assert.ok(line);
-  assert.doesNotMatch(line, /m\.text\.slice\(0,219\)/);
+test('a successful handoff shows its short agent name, live slot and count, with instructions only in its tooltip', () => {
+  const html = handoffHtml({ role: 'handoff', to: 'Researcher', pane: 'terminal-1', text: 'Detailed task instructions', usual: { minutes: 2 } }, { ui, esc: String, count: 3 });
+  assert.match(html, /title="Detailed task instructions"/);
+  assert.match(html, /href="#terminal-1"/);
+  assert.match(html, /Handed to Researcher \(3 terminals\)/);
+  assert.match(html, /usually about 2 min/);
+  assert.match(html, /data-live-pane="terminal-1"/);
+  assert.doesNotMatch(html.replace(/title="[^"]*"/, ''), /Detailed task instructions/);
+});
+
+test('a standalone refused handoff has no terminal link, live slot or duration estimate', () => {
+  const row = { role: 'handoff', to: 'Researcher', pane: 'terminal-never-started', text: 'NOT started: unsupported effort', usual: { minutes: 2 } };
+  for (const [language, label] of [[ui, 'Agent did not start'], [(_en, he) => he, 'הסוכן לא התחיל']]) {
+    const html = handoffHtml(row, { ui: language, esc: String, count: 3 });
+    assert.ok(html.includes(label));
+    assert.doesNotMatch(html, /href=|data-live-pane=|bot-handoff-live|usually|Handed to|הועבר אל/);
+  }
 });
 
 test('bookkeeping notes are not shown: the closing note with the manager text after it, and the agent-finished status note (R-25431)', async () => {

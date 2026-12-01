@@ -13,8 +13,9 @@ import { gentleCommand } from '../../scripts/lib/cpu-priority.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { BOT_CALLER_TOKEN_ENV } from '../../scripts/lib/bot-caller.mjs';
 import { restrictedAdvisoryCommand, restrictedFileContinuationCommand } from '../../scripts/lib/restricted-cli-profile.mjs';
-import { TURN_ENV_FILE, TURN_ENV_KEYS, writeTurnEnv } from '../../scripts/lib/turn-env.mjs';
-import { codexEngines, engineEnabledFor, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
+import { TURN_ENV_FILE } from '../../scripts/lib/turn-env.mjs';
+import { codexEngines, FALLBACK as ENGINE_FALLBACK } from './codex-engine.mjs';
+import { botEngineSpec } from './bot-engine-spec.mjs';
 import { validAccessPath } from './folder-access.mjs';
 import { ANSWER_SHAPE, QUIET_CHAT_RULES, MANAGER_RULES } from './reply-contract.mjs';
 import { QUESTION_RULE, MEDIA_RULE, recoverProgressQuestion } from './bot-questions.mjs';
@@ -455,22 +456,9 @@ export function runBrain(bot, text, options = {}) {
   // gentle scope beside the bridge, idle disk class (Agent-Manager 2026-10-22, PC unusable).
   const scopeUnit = env.TERMFLEET_GENTLE_BRAINS === '0' ? null : `termfleet-bot-${String(bot.id).replace(/[^A-Za-z0-9]/g, '')}-${Date.now()}`;
   const { bin, args } = scopeUnit ? gentleCommand(command.bin, command.args, { unit: scopeUnit }) : command;
-  // S2.95: a bot switched to the always-on engine skips the 15-24 s conversation reload. Its per-message values go to a private
-  // file the bot's commands read (the engine's own environment is fixed when it starts). Any failure before the turn is accepted
-  // ends with ENGINE_FALLBACK and this same turn runs the one-shot way below.
-  let engineSpec = null;
+  // Only pre-dispatch engine failures may use the one-shot fallback.
   const askedText = text;
-  if (!noEngine && bot.provider === 'codex' && command.engine && logPath && engineEnabledFor(bot.id, { env })) {
-    try {
-      const turnFile = path.join(path.dirname(logPath), 'turn-env.json');
-      writeTurnEnv(turnFile, bot.id, childEnvironment);
-      const engineEnv = { ...childEnvironment, [TURN_ENV_FILE]: turnFile };
-      for (const key of TURN_ENV_KEYS) delete engineEnv[key];
-      const engineArgs = ['app-server', ...command.engine.config];
-      const wrapped = scopeUnit ? gentleCommand(command.bin, engineArgs, { unit: scopeUnit.replace('termfleet-bot-', 'termfleet-engine-') }) : { bin: command.bin, args: engineArgs };
-      engineSpec = { ...command.engine, bin: wrapped.bin, args: wrapped.args, cwd: command.cwd || bot.cwd, env: engineEnv, key: JSON.stringify([command.bin, command.engine.config, command.cwd || bot.cwd]) };
-    } catch { engineSpec = null; }
-  }
+  const engineSpec = botEngineSpec({ bot, command, childEnvironment, scopeUnit, logPath, noEngine, env });
   return new Promise((resolve) => {
     let child;
     try {

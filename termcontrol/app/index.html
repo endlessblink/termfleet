@@ -2226,7 +2226,8 @@ try{const applyMsgStyle=m=>{const a=m==='a';document.body.classList.toggle('msg-
 document.addEventListener('click',e=>{const h=e.target.closest?.('.a-rout-h');if(!h)return;const box=h.closest('.a-rout'),mid=box?.dataset.mid;if(!box)return;
   const open=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',String(open));box.classList.toggle('open',open);box.querySelector('.a-rout-b')?.toggleAttribute('hidden',!open);
   if(mid){if(open)openRoutineRows.add(mid);else openRoutineRows.delete(mid);}});
-import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, agentLabel, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
+import { foldHousekeeping, foldSteps, foldWork, housekeepingHtml, stepsHtml, plainNote, dropEchoedNarration, cleanNarration, housekeepingCss } from '/app/housekeeping.mjs';
+import { handoffHtml } from '/app/handoff-view.mjs';
 import { resolveTerminalState, cleanTerminalHeadline, terminalStatusPresentation, phoneTerminalCss } from '/app/terminal-state.mjs';
 import { renderStartupQuestion, renderStartupSetting } from '/app/startup-questions.mjs';
 import { renderWhoWorksOnWhatHtml, whoWorksOnWhatCss } from '/app/who-works-on-what.mjs';
@@ -5215,7 +5216,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='activity')return `<div class="${activityClass(m.text)}" dir="auto">${esc(activityLabel(m.text))}</div>`;
       const internalHtml=internalMessageHtml(m,{esc,ui,when,currentFailure:bot.internalCheckFailure?.messageId===m.id?bot.internalCheckFailure:null,questionIds:internalQuestionIds,taskUi:cui,taskFacts:data.taskCards?.[m.helperEventId]});if(internalHtml!==null)return internalHtml;
       if(m.role==='event')return `<div class="bot-note bot-event" dir="auto">⏰ ${esc(m.text.length>240?m.text.slice(0,239)+'…':m.text)}</div>`;
-      if(m.role==='handoff')return `<a class="bot-handoff" title="${esc(String(m.text||'').slice(0,300))}" href="#${esc(m.pane || '')}" dir="auto">↪ <b>${esc(ui(`Handed to ${agentLabel(m.to)}`,`הועבר אל ${agentLabel(m.to)==='a terminal agent'?'סוכן מסוף':agentLabel(m.to)}`))}${handoffCount.get(m.id)?esc(ui(` (${handoffCount.get(m.id)} terminals)`,` (${handoffCount.get(m.id)} מסופים)`)):''}</b>${m.usual?` <span class="bot-handoff-usual">· ${esc(ui(`usually about ${m.usual.minutes} min`,`בדרך כלל כ־${m.usual.minutes} דקות`))}</span>`:''}<span class="bot-handoff-live bot-handoff-usual" data-live-pane="${esc(m.pane||'')}"></span></a>`;
+      if(m.role==='handoff')return handoffHtml(m,{ui,esc,count:handoffCount.get(m.id)});
       if(m.role==='error' && m.publication?.state==='rejected')return messageHtml('error',m.text,bot.name,when,'','',m.publication.draft,{mid:m.id});
       if(m.role==='error')return `<div class="bot-error" role="alert" dir="auto">${esc(ui('The bot could not answer: ','הבוט לא הצליח לענות: ')+m.text)}</div>`;
       if(m.role==='terminal-ask')return liveTermAsk(m)?'':termAskHtml(m);

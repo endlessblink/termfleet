@@ -1,6 +1,8 @@
 // Approved mockup (D106, Noam 1 Nov: "ok, push to production"): runs of two or more lifecycle notes (closed schedules, bot archived, stopped...)
 // become ONE quiet line "Housekeeping · N notes" that opens to the list, repeats merged with a count. Pure: messages in, messages/html out.
 import { isTaskCardRow } from './task-card.mjs';
+import { agentLabel, handoffLabel } from './handoff-view.mjs';
+export { agentLabel } from './handoff-view.mjs';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isNote = (m) => m && (m.role === 'system' || m.role === 'note') && typeof m.text === 'string' && m.text.trim();
 
@@ -95,7 +97,7 @@ export function foldWork(messages) {
 }
 
 function stepLine(x, ui) {
-  if (x.role === 'handoff') return ui(`Handed to ${agentLabel(x.to)}`, `הועבר אל ${agentLabel(x.to) === 'a terminal agent' ? 'סוכן מסוף' : agentLabel(x.to)}`);
+  if (x.role === 'handoff') return handoffLabel(x, ui);
   if (isHeldNotice(x)) return ui('A reply was held back to be rewritten', 'תשובה נעצרה כדי שתיכתב מחדש');
   return plainNote(String(x.text ?? '').replace(/^[↳\s]+/, '').trim(), ui);
 }
@@ -111,12 +113,6 @@ export function stepsHtml(m, { ui, live = null }) {
     return `<details class="housekeeping steps-fold live" data-detail-key="${esc(m.id)}" dir="auto"><summary><i class="live-dot" aria-hidden="true"></i>${esc(label)} ›</summary><ul>${lines}</ul>${bar}</details>`;
   }
   return `<details class="housekeeping steps-fold" data-detail-key="${esc(m.id)}" dir="auto"><summary>${esc(`${ui('Worked', 'עבד')} · ${m.items.length} ${ui('steps', 'צעדים')}`)} ›</summary><ul>${lines}</ul></details>`;
-}
-
-/** A hand-off names its agent by a short name; a long phrase is the start of a prompt, not a name. */
-export function agentLabel(name) {
-  const t = String(name ?? '').replace(/\s+/g, ' ').trim();
-  return t && t.length <= 32 && t.split(' ').length <= 4 ? t : 'a terminal agent';
 }
 
 /** Notes the team scripts write in English, shown short and in his language. */
