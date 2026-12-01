@@ -146,8 +146,8 @@ export class CodexEngines {
     const child = new EventEmitter();
     this.pendingTurns.add(child);
     child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.pid = undefined;
-    let engine = null, turnId = null, usage = null, closed = false, dispatched = false, interrupted = false, reconnecting = null, opening = false;
-    const clientId = randomUUID(), completedItems = new Set(), pending = [];
+    let engine = null, turnId = null, usage = null, closed = false, dispatched = Boolean(spec.recovery), interrupted = false, reconnecting = null, opening = false, correlating = false;
+    const clientId = spec.recovery?.clientId || randomUUID(), completedItems = new Set(), pending = [];
     const previous = this.turnQueues.get(botId) || Promise.resolve();
     let release;
     const finished = new Promise(resolve => { release = resolve; });
@@ -213,11 +213,14 @@ export class CodexEngines {
           const turn = await recoverDispatchedTurn(engine, clientId);
           if (closed) return;
           if (!turn || turn.status === 'inProgress') throw new Error('The interrupted work has no confirmed final result yet; it was not repeated.');
-          acceptTurn(turn);
+          await acceptTurn(turn);
         }).catch(fail).finally(() => { if (closed) release(); });
       },
     };
-    const acceptTurn = turn => {
+    const acceptTurn = async turn => {
+      if (spec.recovery?.turnId && turn.id !== spec.recovery.turnId) throw new Error('The recovered turn identity changed.');
+      await spec.execution?.accepted?.({ threadId: engine.threadId, clientId, turnId: turn.id });
+      if (closed) return;
       turnId = turn.id;
       for (const item of completedTurnItems(turn)) handle.notify('item/completed', { threadId: engine.threadId, turnId, item });
       for (const [method, params] of pending.splice(0)) handle.notify(method, params);
@@ -228,7 +231,7 @@ export class CodexEngines {
       child.stderr.write(`[engine] ${String(error.message || error)}\n`);
       if (engine) engine.turn = null;
       this.stop(botId);
-      close(dispatched ? 1 : FALLBACK);
+      close(dispatched || correlating ? 1 : FALLBACK);
     };
     child.kill = (signal = 'SIGTERM') => {
       if (closed) return false;
@@ -244,13 +247,24 @@ export class CodexEngines {
         await previous;
         if (closed) return;
         if (this.closed) { close(130); return; }
+        if (spec.recovery && (!spec.threadId || !spec.recovery.clientId)) throw new Error('The original execution identity is missing.');
         opening = true;
         try { engine = await this.ready(botId, spec); } finally { opening = false; }
         if (closed) { this.stop(botId); return; }
         engine.turn = handle;
-        if (spec.turnEnv) writeTurnEnv(spec.turnEnv.file, botId, spec.turnEnv.values);
         line({ type: 'thread.started', thread_id: engine.threadId });
+        if (spec.recovery) {
+          if (!spec.threadId || !spec.recovery.clientId) throw new Error('The original execution identity is missing.');
+          const original = await recoverDispatchedTurn(engine, clientId);
+          if (!original || original.status === 'inProgress') throw new Error('The original work has no confirmed final result yet; it was not repeated.');
+          await acceptTurn(original);
+          return;
+        }
+        if (spec.turnEnv) writeTurnEnv(spec.turnEnv.file, botId, spec.turnEnv.values);
         const input = [{ type: 'text', text: spec.prompt, text_elements: [] }, ...(spec.images || []).map((file) => ({ type: 'localImage', path: file }))];
+        correlating = Boolean(spec.execution?.prepared);
+        await spec.execution?.prepared?.({ threadId: engine.threadId, clientId });
+        if (closed) return;
         dispatched = true;
         let turn;
         try {
@@ -264,7 +278,7 @@ export class CodexEngines {
           if (!turn) throw error;
         }
         if (closed) return;
-        acceptTurn(turn);
+        await acceptTurn(turn);
       } catch (error) {
         if (closed) return;
         // Once dispatched, absence of a receipt does not establish that no work ran.

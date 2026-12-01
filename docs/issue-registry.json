@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-01T22:55:13.854Z",
+  "updatedAt": "2026-12-01T23:32:47.324Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22236,7 +22236,7 @@
     {
       "id": "TF-241",
       "title": "Lost agent start acknowledgment repeats accepted work",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -22246,8 +22246,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-12-01T22:41:08.332Z",
-          "note": "23/23 engine tests now pass, including four lifecycle RED defects plus shutdown racing crash recovery. Bounded history lookup and authority isolation covered. Broader runner6 pass/1 systemd skip. Full bridge-process restart durability and live deployment remain unverified."
+          "at": "2026-12-01T23:32:45.422Z",
+          "note": "Local candidate:68 engine/restart/waiting/isolation cases pass, archive138ced4d84b4a89d, independently reviewed. Partial preparation and settlement crash gaps repaired;180 authority/restart cases pass. Publication49/50 then baseline correction-count expectation repaired with focused1/1 pass. Deployment, protected/echo workflows and real-chat proof remain open."
         }
       ],
       "owner": "termfleet",
@@ -22297,6 +22297,98 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "23/23 engine tests now pass, including four lifecycle RED defects plus shutdown racing crash recovery. Bounded history lookup and authority isolation covered. Broader runner6 pass/1 systemd skip. Full bridge-process restart durability and live deployment remain unverified."
+        },
+        {
+          "at": "2026-12-01T23:32:45.422Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Local candidate:68 engine/restart/waiting/isolation cases pass, archive138ced4d84b4a89d, independently reviewed. Partial preparation and settlement crash gaps repaired;180 authority/restart cases pass. Publication49/50 then baseline correction-count expectation repaired with focused1/1 pass. Deployment, protected/echo workflows and real-chat proof remain open."
+        },
+        {
+          "at": "2026-12-01T23:32:45.855Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Local crash regressions pass; prepare exact-commit release gates and safe bridge drain, then deployed original-chat proof. No runtime completion claim."
+        }
+      ]
+    },
+    {
+      "id": "TF-242",
+      "title": "Private bot tests can sign synthetic owner words in the live receipt store",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A private bot fixture used the default owner receipt base; three synthetic calculation requests may remain signed as owner messages",
+      "rootCause": "",
+      "guard": "Private-store isolation regression and exact-byte synthetic receipt invalidation tests",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-01T23:18:14.456Z",
+          "note": "Two synthetic-file cleanup tests pass: same-length signature-field invalidation preserves unrelated rows and later append; changed receipts/count, symlink, and inode replacement refuse mutation. No live cleanup has run."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-01T23:20:54.878Z",
+          "note": "Follow-up source audit found two owner sends in owner-return-dead-grant.test.mjs in addition to three Recovery probe sends; expected cleanup count is five with exact name/text/time selectors. Custom-store default isolation reproduced RED before any send and isolation/dead-grant4/4 passed after repair. Live log remains unread and cleanup awaits exact-file access."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Bind private bots to private receipt stores and inspect/invalidate exactly three synthetic receipts after exact-file access is granted",
+      "history": [
+        {
+          "at": "2026-12-01T23:18:13.715Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-01T23:18:14.091Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Test fixture omitted ownerWordsBase; default signing store points to canonical config. Exact private fixture guard is now active. Known text/name/time selectors recorded, live log unread pending protected-file grant."
+        },
+        {
+          "at": "2026-12-01T23:18:14.456Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Two synthetic-file cleanup tests pass: same-length signature-field invalidation preserves unrelated rows and later append; changed receipts/count, symlink, and inode replacement refuse mutation. No live cleanup has run."
+        },
+        {
+          "at": "2026-12-01T23:20:54.878Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Follow-up source audit found two owner sends in owner-return-dead-grant.test.mjs in addition to three Recovery probe sends; expected cleanup count is five with exact name/text/time selectors. Custom-store default isolation reproduced RED before any send and isolation/dead-grant4/4 passed after repair. Live log remains unread and cleanup awaits exact-file access."
+        },
+        {
+          "at": "2026-12-01T23:32:46.220Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Pre-send assertion reproduced custom bot store using shared owner receipt base; five potential synthetic live receipts identified by fixture source and time window, not live log inspection."
+        },
+        {
+          "at": "2026-12-01T23:32:46.585Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Constructor isolation regression fails before any synthetic signing; two exact-byte cleanup regressions protect other rows and concurrent appends."
+        },
+        {
+          "at": "2026-12-01T23:32:46.958Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Custom Bots directories now default to private owner receipt and requirements storage; canonical configured paths preserved."
+        },
+        {
+          "at": "2026-12-01T23:32:47.324Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Local isolation and cleanup tests pass. Exact-file access for inspection and invalidation of five synthetic live receipts remains pending; no live cleanup or deployment yet."
         }
       ]
     }

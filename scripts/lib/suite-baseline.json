@@ -188,10 +188,6 @@
   "test": "dense local themes, stable avatar nodes, map grouping and wide chat survive refresh"
  },
  {
-  "file": "termcontrol/test/rejected-reply-preservation.test.mjs",
-  "test": "publication rejection keeps the exact draft and actionable reason across retries and restart"
- },
- {
   "file": "termcontrol/test/request-docs.test.mjs",
   "test": "marking ready writes the note; marking done updates the same note; partial writes nothing"
  },

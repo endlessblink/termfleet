@@ -18,7 +18,7 @@ test('publication rejection keeps the exact draft and actionable reason across r
   const { bot } = bots.create({ name: 'Publication fixture', cwd: dir });
   bots.send(bot.id, 'Check the repair');
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
-  assert.equal(calls, 3, 'correction is bounded');
+  assert.equal(calls, 2, 'the initial reply gets one correction; a rejected correction is retained without another model call');
   const restarted = new Bots({ dir: bots.dir, checks: { home: dir } });
   const held = restarted.messages(bot.id).filter(row => row.publication?.state === 'rejected');
   assert.equal(held.length, 1, 'the same rejected draft is recoverable once, not duplicated');

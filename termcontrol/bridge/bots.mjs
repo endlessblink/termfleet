@@ -1,3 +1,6 @@
+import { publishTurnResult, ownWords } from './bot-result-publication.mjs';
+import { engineExecutionHooks, finishEngineExecution, resumeEngineExecution, pendingEngineExecution, retainEngineExecution } from './engine-execution.mjs';
+export { ownWords, JUDGEMENT_CHECKS } from './bot-result-publication.mjs';
 import { waitingWithoutCard } from './waiting-claim.mjs';
 import { unwokenNoteDue } from './unwoken-note.mjs';
 import { HandOffs, isOwed } from './hand-offs.mjs';
@@ -27,15 +30,12 @@ import fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { helperEventId, helperEventIds, helperCompletionReceipt, plainHelperUpdate } from './helper-completions.mjs';
 import { languageOf } from './reply-language.mjs';
-/** What he typed himself (TF-225): his language, the contract labels, a question card's language and access cards follow his own last
- * message, never a routine's, the system's or an agent's row (those are operator rows too). Rows stored before origins existed count as his. */
-export const ownWords = (messages) => (messages || []).findLast((m) => m?.role === 'operator' && (m.origin === 'owner' || m.origin == null))?.text || '';
 import { timingLine, durationsFromBots, usualMinutes } from './eta.mjs';
-import { recordPrompt, readPrompts, recordMissingBlock } from './prompt-record.mjs';
+import { recordPrompt, readPrompts } from './prompt-record.mjs';
 import { failedToolKind } from './tool-failure.mjs';
-import { isRealRequest, takeDoneWhen, readbackQuestion, isConfirm, isChange, orderBlock, takeOrderDone, proposeInstruction, takeMet, applyMet, canClose, reportRow, workOrdersOn } from './work-order.mjs';
+import { isRealRequest, readbackQuestion, isConfirm, isChange, orderBlock, proposeInstruction, workOrdersOn } from './work-order.mjs';
 import { validAccessPath, takeAccessBlocks, accessQuestion, accessDeadEnd, isAllow } from './folder-access.mjs';
-import { replyHint, ANSWER_SHAPE, dropWaitingLine, replyProblem, questionLanguageProblem, stripCockpitLines, takeDoneBlock, matchReplyProse, mapReplyProse } from './reply-contract.mjs';
+import { replyHint, ANSWER_SHAPE, stripCockpitLines } from './reply-contract.mjs';
 import { captureContinuation, evaluateContinuation } from './helper-continuation.mjs';
 import { continuationAuthorityDiagnostic } from './helper-continuation-diagnostics.mjs';
 import os from 'node:os';
@@ -50,15 +50,14 @@ import { stalledFor, conversationMtime } from './session-status.mjs';
 import { asksForFile } from '../../scripts/termfleet-asks.mjs';
 import { uploadDir } from './uploads.mjs';
 import { skillPrompt } from './skills.mjs';
-import { parseQuestion, recoverProgressQuestions, findMedia, markRepeatedQuestions, markRepeatedTerminalAsks, needsLink, NOTHING_NEW, alreadyAnsweredNote } from './bot-questions.mjs';
+import { parseQuestion, recoverProgressQuestions, markRepeatedQuestions, markRepeatedTerminalAsks, alreadyAnsweredNote } from './bot-questions.mjs';
 import { parseChecklist, checklistAnswer } from './bot-checklist.mjs';
 import { projectInteractiveQuestions, validateInteractiveAnswer } from './interactive-questions.mjs';
 import { defaultDaemonSocket, requestDaemon } from '../../scripts/termfleetctl.mjs';
 import { endFollows } from './follows.mjs';
 import { recordOwnerWords, findOwnerWords } from './owner-words.mjs';
-import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements, messageProblem } from './requirements.mjs';
-import { testingHandoffProblem, readyThisTurn, saveTestingHandoff, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
-import { filterRepairCompletions } from '../../scripts/lib/reliability-intake.mjs';
+import { captureMessage as captureRequirements, loadLedger as loadRequirements, ledgerDir as requirementsLedgerDir, projectOf as requirementsProject, markItem as markRequirement, record as recordRequirements } from './requirements.mjs';
+import { testingHandoffProblem, readyThisTurn, reportsDelivery, isAttributedDeliveryObservation } from './bot-testing.mjs';
 import { sidePrompt, parseSide, claimsDelivery, withPassedOn, putSteer, takeSteer, nextTurnText, steerDir, isCorrectionFragment, shouldUseSideReply } from './side-reply.mjs';
 import { questionStateContext } from './question-context.mjs';
 import { retrieveActionEvidence, needsDiagnosis } from './action-evidence.mjs';
@@ -74,10 +73,9 @@ export * from './bot-run.mjs';
 import { chatStore, parseLines } from './chat-store.mjs';
 import { createWakeRules } from './wake-rules.mjs';
 import { createProviderState, PROVIDER_FIELDS } from './provider-state.mjs';
-import { takeReportBlock, applyTaskReport, providerReading } from './task-check.mjs';
-import { Commitments, takeCommitmentTags, scopeOf, wakeOf, COMMITMENT_WAKES } from './commitments.mjs';
+import { applyTaskReport, providerReading } from './task-check.mjs';
+import { Commitments, scopeOf, wakeOf, COMMITMENT_WAKES } from './commitments.mjs';
 const quietWakeReplies = Commitments.quietWakeReplies;
-import { takeAskRewrite, askRewritePatch } from './ask-rewrite.mjs';
 import { readBotState, writeBotState, syncBotState } from './bot-stores.mjs';
 /** Same saved content, whatever the key order: the provider fields are kept in another place and come back last, so text equality was wrong (R-21609). */
 const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
@@ -99,9 +97,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..', '..');
 
 export const PROVIDERS = ['claude', 'codex'];
-
-/** What a bot is told when its card about looks or designs was held back for having no link. */
-const heldCardNote = (q) => `[Event, not from Noam] Your question card "${String(q.text).slice(0, 300)}" was NOT shown to Noam: it asks him to choose between things he cannot see. Send the same card again now, with a line \`link: <web address or full file path>\` under the question for the page that shows all the answers, and \`- <answer> | <link>\` for each answer that has its own preview. Do not repeat the rest of your message. If there truly is nothing to look at, send the card again unchanged and it will be shown.]`;
 
 // Which model a bot thinks with is a per-bot choice (TF-096, Noam 2026-10-19: "need a
 // way to change the bots model after it was started"). Empty = the plan's own default.
@@ -192,7 +187,6 @@ const reachedAgent = (x) => (x.entry === 'delivery' ? withAgent(x) : x.entry ===
 
 /** The hand-off a reply promises, when no hand-off was recorded since the turn began; else null. */
 /** Checks that judge a reply's claims rather than its form (manager, 26 Nov): a correction failing one of them a second time is shown. */
-export const JUDGEMENT_CHECKS = new Set(['claim', 'ready', 'promise', 'wait', 'long']);
 
 export function brokenHandoff(text, chat, turnStart) {
   const m = HANDOFF_PROMISE.exec(String(text || ''));
@@ -407,6 +401,8 @@ export class Bots {
     this.providerState = createProviderState({ file: path.join(dir, 'provider-state.json') });
     this.checks = checks;   // where to look for logins and the terminal service (tests point these elsewhere)
     this.dir = dir;
+    // A private bot store must never sign synthetic owner words with the live account's key.
+    if (path.resolve(dir) !== path.resolve(defaultDir())) this.ownerWordsBase = dir;
     this.run = run;
     this.bins = bins;
     this.now = now;
@@ -1511,11 +1507,14 @@ export class Bots {
    * again, at most COMMITMENT_WAKES times, then withdrawn by the bridge. A new one is opened only from the reply's own [next: ..] line.
    * A routine's run reports its real outcome to the routine (onRoutineOutcome): not ok when something was left not done.
    */
-  keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered, tookOrigin = true }) {
+  keepCommitments(id, { cause, texts, report, closing, eventIds, asked, answered, tookOrigin = true, publication = null }) {
     const rows = this.messages(id), scope = scopeOf(cause, rows), wake = (texts || []).map(wakeOf).find(Boolean) || null;
     const card = asked?.question ? rows.findLast((m) => m.role === 'bot' && m.question && Number(m.at) >= (answered || 0)) : null;
     const reply = rows.findLast((m) => m.role === 'bot' && !m.side && Number(m.at) >= (answered || 0)) || null;
     let target = this.commitments.target(id, { wake, scope }), opened = null;
+    // A publication may resume after its commitment was created but before the
+    // wake entered the canonical waiting list. Reuse that exact reply's promise.
+    if (publication && target?.from === reply?.id && target?.origin === cause?.of && report?.next) opened = target;
     if (target && wake && reply) this.commitments.markWakeReply(id, reply.id, target.id);
     if (target) {
       if (closing?.kept) target = this.commitments.done(id, target, closing.kept, reply?.id);
@@ -1525,8 +1524,10 @@ export class Bots {
       target = opened = this.commitments.create(id, { words: report.next, scope, origin: cause?.of || null, from: rows.findLast((m) => m.role === 'bot' && !m.side)?.id || null });
     }
     if (target?.state === 'open' && (wake || opened)) {
-      const words = this.commitments.wake(id, target);
-      if (words) this.queues.add(id, words, { cause, owes: 'reply' });
+      const queued = publication && this.messages(id).some(row => row.entry === 'waiting' && row.publicationContinuation === publication.key);
+      const words = queued ? null : this.commitments.wake(id, publication ? { ...target, wakes: publication.wakeNumber - 1 } : target);
+      if (words) this.queues.add(id, words, { cause, owes: 'reply', ...(publication ? { publicationContinuation: publication.key } : {}) });
+      else if (queued) { /* the exact continuation is already durable, even if it has since completed */ }
       else this.commitments.withdraw(id, target, `not closed after ${COMMITMENT_WAKES} wakes`, 'bridge');
     }
     if (cause?.kind === 'routine' && scope?.routine && !wake && tookOrigin) {
@@ -2609,6 +2610,7 @@ export class Bots {
       }
     }
     catch (error) {
+      if (retainEngineExecution(this, id, error)) { this.running.delete(id); return; }
       const task = this.running.get(id)?.task || '';
       this.queues.finish(id, 'moved');
       this.holdProviderWork(id, task, `Work paused before continuing: ${String(error.message || error)}`);
@@ -2621,6 +2623,7 @@ export class Bots {
    */
   kick(id) {
     this.stuckSince ??= new Map();
+    if (!this.closing && !this.running.has(id) && pendingEngineExecution(this, id) && resumeEngineExecution(this, id)) return true;
     // A message of his came before this bot's cut-off turn could be picked up: it is picked up now.
     if (!this.closing && !this.running.has(id) && this.queues.leftBehind(id)) this.resumeInterrupted(id);
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
@@ -3650,6 +3653,7 @@ export class Bots {
   }
 
   async drainTurns(id) {
+    if (!this.running.has(id) && resumeEngineExecution(this, id)) return;
     const coordination = this.coordinationTurns?.get(id);
     if (coordination) return this.drainCoordination(id, coordination);
     this.queues.ready(id);
@@ -3755,6 +3759,12 @@ export class Bots {
           && live.coordinationReportStopId === issuingIdentity?.coordinationReportStopId;
       };
       let result = await this.turn(id, text);
+      if (pendingEngineExecution(this, id)) {
+        try { finishEngineExecution(this, id, result, { texts, eventIds, echo, cause, tookOrigin, issuingQuestionSlot }); }
+        finally { if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id); }
+        if (pendingEngineExecution(this, id)) return;
+        continue;
+      }
       if (!currentIdentity()) {
         if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id);
         return;
@@ -3819,218 +3829,7 @@ export class Bots {
         if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id);
         return;
       }
-      let bot = this.read(id);
-      if (!bot) { this.running.delete(id); return; }
-      if (!eventIds.length) delete bot.inflight;
-      else bot.inflight.phase = 'publishing';
-      this.write(bot);
-      if (bot && !result.error) {
-        if ((bot.active || bot.provider) === 'claude') bot.sessions.claude = { ...bot.sessions.claude, started: true };
-        else if (bot.sessions?.codex) bot.codexBrief = { session: bot.sessions.codex, stamp: briefStamp(bot) };
-        delete bot.handover;   // the new conversation has it now
-        this.write(bot);
-      }
-      // A [question] block becomes a card the chat can answer with one tap.
-      // A [checklist] block becomes a list he can tick, note and send back.
-      const asked = result.error ? null : parseQuestion(result.text || '');
-      const listed = asked ? parseChecklist(asked.text) : null;
-      if (listed) asked.text = listed.text;
-      // The review Noam asked for from the panel: ids it keeps stay open, everything else it was shown is cleared (R-21477).
-      const sorting = bot && asked && !result.error ? this.pendingSort?.get(id) : null;
-      if (sorting) {
-        const m = matchReplyProse(asked.text, /\[keep:([^\]]*)\]/i);
-        if (m) {
-          this.pendingSort.delete(id);
-          asked.text = (asked.text.slice(0, m.index) + ' ' + asked.text.slice(m.index + m[0].length)).trim();
-          const kept = [...new Set((m[1].match(/R-\d+/g) || []).filter((x) => sorting.includes(x)))];
-          try { this.sortApplied?.(id, kept, sorting); } catch (error) { console.error('[sort]', error.message); }
-        }
-      }
-      // "Nothing new" about messages it already answered: no second reply.
-      const nothingNew = Boolean(asked && !asked.question && !listed?.checklist && new RegExp(`^\\W*${NOTHING_NEW}\\W*$`).test(asked.text || ''));
-      if (asked) asked.text = mapReplyProse(asked.text, text => text.replace(new RegExp(`\\s*\\b${NOTHING_NEW}\\b\\s*`, 'g'), ' ')).trim();
-      // A card asking him to choose between looks/designs/pages with no link (Noam 2026-10-24:
-      // "שתמיד יהיה לינק עם אופציות"): held back once, and the bot adds the link first.
-      let held = false;
-      if (bot && asked?.question) {
-        const fresh = this.read(id);
-        if (fresh && needsLink(asked.question)) {
-          held = this.holdForCorrection(id, { draft: result.text, reason: 'The question asks you to compare results without links to open them.', stage: 'question-links', instruction: heldCardNote(asked.question), turnId: issuingQuestionSlot?.turnId });
-          asked.question = null;
-        }
-        if (fresh?.heldQuestion) { delete fresh.heldQuestion; this.write(fresh); }
-      }
-      // Providers that do not run Stop hooks still cannot publish an unchecked fix report.
-      if (asked && !held && !result.error && !result.stopped) {
-        const since = this.running.get(id)?.startedAt || this.now() - 30 * 60_000;
-        const requestIds = new Set(this.running.get(id)?.requestIds || []);
-        const markedReady = readyThisTurn([...loadRequirements({ dir: this.reqDir() }).items.values()], id, since).some(item => requestIds.has(item.id));
-        const problem = testingHandoffProblem(asked.text, { botId: id, since, markedReady, requestText: texts.join('\n\n') });
-        // TF-217 part 4: a held report about a helper's result keeps that result owed; the correction reports it, once (no Retry move).
-        if (problem) held = this.holdForCorrection(id, { draft: result.text, reason: problem, stage: 'testing-handoff', instruction: `[Testing handoff blocked] ${problem} Correct the reply now. The unchecked report was not shown to Noam.`, turnId: issuingQuestionSlot?.turnId });
-        else saveTestingHandoff(asked.text, id, since, { dir: this.reqDir() });
-        const fresh = this.read(id);
-        if (fresh?.heldTestingHandoff) { delete fresh.heldTestingHandoff; this.write(fresh); }
-      }
-      // A turn that ends with nothing to read (only actions) is asked once for a closing reply; nothing shows until it answers (R-21475).
-      if (bot && asked && !held && !nothingNew && !result.error && !result.stopped && !eventIds.length && !asked.question && !listed?.checklist && !String(asked.text || '').trim() && !findMedia('').media.length) {
-        // A second empty reply shows the bridge's own facts of the turn instead (below).
-        const second = this.holdForCorrection(id, { draft: '', reason: 'The turn ended without a written reply.', stage: 'closing-reply', second: 'show', turnId: issuingQuestionSlot?.turnId,
-          instruction: '[Closing reply needed] Your last turn ended without any written reply. Write the closing reply to Noam now: what you did, what is still running or waiting, and what happens next. Do not repeat the work.' });
-        if (second !== 'second') held = second;
-        const fresh = this.read(id);
-        if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
-      } else if (bot && asked && String(asked.text || '').trim()) {
-        const fresh = this.read(id);
-        if (fresh?.heldEmptyReply) { delete fresh.heldEmptyReply; this.write(fresh); }
-      }
-      // Work Order: the bot's done-when block becomes a one-tap read-back; [order-done] closes a confirmed order (R-21850..54).
-      if (workOrdersOn(bot) && asked && !result.error && !result.stopped) {
-        const fresh = this.read(id);
-        const order = fresh?.workOrder;
-        const asking = this.running.get(id)?.workOrderAsking;
-        if (asking) {
-          const got = takeDoneWhen(asked.text);
-          if (!got.checks.length) recordMissingBlock(this.folder(id), { turnId: this.running.get(id)?.turnId });
-          if (got.checks.length && fresh) {
-            // The order never blocks the work: the system confirms it, shows the checks as one plain row, and the work goes on (Noam 2 Nov).
-            fresh.workOrder = { ...asking, state: 'confirmed', auto: true, confirmedAt: this.now(), checks: got.checks.map((text) => ({ text, met: false })) };
-            this.write(fresh);
-            asked.text = got.text;
-            try { this.append(id, { role: 'event', system: 'order', text: `Done when · ${got.checks.join(' · ')}` }); } catch { /* the order itself is saved */ }
-          }
-        } else if (order?.state === 'confirmed') {
-          const marked = takeMet(asked.text);
-          let next = marked.met.length ? applyMet(order, marked.met) : order;
-          asked.text = marked.text;
-          const closed = takeOrderDone(asked.text);
-          asked.text = closed.text;
-          // Only the checks close an order: [order-done] with an open check is ignored (design item 6).
-          if (closed.done && canClose(next)) next = { ...next, state: 'done', doneAt: this.now() };
-          if (next !== order) { fresh.workOrder = next; this.write(fresh); }
-          // The system shows where the checks stand after every reply, once per change; the bot's memory is not involved (S2.23).
-          if (next.state === 'confirmed' || next !== order) { const row = reportRow(next); const lastRow = this.messages(id).findLast((m) => m.system === 'order'); if (lastRow?.text !== row) { try { this.append(id, { role: 'event', system: 'order', text: row }); } catch { /* the order itself is saved */ } } }
-        }
-      }
-      // Requests the bot says it finished and checked end the reply with [done: R-..]; the line leaves the chat and the system closes exactly those (R-21650).
-      let finishedIds = [];
-      if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
-        const taken = takeDoneBlock(asked.text);
-        if (taken.ids.length) { finishedIds = taken.ids; asked.text = taken.text; }
-      }
-      // The bot's own check of a finished agent task ends the reply with [checked: ..]; the line leaves the chat and is stored on that task (approved chat design, 17 Nov).
-      let taskChecks = null, commitClose = null;
-      if (bot && asked && !result.error && !result.stopped && String(asked.text || '').trim()) {
-        // R-35010: the report lines (found / missing / next, or an older [checked:]) leave the reply and are stored on the task.
-        const reported = takeReportBlock(asked.text);
-        if (reported.report) { taskChecks = reported.report; asked.text = reported.text; }
-        // E-25: [kept: ..] and [dropped: ..] close the commitment this turn answers for; they leave the reply too.
-        const closing = takeCommitmentTags(asked.text);
-        if (closing.kept || closing.dropped) { commitClose = closing; asked.text = closing.text; }
-        // R-35009: a terminal question rewritten for Noam: the block leaves the reply and the rewrite is stored on that question.
-        const rewritten = takeAskRewrite(asked.text);
-        if (rewritten.rewrites.length) {
-          asked.text = rewritten.text;
-          for (const rw of rewritten.rewrites) {
-            const fit = askRewritePatch(this.messages(id), rw);
-            if (fit) try { this.withChatMutation(id, () => chatStore(this.folder(id)).replace(fit.id, (card) => ({ ...card, ...fit.patch }))); } catch { /* the card keeps "show as written" */ }
-          }
-        }
-      }
-      // The reply contract (his language, labels included, four short lines): a reply that breaks it is rewritten once before it shows (R-21602, R-21626).
-      // S2.92: a reply that can only end in a dead Allow (a protected folder, or a home-made Allow card) is rewritten too, card or not.
-      const accessProblem = (bot && asked && !result.error && !result.stopped ? accessDeadEnd({ text: asked.text, question: asked.question }) : null)
-        // S2.96: a question card in the wrong language is rewritten too (the contract below never saw replies that carry a card).
-        || (bot && asked?.question && !result.error && !result.stopped ? questionLanguageProblem(ownWords(this.messages(id)), asked.question) : null);
-      let failedCheck = null;
-      // S1.7: every reply is checked before it shows, result and card replies too, and the four claim checks (a promised hand-off, "ready",
-      // "waiting for you", "fixed") with them. A reply that fails is held, never shown; one correction answers for it (holdForCorrection).
-      if (bot && asked && !held && !result.error && !result.stopped && !listed?.checklist && String(asked.text || '').trim()) {
-        const liveIds = (() => { try { return this.liveNow(); } catch { return null; } })();
-        const running = this.helpers(id).filter((h) => !h.ended && h.paneId && (!liveIds || liveIds.has(h.paneId))).length + (this.queues.get(id)?.length || 0);
-        // E-25, no blind spot (manager, 28 Nov): a reply that reports something not done and declares no next step is refused like the
-        // contract's other failures, so a forgotten [next: ..] can never leave a not-done thing with nothing stored.
-        const nextMissing = taskChecks?.missing?.length && !taskChecks.next ? { kind: 'next', instruction: 'Your reply lists something not done ([missing: ..]) but declares no next step. Write the reply again with exactly one [next: <one short sentence in his language>] saying what happens next; the system keeps it open until you close it.' } : null;
-        const problem = accessProblem || nextMissing || replyProblem(ownWords(this.messages(id)), asked.text, { running })
-          || this.replyClaimProblem(id, asked.text, { question: asked.question, startedAt: this.running.get(id)?.startedAt || 0, media: findMedia(asked.text).media.length });
-        if (problem) {
-          // Hard checks (internal words, dead Allow, language, ids, access, empty …): a second failure is never shown, Retry. Judgement
-          // checks (claim, ready, promise, wait, long): the second failure shows the correction once, the failed check stored on it.
-          const outcome = this.holdForCorrection(id, { draft: result.text, reason: problem.instruction, stage: `reply-${problem.kind}`, instruction: problem.instruction, turnId: issuingQuestionSlot?.turnId, second: JUDGEMENT_CHECKS.has(problem.kind) ? 'show' : 'block' });
-          if (outcome === 'second') failedCheck = problem.kind;
-          else { held = outcome; asked.text = ''; delete asked.question; }
-        }
-        const fresh = this.read(id);
-        if (fresh?.heldLanguage) { delete fresh.heldLanguage; this.write(fresh); }
-      }
-      // A bot that needs another folder asks with [access: /folder]; the reply turns into an Allow / Not now card (R-21773).
-      if (bot && asked && !result.error && !result.stopped && !asked.question && String(asked.text || '').trim()) {
-        const taken = takeAccessBlocks(asked.text);
-        if (taken.paths.length) {
-          asked.text = taken.text;
-          const hebrew = languageOf(ownWords(this.messages(id))) === 'he';
-          const folders = [...new Set(taken.paths.map((folder) => validAccessPath(folder)).filter((folder) => folder && !(bot.extraRoots || []).includes(folder)))];
-          // A folder that can never be opened (the rewrite above did not remove it) is said plainly, never left as a raw line or a silent nothing.
-          const refused = taken.paths.filter((folder) => !validAccessPath(folder));
-          if (refused.length) asked.text = `${asked.text}\n\n${hebrew ? `אי אפשר לתת גישה מהצ׳אט לתיקייה מוגנת: ${refused.join(', ')}.` : `Access from the chat is not possible for a protected folder: ${refused.join(', ')}.`}`.trim();
-          if (folders.length) {
-            const fresh = this.read(id);
-            if (fresh) { fresh.pendingAccess = { path: folders[0], paths: folders, at: this.now() }; this.write(fresh); }
-            const card = parseQuestion(`${asked.text}\n\n${accessQuestion(bot.name, folders, hebrew)}`);
-            asked.text = card.text; asked.question = card.question;
-          }
-        }
-      }
-      // S2.99 decision 5: with a question card in the reply, the card is the whole signal; a closing 'Waiting for Noam' line is dropped.
-      if (asked?.question && asked.text) asked.text = dropWaitingLine(asked.text);
-      if (finishedIds.length && !held) {
-        const completion = filterRepairCompletions(finishedIds, { repo: bot.cwd });
-        if (completion.unverified.length) {
-          // Retain the unsupported draft; publish a factual status without launching a correction loop.
-          this.holdReply(id, { draft: asked.text, reason: 'Repair completion evidence is incomplete.', stage: 'repair-unverified', turnId: issuingQuestionSlot?.turnId });
-          asked.text = 'Repair completion remains unverified; the affected requests are still open.';
-          this.append(id, { role: 'event', system: 'repair-unverified', text: 'Repair completion evidence is incomplete; the request remains open.', requestIds: completion.unverified.map(item => item.id) });
-        }
-        if (completion.allowed.length) { try { this.requestsClosed?.(id, completion.allowed); } catch (error) { console.error('[done]', error.message); } }
-      }
-      // Pictures, GIFs and videos it made show right in the chat (Noam 2026-10-24).
-      const shown = asked && !result.error ? findMedia(asked.text) : { media: [] };
-      if (shown.media.length) asked.text = shown.text;
-      // S1.7, one reader: a reply shows when an entry the turn took still owes one, or when the turn itself produced something new
-      // (a question card, a list, a picture, a finished request, a helper started or sent work). Otherwise it is kept in the record.
-      const answered = this.running.get(id)?.startedAt;
-      const producedNew = Boolean(asked?.question || listed?.checklist || shown.media.length || finishedIds.length
-        || this.handOffs.all(id).some((e) => Number(e.at) >= (answered || Infinity) && e.state !== 'refused'));
-      const silent = !result.error && !result.stopped && !shown.media.length && (nothingNew || Boolean(held) || (!this.queues.owed(id) && !producedNew));
-      if (silent && !held && asked?.text) this.queues.keepUnshown(id, asked.text, nothingNew ? 'nothing new' : 'owed no reply and nothing new');
-      if (bot && nothingNew && !result.error && !result.stopped) this.handOffs.reported(id, this.messages(id).findLast((m) => m.role === 'bot' && !m.side)?.id); // it says he has heard it
-      if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
-      else if (bot && !silent) this.appendTaskQuestion(id, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(failedCheck ? { failedCheck } : {}) });
-       // Guard: check for hollow messages and poor structure
-       if (bot && !silent && !result.error && asked.text) {
-         const msg = asked.text;
-         const hollow = messageProblem(msg);
-         if (hollow) {
-           console.error(`[${bot.name}] Hollow message: ${hollow}`);
-         }
-         // The promise, ready, wait and claim checks run before the reply shows (replyClaimProblem), never after it.
-       }
-      // Tagged elsewhere: the same answer also shows there, under this bot's name.
-      if (bot && echo.length && !result.stopped && !silent) {
-        this.postEcho(id, echo, result.error ? { role: 'error', text: result.error } : { role: 'bot', text: [asked.text, asked.question ? [asked.question.text, asked.question.link && /^https?:/.test(asked.question.link) ? `Open to compare: ${asked.question.link}` : ''].filter(Boolean).join('\n') : '', listed?.checklist ? `${listed.checklist.title || 'A list for you'} (tick it in my own chat):\n${listed.checklist.rows.map((r) => `- ${r.label}`).join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Done, with nothing to add.' });
-      }
-      const [echoKind, echoAt] = (echo[0] || '').split(':');
-      if (bot && bot.notify !== false && !result.stopped && !silent) {
-        try { this.notify({ title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` }); } catch { /* never block a bot on a notification */ }
-      }
-      if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered, tookOrigin }); } catch (error) { console.error('[commitments]', error.message); } }
-      // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).
-      this.queueLeftSteer(id);
-      const completedEventIds = this.read(id)?.inflight?.eventIds || eventIds;
-      if (eventIds.length) {
-        this.finishHelperTurn(id, completedEventIds, this.helperContinuationDecisions(id, completedEventIds, asked?.question), taskChecks);
-      }
-      this.refreshHelperContinuations(id, completedEventIds);
+      publishTurnResult.call(this, { id, result, texts, eventIds, echo, cause, tookOrigin, issuingQuestionSlot });
       this.running.delete(id);
     }
   }
@@ -4380,6 +4179,8 @@ export class Bots {
       if (only && id !== only) continue;
       let bot = this.read(id);
       if (this.running.has(id)) continue;
+      if (resumeEngineExecution(this, id)) { resumed++; continue; }
+      bot = this.read(id); // reconciliation may have retired this exact inflight identity
       // A transferred answer is a single attempt; consumed/published uncertainty never replays.
       if (bot?.ownerTaskReturn?.questionContinuation && (
         bot.inflight?.ownerQuestionClaimId===bot.ownerTaskReturn.claimId
@@ -4600,6 +4401,7 @@ export class Bots {
       // The bot's brain takes about 36 s to its first output (measured 9 Nov); the chat must show life at once, not after it (R-25722).
       if (current && !current.activity) current.activity = 'Getting started on it';
       result = await this.run(runner, text, {
+        engineExecution: engineExecutionHooks(this, id, runner, current),
         bins: this.bins,
         extras,
         logPath: path.join(this.folder(id), 'last-run.log'),

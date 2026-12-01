@@ -156,7 +156,7 @@ export class WaitingList {
   /** Kept elsewhere for his Retry: no longer waiting. */
   hold(id) { this.ready(id); const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */
-  finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { this.change(id, e, state); this.mine.delete(e.id); } }
+  finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { if (e.executionId) continue; this.change(id, e, state); this.mine.delete(e.id); } }
   /** Whether the turn in hand owes a reply, and whether it is itself a correction of a held reply. */
   owed(id) { const took = this.inHand(id); return !took.length || took.some(owesReply); } // a turn with no entry in hand: shown, as before
   correcting(id) { return this.inHand(id).some((e) => e.correctionOf); }
@@ -178,9 +178,9 @@ export class WaitingList {
    * After a restart, from the entries alone: what never reached the model is open again; what was answered is over. Returns the texts of
    * a turn that was cut off (its entries are over: the bridge puts one notice with them back).
    */
-  reopen(id) { this.delete(id); this.ready(id); for (const e of this.entries(id, ['taken']).filter((x) => !this.mine.has(x.id))) this.change(id, e, 'open'); }
+  reopen(id) { this.delete(id); this.ready(id); for (const e of this.entries(id, ['taken']).filter((x) => !this.mine.has(x.id) && !x.executionId)) this.change(id, e, 'open'); }
   recover(id, held = false) {
-    const running = this.entries(id, ['running']).filter((e) => !this.mine.has(e.id));
+    const running = this.entries(id, ['running']).filter((e) => !this.mine.has(e.id) && !e.executionId);
     if (!running.length) return { cut: [], answered: false, cause: NO_CAUSE };
     const rows = this.bots.messages(id), answered = (e) => rows.some((r) => ['bot', 'error'].includes(r.role) && !r.side && r.kept !== true && r.answered === e.turnAt);
     const cut = running.filter((e) => !answered(e));

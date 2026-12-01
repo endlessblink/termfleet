@@ -458,7 +458,8 @@ export function runBrain(bot, text, options = {}) {
   const { bin, args } = scopeUnit ? gentleCommand(command.bin, command.args, { unit: scopeUnit }) : command;
   // Only pre-dispatch engine failures may use the one-shot fallback.
   const askedText = text;
-  const engineSpec = botEngineSpec({ bot, command, childEnvironment, scopeUnit, logPath, noEngine, env });
+  const engineSpec = botEngineSpec({ bot, command, childEnvironment, scopeUnit, logPath, noEngine, env, execution: options.engineExecution, recovery: options.engineRecovery });
+  if (options.engineRecovery && !engineSpec) return Promise.resolve({ error: 'The original engine execution cannot be read back.', enginePending: true });
   return new Promise((resolve) => {
     let child;
     try {
@@ -571,7 +572,7 @@ export function runBrain(bot, text, options = {}) {
       if (!limit && isLimitText(stderr)) limit = { text: stderr.trim().split('\n').pop().slice(0, 300), resetsAt: resetTime(stderr) };
       if (stopped) { resolve({ stopped: true, error: 'Stopped by Noam.', code }); return; }
       // The always-on engine could not take this turn (nothing of it ran): run it the one-shot way, now.
-      if (engineSpec && code === ENGINE_FALLBACK && !ownKill) { stamp('engine-fallback'); console.error(`[${bot.name}] bot engine unavailable, running this turn the one-shot way: ${stderr.trim().split('\n').pop() || 'no reason given'}`); resolve(runBrain(bot, askedText, { ...options, noEngine: true })); return; }
+      if (engineSpec && code === ENGINE_FALLBACK && !ownKill && !options.engineRecovery) { stamp('engine-fallback'); console.error(`[${bot.name}] bot engine unavailable, running this turn the one-shot way: ${stderr.trim().split('\n').pop() || 'no reason given'}`); resolve(runBrain(bot, askedText, { ...options, noEngine: true })); return; }
       if (limit) { resolve({ limit, error: 'usage limit', code }); return; }
       // Killed from outside (a service restart, a stray kill): the turn is re-run, not reported as an error.
       if (!ownKill && !completed && (code === 143 || code === 137 || signal === 'SIGTERM' || signal === 'SIGKILL')) { resolve({ killed: true, error: `The brain stopped (exit ${code ?? signal}).`, code }); return; }
@@ -584,7 +585,7 @@ export function runBrain(bot, text, options = {}) {
       // "Done, with nothing to add." (R-7394).
       const text = brainReplyText(bot.provider, { completed, finalText, lastText, spoken });
       if (!text && !error && code !== 0) error = (stderr.trim().split('\n').pop() || `The brain stopped (exit ${code}).`).slice(0, 400);
-      resolve({ text, error: text ? null : error, code });
+      resolve({ text, error: text ? null : error, code, ...(engineSpec && !completed ? { enginePending: true } : {}) });
     });
   });
 }

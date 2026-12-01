@@ -1,0 +1,592 @@
+{
+  "version": 1,
+  "collectedAt": "2026-12-01T22:55:57.398Z",
+  "status": "in_progress",
+  "registry": {
+    "referenceId": "termcontrol",
+    "identity": "termcontrol-web",
+    "runtimeSurface": "termcontrol-web",
+    "lifecycle": "unknown",
+    "owner": "Noam",
+    "channel": "https://control.in-theflow.com",
+    "onboardingProof": "pending; inventory is not onboarding or completion proof"
+  },
+  "runtime": {
+    "service": "termcontrol.service",
+    "observedPid": 1673230,
+    "observedActiveState": "active",
+    "observedStartedAtUtc": "2026-12-01T19:40:06Z",
+    "sourceCheckout": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet",
+    "configuredImmutableRelease": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb",
+    "releaseProvenance": "Registry and scorecard live-copy check; loaded per-module hashes not measured here",
+    "runnerPaths": [
+      {
+        "relative": "termcontrol/bridge/server.mjs",
+        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/server.mjs",
+        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/server.mjs",
+        "releaseExists": true
+      },
+      {
+        "relative": "termcontrol/bridge/bots.mjs",
+        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bots.mjs",
+        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bots.mjs",
+        "releaseExists": true
+      },
+      {
+        "relative": "termcontrol/bridge/bot-run.mjs",
+        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/bot-run.mjs",
+        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/bot-run.mjs",
+        "releaseExists": true
+      },
+      {
+        "relative": "termcontrol/bridge/codex-engine.mjs",
+        "source": "/media/endlessblink/data/my-projects/ai-development/devops/termfleet/termcontrol/bridge/codex-engine.mjs",
+        "release": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/termcontrol/bridge/codex-engine.mjs",
+        "releaseExists": true
+      }
+    ]
+  },
+  "window": {
+    "startUtc": "2026-11-30T22:00:00Z",
+    "endUtcExclusive": "2026-12-01T22:00:00Z",
+    "durationSeconds": 86400,
+    "timeZone": "Asia/Jerusalem",
+    "scorecardSince": "2026-12-01T00:00",
+    "scorecardUntil": "2026-12-02T00:00",
+    "timezoneCaution": "CLI ms() replaces timezone with Asia/Jerusalem; passed explicit naive local times, not UTC strings.",
+    "comparisonRule": "Post-activation comparison must use another closed 86400-second window with the same scorecard implementation and thresholds; record its exact UTC start/end. Do not combine source-only failed_starts with old-release zero/unavailable counts."
+  },
+  "inventory": {
+    "currentDefinition": "Non-archived bot directories; presence is not evidence of recent use or a live provider process.",
+    "currentCount": 4,
+    "archivedCount": 41,
+    "currentProviders": {
+      "codex": 4
+    },
+    "currentSelectedProviders": {
+      "codex": 4
+    },
+    "currentStores": {
+      "legacy-file": 4
+    },
+    "currentBots": [
+      {
+        "id": "3227127c7b85",
+        "name": "bots",
+        "provider": "codex",
+        "active": "codex",
+        "model": "gpt-6.1-terra",
+        "effort": null,
+        "fallback": "claude",
+        "paused": null,
+        "archived": false,
+        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/3227127c7b85/bot.json",
+        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "conversationStore": "legacy-file",
+        "channel": {
+          "kind": "termcontrol-web",
+          "url": "https://control.in-theflow.com/#bot:3227127c7b85",
+          "otherChannels": "not established by this inventory"
+        },
+        "inflightPresent": false,
+        "retryPresent": false,
+        "blockedCode": null,
+        "providerSwitchPresent": false,
+        "failedProviderSwitchPresent": false,
+        "sessionsRecorded": {
+          "codex": true,
+          "claude": true
+        },
+        "runnerSelection": "configured provider observed; live engine-vs-one-shot routing not inspected"
+      },
+      {
+        "id": "87343f93b7f1",
+        "name": "no-childerns-story",
+        "provider": "codex",
+        "active": "codex",
+        "model": null,
+        "effort": null,
+        "fallback": "claude",
+        "paused": null,
+        "archived": false,
+        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/87343f93b7f1/bot.json",
+        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "conversationStore": "legacy-file",
+        "channel": {
+          "kind": "termcontrol-web",
+          "url": "https://control.in-theflow.com/#bot:87343f93b7f1",
+          "otherChannels": "not established by this inventory"
+        },
+        "inflightPresent": false,
+        "retryPresent": false,
+        "blockedCode": null,
+        "providerSwitchPresent": false,
+        "failedProviderSwitchPresent": false,
+        "sessionsRecorded": {
+          "codex": true,
+          "claude": true
+        },
+        "runnerSelection": "configured provider observed; live engine-vs-one-shot routing not inspected"
+      },
+      {
+        "id": "8c0964503d4f",
+        "name": "Blich",
+        "provider": "codex",
+        "active": "codex",
+        "model": null,
+        "effort": null,
+        "fallback": "claude",
+        "paused": null,
+        "archived": false,
+        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/8c0964503d4f/bot.json",
+        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "conversationStore": "legacy-file",
+        "channel": {
+          "kind": "termcontrol-web",
+          "url": "https://control.in-theflow.com/#bot:8c0964503d4f",
+          "otherChannels": "not established by this inventory"
+        },
+        "inflightPresent": false,
+        "retryPresent": false,
+        "blockedCode": null,
+        "providerSwitchPresent": false,
+        "failedProviderSwitchPresent": false,
+        "sessionsRecorded": {
+          "codex": true,
+          "claude": true
+        },
+        "runnerSelection": "configured provider observed; live engine-vs-one-shot routing not inspected"
+      },
+      {
+        "id": "99d8f8a371b9",
+        "name": "Income-Zen",
+        "provider": "codex",
+        "active": "codex",
+        "model": null,
+        "effort": null,
+        "fallback": "claude",
+        "paused": null,
+        "archived": false,
+        "metadataPath": "/home/endlessblink/.config/termcontrol/bots/99d8f8a371b9/bot.json",
+        "providerMetadataPath": "/home/endlessblink/.config/termcontrol/bots/provider-state.json",
+        "conversationStore": "legacy-file",
+        "channel": {
+          "kind": "termcontrol-web",
+          "url": "https://control.in-theflow.com/#bot:99d8f8a371b9",
+          "otherChannels": "not established by this inventory"
+        },
+        "inflightPresent": false,
+        "retryPresent": false,
+        "blockedCode": null,
+        "providerSwitchPresent": false,
+        "failedProviderSwitchPresent": false,
+        "sessionsRecorded": {
+          "codex": true,
+          "claude": true
+        },
+        "runnerSelection": "configured provider observed; live engine-vs-one-shot routing not inspected"
+      }
+    ],
+    "archivedIdentityMetadata": [
+      {
+        "id": "02d2f5525293",
+        "name": "Life-Boat",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "071aaf9098dc",
+        "name": "Throwaway close test",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "08de6bd797ce",
+        "name": "Private parent workflow 20261030-03",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "0988028cea94",
+        "name": "Private parent workflow 20261030-02",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "1f301e01da30",
+        "name": "Desk",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "21330086fe50",
+        "name": "Reliability Check 20261112",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "2a547586769e",
+        "name": "List demo throwaway",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "2ee0537fe2ce",
+        "name": "Reliability Return Check",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "2ffcba7ecc6b",
+        "name": "Food-Fight",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "311273c62a66",
+        "name": "side check 75648",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "315a7bfa1cef",
+        "name": "Agent-Manager",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "3658e7ecde11",
+        "name": "One Return Recovery Check",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "3bd9746b6fa7",
+        "name": "Private parent workflow 20261030-07",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "44e750ab6130",
+        "name": "Private parent workflow 20261030-01",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "4b2a27ac4499",
+        "name": "Bina-Meatzevet_dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "6986898abbcb",
+        "name": "Rough-Cut_dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "719e6badab11",
+        "name": "Returned Answer Status Check",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "767d3792e7b8",
+        "name": "reviewer",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "7cd42634bc46",
+        "name": "Political-hit-video",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "8ec55c5b9c50",
+        "name": "Private parent workflow 20261030-05",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "92e6640f5c55",
+        "name": "health-coach_dev",
+        "provider": "codex",
+        "conversationStore": "record"
+      },
+      {
+        "id": "9d0ef6204d46",
+        "name": "Private parent workflow 20261030-06",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "9ec4242415c2",
+        "name": "finetune",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "b06de6709f38",
+        "name": "Private parent workflow 20261030-04",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "b28898073251",
+        "name": "Reliability Scoped Check",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "b6d74f65f3ab",
+        "name": "Recovery Return Check",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "bb4c211f0301",
+        "name": "flow-state_dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "c0075cf70f9b",
+        "name": "fine-tuned",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "c090734147e5",
+        "name": "Tag Test Ben",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "c9bfb0c824ad",
+        "name": "Rough-Cut",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "cb1a5cf9f0ab",
+        "name": "in-control",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "cff7c7441fe8",
+        "name": "Freelance-desk_dev",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "d19277e3c860",
+        "name": "bina-ve-ze",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "d356e87ddb3f",
+        "name": "Private parent workflow 20261030-09",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "d368d192173c",
+        "name": "General-Dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "d4b3a7b344ce",
+        "name": "paper-bot_dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "d557f3283bc8",
+        "name": "politic-figther_dev",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "f51d85e12579",
+        "name": "Private parent workflow 20261030-08",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "f71946200b6d",
+        "name": "Tag Test Ada",
+        "provider": "claude",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "fd70cd089db0",
+        "name": "desk",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      },
+      {
+        "id": "fecef58f219d",
+        "name": "pc-helper",
+        "provider": "codex",
+        "conversationStore": "legacy-file"
+      }
+    ]
+  },
+  "baseline": {
+    "script": "/home/endlessblink/.cache/termfleet/releases/unify-a2a10216eb/scripts/real-use-scorecard.py",
+    "sha256": "0ef5ca91598b3a5c16babb0196c33649eae9ff7c820e4346e931b59f48db3635",
+    "scorecard": [
+      {
+        "bot": "no-childerns-story",
+        "owner": 7,
+        "silent": 0,
+        "slow": 0,
+        "answers": 13,
+        "errors": 0,
+        "not_delivered": 0,
+        "stuck_results": 0,
+        "same_minute_owner": 0,
+        "activity": 43,
+        "longest_wait_s": 86,
+        "open_questions": 2,
+        "oldest_question_min": 66,
+        "promises": 0,
+        "name": "no-childerns-story",
+        "removed": false,
+        "turns": 14,
+        "k_tokens": 6533,
+        "k_per_turn": 467,
+        "share_pct": 41
+      },
+      {
+        "bot": "Income-Zen",
+        "owner": 1,
+        "silent": 0,
+        "slow": 0,
+        "answers": 1,
+        "errors": 0,
+        "not_delivered": 0,
+        "stuck_results": 0,
+        "same_minute_owner": 0,
+        "activity": 8,
+        "longest_wait_s": 31,
+        "open_questions": 1,
+        "oldest_question_min": 57,
+        "promises": 0,
+        "name": "Income-Zen",
+        "removed": false,
+        "turns": 1,
+        "k_tokens": 32,
+        "k_per_turn": 32,
+        "share_pct": 0
+      },
+      {
+        "bot": "Desk (removed)",
+        "owner": 7,
+        "silent": 0,
+        "slow": 1,
+        "answers": 13,
+        "errors": 2,
+        "not_delivered": 0,
+        "stuck_results": 0,
+        "same_minute_owner": 0,
+        "activity": 50,
+        "longest_wait_s": 80,
+        "open_questions": 1,
+        "oldest_question_min": 549,
+        "promises": 1,
+        "name": "Desk",
+        "removed": true,
+        "turns": 27,
+        "k_tokens": 9122,
+        "k_per_turn": 338,
+        "share_pct": 57
+      },
+      {
+        "bot": "health-coach_dev (removed)",
+        "owner": 1,
+        "silent": 0,
+        "slow": 0,
+        "answers": 2,
+        "errors": 0,
+        "not_delivered": 0,
+        "stuck_results": 0,
+        "same_minute_owner": 0,
+        "activity": 4,
+        "longest_wait_s": 31,
+        "open_questions": 0,
+        "oldest_question_min": 0,
+        "promises": 0,
+        "name": "health-coach_dev",
+        "removed": true,
+        "turns": 2,
+        "k_tokens": 256,
+        "k_per_turn": 128,
+        "share_pct": 2
+      }
+    ],
+    "totals": {
+      "owner": 16,
+      "silent": 0,
+      "slow": 1,
+      "answers": 29,
+      "errors": 2,
+      "not_delivered": 0,
+      "stuck_results": 0,
+      "promises": 1,
+      "activity": 105,
+      "open_questions": 4
+    },
+    "failedStarts": null,
+    "failedStartsReason": "Installed scorecard does not implement failed_starts; local modified copy was correctly rejected by live-copy guard.",
+    "longestFirstSignWaitSeconds": 86,
+    "activeBotsWithWindowActivity": 2,
+    "archivedBotsWithWindowActivity": 2
+  },
+  "measurementLimits": [
+    "Counts are heuristics, not disjoint incidents or proof of end-to-end completion.",
+    "Zero traffic is no coverage. Scorecard includes archived conversations with activity.",
+    "Open-question age and stuck-result age use collection-time now, not fixed window end; questions resolved after window are not visible to window-local matching.",
+    "Slow threshold is 15 minutes, which misses shorter harmful delays. First sign accepts later activity and is not a strict per-request delivery latency.",
+    "JSON scorecard returns before tap-trace summary, so unanswered button/tap transport failures are not counted here.",
+    "Token interval/turn counts do not count actual model requests.",
+    "Model engine routing, authenticated delivery rendering, phone/browser transport, and exact provider start are unverified by inventory.",
+    "No prompts, rules, raw chats, credentials, environment, or command arguments were output. Existing scorecard internally reads chats to calculate counters."
+  ],
+  "prioritizedUncoveredJourneys": [
+    {
+      "priority": 1,
+      "journey": "Question/approval button accepted once after reconnect or bridge restart",
+      "proof": "Exact owner/generation/question identity, duplicate taps, stale/withdrawn question, denial and cancellation; one admitted action and visible result in original chat."
+    },
+    {
+      "priority": 2,
+      "journey": "Helper completes but the original bot is paused, replaced, or receives newer instructions",
+      "proof": "Completion debt retained once, stale authority refused, no cross-chat delivery, publication recovered without repeated helper mutation."
+    },
+    {
+      "priority": 3,
+      "journey": "Provider limits, auth loss, transport interruption, and backup-provider selection",
+      "proof": "Unknown accepted execution never replays on fallback; explicit model/effort retained or truthful refusal; eventual visible actionable status."
+    },
+    {
+      "priority": 4,
+      "journey": "Owner sends several messages or cancels during work",
+      "proof": "Stable message/batch IDs and order, no dropped pending work, no old result overriding newer cancellation, no duplicate mutation."
+    },
+    {
+      "priority": 5,
+      "journey": "Archived bot, record-store migration, and idle bot receive a new authorized request",
+      "proof": "Canonical chat remains sole authority; unreadable store fails visibly, archived identity cannot silently reactivate, quiet bots excluded from success denominator."
+    },
+    {
+      "priority": 6,
+      "journey": "Final text, Hebrew question card, links, files and media reach original phone chat",
+      "proof": "Authenticated real channel readback and rendering with explicit origin/result identity; local ledger success alone does not pass."
+    }
+  ]
+}
