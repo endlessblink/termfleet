@@ -1747,7 +1747,8 @@ body:not(.chat):not(.bot-view) header{min-height:52px;padding-block:6px}
 .bots-home .bot-row:not([data-state=idle]) .room-last,.bots-home .bot-row.unread .room-last{grid-row:2}
 .bots-home .bots-actions{padding:24px 20px 4px}
 /* Noam 2026-11-07: "this small text shouldnt appear there" - the hover age ("8h ago") landed on top of the message text; the age now lives in the message's tooltip. */
-#main .bot-feed .msg>.msg-time{display:none}
+#main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
+#main .bot-feed .msg.user>.msg-time{justify-self:end}
 /* Waiting popup, quieter (Noam 2026-11-07: "still feels noisy and messy"): a small dot, the name, the question - the tag word and the action line stay out; a tap does the action. */
 .waiting-list .waiting-row{align-items:center;gap:12px;padding:12px 10px}
 .waiting-list .waiting-tag{flex:none;min-width:0;width:7px;height:7px;margin:0;border-radius:50%;background:var(--accent);font-size:0;line-height:0;color:transparent;overflow:hidden}
@@ -1956,7 +1957,7 @@ body.bot-view header .back:hover,.work-toggle:hover,.work-toggle[aria-expanded=t
 #main .bot-feed .msg>.msg-time{font:11px var(--mono);color:var(--q-faint);opacity:1}
 #main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:3;color:var(--q-faint)}
 #main .bot-feed .msg>.message-menu[open]{grid-column:1/-1}
-@media(hover:hover) and (pointer:fine){#main .bot-feed .msg>.msg-time{opacity:0;transition:opacity .15s}#main .bot-feed .msg:is(:hover,:focus-within)>.msg-time{opacity:1}#main .bot-feed .msg>.message-menu:not([open])>summary{opacity:0;transition:opacity .15s}#main .bot-feed .msg:hover>.message-menu>summary,#main .bot-feed .msg>.message-menu>summary:focus-visible{opacity:1}}
+@media(hover:hover) and (pointer:fine){#main .bot-feed .msg>.message-menu:not([open])>summary{opacity:0;transition:opacity .15s}#main .bot-feed .msg:hover>.message-menu>summary,#main .bot-feed .msg>.message-menu>summary:focus-visible{opacity:1}}
 #main .bot-feed .msg-link{color:var(--text);text-decoration-color:var(--q-off);text-decoration-thickness:1px;text-underline-offset:4px}
 #main .bot-feed .msg-link::after{content:"\2197";margin-inline-start:6px;font-size:12px;color:var(--q-mid);text-decoration:none;display:inline-block}
 #main .bot-feed .link-copy{color:var(--q-faint)}
@@ -2124,7 +2125,8 @@ body.bot-view main>.bot-feed{max-width:720px}
 #main .bot-feed .msg.user>.bubble{justify-self:end;max-width:82%;text-align:end;color:var(--q-name)}
 #main .bot-feed .msg>.reply-of,#main .bot-feed .msg>.handoff-from,#main .bot-feed .msg>.delivery-details,#main .bot-feed .msg>.pending-delivery,#main .bot-feed .msg>.copy-fallback{grid-column:1;grid-row:auto;margin:0}
 #main .bot-feed .msg>.message-menu:not([open]){grid-row:1;grid-column:2;align-self:start}
-#main .bot-feed .msg>.msg-time{display:none}
+#main .bot-feed .msg>.msg-time{position:static;top:auto;inset-inline-start:auto;width:auto;display:block;grid-column:1;grid-row:auto;justify-self:start;font:11px/1.2 var(--mono);color:var(--q-faint);opacity:.72;margin:0}
+#main .bot-feed .msg.user>.msg-time{justify-self:end}
 #main .bot-feed :is(.steps-fold,.activity-details,.reply-details)>summary{display:inline-flex;align-items:center;gap:8px;min-height:30px;padding:0;border:0;background:none;color:var(--q-mid);font:14.5px var(--ui);list-style:none;cursor:pointer}
 #main .bot-feed .steps-fold.live{position:relative;padding-bottom:10px}
 #main .bot-feed .steps-fold.live .bot-progress{inset-inline:0;bottom:0}
@@ -5119,7 +5121,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     let html=folded.map(m=>{
       // Durable resolution audits feed question reconciliation, not the conversation.
       if(m.role==='question-resolution')return '';
-      const when=m.at?ago(m.at):'';
+      const when=m.at?(clockText(m.at)||ago(m.at)):'';
       if(m.repeated && (m.role==='terminal-ask' || m.role==='event'))return '';
       if(m.role==='handoff' && handoffSkip.has(m.id))return '';
       if(m.role==='bot' && m.duplicate)return '';   // the same reply twice in a row shows once (Noam: "אין שום סיבה לחזרה הזו")
@@ -5586,7 +5588,7 @@ async function openGroup(id){
     }
     const answering=members.filter(m=>m.answering);
     const html=data.messages.map(m=>{
-      const when=m.at?ago(m.at):'';
+      const when=m.at?(clockText(m.at)||ago(m.at)):'';
       if(m.guest)return guestReplyHtml(m,when);
       if(m.role==='operator')return messageHtml('user',m.text,ui('You','אתה'),when)+(Array.isArray(m.tagged) && !m.tagged.length?`<div class="untagged-note" dir="auto">${ui('No bot tagged, so nobody answers.','לא תויג בוט, אז אף אחד לא עונה.')}</div>`:'');
       return `<div class="room-system" dir="auto">${esc(m.text)}</div>`;

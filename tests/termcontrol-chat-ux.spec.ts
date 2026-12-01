@@ -56,6 +56,10 @@ test('chat UI hugs user bubble, attaches 👀 badge unclipped, and isolates LTR 
     });
 
     const bots = new Bots({ dir: path.join(configDir, 'bots') });
+    const botMsg = bots.append(id, {
+      role: 'bot',
+      text: 'בדקתי את הקבצים, הכל תקין.',
+    });
     const shortMsg = bots.append(id, {
       role: 'operator',
       text: 'תבדוק את /media/endlessblink/project וגם /grill-me בבקשה',
@@ -98,6 +102,30 @@ test('chat UI hugs user bubble, attaches 👀 badge unclipped, and isolates LTR 
     expect(await bdis.count()).toBeGreaterThanOrEqual(2);
     const firstBdiDir = await bdis.first().evaluate((el) => getComputedStyle(el).direction);
     expect(firstBdiDir).toBe('ltr');
+
+    const userTime = msgRow.locator('.msg-time');
+    await userTime.waitFor();
+    const userTimeStyle = await userTime.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { display: s.display, opacity: Number(s.opacity), text: el.textContent?.trim() || '' };
+    });
+    expect(userTimeStyle.display).not.toBe('none');
+    expect(userTimeStyle.opacity).toBeGreaterThan(0.5);
+    expect(userTimeStyle.text).toMatch(/\d{2}:\d{2}/);
+    const userTimeBox = await userTime.boundingBox();
+    expect(userTimeBox).toBeTruthy();
+    expect(userTimeBox!.y).toBeGreaterThanOrEqual(bubbleBox!.y + bubbleBox!.height - 2);
+
+    const botRow = page.locator(`[data-mid="${botMsg.id}"]`);
+    const botTime = botRow.locator('.msg-time');
+    await botTime.waitFor();
+    const botTimeStyle = await botTime.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { display: s.display, opacity: Number(s.opacity), text: el.textContent?.trim() || '' };
+    });
+    expect(botTimeStyle.display).not.toBe('none');
+    expect(botTimeStyle.opacity).toBeGreaterThan(0.5);
+    expect(botTimeStyle.text).toMatch(/\d{2}:\d{2}/);
 
     fs.mkdirSync('.captures', { recursive: true });
     await page.screenshot({ path: '.captures/phase4-chat-ux.png', fullPage: true });
