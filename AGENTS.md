@@ -18,15 +18,15 @@ Noam approved a full freeze until the bot foundation is proven on ONE bot in his
 
 ## Active Work Track — approved by Noam (28 Nov 2026)
 
-Follow this order strictly. Do not skip ahead or start side tracks while an earlier step is open:
+Check `MASTER_PLAN.md` (or run `node scripts/plan-door.mjs status`) for live task status, active items, and owner claims—never assume status from this file. Follow this standing sequence:
 
-1. **Unify the plan into one source of truth — DONE (28 Nov 2026):** All 6 open decisions (`D107`–`D112`) and consolidated post-1-Nov decisions (`D113`–`D120`) are recorded in `openspec/changes/rebuild-termcontrol-message-core/decisions.md`.
-2. **[ACTIVE] Close Slice 1 (`S1.7`) before anything else:** Prove `health-coach` end-to-end on the single conversation record in Noam's real chats, including fixing the conflicting rules blocking the Trust-prompt auto-answer and `TF-239` (orders not closing without `[met: n]`).
-3. **Reconcile Git branches and clean worktrees:** Merge/sync `codex/coach-single-record` and `codex/reliable-request-boundaries` with `main`, and prune stale worktrees from `.worktrees/` (56 worktrees / ~9.5 GB causing split issue registries and version drift).
-4. **Safe remote backup (explicit approval only):** `main` is ~975 commits ahead of `origin/main`. Back up to a private remote only after Noam's explicit confirmation (never push publicly).
+1. **Plan & decisions:** Consolidated decisions live in `openspec/changes/rebuild-termcontrol-message-core/decisions.md` (`D107`–`D120`).
+2. **Slice 1 (`S1.7`) before new features:** Prove `health-coach` end-to-end on the single conversation record in Noam's real chats (check `MASTER_PLAN.md` / `openspec/changes/rebuild-termcontrol-message-core/tasks.md` for live status).
+3. **Reconcile Git branches and clean worktrees:** Merge/sync `codex/coach-single-record` and `codex/reliable-request-boundaries` with `main`, and prune stale worktrees from `.worktrees/`.
+4. **Safe remote backup (explicit approval only):** Back up `main` to a private remote only after Noam's explicit confirmation (never push publicly).
 5. **Staged refactoring of oversized files (after Slice 1 is closed):**
    - **Immediate rule (stop-the-bloat):** Do not add new features or logic into oversized files; any change touching one extracts one whole cohesive piece and deletes its old counterpart in the same change (no duplication).
-   - **Order after Slice 1:** Core bot/chat layer first (`termcontrol/bridge/bots.mjs`, `termcontrol/app/index.html`, `termcontrol/bridge/server.mjs` — per the 16-piece map in `docs/handoffs/coach-slice1-report-2026-11-24.md`), then desktop support layer (`src/components/MagicCanvas.tsx`, `src/components/WorkbenchSidebar.tsx`, `src-tauri/src/pty.rs`, `src/stores/workspace.ts`, `src-tauri/src/commands.rs`).
+   - **Order:** Core bot/chat layer first (`termcontrol/bridge/bots.mjs`, `termcontrol/app/index.html`, `termcontrol/bridge/server.mjs` — per the 16-piece map in `docs/handoffs/coach-slice1-report-2026-11-24.md`), then desktop support layer (`src/components/MagicCanvas.tsx`, `src/components/WorkbenchSidebar.tsx`, `src-tauri/src/pty.rs`, `src/stores/workspace.ts`, `src-tauri/src/commands.rs`).
 
 ### Parallel Lane Ownership (Noam, 28 Nov 2026 — DO NOT COLLIDE)
 - **Antigravity owns:** (1) Pruning stale, clean, merged worktrees in `.worktrees/` (never touching `coach-record`), and (2) Desktop map & terminal reliability fixes in `src/` and `src-tauri/` (under D107).

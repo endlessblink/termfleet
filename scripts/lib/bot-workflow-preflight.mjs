@@ -9,7 +9,11 @@ import { fileURLToPath } from "node:url";
 const CHECKER = "tools/check_bot_workflow.py";
 const here = dirname(fileURLToPath(import.meta.url));
 export function fleetCheckerCandidates(env = process.env) {
-  const out = [resolve(here, "../../../../bots+automation/bots-directory", CHECKER)];
+  const out = [
+    resolve(here, "../../../../bots+automation/bots-directory", CHECKER),
+    resolve(process.cwd(), "../bots+automation/bots-directory", CHECKER),
+    resolve(process.cwd(), "../../bots+automation/bots-directory", CHECKER),
+  ];
   try {
     const saved = JSON.parse(readFileSync(join(env.XDG_CONFIG_HOME || join(env.HOME || "", ".config"), "termfleet/fleet.json"), "utf8"));
     if (saved?.botsDirectory) out.push(resolve(saved.botsDirectory, CHECKER));

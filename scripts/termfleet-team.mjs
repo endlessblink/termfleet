@@ -832,6 +832,7 @@ async function main(argv) {
         for (const note of started.notes) out(note);
         recordTeamDelivery(recordActionEvidence, { bot_id: process.env.TERMFLEET_BOT_ID, terminal_id: made.childPaneId, delivery, request_ids: reqs.ids, state: started.started ? 'received' : 'failed', started: started.started });
         if (!started.started) {
+          recordHelper({ paneId: made.childPaneId, ended: true, endReason: 'start-timeout' });
           recordInBot({ role: 'handoff', pane: made.childPaneId, to: 'a new terminal agent', text: `NOT started: ${started.message}`.slice(0, 600) });
           fail(`The new terminal (${made.childPaneId}) did NOT start its task. ${started.message}`, 3);
         }

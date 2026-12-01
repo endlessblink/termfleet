@@ -22,7 +22,7 @@
 @font-face {
   font-family: "Hack";
   font-style: normal;
-  font-weight: 700;
+  font-weight: 500;
   font-display: block;
   src: url("./fonts/hack/Hack-Bold.ttf") format("truetype");
 }
@@ -36,7 +36,7 @@
 @font-face {
   font-family: "Hack";
   font-style: italic;
-  font-weight: 700;
+  font-weight: 500;
   font-display: block;
   src: url("./fonts/hack/Hack-BoldItalic.ttf") format("truetype");
 }

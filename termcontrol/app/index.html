@@ -717,11 +717,11 @@ body.chat{--incoming:var(--surface-2);--outgoing:color-mix(in srgb,var(--surface
 body.chat main .msg{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 44px;column-gap:4px;row-gap:4px;margin:0 0 14px;min-width:0}
 body.chat main .msg>.bubble{grid-column:1;grid-row:1;min-width:0}
 body.chat main .msg>.delivery-details,body.chat main .msg>.pending-delivery,body.chat main .msg>.copy-fallback{grid-column:1/-1}
-body.chat main .msg.user{margin-left:12%;margin-right:0;grid-template-columns:44px minmax(0,1fr)}
+body.chat main .msg.user{margin-inline-start:12%;margin-inline-end:0;grid-template-columns:44px minmax(0,1fr)}
 body.chat main .msg.user>.bubble{grid-column:2;border:0;background:var(--outgoing);border-radius:22px;padding:12px 14px;font-size:16px;line-height:1.6}
 body.chat main .msg.user>.message-menu:not([open]){grid-column:1}
 body.chat main .msg.user>.message-menu[open]>summary{inset-inline-start:auto;inset-inline-end:auto;left:0;right:auto}
-body.chat main .msg:not(.user){margin-left:0;margin-right:4%}
+body.chat main .msg:not(.user){margin-inline-start:0;margin-inline-end:4%}
 body.chat main .msg.assistant>.bubble{background:var(--incoming);border:0;border-radius:22px;padding:13px 14px;font-size:16px;line-height:1.65;letter-spacing:0}
 body.chat main .msg:not(.user)>.message-menu[open]>summary{inset-inline-start:auto;inset-inline-end:auto;left:auto;right:0}
 :root:dir(rtl) body.chat main .msg.user{grid-template-columns:minmax(0,1fr) 44px}
@@ -1247,7 +1247,7 @@ body.chat main .msg .message-menu:not([open])>summary{opacity:.3;transition:opac
 body.chat main .msg:hover .message-menu>summary,body.chat main .msg .message-menu>summary:focus-visible{opacity:1}
 @media(max-width:480px){
   body.chat main{padding:14px 10px 12px}
-  body.chat main .msg.user{margin-left:2%}
+  body.chat main .msg.user{margin-inline-start:2%}
   .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
 /* Slim bot chat header (Noam 2026-10-20, option B + menu): one 56px line in bot chats only. */
@@ -4497,6 +4497,7 @@ function botDialog(existing,data,{only=null}={}){
   if(ownButton)ownButton.onclick=()=>{cwdInput.value='';showChosen();};
   let browsing=null;
   const folderCall=async(url,options)=>{const r=await fetch(url,{...options,signal:AbortSignal.timeout(10000)});const d=await r.json();if(!r.ok)throw new Error(d.error || ui('That did not work.','זה לא עבד.'));return d;};
+  const localizeFolderError=msg=>{const m=String(msg||'');const map={'That folder path is not valid.':'נתיב התיקייה אינו תקין.','Give the full folder path, starting with / or ~.':'יש להזין נתיב תיקייה מלא, המתחיל ב-/ או ב-~.','That folder does not exist.':'התיקייה הזו לא קיימת.','That is a file, not a folder.':'זה קובץ, לא תיקייה.','That folder cannot be opened.':'אי אפשר לפתוח את התיקייה הזו.','Use a plain name for the new folder (no / and not starting with a dot).':'יש להשתמש בשם רגיל לתיקייה החדשה (בלי / ובלי נקודה בהתחלה).','Use a plain name for the new folder.':'יש להשתמש בשם רגיל לתיקייה החדשה.','Something with that name is already there.':'כבר קיים פריט בשם הזה.','Could not make the folder there.':'לא ניתן ליצור את התיקייה שם.'};return ui(m,map[m]||m);};
   const showFolder=view=>{
     browsing=view;folderErr.textContent='';
     folderBox.querySelector('.folder-use').textContent=ui('Use this folder','להשתמש בתיקייה הזו');
@@ -4506,7 +4507,7 @@ function botDialog(existing,data,{only=null}={}){
     list.innerHTML=view.dirs.length?view.dirs.map(d=>`<button type="button" data-cwd="${esc(d.cwd)}"><span aria-hidden="true">▸</span><bdi dir="auto">${esc(d.name)}</bdi></button>`).join(''):`<p class="folder-none">${ui('No folders inside.','אין תיקיות בפנים.')}</p>`;
     list.querySelectorAll('button').forEach(b=>{b.onclick=()=>openFolder(b.dataset.cwd);});
   };
-  const openFolder=async under=>{try{showFolder(await folderCall('/api/bot/folders?under='+encodeURIComponent(under)));}catch(e){folderErr.textContent=e.message;}};
+  const openFolder=async under=>{try{showFolder(await folderCall('/api/bot/folders?under='+encodeURIComponent(under)));}catch(e){folderErr.textContent=localizeFolderError(e.message);}};
   const pickFolder=cwd=>{cwdInput.value=cwd;showChosen();openFolder(cwd);};
   let folderLoaded=false,allKnown=[],searchTimer=null;
   const recentBox=folderBox.querySelector('.folder-recent'),recentLabel=folderBox.querySelector('.folder-recent-label');
@@ -4526,7 +4527,7 @@ function botDialog(existing,data,{only=null}={}){
       allKnown=Array.isArray(data.known)?data.known:[];
       renderRecent(allKnown,ui('Recent projects','פרויקטים אחרונים'));
       if(startCwd)await openFolder(startCwd);else showFolder(data);
-    }catch(e){folderErr.textContent=e.message;folderLoaded=false;}
+    }catch(e){folderErr.textContent=localizeFolderError(e.message);folderLoaded=false;}
   };
   folderBox.addEventListener('toggle',()=>{if(folderBox.open)loadFolders();});
   cwdInput.oninput=()=>{
@@ -4561,7 +4562,7 @@ function botDialog(existing,data,{only=null}={}){
   const makeNew=async()=>{
     const name=form.elements.newfolder.value.trim();if(!name || !browsing)return;
     try{const made=await folderCall('/api/bot/folder/new',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({under:browsing.path,name})});form.elements.newfolder.value='';newBox.hidden=true;cwdInput.value=made.folder;showChosen();showFolder(made);}
-    catch(e){folderErr.textContent=e.message;}
+    catch(e){folderErr.textContent=localizeFolderError(e.message);}
   };
   folderBox.querySelector('.folder-make').onclick=makeNew;
   form.elements.newfolder.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();makeNew();}});
@@ -5011,6 +5012,11 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       const response=await fetch('/api/bot/send',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,sendId:entry.sendId,text:entry.text,images:entry.images || [],...(entry.files?.length?{files:entry.files}:{}),...(entry.answerTo?{answerTo:entry.answerTo,questionAnswer:entry.questionAnswer}:{}),...(entry.replyTo?{replyTo:entry.replyTo.id}:{}),...(entry.replyTo?.media?{replyMedia:entry.replyTo.media.href}:{}),...(entry.listTo?{listTo:entry.listTo,choices:entry.choices}:{})}),signal:AbortSignal.timeout(20000)});
       const result=await response.json();
       if(!response.ok || result.ok===false)throw Object.assign(new Error(result.error),{deliveryUncertain:result.previousOutcome==='unknown' || result.uncertain===true || result.held===true || result.message?.sendId===entry.sendId || response.status>=500});
+      if(result.sent===false){
+        pendingSends.splice(pendingSends.indexOf(entry),1);
+        note(result.notice || ui('That question is already closed.','השאלה כבר נסגרה.'),false);
+        entry.delivering=false;render();return;
+      }
       if(entry.uncertain && !(result.ok===true && result.message?.sendId===entry.sendId))throw Object.assign(new Error(ui('The saved message could not be confirmed.','לא ניתן לאשר שההודעה נשמרה.')),{deliveryUncertain:true});
       pendingSends.splice(pendingSends.indexOf(entry),1);
       if(entry.listTo)forgetBotListDraft(entry.listTo);
@@ -6457,8 +6463,12 @@ function tapLostReason(button,x,y){
   return 'no click arrived';
 }
 let tapDown=null;
-document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
-document.addEventListener('click',event=>{if(tapDown && event.target.closest?.(TAP_BUTTONS))tapDown.clicked=true;},true);
+const cancelTapDown=()=>{if(tapDown){tapDown.cancelled=true;tapDown=null;}};
+document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false,cancelled:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked && !mine.cancelled)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
+document.addEventListener('pointermove',event=>{if(tapDown && (Math.abs(event.clientX-tapDown.x)>10 || Math.abs(event.clientY-tapDown.y)>10))cancelTapDown();},true);
+document.addEventListener('pointercancel',cancelTapDown,true);
+document.addEventListener('scroll',cancelTapDown,true);
+document.addEventListener('click',event=>{if(tapDown && event.target.closest?.(TAP_BUTTONS)){tapDown.clicked=true;tapDown=null;}},true);
 window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,tapLostReason};
 // Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps
 // (done of total) when it has a task list; with none it only moves, and says no percentage.

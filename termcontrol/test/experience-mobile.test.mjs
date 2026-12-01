@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 import { localAppModule } from './fixtures/local-app-modules.mjs';
 
 // Full synthetic work scene; no production transcripts, tasks or calendar calls.
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
-const out=path.resolve('.captures/termcontrol-mobile/dark');fs.mkdirSync(out,{recursive:true});
+const out=path.resolve(process.env.TC_VISUAL_DIR || '.captures/termcontrol-mobile/dark');
+try{fs.mkdirSync(out,{recursive:true});}catch{fs.mkdirSync(path.join(os.tmpdir(),'termcontrol-mobile/dark'),{recursive:true});}
 const fixedNow=Date.parse('2026-10-04T09:14:00Z');
 const pane={id:'demo-day',project:'freelance-desk',provider:'claude',cwd:'/synthetic/freelance-desk',task:'היום וההצעה ל־North Studio',turn:'waiting',updatedAt:fixedNow};
 const other={id:'demo-payments',project:'freelance-desk',provider:'codex',task:'בדיקת בקשות ותשלומים',lastLine:'פרטי החשבונית מוכנים לבדיקה',turn:'idle',updatedAt:fixedNow-600000};

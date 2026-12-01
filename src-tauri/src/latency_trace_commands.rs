@@ -40,10 +40,11 @@ pub fn start_daemon_input_worker() {
                 );
                 if let Err(error) = write_daemon_input_stream(
                     &mut streams,
-                    payload.id,
+                    payload.id.clone(),
                     payload.data,
                     payload.seq_ids,
                 ) {
+                    streams.remove(&payload.id);
                     eprintln!("terminal workspace daemon input write failed: {error}");
                     trace_terminal_latency("tauri.daemon.input.worker.write.failed", &error);
                 } else {
@@ -81,7 +82,10 @@ fn write_daemon_input_stream(
                     &format!("id={id} seq_ids={seq_ids:?} error={error}"),
                 );
             }
-            Err(error) => return Err(error.to_string()),
+            Err(error) => {
+                streams.remove(&id);
+                return Err(error.to_string());
+            }
         }
     }
 

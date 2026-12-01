@@ -390,8 +390,8 @@ export function TerminalCanvas({
     const range = selectionRef.current;
 
     const { width, height, dpr } = cellRef.current;
-    const cellW = width * dpr;
-    const cellH = height * dpr;
+    const cellW = Math.round(width * dpr);
+    const cellH = Math.round(height * dpr);
     if (range) {
       octx.fillStyle = theme.selectionOverlay ?? "rgba(90, 140, 220, 0.35)";
       for (let row = 0; row < buffer.rows; row += 1) {

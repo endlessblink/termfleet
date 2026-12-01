@@ -1,3 +1,4 @@
+import { getProviderCommand } from "./providerConfig.ts";
 import type { AgentProvider } from "./types";
 
 export type ResumableAgentProvider = Exclude<AgentProvider, "shell">;
@@ -98,7 +99,7 @@ export function agentReconnectCommand(target: AgentRecoveryTarget): string {
     case "opencode":
       return `opencode --session ${target.sessionId}`;
     case "agy":
-      return `TC_CONFIG_DIR="\${TC_CONFIG_DIR:-$HOME/.config/termcontrol}" MASTER_PLAN_HOME="\${MASTER_PLAN_HOME:-$HOME/.local/share/master-plan}" agy --resume ${target.sessionId}`;
+      return `TC_CONFIG_DIR="\${TC_CONFIG_DIR:-$HOME/.config/termcontrol}" MASTER_PLAN_HOME="\${MASTER_PLAN_HOME:-$HOME/.local/share/master-plan}" ${getProviderCommand("agy")} --resume ${target.sessionId}`;
   }
 }
 

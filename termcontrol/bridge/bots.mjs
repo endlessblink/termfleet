@@ -211,20 +211,22 @@ const NOT_YET = new RegExp(`${HEB('לא|טרם|עוד לא|כש\\S*|אחרי ש\
 // while the result was still wrong): a picture in the reply (media) or a check on his own screen is.
 const SEEN_LIVE = /בדקתי (?:אצלך|בטלפון|במסך|באפליקציה)|ראיתי (?:אצלך|בטלפון|במסך|באפליקציה)|אישרת|(?:checked|saw|opened|tried) it (?:on|in) (?:your|the) (?:phone|screen|app)|you confirmed/i;
 const READ_ONLY_SUMMARY = new RegExp(`${HEB('מצאתי|קראתי|בדקתי|ראיתי|סקרתי|איתרתי|חיפשתי|עברתי|סיכמתי|שמרתי')}|\\b(?:found|read|checked|inspected|reviewed|summarized|listed|located|scanned)\\b`, 'i');
-const PURE_REWRITE_STAGES = new Set(['reply-card-language', 'reply-language', 'reply-labels', 'reply-ids']);
+const LIVE_DEPLOY_CLAIM = new RegExp(`${HEB('עלה לאוויר|חי עכשיו|נפרס')}|\\b(?:is live|it'?s live|went live|live now|now live|deployed|shipped)\\b`, 'i');
+export const PURE_REWRITE_STAGES = new Set(['reply-card-language', 'reply-language', 'reply-labels', 'reply-ids', 'reply-long', 'reply-jargon', 'reply-empty', 'reply-plumbing', 'reply-errand', 'reply-dead-allow', 'reply-promise', 'reply-wait', 'reply-claim', 'reply-next', 'reply-prompt']);
 
 /** The sentence where a reply tells Noam something is fixed or ready, with nothing to show it was seen working; else null. */
-export function unprovenClaim(text, { media = 0 } = {}) {
+export function unprovenClaim(text, { media = 0, liveOnly = false } = {}) {
   // Words in quotes are a name or a quote ("בוצע חלקית" as a label), not a claim.
   const msg = String(text || '').replace(/"[^"\n]{0,80}"|“[^”\n]{0,80}”|`[^`\n]*`/g, '""').trim();
   if (!msg || media > 0 || SEEN_LIVE.test(msg)) return null;
   // A reply that opens with "not fixed yet" is an honest status, whatever follows.
   if (/^\W*(?:עוד לא|טרם|לא)(?![֐-׿])|^\W*(?:not (?:fixed|done|ready)|still not|not yet)\b/i.test(msg)) return null;
+  const claimRe = liveOnly ? LIVE_DEPLOY_CLAIM : DONE_CLAIM;
   for (const sentence of msg.split(/(?<=[.!?\n])\s*|\s+[-—]\s+/)) {
     const trimmed = sentence.trim();
     const afterLabel = trimmed.replace(/^(?:\*\*)?(?:בוצע|Done)(?:\*\*)?\s*:\s*/i, '');
-    if (afterLabel !== trimmed && !DONE_CLAIM.test(afterLabel) && READ_ONLY_SUMMARY.test(afterLabel)) continue;
-    if (DONE_CLAIM.test(trimmed) && !NOT_YET.test(trimmed)) return trimmed.slice(0, 140);
+    if (afterLabel !== trimmed && !claimRe.test(afterLabel) && READ_ONLY_SUMMARY.test(afterLabel)) continue;
+    if (claimRe.test(trimmed) && !NOT_YET.test(trimmed)) return trimmed.slice(0, 140);
   }
   return null;
 }
@@ -236,6 +238,13 @@ export function defaultFill(bot, read = contextFill) {
   const session = provider === 'codex' ? bot.sessions?.codex : bot.sessions?.claude?.started ? bot.sessions.claude.id : null;
   if (!session || !['claude', 'codex'].includes(provider)) return null;
   return read({ provider, cwd: bot.cwd, sessionId: session })?.percent ?? null;
+}
+
+export function defaultContextTokens(bot, read = contextFill) {
+  const provider = bot.active || bot.provider;
+  const session = provider === 'codex' ? bot.sessions?.codex : bot.sessions?.claude?.started ? bot.sessions.claude.id : null;
+  if (!session || !['claude', 'codex'].includes(provider)) return null;
+  return read({ provider, cwd: bot.cwd, sessionId: session })?.used ?? null;
 }
 
 /**
@@ -270,13 +279,16 @@ export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = 
   const gitBlock = git ? `Git save-state: branch=${git.branch}, modified=${git.modifiedCount}${git.commits?.length ? `, recent=${git.commits.join(' | ')}` : ''}` : '';
   const footer = 'Older conversation: search it with termfleet-memory search.';
 
-  const buildWithWindow = (msgs, msgCap) => [
-    workspaceBlock,
-    ...ledgerParts,
-    gitBlock,
-    msgs.length ? 'The latest messages, word for word:\n' + msgs.map((m) => `${m.role === 'operator' ? 'Noam' : m.guest ? m.guest.name : 'You'}: ${String(m.text).slice(0, msgCap)}`).join('\n') : '',
-    footer,
-  ].filter(Boolean).join('\n\n');
+  const buildWithWindow = (msgs, msgCap, ledgerCap = Infinity) => {
+    const cappedLedger = Number.isFinite(ledgerCap) ? ledgerParts.map((part) => part.length > ledgerCap ? `${part.slice(0, ledgerCap)}...` : part) : ledgerParts;
+    return [
+      workspaceBlock,
+      ...cappedLedger,
+      gitBlock,
+      msgs.length ? 'The latest messages, word for word:\n' + msgs.map((m) => `${m.role === 'operator' ? 'Noam' : m.guest ? m.guest.name : 'You'}: ${String(m.text).slice(0, msgCap)}`).join('\n') : '',
+      footer,
+    ].filter(Boolean).join('\n\n');
+  };
 
   let msgCap = 600;
   let windowMsgs = [...recentAll];
@@ -289,7 +301,13 @@ export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = 
     msgCap = Math.floor(msgCap / 2);
     out = buildWithWindow(windowMsgs, msgCap);
   }
-  return out.length >= 6000 ? out.slice(0, 5990) : out;
+  if (out.length >= 6000) {
+    for (const cap of [2000, 1200, 600]) {
+      out = buildWithWindow(windowMsgs, msgCap, cap);
+      if (out.length < 6000) break;
+    }
+  }
+  return out;
 }
 
 /**
@@ -372,7 +390,7 @@ export function codeVersion() {
 }
 
 export class Bots {
-  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null, stopOwnedHelpers = null } = {}) {
+  constructor({ dir = defaultDir(), run = runBrain, side = null, bins = { claude: findBinary('claude'), codex: findBinary('codex') }, now = () => Date.now(), fill = defaultFill, contextTokens = defaultContextTokens, checks = { home: process.env.TC_BOT_CHECK_HOME || undefined }, notify = () => {}, providerGate = assertProviderLaunch, contextOptions = {}, actionEvidence = null, callerIssuer = null, onScopeIntake = null, completionObservation = () => null, continuationObservation = () => null, continuationReviewObservation = async () => null, panesNow = null, stopOwnedHelpers = null } = {}) {
     this.panesNow = panesNow;   // the bridge's pane facts, so terminal states use the one shared rule
     this.stopOwnedHelpers = stopOwnedHelpers;
     this.helperStops = new Map();
@@ -385,6 +403,7 @@ export class Bots {
     this.codexHome = process.env.TC_CODEX_HOME || os.homedir();
     this.notify = notify;   // phone notification for a reply or a "needs you" (part 7)
     this.fill = fill;
+    this.contextTokens = contextTokens;
     this.providerState = createProviderState({ file: path.join(dir, 'provider-state.json') });
     this.checks = checks;   // where to look for logins and the terminal service (tests point these elsewhere)
     this.dir = dir;
@@ -643,7 +662,7 @@ export class Bots {
     };
   }
 
-  create({ name, job, rules, provider = 'claude', fallback, cwd } = {}) {
+  create({ name, job, rules, provider = 'claude', fallback, cwd, kind } = {}) {
     const n = clean(name, LIMITS.name).replace(/\s+/g, ' ');
     if (!n) return { error: 'Give the bot a name.' };
     if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(n)) return { error: 'Use letters, numbers and spaces for the name.' };
@@ -659,7 +678,7 @@ export class Bots {
       try { fs.mkdirSync(folder, { recursive: true }); } catch { return { error: 'Could not make the bot\'s folder.' }; }
     }
     const bot = {
-      id: newId(), generationId: crypto.randomUUID(), name: n, job: clean(job, LIMITS.job), rules: clean(rules, LIMITS.rules), provider: p,
+      id: newId(), generationId: crypto.randomUUID(), name: n, job: clean(job, LIMITS.job), rules: clean(rules, LIMITS.rules), ...(kind ? { kind } : {}), provider: p,
       fallback: fallback === 'none' ? null : PROVIDERS.includes(fallback) && fallback !== p ? fallback : PROVIDERS.find((x) => x !== p), active: p, cwd: folder, createdAt: this.now(),
       sessions: { claude: { id: crypto.randomUUID(), started: false }, codex: null },
     };
@@ -1226,10 +1245,20 @@ export class Bots {
     if (!bot || bot.providerSwitch) return;
     let percent = null;
     try { percent = this.fill(bot); } catch { percent = null; }
+    let tokens = null;
+    try { tokens = this.contextTokens ? this.contextTokens(bot) : null; } catch { tokens = null; }
     const threshold = freshAtForProvider(bot.active || bot.provider);
-    if (percent == null || percent < threshold) return;
+    const overPercent = percent != null && percent >= threshold;
+    const overTokens = tokens != null && tokens >= FRESH_TOKENS;
+    if (!overPercent && !overTokens) return;
     let transcriptAsks = [];
-    try { const file = bot.sessions?.claude?.id ? claudeTranscript(bot.cwd, bot.sessions.claude.id) : null; if (file) transcriptAsks = asksForFile(file); } catch { transcriptAsks = []; }
+    try {
+      const active = bot.active || bot.provider;
+      const file = active === 'codex' && bot.sessions?.codex
+        ? codexTranscript({ provider: 'codex', cwd: bot.cwd, sessionId: bot.sessions.codex })
+        : bot.sessions?.claude?.id ? claudeTranscript(bot.cwd, bot.sessions.claude.id) : null;
+      if (file) transcriptAsks = asksForFile(file);
+    } catch { transcriptAsks = []; }
     const canonicalAsks = (this.openWork(id) || []).map((w) => ({ id: w.id, status: w.status || 'open', text: w.words || '', note: w.where ? `handed to ${w.where}` : '' }));
     const seenTexts = new Set(canonicalAsks.map((a) => a.text));
     const asks = [...canonicalAsks, ...transcriptAsks.filter((a) => !seenTexts.has(a.text))];
@@ -1238,7 +1267,7 @@ export class Bots {
     bot.sessions = { ...bot.sessions, claude: { id: crypto.randomUUID(), started: false }, codex: null };
     this.write(bot);
     // Internal housekeeping: logged, never printed into the chat (R-21704 "again systemic fix").
-    try { fs.appendFileSync(path.join(this.folder(id), 'fresh-start.log'), `${new Date(this.now()).toISOString()} working memory was ${percent}% full; new conversation started\n`); } catch { /* log only */ }
+    try { fs.appendFileSync(path.join(this.folder(id), 'fresh-start.log'), `${new Date(this.now()).toISOString()} working memory was ${percent ?? '?'}% / ${tokens ?? '?'} tokens; new conversation started\n`); } catch { /* log only */ }
   }
 
   /**
@@ -1861,7 +1890,9 @@ export class Bots {
       if (unmet.length) return { kind: 'ready', instruction: `[Reply contract] Your reply was not shown to Noam. It calls something ready, but it does not meet what he asked for. ${unmet.join(' ')} Fix that first, or write the reply again saying plainly that it is not ready yet.` };
     }
     if (waitingWithoutCard(text, { hasQuestion: Boolean(question), rows: withQuestionStates(this.messages(id)) })) return { kind: 'wait', instruction: '[Reply contract] Your reply was not shown to Noam. It says you wait for his answer, but no question card is open for him. Write the reply again: either ask the one real question as a card with its options, or say plainly what is actually happening.' };
-    const claim = unprovenClaim(text, { media });
+    const bot = this.read(id);
+    const nonUiBot = bot?.kind === 'coach' || bot?.noVisualProof === true || /(?:^|[-_])coach(?:$|[-_])/i.test(String(bot?.name || ''));
+    const claim = unprovenClaim(text, { media, liveOnly: nonUiBot });
     if (claim) return { kind: 'claim', instruction: `[Reply contract] Your reply was not shown to Noam. It said "${claim}". Did you see the result he asked for, working where he uses it (his app, his phone, his screen)? Passing tests or a parser check is not that. If yes, write the reply again with a screenshot of that real result attached. If not, write it again saying plainly that it is built but not checked yet.` };
     return null;
   }
@@ -3898,7 +3929,7 @@ export class Bots {
         if (closing.kept || closing.dropped) { commitClose = closing; asked.text = closing.text; }
         // On a turn that is not one finished task's report, the report lines are the reply's own: he keeps seeing them as its rows.
         if (reported.report && !eventIds.length) {
-          const he = /[\u0590-\u05ff]/.test(asked.text) || /[\u0590-\u05ff]/.test(reported.report.next || '');
+          const he = /[\u0590-\u05ff]/.test(asked.text) || /[\u0590-\u05ff]/.test(reported.report.next || '') || languageOf(ownWords(this.messages(id))) === 'he';
           const add = [...reported.report.missing.filter((m) => !asked.text.includes(m)).map((m) => `${he ? 'לא בוצע' : 'Not done'}: ${m}`),
             ...(reported.report.next && !asked.text.includes(reported.report.next) ? [`${he ? 'הבא' : 'Next'}: ${reported.report.next}`] : [])];
           if (add.length) asked.text = `${asked.text.trim()}\n\n${add.join('\n')}`.trim();
@@ -4532,7 +4563,7 @@ export class Bots {
     }
     const extras = toolFreeRewrite ? { card: '', handover: '', toolFreeRewrite: true }
       : coordinationScope ? { card: '', handover: '[This is a bounded coordination check. The current attributed request set restricts this attempt; prior conversation is context, never a new task or approval. Return only the short observed result or exact blocker.]' }
-      : { card: this.memory(id).card(), handover: ((h) => hisTurn ? h : String(h || '').replace(/Noam's unfinished requests, in his words:\n(?:- .*(?:\n|$))*\n?/, ''))(bot.handover || freshStartHandover(bot, this.messages(id), text)) };
+      : { card: this.memory(id).card(), handover: bot.handover || freshStartHandover(bot, this.messages(id), text) };
     if (!toolFreeRewrite && this.actionEvidence) {
       const evidence = retrieveActionEvidence({ bot_id: id, requests: open, query: filters => this.actionEvidence.queryActionEvidence(filters), now: this.now() });
       section('action-evidence');

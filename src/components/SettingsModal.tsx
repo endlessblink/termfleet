@@ -306,7 +306,7 @@ export function SettingsModal({
             }}
           >
             <Settings size={16} aria-hidden="true" />
-            <span style={{ fontSize: 14.5, fontWeight: 600 }}>הגדרות</span>
+            <span style={{ fontSize: 14.5, fontWeight: 500 }}>הגדרות</span>
           </div>
 
           {TABS.map((tab) => {
@@ -365,7 +365,7 @@ export function SettingsModal({
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 600 }}>
+              <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 500 }}>
                 {TABS.find((t) => t.id === activeTab)?.label}
               </h2>
               <div
@@ -416,7 +416,7 @@ export function SettingsModal({
                   <div
                     style={{
                       fontSize: 11.5,
-                      fontWeight: 600,
+                      fontWeight: 500,
                       color: "var(--text-secondary, #8e8e98)",
                       letterSpacing: "0.02em",
                     }}
@@ -430,7 +430,7 @@ export function SettingsModal({
                   <div
                     style={{
                       fontSize: 11.5,
-                      fontWeight: 600,
+                      fontWeight: 500,
                       color: "var(--text-secondary, #8e8e98)",
                       letterSpacing: "0.02em",
                     }}

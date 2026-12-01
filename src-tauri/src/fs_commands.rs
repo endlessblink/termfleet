@@ -89,9 +89,63 @@ pub fn fs_pick_project_folder(current_path: Option<String>) -> Result<Option<Str
     ))
 }
 
+fn validate_contained_path(raw: &str, allowed_roots: &[PathBuf]) -> Result<PathBuf, String> {
+    if raw.trim().is_empty() || raw.contains('\0') {
+        return Err("Invalid empty or null filesystem path".to_string());
+    }
+    let candidate = PathBuf::from(raw);
+    if !candidate.is_absolute() {
+        return Err("Filesystem path must be absolute".to_string());
+    }
+    if candidate.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return Err("Parent directory traversal (..) is not allowed".to_string());
+    }
+    if candidate.parent().is_none() {
+        return Err("Refusing filesystem root path".to_string());
+    }
+    let resolved = if candidate.exists() {
+        fs::canonicalize(&candidate).map_err(|e| e.to_string())?
+    } else if let Some(parent) = candidate.parent() {
+        if parent.exists() {
+            let cp = fs::canonicalize(parent).map_err(|e| e.to_string())?;
+            match candidate.file_name() {
+                Some(name) => cp.join(name),
+                None => cp,
+            }
+        } else {
+            candidate.clone()
+        }
+    } else {
+        candidate.clone()
+    };
+    let canonical_roots: Vec<PathBuf> = allowed_roots
+        .iter()
+        .filter_map(|r| fs::canonicalize(r).ok().or_else(|| Some(r.clone())))
+        .collect();
+    if canonical_roots.iter().any(|root| resolved.starts_with(root)) {
+        Ok(resolved)
+    } else {
+        Err(format!("Path is outside allowed workspace/user roots: {}", resolved.display()))
+    }
+}
+
+fn default_allowed_fs_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(home) = dirs::home_dir() {
+        roots.push(home);
+    }
+    let config = user_config::load();
+    for configured in user_config::project_roots(&config) {
+        roots.push(PathBuf::from(configured));
+    }
+    roots.push(std::env::temp_dir());
+    roots.push(PathBuf::from("/media"));
+    roots
+}
+
 #[tauri::command]
 pub fn fs_list_dir(path: String) -> Result<Vec<FileEntry>, String> {
-    let dir = PathBuf::from(path);
+    let dir = validate_contained_path(&path, &default_allowed_fs_roots())?;
     let read_dir = fs::read_dir(&dir).map_err(|error| error.to_string())?;
     let mut entries = Vec::new();
 
@@ -233,7 +287,7 @@ pub(crate) fn walk_project_folders(dir: &std::path::Path, depth: usize, found: &
 
 #[tauri::command]
 pub fn fs_create(path: String, is_dir: bool) -> Result<(), String> {
-    let path = PathBuf::from(path);
+    let path = validate_contained_path(&path, &default_allowed_fs_roots())?;
     if is_dir {
         fs::create_dir_all(&path).map_err(|error| error.to_string())
     } else {
@@ -248,11 +302,11 @@ pub fn fs_create(path: String, is_dir: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub fn fs_rename(path: String, new_name: String) -> Result<String, String> {
-    if new_name.contains('/') || new_name.trim().is_empty() {
+    if new_name.contains('/') || new_name.contains('\\') || new_name.contains('\0') || new_name == "." || new_name == ".." || new_name.trim().is_empty() {
         return Err("New name must be a single non-empty path segment".to_string());
     }
 
-    let source = PathBuf::from(path);
+    let source = validate_contained_path(&path, &default_allowed_fs_roots())?;
     let target = source
         .parent()
         .ok_or_else(|| "Cannot rename path without a parent".to_string())?
@@ -263,7 +317,7 @@ pub fn fs_rename(path: String, new_name: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn fs_delete(path: String) -> Result<(), String> {
-    let path = PathBuf::from(path);
+    let path = validate_contained_path(&path, &default_allowed_fs_roots())?;
     if path.parent().is_none() {
         return Err("Refusing to delete a filesystem root".to_string());
     }
@@ -278,6 +332,7 @@ pub fn fs_delete(path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn fs_read_file(path: String) -> Result<String, String> {
+    let path = validate_contained_path(&path, &default_allowed_fs_roots())?;
     fs::read_to_string(path).map_err(|error| error.to_string())
 }
 
@@ -352,6 +407,19 @@ mod cover_tests {
         assert_eq!(read_project_cover_from_dir(&tmp, "missing").unwrap(), None);
         assert_eq!(read_project_cover_from_dir(&tmp, "../etc/passwd").unwrap(), None);
 
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn validate_contained_path_rejects_traversal_and_outside_roots() {
+        let tmp = std::env::temp_dir().join(format!("tf-contain-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        let roots = vec![tmp.clone()];
+        assert!(validate_contained_path(&tmp.join("file.txt").to_string_lossy(), &roots).is_ok());
+        assert!(validate_contained_path("/etc/passwd", &roots).is_err());
+        assert!(validate_contained_path(&format!("{}/../etc/passwd", tmp.display()), &roots).is_err());
+        assert!(validate_contained_path("/", &roots).is_err());
         let _ = fs::remove_dir_all(&tmp);
     }
 }

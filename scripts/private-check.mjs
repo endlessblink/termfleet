@@ -2,7 +2,7 @@
 // D97: the private end-to-end check for anything that touches Claude/provider switching or bot moves.
 // Fake providers only (real AI blocked), private bridge and headless phone, never a live bot.
 // On success it writes the marker that tf-release ship needs for this exact commit.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -86,13 +86,20 @@ if (suite.passedOnRerun.length) console.log(`Failed, then passed on the rerun (r
 if (!suite.ok) await reportFailure({ status: 1, stdout: '', stderr: `The whole suite does not hold:\n${suite.reasons.join('\n')}` }, 'Whole suite');
 // Synthetic fixtures only: list, switch on, open the new screen, send a fake
 // answer and switch off for each supported identity. No real bot data is copied.
+const runMoveBot = (botId) => new Promise((resolve) => {
+  const child = spawn(process.execPath, ['scripts/private-move-check.mjs', botId], { cwd: repo, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  let stdout = '', stderr = '';
+  const timer = setTimeout(() => { child.kill('SIGTERM'); resolve({ botId, status: null, signal: 'SIGTERM', stdout, stderr }); }, 400000);
+  child.stdout.on('data', (d) => { stdout += d; });
+  child.stderr.on('data', (d) => { stderr += d; });
+  child.on('close', (status, signal) => { clearTimeout(timer); resolve({ botId, status, signal, stdout, stderr }); });
+});
 const moves = [];
-for (const botId of PRIVATE_MOVE_BOTS) {
-  const botArg = [botId];
-  const mv = spawnSync(process.execPath, ['scripts/private-move-check.mjs', ...botArg], { cwd: repo, env, encoding: 'utf8', timeout: 400000 });
-  if (mv.status !== 0) await reportFailure(mv, `Private move check for ${botId}`);
+const moveResults = await Promise.all(PRIVATE_MOVE_BOTS.map(runMoveBot));
+for (const mv of moveResults) {
+  if (mv.status !== 0) await reportFailure(mv, `Private move check for ${mv.botId}`);
   console.log((mv.stdout || '').trim().split('\n').slice(-3).join('\n'));
-  moves.push({ botId, exitCode: mv.status, stdout: mv.stdout });
+  moves.push({ botId: mv.botId, exitCode: mv.status, stdout: mv.stdout });
 }
 // The real send into a terminal (manager, 26 Nov): a private terminal service, a managed stand-in helper keeping the real receiver
 // record, a private bridge. Every send-door step is judged here, not only by the rehearsal's stand-in, which never types.

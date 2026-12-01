@@ -71,7 +71,8 @@ test('ordinary mobile choices advance one of three questions and confirm only a 
  const cookie=setup.headers.get('set-cookie').split(';')[0];
  const request=async(url,payload)=>{const response=await fetch(base+url,{headers:{cookie,...(payload?{'content-type':'application/json'}:{})},...(payload?{method:'POST',body:JSON.stringify(payload)}:{})});return {status:response.status,body:await response.json()};};
  const browser=await chromium.launch();t.after(()=>browser.close());
- const out=path.resolve('.captures/termcontrol-mobile/choice-oct05');fs.mkdirSync(out,{recursive:true});
+ let out=path.resolve(process.env.TC_VISUAL_DIR || '.captures/termcontrol-mobile/choice-oct05');
+ try{fs.mkdirSync(out,{recursive:true});}catch{out=path.join(root,'choice-oct05');fs.mkdirSync(out,{recursive:true});}
  for(const width of [320,390,430,1280]){
   reset(String(width),true);const startWrites=writes.length;
   const context=await browser.newContext({viewport:{width,height:900},locale:'en-GB',isMobile:width<600,hasTouch:width<600});

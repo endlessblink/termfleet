@@ -1,4 +1,4 @@
-<!-- termfleet-plan-generation:946; current evidence view -->
+<!-- termfleet-plan-generation:970; current evidence view -->
 # Tasks
 
 Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice opens when the previous one passes on Noam's real use (scorecard + his own try), never on tests alone. Each slice has one owning agent at a time (D14). Checks run with real AI blocked.
@@ -206,6 +206,18 @@ Build order is enforced (D80, D81): ONLY Slice 1 may be started. A later slice o
 - [x] 6.2 Switch the default link only with Noam's approval after the scorecard improves; verified by reading back the live version — Progress: Agent&#45;verified Done by local user:endlessblink at 2026&#45;11&#45;30T06:51:09.750Z: default switch approved by Noam on 30 Nov after clean real&#45;use&#45;scorecard and private&#45;move&#45;check; commit 6b7bb479. Owner acceptance and real&#45;use evidence are separate. <!-- termfleet-plan-progress-raw:LSBbIF0gNi4yIFN3aXRjaCB0aGUgZGVmYXVsdCBsaW5rIG9ubHkgd2l0aCBOb2FtJ3MgYXBwcm92YWwgYWZ0ZXIgdGhlIHNjb3JlY2FyZCBpbXByb3ZlczsgdmVyaWZpZWQgYnkgcmVhZGluZyBiYWNrIHRoZSBsaXZlIHZlcnNpb24= -->
 
 ## Workflow follow-up
+- [ ] AUDIT.1 P0: Resolve standing-rule contradictions between bot-run.mjs, reply-contract.mjs, bot-questions.mjs, and bots.mjs (Try/לנסות vs ENGLISH_LABEL, Waiting for Noam, length/format, question placement/repeat, ETA, termfleet-asks, unprovenClaim on non-UI bots); verified by prompt-guard lint test and 24h scorecard
+- [ ] AUDIT.2 P0: Fix 489k/turn token burn by making all holdForCorrection formatting/claim/wait retries toolFreeRewrite=true and enforcing FRESH_TOKENS against lastStepContextTokens; verified by unit test and scorecard <150k/turn
+- [ ] AUDIT.3 P0: Fix context handover drift in bots.mjs so event/routine wakes never strip open requests, handoverText budgets sections without truncating recent messages, and freshStartIfFull passes Codex session IDs to asksForFile; verified by 5-reset fake-provider test
+- [ ] AUDIT.4 P1: Fix mobile phone tap loss and silent drops by cancelling tapDown on pointercancel/pointermove/scroll in index.html and surfacing result.notice + refresh when server.mjs returns sent:false (question-closed); verified by Playwright 375x812 test
+- [ ] AUDIT.5 P1: Fix Hebrew/RTL layout and untranslated mobile UI in index.html and bot-folders.mjs (logical CSS margins/borders, localized folder errors, folder picker auto-select/hint); verified by Playwright 375x812 and 1440x900 RTL checks
+- [ ] AUDIT.6 P1: Fix bwrap .captures/ EROFS crashes in tests, burn down the 66 masked failures in scripts/lib/suite-baseline.json, and parallelize private-check.mjs stages; verified by timed private-check.mjs <5 min
+- [ ] AUDIT.7 P1: Fix helper delegation races and flag conflicts in termfleet-team.mjs and bot-workflow-preflight.mjs (cleanup on confirmStarted timeout, reconcile --continuation-scope flags, cwd-independent preflight path); verified by unit tests
+- [ ] AUDIT.8 P1: Harden security and release boundaries: pass extraRoots via --add-dir to Claude in bot-run.mjs, add canonical path containment to fs_commands.rs, and snapshot termcontrol/data into releases; verified by Rust and Node unit tests
+- [ ] AUDIT.9 P2: Prevent desktop terminal input worker head-of-line blocking and silent drops in latency_trace_commands.rs (emit Tauri error event on dropped input and evict closed streams); verified by Rust unit test
+- [ ] AUDIT.10 P2: Fix agy --resume in src/lib/agentReconnect.ts to use getProviderCommand('agy') from providers.json instead of hardcoding agy; verified by unit test
+- [ ] AUDIT.11 P2: Fix TerminalCanvas drawSelectionOverlay integer DPR rounding, remove hidden horizontal scroll on MagicCanvas project strip, and enforce Rubik 300/400/500 weights; verified by verify:typography and verify:canvas-all
+- [ ] AUDIT.12 P3: Reconcile/prune .worktrees/coach-record (7.1 GB) and old release cache (3.8 GB), and extract cohesive seams from bots.mjs, pty.rs, and index.html; verified by cargo test, private-check, and reduced line counts
 
 - Write the remaining specs (bot behaviour D16/D17/D21/D26/D28/D29; service, release and phone extras D27/D35/D36/D37) and add their task groups before those pieces start.
 - Archive the change after switch-over.
