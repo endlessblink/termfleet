@@ -505,7 +505,7 @@ test('after a Codex turn the bot records which brief its conversation has', asyn
 test('every bot is told to keep going on safe work and to stop only for real reasons', () => {
   const brief = brainBrief({ id: 'b', name: 'Coach', job: 'health coach', rules: '' }, {});
   assert.match(brief, /Keep going:[^\n]*do it now[^\n]*Never stop to ask for his go/);
-  assert.match(brief, /Waiting for Noam[^\n]*only for spending money, posting publicly, messaging people, deleting/);
-  assert.match(brief, /Go ahead buttons[^\n]*only/);
+  assert.match(brief, /Never end with a "Waiting for Noam" sentence; when you truly need his yes \(spending money, posting publicly, messaging people, deleting/);
+  assert.match(brief, /ask with a `\[question\]` card/);
   assert.doesNotMatch(brief, /say plainly that it is waiting for Noam\./, 'no open-ended permission to stop');
 });
