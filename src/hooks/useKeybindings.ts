@@ -1,4 +1,13 @@
-import { cycleRecentTerminal, focusNextAttentionTerminal, recentTerminalCycle } from "../lib/terminalNavigationActions";
+import {
+  cycleRecentTerminal,
+  cycleSortActiveGroup,
+  focusGroupByIndex,
+  focusListTerminal,
+  focusNextAttentionTerminal,
+  moveActiveTerminalInGroup,
+  recentTerminalCycle,
+} from "../lib/terminalNavigationActions";
+import { digitShortcutIndex } from "../lib/terminalNavigation";
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWorkspaceStore, createNewTab, splitActivePane, closeActivePane } from "../stores/workspace";
@@ -59,15 +68,41 @@ export function useKeybindings() {
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       // Reserved cockpit chords also work inside terminals. Plain terminal control
       // keys retain their existing guard below. A modal/form owns its keyboard.
-      if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey &&
-          !e.getModifierState("AltGraph") &&
-          !document.querySelector('[role="dialog"][aria-modal="true"]')) {
-        if (["PageDown", "PageUp", "Home", "n", "N"].includes(e.key)) {
-          e.preventDefault(); e.stopImmediatePropagation();
-          if (e.key === "PageDown" || e.key === "PageUp") cycleRecentTerminal(e.key === "PageDown" ? 1 : -1);
-          else if (e.key === "Home") focusNextAttentionTerminal();
-          else window.dispatchEvent(new CustomEvent("workspace:new-agent-terminal"));
+      if (e.ctrlKey && e.altKey && !e.metaKey && !e.getModifierState("AltGraph")) {
+        if (e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          moveActiveTerminalInGroup(e.key === "ArrowUp" ? -1 : 1);
           return;
+        }
+        if (!e.shiftKey) {
+          const groupIdx = digitShortcutIndex(e);
+          if (groupIdx !== null) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            focusGroupByIndex(groupIdx);
+            return;
+          }
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            focusListTerminal(e.key === "ArrowUp" ? -1 : 1);
+            return;
+          }
+          if (e.key === "s" || e.key === "S" || e.code === "KeyS") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            cycleSortActiveGroup();
+            return;
+          }
+          if (["PageDown", "PageUp", "Home", "n", "N"].includes(e.key)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (e.key === "PageDown" || e.key === "PageUp") cycleRecentTerminal(e.key === "PageDown" ? 1 : -1);
+            else if (e.key === "Home") focusNextAttentionTerminal();
+            else window.dispatchEvent(new CustomEvent("workspace:new-agent-terminal"));
+            return;
+          }
         }
       }
 

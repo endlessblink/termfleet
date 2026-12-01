@@ -212,9 +212,11 @@ export function MapPanel({
   const focusCanvasNode = (node: CanvasNode) => {
     const zoom = node.type === "terminal" ? 1 : canvasState.viewport.zoom;
     selectCanvasNode(node.id);
-    const nextX =
-      node.type === "terminal" ? 18 - node.x * zoom : 320 - node.x * zoom;
-    const nextY = 120 - node.y * zoom;
+    const shellRect = document.querySelector<HTMLElement>("[data-magic-canvas-shell]")?.getBoundingClientRect();
+    const width = shellRect?.width || window.innerWidth;
+    const height = shellRect?.height || window.innerHeight;
+    const nextX = width / 2 - (node.x + node.width / 2) * zoom;
+    const nextY = height / 2 - (node.y + node.height / 2) * zoom;
     updateCanvasViewport({
       zoom,
       x: node.type === "terminal" && zoom === 1 ? Math.round(nextX) : nextX,
@@ -589,11 +591,12 @@ export function MapPanel({
     syncSidebarCardOrder(cardOrderKey ? cardOrderKey.split("|") : []);
   }, [cardOrderKey, syncSidebarCardOrder]);
   const [draggingGroupKey, setDraggingGroupKey] = useState<string | null>(null);
-  const dropGroupOnto = (targetKey: string) => {
-    if (!draggingGroupKey || draggingGroupKey === targetKey) return;
+  const dropGroupOnto = (targetKey: string, explicitSource?: string) => {
+    const sourceKey = explicitSource || draggingGroupKey;
+    if (!sourceKey || sourceKey === targetKey) return;
     const order = bucketOrderKey.split("|");
-    const place = order.indexOf(draggingGroupKey) < order.indexOf(targetKey) ? "after" : "before";
-    reorderSidebarGroups(draggingGroupKey, targetKey, place, order);
+    const place = order.indexOf(sourceKey) < order.indexOf(targetKey) ? "after" : "before";
+    reorderSidebarGroups(sourceKey, targetKey, place, order);
   };
   const manualNodes = useMemo(() => {
     const custom = orderCanvasNodesByManualOrder(visibleNodes, manualOrder);
@@ -610,16 +613,17 @@ export function MapPanel({
   }, [visibleNodes, manualOrder, manualOrderBy, tabs]);
 
   type MapListItem =
-    | { kind: "header"; key: string; projectKey: string; label: string }
+    | { kind: "header"; key: string; projectKey: string; label: string; groupNumber?: number }
     | { kind: "node"; node: CanvasNode };
   const mapListItems: MapListItem[] =
     sortMode === "project"
-      ? projectBuckets.flatMap((bucket) => [
+      ? projectBuckets.flatMap((bucket, bucketIndex) => [
           {
             kind: "header" as const,
             key: `header-${bucket.key}`,
             projectKey: bucket.key,
             label: bucket.label,
+            groupNumber: bucketIndex < 9 ? bucketIndex + 1 : undefined,
           },
           ...bucket.nodes.map((node) => ({ kind: "node" as const, node })),
         ])
@@ -839,26 +843,45 @@ export function MapPanel({
                     data-flip-key={item.key}
                     data-map-project-key={item.projectKey}
                     draggable={sortMode === "project" && item.projectKey !== "__unassigned__"}
+                    onContextMenu={(event) => {
+                      if (item.projectKey === "__unassigned__") return;
+                      const group = groups.find((candidate) => candidate.id === item.projectKey);
+                      if (group) {
+                        event.preventDefault();
+                        onOpenProjectMenu(event, group);
+                      }
+                    }}
                     onDragStart={(event) => {
                       setDraggingGroupKey(item.projectKey);
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData("text/plain", `group:${item.projectKey}`);
                     }}
                     onDragOver={(event) => {
+                      if (item.projectKey === "__unassigned__") return;
                       if (draggingGroupKey && draggingGroupKey !== item.projectKey) {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                      } else if (!draggingGroupKey && event.dataTransfer.types.includes("text/plain")) {
                         event.preventDefault();
                         event.dataTransfer.dropEffect = "move";
                       }
                     }}
                     onDrop={(event) => {
-                      if (!draggingGroupKey) return;
+                      const raw = event.dataTransfer.getData("text/plain");
+                      const dtSource = raw.startsWith("group:") ? raw.slice(6) : "";
+                      const sourceKey = draggingGroupKey || dtSource;
+                      if (!sourceKey) return;
                       event.preventDefault();
-                      dropGroupOnto(item.projectKey);
+                      dropGroupOnto(item.projectKey, sourceKey);
                       setDraggingGroupKey(null);
                     }}
                     onDragEnd={() => setDraggingGroupKey(null)}
                     style={{
                       ...styles.sectionLabel,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 6,
                       ...(draggingGroupKey === item.projectKey ? { opacity: 0.45 } : null),
                       scrollMarginTop: 8,
                       transition: "color var(--motion-med)",
@@ -869,10 +892,30 @@ export function MapPanel({
                     data-testid="map-project-group-header"
                     className="map-side-group"
                   >
-                    {groups.find((group) => group.id === item.projectKey)?.emoji
-                      ? `${groups.find((group) => group.id === item.projectKey)?.emoji} `
-                      : ""}
-                    {item.label}
+                    <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {groups.find((group) => group.id === item.projectKey)?.emoji
+                        ? `${groups.find((group) => group.id === item.projectKey)?.emoji} `
+                        : ""}
+                      {item.label}
+                    </span>
+                    {item.groupNumber !== undefined && (
+                      <span
+                        data-testid={`map-group-shortcut-${item.groupNumber}`}
+                        title={`Jump to group (Ctrl+Alt+${item.groupNumber})`}
+                        style={{
+                          fontSize: 10,
+                          lineHeight: "14px",
+                          padding: "0 4px",
+                          borderRadius: 4,
+                          border: "1px solid var(--border-subtle)",
+                          color: "var(--text-tertiary, var(--text-secondary))",
+                          opacity: 0.75,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {item.groupNumber}
+                      </span>
+                    )}
                   </div>
                 );
               }

@@ -1,5 +1,6 @@
-import {authoritativeSessionView,pendingSessionQuestionView} from "./sessionStateAdapter";
-import type { Tab } from './types';
+import { authoritativeSessionView, pendingSessionQuestionView } from "./sessionStateAdapter";
+import { projectBucketsByManualOrder } from "./mapNodeOrdering";
+import type { CanvasNode, Group, Tab } from './types';
 
 /** Operator focus only. Unknown history keeps its existing relative order. */
 export function recentTerminalIds(tabs: Tab[]): string[] {
@@ -51,7 +52,132 @@ export function terminalAttentionTargets(tabs: Tab[]): TerminalAttentionTarget[]
   })).sort((a,b)=>({approval:0,waiting:1,completed:2}[a.kind]-{approval:0,waiting:1,completed:2}[b.kind])||a.eventAt-b.eventAt);
 }
 
-export function isTerminalNavigationShortcut(event: Pick<KeyboardEvent,'ctrlKey'|'altKey'|'metaKey'|'shiftKey'|'key'>) {
-  return event.ctrlKey && event.altKey && !event.metaKey && !event.shiftKey &&
-    ['PageDown','PageUp','Home','n','N'].includes(event.key);
+export interface OrderedTerminalBucket {
+  key: string;
+  label: string;
+  nodeIds: string[];
+  tabIds: string[];
+}
+
+export function orderedMapTerminalBuckets(
+  nodes: CanvasNode[],
+  tabs: Tab[],
+  groups: Group[],
+  manualOrder: string[],
+  groupOrder: string[],
+): { buckets: OrderedTerminalBucket[]; flatTabIds: string[] } {
+  const terminalNodes = nodes.filter((node) => node.type === "terminal" && node.terminalTabId);
+  if (terminalNodes.length === 0) {
+    return {
+      buckets: tabs.length ? [{ key: "__all__", label: "All", nodeIds: [], tabIds: tabs.map((tab) => tab.id) }] : [],
+      flatTabIds: tabs.map((tab) => tab.id),
+    };
+  }
+  const rawBuckets = projectBucketsByManualOrder(terminalNodes, tabs, groups, manualOrder, {
+    unassignedLabel: "Unassigned",
+    groupOrder,
+  });
+  const buckets: OrderedTerminalBucket[] = rawBuckets
+    .map((bucket) => ({
+      key: bucket.key,
+      label: bucket.label,
+      nodeIds: bucket.nodes.map((node) => node.id),
+      tabIds: bucket.nodes.map((node) => node.terminalTabId as string),
+    }))
+    .filter((bucket) => bucket.tabIds.length > 0);
+  return {
+    buckets,
+    flatTabIds: buckets.flatMap((bucket) => bucket.tabIds),
+  };
+}
+
+export function adjacentTerminalInList(
+  flatTabIds: string[],
+  activeTabId: string | null,
+  direction: 1 | -1,
+): string | null {
+  if (!flatTabIds.length) return null;
+  const idx = activeTabId ? flatTabIds.indexOf(activeTabId) : -1;
+  if (idx === -1) return direction === 1 ? flatTabIds[0] : flatTabIds[flatTabIds.length - 1];
+  return flatTabIds[(idx + direction + flatTabIds.length) % flatTabIds.length];
+}
+
+export function groupJumpTarget(
+  buckets: OrderedTerminalBucket[],
+  groupIndex0Based: number,
+  activeTabId: string | null,
+  groups: Group[],
+): string | null {
+  const bucket = buckets[groupIndex0Based];
+  if (!bucket || bucket.tabIds.length === 0) return null;
+  const currentIdx = activeTabId ? bucket.tabIds.indexOf(activeTabId) : -1;
+  if (currentIdx !== -1) {
+    return bucket.tabIds[(currentIdx + 1) % bucket.tabIds.length];
+  }
+  const group = groups.find((candidate) => candidate.id === bucket.key);
+  if (group?.lastActiveTabId && bucket.tabIds.includes(group.lastActiveTabId)) {
+    return group.lastActiveTabId;
+  }
+  return bucket.tabIds[0];
+}
+
+export function sortedGroupNodeOrder(
+  nodes: CanvasNode[],
+  tabs: Tab[],
+  manualOrder: string[],
+  groupKey: string,
+  sortBy: "recent" | "name",
+): string[] {
+  const terminalNodes = nodes.filter((node) => node.type === "terminal" && node.terminalTabId);
+  const nodeIds = terminalNodes.map((node) => node.id);
+  const tabsById = new Map(tabs.map((tab) => [tab.id, tab]));
+  const nodeById = new Map(terminalNodes.map((node) => [node.id, node]));
+  const order = [
+    ...manualOrder.filter((id) => nodeIds.includes(id)),
+    ...nodeIds.filter((id) => !manualOrder.includes(id)),
+  ];
+  const groupOf = (node: CanvasNode) => tabsById.get(node.terminalTabId ?? "")?.groupId ?? "__unassigned__";
+  const groupNodeIds = order.filter((id) => {
+    const node = nodeById.get(id);
+    return node && groupOf(node) === groupKey;
+  });
+  if (groupNodeIds.length < 2) return order;
+  const sortedGroupIds = [...groupNodeIds].sort((aId, bId) => {
+    const aTab = tabsById.get(nodeById.get(aId)?.terminalTabId ?? "");
+    const bTab = tabsById.get(nodeById.get(bId)?.terminalTabId ?? "");
+    if (sortBy === "recent") {
+      return (bTab?.lastUsedAt ?? 0) - (aTab?.lastUsedAt ?? 0) || aId.localeCompare(bId);
+    }
+    const aName = (aTab?.topicLabel || aTab?.title || "").toLowerCase();
+    const bName = (bTab?.topicLabel || bTab?.title || "").toLowerCase();
+    return aName.localeCompare(bName) || aId.localeCompare(bId);
+  });
+  let cursor = 0;
+  return order.map((id) => (groupNodeIds.includes(id) ? sortedGroupIds[cursor++] : id));
+}
+
+export function digitShortcutIndex(
+  event: Pick<KeyboardEvent, "key"> & { code?: string },
+): number | null {
+  if (event.code && /^Digit[1-9]$/.test(event.code)) {
+    return Number(event.code.slice(5)) - 1;
+  }
+  if (/^[1-9]$/.test(event.key)) {
+    return Number(event.key) - 1;
+  }
+  return null;
+}
+
+export function isTerminalNavigationShortcut(
+  event: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'metaKey' | 'shiftKey' | 'key'> & { code?: string },
+) {
+  if (!event.ctrlKey || !event.altKey || event.metaKey) return false;
+  if (event.shiftKey) {
+    return event.key === 'ArrowUp' || event.key === 'ArrowDown';
+  }
+  if (['PageDown', 'PageUp', 'Home', 'n', 'N', 'ArrowUp', 'ArrowDown', 's', 'S'].includes(event.key)) {
+    return true;
+  }
+  if (event.code === 'KeyS') return true;
+  return digitShortcutIndex(event) !== null;
 }

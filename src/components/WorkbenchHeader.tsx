@@ -13,6 +13,7 @@ import {
   FolderTree,
   GitBranch,
   Globe,
+  Keyboard,
   ListTodo,
   ListTree,
   Map,
@@ -112,6 +113,26 @@ export function WorkbenchHeader() {
   }, []);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [copyStatus, setCopyStatus] = useState("");
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!shortcutsOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (shortcutsRef.current && !shortcutsRef.current.contains(event.target as Node)) {
+        setShortcutsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShortcutsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [shortcutsOpen]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
@@ -707,6 +728,84 @@ export function WorkbenchHeader() {
           }}
         />
         <span className="workbench-command-shortcut" style={styles.commandShortcut}>Ctrl K</span>
+      </div>
+      <div ref={shortcutsRef} style={{ position: "relative", display: "inline-flex" }}>
+        <button
+          type="button"
+          className="workbench-copy-pane-details workbench-icon-button"
+          title="Keyboard shortcuts"
+          aria-label="Keyboard shortcuts"
+          aria-expanded={shortcutsOpen}
+          data-testid="header-shortcuts-button"
+          onClick={() => setShortcutsOpen((open) => !open)}
+        >
+          <Keyboard size={16} strokeWidth={1.7} />
+        </button>
+        {shortcutsOpen && (
+          <div
+            role="dialog"
+            aria-label="Keyboard shortcuts"
+            data-testid="header-shortcuts-popover"
+            style={{
+              position: "absolute",
+              top: "calc(100% + 8px)",
+              right: 0,
+              zIndex: 1200,
+              width: 310,
+              padding: "10px 12px",
+              borderRadius: 10,
+              background: "var(--surface-elevated, var(--surface-panel))",
+              border: "1px solid var(--border-strong)",
+              boxShadow: "0 12px 32px rgba(0, 0, 0, 0.35)",
+              color: "var(--text-primary)",
+              fontSize: 12,
+              lineHeight: 1.45,
+            }}
+          >
+            <div style={{ fontWeight: 500, marginBottom: 8, color: "var(--text-primary)" }}>
+              Terminal &amp; Map Shortcuts
+            </div>
+            <div style={{ display: "grid", gap: 6 }}>
+              {[
+                ["Ctrl+Alt+↑ / ↓", "Previous / next in list"],
+                ["Ctrl+Alt+1..9", "Jump to / cycle group 1–9"],
+                ["Ctrl+Alt+Shift+↑ / ↓", "Move terminal in group"],
+                ["Ctrl+Alt+S", "Sort group (recent / name)"],
+                ["Ctrl+Alt+PgUp / PgDn", "Cycle recent terminals"],
+                ["Ctrl+Alt+Home", "Next attention terminal"],
+                ["Ctrl+Alt+N", "New agent terminal"],
+                ["Ctrl+;", "Escape terminal focus"],
+                ["Ctrl+K", "Command palette"],
+              ].map(([keys, desc]) => (
+                <div
+                  key={keys}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <span style={{ color: "var(--text-secondary)" }}>{desc}</span>
+                  <kbd
+                    style={{
+                      fontFamily: "var(--font-ui)",
+                      fontSize: 11,
+                      padding: "1px 6px",
+                      borderRadius: 4,
+                      background: "var(--surface-rail)",
+                      border: "1px solid var(--border-subtle)",
+                      color: "var(--text-primary)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
       <button
         type="button"
