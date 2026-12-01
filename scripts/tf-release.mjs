@@ -41,7 +41,8 @@ function sharedLinks() {
   if (!live) throw Error('Existing live release data authority is unavailable; nothing was built.');
   const data = fs.realpathSync(path.join(live, 'termcontrol/data'));
   if (!fs.statSync(data).isDirectory()) throw Error('Existing live release data is not a directory; nothing was built.');
-  return { node_modules: path.join(repo, 'node_modules'), 'termcontrol/data': data };
+  const nodeModules = fs.existsSync(path.join(repo, 'node_modules')) ? fs.realpathSync(path.join(repo, 'node_modules')) : path.join(repo, 'node_modules');
+  return { node_modules: nodeModules, 'termcontrol/data': data };
 }
 const parts = RELEASE_PARTS;
 
