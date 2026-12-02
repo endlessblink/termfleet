@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { transportRecipient, validatePickupStore, validatePickupMutation } from './push-presentation-contract.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const states = new Set(['not-submitted', 'submitting', 'provider-accepted', 'revoked', 'suppressed', 'unknown']);
@@ -47,12 +48,14 @@ export function validatePushStore(data) {
         || row.state === 'provider-accepted' && !(row.status >= 200 && row.status < 300)))
       throw Error('Notification delivery record is invalid.');
   }
+  validatePickupStore(data);
   return data;
 }
 
 /** Every writer preserves accepted plans and can only advance an attempt. */
 export function validatePushMutation(before, next) {
   validatePushStore(next);
+  validatePickupMutation(before, next);
   if (before.storeId && before.storeId !== next.storeId) throw Error('Notification store identity cannot be replaced.');
   for (const previous of before.queue) {
     const entry = next.queue.find(row => row.id === previous.id);
@@ -150,7 +153,7 @@ async function submitRecipient(push, plan, recipient) {
   const claimed = changeDelivery(push, plan, recipient, (data, _entry, delivery) => {
     if (delivery.state !== 'not-submitted') return false;
     const current = data.subscriptions.find(sub => sub.id === recipient.id);
-    if (!current || !isDeepStrictEqual({ id: current.id, endpoint: current.endpoint, ownerId: current.ownerId }, recipient)) {
+    if (!current || !isDeepStrictEqual(transportRecipient(current), transportRecipient(recipient))) {
       delivery.state = 'revoked'; delivery.reason = 'recipient changed'; return false;
     }
     if (policy?.suppress || !plan.force && push.now() - push.lastSeenVisible < 60000) {

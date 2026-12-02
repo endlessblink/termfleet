@@ -84,7 +84,7 @@ export class Push {
       const previous = data.subscriptions.find(sub => sub.endpoint === endpoint && (sub.ownerId ?? null) === ownerId);
       const id = previous?.id || crypto.randomUUID();
       data.subscriptions = data.subscriptions.filter(sub => sub.endpoint !== endpoint);
-      data.subscriptions.push({ id, endpoint, ownerId, at: previous?.at ?? this.now() });
+      data.subscriptions.push({ id, endpoint, ownerId, at: previous?.at ?? this.now(), ...(previous?.pickup ? { pickup: structuredClone(previous.pickup) } : {}) });
       return { ok: true, id };
     });
   }
