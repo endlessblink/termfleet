@@ -2310,6 +2310,16 @@ export class Bots {
       && !isCorrectionFragment(said0)) {
       return this.waitInLine(id, msg, items, forBrain); // not a side answer: his own next turn
     }
+    // An explicit ordinary card answer is durable user input, not a speculative
+    // mid-turn side question. Persist its exact source before any response can
+    // race a turn ending or bridge shutdown. Consent and owner continuations
+    // keep their existing paths and checks.
+    if (owner && typed && !from && acceptedAnswer && asked && !questionTransfer && !questionClaim
+      && !asked.questionTaskBinding && !asked.goAhead && !consentQuestion(asked.question)
+      && !asked.question.options?.some(option=>/^\s*(?:כן|לא|אשר|אשרי|אפשר|דחה|דחי|עוד לא)(?=$|[^\p{L}\p{N}_])/u.test(String(option?.label??option)))
+      && !pictures.length && !attached.length && scopeIntent === null
+      && (this.running.has(id) || this.closing))
+      return this.waitInLine(id, msg, items, forBrain);
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
         const pendingSide = this.sides.get(id);
@@ -2333,8 +2343,8 @@ export class Bots {
   waitInLine(id, msg, items, forBrain) {
     this.queues.add(id, forBrain, { of: msg.id });
     if (this.running.has(id)) this.waitedFor.set(id, [...(this.waitedFor.get(id) || []), { msgId: msg.id, items: (items || []).map((it) => it?.id).filter(Boolean) }]);
-    else this.drain(id);
-    return { ok: true, message: msg, queued: this.running.has(id) };
+    else if (!this.closing) this.drain(id);
+    return { ok: true, message: msg, queued: this.closing || this.running.has(id) };
   }
 
   /**
