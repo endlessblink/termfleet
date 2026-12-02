@@ -73,8 +73,42 @@ Closure means completion or cancellation of the canonical work, not an
 acknowledgment or settled message-delivery debt. `RESOLVED_FOR_STOP` includes
 assigned/answered/waiting/partial and is not a launch-completion predicate.
 Existing source digests deliberately include requirement lifecycle events;
-do not weaken them globally. New admission needs an explicit permitted
-acknowledgment transition that retains exact owner scope and assignment.
-The90-second case must include the original bot turn ending, its acknowledgment
-arriving and message debt becoming answered while the launch remains pending.
-Canonical work completion/cancellation must separately revoke that admission.
+do not weaken them globally. Message waiting-row `answered` settles delivery
+debt; canonical requirement `answered` instead validates actual answer
+fulfillment and is not a generic acknowledgment. The90-second case must include
+the original bot turn ending, its acknowledgment arriving and waiting-row debt
+becoming answered while the canonical task remains pending/assigned. Canonical
+work fulfillment/cancellation must separately hold or revoke that admission;
+ready/locked states and approval changes cannot be normalized away.
+
+## Bounded native interface to agree
+
+Read-only source analysis confirms there is no useful bot-only startup repair:
+the existing exclusive native path freezes the30-second envelope in report
+intent, re-reads the original caller, fixes a model/effort-less profile and
+keeps consumption only in memory. Persisting a new pending admission by itself
+would still produce zero recovered starts. Do not claim it solves the incident.
+
+1. Capability lookup must identify versioned admission support, explicit
+   provider/model/effort and durable outcome lookup. Unknown/old schema means
+   unsupported; error text is not proof of safe retry.
+2. Consume one fixed start-entry/launch/admission digest with exact pane/tab,
+   profile/task and fresh effect envelope bound to the keeper. Validate current
+   source/Stop/policy under locks, then fence consumption durably before spawn.
+3. Lookup that same identity returns typed never-consumed/known-not-dispatched,
+   consumed-unknown or created with exact pane/runtime/profile. Keeper restart
+   must not convert consumed work into absence.
+4. Desktop transport preserves the same launch and pane identities; uncertain
+   creation admits readback/attachment only.
+
+After agreement, extend the existing `role:start-request` and `launchIntent` as
+the single prospective admission owner. Assignment/report records reference it;
+no new queue or duplicated immutable task is needed. `prepareStart` already
+has exact task/why/model/effort/project and durable readback, but protected turns
+currently return retained:false. The common first-owner path is the bounded
+initial case; ordinary intents and historical failures remain unchanged.
+
+States are admitted-pending, consumption-unknown, created/observed and
+revoked/fulfilled; pause is reversible. Native ownership and zero-live-session
+activation gates above remain unresolved. No admission-only test is live
+startup proof, and no additional live trial is justified before this contract.

@@ -100,6 +100,9 @@ node scripts/verify-fix.mjs termcontrol/test/notification-acceptance-boundary.te
 node --test termcontrol/test/notification-recovery.test.mjs termcontrol/test/push-delivery.test.mjs termcontrol/test/push.test.mjs termcontrol/test/engine-restart-correlation.test.mjs termcontrol/test/engine-recovery-order.test.mjs termcontrol/test/engine-lifecycle.test.mjs termcontrol/test/stuck-reaches-chat.test.mjs termcontrol/test/startup-maintenance.test.mjs termcontrol/test/automation-drain-server.test.mjs
 ```
 
-Immutable old/new, full release and packaged gates, deployment, client-specific
+Committed candidateb810aaa3ff passes exact D101 (`167893cd8e0da098`): the
+self-contained acceptance guard asserts the missing queue on deployedeca51c44b3
+and passes on the candidate. Immutable build passes (`3c81d285b195e4e1`). D97
+is running on the frozen revision; packaged smoke, deployment, client-specific
 display/readback and representative real-chat proof remain pending. Current
 actual model-call campaign remains12/10000.

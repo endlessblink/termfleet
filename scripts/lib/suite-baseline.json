@@ -148,14 +148,6 @@
   "test": "ordinary mobile choices advance one of three questions and confirm only a matching provider record"
  },
  {
-  "file": "termcontrol/test/owner-assignment-review-process.test.mjs",
-  "test": "private backup task survives a real status-turn acknowledgment and restart with one original-scope return"
- },
- {
-  "file": "termcontrol/test/owner-helper-return-process.test.mjs",
-  "test": "private authenticated Claude-configured Codex-backup owner intake and offline CLI return survive server restart once without unpausing"
- },
- {
   "file": "termcontrol/test/passive-delivery-observation-process.test.mjs",
   "test": "the real paused server observes a late receipt without dispatching or changing retained work"
  },

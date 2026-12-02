@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T03:04:58.768Z",
+  "updatedAt": "2026-12-02T03:11:46.901Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22251,8 +22251,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T03:04:58.768Z",
-          "note": "Notification acceptance candidate frozen03:02:16Z. FileChat and RecordChat private crash-before-enqueue reproduced durable answer with0 queued notice (expected1); repaired focused/adjacent89/89 archive95d804ddc9329186. Root self-contained guard2/2 archive1a323f9cd58adf1a. Immutable plan/recipients, strict adapter, queue CAS, unknown-send non-replay and registered drain reviewed; two local liveness findings fixed and read back. Syntax11 and diff pass. Exact immutable D101/D97, deployment, phone display/dedup and real-chat proof remain open; no actual model calls or live sends."
+          "at": "2026-12-02T03:11:46.901Z",
+          "note": "Separate test-only followup: two backup-provider fixtures selected active Codex in legacy bot.json while production reads canonical provider-state. RED2/4, corrected fixtures use existing canonical writer and explicit readback; root GREEN4/4 ce0acbb0516a00d8. Exact authority/scope/restart/single-return assertions unchanged. Remove only two now-passing baseline rows60 to58 on MAIN; immutable notification candidateb810aaa3ff keeps its60-row gate. No production or live/model changes."
         }
       ],
       "owner": "termfleet",
@@ -22363,6 +22363,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Notification acceptance candidate frozen03:02:16Z. FileChat and RecordChat private crash-before-enqueue reproduced durable answer with0 queued notice (expected1); repaired focused/adjacent89/89 archive95d804ddc9329186. Root self-contained guard2/2 archive1a323f9cd58adf1a. Immutable plan/recipients, strict adapter, queue CAS, unknown-send non-replay and registered drain reviewed; two local liveness findings fixed and read back. Syntax11 and diff pass. Exact immutable D101/D97, deployment, phone display/dedup and real-chat proof remain open; no actual model calls or live sends."
+        },
+        {
+          "at": "2026-12-02T03:11:46.901Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Separate test-only followup: two backup-provider fixtures selected active Codex in legacy bot.json while production reads canonical provider-state. RED2/4, corrected fixtures use existing canonical writer and explicit readback; root GREEN4/4 ce0acbb0516a00d8. Exact authority/scope/restart/single-return assertions unchanged. Remove only two now-passing baseline rows60 to58 on MAIN; immutable notification candidateb810aaa3ff keeps its60-row gate. No production or live/model changes."
         }
       ]
     },

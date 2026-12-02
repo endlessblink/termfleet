@@ -197,3 +197,26 @@ goal can close. Earlier chronological counts above are not current counters.
 See the linked sibling reports for the lost-ACK ordering proof, approval-report
 isolation release evidence and notification-recovery candidate. No live owner
 request has been replayed merely to fill this checklist.
+
+## Followup: canonical backup-provider fixtures
+
+A bounded diagnostic reproduced2/4 failures in owner-assignment-review-process
+and owner-helper-return-process: primary Codex cases passed; both configured
+Claude/Codex-backup cases failed before ownerTaskReturn existed. Their setup
+wrote `active:codex` into legacy bot.json while Bots.read correctly overlays
+canonical provider-state. The fixtures now call that existing provider-state
+writer, preserve all original fields, and assert the private path and actual
+readback before owner intake. All existing authority, scope, restart and
+single-return assertions remain unchanged; no production code changed.
+
+The builder's corrected cohort passes4/4; root independently confirms4/4 in
+archive `ce0acbb0516a00d8` with:
+
+```sh
+node --test termcontrol/test/owner-assignment-review-process.test.mjs termcontrol/test/owner-helper-return-process.test.mjs
+```
+
+Only those two exact resolved rows leave the MAIN failure baseline (60 to58).
+The notification release candidateb810aaa3ff remains frozen separately, with
+its original60-row baseline and its own full-suite gate. Focused fixture proof
+is not a new full-suite run or evidence of delivered behavior.

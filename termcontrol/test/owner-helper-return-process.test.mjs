@@ -1,4 +1,5 @@
 import {readBotState} from '../bridge/bot-stores.mjs';
+import {createProviderState,readBotJson} from '../bridge/provider-state.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -45,8 +46,14 @@ export class Bots extends Original {
  await start();assert.equal((await request('/api/bot/send',{})).status,401);
  const password='private-owner-fixture-password-42';const setup=await fetch(origin+'/setup',{method:'POST',redirect:'manual',headers:{origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({email:'fixture@example.test',password,confirm:password})});assert.equal(setup.status,302);const cookie=setup.headers.get('set-cookie').split(';')[0];
  const created=await request('/api/bots',{name:'Ordinary owner process',job:'Private isolated task',provider:backup?'claude':'codex',fallback:backup?'codex':'none',cwd:root},cookie);assert.equal(created.status,200);const {bot}=await created.json();
- // Prepare the private existing-backup fixture; no live provider or service is changed.
- if(backup){const initialFile=path.join(cfg,'bots',bot.id,'bot.json'),initial=JSON.parse(fs.readFileSync(initialFile,'utf8'));initial.active='codex';fs.writeFileSync(initialFile,JSON.stringify(initial));}
+  // Provider selection lives in its canonical store, not the legacy bot.json.
+  if(backup){
+   const providers=createProviderState({file:path.join(cfg,'bots','provider-state.json')});
+   assert.ok(providers.file.startsWith(root+path.sep),'only private provider state is changed');
+   const initial=providers.bot(bot.id);assert.equal(initial.provider,'claude');assert.equal(initial.fallback,'codex');
+   providers.setBot(bot.id,{...initial,active:'codex'});
+   assert.equal(readBotJson(path.join(cfg,'bots',bot.id)).active,'codex','the bridge sees the canonical backup selection before owner intake');
+  }
  const input={id:bot.id,text:'Produce the isolated artifact with one helper and verify its result.',sendId:'owner-process-once'};
  assert.equal((await request('/api/bot/send',input,cookie,'https://foreign.example')).status,403);
  assert.equal((await request('/api/bot/send',input,cookie)).status,200);
