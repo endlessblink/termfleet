@@ -8,10 +8,15 @@ export const commandDraft=(pane,command)=>{
  if(!['claude','codex'].includes(pane.provider)||pane.producing||['working','waiting'].includes(pane.turn))return null;
  const body=text.replace(/^!\s*/,'');return body?'!'+body:null;
 };
-export function mountMobileSessionControls({header,main,ui,current,closeSession,stageCommand,stopSession}) {
+export function mountMobileSessionControls({header,main,ui,current,closeSession,stageCommand,stopSession,detailNodes=[]}) {
  header.querySelector('.mobile-session-controls')?.remove();
  document.querySelector('#mobile-session-sheet')?.remove();
- const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';button.textContent=ui('Session controls','שליטה בסשן');button.setAttribute('aria-haspopup','dialog');header.append(button);
+ const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';const label=ui('Session controls','שליטה בסשן');button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>';button.setAttribute('aria-haspopup','dialog');header.append(button);
+ let restoreDetails=()=>{};
+ const takeDetails=holder=>{
+  const places=detailNodes.filter(node=>node?.parentNode).map(node=>{const marker=document.createComment('session-detail');node.before(marker);holder.append(node);return [node,marker]});
+  restoreDetails=()=>{for(const [node,marker] of places)marker.replaceWith(node);restoreDetails=()=>{}};
+ };
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  button.onclick=()=>{
   const opening=current();if(!opening||!matchMedia(phone).matches)return;
@@ -19,9 +24,10 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
   const now=()=>{const value=current();return value?.id===pin?value:null};
   const dialog=el('dialog');dialog.id='mobile-session-sheet';dialog.dir=document.documentElement.dir==='rtl'?'rtl':'ltr';dialog.setAttribute('aria-labelledby','mobile-session-title');
   document.body.append(dialog);const initial=ui('Session controls','שליטה בסשן');
-  const dismiss=()=>dialog.close();dialog.onclose=()=>{dialog.remove();button.focus({preventScroll:true})};
+  const dismiss=()=>{restoreDetails();dialog.close()};dialog.onclose=()=>{restoreDetails();dialog.remove();button.focus({preventScroll:true})};
   const action=(label,fn,detail='',danger=false)=>{const b=el('button');b.type='button';b.append(el('span',label));if(detail)b.append(el('small',detail));if(danger)b.className='mobile-session-danger';b.onclick=fn;return b};
   const panel=(title,...content)=>{
+   restoreDetails();
    const h=el('div');h.className='mobile-session-titlebar';
    const heading=el('h2',title);heading.id='mobile-session-title';
    const x=action('×',dismiss);x.setAttribute('aria-label',ui('Dismiss menu','סגירת התפריט'));h.append(heading,x);
@@ -61,11 +67,11 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
      for(const [selector,label] of [['[data-chat-step="-1"]',ui('Previous conversation','השיחה הקודמת')],['[data-chat-step="1"]',ui('Next conversation','השיחה הבאה')],['.theme-toggle',ui('Switch appearance','החלפת תצוגה בהירה או כהה')]]){
        const target=header.querySelector(selector);if(!target||target.disabled)continue;items.push(action(label,()=>{dismiss();header.querySelector(selector)?.click()}));
      }
-     panel(labels.details,name,meta,...items,prev())})),
+     const extra=el('div');extra.className='mobile-session-facts';panel(labels.details,name,meta,extra,...items,prev());takeDetails(extra)})),
     action(labels.close,pinnedAction(()=>{dialog.onclose=()=>dialog.remove();dismiss();closeSession(pin,button)}),ui('Ends the session','מסיים את הסשן'),true)
    );
   };
   menu();dialog.showModal();
  };
- return ()=>{button.remove();document.querySelector('#mobile-session-sheet')?.remove()};
+ return ()=>{restoreDetails();button.remove();document.querySelector('#mobile-session-sheet')?.remove()};
 }

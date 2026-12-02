@@ -6000,7 +6000,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   const controlsHeader=title.closest('header');
   unmountMobileSessionControls?.();
   unmountMobileSessionControls=mountMobileSessionControls({
-    header:controlsHeader,main,ui,
+    header:controlsHeader,main,ui,detailNodes:[chatStatus,routinesLine],
     current:()=>mine===view&&focusedPane===id?mobilePane:null,
     closeSession:(pane,returnFocus)=>{if(mine===view&&focusedPane===pane&&mobilePane)confirmClose(pane,mobilePane.label,returnFocus)},
     stopSession:pane=>{if(mine===view&&focusedPane===pane)document.querySelector('.composer[data-recipient="'+CSS.escape(pane)+'"] [data-key="interrupt"]')?.click()},
@@ -6063,13 +6063,14 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       }
     } catch (e) {
       if(mine!==view)return;
-      if (lastSignature) { chatStatus.innerHTML=`<span class="connection-note" role="status">${ui('Reconnecting…','מתחבר מחדש…')}</span>`; if(transientRead(e))setTimeout(()=>{if(mine===view)render();},2000); return; }
+      if (lastSignature) { controlsHeader.classList.add('mobile-session-reconnecting'); chatStatus.innerHTML=`<span class="connection-note" role="status">${ui('Reconnecting…','מתחבר מחדש…')}</span>`; if(transientRead(e))setTimeout(()=>{if(mine===view)render();},2000); return; }
       showReadFailure(e,()=>render());
       return;
     }
     if (mine !== view) return;
     checkVersion(d.version);
     if (d.error) { main.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+    controlsHeader.classList.remove('mobile-session-reconnecting');
     const named=paneHeadline(d.pane);
     mobilePane={...d.pane,id,label:named.headline,meta:named.projectName+' · '+d.pane.provider};
 
@@ -6077,8 +6078,17 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       + (d.producing
           ? '<span class="headlive"><span class="dot producing" aria-hidden="true"></span>live</span>'
           : '<span class="headlive quiet"><span class="dot idle" aria-hidden="true"></span>quiet</span>');
+    const mobileShared=d.pane.inputReach?.code==='shared-shell';
+    const mobileState=avatarState(d.pane);
+    const compact=mobileShared?ui('Read only from phone','לקריאה בלבד מהטלפון'):
+      mobileState==='unknown'?ui('Connection uncertain','החיבור לא ודאי'):
+      d.ask?ui('Waiting for your reply','ממתין לתשובתך'):
+      ['working','producing'].includes(mobileState)?ui('Working','עובד'):
+      mobileState==='exited'?ui('Finished','הסתיים'):
+      mobileState==='stopped'?ui('Stopped','נעצר'):'';
     sub.innerHTML = esc(`${named.job?named.job+' · ':''}${named.projectName} · ${d.pane.provider}`)
       + `<button type="button" class="close-terminal-head" data-close-pane="${esc(id)}" data-close-name="${esc(named.headline)}">${ui('Close terminal','סגירת מסוף')}</button>`
+      + (compact?`<span class="mobile-session-state" role="status" dir="auto"> · ${esc(compact)}</span>`:'')
       + (d.producing && d.lastLine ? `<span class="headtail">${esc(d.lastLine)}</span>` : '');
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');
