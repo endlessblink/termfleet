@@ -22,6 +22,9 @@ function setup(t) {
     const bots = new Bots({ dir: root, now: () => Date.now() + clock.off, fill: () => null, checks: { home, socket: '/nonexistent' }, notify: () => {},
       run: async (runner, text) => { prompts.push(String(text)); const slot = bots.running.get(bots.list()[0].id); if (inTurn) { try { seen.push(await inTurn(bots, slot, String(text))); } catch (error) { seen.push({ threw: String(error.stack || error).slice(0, 300) }); throw error; } } return { text: `Answered ${prompts.length}.` }; } });
     bots.requirementsDir = path.join(dir, 'req'); bots.ownerWordsBase = dir; bots.preflight = () => ({ ok: true }); bots.terminalDigest = () => ''; bots.liveNow = () => null;
+    for (const destination of [bots.dir, bots.ownerWordsBase, bots.reqDir()]) {
+      const relative = path.relative(dir, destination); assert.ok(!relative.startsWith('..') && !path.isAbsolute(relative), 'Private stores required before signing.');
+    }
     return bots;
   };
   const first = start(), { bot } = first.create({ name: 'Rule', cwd: dir, provider: 'codex', fallback: null }), id = bot.id;

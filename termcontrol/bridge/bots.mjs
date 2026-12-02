@@ -1,3 +1,4 @@
+import { askStart, prepareStart, settleStart, settleVerifiedStarts } from "./start-requests.mjs";
 import { publishTurnResult, ownWords } from './bot-result-publication.mjs';
 import { engineExecutionHooks, finishEngineExecution, resumeEngineExecution, pendingEngineExecution, retainEngineExecution } from './engine-execution.mjs';
 export { ownWords, JUDGEMENT_CHECKS } from './bot-result-publication.mjs';
@@ -2842,37 +2843,8 @@ export class Bots {
    * No public endpoint may accept the third argument from its request body.
    */
   /** New direct-exec helper admission; no historical claim or batch upgrade. */
-  /** One start, one entry: asked, then started or refused with its reason. Never drawn; the bot says the reason in its own words. */
-  askStart(caller, { form = 'task', provider = null, project = null, cwd = null, why = null, task = null, requestIds = [] } = {}) {
-    const id = caller?.botId, bot = this.read(id), slot = this.running.get(id);
-    if (!bot) return { ok: false, reason: 'That bot no longer exists.' };
-    const text = (value, n) => typeof value === 'string' && value ? value.slice(0, n) : null;
-    // TF-217 (Noam: an old request is never resumed blindly): the turn's stored cause decides; flows with their own scope keep it.
-    const ids = Array.isArray(requestIds) ? [...new Set(requestIds.map(String).filter((x) => /^R-\d+$/.test(x)))] : [];
-    const cause = slot && !slot.coordination && !slot.agentTask && !slot.ownerWorkflow ? slot.cause || { kind: 'none' } : null;
-    const stale = cause?.kind === 'message' && ids.length ? this.staleFindings(id, ids, text(cwd, 400) || bot.cwd) : null;
-    const entry = this.append(id, { role: 'start-request', text: '', state: 'asked', ...(ids.length ? { requestIds: ids } : {}), ...(stale ? { stale } : {}), form: text(form, 20), provider: text(provider, 20), project: text(project, 120), cwd: text(cwd, 400), why: text(why, 400), turnId: caller.issuingTurnId || null });
-    // Send door, step 3 (approved desktop release, 26 Nov): continue, never replace. A request a helper already worked on goes back to
-    // that helper; a new one starts only when continuing it was tried and refused, and then it carries why.
-    const prior = form === 'own-words' ? null : this.continueFirst(id, ids);
-    this.handOffs.begin(id, { state: 'asked', kind: 'new', startId: entry.id, task: text(task, 200) || '', ...(cause ? { for: cause } : {}), ...(prior?.couldNot ? { couldNotContinue: prior.couldNot } : {}) });
-    let reason = null;
-    if (caller.issuingTurnId && (!slot || slot.turnId !== caller.issuingTurnId || slot.cancelled)) reason = 'This turn was stopped or is over.';
-    else if (cause?.kind === 'none') reason = 'Nothing was started: this turn was not started by a message of Noam or by one of his routines. You may read and report; new work waits for his word.';
-    else if (cause?.kind === 'routine' && ids.length) reason = "Nothing was started: this turn belongs to a routine, which may start only its own job, not work on Noam's requests. Say what you found; he decides when he writes.";
-    else if (cause?.kind === 'message' && ids.some((x) => !this.hisRequest(id, x))) reason = 'Nothing was started: name only open requests of Noam from this chat.';
-    else if (cause && cause.kind !== 'message' && form === 'own-words') reason = 'Nothing was started: a start in his own words needs a turn started by his message.';
-    else if (prior?.pane) reason = `Nothing was started: a helper already worked on this request. Continue it: termfleet-team send ${prior.pane} "<the next step>" --req ${ids.join(',')}. A new helper starts only if continuing it is refused.`;
-    // A start from his own words is his authority alone: it waits for his open questions and approvals, his newer message and a pause.
-    else if (form === 'own-words') {
-      let open = null; try { open = pendingChatQuestions(this.strictTaskChat(id)); } catch { reason = 'His open questions could not be read.'; }
-      if (open?.length) reason = 'A question or approval is still waiting for Noam.';
-      else if (bot.paused === true) reason = 'This bot is paused.';
-      else if (this.queues.get(id)?.length || this.sides.get(id)?.pending?.length) reason = 'A newer message from Noam is waiting.';
-    }
-    if (reason) { this.settleStart(id, { id: entry.id, state: 'refused', reason }); return { ok: false, id: entry.id, reason }; }
-    return { ok: true, id: entry.id, ...(stale ? { stale } : {}) };
-  }
+  askStart(caller, request) { return askStart(this, caller, request); }
+  prepareStart(caller, request) { return prepareStart(this, caller, request); }
 
   /** Why the turn now running may not send this, or null: his message allows his open requests; a routine only its own job; nothing,
    * nothing. Flows with their own scope (coordination, an agent task, his owner workflow) keep their own checks. */
@@ -2925,18 +2897,7 @@ export class Bots {
     return (codeAt && codeAt > findingsAt) || this.now() - findingsAt > 24 * 3_600_000 ? { findingsAt, codeAt, ids } : null;
   }
 
-  /** The first started or refused stands. `asked` may be given again to add where it is reserved. */
-  settleStart(id, { id: entryId, state, reason = null, pane = null, assignmentId = null }) {
-    if (!['asked', 'started', 'refused'].includes(state) || !this.read(id)) return false;
-    return this.withChatMutation(id, () => {
-      const row = this.messages(id).findLast((m) => m.id === entryId && m.role === 'start-request' && !m.entry);
-      if (!row || row.state !== 'asked') return false;
-      const work = this.handOffs.all(id).find((e) => e.startId === entryId);
-      if (work && (state !== 'asked' || pane)) this.handOffs.set(id, work.id, state, { ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(reason && state === 'refused' ? { reason: String(reason).slice(0, 600) } : {}) });
-      this.chat(id).replace(entryId, (entry) => ({ ...entry, state, ...(state === 'asked' ? {} : { settledAt: this.now() }), ...(reason ? { reason: String(reason).slice(0, 600) } : {}), ...(pane ? { pane: String(pane).slice(0, 200) } : {}), ...(assignmentId ? { assignmentId: String(assignmentId).slice(0, 80) } : {}) }));
-      return true;
-    });
-  }
+  settleStart(id, result) { return settleStart(this, id, result); }
 
   /** What a bot's own command says about work it sent, followed, read to the end or closed. */
   noteHandOff(id, { pane, state, task = '', kind = 'send', delivery = null, reason = null }) {
@@ -2947,16 +2908,7 @@ export class Bots {
     return false;
   }
 
-  /** A keeper-verified start is started once the keeper's own receipt is seen. */
-  settleVerifiedStarts(id) {
-    const bot = this.read(id);
-    for (const [assignmentId, record] of Object.entries(bot?.ownerAssignments || {})) {
-      const pane = record.launchObservation?.nativeReceipt?.paneId;
-      if (!pane) continue;
-      const row = this.messages(id).findLast((m) => m.role === 'start-request' && m.assignmentId === assignmentId && m.state === 'asked');
-      if (row) this.settleStart(id, { id: row.id, state: 'started', pane });
-    }
-  }
+  settleVerifiedStarts(id) { return settleVerifiedStarts(this, id); }
 
   exclusiveOwnerLaunchCurrent(caller,assignmentId) {
     try {

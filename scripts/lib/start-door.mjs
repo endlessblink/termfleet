@@ -32,6 +32,16 @@ export function askStart(request, env = process.env) {
   return open;
 }
 
+/** Confirm exact input and native identity before publishing this same start's request. */
+export function prepareStart(details, env = process.env) {
+  if (!env[BOT_CALLER_TOKEN_ENV]) return null;
+  if (!open?.id) return { ok: false, reason: 'The original start entry is missing.' };
+  const reply = post({ op: 'prepare', ...details, id: open.id }, env);
+  if (reply?.ok !== true || typeof reply.retained !== 'boolean' || reply.id !== open.id || reply.launchId !== details.request?.requestId)
+    return { ok: false, reason: reply?.reason || 'The exact launch intent could not be confirmed, so nothing was started.' };
+  return reply;
+}
+
 /** What became of it. The first answer stands; a later one changes nothing. */
 export function settleStart(state, { reason = null, pane = null, assignmentId = null } = {}, env = process.env) {
   if (!open?.id) return;
