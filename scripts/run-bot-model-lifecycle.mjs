@@ -13,7 +13,7 @@ import { AUTHENTICATED_MODEL_AUTH_FILE } from './lib/bot-model-boundary.mjs';
 import { AUTHENTICATED_CAMPAIGN_DIRECTORY, AUTHENTICATED_CAMPAIGN_SCOPE,
   openAuthenticatedModelCampaign } from './lib/bot-model-authenticated.mjs';
 import { createModelGateway } from './lib/bot-model-gateway.mjs';
-import { LIFECYCLE_SCENARIOS } from './lib/bot-model-lifecycle.mjs';
+import { LIFECYCLE_SCENARIOS, lifecycleProofFacts } from './lib/bot-model-lifecycle.mjs';
 
 export const BOT_LIFECYCLE_ATTEMPTS = 6;
 const worker = fileURLToPath(new URL('./fixtures/bot-model-lifecycle-worker.mjs', import.meta.url));
@@ -37,13 +37,13 @@ function workerEnvironment(root, authHome, terminalSocket) {
 
 async function runWorker(root, mode, env) {
   const child = spawn(process.execPath, [worker, root, mode], { env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
-  let output = '', stopped = false;
-  const stop = () => { stopped = true; try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } };
-  child.stdout.on('data', chunk => { output += chunk; if (output.length > 64000) stop(); });
-  const timer = setTimeout(stop, mode === 'run' ? 240000 : 30000);
+  let output = '', stopped = null;
+  const stop = reason => { stopped = reason; try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } };
+  child.stdout.on('data', chunk => { output += chunk; if (output.length > 64000) stop('worker_output_limit'); });
+  const timer = setTimeout(() => stop('worker_deadline'), mode === 'run' ? 240000 : 30000);
   try {
     const [code] = await once(child, 'close');
-    if (stopped) throw Error('worker_failed');
+    if (stopped) throw Error(stopped);
     const lines = output.trim().split('\n').filter(line => line.startsWith('{'));
     if (lines.length !== 1) throw Error('worker_receipt_refused');
     const result = JSON.parse(lines[0]);
@@ -51,10 +51,21 @@ async function runWorker(root, mode, env) {
     if (code !== 0 || result.status !== 'passed') {
       const error = Error('worker_failed'); error.evidence = evidence;
       error.workerPhase = ['setup', 'record_migration', 'owner_request', 'restart_readback', 'completion'].includes(result.phase) ? result.phase : 'unknown';
+      error.workerReason = ['completion_deadline', 'observation_failed', 'result_mismatch', 'claim_mismatch', 'assertion_failed'].includes(result.reason)
+        ? result.reason : 'unknown';
       throw error;
     }
     return evidence;
-  } finally { clearTimeout(timer); if (child.exitCode === null && child.signalCode === null) stop(); }
+  } finally { clearTimeout(timer); if (child.exitCode === null && child.signalCode === null) stop('worker_failed'); }
+}
+
+function safeProofFacts(input) {
+  return Array.isArray(input) && input.length <= 3 ? input.map(row => ({
+    slot: ['a', 'b', 'c'].includes(row?.slot) ? row.slot : 'unknown',
+    state: ['matched', 'mismatch', 'missing', 'refused', 'unreadable'].includes(row?.state) ? row.state : 'unknown',
+    exists: typeof row?.exists === 'boolean' ? row.exists : null,
+    matches: row?.state === 'matched' && row?.exists === true && row?.matches === true,
+  })) : [];
 }
 
 export function safeLifecycleEvidence(value = {}) {
@@ -67,6 +78,14 @@ export function safeLifecycleEvidence(value = {}) {
   const policy = value?.policy ?? {};
   const uuid = input => typeof input === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input) ? input : null;
   const timestamp = input => Number.isSafeInteger(input) && input > 0 && input <= 8640000000000000 ? input : null;
+  const buckets = (input, keys) => Object.fromEntries(keys.map(key => [key, number(input?.[key])]));
+  const facts = input => input && typeof input === 'object' ? {
+    ...Object.fromEntries(['returned', 'textPresent', 'errorPresent', 'exactText', 'tokensInOrder', 'stopped', 'killed', 'limit', 'enginePending'].map(key => [key, input[key] === true])),
+    errorClass: ['none', 'deadline', 'idle_deadline', 'stopped', 'killed', 'limit', 'incomplete', 'unknown'].includes(input.errorClass) ? input.errorClass : 'unknown',
+    characters: number(input.characters), bytes: number(input.bytes), sha256: hashes([input.sha256])[0] ?? null,
+    code: Number.isSafeInteger(input.code) && Math.abs(input.code) <= 65535 ? input.code : null,
+    tokens: Array.isArray(input.tokens) && input.tokens.length <= 2 ? input.tokens.map(token => ({ occurrences: number(token?.occurrences), exactLines: number(token?.exactLines) })) : [],
+  } : null;
   return {
     ...Object.fromEntries(['accepted', 'ownerClaimPreserved', 'originalPromptUsed', 'sessionBound'].map(key => [key, value?.[key] === true])),
     ...Object.fromEntries(['callerIssued', 'hostCallerBound', 'callerRevoked', 'dispatches'].map(key => [key, number(value?.[key])])),
@@ -78,6 +97,7 @@ export function safeLifecycleEvidence(value = {}) {
       waitingIds: ids(canonical.waitingIds),
       digest: typeof canonical.digest === 'string' && /^[0-9a-f]{64}$/.test(canonical.digest) ? canonical.digest : null } : null,
     policy: { ...Object.fromEntries(['processes', 'turns', 'policyConfirmed', 'refused', 'toolCompleted', 'suppressedStartAcks', 'historyReads'].map(key => [key, number(policy[key])])),
+      toolExit: buckets(policy.toolExit, ['zero', 'nonzero', 'unknown']),
       promptDigests: hashes(policy.promptDigests), clientIds: ids(policy.clientIds), nativeTurnIds: ids(policy.nativeTurnIds), historyTurnIds: ids(policy.historyTurnIds),
       startAcks: Array.isArray(policy.startAcks) && policy.startAcks.length <= 2 ? policy.startAcks.map(ack => ({
         clientId: uuid(ack?.clientId), turnId: uuid(ack?.turnId), threadId: uuid(ack?.threadId) })) : [] },
@@ -92,7 +112,10 @@ export function safeLifecycleEvidence(value = {}) {
           && origin.requestIds.every(id => typeof id === 'string' && /^R-\d+$/.test(id)) ? [...origin.requestIds] : [],
       })) : [] } : {}),
       ...(request?.batchDigest !== undefined ? { batchDigest: hashes([request.batchDigest])[0] ?? null } : {}),
-      ...Object.fromEntries(['callerBound', 'callerRevoked', 'resultMatched', 'claimPreserved'].map(key => [key, request?.[key] === true])),
+      ...Object.fromEntries(['callerBound', 'callerRevoked', 'resultMatched', 'claimChecked', 'claimPreserved', 'observationFailed', 'originalPromptUsed'].map(key => [key, request?.[key] === true])),
+      resultFacts: facts(request?.resultFacts), proofs: safeProofFacts(request?.proofs), elapsedMs: number(request?.elapsedMs),
+      toolExit: buckets(request?.toolExit, ['zero', 'nonzero', 'unknown']),
+      toolOutcomes: buckets(request?.toolOutcomes, ['succeeded', 'failed', 'denied', 'unknown']),
     })) : [],
     admissions: Array.isArray(value?.admissions) && value.admissions.length <= 2 ? value.admissions.map(admission => ({
       claimState: ['accepted', 'executing', 'produced-unverified', 'blocked'].includes(admission?.claimState) ? admission.claimState : 'other',
@@ -105,6 +128,8 @@ export function safeLifecycleEvidence(value = {}) {
       maxActive: number(value?.queue?.maxActive) },
     toolEvents: Object.fromEntries(['started', 'completed', 'completedBeforeStart', 'startedAfterCompleted', 'pendingAtReturn']
       .map(key => [key, number(value?.toolEvents?.[key])])),
+    completion: value?.completion ? { deadlineReached: value.completion.deadlineReached === true,
+      elapsedMs: number(value.completion.elapsedMs), limitMs: number(value.completion.limitMs) } : null,
     ownerState: ['accepted', 'executing', 'produced-unverified', 'blocked', 'cancelled'].includes(value?.ownerState) ? value.ownerState : null,
     sessionId: uuid(value?.sessionId), generationId: uuid(value?.generationId), ownerClaimId: uuid(value?.ownerClaimId),
   };
@@ -203,7 +228,8 @@ export function lifecycleScenarioFromArgs(args) {
 
 export async function runAuthenticatedBotLifecycle(...args) {
   const scenario = lifecycleScenarioFromArgs(args);
-  let budget, gateway, root, before = null, after = null, phase = 'campaign';
+  let budget, gateway, root, workspace, before = null, after = null, phase = 'campaign';
+  const proofNonces = [];
   const receipt = { status: 'failed', scope: 'private-owner-native-file-tool-canonical-restart', scenario,
     counters: { campaignLimit: 10000, attemptLimit: BOT_LIFECYCLE_ATTEMPTS,
     usedBefore: null, usedAfter: null }, result: { lifecycle: false, proof: false, restartNoCalls: false },
@@ -215,12 +241,15 @@ export async function runAuthenticatedBotLifecycle(...args) {
     const terminalSocket = defaultDaemonSocket({}), terminal = fs.lstatSync(terminalSocket);
     if (!terminal.isSocket() || terminal.uid !== process.getuid()) throw Error('terminal_metadata_refused');
     root = fs.mkdtempSync('/tmp/tf-bot-lifecycle-');
-    const workspace = privateDirectory(path.join(root, 'workspace'));
+    workspace = privateDirectory(path.join(root, 'workspace'));
     const nonce = randomUUID(); fs.writeFileSync(path.join(workspace, 'request-nonce.txt'), nonce, { mode: 0o600 });
+    proofNonces.push(nonce);
     const secondNonce = ['queued-owner', 'queued-owner-batch'].includes(scenario) ? randomUUID() : null;
     if (secondNonce) fs.writeFileSync(path.join(workspace, 'request-nonce-b.txt'), secondNonce, { mode: 0o600 });
+    if (secondNonce) proofNonces.push(secondNonce);
     const thirdNonce = scenario === 'queued-owner-batch' ? randomUUID() : null;
     if (thirdNonce) fs.writeFileSync(path.join(workspace, 'request-nonce-c.txt'), thirdNonce, { mode: 0o600 });
+    if (thirdNonce) proofNonces.push(thirdNonce);
     const gatewaySocket = path.join(root, 'gateway.sock');
     phase = 'gateway';
     gateway = createModelGateway({ budget, privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, attemptLimit: BOT_LIFECYCLE_ATTEMPTS });
@@ -242,15 +271,19 @@ export async function runAuthenticatedBotLifecycle(...args) {
     if (!Object.values(receipt.result).every(Boolean)) throw Error('lifecycle_proof_missing');
     receipt.status = 'passed';
   } catch (error) {
-    const allowed = ['private_directory_refused', 'worker_failed', 'worker_receipt_refused',
+    const allowed = ['private_directory_refused', 'worker_failed', 'worker_receipt_refused', 'worker_deadline', 'worker_output_limit',
       'terminal_metadata_refused', 'lifecycle_proof_missing'];
     receipt.failure = { phase, reason: allowed.includes(error?.message) ? error.message : 'operation_failed' };
-    if (error?.evidence) receipt.evidence = { failedWorker: safeLifecycleEvidence(error.evidence), workerPhase: error.workerPhase };
+    if (error?.evidence) receipt.evidence = { failedWorker: safeLifecycleEvidence(error.evidence), workerPhase: error.workerPhase, workerReason: error.workerReason };
   } finally {
     const failed = () => { receipt.status = 'failed'; receipt.failure = { phase: 'cleanup', reason: 'cleanup_failed' }; };
     try { if (gateway) { gateway.closeAllConnections(); await new Promise(resolve => gateway.close(resolve)); receipt.gateway = gateway.modelDiagnostics(); } } catch { failed(); }
     try { if (budget) after = budget.snapshot().used; } catch { failed(); }
     try { budget?.close(); } catch { failed(); }
+    if (workspace && proofNonces.length) {
+      try { receipt.proofs = safeProofFacts(lifecycleProofFacts(workspace, proofNonces)); }
+      catch { receipt.proofs = []; failed(); }
+    }
     try { if (root) fs.rmSync(root, { recursive: true, force: true }); } catch { failed(); }
   }
   receipt.counters.usedBefore = before; receipt.counters.usedAfter = after;

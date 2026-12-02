@@ -17,7 +17,8 @@ import { AUTHENTICATED_CAMPAIGN_SCOPE } from '../lib/bot-model-authenticated.mjs
 import { createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_MODEL, LIFECYCLE_EFFORT,
   LIFECYCLE_REQUEST, LIFECYCLE_RESULT, LIFECYCLE_EXECUTABLE, LIFECYCLE_SCENARIOS,
   QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch,
-  BATCH_OWNER_REQUESTS, BATCH_OWNER_RESULT, queuedOwnerBatchPublicationsMatch } from '../lib/bot-model-lifecycle.mjs';
+  BATCH_OWNER_REQUESTS, BATCH_OWNER_RESULT, queuedOwnerBatchPublicationsMatch,
+  observeLifecycleReturn, lifecycleProofFacts } from '../lib/bot-model-lifecycle.mjs';
 
 const [root, mode] = process.argv.slice(2);
 if (!root?.startsWith('/tmp/tf-bot-lifecycle-') || fs.realpathSync(root) !== root || !['run', 'readback'].includes(mode)) throw Error('private_fixture_required');
@@ -53,6 +54,8 @@ let activeDispatches = 0;
 const acceptedMessages = [], callerEnvironments = [], issued = new Map();
 const capabilities = [];
 const bins = { codex: LIFECYCLE_EXECUTABLE };
+const proofNonces = mode === 'run' ? ['', ...(queuedOwner ? ['-b'] : []), ...(queuedBatch ? ['-c'] : [])]
+  .map(suffix => fs.readFileSync(path.join(config.workspace, `request-nonce${suffix}.txt`), 'utf8')) : [];
 const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
   checks: { home: config.authHome, socket: config.terminalSocket },
   callerIssuer: input => {
@@ -100,7 +103,8 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
     assert.equal(evidence.ownerClaimPreserved, true);
     const request = { messageId: claim.messageId, claimId: claim.claimId, generationId: bot.generationId,
       issuingTurnId: current.inflight.issuingTurnId, promptDigest: expectedDigest,
-      sessionId: null, callerBound: false, callerRevoked: false, resultMatched: false, claimPreserved: false };
+      sessionId: null, callerBound: false, callerRevoked: false, resultMatched: false, claimChecked: false, claimPreserved: false,
+      toolOutcomes: { succeeded: 0, failed: 0, denied: 0, unknown: 0 } };
     if (queuedOwner) {
       const held = bots.queues.inHand(bot.id);
       assert.ok(held.length); assert.ok(Number.isSafeInteger(slot.startedAt) && slot.startedAt > 0);
@@ -139,6 +143,7 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
       assert.notEqual(request.issuingTurnId, evidence.requests[0].issuingTurnId);
     }
     const startedTools = new Set(), completedTools = new Set(), pendingTools = new Set();
+    const runStartedAt = Date.now(), priorExits = { ...adapter.diagnostics.toolExit };
     return runBrain(bot, text, { ...options, bins, engines, timeoutMs: authenticated ? 180000 : 20000,
       env: { ...process.env, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' }, onUsage: () => {},
       onEvent(event) {
@@ -149,6 +154,8 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
         }
         if (event.outcome?.id) {
           evidence.toolEvents.completed++;
+          request.toolOutcomes[event.outcome.denied === true ? 'denied' : event.outcome.ok === true ? 'succeeded'
+            : event.outcome.ok === false ? 'failed' : 'unknown']++;
           if (!startedTools.has(event.outcome.id)) evidence.toolEvents.completedBeforeStart++;
           completedTools.add(event.outcome.id); pendingTools.delete(event.outcome.id);
         }
@@ -170,15 +177,13 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
       },
     }).then(result => {
       evidence.originalPromptUsed = adapter.diagnostics.promptDigests.includes(expectedDigest);
-      assert.equal(evidence.originalPromptUsed, true);
-      request.resultMatched = !result.error && result.text === results[index];
-      assert.equal(request.resultMatched, true);
-      const retained = bots.read(bot.id).ownerTaskReturn;
-      request.claimPreserved = retained?.claimId === request.claimId && retained.messageId === request.messageId;
-      if (request.batchDigest) request.claimPreserved &&= digest(retained.ownerBatch) === request.batchDigest;
-      assert.equal(request.claimPreserved, true);
+      request.originalPromptUsed = evidence.originalPromptUsed;
+      request.elapsedMs = Date.now() - runStartedAt;
+      request.toolExit = Object.fromEntries(Object.entries(adapter.diagnostics.toolExit).map(([key, count]) => [key, count - priorExits[key]]));
       evidence.toolEvents.pendingAtReturn = pendingTools.size;
-      return result;
+      return observeLifecycleReturn(result, { expected: results[index], request,
+        readClaim: () => bots.read(bot.id).ownerTaskReturn,
+        readProofs: () => lifecycleProofFacts(config.workspace, proofNonces) });
     }).finally(() => { activeDispatches--; });
   },
 });
@@ -275,14 +280,27 @@ try {
     bots.resumeInterrupted();
   }
   phase = 'completion';
-  const until = Date.now() + (authenticated ? 210000 : 24000);
+  const completionStartedAt = Date.now(), limitMs = authenticated ? 210000 : 24000;
+  const until = completionStartedAt + limitMs;
+  let completed = false;
   while (Date.now() < until) {
     if (!bots.running.has(id) && !(bots.queues.get(id) ?? []).length) {
       if (evidence.admissions.some(admission => !admission.originMatches || admission.scopeKind !== 'owner-request-v1')) throw Error('owner_admission_not_exact');
-      const result = canonical(bots.folder(id));
-        if (result?.replies === results.length) { evidence.canonical = result; break; }
+      evidence.canonical = canonical(bots.folder(id));
+      if (evidence.canonical?.replies === results.length) { completed = true; break; }
     }
     await delay(30);
+  }
+  evidence.completion = { deadlineReached: !completed, elapsedMs: Date.now() - completionStartedAt, limitMs };
+  if (!completed) throw Error('completion_deadline');
+  if (mode === 'run') {
+    assert.equal(evidence.originalPromptUsed, true);
+    for (const request of evidence.requests) {
+      assert.equal(request.originalPromptUsed, true);
+      if (request.observationFailed) throw Error('observation_failed');
+      if (!request.resultMatched) throw Error('result_mismatch');
+      if (!request.claimChecked || !request.claimPreserved) throw Error('claim_mismatch');
+    }
   }
   assert.ok(evidence.canonical);
   assert.equal(evidence.canonical.replyMatched, true);
@@ -302,10 +320,13 @@ try {
   evidence.generationId = bots.read(id).generationId;
   evidence.ownerClaimId = bots.read(id).ownerTaskReturn?.claimId ?? null;
   process.stdout.write(`${JSON.stringify({ status: 'passed', evidence })}\n`);
-} catch {
+} catch (error) {
   const id = fs.existsSync(path.join(root, 'bot-id')) ? fs.readFileSync(path.join(root, 'bot-id'), 'utf8') : null;
   const current = id ? bots.read(id) : null;
-  process.stdout.write(`${JSON.stringify({ status: 'failed', phase, evidence,
+  if (id && !evidence.canonical) try { evidence.canonical = canonical(bots.folder(id)); } catch { /* diagnostic only */ }
+  const reason = ['completion_deadline', 'observation_failed', 'result_mismatch', 'claim_mismatch'].includes(error?.message)
+    ? error.message : 'assertion_failed';
+  process.stdout.write(`${JSON.stringify({ status: 'failed', phase, reason, evidence,
     state: { running: id ? bots.running.has(id) : false, blocked: current?.blocked?.code ?? null,
       ownerState: current?.ownerTaskReturn?.state ?? null, queued: id ? (bots.queues.get(id) ?? []).length : 0 } })}\n`);
   process.exitCode = 1;

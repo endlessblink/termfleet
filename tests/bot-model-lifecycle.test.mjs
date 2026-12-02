@@ -15,6 +15,7 @@ import { containLifecycleRequest, createSyntheticLifecycleSpawn, createAuthentic
   LIFECYCLE_RESULT, LIFECYCLE_MODEL, LIFECYCLE_EFFORT, LIFECYCLE_EXECUTABLE } from '../scripts/lib/bot-model-lifecycle.mjs';
 import { QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch,
   BATCH_OWNER_REQUESTS, BATCH_OWNER_RESULT, queuedOwnerBatchPublicationsMatch } from '../scripts/lib/bot-model-lifecycle.mjs';
+import * as lifecycleDiagnostics from '../scripts/lib/bot-model-lifecycle.mjs';
 import { CodexEngines } from '../termcontrol/bridge/codex-engine.mjs';
 import { runBrain } from '../termcontrol/bridge/bot-run.mjs';
 import { openAuthenticatedModelCampaign } from '../scripts/lib/bot-model-authenticated.mjs';
@@ -91,6 +92,94 @@ test('lifecycle receipts discard unknown fields and cannot pass without exact du
     canonical: { digest: 'PRIVATE_SENTINEL', ownerIds: ['PRIVATE_SENTINEL'], ownerStates: ['PRIVATE_SENTINEL'] } });
   assert.doesNotMatch(JSON.stringify(sanitized), /PRIVATE_SENTINEL/);
   assert.equal(sanitized.callerIssued, 0); assert.equal(lifecycleEvidencePasses(sanitized, sanitized), false);
+});
+
+test('lifecycle return diagnostics distinguish exact replies from token formatting without retaining text', () => {
+  const [b, c] = BATCH_OWNER_RESULT.split('\n');
+  const cases = [
+    [BATCH_OWNER_RESULT, true, [1, 1], [1, 1], true],
+    [`PRIVATE_SENTINEL\n${BATCH_OWNER_RESULT}`, false, [1, 1], [1, 1], true],
+    [`${c}\n${b}`, false, [1, 1], [1, 1], false],
+    [`${b}\n${b}\n${c}`, false, [2, 1], [2, 1], false],
+    [b, false, [1, 0], [1, 0], false],
+    [`${b} ${c}`, false, [1, 1], [0, 0], true],
+  ];
+  for (const [text, exactText, occurrences, exactLines, tokensInOrder] of cases) {
+    const facts = lifecycleDiagnostics.lifecycleResultFacts({ text, error: null, code: 0 }, BATCH_OWNER_RESULT);
+    assert.equal(facts.exactText, exactText); assert.equal(facts.tokensInOrder, tokensInOrder);
+    assert.deepEqual(facts.tokens.map(row => row.occurrences), occurrences);
+    assert.deepEqual(facts.tokens.map(row => row.exactLines), exactLines);
+    assert.equal(facts.characters, text.length); assert.equal(facts.bytes, Buffer.byteLength(text));
+    assert.equal(facts.sha256, createHash('sha256').update(text).digest('hex'));
+    assert.equal(facts.errorClass, 'none'); assert.equal(facts.errorPresent, false);
+    assert.doesNotMatch(JSON.stringify(facts), /PRIVATE_SENTINEL|TF_BOT_/);
+  }
+  for (const [result, category] of [
+    [{ error: 'The bot took too long and was stopped.' }, 'deadline'],
+    [{ error: 'The bot went quiet for too long (it may have been stuck on something) and was stopped.' }, 'idle_deadline'],
+    [{ stopped: true, error: 'Stopped by Noam.' }, 'stopped'],
+    [{ killed: true, error: 'PRIVATE_SENTINEL' }, 'killed'],
+    [{ limit: { text: 'PRIVATE_SENTINEL' }, error: 'usage limit' }, 'limit'],
+    [{ enginePending: true, error: 'PRIVATE_SENTINEL' }, 'incomplete'],
+    [{ error: 'PRIVATE_SENTINEL' }, 'unknown'],
+  ]) {
+    const facts = lifecycleDiagnostics.lifecycleResultFacts(result, BATCH_OWNER_RESULT);
+    assert.equal(facts.errorClass, category); assert.equal(facts.errorPresent, true);
+    assert.doesNotMatch(JSON.stringify(facts), /PRIVATE_SENTINEL/);
+  }
+});
+
+test('lifecycle return observer preserves publication and the strict verdict even when monitoring fails', async () => {
+  const response = Object.freeze({ text: `PRIVATE_SENTINEL\n${BATCH_OWNER_RESULT}`, error: null, code: 0 });
+  for (const readFails of [false, true]) {
+    const request = { claimId: 'claim', messageId: 'message', batchDigest: createHash('sha256').update('{}').digest('hex') };
+    let published;
+    await Promise.resolve(response).then(result => lifecycleDiagnostics.observeLifecycleReturn(result, {
+      expected: BATCH_OWNER_RESULT, request,
+      readClaim: () => { if (readFails) throw Error('PRIVATE_SENTINEL'); return { claimId: 'claim', messageId: 'message', ownerBatch: {} }; },
+      readProofs: () => { if (readFails) throw Error('PRIVATE_SENTINEL'); return [{ slot: 'a', state: 'matched', exists: true, matches: true }]; },
+    })).then(result => { published = result; });
+    assert.equal(published, response, 'the original return must reach the normal publication path');
+    assert.equal(request.resultMatched, false, 'extra prose remains a strict failure');
+    assert.equal(request.claimChecked, !readFails); assert.equal(request.claimPreserved, !readFails);
+    assert.equal(request.observationFailed, readFails);
+    assert.doesNotMatch(JSON.stringify(request), /PRIVATE_SENTINEL/);
+  }
+  const request = {};
+  const failed = { text: BATCH_OWNER_RESULT, error: 'PRIVATE_SENTINEL' };
+  assert.equal(lifecycleDiagnostics.observeLifecycleReturn(failed, { expected: BATCH_OWNER_RESULT, request,
+    readClaim: () => null, readProofs: () => [] }), failed);
+  assert.equal(request.resultMatched, false, 'matching text must not hide a returned error');
+  assert.equal(request.claimChecked, true); assert.equal(request.claimPreserved, false);
+});
+
+test('lifecycle proof diagnostics preserve each fixed nonce result and refuse symlinks', t => {
+  const workspace = fs.mkdtempSync('/tmp/tf-lifecycle-diagnostics-');
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
+  const nonces = ['PRIVATE_NONCE_A', 'PRIVATE_NONCE_B', 'PRIVATE_NONCE_C'];
+  fs.writeFileSync(path.join(workspace, 'tool-proof.txt'), nonces[0]);
+  fs.writeFileSync(path.join(workspace, 'tool-proof-b.txt'), 'wrong');
+  const facts = lifecycleDiagnostics.lifecycleProofFacts(workspace, nonces);
+  assert.deepEqual(facts.map(row => row.state), ['matched', 'mismatch', 'missing']);
+  assert.deepEqual(facts.map(row => row.exists), [true, true, false]);
+  assert.deepEqual(facts.map(row => row.matches), [true, false, false]);
+  fs.symlinkSync(path.join(workspace, 'tool-proof.txt'), path.join(workspace, 'tool-proof-c.txt'));
+  assert.equal(lifecycleDiagnostics.lifecycleProofFacts(workspace, nonces)[2].state, 'refused');
+  assert.doesNotMatch(JSON.stringify(facts), /PRIVATE_NONCE|wrong|\/tmp/);
+});
+
+test('lifecycle diagnostic receipts reject raw errors, arbitrary token labels and unknown categories', () => {
+  const sanitized = safeLifecycleEvidence({ completion: { deadlineReached: true, elapsedMs: 210001, limitMs: 210000, raw: 'PRIVATE_SENTINEL' },
+    policy: { toolExit: { zero: 3, nonzero: 1, unknown: 2, raw: 'PRIVATE_SENTINEL' } },
+    requests: [{ claimChecked: true, observationFailed: true, proofs: [{ slot: 'a', state: 'matched', exists: true, matches: true, raw: 'PRIVATE_SENTINEL' }],
+      resultFacts: { returned: true, textPresent: true, exactText: false, tokensInOrder: true, errorPresent: true,
+        errorClass: 'PRIVATE_SENTINEL', characters: 50, bytes: 50, sha256: 'a'.repeat(64), code: 0,
+        text: 'PRIVATE_SENTINEL', tokens: [{ label: 'PRIVATE_SENTINEL', occurrences: 1, exactLines: 1 }] } }] });
+  assert.equal(sanitized.requests[0].claimChecked, true);
+  assert.equal(sanitized.requests[0].resultFacts.errorClass, 'unknown');
+  assert.deepEqual(sanitized.policy.toolExit, { zero: 3, nonzero: 1, unknown: 2 });
+  assert.equal(sanitized.completion.deadlineReached, true);
+  assert.doesNotMatch(JSON.stringify(sanitized), /PRIVATE_SENTINEL/);
 });
 
 function advertisedExec(tools, namespace) {

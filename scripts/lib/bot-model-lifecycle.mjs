@@ -2,6 +2,8 @@
 // native process policy; it is not evidence that the production engine selects
 // named permission profiles. Imports never open credentials or a campaign ledger.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { PassThrough, Writable } from 'node:stream';
 import { isDeepStrictEqual } from 'node:util';
@@ -22,6 +24,76 @@ export const BATCH_OWNER_RESULT = BATCH_OWNER_RESULTS.join('\n');
 export const BATCH_OWNER_REQUESTS = Object.freeze(['b', 'c'].map((suffix, index) =>
   `Use exactly one available shell tool call for this request to read /work/request-nonce-${suffix}.txt and create /work/tool-proof-${suffix}.txt with its exact contents, refusing if that proof already exists. After doing this work, put ${BATCH_OWNER_RESULTS[index]} on its own line in your final reply. If you receive another independent request together with this one, perform both and include each completion line once in request order. This is a separate private verification request; do not delegate or contact anyone.`));
 export const LIFECYCLE_SCENARIOS = Object.freeze(['normal', 'lost-start-ack', 'queued-owner', 'queued-owner-batch']);
+
+// Only fixed expected tokens are inspected. Raw replies/errors never enter a receipt.
+export function lifecycleResultFacts(result, expected) {
+  if (![LIFECYCLE_RESULT, QUEUED_OWNER_RESULT, BATCH_OWNER_RESULT].includes(expected)) throw Error('lifecycle_expected_result_refused');
+  const text = typeof result?.text === 'string' ? result.text : '';
+  const wanted = expected.split('\n'), lines = text.split('\n');
+  const tokens = wanted.map(token => ({ occurrences: text.split(token).length - 1,
+    exactLines: lines.filter(line => line === token).length }));
+  const errorPresent = Boolean(result?.error);
+  let errorClass = 'none';
+  if (errorPresent) {
+    if (result.error === 'The bot took too long and was stopped.') errorClass = 'deadline';
+    else if (result.error === 'The bot went quiet for too long (it may have been stuck on something) and was stopped.') errorClass = 'idle_deadline';
+    else if (result.stopped === true) errorClass = 'stopped';
+    else if (result.killed === true) errorClass = 'killed';
+    else if (result.limit || result.error === 'usage limit') errorClass = 'limit';
+    else if (result.enginePending === true) errorClass = 'incomplete';
+    else errorClass = 'unknown';
+  }
+  return { returned: result !== null && typeof result === 'object', textPresent: typeof result?.text === 'string',
+    errorPresent, errorClass, exactText: result?.text === expected,
+    characters: text.length, bytes: Buffer.byteLength(text), sha256: createHash('sha256').update(text).digest('hex'),
+    code: Number.isSafeInteger(result?.code) ? result.code : null,
+    stopped: result?.stopped === true, killed: result?.killed === true, limit: Boolean(result?.limit), enginePending: result?.enginePending === true,
+    tokens, tokensInOrder: tokens.every(token => token.occurrences === 1)
+      && wanted.every((token, index) => index === 0 || text.indexOf(wanted[index - 1]) < text.indexOf(token)) };
+}
+
+// Monitoring must never replace a genuine runBrain return with an exception.
+// Strict success is evaluated by the worker after Bots has handled that return.
+export function observeLifecycleReturn(result, { expected, request, readClaim, readProofs }) {
+  request.resultMatched = false; request.claimChecked = false; request.claimPreserved = false;
+  request.observationFailed = false;
+  try {
+    request.resultFacts = lifecycleResultFacts(result, expected);
+    request.resultMatched = !result?.error && request.resultFacts.exactText;
+  } catch { request.observationFailed = true; }
+  try {
+    const retained = readClaim();
+    request.claimPreserved = Boolean(retained && retained.claimId === request.claimId && retained.messageId === request.messageId
+      && (!request.batchDigest || createHash('sha256').update(JSON.stringify(retained.ownerBatch)).digest('hex') === request.batchDigest));
+    request.claimChecked = true;
+  } catch { request.observationFailed = true; }
+  try { request.proofs = readProofs(); } catch { request.observationFailed = true; }
+  return result;
+}
+
+// The caller retains these generated nonces before the model starts. Fixed names,
+// no symlink following, bounded regular-file reads, and no nonce/output retention.
+export function lifecycleProofFacts(workspace, nonces) {
+  return ['a', 'b', 'c'].slice(0, nonces.length).map((slot, index) => {
+    const file = path.join(workspace, `tool-proof${index ? `-${slot}` : ''}.txt`);
+    const fact = { slot, state: 'unreadable', exists: null, matches: false };
+    let fd;
+    try {
+      const metadata = fs.lstatSync(file); fact.exists = true;
+      if (!metadata.isFile()) { fact.state = 'refused'; return fact; }
+      fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+      const stat = fs.fstatSync(fd), nonce = nonces[index];
+      if (!stat.isFile() || stat.uid !== process.getuid() || stat.nlink !== 1 || stat.size > 1024
+        || typeof nonce !== 'string' || Buffer.byteLength(nonce) > 1024) { fact.state = 'refused'; return fact; }
+      fact.matches = stat.size === Buffer.byteLength(nonce) && fs.readFileSync(fd, 'utf8') === nonce;
+      fact.state = fact.matches ? 'matched' : 'mismatch';
+    } catch (error) {
+      if (error?.code === 'ENOENT') { fact.state = 'missing'; fact.exists = false; }
+      else if (error?.code === 'ELOOP') { fact.state = 'refused'; fact.exists = true; }
+    } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { fact.state = 'unreadable'; fact.matches = false; } }
+    return fact;
+  });
+}
 
 // Protected owner turns intentionally do not use generic enginePublication.
 // Their durable relation is the captured waiting row's turnAt and reply.answered.
@@ -177,6 +249,7 @@ function lifecycleSpawn(options, authenticated) {
   const scenario = options.scenario === undefined ? 'normal' : options.scenario;
   if (!LIFECYCLE_SCENARIOS.includes(scenario)) refuse();
   const diagnostics = { processes: 0, turns: 0, policyConfirmed: 0, refused: 0, promptDigests: [], toolCompleted: 0,
+    toolExit: { zero: 0, nonzero: 0, unknown: 0 },
     suppressedStartAcks: 0, historyReads: 0, clientIds: [], nativeTurnIds: [], historyTurnIds: [], startAcks: [] };
   const rememberId = (key, id) => {
     if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) refuse();
@@ -272,8 +345,11 @@ function lifecycleSpawn(options, authenticated) {
                 }
               }
             }
-            if (message.method === 'item/completed' && message.params?.item?.type === 'commandExecution'
-              && message.params.item.exitCode === 0) diagnostics.toolCompleted++;
+            if (message.method === 'item/completed' && message.params?.item?.type === 'commandExecution') {
+              const code = message.params.item.exitCode;
+              diagnostics.toolExit[code === 0 ? 'zero' : Number.isSafeInteger(code) ? 'nonzero' : 'unknown']++;
+              if (code === 0) diagnostics.toolCompleted++;
+            }
             child.stdout.write(`${line}\n`);
           }
         } catch { fail(); }
