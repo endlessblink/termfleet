@@ -1166,35 +1166,9 @@ main .fleet-content{padding:0 10px}
 .projhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;font-size:13px;font-weight:500;letter-spacing:0;opacity:1;color:var(--muted)}
 .projhead .group-color{width:8px;height:8px;border-radius:50%}
 .group-rows{display:flex;flex-direction:column;gap:2px}
-.pane,.pane.waiting,.pane.idle{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;height:72px;padding:8px;margin:0;border:0;border-radius:12px;background:transparent;text-align:start}
-.pane::before{display:none}
-.pane:hover{background:var(--surface)}
-.pane.selected,.pane:active{background:var(--surface-2)}.bot-row.open-chat{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent);border-radius:10px}
-.pane .avatar-slot,.pane .avatar-slot svg.creature{width:42px;height:42px}
-.pane-copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.pane .row1{display:flex;align-items:baseline;gap:8px;margin:0;min-width:0}
-.pane .project,.pane.idle .project{flex:1;min-width:0;font-size:15px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pane .when{flex:none;font-size:12px;color:var(--dim)}
-.pane .row2{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;line-height:18px;color:var(--muted)}
-.pane .row2>span:not(.state-dot){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pane .row2 .task,.pane.idle .task{flex:1;min-width:0;display:block;font-size:13px;color:var(--muted);-webkit-line-clamp:unset}
-.pane .row2 .state{display:inline;flex:none;font-size:13px;font-weight:500}
-.pane .row2 .state::after{content:none}
-.pane .row2 .state+.task::before,.pane .row2 .provider+.task::before{content:"· ";color:var(--dim)}
-.pane .row2 .provider{flex:none;color:var(--dim)}
-.pane .row2 .memfill{flex:none;margin:0;font-size:12px}
-.state-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--idle)}
-.pane[data-state=working] .state-dot,.pane[data-state=producing] .state-dot{background:var(--working);animation:busy-fade 1.6s infinite}
-.pane[data-state=working] .state,.pane[data-state=producing] .state{color:var(--working)}
-.pane[data-state=needs-you] .state-dot{background:var(--accent)}
-.pane[data-state=needs-you] .state{color:var(--accent)}
-.pane[data-state=stalled] .state-dot{background:var(--waiting)}
-.pane[data-state=stalled] .state{color:var(--waiting)}
-.pane[data-state=exited]{opacity:.6}
-/* Sleeping: its programs ended to free memory; opening or messaging it wakes the same conversation. */
-.pane[data-state=sleeping]{opacity:.78}
-.pane[data-state=sleeping] .state-dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dim)}
-@media(prefers-reduced-motion:reduce){.pane .state-dot{animation:none!important}}
+</style>
+<link rel="stylesheet" href="/app/terminal-rows.css">
+<style>
 /* Row states, shared by bot and terminal rows: mark + colour + words. */
 .row-state{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;color:var(--rs,var(--dim))}
 .row-state[data-s=working]{--rs:var(--text)}.row-state[data-s=agents]{--rs:var(--terminals)}.row-state[data-s=needs-you]{--rs:var(--accent)}.row-state[data-s=done]{--rs:var(--ready)}.row-state[data-s=idle],.row-state[data-s=stalled]{--rs:var(--dim);font-weight:400}
@@ -2198,6 +2172,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 .ask-steps>li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-weight:400}
 .ask-steps>li::before{content:counter(q);color:var(--accent);font-weight:500}
 </style>
+<link rel="stylesheet" href="/app/terminal-chat.css">
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
