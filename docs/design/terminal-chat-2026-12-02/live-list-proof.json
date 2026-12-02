@@ -1,0 +1,178 @@
+{
+  "at": "2026-12-02T07:53:01.812Z",
+  "scope": "Authenticated live list at phone and desktop viewport sizes; not a physical phone or send test",
+  "assets": [
+    {
+      "name": "terminal-rows.css",
+      "sha256": "0754a9ab831cb820978811a34f226657401818eb4c4093d8e94d870ba82eaf7e"
+    },
+    {
+      "name": "terminal-chat.css",
+      "sha256": "e24290fbf43e0a54d06dfda827690b1fa6116288eed7ab68a44c5ac0b9c69816"
+    }
+  ],
+  "layouts": [
+    {
+      "width": 390,
+      "overflow": false,
+      "rows": [
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 65.921875,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 65.921875,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "overflow": false,
+      "rows": [
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 65.921875,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 86.84375,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        }
+      ]
+    },
+    {
+      "width": 1440,
+      "overflow": false,
+      "rows": [
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 66.6875,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 88.375,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        },
+        {
+          "height": 46,
+          "direction": "rtl",
+          "titleWeight": "400",
+          "iconWidth": 26
+        }
+      ]
+    }
+  ]
+}

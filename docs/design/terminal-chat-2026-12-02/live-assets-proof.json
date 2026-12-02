@@ -1,7 +1,7 @@
 {
-  "at": "2026-12-02T07:34:45.316Z",
+  "at": "2026-12-02T07:52:57.953Z",
   "scope": "Read-only loopback session; no credential files or conversation messages read",
-  "pid": 1233591,
+  "pid": 4124590,
   "admission": {
     "sealed": false,
     "pending_handlers": 0,
@@ -12,13 +12,13 @@
   "assets": [
     {
       "path": "/app/terminal-rows.css",
-      "status": 404,
-      "sha256": "51d0a9e3bd9ffc25483790aaffe7a3597e642edd040dddb16aafc324e6e922ed"
+      "status": 200,
+      "sha256": "0754a9ab831cb820978811a34f226657401818eb4c4093d8e94d870ba82eaf7e"
     },
     {
       "path": "/app/terminal-chat.css",
-      "status": 404,
-      "sha256": "51d0a9e3bd9ffc25483790aaffe7a3597e642edd040dddb16aafc324e6e922ed"
+      "status": 200,
+      "sha256": "e24290fbf43e0a54d06dfda827690b1fa6116288eed7ab68a44c5ac0b9c69816"
     }
   ]
 }

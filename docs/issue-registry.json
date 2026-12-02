@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T07:39:04.561Z",
+  "updatedAt": "2026-12-02T07:55:16.158Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23045,7 +23045,7 @@
     {
       "id": "TF-250",
       "title": "Terminal chat list is crowded and wastes vertical space",
-      "state": "verifying",
+      "state": "fixing",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -23118,6 +23118,13 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Build and focused checks pass; isolated release built; full release gate and delivered phone proof pending."
+        },
+        {
+          "at": "2026-12-02T07:55:16.158Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "fixing",
+          "note": "Live rows pass, but native usage-line shares toolbar grid row and crosses icons. Preview omitted usage; adding real renderer fixture and non-overlap guard before corrected release."
         }
       ]
     }

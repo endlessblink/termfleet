@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-02T07:50:22.991Z",
+  "pid": 36201,
+  "buildId": "1:1795988201710",
+  "sessions": [
+    {
+      "id": "terminal-08bf1bac-d7cc-4119-a355-93b35124a9b0-b2b5c629-8978-4225-bc7e-b6e37df86aa8",
+      "pid": 2657419,
+      "runtimeRunId": "8043b25e-2857-4e0c-afe0-3d8bca282313"
+    },
+    {
+      "id": "terminal-0f8acc3f-18ad-4751-9727-b6ce737fc1a5-258c8075-a249-4c18-8df7-2a6f204748ad",
+      "pid": 2987852,
+      "runtimeRunId": "7587b503-9cfc-47f8-ae75-ef6a3a2c001a"
+    },
+    {
+      "id": "terminal-1aed07c4-755e-490f-b2e5-893d4fbb3936-e2bcb5ae-bbe8-4e96-9386-2113a62bdfd4",
+      "pid": 2856581,
+      "runtimeRunId": "7c839f6a-27cf-4062-ae35-37898f6ff615"
+    },
+    {
+      "id": "terminal-1af1a410-e297-4cae-93db-ca565437c524-380c61ce-efad-4c5d-bf9d-d2a2c458cd1d",
+      "pid": 3940867,
+      "runtimeRunId": "45396d77-e2dd-42e0-9bfc-9a0f8689e9f8"
+    },
+    {
+      "id": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",
+      "pid": 36404,
+      "runtimeRunId": "4e67cba9-d7fa-487a-8835-a0dc5dd640a9"
+    },
+    {
+      "id": "terminal-56d6e865-0421-4f77-8872-9b160f054d04-690e61fe-73d6-42a0-9958-626cbbb63bb7",
+      "pid": 3810519,
+      "runtimeRunId": "d38a11a2-c85d-4198-9ff1-c8b5d27c3756"
+    },
+    {
+      "id": "terminal-796ce43a-f306-4915-a664-b4cac45942a6-8c89ad05-3863-44c0-8ad5-244c217a59ae",
+      "pid": 2997747,
+      "runtimeRunId": "00b2e4f0-da18-4618-9ac2-c621baef388f"
+    },
+    {
+      "id": "terminal-b7fa090c-89a3-4048-a2a7-9edffa2d1d90-8f9b9995-e015-4ced-960d-3a418f11e0b0",
+      "pid": 2890627,
+      "runtimeRunId": "1bc908ca-02d7-477d-863d-1414115957aa"
+    },
+    {
+      "id": "terminal-be4cafb8-5337-43e7-8c53-66413461fc0f-a2c10aaa-dda1-4bda-9535-b0912540eae9",
+      "pid": 3183261,
+      "runtimeRunId": "93b2987c-cfed-4b95-a616-81e5468a2f29"
+    }
+  ]
+}

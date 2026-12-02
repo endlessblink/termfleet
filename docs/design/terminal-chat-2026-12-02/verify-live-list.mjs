@@ -26,9 +26,12 @@ try{
   await page.evaluate(()=>document.fonts.ready);
   const geometry=await page.locator('main .fleet-content[data-tab=terminals]').evaluate(e=>({
    overflow:document.documentElement.scrollWidth>innerWidth,
+   usage:e.querySelector('.usage-line')?.getBoundingClientRect().toJSON(),
+   tools:e.querySelector('.fleet-tools')?.getBoundingClientRect().toJSON(),
    rows:[...e.querySelectorAll('.pane')].map(row=>({height:row.getBoundingClientRect().height,direction:getComputedStyle(row).direction,titleWeight:getComputedStyle(row.querySelector('.project')).fontWeight,iconWidth:row.querySelector('.avatar-slot').getBoundingClientRect().width})),
   }));
   assert.equal(geometry.overflow,false);
+  if(geometry.usage)assert(geometry.tools.top>=geometry.usage.bottom,'Native usage divider must not cross toolbar controls');
   assert(geometry.rows.every(r=>r.height>=44&&r.direction==='rtl'&&r.titleWeight==='400'&&r.iconWidth===26));
   await page.screenshot({path:new URL(`live-list-${width}.png`,import.meta.url).pathname});
   proof.layouts.push({width,...geometry});

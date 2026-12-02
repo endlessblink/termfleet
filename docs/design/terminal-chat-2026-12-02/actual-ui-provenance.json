@@ -1,10 +1,10 @@
 {
   "source": "termcontrol/app/index.html",
   "sourceSha256": "a0231272c9405b8f8e3c8c5cf3591cbc7eaab43a45c90628ead001ba27a6306e",
-  "previewSha256": "8eb96e1284d2bdfec96a420e83d1788fc494531c5fa6ac7acf86ea4c357bc8cb",
+  "previewSha256": "e0d47265b3136da35704234819c842e226571003f0550582694f2ac73123c1c2",
   "bundleSha256": "de74021529f91d95b0339f226000a45afd737c71f82793b2a14da70cb03d8eb7",
-  "candidateCssSha256": "75f423fea70b0633fac1f325fedc045b845528e482d52731d69ecf1166cee432",
-  "fixtureSha256": "608c7530340b5c72220c32df1638c06d220e6c8a22d5db7e9908be3494002377",
+  "candidateCssSha256": "5695184b617ef7ace0f8b6879c68da73110b130dc304d309a9cb91b476142628",
+  "fixtureSha256": "5e03c0697bc17fe1fc8332a884f2c2853856f8c9eb6df95f7704220504e3041e",
   "changes": [
     "Bundled existing application modules without altering renderers",
     "Synthetic in-memory transport and storage with 12 terminals and long EN/HE replies",

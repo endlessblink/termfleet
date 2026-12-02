@@ -1,18 +1,18 @@
 {
-  "baseSha256": "8eb96e1284d2bdfec96a420e83d1788fc494531c5fa6ac7acf86ea4c357bc8cb",
+  "baseSha256": "e0d47265b3136da35704234819c842e226571003f0550582694f2ac73123c1c2",
   "productionChanged": false,
   "options": [
     {
       "name": "soft",
-      "sha256": "f3383a08014d0f993b6a4f2b64880cdc6bce1c276a11884a35d7da79c8dd4fc2"
+      "sha256": "c4da900e21a96c3701808d8ac8d27329a49b57c4642c6bb0ff7766c099914bdf"
     },
     {
       "name": "compact",
-      "sha256": "daf101247bb1b4fb887e399580923155420bbebc2b0dae8b3f73e3b6f1c16f1d"
+      "sha256": "b754f06d3fa394748a6167afa77215e7b21241c0cc93dc407e5bcafc516a0fa5"
     },
     {
       "name": "airy",
-      "sha256": "c71556a63c42c9f6bdd74a045906110c333db609a7ff5cd2c9eac6394aa059ea"
+      "sha256": "b123925adacdb584ec4059b9a4de1a01d59e96cb710607fc6fc3b2e24ce0ea5c"
     }
   ]
 }

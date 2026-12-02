@@ -35,22 +35,22 @@
         "icons": 1,
         "tools": {
           "x": 141,
-          "y": 44,
+          "y": 58,
           "width": 170,
           "height": 44,
-          "top": 44,
+          "top": 58,
           "right": 311,
-          "bottom": 88,
+          "bottom": 102,
           "left": 141
         },
         "firstPane": {
           "x": 0,
-          "y": 88,
+          "y": 102,
           "width": 319,
           "height": 44,
-          "top": 88,
+          "top": 102,
           "right": 319,
-          "bottom": 132,
+          "bottom": 146,
           "left": 0
         }
       }
@@ -85,22 +85,22 @@
         "icons": 1,
         "tools": {
           "x": 141,
-          "y": 44,
+          "y": 58,
           "width": 170,
           "height": 44,
-          "top": 44,
+          "top": 58,
           "right": 311,
-          "bottom": 88,
+          "bottom": 102,
           "left": 141
         },
         "firstPane": {
           "x": 0,
-          "y": 88,
+          "y": 102,
           "width": 319,
           "height": 44,
-          "top": 88,
+          "top": 102,
           "right": 319,
-          "bottom": 132,
+          "bottom": 146,
           "left": 0
         }
       }
@@ -285,22 +285,22 @@
         "icons": 1,
         "tools": {
           "x": 1129,
-          "y": 44,
+          "y": 58,
           "width": 170,
           "height": 44,
-          "top": 44,
+          "top": 58,
           "right": 1299,
-          "bottom": 88,
+          "bottom": 102,
           "left": 1129
         },
         "firstPane": {
           "x": 1121,
-          "y": 88,
+          "y": 102,
           "width": 319,
           "height": 44,
-          "top": 88,
+          "top": 102,
           "right": 1440,
-          "bottom": 132,
+          "bottom": 146,
           "left": 1121
         }
       }
@@ -335,22 +335,22 @@
         "icons": 1,
         "tools": {
           "x": 713,
-          "y": 44,
+          "y": 58,
           "width": 170,
           "height": 44,
-          "top": 44,
+          "top": 58,
           "right": 883,
-          "bottom": 88,
+          "bottom": 102,
           "left": 713
         },
         "firstPane": {
           "x": 705,
-          "y": 88,
+          "y": 102,
           "width": 319,
           "height": 44,
-          "top": 88,
+          "top": 102,
           "right": 1024,
-          "bottom": 132,
+          "bottom": 146,
           "left": 705
         }
       }

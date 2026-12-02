@@ -38,7 +38,10 @@ window.fetch=async(input,options={})=>{
   const method=options.method||'GET';
   window.__previewRequests.push({path:url.pathname,method});
   let data={ok:true,bots:[],groups:[],panes:[],folders:[],skills:[],routines:[],asks:[],items:[]};
-  if(url.pathname==='/api/panes')data={daemon:true,panes,view:'manual'};
+  if(url.pathname==='/api/panes')data={daemon:true,panes,view:'manual',usage:{providers:[
+    {id:'codex',label:'Codex',known:true,windows:[{kind:'fiveHour',remainingPercent:72,resetsAt:now+3600000}],observedAt:now},
+    {id:'claude',label:'Claude',known:true,windows:[{kind:'fiveHour',remainingPercent:44,resetsAt:now+7200000}],observedAt:now}
+  ]}};
   else if(url.pathname==='/api/feed'){
     const pane=panes.find(p=>p.id===url.searchParams.get('pane'))||panes[0];
     data={pane,events:events[pane.id],reachedStart:true,producing:!!pane.producing};

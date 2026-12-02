@@ -2256,6 +2256,7 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
 .fleet-content[data-tab=terminals]>*{order:2}
 .fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
 .fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
+.fleet-content[data-tab=terminals]:has(>.usage-line)>:is(.fleet-tools,.fleetbar){grid-row:3}
 .fleet-content[data-tab=terminals]::after{grid-row:2}
 .fleet-content[data-tab=terminals] .pane{height:auto;min-height:44px;padding:10px 16px;gap:12px;border:0;border-radius:10px;direction:rtl;text-align:right}
 .fleet-content[data-tab=terminals] .pane .row1{justify-content:flex-start}
@@ -2317,6 +2318,7 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
 .fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
 .fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
 .fleet-content[data-tab=terminals]::after{grid-row:2}
+.fleet-content[data-tab=terminals]:has(>.usage-line)>:is(.fleet-tools,.fleetbar){grid-row:3}
 .fleet-content[data-tab=terminals] .pane{height:auto;min-height:78px;padding:18px 20px;gap:14px;border:0;border-radius:10px}
 .fleet-content[data-tab=terminals] .pane .project{font-size:15px;line-height:1.5;font-weight:400;display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset}
 .fleet-content[data-tab=terminals] .pane.selected .project{font-weight:500}
@@ -2383,7 +2385,10 @@ window.fetch=async(input,options={})=>{
   const method=options.method||'GET';
   window.__previewRequests.push({path:url.pathname,method});
   let data={ok:true,bots:[],groups:[],panes:[],folders:[],skills:[],routines:[],asks:[],items:[]};
-  if(url.pathname==='/api/panes')data={daemon:true,panes,view:'manual'};
+  if(url.pathname==='/api/panes')data={daemon:true,panes,view:'manual',usage:{providers:[
+    {id:'codex',label:'Codex',known:true,windows:[{kind:'fiveHour',remainingPercent:72,resetsAt:now+3600000}],observedAt:now},
+    {id:'claude',label:'Claude',known:true,windows:[{kind:'fiveHour',remainingPercent:44,resetsAt:now+7200000}],observedAt:now}
+  ]}};
   else if(url.pathname==='/api/feed'){
     const pane=panes.find(p=>p.id===url.searchParams.get('pane'))||panes[0];
     data={pane,events:events[pane.id],reachedStart:true,producing:!!pane.producing};

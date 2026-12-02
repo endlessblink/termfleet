@@ -1,5 +1,9 @@
 # Chat redesign delivery — in_progress
 
+Latest: first release305151d6f5 is live and its served CSS matches. KeeperPID36201 and all9 pre-ship sessions are unchanged. Authenticated live-list review caught a usage-divider/toolbar overlap absent from the original synthetic fixture. Follow-up implementation01920e89, isolated candidate5ae3e19185 corrects conditional grid placement and adds native usage coverage. Old/new regression, build, updated same-link previews and independent visual review pass. Corrected candidate release gate is running; do not call the toolbar correction live yet. Physical-phone confirmation was requested and has not arrived.
+
+Equal two-minute real-use windows around first ship (09:49:30–09:51:30 and09:52:00–09:54:00 Israel time) show0 observed bot turns and0 failures; this is no-activity evidence, not real-chat acceptance. The scorecard parser treats inputs as local time even with a Z suffix, so the earlier broad-window sample is not used for comparison.
+
 Owner explicitly requested implementation, build, safe merge and publication of the shown actual-UI design on 2 December 2026. Soft rows are the selected implementation. The existing three-options.html URL is retained, including its airy anchor.
 
 Task authority: existing project plan database through plan-door, not a new database. Parent S2.134; implementation S2.144, layout checks S2.145, publication S2.146, actual phone verification S2.147. Each task contains acceptance checks and ownership. Current projection check passes.
@@ -17,4 +21,6 @@ Verification so far:
 - Grok research limitations and exact design rationale: long-title-research.md.
 - Initial read-only live audit found zero active bot replies, side responders, pending handlers and registered callbacks. Both new CSS paths returned404, correctly proving they were not yet deployed.
 
-Remaining: exact-candidate private release gate, fresh bridge cutover readiness, supported ship with rollback, loaded asset hashes and responsive live read-back, safe private-main integration, physical phone/owner acceptance. Never restart the keeper or silently include unrelated changes. TF-250 remains open.
+Private-main integration: implementation5f88232c and preview/evidence9d3e86e0 were safely fast-forwarded into private/main; remote hash9d3e86e0b4205417577dabafd15e304b5ac76fec read back. Local main matches. The remote is verified private. No public repository push occurred.
+
+Remaining: exact-candidate private release gate, fresh bridge cutover readiness, supported ship with rollback, loaded asset hashes and responsive live read-back, physical phone/owner acceptance. Never restart the keeper or silently include unrelated changes. TF-250 remains open.

@@ -10,6 +10,9 @@ const root=new URL('./',import.meta.url), file=new URL(variant?`option-${variant
 const browser=await chromium.launch({headless:true});
 const errors=[],network=[],proof=[];
 async function checkCalmList(page,scope){
+ const toolbar=await page.locator(`${scope} .fleetbar`).boundingBox();
+ const usage=await page.locator(`${scope} .usage-line`).boundingBox();
+ assert(usage&&toolbar&&usage.y+usage.height<=toolbar.y,'Usage divider must stay above toolbar controls');
  const idle=page.locator(`${scope} .pane[data-id="terminal-preview-design"]`);
  const working=page.locator(`${scope} .pane[data-id="terminal-preview-recovery"]`);
  assert.equal(await idle.locator('.row2').isVisible(),false,'Quiet terminal must not repeat idle/provider labels');

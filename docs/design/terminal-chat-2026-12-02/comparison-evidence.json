@@ -3,23 +3,23 @@
   "receipts": [
     {
       "file": "soft-he-1440-chat.png",
-      "sha256": "dcf293323fffcf61fea7a2e4a84c85e08ccf944fc4cb033c3b37160d7f0ab31b"
+      "sha256": "1c9e9f39a27fbf22fb88ece347c333653ab1f2ac78dc893a9b5e19f4af77688f"
     },
     {
       "file": "soft-he-390-list.png",
-      "sha256": "f3617a6a0e7112bfbae226ed7e7854e0c2f2b67a8f4a613dad8faefa5ecca094"
+      "sha256": "e8255e596f2cdd20f434d66b2276a40493bfe86c74bfb55c79543e9bbcc62a5a"
     },
     {
       "file": "soft-he-390-chat.png",
-      "sha256": "e88920e9ecf0b01a96559df6bef582f0307216fd759e078fb09ca3868b872816"
+      "sha256": "aa2b97281497f4bb3fcebbb0ec4d864a39516616d2c4fe16dba07d438f4d1dfa"
     },
     {
       "file": "soft-en-1440-chat.png",
-      "sha256": "5cfbfbe61c949c5e8db41856e024a480735ca1f306ae1c23d346087d928976a1"
+      "sha256": "6cd9fd63f707b631422072922877a85987faf7e95ef66df03f85a7b8d5ab05c2"
     },
     {
       "file": "soft-en-390-list.png",
-      "sha256": "5497c0b74aa2867b425fb347a9e51a53d3a475cd35e827b5a589f5105e02eb25"
+      "sha256": "67a8e33bdfb0fe0c4fe46c558cc3fae20c9beb85cb8fbb3dec14b610a0e60705"
     },
     {
       "file": "soft-en-390-chat.png",
@@ -27,23 +27,23 @@
     },
     {
       "file": "compact-he-1440-chat.png",
-      "sha256": "9d6cf1f616074f4103f67dc150f77dc0439f7d0d3244d9e66643c677304c6ce3"
+      "sha256": "1d70720ec181ef1b9f242dc82bfa3f3ea24fe67cad18de7aa69bb74c0d542cdb"
     },
     {
       "file": "compact-he-390-list.png",
-      "sha256": "9e3a98ee768f6ec396ded70b43ead55e2bcd6f27cc31bdc34c70f98e7d04bbda"
+      "sha256": "92822f644201abd17e796669f61d7b47afdf598c3de3612bd230422a419eec62"
     },
     {
       "file": "compact-he-390-chat.png",
-      "sha256": "e88920e9ecf0b01a96559df6bef582f0307216fd759e078fb09ca3868b872816"
+      "sha256": "aa2b97281497f4bb3fcebbb0ec4d864a39516616d2c4fe16dba07d438f4d1dfa"
     },
     {
       "file": "compact-en-1440-chat.png",
-      "sha256": "7e1d944892b7ef92bac22410063feebb270cedbf8110add8412a8d5ae5a027c1"
+      "sha256": "caf6b6afffcbf9a055982efd6c638b336d84e7e6fd021b1e42f75f3054deaacb"
     },
     {
       "file": "compact-en-390-list.png",
-      "sha256": "8711a065605782bfdfa4449c3e94a2a8b8453eb5e9b2ef556e20c31f5509e84a"
+      "sha256": "db977640f2e5a1a3f7787757609ee08d56370a0d29d0a0b23bce02f332453425"
     },
     {
       "file": "compact-en-390-chat.png",
@@ -51,23 +51,23 @@
     },
     {
       "file": "airy-he-1440-chat.png",
-      "sha256": "79965c635e40be71e7fd92cf0fcbef422ac823b41aeb4b2fb2df1cb8987266f8"
+      "sha256": "8df4ca120db7c33c1bf74c25fea4efe905202b4a61a63e6480bdb24791128ad2"
     },
     {
       "file": "airy-he-390-list.png",
-      "sha256": "57fe4f6dba5f36ab187342a5c9e568b9efd8cceec9c61bce831b6211b5475a17"
+      "sha256": "97c060c29cafc2948ab06072a5ebefb9777fed4adfd78e21f6f71dc05cbd6fb9"
     },
     {
       "file": "airy-he-390-chat.png",
-      "sha256": "e88920e9ecf0b01a96559df6bef582f0307216fd759e078fb09ca3868b872816"
+      "sha256": "b8506e8870407f93cd5186248d3ff43d1ac501ba18382a8bc668f7041f0d1c4a"
     },
     {
       "file": "airy-en-1440-chat.png",
-      "sha256": "53571839970561a54b6dde420853d38dd557b40b3d41d93d6ee3c003544000d2"
+      "sha256": "6dd7b12cee0f1931277686058fc6680e715d10f815b3d15c66ee9204009e7bf2"
     },
     {
       "file": "airy-en-390-list.png",
-      "sha256": "2f604ad120640e1a387d5d119baa0281f0a3aeb952422e1d2463d5ec6eb8a7b4"
+      "sha256": "c70f3713c7dbab839145e54914087a369d779c5b10b1b5d13b108d9a22b68b59"
     },
     {
       "file": "airy-en-390-chat.png",
