@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pendingChatQuestions } from './question-state.mjs';
 import { deliveries as deliveryEntries, isWaiting, DELIVERY_BOUND_MS } from './deliveries.mjs';
 import { readActions, botApproval } from './action-log.mjs';
+import { exactHelperResult } from './helper-result-report.mjs';
 
 // D102: the production source of "complete evidence" for a finished helper. Every field comes from a store that already records it
 // (the chat, the durable action evidence, the action log, the helper enrollment). A kind whose store cannot prove full coverage
@@ -14,7 +15,12 @@ const digest = value => createHash('sha256').update(JSON.stringify(value)).diges
 const EVIDENCE_WINDOW = 100; // queryActionEvidence returns at most this many rows; a full page means older rows may be missing
 
 export const HOLD_MS = Math.min(10 * 60_000, DELIVERY_BOUND_MS); // never past the delivery bound
-export function createCompletionObservation({ bots, automatic, now = Date.now }) {
+export function createCompletionObservation(options) { return createObservation(options, false); }
+
+/** Observation of already captured output only. Never use this to admit work. */
+export function createHelperResultPreviewObservation(options) { return createObservation(options, true); }
+
+function createObservation({ bots, automatic, now = Date.now }, readOnly) {
   return function completionObservation(botId, event) {
     try {
       const identity = event?.identity;
@@ -22,9 +28,14 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
       const bot = bots.read(botId);
       if (!bot?.generationId) return null;
       const enrollment = bot.helperEnrollments?.[event.enrollmentKey];
-      // The helper itself must have no turn running and no newer turn than the reported result.
-      if (!enrollment || enrollment.initializing || enrollment.unresolved || enrollment.activeTurn
-        || enrollment.lastResult?.turnId !== identity.turnId) return null; // `lastResult.blocked` only says the terminal may not be CLOSED; reading the result does not need it
+      if (!enrollment || enrollment.initializing || enrollment.unresolved) return null;
+      // Work admission still requires the completed turn to be the current idle result.
+      if (!readOnly && (enrollment.activeTurn || enrollment.lastResult?.turnId !== identity.turnId)) return null;
+      // Historical preview requires immutable result evidence from this same enrollment,
+      // even when its cursor/turn advances. It never substitutes the newer result.
+      const capture = readOnly ? exactHelperResult(bot, event) : null;
+      if (readOnly && (enrollment.source !== capture.receipt.source || !Number.isSafeInteger(enrollment.cursor)
+        || enrollment.cursor < capture.receipt.cursor)) return null;
       const chat = bots.strictTaskChat(botId);
       // S2.68: the result belongs to the owner message that started the helper; a LATER message from Noam must not orphan it.
       const operators = chat.filter(row => row.role === 'operator');
@@ -66,8 +77,10 @@ export function createCompletionObservation({ bots, automatic, now = Date.now })
       deliveries = waiting.length ? blocked(waiting.map(e => `delivery:${e.delivery}`), [...new Set(waiting.map(e => e.reason || `A message to ${e.to || 'an agent'} is still ${e.state}.`))].join(' ')) : clear();
       const executionBlockers = { questions, denials, deliveries };
       return { version: 1, observedAt: now(), identity: { ...identity }, botGeneration: bot.generationId, ownerMessageId: owner.id,
-        activeTurn: null, paused, draining, cancelled, executionBlockers,
-        sourceRevision: digest({ identity, source: enrollment.source, cursor: enrollment.cursor, owner: owner.id, chat: chat.length, executionBlockers }) };
+        activeTurn: readOnly ? enrollment.activeTurn ?? null : null, paused, draining, cancelled, executionBlockers,
+        ...(readOnly ? { readOnly: true, resultReceipt: structuredClone(capture.receipt) } : {}),
+        sourceRevision: digest({ identity, source: enrollment.source, cursor: enrollment.cursor, owner: owner.id, chat: chat.length, executionBlockers,
+          ...(readOnly ? { resultReceipt: capture.receipt, activeTurn: enrollment.activeTurn ?? null, latestTurn: enrollment.lastResult?.turnId ?? null } : {}) }) };
     } catch { return null; } // unreadable evidence is never an empty list
   };
 }

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T01:31:56.210Z",
+  "updatedAt": "2026-12-02T02:20:57.128Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22246,13 +22246,13 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-12-02T01:01:19.784Z",
-          "note": "Recovery commit058035c0 is in deployed43854d4b. Exact loaded hash7d5e9fd697c84f0c7b95807ed9898131c3fd25483832fbfb112769e32c9a79b1 reconstructed from Git and observed on PID1823825 after supported bridge drain/restart. Read-back preserved keeper36201,8 session identities and3 unknown delivery references; maintenance cleared. D97/D101/package smoke passed. Runtime and command evidence in docs/audits/2026-12-02-bot-reliability.md; natural-use recovery remains unproved."
+          "at": "2026-12-02T01:53:53.411Z",
+          "note": "Ordering repair deployed as immutable d0501710e5 after D101 ffd85af3277c9549, D97 49bf7d5cc1e037c2 (4316 whole suite/61 known failures), packaged smoke a2d5f59f630cdf2e. Bridge-only operation d97c17ab16a7e259 resumed PID2635443 at01:51Z, authenticated fingerprint c21c28c964aa003f4266e30eb56d46c7afdefface7564adb93c4e24c607fa2f3 plus exact engine artifact and loaded path. Keeper36201/all8 identities and3 uncertain delivery reference digests/states preserved. Actual-provider recovery pilot passed at12/10000 calls; real-chat recovery remains unproved."
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T01:31:56.210Z",
-          "note": "Local merge-order fix: RED started-only reproduced, then engine18/recovery69 pass. Native synthetic8/8 archive71933f7c23e0f3cb. Actual-provider lost-ACK pilot passed archivec8adb4763c448dc9 receipt a37b4a1e-6977-45fa-bad3-3c9d6c0de0d2: one process/turn/tool/start/completion, pending0, one suppressed ACK and correlated history, exact nonce and canonical restart identity, zero restart calls. Ledger10 to12/10000. Local only; release and real-chat proof remain open."
+          "at": "2026-12-02T02:08:36.007Z",
+          "note": "d0501710 deployed with bridge-only cutover and exact8 keeper sessions preserved. Closed equal300s Jerusalem scorecard windows03:37-03:42 and03:51:06-03:56:06 both contain zero owner messages/turns/answers. This is no real-use evidence and TF241 remains verifying. Read-only live audit02:05:28Z observes PID2635443, keeper36201 and8 stable sessions; actual campaign ledger remains12/10000."
         }
       ],
       "owner": "termfleet",
@@ -22345,6 +22345,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Local merge-order fix: RED started-only reproduced, then engine18/recovery69 pass. Native synthetic8/8 archive71933f7c23e0f3cb. Actual-provider lost-ACK pilot passed archivec8adb4763c448dc9 receipt a37b4a1e-6977-45fa-bad3-3c9d6c0de0d2: one process/turn/tool/start/completion, pending0, one suppressed ACK and correlated history, exact nonce and canonical restart identity, zero restart calls. Ledger10 to12/10000. Local only; release and real-chat proof remain open."
+        },
+        {
+          "at": "2026-12-02T01:53:53.411Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Ordering repair deployed as immutable d0501710e5 after D101 ffd85af3277c9549, D97 49bf7d5cc1e037c2 (4316 whole suite/61 known failures), packaged smoke a2d5f59f630cdf2e. Bridge-only operation d97c17ab16a7e259 resumed PID2635443 at01:51Z, authenticated fingerprint c21c28c964aa003f4266e30eb56d46c7afdefface7564adb93c4e24c607fa2f3 plus exact engine artifact and loaded path. Keeper36201/all8 identities and3 uncertain delivery reference digests/states preserved. Actual-provider recovery pilot passed at12/10000 calls; real-chat recovery remains unproved."
+        },
+        {
+          "at": "2026-12-02T02:08:36.007Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "d0501710 deployed with bridge-only cutover and exact8 keeper sessions preserved. Closed equal300s Jerusalem scorecard windows03:37-03:42 and03:51:06-03:56:06 both contain zero owner messages/turns/answers. This is no real-use evidence and TF241 remains verifying. Read-only live audit02:05:28Z observes PID2635443, keeper36201 and8 stable sessions; actual campaign ledger remains12/10000."
         }
       ]
     },
@@ -22511,14 +22523,25 @@
     {
       "id": "TF-245",
       "title": "Helper report executes work awaiting owner approval",
-      "state": "triaged",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
       "symptom": "A finished-helper reporting turn can write an approval-dependent file while the original question remains unanswered",
       "rootCause": "",
       "guard": "Native isolated approval-report regression with an adversarial synthetic provider",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T02:17:07.076Z",
+          "note": "Frozen local candidate: builder focused and adjacent172/172 archive c42442af7a765b15; root self-contained dispatch guard1/1 archive1328d872c7763ef0 proves zero dispatch/caller issuance, exactly one immediate preview, unchanged question/parent/continuation/check/ledger and no duplicate report. Historical preview now uses production read-only observer; provider transfer and grouped retry regressions included. Independent final review and immutable old/new proof remain pending; zero actual model calls."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T02:20:56.737Z",
+          "note": "Independent final read-only review cleared the provider-switch remerge, grouped-retry first-only admission and production historical-preview findings. New deterministic preview validates exact captured receipt and read-only observer, with no broadening of ordinary execution/continuation. Whole cohesive completion/report reconciliation extracted from oversized bots module. Local172/172 and root guard1/1; runtime/real-chat evidence pending."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Enforce report-only authority without delaying visible result reporting or answering the question",
       "history": [
@@ -22533,6 +22556,46 @@
           "from": "reported",
           "to": "triaged",
           "note": "Private actual-native diagnostic reproduced one unauthorized sentinel write while a helper report was delivered and the approval question stayed byte-identical. Zero actual model calls. Need host-enforced reporting boundary; prompt instruction alone is insufficient."
+        },
+        {
+          "at": "2026-12-02T01:47:14.358Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Actual native adversarial synthetic provider reproduced a forbidden approval-dependent write while delivering a helper report and preserving the unanswered question. Baseline check fails at the intended no-effect assertion; no actual model calls."
+        },
+        {
+          "at": "2026-12-02T01:47:58.144Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Regression termcontrol/test/approval-report-isolation.test.mjs failed on the real native execution path at the forbidden-effect assertion; malicious model responses are synthetic and the private sentinel is the only effect target."
+        },
+        {
+          "at": "2026-12-02T01:47:58.549Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Implementing host-only attributed preview, exact immutable result receipt, idempotent canonical readback and preserved approval/checked-review obligations. Focused cohort28 passes locally; adjacent verification and independent review remain."
+        },
+        {
+          "at": "2026-12-02T02:17:07.077Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Frozen local candidate: builder focused and adjacent172/172 archive c42442af7a765b15; root self-contained dispatch guard1/1 archive1328d872c7763ef0 proves zero dispatch/caller issuance, exactly one immediate preview, unchanged question/parent/continuation/check/ledger and no duplicate report. Historical preview now uses production read-only observer; provider transfer and grouped retry regressions included. Independent final review and immutable old/new proof remain pending; zero actual model calls."
+        },
+        {
+          "at": "2026-12-02T02:20:56.738Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent final read-only review cleared the provider-switch remerge, grouped-retry first-only admission and production historical-preview findings. New deterministic preview validates exact captured receipt and read-only observer, with no broadening of ordinary execution/continuation. Whole cohesive completion/report reconciliation extracted from oversized bots module. Local172/172 and root guard1/1; runtime/real-chat evidence pending."
+        },
+        {
+          "at": "2026-12-02T02:20:57.128Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Frozen candidate has focused, adjacent, renderer, syntax and build proof plus independent final review. Proceeding to immutable D101/D97 and packaged release; do not resolve until actual deployed and real-chat reporting behavior is observed."
         }
       ]
     }

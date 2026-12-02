@@ -50,9 +50,42 @@ calls. The fixed normal/lost-start-ack argument guard and synthetic lifecycle
 cohort pass8/8 (`71933f7c23e0f3cb`); arbitrary scenario/configuration overrides
 remain refused and the six-call per-run cap is unchanged.
 
-This ordering repair is local. Production still runs the earlier438 recovery
-increment. Exact release checks, deployment and real-chat observation remain
-required. The private actual-provider pilot does not prove real chat delivery,
-terminal creation, native bridge-caller authorization or notification delivery.
-It does not repair the older keeper's native launch compatibility or authorize
-stopping any live terminal.
+## Deployed increment
+
+The immutable `d0501710e5` increment passed exact old/new D101 proof
+(`ffd85af3277c9549`), D97 (`49bf7d5cc1e037c2`: 1039 initial checks, 4316 whole
+suite with the same61 known failures, both private bot moves,25 send steps and
+no rehearsal failures), and packaged smoke (`a2d5f59f630cdf2e`). The additional
+self-contained D101 test is `termcontrol/test/engine-recovery-order.test.mjs`;
+it fails by assertion on deployed438 and passes on the candidate without
+copying any new fixture or production dependency into the old revision.
+
+Supported bridge-only drain, ship and resume succeeded at01:51UTC, archive
+`d97c17ab16a7e259`. Loaded bridge PID2635443, timestamp
+`2026-12-02T01:51:04.617Z`, source fingerprint
+`c21c28c964aa003f4266e30eb56d46c7afdefface7564adb93c4e24c607fa2f3`.
+Read-back also bound the systemd PID to the immutable source path and compared
+the built engine bytes with Git. The current source fingerprint omits the
+engine module; the next report-isolation increment adds that dependency to
+the fingerprint. No live execution success is inferred from the hash alone.
+
+The keeper remains PID36201 with the same eight exact session IDs, PIDs and
+runtime-run IDs. Three uncertain delivery IDs/states/reference digests remain
+unchanged, with no replay or manual settlement. Only the newly created,
+unchanged maintenance marker was removed. A fresh authenticated audit at
+01:52:12UTC confirms normal admission, no pause, zero active replies/sides and
+20 registered timers. Phase receipts remain in the private audit cache.
+
+Independent review of the one-off operator procedure found a partial-resume
+retry gap before execution. It was corrected to reconcile exact saved loaded
+and resumed identities, including marker-present and marker-absent recovery,
+without repeating shipment. A second review found no material issue. The
+earlier temporary procedure was not reused or rerun.
+
+The equal five-minute pre-ship03:37–03:42 and post-ship03:51:06–03:56:06
+Jerusalem scorecards both have zero owner messages, turns, answers and measured
+failures. Both closed windows were read back with the deployed scorecard on
+December2. This is absence of observation, not real-use success. The private actual-provider pilot
+does not prove real chat delivery, terminal creation, native bridge-caller
+authorization or notification delivery. The older keeper's native launch
+compatibility remains unresolved; no live terminal was stopped.

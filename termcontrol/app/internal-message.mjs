@@ -6,7 +6,17 @@ const reference = value => typeof value === 'string' && value.length > 0 && valu
 // Hash verification belongs to the host review operation. These are presentation
 // shape checks only; rendering the event creates no answer or delivery authority.
 function reportKind(message, attributed) {
-  if (!attributed || message.role !== 'event' || typeof message.text !== 'string') return null;
+  if (message.role !== 'event' || typeof message.text !== 'string') return null;
+  const helper = message.helperObservation;
+  if (helper?.version === 1 && digest(helper.eventId) && digest(helper.resultDigest)
+    && message.id === `helper-observation-${helper.eventId}` && message.text.length <= 420
+    && message.from?.kind === 'agent' && reference(message.from.id) && message.from.name === 'Helper'
+    && reference(helper.parentIdentity?.generationId) && reference(helper.parentIdentity?.ownerMessageId)
+    && ['codex', 'claude'].includes(helper.parentIdentity?.provider)
+    && Array.isArray(helper.questionIds) && helper.questionIds.length > 0 && helper.questionIds.every(reference)
+    && ['he', 'en'].includes(helper.language) && typeof helper.truncated === 'boolean'
+    && !message.coordinationReport && !message.coordinationObservation && !message.coordinationReportReview) return 'helper-observation';
+  if (!attributed) return null;
   const held = message.coordinationReport, review = message.coordinationReportReview;
   const observation = message.coordinationObservation;
   if (!held && !review && observation?.version === 1 && uuid(observation.coordinationTurnId)) return 'automatic-observation';
@@ -37,7 +47,7 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
   const historicalHeld = message.role === 'error'
     && message.text === 'Coordination returned an unchecked delivery report; it is held for verification.';
   if (!coordination && !task && !helperResult && !historical && !failure && !historicalHeld && !report) return null;
-  let summary = ['held','automatic-observation'].includes(report) ? ui('Agent report', 'דיווח מהסוכן') : report === 'observation' ? ui('Reviewed evidence report — live personal flow not verified', 'דיווח ראיות שנבדק — התהליך האישי החי לא אומת') : (historicalHeld || report === 'held') ? ui('Repair report awaiting review', 'דיווח תיקון ממתין לבדיקה') : coordination ? ui('Internal agent coordination', 'תיאום פנימי בין סוכנים')
+  let summary = ['held','automatic-observation','helper-observation'].includes(report) ? ui('Agent report', 'דיווח מהסוכן') : report === 'observation' ? ui('Reviewed evidence report — live personal flow not verified', 'דיווח ראיות שנבדק — התהליך האישי החי לא אומת') : (historicalHeld || report === 'held') ? ui('Repair report awaiting review', 'דיווח תיקון ממתין לבדיקה') : coordination ? ui('Internal agent coordination', 'תיאום פנימי בין סוכנים')
     : task ? ui('Internal agent task', 'משימה פנימית לסוכן')
     : helperResult ? ui('Helper result received', 'התקבלה תוצאה מהעובד')
     : ui('Internal check did not start', 'הבדיקה הפנימית לא התחילה');
@@ -59,7 +69,10 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
     : codes.includes('pending-question') ? `<p>${esc(ui('The existing question is not present in the displayed chat. It has not been answered or removed.', 'השאלה הקיימת אינה מופיעה בשיחה המוצגת. היא לא נענתה ולא הוסרה.'))}</p>` : '';
   if (helperResult) return taskCardHtml(message, { ui: taskUi, facts: taskFacts });
   if (report) {
-    const attribution = report === 'automatic-observation'
+    const helperUi = (en, he) => message.helperObservation?.language === 'he' ? he : en;
+    const attribution = report === 'helper-observation'
+      ? helperUi('The helper’s own result, not yet checked. The existing question is still open.', 'התוצאה במילים של הסוכן, שטרם נבדקה. השאלה הקיימת עדיין פתוחה.')
+      : report === 'automatic-observation'
       ? ui('TermFleet repair', 'תיאום TermFleet')
       : report === 'observation'
       ? ui('Externally reviewed quoted evidence from TermFleet repair. This does not verify the live personal flow.', 'ראיות מצוטטות מתיאום TermFleet שנבדקו בנפרד. אין בכך אימות של התהליך האישי החי.')
@@ -68,7 +81,11 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
     const review = message.coordinationReportReview;
     const visibleAttribution = report === 'held' ? ui('Report from TermFleet repair.', 'דיווח מתיאום TermFleet.') : attribution;
     const visible = `<p>${esc(visibleAttribution)}</p>${quote}`;
-    const detail = report === 'automatic-observation'
+    const detail = report === 'helper-observation'
+      ? esc(helperUi('Quoted result preview; checking is still owed. This does not approve or continue any work.', 'תצוגה מקדימה מצוטטת של התוצאה; הבדיקה עדיין נדרשת. אין בכך אישור או המשך של עבודה.')
+        + (message.helperObservation.truncated ? helperUi(' The full result is retained for checking.', ' התוצאה המלאה נשמרת לבדיקה.') : '')
+        + `\nHelper event: ${message.helperObservation.eventId}\nResult digest: ${message.helperObservation.resultDigest}`)
+      : report === 'automatic-observation'
       ? esc(ui('Automatically published agent observation; not independently verified.', 'דיווח סוכן שפורסם אוטומטית; לא נבדק באופן עצמאי.')+`\nCoordination turn: ${message.coordinationObservation.coordinationTurnId}`)
       : report === 'observation'
       ? esc(`Report ID: ${review.reportId}\nDigest: ${review.digest}\nSource message: ${review.sourceMessageId}\nReviewed at: ${review.reviewedAt}`)

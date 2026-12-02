@@ -3,7 +3,7 @@ import { publishTurnResult, ownWords } from './bot-result-publication.mjs';
 import { engineExecutionHooks, finishEngineExecution, resumeEngineExecution, pendingEngineExecution, retainEngineExecution } from './engine-execution.mjs';
 export { ownWords, JUDGEMENT_CHECKS } from './bot-result-publication.mjs';
 import { waitingWithoutCard } from './waiting-claim.mjs';
-import { unwokenNoteDue } from './unwoken-note.mjs';
+import { completionWakeVerdict, openQuestionNote, reconcileHelperEvents, captureHelperResult, holdPendingHelperReports, helperReportQuestionGate, helperReportTextPermitted, closeUnownedDelivery } from './helper-result-report.mjs';
 import { HandOffs, isOwed } from './hand-offs.mjs';
 import { Deliveries, withAgent } from './deliveries.mjs';
 import { WaitingList, turnCause } from './waiting-list.mjs';
@@ -324,13 +324,7 @@ export function freshStartHandover(bot, chat, text = '') {
 const providerName = (p) => (p === 'codex' ? 'Codex' : 'Claude');
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
-/** A delivered helper result with no captured assignment authority owes nothing further; leaving it 'unknown' blocks the bot forever. */
-export function closeUnownedDelivery(event, now) {
-  const c = event?.continuation;
-  if (!c || event.state !== 'delivered' || c.state !== 'unknown' || (c.assignments || []).length) return false;
-  c.state = 'resolved'; c.reason = 'Delivered; no assignment authority was captured, so nothing further is owed.'; c.observedAt = now;
-  return true;
-}
+export { closeUnownedDelivery } from './helper-result-report.mjs';
 
 /**
  * A completion of the exact pane/session/turn that a fixed report-only receiver
@@ -1359,7 +1353,7 @@ export class Bots {
     const stoppedIncarnation = bot.helperStop && (!Number.isFinite(Number(identity.incarnation)) || Number(identity.incarnation) <= bot.helperStop.at);
     if (stoppedIncarnation && continuation) Object.assign(continuation, { state: 'cancelled', reason: 'Explicit Stop cancelled this earlier helper incarnation.' });
     bot.helperEvents = { ...bot.helperEvents, [eventId]: { identity, text, queueText, state: 'observed', at: this.now(),
-      ...(sourceReceipt ? { sourceReceipt, ...(follow ? { followRetirement: structuredClone(follow) } : {}) } : {}),
+      ...(sourceReceipt ? { sourceReceipt, resultCapture: captureHelperResult(identity, enrollmentKey, enrollment), ...(follow ? { followRetirement: structuredClone(follow) } : {}) } : {}),
       ...(stoppedIncarnation ? { executionCancelled: true } : {}),
       parentIdentity: { generationId: bot.generationId, provider: bot.active || bot.provider, ownerMessageId: this.messages(id).findLast(row => row.role === 'operator')?.id || null, stopId: bot.coordinationReportStopId ?? null },
       ...(continuation ? { continuation, enrollmentKey } : {}) } };
@@ -1755,97 +1749,13 @@ export class Bots {
     return true;
   }
 
-  // S2.67: the same checks in the same order, but the first one that fails is named, so an unwoken finished helper is never a silent mystery.
-  completionWakeVerdict(id, event) {
-    try {
-      const bot = this.read(id), parent = event?.parentIdentity;
-      const durable = bot?.helperEvents?.[helperEventId(event?.identity || {})];
-      if (!durable || durable.state !== event.state || durable.queueText !== event.queueText
-        || JSON.stringify(durable.parentIdentity) !== JSON.stringify(parent)) return 'event-record-changed';
-      if (!bot || !parent || !parent.ownerMessageId) return 'no-owner-request';
-      if (parent.generationId !== bot.generationId) return 'bot-generation-changed';
-      if (event.executionCancelled) return 'execution-cancelled';
-      if ((parent.stopId ?? null) !== (bot.coordinationReportStopId ?? null)) return 'stop-changed';
-      if (parent.provider !== (bot.active || bot.provider)) return 'provider-changed';
-      if (this.closing) return 'bridge-closing';
-      if (bot.blocked || bot.retry || bot.providerSwitch || bot.failedProviderSwitch) return 'bot-blocked-or-switching';
-      if (!['observed', 'pending'].includes(event.state)) return 'event-state-' + event.state;
-      if (reportReceiverOwnsCompletion(bot, event.identity)) return 'receiver-owns-completion';
-      if (exclusiveOwnerReturnOwnsCompletion(bot, event.identity, this.helpers(id))) return 'owner-return-owns-completion';
-      const chat = this.strictTaskChat(id);
-      if (!chat.some(row => row.role === 'operator' && row.id === parent.ownerMessageId)) return 'owner-request-gone';
-      // Noam 10 Nov (button: 'Report right away'): a helper finished at 01:12 and its result was still hidden 7 hours later because the bot
-      // had a question open. A finished result is reported even while a question waits; the question stays open (see openQuestionNote).
-      const observed = this.completionObservation(id, event);
-      if (!observed) return 'no-observation';
-      if (observed.paused !== false) return 'automation-paused';
-      if (observed.draining !== false) return 'automation-draining';
-      if (observed.cancelled !== false) return 'owner-request-cancelled';
-      if (observed.botGeneration !== parent.generationId || observed.ownerMessageId !== parent.ownerMessageId) return 'observation-other-request';
-      if (observed.activeTurn !== null) return 'helper-turn-active';
-      if (typeof observed.sourceRevision !== 'string' || !observed.sourceRevision) return 'observation-no-revision';
-      if (!Number.isSafeInteger(observed.observedAt) || observed.observedAt > this.now() || this.now() - observed.observedAt > 1000) return 'observation-stale';
-      if (JSON.stringify(observed.identity) !== JSON.stringify(event.identity)) return 'observation-other-event';
-      for (const kind of ['denials', 'deliveries']) {
-        const blocker = observed.executionBlockers?.[kind];
-        if (blocker?.state !== 'clear' || !Array.isArray(blocker.refs) || blocker.refs.length) return `blocker-${kind}-${blocker?.state || 'missing'}`;
-      }
-      return null;
-    } catch (error) { return 'check-threw'; }
-  }
+  completionWakeVerdict(id, event) { return completionWakeVerdict(this, id, event, { reportReceiverOwnsCompletion, exclusiveOwnerReturnOwnsCompletion }); }
 
   completionEventPermitted(id, event) { return this.completionWakeVerdict(id, event) === null; }
 
-  /** For a turn that reports a finished helper while a question to Noam is still open: the question stays his to answer. */
-  openQuestionNote(id) {
-    try {
-      const chat = this.strictTaskChat(id), open = new Set(pendingChatQuestions(chat));
-      const asked = chat.filter(row => row.role === 'bot' && row.question && open.has(row.id)).map(row => `"${String(row.question.text || '').replace(/\s+/g, ' ').slice(0, 200)}"`);
-      if (!asked.length) return '';
-      return `[Open question, not from Noam] Your question to Noam is still open and he has not answered it: ${asked.join('; ')}. Its card stays as it is. Do not ask it again, do not treat it as answered, and do not start the work that depends on his answer. Now report the finished result below to him.\n\n`;
-    } catch { return ''; }
-  }
+  openQuestionNote(id) { return openQuestionNote(this, id); }
 
-  reconcileHelperEvents(id) {
-    const bot = this.read(id);
-    // A delivered result with no assignment authority owes nothing; close it so the bot is not reported as owing a follow-up forever.
-    let closed = false;
-    for (const event of Object.values(bot?.helperEvents || {})) if (closeUnownedDelivery(event, this.now())) closed = true;
-    if (closed) { this.writeHelperState(bot); }
-    // Settled quietly at the rule's start: old, told to nobody, and never woken again.
-    const quiet = new Set(this.handOffs.all(id).filter((e) => e.quiet && e.state === 'lost').map((e) => e.eventId)), settled = new Set(Object.entries(bot?.helperEvents || {}).filter(([key]) => quiet.has(key)).map(([, event]) => event));
-    const eligible = [];
-    let verdictChanged = false;
-    for (const event of Object.values(bot?.helperEvents || {})) {
-      if (!['observed', 'pending'].includes(event.state) || settled.has(event)) continue;
-      const failed = this.completionWakeVerdict(id, event);
-      if (failed === null) { eligible.push(event); continue; }
-      if (event.wakeVerdict?.failed !== failed) { event.wakeVerdict = { failed, since: this.now() }; verdictChanged = true; }
-    }
-    // S2.67 (2): a finished helper still unwoken after a minute is shown to Noam with the helper's own words; no bot turn is needed.
-    for (const event of Object.values(bot?.helperEvents || {})) {
-      if (settled.has(event)) continue;
-      if (unwokenNoteDue(event, this.now(), 60000, bot.helperEvents)) {
-        const report = String(event.text || '').split(/Result preview[^\n]*\n/)[1]?.split('\nDo not close this terminal')[0]?.trim();
-        try {
-          this.append(id, { role: 'note', helperEventId: event.identity ? helperEventId(event.identity) : undefined, text: `An agent finished its work, but I have not answered you about it yet (${event.wakeVerdict.failed}). Its own report:\n${report || 'The agent ended its turn without a readable report.'}` });
-          event.wakeVerdict.shownAt = this.now(); verdictChanged = true;
-          const key = event.identity && helperEventId(event.identity); // he has it in front of him: a loss is not told twice
-          for (const e of this.handOffs.all(id)) if (e.eventId === key && e.state === 'finished') this.handOffs.set(id, e.id, 'finished', { told: true });
-        } catch { /* shown on the next sweep */ }
-      }
-    }
-    if (verdictChanged && !eligible.length) this.writeHelperState(bot);
-    if (!eligible.length) return;
-    for (const event of eligible) {
-      event.state = 'pending';
-    }
-    if (this.writeHelperState(bot) !== true) return false;
-    const queue = this.queues.get(id) || [];
-    for (const event of eligible) if (!queue.includes(event.queueText)) queue.push(event.queueText);
-    this.queues.set(id, queue);
-    if (!this.running.has(id)) this.drain(id);
-  }
+  reconcileHelperEvents(id) { return reconcileHelperEvents(this, id); }
 
   saveHelperEnrollment(id, key, enrollment) {
     const bot = this.read(id);
@@ -3615,19 +3525,16 @@ export class Bots {
       // What waits about a terminal whose hand-off was already over is not owed (TF-216).
       this.queues.settleAboutOver(id);
       if (!(this.queues.get(id) || []).length) return;
-      const waiting = [...this.queues.get(id)];
+      const heldReports = holdPendingHelperReports(this, id);
+      const waiting = [...this.queues.get(id)].filter(text => !heldReports.has(text));
       const state = this.read(id);
-      const diagnostic = text => Object.values(state?.helperEvents || {}).find(event => event.state === 'pending' && event.continuation?.phase === 'review' && event.queueText === text);
       // Revalidate after queueing and immediately before claiming a review. A
       // newer owner message, assignment or turn cancels the stale action.
       const diagnosticIds = helperEventIds(state, waiting).filter(eventId => state.helperEvents[eventId].continuation?.phase === 'review');
       const staleDecisions = this.helperContinuationDecisions(id, diagnosticIds).filter(decision => decision.state !== 'owed');
       const staleTexts = new Set(staleDecisions.map(decision => state.helperEvents[decision.eventId].queueText));
       if (staleDecisions.length) this.finishHelperTurn(id, staleDecisions.map(decision => decision.eventId), staleDecisions);
-      const unadmitted = text => Object.values(state?.helperEvents || {}).some(event => event.state === 'pending'
-        && event.queueText === text && !this.completionEventPermitted(id, event));
-      const pausedReviews = waiting.filter(text => !staleTexts.has(text) && (unadmitted(text)
-        || (diagnostic(text) && !this.continuationPermitted(id, diagnostic(text)))));
+      const pausedReviews = waiting.filter(text => !staleTexts.has(text) && !helperReportTextPermitted(this, id, text));
       const texts = waiting.filter(text => !staleTexts.has(text) && !pausedReviews.includes(text));
       this.queues.close(id, e => staleTexts.has(e.words));
       if (!texts.length) return; // Pause never consumes a diagnostic review.
@@ -3677,6 +3584,12 @@ export class Bots {
           }
         }
         const marked = this.read(id);
+        if (eventIds.length && helperReportQuestionGate(this, id)) {
+          this.queues.front(id, texts);
+          this.running.delete(id);
+          holdPendingHelperReports(this, id);
+          return;
+        }
         if (eventIds.some(eventId => !this.completionEventPermitted(id, marked.helperEvents?.[eventId]))) {
           this.queues.front(id, texts);
           this.running.delete(id);
@@ -4241,7 +4154,8 @@ export class Bots {
     if (this.read(id)?.providerSwitch) {
       const transferError = await this.verifyProviderChange(id);
       if (transferError) return transferError;
-      const waiting = [...(this.queues.get(id) || [])];
+      const heldReports = holdPendingHelperReports(this, id);
+      const waiting = [...(this.queues.get(id) || [])].filter(text => !heldReports.has(text) && helperReportTextPermitted(this, id, text));
       this.queues.take(id, waiting); this.queues.run(id, this.running.get(id)?.startedAt);
       if (waiting.length) {
         section('transfer-waiting');
