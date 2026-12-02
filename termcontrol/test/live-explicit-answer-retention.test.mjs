@@ -47,3 +47,25 @@ for(const labels of [['Yes','No'],['כן','לא']])test('consent question is not
  assert.equal(f.side(),1)
  assert.equal(bots.queues.entries(id).length,0)
 })
+test('an explicit answer saved before queue write failure never gets a false success on resend',t=>{
+ const {bots,id,options,drain}=setup(t)
+ const card=bots.append(id,{role:'bot',question:{text:'Which fixture colour?',options:['Red','Blue']}})
+ bots.closing=true
+ const input={owner:true,answerTo:card.id,questionAnswer:{kind:'choice',optionId:card.id+':0'},sendId:'write-failure-fixture'}
+ bots.queues.add=()=>{throw Error('fixture queue write interrupted')}
+ let first
+ try{first=bots.send(id,'',input)}catch{/* old server turns the failed first send into a generic error */}
+ const restarted=new Bots(options)
+ const saved=restarted.messages(id).find(m=>m.sendId===input.sendId)
+ assert.ok(saved)
+ assert.equal(saved.text,'Red')
+ const receipt=restarted.send(id,'',input)
+ assert.deepEqual({ok:receipt.ok,held:receipt.held,code:receipt.code,repeated:receipt.repeated},
+  {ok:false,held:true,code:'answer-queue-unconfirmed',repeated:true})
+ assert.equal(first?.code,'answer-queue-unconfirmed')
+ assert.equal(restarted.messages(id).filter(m=>m.sendId===input.sendId).length,1)
+ assert.equal(receipt.message.id,saved.id)
+ assert.deepEqual(restarted.queues.entries(id),[])
+ assert.equal(restarted.read(id).ownerTaskReturn??null,null)
+ assert.equal(drain(),0)
+})

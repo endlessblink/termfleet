@@ -2093,6 +2093,17 @@ export class Bots {
         return { error: 'That send identifier belongs to a different message origin.', code: 'send-origin-conflict' };
       if (saved.scopeRequested && bot.scopeIntakes?.[saved.id]?.state !== 'accepted')
         return { ok: false, held: true, message: saved, repeated: true, error: 'Your request is saved, but scope intake is held for investigation.' };
+      if (saved.ordinaryAnswerNeedsQueue === true) {
+        try {
+          const rows=this.strictTaskChat(id);
+          const canonical=rows.filter(row=>row.id===saved.id);
+          const retained=rows.some(row=>row.entry==='waiting'&&row.of===saved.id);
+          if(canonical.length!==1||!isDeepStrictEqual(canonical[0],saved)||!retained)throw Error('queue unconfirmed');
+        }catch{
+          return {ok:false,held:true,message:saved,repeated:true,code:'answer-queue-unconfirmed',
+            error:'Your answer is saved, but it could not be confirmed in the delivery queue. It has not been sent again.'};
+        }
+      }
       return { ok: true, message: saved, repeated: true };
     }
     if (coordination && !this.coordinationRequests(id, requestIds))
@@ -2185,7 +2196,13 @@ export class Bots {
     const replyingTo = openNow.filter(q => replied ? q.id === replied.id : !consentQuestion(q.question)), typedReply = replyingTo.length > 0;
     if (typedReply) asked = replyingTo.at(-1).row;
     const questionTransfer = owner && acceptedAnswer && asked && !coordination && scopeIntent === null && !pictures.length && !attached.length ? this.prepareQuestionTransfer(id,asked) : null;
-    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (sentBy ? 'routine' : String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(sentBy ? { routine: sentBy } : {}), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
+    const deferOrdinaryExplicit = owner && typed && !from && acceptedAnswer && asked && !questionTransfer
+      && !asked.questionTaskBinding && !asked.goAhead && !consentQuestion(asked.question)
+      && !asked.question.options?.some(option=>/^\s*(?:כן|לא|אשר|אשרי|אפשר|דחה|דחי|עוד לא)(?=$|[^\p{L}\p{N}_])/u.test(String(option?.label??option)))
+      && !pictures.length && !attached.length && scopeIntent === null
+      && (this.running.has(id) || this.closing)
+      && !this.running.get(id)?.restrictedFileContinuation && !this.running.get(id)?.coordination && !this.running.get(id)?.agentTask;
+    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (sentBy ? 'routine' : String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(sentBy ? { routine: sentBy } : {}), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(deferOrdinaryExplicit ? { ordinaryAnswerNeedsQueue: true } : {}), ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
     const restrictedTurn = this.running.get(id)?.restrictedFileContinuation === true ? this.running.get(id) : null;
     if (restrictedTurn) {
       if (owner) restrictedTurn.newOwnerMessageId = msg.id;
@@ -2314,12 +2331,13 @@ export class Bots {
     // mid-turn side question. Persist its exact source before any response can
     // race a turn ending or bridge shutdown. Consent and owner continuations
     // keep their existing paths and checks.
-    if (owner && typed && !from && acceptedAnswer && asked && !questionTransfer && !questionClaim
-      && !asked.questionTaskBinding && !asked.goAhead && !consentQuestion(asked.question)
-      && !asked.question.options?.some(option=>/^\s*(?:כן|לא|אשר|אשרי|אפשר|דחה|דחי|עוד לא)(?=$|[^\p{L}\p{N}_])/u.test(String(option?.label??option)))
-      && !pictures.length && !attached.length && scopeIntent === null
-      && (this.running.has(id) || this.closing))
-      return this.waitInLine(id, msg, items, forBrain);
+    if (deferOrdinaryExplicit) {
+      try { return this.waitInLine(id,msg,items,forBrain); }
+      catch {
+        return {ok:false,held:true,message:msg,code:'answer-queue-unconfirmed',
+          error:'Your answer is saved, but it could not be confirmed in the delivery queue. It has not been sent again.'};
+      }
+    }
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
         const pendingSide = this.sides.get(id);
