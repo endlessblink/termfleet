@@ -49,8 +49,12 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,`terminal-chat-usage-open-${lang}-${width}.png`)});
    await page.locator('header h1').click();
    assert.equal(await page.locator(`${scope} .usage-line`).evaluate(e=>e.open),false,'Outside click closes usage numbers');
-   const size = await short.evaluate(e=>({row:e.getBoundingClientRect().height,title:e.querySelector('.project').getBoundingClientRect().height}));
-   assert(size.row<=size.title+30,`Short title retains empty space at ${width}/${lang}: ${JSON.stringify(size)}`);
+   const size = await short.evaluate(e=>{
+    const title=e.querySelector('.project').getBoundingClientRect(),when=e.querySelector('.pane-copy>.when').getBoundingClientRect();
+    return {row:e.getBoundingClientRect().height,title:title.height,when:when.height,titleBottom:title.bottom,whenTop:when.top};
+   });
+   assert(size.when>0&&size.whenTop>=size.titleBottom,'Timestamp is visible below the terminal name');
+   assert(size.row<=size.title+size.when+30,`Short title retains empty space at ${width}/${lang}: ${JSON.stringify(size)}`);
    assert(size.row>=44,'Rows retain a usable touch target');
    assert.equal(await short.locator('.row2').isVisible(),false,'Idle metadata stays quiet');
    const long=page.locator(`${scope} .pane[data-id=long] .project`);
