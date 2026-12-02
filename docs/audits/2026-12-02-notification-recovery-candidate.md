@@ -106,3 +106,24 @@ and passes on the candidate. Immutable build passes (`3c81d285b195e4e1`). D97
 is running on the frozen revision; packaged smoke, deployment, client-specific
 display/readback and representative real-chat proof remain pending. Current
 actual model-call campaign remains12/10000.
+
+D97 rejectedb810aaa3ff (`abcc71864ef33888`): initial1039 pass, whole4406 with
+62 failures against60 known, with the two new failures rerun once. Both named
+tap-trace tests still require the route's former source location in server.mjs
+after its whole block moved to push-routes.mjs. The candidate was not deployed.
+The sole builder is reproducing the failures and replacing only the obsolete
+location assertions with actual handler/delegation coverage while preserving
+page-trigger checks. Recipient-pickup production work remains paused. The next
+frozen candidate must pass fresh gates; this failure is not being bypassed.
+
+The two tap guards now preserve the original page triggers and test actual
+behavior. The direct handler check proves the sanitized row, exact JSON reply
+and ignored ordinary taps; the private browser starts the actual bridge and
+checks HTTP200 plus the original exact saved lost-tap row, proving delegation.
+Builder baseline1/3 became3/3 in4.96seconds. One intermediate run timed out on
+an unnecessary Playwright response-body read of a keepalive request after the
+response was observed; that read was removed while response and durable-row
+checks remain. Root independently passes the direct handler1/1, syntax and
+whitespace checks. There is no production change in this correction. The next
+immutable gate also includes the separately verified canonical-provider
+fixtures and their exact60-to58 failure-baseline ratchet.

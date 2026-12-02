@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T03:11:46.901Z",
+  "updatedAt": "2026-12-02T03:25:23.079Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22251,8 +22251,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T03:11:46.901Z",
-          "note": "Separate test-only followup: two backup-provider fixtures selected active Codex in legacy bot.json while production reads canonical provider-state. RED2/4, corrected fixtures use existing canonical writer and explicit readback; root GREEN4/4 ce0acbb0516a00d8. Exact authority/scope/restart/single-return assertions unchanged. Remove only two now-passing baseline rows60 to58 on MAIN; immutable notification candidateb810aaa3ff keeps its60-row gate. No production or live/model changes."
+          "at": "2026-12-02T03:25:23.079Z",
+          "note": "Tap guards corrected without production changes: private baseline1/3 became3/3 in4.96s. Actual extracted handler checks sanitized record/JSON reply/ignored taps; real private bridge/browser checks HTTP200 and exact durable lost-tap row with original page triggers. Root handler1/1 plus syntax/diff pass. Intermediate browser timeout traced to unnecessary response.json on keepalive; removed only that read, preserving response/storage assertions. New immutable gate required; no deployed claim."
         }
       ],
       "owner": "termfleet",
@@ -22369,6 +22369,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Separate test-only followup: two backup-provider fixtures selected active Codex in legacy bot.json while production reads canonical provider-state. RED2/4, corrected fixtures use existing canonical writer and explicit readback; root GREEN4/4 ce0acbb0516a00d8. Exact authority/scope/restart/single-return assertions unchanged. Remove only two now-passing baseline rows60 to58 on MAIN; immutable notification candidateb810aaa3ff keeps its60-row gate. No production or live/model changes."
+        },
+        {
+          "at": "2026-12-02T03:19:48.687Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "D97 rejected immutableb810aaa3ff, archiveabcc71864ef33888: initial1039 pass, whole4406 with62 failures vs60known; two new tap-trace tests still assert the extracted route exists in server.mjs, repeated once. No deployment. Sole builder is repairing only obsolete location checks with actual handler/delegation behavior and unchanged page-trigger coverage; recipient-pickup production remains paused. Next exact revision needs fresh full gate."
+        },
+        {
+          "at": "2026-12-02T03:25:23.079Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Tap guards corrected without production changes: private baseline1/3 became3/3 in4.96s. Actual extracted handler checks sanitized record/JSON reply/ignored taps; real private bridge/browser checks HTTP200 and exact durable lost-tap row with original page triggers. Root handler1/1 plus syntax/diff pass. Intermediate browser timeout traced to unnecessary response.json on keepalive; removed only that read, preserving response/storage assertions. New immutable gate required; no deployed claim."
         }
       ]
     },
