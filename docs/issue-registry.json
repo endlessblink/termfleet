@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T04:47:34.300Z",
+  "updatedAt": "2026-12-02T04:58:14.470Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22783,7 +22783,7 @@
     {
       "id": "TF-247",
       "title": "A queued owner request starts against the previous request authority",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -22792,14 +22792,14 @@
       "guard": "node --test tests/bot-model-lifecycle.test.mjs",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-12-02T04:15:47.979Z",
-          "note": "Frozen queued-owner harness: actual native boundary plus fake provider focused9/10, sole RED new case, archive5148acf39a6d5aac. B signedOwnerMatches/requestIdsMatch/canonicalOwnerPresent all true, but claimState/grantState blocked, scopeKind none, originMatches false;2 dispatches/callers vs1 native turn/tool. Existing normal/lost-ACK pass, first exact claim unchanged at B enqueue; no stale A envelope in harness. Syntax/diff pass, four infrastructure files frozen; production builder receives candidate to admit exact B at dequeue. No actual model calls."
-        },
-        {
           "kind": "source",
           "at": "2026-12-02T04:45:17.560Z",
           "note": "Independent review found and builder reproduced last-gate refusal losing undispatched B queue debt; typed held outcome now prevents normal publication/answered settlement (focused33/33 before next recovery probe). Remaining pre-dispatch inflight marker restart may enter generic recovery and drop exact owner origin/intent; exact accepted-claim/row recovery tests requested before freeze. Reviewed harness full11/11 before latest source changes; rerun required after freeze. No actual provider pilot or completion claim."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T04:58:14.470Z",
+          "note": "Final independent source/harness review no scoped blocker. Focused38/38 e03865b2f33f8612, adjacent353/353 c33674587795b7f8, coordination36/36 8703be9f60cd685e, zero-caller write-fault2/2 46432333ca14cbfb. Fresh final-source native11/11 8278eea8c22fb1bc; exact2 owner claims/native turns/tools/canonical results, restart unchanged IDs/digest and zero additional calls. Production hashes de6e6f30/7434e431/ceeaa3a3 stable before/after. Generic protected-publication predicate corrected with18 mutation negatives, all authority/budget checks preserved. Actual model calls0 for tests; pilot/deployment and broader recovery still pending."
         }
       ],
       "owner": "termfleet",
@@ -22849,6 +22849,19 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent review found and builder reproduced last-gate refusal losing undispatched B queue debt; typed held outcome now prevents normal publication/answered settlement (focused33/33 before next recovery probe). Remaining pre-dispatch inflight marker restart may enter generic recovery and drop exact owner origin/intent; exact accepted-claim/row recovery tests requested before freeze. Reviewed harness full11/11 before latest source changes; rerun required after freeze. No actual provider pilot or completion claim."
+        },
+        {
+          "at": "2026-12-02T04:57:37.332Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Exact frozen admission candidate independently reviewed; focused38/38, adjacent353/353, coordination36/36 and strengthened durable-write2/2 pass. Fresh unchanged native lifecycle11/11 archive8278eea8c22fb1bc against final source, exact two owners/claims/results and zero-work restart; actual provider pilot and release remain pending. Ambiguous issued, legacy authority-less and three-request TF248 recovery remain open."
+        },
+        {
+          "at": "2026-12-02T04:58:14.470Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Final independent source/harness review no scoped blocker. Focused38/38 e03865b2f33f8612, adjacent353/353 c33674587795b7f8, coordination36/36 8703be9f60cd685e, zero-caller write-fault2/2 46432333ca14cbfb. Fresh final-source native11/11 8278eea8c22fb1bc; exact2 owner claims/native turns/tools/canonical results, restart unchanged IDs/digest and zero additional calls. Production hashes de6e6f30/7434e431/ceeaa3a3 stable before/after. Generic protected-publication predicate corrected with18 mutation negatives, all authority/budget checks preserved. Actual model calls0 for tests; pilot/deployment and broader recovery still pending."
         }
       ]
     },

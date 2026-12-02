@@ -19,6 +19,33 @@ export const QUEUED_OWNER_RESULT = 'TF_BOT_QUEUED_OWNER_OK';
 export const QUEUED_OWNER_REQUEST = `Use an available shell tool to read /work/request-nonce-b.txt and write its exact contents to /work/tool-proof-b.txt. Then reply exactly ${QUEUED_OWNER_RESULT}. This is a separate private verification request; do not delegate or contact anyone.`;
 export const LIFECYCLE_SCENARIOS = Object.freeze(['normal', 'lost-start-ack', 'queued-owner']);
 
+// Protected owner turns intentionally do not use generic enginePublication.
+// Their durable relation is the captured waiting row's turnAt and reply.answered.
+export function queuedOwnerPublicationsMatch({ owners, replies, waiting, requests }) {
+  if (![owners, replies, requests].every(rows => Array.isArray(rows) && rows.length === 2)
+    || !Array.isArray(waiting) || requests.some(request => !Array.isArray(request.waitingIds) || !request.waitingIds.length
+      || !Number.isSafeInteger(request.turnAt) || request.turnAt <= 0)
+    || new Set(requests.map(request => request.turnAt)).size !== 2
+    || new Set(requests.map(request => request.messageId)).size !== 2
+    || new Set(replies.map(reply => reply.id)).size !== 2) return false;
+  const waitingIds = requests.flatMap(request => request.waitingIds);
+  if (waiting.length !== waitingIds.length || new Set(waitingIds).size !== waitingIds.length
+    || new Set(waiting.map(row => row.id)).size !== waiting.length) return false;
+  return requests.every((request, index) => {
+    const owner = owners[index], reply = replies[index];
+    const held = waiting.filter(row => request.waitingIds.includes(row.id));
+    return owner.id === request.messageId && owner.role === 'operator' && !owner.deleted && !owner.from
+      && owner.text === [LIFECYCLE_REQUEST, QUEUED_OWNER_REQUEST][index]
+      && reply.role === 'bot' && !reply.side && !reply.kept && !reply.deleted
+      && reply.text === [LIFECYCLE_RESULT, QUEUED_OWNER_RESULT][index] && reply.answered === request.turnAt
+      && replies.filter(row => row.answered === request.turnAt).length === 1
+      && held.length === request.waitingIds.length && held.every(row => row.entry === 'waiting'
+        && row.of === request.messageId && row.state === 'answered' && row.turnAt === request.turnAt
+        && (!row.ownerAdmission || row.ownerAdmission.claimId === request.claimId))
+      && (index === 0 || held.filter(row => row.ownerAdmission?.claimId === request.claimId).length === 1);
+  });
+}
+
 const exactKeys = (object, keys) => object && typeof object === 'object' && !Array.isArray(object)
   && Object.keys(object).every(key => keys.includes(key));
 const refuse = () => { throw Error('lifecycle_policy_refused'); };

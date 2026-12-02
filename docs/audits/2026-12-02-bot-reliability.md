@@ -261,8 +261,8 @@ claim is unchanged at enqueue, and requires two independently bound owner rows,
 callers, claims, native turns, tool effects and canonical results. A completed
 restart must cause zero further calls, processes or tools and preserve both replies.
 
-Native synthetic focused checks are9/10 (`5148acf39a6d5aac`); the new queued case
-is the only RED. B's signed/canonical/handed request identities match, but queue
+Original native synthetic focused checks were9/10 (`5148acf39a6d5aac`); the new queued case
+was the only RED. B's signed/canonical/handed request identities match, but queue
 drain binds B to A's blocked claim/grant with no owner scope, so only A starts a
 native turn. The production builder independently reproduced this before editing.
 The candidate extracts the existing owner-admission logic and mints B's distinct
@@ -272,7 +272,35 @@ Latest-owner, Stop, cancellation, generation and approval protections remain.
 Independent harness review found no weakening of identity or budget checks.
 The same fixed campaign10000-call ledger and per-run6-call cap cover both requests,
 retries and compaction; the native boundary and descendant confinement remain.
-No actual calls were spent. The harness proves private native file-tool/canonical
-reply behavior, not visible terminal creation or real-chat delivery, and does not
-yet cover a restart while B remains queued. Its strict RED must pass unchanged
-before any actual-provider queued-owner run. TF-247 remains fixing.
+No actual calls were spent on the synthetic checks. Independent review corrected
+one invalid predicate: protected turns intentionally do not create the generic
+enginePublication receipt. The replacement proves exact canonical waiting-ID/
+turnAt to reply.answered correlation, retains all independently observed claim,
+caller, provider/generation, native ACK/tool and restart assertions, and rejects
+18 swapped/missing/unrelated/duplicate evidence mutations. Current predicate RED
+was captured before correction (`cdbf56e35a2f2310`). It proves completed protected
+publication plus restart, not protected crash-before-publication recovery.
+
+Final production candidate is frozen and independently reviewed. Exact queued
+intent creates a distinct claim; missing/mutated/foreign authority stays owed.
+All consumed duplicate rows are revalidated after preflight. Last-gate refusal
+was reproduced losing B, then fixed to retain its exact debt rather than publish
+an answer. Durable dispatch fences precede caller creation. Restart before
+issuing reuses only the same confirmed accepted claim and original rows;
+issued/ambiguous attempts are held without generic prefixed replacement work.
+Fresh signed input during a protected return or after an idle legacy hold still
+gets prospective intent. Ordinary answer/reply, Claude, supported correction and
+coordination behavior remain covered.
+
+Final focused38/38 (`e03865b2f33f8612`), adjacent353/353 (`c33674587795b7f8`),
+coordination36/36 (`8703be9f60cd685e`) and explicit zero-caller durable-write
+fault2/2 (`46432333ca14cbfb`) pass, with five syntax checks and scoped diff clean.
+Fresh unchanged private native lifecycle11/11 (`8278eea8c22fb1bc`) passes against
+the frozen source: two exact claims/callers/native turns/tools/results and
+fresh-process unchanged canonical identities/digest with zero additional calls.
+The first attempted rerun ended with tool watchdog exit124, not valid proof;
+the completed rerun and final absence of its private runners were verified.
+Production and harness hashes match before/after. No actual provider pilot has
+run yet. TF-247 is verifying, not deployed. Legacy unscoped debt, issued-ambiguous
+recovery, protected result recovery and TF-248 multiple-request completion
+remain open; none is resolved merely by retaining work.

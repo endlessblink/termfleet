@@ -9,13 +9,14 @@ import { Bots, runBrain } from '../../termcontrol/bridge/bots.mjs';
 import { brainCommand, brainEnv } from '../../termcontrol/bridge/bot-run.mjs';
 import { CodexEngines } from '../../termcontrol/bridge/codex-engine.mjs';
 import { moveToRecord, RecordKeeper } from '../../termcontrol/bridge/chat-record.mjs';
+import { ChatLines } from '../../termcontrol/core/chat-lines.mjs';
 import { issueBotCaller, resolveBotCaller } from '../lib/bot-caller.mjs';
 import { findOwnerWords } from '../../termcontrol/bridge/owner-words.mjs';
 import { AUTHENTICATED_MODEL_AUTH_FILE } from '../lib/bot-model-boundary.mjs';
 import { AUTHENTICATED_CAMPAIGN_SCOPE } from '../lib/bot-model-authenticated.mjs';
 import { createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_MODEL, LIFECYCLE_EFFORT,
   LIFECYCLE_REQUEST, LIFECYCLE_RESULT, LIFECYCLE_EXECUTABLE, LIFECYCLE_SCENARIOS,
-  QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT } from '../lib/bot-model-lifecycle.mjs';
+  QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch } from '../lib/bot-model-lifecycle.mjs';
 
 const [root, mode] = process.argv.slice(2);
 if (!root?.startsWith('/tmp/tf-bot-lifecycle-') || fs.realpathSync(root) !== root || !['run', 'readback'].includes(mode)) throw Error('private_fixture_required');
@@ -88,6 +89,12 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
     const request = { messageId: claim.messageId, claimId: claim.claimId, generationId: bot.generationId,
       issuingTurnId: current.inflight.issuingTurnId, promptDigest: expectedDigest,
       sessionId: null, callerBound: false, callerRevoked: false, resultMatched: false, claimPreserved: false };
+    if (queuedOwner) {
+      const held = bots.queues.inHand(bot.id);
+      assert.ok(held.length); assert.ok(Number.isSafeInteger(slot.startedAt) && slot.startedAt > 0);
+      assert.ok(held.every(row => row.of === owner.id && row.state === 'running' && row.turnAt === slot.startedAt));
+      request.waitingIds = held.map(row => row.id); request.turnAt = slot.startedAt;
+    }
     evidence.requests.push(request);
     // send() starts drain synchronously; its saved receipt is available before the native session event.
     if (index > 0) {
@@ -159,22 +166,31 @@ function canonical(folder) {
   const record = path.join(folder, 'record');
   if (fs.readdirSync(path.join(record, 'inbox')).some(name => /\.json(?:\.failed)?$/.test(name))) return null;
   const db = new DatabaseSync(path.join(record, 'record.sqlite'), { readOnly: true });
+  const chat = new ChatLines(record);
   try {
     if (db.prepare("SELECT count(*) AS n FROM inbox WHERE status <> 'accepted'").get().n) return null;
-    const rows = db.prepare("SELECT id,kind,payload FROM entries WHERE kind IN ('owner-message','bot-answer') ORDER BY ordinal").all();
+    const original = row => JSON.parse(JSON.parse(row.payload).line);
+    // Waiting changes are immutable entries; use the production projection, then
+    // prove that it had no unaccepted inbox data and retain its durable history.
+    const projected = queuedOwner ? chat.all().map(line => JSON.parse(line)) : [];
+    const byId = new Map(projected.map(row => [row.id, row]));
+    if (queuedOwner) {
+      assert.equal(byId.size, projected.length); assert.equal(chat.refused.length, 0);
+      if (fs.readdirSync(path.join(record, 'inbox')).some(name => /\.json(?:\.failed)?$/.test(name))) return null;
+    }
+    const decode = row => queuedOwner ? byId.get(original(row).id) : original(row);
+    const rows = db.prepare("SELECT id,kind,payload FROM entries WHERE kind IN ('legacy-unknown','owner-message','bot-answer','chat-row','chat-row-change','chat-row-erase') ORDER BY ordinal").all()
+      .filter(row => queuedOwner || ['owner-message', 'bot-answer'].includes(row.kind));
     const owners = rows.filter(row => row.kind === 'owner-message'), replies = rows.filter(row => row.kind === 'bot-answer');
+    const waiting = queuedOwner ? rows.filter(row => row.kind === 'chat-row' && original(row).entry === 'waiting') : [];
     const state = db.prepare("SELECT s.state FROM states s JOIN entries e ON e.id=s.entry WHERE e.kind='owner-message'").all();
     return { owners: owners.length, replies: replies.length, ownerStates: state.map(row => row.state),
       ownerIds: owners.map(row => row.id), replyIds: replies.map(row => row.id),
       replyMatched: replies.length === results.length && replies.every((row, index) => JSON.parse(JSON.parse(row.payload).line).text === results[index]),
-      ...(queuedOwner ? { exactReturns: owners.length === 2 && replies.length === 2 && evidence.requests.length === 2
-        && evidence.requests.every((request, index) => {
-          const owner = JSON.parse(JSON.parse(owners[index].payload).line), reply = JSON.parse(JSON.parse(replies[index].payload).line);
-          return owner.id === request.messageId && owner.text === requests[index]
-            && reply.text === results[index] && reply.enginePublication === `engine:${request.generationId}:${request.issuingTurnId}`;
-        }) } : {}),
+      ...(queuedOwner ? { waitingIds: waiting.map(row => row.id), exactReturns: queuedOwnerPublicationsMatch({
+        owners: owners.map(decode), replies: replies.map(decode), waiting: waiting.map(decode), requests: evidence.requests }) } : {}),
       digest: createHash('sha256').update(JSON.stringify(rows)).digest('hex') };
-  } finally { db.close(); }
+  } finally { chat.close(); db.close(); }
 }
 
 try {

@@ -24,6 +24,7 @@ import { stateOf } from './orchestrate.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
 import { pendingChatQuestions, questionStates, withQuestionStates, consentQuestion } from './question-state.mjs';
+import { ownerRequestReady, acceptOwnerRequest, queuedOwnerIntent, queueForLater, admitQueuedOwner, retainQueuedOwner, persistQueuedOwnerDispatch, recoverQueuedOwner, queuedOwnerDispatchCurrent, isQueuedOwnerText } from './owner-request-admission.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './bot-requirements-command.mjs';
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
@@ -2170,15 +2171,7 @@ export class Bots {
       note: clean(String(choices.note || ''), 1000),
     } : null;
     const said0 = listChoices ? checklistAnswer(list.checklist, listChoices) : body;
-    const ownerReturnReady = owner && !coordination && scopeIntent === null && !pictures.length && !attached.length
-      && PROVIDERS.includes(bot.provider) && bot.active === 'codex'
-      && (bot.fallback === null || PROVIDERS.includes(bot.fallback) && bot.fallback !== bot.provider)
-      && !this.closing && !this.running.has(id) && !this.verifyingProviders?.has(id)
-      && !bot.inflight && !bot.blocked && !bot.retry && !bot.providerSwitch && !bot.failedProviderSwitch
-      && !this.queues.get(id)?.length && !this.sides.get(id)?.busy
-      && !this.sides.get(id)?.pending?.length && !this.sides.get(id)?.inflight?.length && !this.echoes.get(id)?.size
-      && (!fs.existsSync(steerDir(this.folder(id))) || !fs.readdirSync(steerDir(this.folder(id))).length)
-      && !pendingChatQuestions(this.strictTaskChat(id)).length;
+    const ownerReturnReady = ownerRequestReady(this, id, bot, { owner, coordination, scopeIntent, pictures, attached });
     // What he types while a question is open is the reply to it, as in Claude Code (Noam, 25 Nov). It closes everything that
     // was open; the newest one is what he replies to. Only his own typing: never a routine, an agent or a message elsewhere.
     const openNow = typed && owner && !from && !answerTo && !list && !coordination ? questionStates(this.messages(id)).filter(q => q.state === 'pending' && !q.ambiguous) : [];
@@ -2199,16 +2192,8 @@ export class Bots {
     const items = (owner && Boolean(clean(text, LIMITS.message))) ? this.captureRequirements(id, bot, msg, said0) : [];
     let questionClaim = questionTransfer && ownerRecorded ? this.transferQuestionTask(id,questionTransfer,msg,items) : null;
     if (ownerReturnReady && ownerRecorded && items.length) {
-      const claim = {version:1,claimId:crypto.randomUUID(),messageId:msg.id,generationId:bot.generationId,
-        requestIds:items.map(item => item.id),state:'accepted',taskAssignmentVersion:1,
-        helperReturn:{version:1,state:'granted',originMessageId:msg.id,generationId:bot.generationId,
-          provider:'codex',providerSnapshot:{configuredProvider:bot.provider,activeProvider:bot.active,fallback:bot.fallback},
-          sessionId:bot.sessions?.codex ?? null,expiresAt:this.now()+24*60*60*1000}};
-      if (this.ownerReturnScope(id,claim)) {
-        this.chat(id).sync();
-        bot.ownerTaskReturn=claim;this.writeHelperState(bot);
-        if(JSON.stringify(this.read(id)?.ownerTaskReturn)!==JSON.stringify(claim)) return {ok:false,held:true,message:msg,error:'Your request is saved; its workflow receipt needs investigation.'};
-      }
+      if (acceptOwnerRequest(this, id, bot, msg, items.map(item => item.id)).held)
+        return {ok:false,held:true,message:msg,error:'Your request is saved; its workflow receipt needs investigation.'};
     }
     if (scopeIntent != null) {
       // The saved pending marker makes a retry fail closed even if receipt storage fails.
@@ -2261,8 +2246,10 @@ export class Bots {
       const prior = coordinating.newOwnerQueue || [];
       const exact = coordinating.newOwnerQueue !== null
         && JSON.stringify(this.queues.get(id) || []) === JSON.stringify(prior);
+      const ownerIntent = ownerRecorded && items.length && scopeIntent === null && bot.active === 'codex'
+        && !asked && !replied && !list && !pictures.length && !attached.length && !isCorrectionFragment(said0) ? { msg, items } : null;
       const receipt = this.queueForLater(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain,
-        items: (items || []).map(item => item.id) }, null);
+        items: (items || []).map(item => item.id) }, null, ownerIntent);
       const queued = this.queues.get(id) || [];
       coordinating.newOwnerQueue = exact && receipt.state === 'queued' ? [...queued] : null;
       coordinating.newOwnerMessageId = msg.id;
@@ -2302,13 +2289,13 @@ export class Bots {
     // A new standalone owner task cannot acquire caller scope through another
     // turn's steer inbox. Retain it once for its own fresh normal admission.
     const busy = this.running.get(id);
-    if (owner && ownerRecorded && items.length && scopeIntent === null && busy && !busy.coordination && !busy.agentTask
-      && !busy.restrictedFileContinuation && !busy.ownerWorkflow
+    if (owner && ownerRecorded && items.length && scopeIntent === null && (busy || this.queues.get(id).length)
+      && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
       && PROVIDERS.includes(bot.provider) && bot.active === 'codex'
       && (bot.fallback === null || PROVIDERS.includes(bot.fallback) && bot.fallback !== bot.provider)
       && !asked && !replied && !list && !pictures.length && !attached.length
       && !isCorrectionFragment(said0)) {
-      return this.waitInLine(id, msg, items, forBrain); // not a side answer: his own next turn
+      return this.waitInLine(id, msg, items, forBrain, { ownerAdmission: queuedOwnerIntent(this, id, msg, items, forBrain) }); // his own next admission
     }
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
@@ -2330,8 +2317,8 @@ export class Bots {
   }
 
   /** His message is an entry in the one waiting list, and that is all: it starts the next turn there is. */
-  waitInLine(id, msg, items, forBrain) {
-    this.queues.add(id, forBrain, { of: msg.id });
+  waitInLine(id, msg, items, forBrain, metadata = {}) {
+    this.queues.add(id, forBrain, { of: msg.id, ...metadata });
     if (this.running.has(id)) this.waitedFor.set(id, [...(this.waitedFor.get(id) || []), { msgId: msg.id, items: (items || []).map((it) => it?.id).filter(Boolean) }]);
     else this.drain(id);
     return { ok: true, message: msg, queued: this.running.has(id) };
@@ -3535,7 +3522,8 @@ export class Bots {
       const staleTexts = new Set(staleDecisions.map(decision => state.helperEvents[decision.eventId].queueText));
       if (staleDecisions.length) this.finishHelperTurn(id, staleDecisions.map(decision => decision.eventId), staleDecisions);
       const pausedReviews = waiting.filter(text => !staleTexts.has(text) && !helperReportTextPermitted(this, id, text));
-      const texts = waiting.filter(text => !staleTexts.has(text) && !pausedReviews.includes(text));
+      const queuedOwner = admitQueuedOwner(this, id, waiting.filter(text => !staleTexts.has(text) && !pausedReviews.includes(text)));
+      const texts = queuedOwner.texts;
       this.queues.close(id, e => staleTexts.has(e.words));
       if (!texts.length) return; // Pause never consumes a diagnostic review.
       this.queues.take(id, texts);
@@ -3565,7 +3553,7 @@ export class Bots {
       const cause = turnCause(this.queues.inHand(id, ['taken']).map((e) => e.cause ? e : { ...e, cause: this.queues.causeOf(id, String(e.words || ''), e.of || null, e.eventId || null, this.read(id)) })); (this.lastCause ??= new Map()).set(id, cause);
       // E-25: did this turn take the row that started its cause (the routine's run itself), not only something added after it?
       const tookOrigin = Boolean(cause?.of) && this.queues.inHand(id, ['taken']).some((e) => e.of === cause.of);
-      this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds, cause });
+      this.running.set(id, { activity: 'Thinking', startedAt: this.now(), echo, task: texts.join('\n\n'), steps: [], said: [], turnId: crypto.randomUUID(), requestIds: [], eventIds, cause, ...(queuedOwner.entryId ? { ownerQueueEntryId: queuedOwner.entryId } : {}) });
       this.returnIfReset(id);
       this.freshStartIfFull(id);
       {
@@ -3584,6 +3572,9 @@ export class Bots {
           }
         }
         const marked = this.read(id);
+        if (!queuedOwnerDispatchCurrent(this, id, queuedOwner.entryId)) {
+          retainQueuedOwner(this, id, queuedOwner.entryIds); this.running.delete(id); return;
+        }
         if (eventIds.length && helperReportQuestionGate(this, id)) {
           this.queues.front(id, texts);
           this.running.delete(id);
@@ -3596,7 +3587,7 @@ export class Bots {
           return;
         }
         const cutBefore = this.resumed.has(id);
-        marked.inflight = { text, at: this.now(), ...(eventIds.length ? { eventIds } : {}), ...(this.resumed.delete(id) ? { resumed: true } : {}) };
+        marked.inflight = { text, at: this.now(), ...(queuedOwner.entryId ? { ownerQueueEntryId: queuedOwner.entryId } : {}), ...(eventIds.length ? { eventIds } : {}), ...(this.resumed.delete(id) ? { resumed: true } : {}) };
         for (const eventId of eventIds) marked.helperEvents[eventId].state = 'executing';
         if (eventIds.length) this.writeHelperState(marked); else this.write(marked);
         this.queues.run(id, this.running.get(id).startedAt, cutBefore);
@@ -3624,6 +3615,11 @@ export class Bots {
           && live.coordinationReportStopId === issuingIdentity?.coordinationReportStopId;
       };
       let result = await this.turn(id, text);
+      if (result?.ownerAdmissionHeld && queuedOwner.entryId) {
+        try { retainQueuedOwner(this, id, queuedOwner.entryIds, queuedOwner.entryId); }
+        finally { if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id); }
+        return;
+      }
       if (pendingEngineExecution(this, id)) {
         try { finishEngineExecution(this, id, result, { texts, eventIds, echo, cause, tookOrigin, issuingQuestionSlot }); }
         finally { if (this.running.get(id) === issuingQuestionSlot) this.running.delete(id); }
@@ -3832,14 +3828,7 @@ export class Bots {
   }
 
   /** The waiting list, when the mid-turn inbox cannot be written. */
-  queueForLater(id, entry, reply) {
-    const texts = nextTurnText([{ ...entry, reply }]);
-    try {
-      if (!this.read(id)) throw new Error('bot removed');
-      for (const text of texts) if (!this.queues.get(id).includes(text)) this.queues.add(id, text, { of: entry.msgId || null });
-    } catch { return { state: 'failed', reason: 'queue_write_failed', message_id: entry.msgId }; }
-    return { state: 'queued', message_id: entry.msgId, request_ids: entry.items || [] };
-  }
+  queueForLater(id, entry, reply, ownerIntent = null) { return queueForLater(this, id, entry, reply, ownerIntent); }
 
   /** At the end of a turn, steer messages it never took are queued as the next turn. */
   /** Hand the old requests to the bot to review: it replies with [keep: R-..] for the ones still worth doing, and starts them. */
@@ -4044,6 +4033,8 @@ export class Bots {
       if (only && id !== only) continue;
       let bot = this.read(id);
       if (this.running.has(id)) continue;
+      const queuedOwner = recoverQueuedOwner(this, id);
+      if (queuedOwner) { if (queuedOwner.resumed) resumed++; continue; }
       if (resumeEngineExecution(this, id)) { resumed++; continue; }
       bot = this.read(id); // reconciliation may have retired this exact inflight identity
       // A transferred answer is a single attempt; consumed/published uncertainty never replays.
@@ -4155,7 +4146,7 @@ export class Bots {
       const transferError = await this.verifyProviderChange(id);
       if (transferError) return transferError;
       const heldReports = holdPendingHelperReports(this, id);
-      const waiting = [...(this.queues.get(id) || [])].filter(text => !heldReports.has(text) && helperReportTextPermitted(this, id, text));
+      const waiting = [...(this.queues.get(id) || [])].filter(text => !heldReports.has(text) && !isQueuedOwnerText(this, id, text) && helperReportTextPermitted(this, id, text));
       this.queues.take(id, waiting); this.queues.run(id, this.running.get(id)?.startedAt);
       if (waiting.length) {
         section('transfer-waiting');
@@ -4199,7 +4190,9 @@ export class Bots {
     const coordinationScope = this.running.get(id)?.coordination ? bot.inflight?.coordinationScope : null;
     if (this.running.get(id)?.coordination && (!coordinationScope || !this.coordinationRequests(id, coordinationScope.requestIds)))
       return { error: 'The bounded coordination request context could not be confirmed.' };
-    const ownerReturnScope = this.running.get(id)?.ownerWorkflow ? (this.running.get(id).ownerAssignmentId ? assignmentClaim(bot,this.running.get(id).ownerAssignmentId) : bot.ownerTaskReturn) : this.running.get(id)?.ownerQuestionClaimId===bot.ownerTaskReturn?.claimId && bot.ownerTaskReturn ? bot.ownerTaskReturn : null;
+    const queuedOwnerEntryId = this.running.get(id)?.ownerQueueEntryId;
+    if (queuedOwnerEntryId && !queuedOwnerDispatchCurrent(this, id, queuedOwnerEntryId)) return { ownerAdmissionHeld: true, error: 'The queued owner request binding could not be confirmed.' };
+    const ownerReturnScope = this.running.get(id)?.ownerWorkflow ? (this.running.get(id).ownerAssignmentId ? assignmentClaim(bot,this.running.get(id).ownerAssignmentId) : bot.ownerTaskReturn) : (queuedOwnerEntryId || this.running.get(id)?.ownerQuestionClaimId===bot.ownerTaskReturn?.claimId) && bot.ownerTaskReturn ? bot.ownerTaskReturn : null;
     if (ownerReturnScope && !this.ownerReturnScope(id,ownerReturnScope,this.running.get(id)?.ownerAssignmentId)) return {error:'The original owner request binding could not be confirmed.'};
     const requestScope = coordinationScope?.requestIds || ownerReturnScope?.requestIds;
     const correctionEntry = this.queues.inHand(id).find((e) => e.correctionOf);
@@ -4249,7 +4242,9 @@ export class Bots {
     const workflowScope = workflowClaim ? {kind: current?.ownerWorkflow || current?.ownerReturnClaimId ? 'owner-request-v1' : 'agent-task-v1',
       claimId:workflowClaim.claimId,originMessageId:workflowClaim.messageId,requestIds:workflowClaim.requestIds ? [...workflowClaim.requestIds] : []} : null;
     bot.inflight = { ...(bot.inflight || { text, at: this.now() }), issuingTurnId: turnId, ...(workflowScope ? {workflowScope} : {}) };
-    this.write(bot);
+    if (current?.ownerQueueEntryId) {
+      if (!persistQueuedOwnerDispatch(this, bot)) return { ownerAdmissionHeld: true, error: 'The queued owner dispatch fence could not be confirmed.' };
+    } else this.write(bot);
     this.recordEvidence(id, { action_id: turnId, source_id: `${turnId}:start`, kind: 'turn', state: 'started' });
     let caller, result, callerFailed = false;
     try {

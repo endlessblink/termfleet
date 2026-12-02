@@ -66,6 +66,7 @@ export function safeLifecycleEvidence(value = {}) {
   const canonical = value?.canonical;
   const policy = value?.policy ?? {};
   const uuid = input => typeof input === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input) ? input : null;
+  const timestamp = input => Number.isSafeInteger(input) && input > 0 && input <= 8640000000000000 ? input : null;
   return {
     ...Object.fromEntries(['accepted', 'ownerClaimPreserved', 'originalPromptUsed', 'sessionBound'].map(key => [key, value?.[key] === true])),
     ...Object.fromEntries(['callerIssued', 'hostCallerBound', 'callerRevoked', 'dispatches'].map(key => [key, number(value?.[key])])),
@@ -74,6 +75,7 @@ export function safeLifecycleEvidence(value = {}) {
         ? canonical.ownerStates.map(state => ['open', 'closed'].includes(state) ? state : 'other') : [],
       ownerIds: ids(canonical.ownerIds), replyIds: ids(canonical.replyIds), replyMatched: canonical.replyMatched === true,
       exactReturns: canonical.exactReturns === true,
+      waitingIds: ids(canonical.waitingIds),
       digest: typeof canonical.digest === 'string' && /^[0-9a-f]{64}$/.test(canonical.digest) ? canonical.digest : null } : null,
     policy: { ...Object.fromEntries(['processes', 'turns', 'policyConfirmed', 'refused', 'toolCompleted', 'suppressedStartAcks', 'historyReads'].map(key => [key, number(policy[key])])),
       promptDigests: hashes(policy.promptDigests), clientIds: ids(policy.clientIds), nativeTurnIds: ids(policy.nativeTurnIds), historyTurnIds: ids(policy.historyTurnIds),
@@ -83,6 +85,7 @@ export function safeLifecycleEvidence(value = {}) {
       messageId: ids([request?.messageId])[0] ?? null,
       ...Object.fromEntries(['claimId', 'generationId', 'issuingTurnId', 'sessionId'].map(key => [key, uuid(request?.[key])])),
       promptDigest: hashes([request?.promptDigest])[0] ?? null,
+      waitingIds: ids(request?.waitingIds), turnAt: timestamp(request?.turnAt),
       ...Object.fromEntries(['callerBound', 'callerRevoked', 'resultMatched', 'claimPreserved'].map(key => [key, request?.[key] === true])),
     })) : [],
     admissions: Array.isArray(value?.admissions) && value.admissions.length <= 2 ? value.admissions.map(admission => ({
@@ -139,7 +142,10 @@ function queuedOwnerEvidencePasses(first, second) {
     && first.admissions?.length === 2 && first.admissions.every(admission => admission.claimState === 'executing'
       && admission.grantState === 'granted' && admission.scopeKind === 'owner-request-v1'
       && admission.originMatches === true && admission.signedOwnerMatches === true && admission.requestIdsMatch === true)
-    && ['messageId', 'claimId', 'issuingTurnId', 'promptDigest'].every(key => new Set(requests.map(request => request[key])).size === 2)
+    && ['messageId', 'claimId', 'issuingTurnId', 'promptDigest', 'turnAt'].every(key => new Set(requests.map(request => request[key])).size === 2)
+    && requests.every(request => request.turnAt && request.waitingIds?.length)
+    && new Set(requests.flatMap(request => request.waitingIds)).size === requests.flatMap(request => request.waitingIds).length
+    && first.canonical.waitingIds?.length === requests.flatMap(request => request.waitingIds).length
     && requests.every((request, index) => request.callerBound === true && request.callerRevoked === true
       && request.resultMatched === true && request.claimPreserved === true && request.messageId && request.claimId && request.issuingTurnId
       && request.sessionId === first.sessionId && request.generationId === first.generationId

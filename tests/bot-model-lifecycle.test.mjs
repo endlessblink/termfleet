@@ -12,7 +12,7 @@ import { openModelBudget } from '../scripts/lib/bot-model-budget.mjs';
 import { createModelGatewayForTest } from '../scripts/lib/bot-model-gateway.mjs';
 import { containLifecycleRequest, createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_REQUEST,
   LIFECYCLE_RESULT, LIFECYCLE_MODEL, LIFECYCLE_EFFORT, LIFECYCLE_EXECUTABLE } from '../scripts/lib/bot-model-lifecycle.mjs';
-import { QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT } from '../scripts/lib/bot-model-lifecycle.mjs';
+import { QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch } from '../scripts/lib/bot-model-lifecycle.mjs';
 import { CodexEngines } from '../termcontrol/bridge/codex-engine.mjs';
 import { runBrain } from '../termcontrol/bridge/bot-run.mjs';
 import { openAuthenticatedModelCampaign } from '../scripts/lib/bot-model-authenticated.mjs';
@@ -174,6 +174,42 @@ test('actual native app-server confirms named policy and denies auth despite leg
   assert.equal(f.budget.snapshot().used, 2);
 });
 
+test('queued-owner protected publication rejects swapped, missing, unrelated and duplicate canonical links', () => {
+  const requests = [0, 1].map(index => ({ messageId: `owner-${index}`, claimId: `claim-${index}`,
+    waitingIds: [`waiting-${index}`], turnAt: 1000 + index }));
+  const valid = { requests,
+    owners: requests.map((request, index) => ({ id: request.messageId, role: 'operator', text: [LIFECYCLE_REQUEST, QUEUED_OWNER_REQUEST][index] })),
+    replies: requests.map((request, index) => ({ id: `reply-${index}`, role: 'bot', answered: request.turnAt, text: [LIFECYCLE_RESULT, QUEUED_OWNER_RESULT][index] })),
+    waiting: requests.map((request, index) => ({ id: request.waitingIds[0], entry: 'waiting', of: request.messageId,
+      state: 'answered', turnAt: request.turnAt, ...(index ? { ownerAdmission: { claimId: request.claimId } } : {}) })),
+  };
+  assert.equal(queuedOwnerPublicationsMatch(valid), true, 'protected replies need no generic engine publication');
+  const mutations = {
+    swappedReplies: value => value.replies.reverse(),
+    swappedTimes: value => { [value.replies[0].answered, value.replies[1].answered] = [value.replies[1].answered, value.replies[0].answered]; },
+    missingReply: value => value.replies.pop(),
+    unrelatedReply: value => { value.replies[1].text = 'UNRELATED_RESULT'; },
+    unrelatedTurn: value => { value.replies[1].answered++; },
+    duplicateReply: value => value.replies.push({ ...value.replies[1], id: 'extra-reply' }),
+    duplicateIdentity: value => { value.replies[1].id = value.replies[0].id; },
+    sideReply: value => { value.replies[1].side = true; },
+    keptReply: value => { value.replies[1].kept = true; },
+    missingWaiting: value => value.waiting.pop(),
+    swappedOwners: value => value.owners.reverse(),
+    wrongWaitingOwner: value => { value.waiting[1].of = value.requests[0].messageId; },
+    wrongWaitingTurn: value => { value.waiting[1].turnAt = value.requests[0].turnAt; },
+    unfinishedWaiting: value => { value.waiting[1].state = 'running'; },
+    missingAdmission: value => { delete value.waiting[1].ownerAdmission; },
+    wrongAdmission: value => { value.waiting[1].ownerAdmission.claimId = value.requests[0].claimId; },
+    reusedTurn: value => { value.requests[1].turnAt = value.requests[0].turnAt; },
+    reusedWaiting: value => { value.requests[1].waitingIds = [...value.requests[0].waitingIds]; },
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const changed = structuredClone(valid); mutate(changed);
+    assert.equal(queuedOwnerPublicationsMatch(changed), false, name);
+  }
+});
+
 for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${scenario === 'lost-start-ack' ? 'lost start acknowledgement recovers one native turn' : scenario === 'queued-owner' ? 'queued-owner keeps two exact owner requests separate through Bots' : 'normal owner request uses Bots'}, native provider, canonical SQLite and fresh-process readback`, { timeout: 60000 }, async t => {
   const queuedOwner = scenario === 'queued-owner', count = queuedOwner ? 2 : 1;
   const f = await syntheticLifecycleFixture(t, { queuedOwner });
@@ -258,6 +294,9 @@ for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${sce
       { canonical: { ...first.canonical, exactReturns: false } }, { requests: [...first.requests].reverse() },
       { requests: first.requests.map((request, index) => index ? { ...request, claimId: first.requests[0].claimId } : request) },
       { requests: first.requests.map((request, index) => index ? { ...request, callerBound: false } : request) },
+      { requests: first.requests.map((request, index) => index ? { ...request, turnAt: first.requests[0].turnAt } : request) },
+      { requests: first.requests.map((request, index) => index ? { ...request, waitingIds: first.requests[0].waitingIds } : request) },
+      { canonical: { ...first.canonical, waitingIds: [] } },
       { policy: { ...first.policy, startAcks: first.policy.startAcks.map((ack, index) => index ? { ...ack, turnId: first.policy.nativeTurnIds[0] } : ack) } }]) {
       assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence({ ...first, ...patch }), safeLifecycleEvidence(second), scenario), false);
     }
