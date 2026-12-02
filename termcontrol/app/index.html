@@ -2090,7 +2090,7 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .bot-question>p{font-size:15px;font-weight:500;line-height:1.55;color:var(--text)}
 #main .bot-feed .bot-q-opts:not(:has(.bot-q-thumb)){display:flex;flex-wrap:wrap;gap:8px;border-top:0;padding-top:4px}
 #main .bot-feed .bot-q-opts:not(:has(.bot-q-thumb)) .bot-q-row{display:inline-flex;align-items:center;gap:6px;border-bottom:0;max-width:100%}
-#main .bot-feed .bot-q-opts button[data-answer]{position:relative;width:auto;min-height:40px;padding:8px 14px;border:1px solid var(--q-line);border-radius:999px;background:var(--surface-2,rgba(127,127,127,.08));color:var(--text);font:14px/1.4 var(--ui);justify-content:center}
+#main .bot-feed .bot-q-opts button[data-answer]{position:relative;width:auto;min-height:38px;padding:7px 13px;border:1px solid var(--q-line);border-radius:8px;background:var(--surface-2,rgba(127,127,127,.08));color:var(--text);font:14px/1.4 var(--ui);justify-content:center}
 #main .bot-feed .bot-q-opts button[data-answer]:hover:not(:disabled){background:var(--q-hover);border-color:var(--accent)}
 #main .bot-feed .bot-q-opts button[data-answer].recommended{border:1px solid var(--accent);padding-inline-start:22px}
 #main .bot-feed .bot-q-opts button[data-answer].recommended::before{content:"";position:absolute;inset-inline-start:10px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}
@@ -2099,7 +2099,9 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed .bot-question .bot-q-own{min-height:44px;padding:0 14px 0 0;color:var(--q-mid);font-size:13px;text-decoration:none}
 #main .bot-feed .bot-question .bot-q-own:hover{color:var(--text)}
 #main .bot-feed .bot-question{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}
-#main .bot-feed .bot-question>:not(.bot-q-own){flex:1 1 100%}
+#main .bot-feed .bot-question>:not(.bot-q-own):not(.bot-q-link){flex:1 1 100%}
+#main .bot-feed .bot-question a.bot-q-link{flex:0 0 auto;width:auto;min-height:36px;padding:0 13px;border-radius:8px;background:transparent;border:1px solid var(--q-line);color:var(--text);font-size:13px;font-weight:400}
+#main .bot-feed .bot-question a.bot-q-link:hover{background:var(--q-hover);border-color:var(--accent)}
 #main .bot-feed .bot-question .bot-q-write textarea{border-color:var(--q-line)}
 #main .bot-feed .bot-question.answered,#main .bot-feed .bot-question.dismissed{opacity:.6}
 /* R-25978: the send button of "write my own answer": a clear accent pill, calm when empty, instant to press. */
@@ -2132,7 +2134,7 @@ body.question-on-screen .bot-composer .bot-attention{display:none!important}
 #main .bot-feed :is(.reply-details,.internal-message)>summary:hover{color:var(--text)}
 #main .bot-feed :is(.reply-details,.internal-message){margin:4px 0 0;border:0;background:none;padding:0}
 #main .bot-feed .internal-message{margin:0 0 18px;padding-inline-start:80px}/* Chat look C (Noam 2026-11-08: "C" - bigger plain text, no sender labels, plain wording, the question pinned above the message box) */
-body.bot-view main>.bot-feed{max-width:720px}
+body.bot-view main>.bot-feed{max-width:640px}
 #main .bot-feed .msg,#main .bot-feed .msg.user,#main .bot-feed .msg:not(.user){grid-template-columns:minmax(0,1fr) 44px;column-gap:4px;row-gap:6px;margin:0 0 32px}
 #main .bot-feed .msg::before{display:none}
 #main .bot-feed .msg>.bubble,#main .bot-feed .msg.user>.bubble,#main .bot-feed .msg.assistant>.bubble{grid-row:1;grid-column:1;font-size:17px;line-height:1.7}
@@ -2170,7 +2172,7 @@ body.chat main .askbox .opts>button:hover{background:var(--q-hover)}
 body.chat main .askbox .opts>button svg{display:none}
 #main .bot-feed>.housekeeping{margin:0 0 28px;padding:0;font:inherit}
 #main .bot-feed>.housekeeping>summary{display:inline-flex;min-height:30px}
-body .composer.bot-composer{max-width:720px;padding:6px 8px 6px 16px;border:0;border-radius:14px;background:var(--surface)}
+body .composer.bot-composer{max-width:640px;padding:6px 8px 6px 16px;border:0;border-radius:14px;background:var(--surface)}
 body .bot-composer .stack::before{display:none}
 body .bot-composer .stack textarea{font-size:16.5px}
 body .bot-composer .bot-model-pill{font:13px var(--ui)}

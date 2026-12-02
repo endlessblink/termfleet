@@ -26,6 +26,10 @@ function extractScreenPromptCandidate(terminal?: TerminalState): string | undefi
   if (!screen) return undefined;
   const lines = screen.replace(/\r/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i--) {
+    const goalLine = lines[i].match(/^[•●⏺]?\s*(?:Goal|Task)\s*:\s*(.{8,})$/i);
+    if (goalLine?.[1]) return goalLine[1].trim();
+  }
+  for (let i = lines.length - 1; i >= 0; i--) {
     const agyPrompt = lines[i].match(/^>\s*\|\s*(.+)$/);
     const text = agyPrompt?.[1]?.trim();
     if (text && !/^(?:Type a message|Ask anything)/i.test(text) && !TRIVIAL_ACK_PROMPT.test(text) && text.split(/\s+/).length >= 2) {

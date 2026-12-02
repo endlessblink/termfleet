@@ -19,9 +19,10 @@ const LEAD_FILLER_RE =
   /^(?:this session is about|we['’]re|i['’]m|i\s+|please|can you|could you|i (?:want|need) (?:you )?to|lets?|let['’]s|for example\s+|so\s+)\s*/i;
 
 const ACTION_VERB_MAP: Array<[RegExp, string]> = [
-  [/\b(?:fix|bug|broken|fail(?:ing|ed)?|not working|doesn['’]t|didn['’]t|no terminal|stuck|crash|error|issue|reliability)\b/i, "Fixing"],
+  [/\b(?:fix|bug|broken|fail(?:ing|ed)?|not working|doesn['’]t|didn['’]t|no terminal|stuck|crash|error|issue|reliability|sub\s*par)\b/i, "Fixing"],
+  [/\b(?:redesign|rework|overhaul)\b/i, "Redesigning"],
   [/\b(?:build|creat(?:e|ing)|add(?:ing)?|implement|scaffold|new)\b/i, "Building"],
-  [/\b(?:improv(?:e|ing)|redesign|clean|refactor|optimiz|polish|better)\b/i, "Improving"],
+  [/\b(?:improv(?:e|ing)|clean|refactor|optimiz|polish|better)\b/i, "Improving"],
   [/\b(?:investigat|diagnos|check|why|audit|trace|find out)\b/i, "Investigating"],
   [/\b(?:updat(?:e|ing)|upgrad|migrat|sync|install)\b/i, "Updating"],
 ];
@@ -85,7 +86,7 @@ export function contextualizeTopicSummary(input: {
       c &&
       c.length >= 6 &&
       c.toLowerCase() !== title.toLowerCase() &&
-      !/^(?:ready|current activity not|no (?:task|goal)|just a command prompt|idle|waiting|working)$/i.test(c),
+      !/^(?:ready|current activity not|no (?:task|goal)|nothing asked|now not captured|just a command prompt|idle|waiting|working)/i.test(c),
   );
 
   return { title, subtitle };

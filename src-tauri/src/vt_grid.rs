@@ -563,7 +563,7 @@ impl GridManager {
                 .map(|(_, text)| text)
                 .filter(|text| !text.trim().is_empty())
                 .collect();
-            let start = lines.len().saturating_sub(120);
+            let start = lines.len().saturating_sub(250);
             return Ok(lines[start..].join("\n"));
         }
         let raw = crate::daemon_commands::daemon_snapshot_session(id.to_string())?;
@@ -579,7 +579,7 @@ impl GridManager {
             .map(|(_, text)| text)
             .filter(|text| !text.trim().is_empty())
             .collect();
-        let start = lines.len().saturating_sub(120);
+        let start = lines.len().saturating_sub(250);
         Ok(lines[start..].join("\n"))
     }
 

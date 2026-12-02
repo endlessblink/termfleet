@@ -108,7 +108,8 @@ export function stepsHtml(m, { ui, live = null }) {
   const lines = [...seen].map(([text, n]) => `<li dir="auto">${esc(text)}${n > 1 ? ` <span class="hk-n">×${n}</span>` : ''}</li>`).join('');
   if (live) {
     const t = Number(live.steps?.total) || 0, d = Number(live.steps?.done) || 0, pct = t > 0 ? Math.min(d >= t ? 100 : 95, Math.round((d / t) * 100)) : 0;
-    const label = t > 0 ? ui(`Working on it · ${d} of ${t} steps`, `עובד על זה · ${d} מתוך ${t} צעדים`) : ui('Working on it', 'עובד על זה');
+    const latestStep = [...seen.keys()].pop();
+    const label = t > 0 ? ui(`Working on it · ${d} of ${t} steps`, `עובד על זה · ${d} מתוך ${t} צעדים`) : (latestStep || ui('Working on it', 'עובד על זה'));
     const bar = t > 0 ? `<span class="bot-progress" aria-hidden="true"><span style="transform:scaleX(${pct / 100})"></span></span>` : '<span class="bot-progress indet" aria-hidden="true"><span></span></span>';
     return `<details class="housekeeping steps-fold live" data-detail-key="${esc(m.id)}" dir="auto"><summary><i class="live-dot" aria-hidden="true"></i>${esc(label)} ›</summary><ul>${lines}</ul>${bar}</details>`;
   }

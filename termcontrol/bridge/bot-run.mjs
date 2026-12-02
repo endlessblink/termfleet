@@ -278,7 +278,13 @@ export function activityLine(name, input = {}) {
   if (/termfleet-team\s+follow/.test(cmd)) return 'Setting a reminder to check back';
   if (/termfleet-skill\s+save/.test(cmd)) return 'Saving a skill for Noam to approve';
   if (/termfleet-browser\s+start/.test(cmd)) return 'Opening the bots\' browser';
-  if (String(name).startsWith('mcp__browser__')) return 'Using the browser';
+  if (String(name).startsWith('mcp__browser__')) {
+    const rawUrl = typeof input.url === 'string' ? input.url.trim() : '';
+    const host = (() => { try { return rawUrl ? new URL(rawUrl).hostname.replace(/^www\./, '') : ''; } catch { return ''; } })();
+    if (host) return `Opening ${host}`;
+    const action = String(name).replace(/^mcp__browser__(?:browser_)?/, '').replace(/_/g, ' ').trim();
+    return action ? `Browser: ${action}` : 'Using the browser';
+  }
   const desc = typeof input.description === 'string' ? input.description.trim() : '';
   if (desc) return desc.slice(0, 80);
   const filePath = typeof (input.file_path ?? input.path) === 'string' ? String(input.file_path ?? input.path).trim() : '';
