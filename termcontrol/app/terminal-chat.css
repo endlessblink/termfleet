@@ -111,3 +111,16 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) .mobile-session-contr
 body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{display:none}
 /* Undo the legacy visually-hidden task rule only inside the terminal list. */
 .fleet-content[data-tab=terminals] .pane .row2 .task{position:static;width:auto;height:auto;clip-path:none;font-size:12px;line-height:1.4;color:var(--muted)}
+
+
+/* Keep the translated status, preview and timestamp out of the name's width. */
+.fleet-content[data-tab=terminals] .pane .pane-copy{flex:1;min-width:0}
+.fleet-content[data-tab=terminals] .pane .row2{flex-wrap:wrap;column-gap:8px;row-gap:3px}
+.fleet-content[data-tab=terminals] .pane .row2 .task{
+ display:block;flex:1 0 100%;max-width:100%;white-space:normal;overflow:visible;
+ overflow-wrap:anywhere;text-overflow:clip;text-align:start;-webkit-line-clamp:unset
+}
+.fleet-content[data-tab=terminals] .pane .pane-copy>.when{
+ display:block;max-width:100%;padding-top:3px;white-space:normal;overflow-wrap:anywhere;
+ font-size:11px;color:var(--muted)
+}
