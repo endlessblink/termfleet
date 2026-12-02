@@ -56,14 +56,6 @@
   "test": "real isolated question panel reconciles answers and resolves one old card without waking a model"
  },
  {
-  "file": "termcontrol/test/bot-stop-button.test.mjs",
-  "test": "PC: a working bot shows Stop, and one tap stops it at once"
- },
- {
-  "file": "termcontrol/test/bot-stop-button.test.mjs",
-  "test": "phone: a working bot shows Stop, and one tap stops it at once"
- },
- {
   "file": "termcontrol/test/bot-unanswered-navigation.test.mjs",
   "test": "buried unanswered questions keep exact jump and answer controls at 1400px"
  },

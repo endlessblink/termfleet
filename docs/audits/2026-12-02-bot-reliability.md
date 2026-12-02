@@ -7,7 +7,7 @@ approval-held reporting, durable notification queue acceptance and compatible
 exact-recipient notification pickup are deployed in bridge1233591,
 loaded04:41:36.991Z;
 all eight live sessions remain on keeper36201. Actual model-call usage is
-12/10000 under the durable admission ledger. TF245 passed focused, old/new,
+16/10000 under the durable admission ledger after the queued-owner pilot. TF245 passed focused, old/new,
 full release-gate and packaged checks; fresh authenticated readback confirms
 the loaded revision and unchanged retained delivery records. Earlier equal pre/post
 scorecard windows have zero owner traffic and prove no real-chat improvement.
@@ -15,13 +15,14 @@ Prerequisite release windows06:11:00-06:16:00 and06:25:25-06:30:25 Jerusalem are
 closed, equal300seconds, and both return no active-chat rows; this likewise
 proves no real-chat success. Full pickup windows06:34:00-06:39:00 and
 06:41:40-06:46:40 Jerusalem are also closed/equal300seconds with no active-chat
-rows. The actual model ledger remains12/10000 at04:47Z.
+rows. The actual model ledger was12/10000 at04:47Z and is16/10000 after the queued-owner pilot.
 The full suite still has57 known failures. Notification loss before queue
 acceptance is repaired and deployed after exact release gates. Separate
 recipient-pickup misrouting repair TF-246 has exact old/new proof, passed all
 release gates, and authenticated loaded/served-asset readback. Real phone
 activation/display remains unverified. TF-247 reproduces a queued owner request
-inheriting the previous blocked claim; its repair remains local and unproven.
+inheriting the previous blocked claim; its repair has private actual-provider
+proof and exact old/new regression proof, but is not deployed.
 Original native launch compatibility, safe
 keeper activation and representative real-chat success remain open. The
 sections below retain the chronology and their original evidence scope.
@@ -300,7 +301,34 @@ the frozen source: two exact claims/callers/native turns/tools/results and
 fresh-process unchanged canonical identities/digest with zero additional calls.
 The first attempted rerun ended with tool watchdog exit124, not valid proof;
 the completed rerun and final absence of its private runners were verified.
-Production and harness hashes match before/after. No actual provider pilot has
-run yet. TF-247 is verifying, not deployed. Legacy unscoped debt, issued-ambiguous
+Production and harness hashes match before/after. The actual-provider
+queued-owner pilot on committed960e4a68 now passes (`405e145e3118a8a3`): two
+distinct owner claims/callers/native turns and tool effects, exact matched
+canonical replies, first claim unchanged at second enqueue, no overlap and
+previous caller refused. Fresh-process readback retains the exact owner/reply
+IDs and canonical digest with zero dispatches, processes, native turns, tools
+or model calls. Fixed gpt-6.1-terra/high made4 admitted requests, all HTTP200 and
+response.completed, taking cumulative usage12 to16 under the existing10000
+ceiling and per-run6 cap. Direct protected receipt-file access was refused;
+the original permitted tool output was reread in full, without alternate file
+access. Private canonical completion is not real-chat/phone delivery proof.
+Exact D101 (`b0f2e5bcf350d3d6`) fails the self-contained nudge guard on deployed
+05e7 and passes960e4. TF-247 is verifying, not deployed.
+Legacy unscoped debt, issued-ambiguous
 recovery, protected result recovery and TF-248 multiple-request completion
 remain open; none is resolved merely by retaining work.
+
+## Restoring the two Stop checks
+
+Frozen05e7 Stop fixtures failed0/2 (`32027519b9eff692`). A safe diagnostic
+assertion confirmed preflight `signed-out` before the fake provider started
+(`2f13697cfa369260`). Disposable login metadata and a private daemon socket
+restored actual startup; the original hidden `.bot-stop` selector then failed
+against the already-approved empty-composer send-button Stop presentation
+(`caa03020df13cb6c`). Only the test fixture changed. It now targets the visible
+accessible Stop control and strengthens proof with one started process, same-PID
+SIGTERM, observed exit and no late result, retaining tap size/timing checks.
+Builder2/2 (`b0bf56962480aa55`) and independent root2/2
+(`ece90b9c971871f1`) pass in the private boundary, with no real model/live/visible
+browser actions. Only these two exact rows leave the local baseline,57 to55;
+the currently deployed05e7 gate still has its recorded57-row baseline.
