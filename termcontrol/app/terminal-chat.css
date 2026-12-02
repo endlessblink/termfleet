@@ -69,7 +69,8 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
 .mobile-session-state{display:none}
 @media(max-width:600px){
  body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.close-terminal-head):not(.mobile-session-reconnecting) :is(#chat-status,#routines-line){display:none}
- body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.close-terminal-head) .mobile-session-state{display:inline;color:var(--muted)}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.close-terminal-head) .mobile-session-state{display:inline-flex;align-items:baseline;gap:.45em;margin-inline:.45em;color:var(--muted)}
+ body.chat:not(.bot-view) .mobile-session-state::before{content:"·"}
  body.chat:not(.bot-view) header:has(.mobile-session-controls).mobile-session-reconnecting .mobile-session-state{display:none}
  body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.close-terminal-head)::after{display:none}
 }
@@ -77,3 +78,15 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
 #mobile-session-sheet .mobile-session-facts:has(#chat-status:empty):has(#routines-line:empty){display:none}
 #mobile-session-sheet .mobile-session-facts .agentstatus{justify-content:flex-start;text-align:start}
 #mobile-session-sheet .mobile-session-facts .asks-chip summary{display:flex;align-items:center;min-height:44px}
+
+.mobile-session-controls:focus-visible,
+#mobile-session-sheet :is(button,input,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(forced-colors:active){
+ .mobile-session-controls:focus-visible,
+ #mobile-session-sheet :is(button,input,summary):focus-visible{outline-color:Highlight}
+}
+/* Reuse the high-contrast warm accent already used for light-mode priority. */
+:root[data-theme="light"] #mobile-session-sheet button.mobile-session-danger{color:#a9472a}
+@media(forced-colors:active){
+ :root[data-theme="light"] #mobile-session-sheet button.mobile-session-danger{color:ButtonText}
+}

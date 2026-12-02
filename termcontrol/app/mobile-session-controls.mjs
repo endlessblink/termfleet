@@ -11,27 +11,40 @@ export const commandDraft=(pane,command)=>{
 export function mountMobileSessionControls({header,main,ui,current,closeSession,stageCommand,stopSession,detailNodes=[]}) {
  header.querySelector('.mobile-session-controls')?.remove();
  document.querySelector('#mobile-session-sheet')?.remove();
- const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';const label=ui('Session controls','שליטה בסשן');button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>';button.setAttribute('aria-haspopup','dialog');header.append(button);
- let restoreDetails=()=>{};
+ const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';const label=ui('Session controls','שליטה בסשן');button.setAttribute('aria-label',label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h3m4 0h9"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>';button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-expanded','false');header.append(button);
+ let restoreDetails=()=>{},dispose=()=>{};
  const takeDetails=holder=>{
   const places=detailNodes.filter(node=>node?.parentNode).map(node=>{const marker=document.createComment('session-detail');node.before(marker);holder.append(node);return [node,marker]});
   restoreDetails=()=>{for(const [node,marker] of places)marker.replaceWith(node);restoreDetails=()=>{}};
  };
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  button.onclick=()=>{
-  const opening=current();if(!opening||!matchMedia(phone).matches)return;
+  const viewport=matchMedia(phone), opening=current();if(!opening||!viewport.matches||button.getAttribute('aria-expanded')==='true')return;
   const pin=opening.id;
   const now=()=>{const value=current();return value?.id===pin?value:null};
   const dialog=el('dialog');dialog.id='mobile-session-sheet';dialog.dir=document.documentElement.dir==='rtl'?'rtl':'ltr';dialog.setAttribute('aria-labelledby','mobile-session-title');
   document.body.append(dialog);const initial=ui('Session controls','שליטה בסשן');
-  const dismiss=()=>{restoreDetails();dialog.close()};dialog.onclose=()=>{restoreDetails();dialog.remove();button.focus({preventScroll:true})};
+  const openControl=()=>viewport.matches?button:header.querySelector('#nav .back');
+  let returnFocus=openControl,scroll=false;
+  const onViewport=event=>{if(!event.matches)dismiss()};
+  dispose=()=>{
+    restoreDetails();viewport.removeEventListener('change',onViewport);
+    dialog.remove();button.removeAttribute('aria-controls');button.setAttribute('aria-expanded','false');dispose=()=>{};
+  };
+  const dismiss=(focus=openControl,follow=false)=>{returnFocus=focus;scroll=follow;restoreDetails();dialog.close()};
+  dialog.onclose=()=>{
+    const target=returnFocus();dispose();
+    if(target?.isConnected){target.focus({preventScroll:true});if(scroll)target.scrollIntoView({block:'center'})}
+  };
+  viewport.addEventListener('change',onViewport);
   const action=(label,fn,detail='',danger=false)=>{const b=el('button');b.type='button';b.append(el('span',label));if(detail)b.append(el('small',detail));if(danger)b.className='mobile-session-danger';b.onclick=fn;return b};
   const panel=(title,...content)=>{
    restoreDetails();
    const h=el('div');h.className='mobile-session-titlebar';
-   const heading=el('h2',title);heading.id='mobile-session-title';
-   const x=action('×',dismiss);x.setAttribute('aria-label',ui('Dismiss menu','סגירת התפריט'));h.append(heading,x);
+   const heading=el('h2',title);heading.id='mobile-session-title';heading.tabIndex=-1;
+   const x=action('×',()=>dismiss());x.setAttribute('aria-label',ui('Dismiss menu','סגירת התפריט'));h.append(heading,x);
    dialog.replaceChildren(h,...content);
+   if(dialog.open)heading.focus({preventScroll:true});
   };
   const caption=text=>{const p=el('p',text);p.className='mobile-session-note';return p};
   const prev=()=>action(ui('Back to session controls','חזרה לשליטה בסשן'),menu);
@@ -50,14 +63,14 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
     action(labels.search,()=>form(labels.search,ui('Text to find','טקסט לחיפוש'),ui('Find','חיפוש'),ui('Searches the messages currently loaded in this conversation.','החיפוש בהודעות שנטענו בשיחה הזו.'),(text,status)=>{
       const matches=loadedChatMatches(main.querySelectorAll('.msg .bubble'),text);
       if(!matches.length){status.textContent=ui('No match in the loaded messages. To search earlier messages, load them first.','לא נמצאה התאמה. כדי לחפש בהודעות קודמות, יש לטעון אותן קודם.');return}
-      const match=matches.at(-1);dismiss();match.setAttribute('tabindex','-1');match.focus({preventScroll:true});requestAnimationFrame(()=>match.scrollIntoView({block:'center'}));
+      const match=matches.at(-1);match.setAttribute('tabindex','-1');dismiss(()=>match.isConnected?match:openControl(),true);
     })),
     action(labels.command,()=>form(labels.command,ui('Command','פקודה'),ui('Review in composer','העברה לשדה ההודעה'),ui('Nothing runs until you send it.','שום דבר לא רץ עד שלוחצים על שליחה.'),(text,status,pane)=>{
       const input=commandDraft(pane,text);
       if(!input){status.textContent=ui('Commands are not available for this session right now.','אי אפשר להריץ פקודה בסשן הזה כרגע.');return}
       const focus=stageCommand(pin,input);
       if(!focus){status.textContent=ui('Keep your current draft, or clear it before adding a command.','יש טיוטה פתוחה או שדה חסום. הטיוטה נשארה ללא שינוי.');return}
-      dialog.onclose=()=>{dialog.remove();focus.focus({preventScroll:true})};dismiss();
+      dismiss(()=>focus.isConnected?focus:openControl());
     })),
     action(labels.stop,pinnedAction(pane=>{
       if(pane.inputReach?.ok!==true||pane.alive===false){panel(labels.stop,caption(ui('This session cannot be stopped from here.','אי אפשר לעצור את הסשן הזה מכאן.')),prev());return}
@@ -68,10 +81,10 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
        const target=header.querySelector(selector);if(!target||target.disabled)continue;items.push(action(label,()=>{dismiss();header.querySelector(selector)?.click()}));
      }
      const extra=el('div');extra.className='mobile-session-facts';panel(labels.details,name,meta,extra,...items,prev());takeDetails(extra)})),
-    action(labels.close,pinnedAction(()=>{dialog.onclose=()=>dialog.remove();dismiss();closeSession(pin,button)}),ui('Ends the session','מסיים את הסשן'),true)
+    action(labels.close,pinnedAction(()=>{dispose();closeSession(pin,button)}),ui('Ends the session','מסיים את הסשן'),true)
    );
   };
-  menu();dialog.showModal();
+  menu();dialog.showModal();button.setAttribute('aria-controls',dialog.id);button.setAttribute('aria-expanded','true');dialog.querySelector('h2')?.focus({preventScroll:true});
  };
- return ()=>{restoreDetails();button.remove();document.querySelector('#mobile-session-sheet')?.remove()};
+ return ()=>{restoreDetails();dispose();button.remove()};
 }

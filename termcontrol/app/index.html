@@ -6095,7 +6095,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       mobileState==='stopped'?ui('Stopped','נעצר'):'';
     sub.innerHTML = esc(`${named.job?named.job+' · ':''}${named.projectName} · ${d.pane.provider}`)
       + `<button type="button" class="close-terminal-head" data-close-pane="${esc(id)}" data-close-name="${esc(named.headline)}">${ui('Close terminal','סגירת מסוף')}</button>`
-      + (compact?`<span class="mobile-session-state" role="status" dir="auto"> · ${esc(compact)}</span>`:'')
+      + (compact?`<span class="mobile-session-state" role="status"><bdi dir="auto">${esc(compact)}</bdi></span>`:'')
       + (d.producing && d.lastLine ? `<span class="headtail">${esc(d.lastLine)}</span>` : '');
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');

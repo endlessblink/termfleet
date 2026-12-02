@@ -15,5 +15,5 @@ test('full status and request disclosure are moved, then restored; not copied or
  const ctl=src('mobile-session-controls.mjs');
  assert.match(ctl,/node.before\(marker\);holder.append\(node\)/);
  assert.match(ctl,/marker.replaceWith\(node\)/);
- assert.match(ctl,/return \(\)=>\{restoreDetails\(\);button.remove/);
+ assert.match(ctl,/return \(\)=>\{restoreDetails\(\);dispose\(\);button.remove/);
 });
