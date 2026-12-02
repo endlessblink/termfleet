@@ -124,10 +124,6 @@
   "test": "automatic close rechecks each offered target immediately and defaults to refusal"
  },
  {
-  "file": "termcontrol/test/helper-parent-process.test.mjs",
-  "test": "a fresh parent receives its original unresolved dependent approval without answering or executing it"
- },
- {
   "file": "termcontrol/test/internal-message-ui.test.mjs",
   "test": "internal coordination stays folded beside a real question at 1400"
  },

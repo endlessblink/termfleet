@@ -2,9 +2,20 @@
 
 Status: in_progress. Owner requests R-38817 through R-38825; related issue TF-178 and task S2.39.
 
+Current checkpoint (2 December,02:37UTC): lost-ACK recovery increment
+`d0501710e5` is deployed; eight live sessions remain on keeper36201. Actual
+model-call usage is12/10000 under the durable admission ledger. TF245
+approval-held reporting candidate `232223837d` passes focused and old/new
+proof, but its release gate exposed two stale extraction-location guards and
+one repaired case to remove from the failure baseline. It has not shipped.
+Notification loss before queue acceptance is reproduced in both storage paths;
+production repair is pending. Original native launch compatibility, safe
+keeper activation and representative real-chat success remain open. The
+sections below retain the chronology and their original evidence scope.
+
 ## Authority and scope
 
-Noam requested systematic bot stress testing and authorized up to 10,000 GPT model calls, including retries and descendants. The limit is a ceiling, not a target. No GPT stress calls have been launched. CLI turns cannot be used as a substitute for counting actual model requests. Real-model tests remain gated on enforceable request admission/accounting.
+Noam requested systematic bot stress testing and authorized up to 10,000 GPT model calls, including retries and descendants. The limit is a ceiling, not a target. CLI turns cannot substitute for counting actual model requests. The later fixed actual-provider campaign is admitted through a durable ledger; its current count is given above. Earlier zero-call statements below describe their historical checkpoints.
 
 Noam approved this Codex session implementing repairs despite the standing Opus-builder rule, via the button answer to the builder question. Preserve live terminals and user data; no live daemon restart is authorized by this report. The broader goal remains open until real request-to-result and failure-recovery journeys are proven.
 

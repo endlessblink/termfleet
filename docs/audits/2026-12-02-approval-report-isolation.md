@@ -77,6 +77,39 @@ issue: all three earlier findings are addressed. The reviewer did not rerun
 tests or perform live actions. Exact release proofs remain pending. The
 candidate is not deployed or proven in real owner chats.
 
+## Immutable release preparation
+
+Committed candidate `232223837d` passes D101 (`3199328a5cb9b940`): the same
+self-contained dispatch assertion fails against deployed `d0501710e5` and
+passes against the candidate. Its immutable release builds successfully
+(`4ab8f18545a3ac56`). D97 initial1039 checks pass; the whole-suite and packaged
+smoke results remain pending at this checkpoint.
+
+D97 subsequently refused232223837d (`08f279c96f4747cb`): 4373 whole-suite
+tests,62 failures against61 known. Two new failures inspect the old location
+of unwoken-note logic in bots.mjs; that whole piece was extracted to
+helper-result-report.mjs. The existing helper-parent-process unresolved
+approval regression now passes and must leave the ratcheted failure list.
+No release was attempted. The sole builder is repairing the two stale guards
+and verifying the passing parent behavior before a narrow followup commit;
+the unrelated notification recovery work is paused.
+
+The two obsolete guards now exercise the real Bots delegation and extracted
+reconciler: elapsed-minute threshold, once-only report, intentional holds,
+non-completion suppression and superseded-result suppression. The relevant
+unwoken/finished-helper/parent cohort reproduced20/22 then passes22/22. The
+parent's unresolved approval case passes in both focused runs, corroborating
+the whole-suite result; only that exact entry was removed from the baseline,
+reducing it from61 to60. No production behavior changed in this followup.
+
+Independent review of the fixed bridge-only operator procedure found no
+material gap. Its only changes from the previous reviewed procedure are the
+exact old/new commit and old PID, plus additional built-byte checks for the
+new reporting and observation modules. It still requires exact gate receipts,
+loaded source/PID/path, drained admission, unchanged keeper/session and
+outstanding-delivery identities, and owned-marker readback. Review itself did
+not run the procedure or establish current runtime admission.
+
 The actual-model campaign remains12/10000 on read-only ledger observation;
 these synthetic checks do not spend actual model calls. Live bridge d0501710
 and its eight keeper-owned sessions remain intact during this work.

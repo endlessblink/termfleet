@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T02:20:57.128Z",
+  "updatedAt": "2026-12-02T02:40:22.305Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22532,14 +22532,14 @@
       "guard": "Native isolated approval-report regression with an adversarial synthetic provider",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-12-02T02:17:07.076Z",
-          "note": "Frozen local candidate: builder focused and adjacent172/172 archive c42442af7a765b15; root self-contained dispatch guard1/1 archive1328d872c7763ef0 proves zero dispatch/caller issuance, exactly one immediate preview, unchanged question/parent/continuation/check/ledger and no duplicate report. Historical preview now uses production read-only observer; provider transfer and grouped retry regressions included. Independent final review and immutable old/new proof remain pending; zero actual model calls."
-        },
-        {
           "kind": "source",
           "at": "2026-12-02T02:20:56.737Z",
           "note": "Independent final read-only review cleared the provider-switch remerge, grouped-retry first-only admission and production historical-preview findings. New deterministic preview validates exact captured receipt and read-only observer, with no broadening of ordinary execution/continuation. Whole cohesive completion/report reconciliation extracted from oversized bots module. Local172/172 and root guard1/1; runtime/real-chat evidence pending."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T02:40:22.305Z",
+          "note": "D97 followup: obsolete unwoken source assertions replaced by actual public delegation and reconciler behavior tests. Relevant unwoken/finished-helper/parent cohort RED20/22 then GREEN22/22. Original unresolved-parent approval passes in both focused runs and whole4373 run, so only that exact baseline row removed (61 to60). No production source change. New immutable gate run required."
         }
       ],
       "owner": "termfleet",
@@ -22596,6 +22596,24 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Frozen candidate has focused, adjacent, renderer, syntax and build proof plus independent final review. Proceeding to immutable D101/D97 and packaged release; do not resolve until actual deployed and real-chat reporting behavior is observed."
+        },
+        {
+          "at": "2026-12-02T02:27:27.368Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact committed232223837d passes D101 on self-contained dispatch guard: assertion failure against deployed d0501710e5 and pass on candidate, archive3199328a5cb9b940. Immutable release build succeeded archive4ab8f18545a3ac56. D97 initial1039 pass; whole suite still running. No deployment or real-chat success claimed."
+        },
+        {
+          "at": "2026-12-02T02:37:53.741Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "D97 rejected232223837d archive08f279c96f4747cb: initial1039 pass; whole4373 tests,62 failures vs61baseline. Two new failures are unwoken-note source contracts still locating extracted logic in bots.mjs; helper-parent-process original unresolved approval regression now passes and requires baseline ratchet removal. No live deployment occurred. Fixing source-contract coverage and verifying the newly passing parent case before a new exact-revision run."
+        },
+        {
+          "at": "2026-12-02T02:40:22.305Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "D97 followup: obsolete unwoken source assertions replaced by actual public delegation and reconciler behavior tests. Relevant unwoken/finished-helper/parent cohort RED20/22 then GREEN22/22. Original unresolved-parent approval passes in both focused runs and whole4373 run, so only that exact baseline row removed (61 to60). No production source change. New immutable gate run required."
         }
       ]
     }

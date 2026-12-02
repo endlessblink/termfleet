@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { Bots } from '../bridge/bots.mjs';
 import { unwokenNoteDue } from '../bridge/unwoken-note.mjs';
 
 // S2.67 — "an agent finished but I have not answered you" only when that is true and fixable.
@@ -21,7 +21,25 @@ test('a note already shown is not shown again', () => {
   assert.equal(unwokenNoteDue(ev('completion', 'no-observation', { wakeVerdict: { failed: 'no-observation', since: 0, shownAt: 5 } }), 120000), false);
 });
 test('the bot uses the rule', () => {
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /unwokenNoteDue\(event, this\.now\(\), 60000, bot\.helperEvents\)/);
+  let now = 30000;
+  const event = ev('completion', 'no-observation', { text: 'Result preview\nThe private check passed.\nDo not close this terminal' });
+  const bot = { helperEvents: { result: event } }, notes = [];
+  const context = {
+    read: () => bot, strictTaskChat: () => [], now: () => now,
+    handOffs: { all: () => [] }, writeHelperState: () => true,
+    completionWakeVerdict: () => 'no-observation',
+    append: (_id, row) => notes.push(row),
+  };
+  // Call the real public entry point: extracting its implementation must retain
+  // the clock, completion gate and once-only publication behavior.
+  Bots.prototype.reconcileHelperEvents.call(context, 'private-parent');
+  assert.equal(notes.length, 0, 'a recent failure is not announced');
+  now = 120000;
+  Bots.prototype.reconcileHelperEvents.call(context, 'private-parent');
+  Bots.prototype.reconcileHelperEvents.call(context, 'private-parent');
+  assert.equal(notes.length, 1, 'the public bot entry point publishes the due report once');
+  assert.match(notes[0].text, /Its own report:\nThe private check passed\./);
+  assert.equal(event.wakeVerdict.shownAt, now);
 });
 
 test('an older result whose helper later delivered a newer turn is not announced as unanswered (S2.67/S2.24)', async () => {
