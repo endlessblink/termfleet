@@ -2185,6 +2185,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
+import { updateTerminalOutbox,paintTerminalOutbox } from '/app/terminal-outbox.mjs';
 import { mountMobileSessionControls } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
@@ -6028,6 +6029,12 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   // reads it — sometimes a minute later. Until then, show it as yours, marked
   // as on its way, so it never looks like the message vanished.
   let sentQueue = [].concat(remembered.sentQueue || remembered.justSent || []);
+  const paintOutbox=()=>{
+    if(mine!==view||mode!=='chat')return;
+    const pending=remembered.terminalOutbox;
+    const label=pending?.phase==='uncertain'?ui('Delivery not confirmed','המסירה לא אומתה'):pending?.phase==='accepted'?ui('Received by the terminal','התקבל במסוף'):ui('Sending…','שולח…');
+    paintTerminalOutbox(main,pending,label,(text,status)=>messageHtml('user',text,ui('You','אתה'),status,' mine pendingmsg'));
+  };
   let approvalHistory = readApprovalHistory(id);
   let shown = remembered.shown || 60;                     // how far back this chat is showing
   let mode = requestedMode || remembered.mode || (['screen','today'].includes(sessionStorage.getItem('tc-mode')) ? sessionStorage.getItem('tc-mode') : 'chat');
@@ -6104,6 +6111,17 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       mountComposer(
         id,
         (entry) => {
+          if(entry?.phase){
+            if(entry.phase==='settled'){
+              updateTerminalOutbox(remembered,{...entry,phase:entry.delivered?'accepted':'uncertain'});
+              if(entry.delivered){sentQueue=[...sentQueue,entry];remembered.sentQueue=sentQueue;}
+              if(mine===view){paintOutbox();following=true;lastSignature='';return render()}
+              return;
+            }
+            updateTerminalOutbox(remembered,entry);
+            if(mine===view){paintOutbox();if(entry.phase==='sending'){following=true;main.scrollTop=main.scrollHeight}}
+            return;
+          }
           if (entry?.refresh) { lastSignature = ''; return render(); }
           sentQueue = [...sentQueue, entry]; following = true; render();
         },
@@ -6169,7 +6187,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
           ? `<div class="screen">${esc(screen)}</div>`
           : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider,'on screen now')
         : approvalHistory.length ? '' : '<div class="empty">Nothing recorded for this terminal yet.</div>') + approvals + pending;
-      presentAsk();main.scrollTop = main.scrollHeight;
+      if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
+      paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;
       return;
     }
 
@@ -6220,7 +6239,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     sentQueue = unconfirmedSent(sentQueue,visibleEvents);
 
     // Re-rendering identical content would throw away the reader's position.
-    if (html === lastSignature) {presentAsk();return;}
+    if (html === lastSignature) {paintOutbox();presentAsk();return;}
     const first = lastSignature === '';
     const nearBottom = following;
     const wasAt=main.scrollTop;
@@ -6232,6 +6251,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     lastSignature = html;
     const disclosureState=new Map([...main.querySelectorAll('details[data-detail-key]')].map(el=>[el.dataset.detailKey,el.open]));
     main.innerHTML = `<div class="bot-feed">${html}</div>`;
+    if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
+    paintOutbox();
     main.querySelectorAll('details[data-detail-key]').forEach(el=>{if(disclosureState.has(el.dataset.detailKey))el.open=disclosureState.get(el.dataset.detailKey);});
     presentAsk();
 
@@ -6616,6 +6637,8 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
   bar.className = 'composer';
   bar.dataset.recipient=id;
   const draftMemory=chatMemory(id);
+  bar.sendDraft=draftMemory.retryText;bar.sendId=draftMemory.retryId;
+
   bar.innerHTML = `
     <details class="composer-menu"><summary aria-label="${ui('Attachments, voice and views','צירוף תמונה, קול ותצוגות')}" title="${ui('Composer tools','כלי ההודעה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14 M5 12h14"/></svg></summary><div class="composer-menu-panel">
       <div class="modeswitch" role="group" aria-label="${ui('What to show','תצוגה')}"><button type="button" data-mode="chat">${ui('Chat','שיחה')}</button>${hasDesk?`<button type="button" data-mode="today">${ui('Today','היום')}</button>`:''}<button type="button" data-mode="screen">${ui('Screen','מסך')}</button></div>
@@ -7037,7 +7060,8 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
 
   const send = async (force = false) => {
     if (replyBlocked || bar.dataset.sending) return;
-    let text = box.value.trim();
+    const draftAtSend=box.value;
+    let text = draftAtSend.trim();
     if (!text && !image) return;
     bar.dataset.sending='true';paintChatNavigation();
     try{
@@ -7065,6 +7089,9 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     const slow = setTimeout(() => note('Still trying to reach your machine…'), 3000);
     // One id per draft: a retry after a timeout is recognised, never typed twice.
     if (bar.sendDraft !== text) { bar.sendDraft = text; bar.sendId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+    draftMemory.retryText=bar.sendDraft;draftMemory.retryId=bar.sendId;
+    const attempt={id:bar.sendId,text,at:Date.now()};
+    onSent?.({...attempt,phase:'sending'});
     let r;
     try {
       const resp = await fetch('/api/send', {
@@ -7076,16 +7103,16 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
       r = await resp.json();
       if (resp.status === 401) r = { error: 'Signed out — reload to sign in.' };
     } catch {
-      r = { error: 'No answer from your machine. Your message is still here; sending again is safe — it will not arrive twice.' };
+      r = { error: ui('No answer from your machine. The draft is kept.','לא התקבלה תשובה מהמחשב. הטיוטה נשמרה.'), uncertain:true };
     }
     clearTimeout(slow);
     btn.disabled = false;
 
-    if (r.busy) return confirmBusy(r.message, () => send(true));
-    if (r.error) return note(r.error, true);
-    bar.sendDraft = null;
-    onSent?.({ text, delivered: r.delivered !== false, at: Date.now() });
-    box.value = '';
+    if (r.busy) {onSent?.({...attempt,phase:'drop'});return confirmBusy(r.message, () => send(true));}
+    if (r.error) {onSent?.({...attempt,phase:r.uncertain||r.notSent!==true?'uncertain':'drop'});return note(r.error, true);}
+    bar.sendDraft = null;delete draftMemory.retryText;delete draftMemory.retryId;
+    onSent?.({...attempt,phase:'settled',delivered:r.delivered!==false});
+    if(box.value===draftAtSend)box.value = '';
     hideCommands();
     sync();
 
