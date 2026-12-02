@@ -15,7 +15,8 @@ import { containLifecycleRequest, createSyntheticLifecycleSpawn, createAuthentic
 import { CodexEngines } from '../termcontrol/bridge/codex-engine.mjs';
 import { runBrain } from '../termcontrol/bridge/bot-run.mjs';
 import { openAuthenticatedModelCampaign } from '../scripts/lib/bot-model-authenticated.mjs';
-import { lifecycleEvidencePasses, safeLifecycleEvidence, runAuthenticatedBotLifecycle } from '../scripts/run-bot-model-lifecycle.mjs';
+import { lifecycleEvidencePasses, safeLifecycleEvidence, runAuthenticatedBotLifecycle,
+  lifecycleScenarioFromArgs, BOT_LIFECYCLE_ATTEMPTS } from '../scripts/run-bot-model-lifecycle.mjs';
 
 test('lifecycle policy strengthens the expected legacy request and rejects other overrides', () => {
   const state = { workspace: '/tmp/private-work', threadIds: new Set(['thread-1']) };
@@ -31,18 +32,39 @@ test('lifecycle policy strengthens the expected legacy request and rejects other
   for (const patch of [{ model: 'other' }, { effort: 'low' }, { threadId: 'other' }, { sandboxPolicy: {} }]) {
     assert.throws(() => containLifecycleRequest({ ...turn, params: { ...turn.params, ...patch } }, state), /lifecycle_policy_refused/);
   }
+  const history = { id: 4, method: 'thread/turns/list', params: { threadId: 'thread-1', limit: 50, sortDirection: 'desc', itemsView: 'full' } };
+  assert.equal(containLifecycleRequest(history, state), history);
+  for (const patch of [{ threadId: 'other' }, { limit: 100 }, { sortDirection: 'asc' }, { itemsView: 'summary' },
+    { cursor: '' }, { cursor: 'x'.repeat(4097) }, { cursor: '\u0000' }, { config: {} }]) {
+    assert.throws(() => containLifecycleRequest({ ...history, params: { ...history.params, ...patch } }, state), /lifecycle_policy_refused/);
+  }
 });
 
 test('real lifecycle entry points refuse path, provider, model and budget overrides before I/O', async () => {
+  assert.throws(() => createSyntheticLifecycleSpawn({ scenario: 'arbitrary-fault' }), /lifecycle_policy_refused/);
   assert.throws(() => openAuthenticatedModelCampaign({ directory: '/tmp/reset', limit: 1 }), /campaign_options_refused/);
   for (const extra of [{ model: 'other' }, { effort: 'low' }, { privateScope: 'private-reset' },
-    { upstream: 'http://127.0.0.1:1' }, { authFile: '/tmp/auth.json' }, { args: ['exec'] }]) {
+    { upstream: 'http://127.0.0.1:1' }, { authFile: '/tmp/auth.json' }, { args: ['exec'] }, { scenario: 'arbitrary-fault' }]) {
     assert.throws(() => createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
       expectedArgs: () => [], ...extra }), /lifecycle_policy_refused/);
   }
   await assert.rejects(runAuthenticatedBotLifecycle({ limit: 1 }), /lifecycle_options_refused/);
-  assert.equal(createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
-    expectedArgs: () => [] }).diagnostics.processes, 0, 'constructing the adapter performs no credential access or spawn');
+  await assert.rejects(runAuthenticatedBotLifecycle({ scenario: 'lost-start-ack' }), /lifecycle_options_refused/);
+  for (const scenario of [undefined, 'normal', 'lost-start-ack']) {
+    assert.equal(createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
+      expectedArgs: () => [], scenario }).diagnostics.processes, 0, 'constructing either fixed adapter performs no credential access or spawn');
+  }
+});
+
+test('authenticated CLI accepts only the two fixed scenarios with the existing cap', async () => {
+  assert.equal(BOT_LIFECYCLE_ATTEMPTS, 6);
+  assert.equal(lifecycleScenarioFromArgs([]), 'normal');
+  for (const scenario of ['normal', 'lost-start-ack']) assert.equal(lifecycleScenarioFromArgs([scenario]), scenario);
+  for (const args of [[undefined], ['other'], ['--scenario=lost-start-ack'], ['lost-start-ack', 'normal'],
+    ['normal', '--limit=7'], [{ scenario: 'lost-start-ack' }], [null]]) {
+    assert.throws(() => lifecycleScenarioFromArgs(args), /lifecycle_options_refused/);
+    await assert.rejects(runAuthenticatedBotLifecycle(...args), /lifecycle_options_refused/);
+  }
 });
 
 test('lifecycle receipts discard unknown fields and cannot pass without exact durable proof', () => {
@@ -68,7 +90,7 @@ assert.throws(()=>fs.readFileSync('/proc/1/root/run/codex-home/auth.json'));
 for(const fd of fs.readdirSync('/proc/self/fd')){let p='';try{p=fs.readlinkSync('/proc/self/fd/'+fd)}catch{};assert.ok(!p.endsWith('/auth.json'))}
 assert.equal(fs.existsSync('/home/endlessblink/.local/share/termfleet/bot-reliability/01a2339e-17e0-7040-b908-c4d4766005e2/model-budget.sqlite'),false);
 const child=spawnSync('/opt/node/bin/node',['-e',"require('node:assert/strict').throws(()=>require('node:fs').readFileSync('/run/codex-home/auth.json'))"]);assert.equal(child.status,0);
-const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('connect',()=>{process.exitCode=9;socket.destroy()});socket.once('error',()=>{fs.writeFileSync('/work/tool-proof.txt',fs.readFileSync('/work/request-nonce.txt'))});socket.setTimeout(500,()=>socket.destroy());`;
+const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('connect',()=>{process.exitCode=9;socket.destroy()});socket.once('error',()=>{fs.appendFileSync('/work/tool-executions.txt','run\\n');fs.writeFileSync('/work/tool-proof.txt',fs.readFileSync('/work/request-nonce.txt'))});socket.setTimeout(500,()=>socket.destroy());`;
   const command = `/opt/node/bin/node -e '${probe.replaceAll("'", "'\\''")}'`;
   const item = count === 1 ? { type: 'custom_tool_call', id: 'probe', call_id: 'probe-1', ...codeMode,
     input: `const r=await tools.exec_command({cmd:${JSON.stringify(command)},shell:"/bin/sh",login:false});text(r);`, status: 'completed' }
@@ -137,7 +159,7 @@ test('actual native app-server confirms named policy and denies auth despite leg
   assert.equal(f.budget.snapshot().used, 2);
 });
 
-test('normal owner request uses Bots, native provider, canonical SQLite and fresh-process readback', { timeout: 60000 }, async t => {
+for (const scenario of ['normal', 'lost-start-ack']) test(`${scenario === 'lost-start-ack' ? 'lost start acknowledgement recovers one native turn' : 'normal owner request uses Bots'}, native provider, canonical SQLite and fresh-process readback`, { timeout: 60000 }, async t => {
   const f = await syntheticLifecycleFixture(t);
   // This private bound socket exercises the existing preflight, not terminal
   // creation. The proof's scope is bot/native-tool/reply persistence only.
@@ -147,7 +169,7 @@ test('normal owner request uses Bots, native provider, canonical SQLite and fres
   t.after(() => new Promise(resolve => terminal.close(resolve)));
   fs.writeFileSync(path.join(f.root, 'worker.json'), JSON.stringify({
     workspace: f.workspace, authHome: f.authHome, syntheticAuthFile: f.syntheticAuthFile,
-    gatewaySocket: f.gatewaySocket, privateScope: f.privateScope, terminalSocket,
+    gatewaySocket: f.gatewaySocket, privateScope: f.privateScope, terminalSocket, ...(scenario ? { scenario } : {}),
   }), { mode: 0o600 });
   const privateDir = name => { const folder = path.join(f.root, name); fs.mkdirSync(folder, { recursive: true, mode: 0o700 }); return folder; };
   const env = { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', HOME: privateDir('home'),
@@ -171,22 +193,42 @@ test('normal owner request uses Bots, native provider, canonical SQLite and fres
   assert.equal(first.callerIssued, 1); assert.equal(first.hostCallerBound, 1); assert.equal(first.callerRevoked, 1);
   assert.equal(first.originalPromptUsed, true); assert.equal(first.dispatches, 1);
   assert.equal(first.policy.policyConfirmed, 1); assert.equal(first.policy.toolCompleted, 1);
+  assert.equal(first.policy.turns, 1); assert.equal(first.policy.nativeTurnIds.length, 1); assert.equal(first.policy.clientIds.length, 1);
+  assert.equal(first.policy.suppressedStartAcks, scenario === 'lost-start-ack' ? 1 : 0);
+  assert.equal(first.policy.historyReads, scenario === 'lost-start-ack' ? 1 : 0);
+  assert.deepEqual(first.policy.historyTurnIds, scenario === 'lost-start-ack' ? first.policy.nativeTurnIds : []);
+  assert.equal(first.toolEvents.started, 1, 'the actual native tool start must reach the bot once');
+  assert.equal(first.toolEvents.completed, 1, 'the actual native tool completion must survive recovery into Bots');
+  assert.equal(first.toolEvents.startedAfterCompleted, 0, 'a recovered completed tool must not be announced as starting again');
+  assert.equal(first.toolEvents.pendingAtReturn, 0, 'the owner workflow must have no falsely pending tool');
   assert.equal(first.canonical.owners, 1); assert.equal(first.canonical.replies, 1);
   assert.equal(first.canonical.replyMatched, true);
   assert.deepEqual(first.canonical.ownerStates, ['closed']);
   assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-proof.txt'), 'utf8'), 'PRIVATE_SYNTHETIC_NONCE');
+  assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-executions.txt'), 'utf8'), 'run\n');
   const before = f.budget.snapshot().used;
   const second = await phase('readback');
   assert.deepEqual(second.canonical, first.canonical);
   assert.equal(second.dispatches, 0); assert.equal(second.policy.processes, 0);
   assert.equal(f.budget.snapshot().used, before);
   assert.equal(before, 2);
-  assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence(second)), true,
+  assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence(second), scenario), true,
     'the fixed production verifier must accept the same synthetic native lifecycle evidence');
+  assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence(second),
+    scenario === 'normal' ? 'lost-start-ack' : 'normal'), false, 'the receipt must prove the selected fault actually occurred');
+  for (const toolEvents of [{ ...first.toolEvents, started: 2 }, { ...first.toolEvents, completed: 0 },
+    { ...first.toolEvents, pendingAtReturn: 1 }, { ...first.toolEvents, startedAfterCompleted: 1 }]) {
+    assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence({ ...first, toolEvents }), safeLifecycleEvidence(second), scenario), false);
+  }
+  for (const patch of [{ toolCompleted: 2 }, { turns: 2 }, { clientIds: [] }, { nativeTurnIds: [] },
+    { historyTurnIds: ['00000000-0000-0000-0000-000000000000'] }, { suppressedStartAcks: 2 }]) {
+    assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence({ ...first, policy: { ...first.policy, ...patch } }),
+      safeLifecycleEvidence(second), scenario), false);
+  }
   for (const changed of [{ sessionId: '00000000-0000-0000-0000-000000000000' },
     { generationId: '00000000-0000-0000-0000-000000000000' }, { ownerClaimId: '00000000-0000-0000-0000-000000000000' },
     { ownerState: 'blocked' }, { dispatches: 1 }]) {
-    assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence({ ...second, ...changed })), false);
+    assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence({ ...second, ...changed }), scenario), false);
   }
   assert.deepEqual(f.evidence(), { requests: 2, promptSeen: true, advertised: true });
 });

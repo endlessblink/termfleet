@@ -68,6 +68,14 @@ process.stdin.on('data', (chunk) => {
         observedTurn = mode === 'lost-ack-missing' ? null : { id: `turn-${turns}`, status: mode === 'lost-ack-active' ? 'inProgress' : 'completed', items: [user], itemsView: 'full' };
         if (observedTurn?.status === 'completed') observedTurn.items.push({ type: 'agentMessage', id: 'recovered-answer', text: 'Original work completed.' });
         if (mode === 'lost-ack-active') observedTurn.items.push({ type: 'agentMessage', id: 'recovered-answer', text: 'Partial output' });
+        if (mode === 'lost-ack-tool') {
+          const item = { type: 'commandExecution', id: 'recovered-tool', command: 'termfleet-team list', status: 'completed', exitCode: 0, aggregatedOutput: 'finished once' };
+          observedTurn.items.splice(1, 0, item);
+          out({ method: 'item/started', params: { threadId, turnId: observedTurn.id, item: { ...item, status: 'inProgress', exitCode: null } } });
+          // A terminal notification can precede the history response. Its empty
+          // items must not close the stream before history supplies the result.
+          out({ method: 'turn/completed', params: { threadId, turn: { ...observedTurn, items: [] } } });
+        }
         continue;
       }
       if (mode === 'late-prior-turn') {

@@ -56,6 +56,12 @@ export function containLifecycleRequest(message, { workspace, threadIds }) {
     if (!exactKeys(p, ['threadId', 'includeTurns']) || !threadIds.has(p.threadId) || p.includeTurns !== true) refuse();
     return message;
   }
+  if (message.method === 'thread/turns/list') {
+    if (!exactKeys(p, ['threadId', 'limit', 'sortDirection', 'itemsView', 'cursor']) || !threadIds.has(p.threadId)
+      || p.limit !== 50 || p.sortDirection !== 'desc' || p.itemsView !== 'full'
+      || (p.cursor !== undefined && (typeof p.cursor !== 'string' || !p.cursor || p.cursor.length > 4096 || /[\u0000-\u001f]/.test(p.cursor)))) refuse();
+    return message;
+  }
   if (message.method === 'turn/interrupt') {
     if (!exactKeys(p, ['threadId', 'turnId']) || !threadIds.has(p.threadId) || typeof p.turnId !== 'string') refuse();
     return message;
@@ -96,12 +102,19 @@ export function createSyntheticLifecycleSpawn(options) {
  * no credentials, provider destination, model, effort or permission overrides.
  */
 export function createAuthenticatedLifecycleSpawn(options) {
-  if (!exactKeys(options, ['workspace', 'gatewaySocket', 'expectedArgs']) || typeof options.expectedArgs !== 'function') refuse();
+  if (!exactKeys(options, ['workspace', 'gatewaySocket', 'expectedArgs', 'scenario']) || typeof options.expectedArgs !== 'function') refuse();
   return lifecycleSpawn({ ...options, privateScope: AUTHENTICATED_CAMPAIGN_SCOPE }, true);
 }
 
 function lifecycleSpawn(options, authenticated) {
-  const diagnostics = { processes: 0, turns: 0, policyConfirmed: 0, refused: 0, promptDigests: [], toolCompleted: 0 };
+  const scenario = options.scenario === undefined ? 'normal' : options.scenario;
+  if (!['normal', 'lost-start-ack'].includes(scenario)) refuse();
+  const diagnostics = { processes: 0, turns: 0, policyConfirmed: 0, refused: 0, promptDigests: [], toolCompleted: 0,
+    suppressedStartAcks: 0, historyReads: 0, clientIds: [], nativeTurnIds: [], historyTurnIds: [] };
+  const rememberId = (key, id) => {
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) refuse();
+    if (!diagnostics[key].includes(id)) diagnostics[key].push(id);
+  };
   const threadIds = new Set();
   return {
     diagnostics,
@@ -134,8 +147,10 @@ function lifecycleSpawn(options, authenticated) {
             if (original.id !== undefined) requests.set(original.id, original.method);
             if (original.method === 'turn/start') {
               diagnostics.turns++;
+              rememberId('clientIds', original.params.clientUserMessageId);
               diagnostics.promptDigests.push(createHash('sha256').update(original.params.input[0].text).digest('hex'));
             }
+            if (original.method === 'thread/turns/list') diagnostics.historyReads++;
             input.write(`${JSON.stringify(contained)}\n`);
           }
           done();
@@ -159,6 +174,21 @@ function lifecycleSpawn(options, authenticated) {
                 || result.reasoningEffort !== LIFECYCLE_EFFORT || result.cwd !== '/work'
                 || typeof result.thread?.id !== 'string') refuse();
               threadIds.add(result.thread.id); diagnostics.policyConfirmed++;
+            }
+            if (method === 'turn/start' && !message.error) {
+              rememberId('nativeTurnIds', message.result?.turn?.id);
+              // Fixed transport fault: the actual native process keeps
+              // running and every notification still reaches the real engine.
+              if (scenario === 'lost-start-ack' && diagnostics.suppressedStartAcks === 0) {
+                diagnostics.suppressedStartAcks++; continue;
+              }
+            }
+            if (method === 'thread/turns/list' && !message.error) {
+              for (const turn of message.result?.data ?? []) {
+                if (turn.items?.some(item => item.type === 'userMessage' && diagnostics.clientIds.includes(item.clientId))) {
+                  rememberId('historyTurnIds', turn.id);
+                }
+              }
             }
             if (message.method === 'item/completed' && message.params?.item?.type === 'commandExecution'
               && message.params.item.exitCode === 0) diagnostics.toolCompleted++;

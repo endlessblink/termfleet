@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T01:01:20.147Z",
+  "updatedAt": "2026-12-02T01:31:56.210Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22251,8 +22251,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T01:01:20.147Z",
-          "note": "Recovery68/68 and authority180/180; deployed438 D97 initial1039/full4225 with61 known failures/two moves/25 sends/no rehearsal failure. Real private normal-owner native-tool canonical-reply and completed restart passed, receipt aa2193c1-68cf-4881-94b2-e020181e434c, cumulative10/10000. This does not prove real-chat interrupted-turn recovery or terminal creation; state remains verifying."
+          "at": "2026-12-02T01:31:56.210Z",
+          "note": "Local merge-order fix: RED started-only reproduced, then engine18/recovery69 pass. Native synthetic8/8 archive71933f7c23e0f3cb. Actual-provider lost-ACK pilot passed archivec8adb4763c448dc9 receipt a37b4a1e-6977-45fa-bad3-3c9d6c0de0d2: one process/turn/tool/start/completion, pending0, one suppressed ACK and correlated history, exact nonce and canonical restart identity, zero restart calls. Ledger10 to12/10000. Local only; release and real-chat proof remain open."
         }
       ],
       "owner": "termfleet",
@@ -22333,6 +22333,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Recovery68/68 and authority180/180; deployed438 D97 initial1039/full4225 with61 known failures/two moves/25 sends/no rehearsal failure. Real private normal-owner native-tool canonical-reply and completed restart passed, receipt aa2193c1-68cf-4881-94b2-e020181e434c, cumulative10/10000. This does not prove real-chat interrupted-turn recovery or terminal creation; state remains verifying."
+        },
+        {
+          "at": "2026-12-02T01:25:12.260Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Native lost-start-ACK stress reproduced completed tool as started-only, leaving owner blocked (archive5c93d7a349814459). New focused regression failed with missing completed event. After merge-order repair, engine18/18 and recovery69/69 pass (d42307c5242059fd); actual pinned native synthetic lifecycle passes (97a7d0de60c706b8): start1/completion1/pending0, one execution, exact history identity and canonical reply stable on restart. Zero real model calls; repair local, deployment and real-chat proof remain open."
+        },
+        {
+          "at": "2026-12-02T01:31:56.210Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Local merge-order fix: RED started-only reproduced, then engine18/recovery69 pass. Native synthetic8/8 archive71933f7c23e0f3cb. Actual-provider lost-ACK pilot passed archivec8adb4763c448dc9 receipt a37b4a1e-6977-45fa-bad3-3c9d6c0de0d2: one process/turn/tool/start/completion, pending0, one suppressed ACK and correlated history, exact nonce and canonical restart identity, zero restart calls. Ledger10 to12/10000. Local only; release and real-chat proof remain open."
         }
       ]
     },
@@ -22493,6 +22505,34 @@
           "from": "reported",
           "to": "triaged",
           "note": "b1566c82 D97 first stage had1 failure in the second endedReceiver fixture, 56.8s total; archivea8041eb5b00255ee. Two exact private focused runs pass3/3, including fresh presence ages1-to5ms around assignment. Source-copy expiry excluded; no evidence supports widening authority TTL or changing retry policy. Added fixture-only categorical stage diagnostics."
+        }
+      ]
+    },
+    {
+      "id": "TF-245",
+      "title": "Helper report executes work awaiting owner approval",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A finished-helper reporting turn can write an approval-dependent file while the original question remains unanswered",
+      "rootCause": "",
+      "guard": "Native isolated approval-report regression with an adversarial synthetic provider",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Enforce report-only authority without delaying visible result reporting or answering the question",
+      "history": [
+        {
+          "at": "2026-12-02T01:30:15.398Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T01:30:16.021Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Private actual-native diagnostic reproduced one unauthorized sentinel write while a helper report was delivered and the approval question stayed byte-identical. Zero actual model calls. Need host-enforced reporting boundary; prompt instruction alone is insufficient."
         }
       ]
     }

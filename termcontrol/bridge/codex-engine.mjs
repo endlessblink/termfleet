@@ -222,8 +222,13 @@ export class CodexEngines {
       await spec.execution?.accepted?.({ threadId: engine.threadId, clientId, turnId: turn.id });
       if (closed) return;
       turnId = turn.id;
+      // Preserve observed starts before replaying saved completions: runBrain
+      // correlates tool outcomes with their starts. Hold terminal notifications
+      // until history fills any gaps, otherwise closing drops the saved result.
+      const buffered = pending.splice(0);
+      for (const [method, params] of buffered) if (method !== 'turn/completed') handle.notify(method, params);
       for (const item of completedTurnItems(turn)) handle.notify('item/completed', { threadId: engine.threadId, turnId, item });
-      for (const [method, params] of pending.splice(0)) handle.notify(method, params);
+      for (const [method, params] of buffered) if (method === 'turn/completed') handle.notify(method, params);
       if (turn.status !== 'inProgress') handle.notify('turn/completed', { threadId: engine.threadId, turn });
     };
     const fail = error => {

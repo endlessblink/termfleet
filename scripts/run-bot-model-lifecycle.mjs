@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Fixed opt-in real-provider proof. Imports do not run it. No args, environment
-// switches, real chats, terminal creation, deployment or independent counter.
+// Fixed opt-in real-provider proof. Imports do not run it. Only the normal or
+// lost-start-ack scenario; no environment switches or independent counter.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -73,18 +73,30 @@ export function safeLifecycleEvidence(value = {}) {
         ? canonical.ownerStates.map(state => ['open', 'closed'].includes(state) ? state : 'other') : [],
       ownerIds: ids(canonical.ownerIds), replyIds: ids(canonical.replyIds), replyMatched: canonical.replyMatched === true,
       digest: typeof canonical.digest === 'string' && /^[0-9a-f]{64}$/.test(canonical.digest) ? canonical.digest : null } : null,
-    policy: { ...Object.fromEntries(['processes', 'turns', 'policyConfirmed', 'refused', 'toolCompleted'].map(key => [key, number(policy[key])])),
-      promptDigests: hashes(policy.promptDigests) },
+    policy: { ...Object.fromEntries(['processes', 'turns', 'policyConfirmed', 'refused', 'toolCompleted', 'suppressedStartAcks', 'historyReads'].map(key => [key, number(policy[key])])),
+      promptDigests: hashes(policy.promptDigests), clientIds: ids(policy.clientIds), nativeTurnIds: ids(policy.nativeTurnIds), historyTurnIds: ids(policy.historyTurnIds) },
+    toolEvents: Object.fromEntries(['started', 'completed', 'completedBeforeStart', 'startedAfterCompleted', 'pendingAtReturn']
+      .map(key => [key, number(value?.toolEvents?.[key])])),
     ownerState: ['accepted', 'executing', 'produced-unverified', 'blocked', 'cancelled'].includes(value?.ownerState) ? value.ownerState : null,
     sessionId: uuid(value?.sessionId), generationId: uuid(value?.generationId), ownerClaimId: uuid(value?.ownerClaimId),
   };
 }
 
-export function lifecycleEvidencePasses(first, second) {
-  return first?.accepted === true && first.ownerClaimPreserved === true && first.callerIssued === 1
+export function lifecycleEvidencePasses(first, second, scenario = 'normal') {
+  return ['normal', 'lost-start-ack'].includes(scenario)
+    && first?.accepted === true && first.ownerClaimPreserved === true && first.callerIssued === 1
     && first.hostCallerBound === 1 && first.callerRevoked === 1 && first.originalPromptUsed === true
     && first.dispatches === 1 && first.policy?.processes === 1 && first.policy.turns === 1
-    && first.policy.policyConfirmed === 1 && first.policy.refused === 0 && first.policy.toolCompleted >= 1
+    && first.policy.policyConfirmed === 1 && first.policy.refused === 0 && first.policy.toolCompleted === 1
+    && first.policy.clientIds?.length === 1 && first.policy.nativeTurnIds?.length === 1
+    && first.policy.suppressedStartAcks === (scenario === 'lost-start-ack' ? 1 : 0)
+    && (scenario === 'lost-start-ack'
+      ? first.policy.historyReads >= 1 && first.policy.historyReads <= 100
+        && isDeepStrictEqual(first.policy.historyTurnIds, first.policy.nativeTurnIds)
+      : first.policy.historyReads === 0 && first.policy.historyTurnIds?.length === 0)
+    && first.toolEvents?.started === 1 && first.toolEvents.completed === 1
+    && first.toolEvents.completedBeforeStart === 0 && first.toolEvents.startedAfterCompleted === 0
+    && first.toolEvents.pendingAtReturn === 0
     && first.canonical?.owners === 1 && first.canonical.replies === 1 && first.canonical.replyMatched === true
     && first.canonical.ownerIds?.length === 1 && first.canonical.replyIds?.length === 1
     && /^[0-9a-f]{64}$/.test(first.canonical.digest)
@@ -92,7 +104,10 @@ export function lifecycleEvidencePasses(first, second) {
     && first.ownerState === 'produced-unverified' && second?.ownerState === first.ownerState
     && Boolean(first.sessionId && first.generationId && first.ownerClaimId)
     && first.sessionId === second.sessionId && first.generationId === second.generationId && first.ownerClaimId === second.ownerClaimId
-    && second?.dispatches === 0 && second.policy?.processes === 0 && second.callerIssued === 0
+    && second?.dispatches === 0 && second.policy?.processes === 0 && second.policy.turns === 0
+    && second.policy.toolCompleted === 0 && second.policy.suppressedStartAcks === 0 && second.policy.historyReads === 0
+    && second.callerIssued === 0 && second.toolEvents?.started === 0 && second.toolEvents.completed === 0
+    && second.toolEvents.pendingAtReturn === 0
     && isDeepStrictEqual(first.canonical, second.canonical);
 }
 
@@ -108,10 +123,17 @@ function proofMatches(workspace, nonce) {
   finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
+export function lifecycleScenarioFromArgs(args) {
+  if (!Array.isArray(args) || args.length > 1 || (args.length === 1 && !['normal', 'lost-start-ack'].includes(args[0]))) {
+    throw Error('lifecycle_options_refused');
+  }
+  return args[0] ?? 'normal';
+}
+
 export async function runAuthenticatedBotLifecycle(...args) {
-  if (args.length) throw Error('lifecycle_options_refused');
+  const scenario = lifecycleScenarioFromArgs(args);
   let budget, gateway, root, before = null, after = null, phase = 'campaign';
-  const receipt = { status: 'failed', scope: 'private-owner-native-file-tool-canonical-restart',
+  const receipt = { status: 'failed', scope: 'private-owner-native-file-tool-canonical-restart', scenario,
     counters: { campaignLimit: 10000, attemptLimit: BOT_LIFECYCLE_ATTEMPTS,
     usedBefore: null, usedAfter: null }, result: { lifecycle: false, proof: false, restartNoCalls: false },
     failure: null, evidence: null, gateway: null, artifact: null };
@@ -130,12 +152,12 @@ export async function runAuthenticatedBotLifecycle(...args) {
     gateway.listen(gatewaySocket); await once(gateway, 'listening'); fs.chmodSync(gatewaySocket, 0o600);
     const authHome = path.dirname(path.dirname(AUTHENTICATED_MODEL_AUTH_FILE));
     fs.writeFileSync(path.join(root, 'worker.json'), JSON.stringify({ kind: 'authenticated', workspace, gatewaySocket,
-      privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, authHome, terminalSocket }), { mode: 0o600 });
+      privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, authHome, terminalSocket, scenario }), { mode: 0o600 });
     const env = workerEnvironment(root, authHome, terminalSocket);
     phase = 'owner_lifecycle'; const first = await runWorker(root, 'run', env);
     const usedBeforeRestart = budget.snapshot().used;
     phase = 'restart_readback'; const second = await runWorker(root, 'readback', env);
-    receipt.result = { lifecycle: lifecycleEvidencePasses(first, second), proof: proofMatches(workspace, nonce),
+    receipt.result = { lifecycle: lifecycleEvidencePasses(first, second, scenario), proof: proofMatches(workspace, nonce),
       restartNoCalls: budget.snapshot().used === usedBeforeRestart };
     // Worker emits only fixed booleans/counts, random IDs and content digests.
     // There are no prompts, tool args/output, model text, auth or headers here.
@@ -166,8 +188,7 @@ export async function runAuthenticatedBotLifecycle(...args) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length !== 2) throw Error('lifecycle_options_refused');
-  const receipt = await runAuthenticatedBotLifecycle();
+  const receipt = await runAuthenticatedBotLifecycle(...process.argv.slice(2));
   process.stdout.write(`${JSON.stringify(receipt)}\n`);
   process.exitCode = receipt.status === 'passed' ? 0 : 1;
 }

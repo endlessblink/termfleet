@@ -19,6 +19,7 @@ const [root, mode] = process.argv.slice(2);
 if (!root?.startsWith('/tmp/tf-bot-lifecycle-') || fs.realpathSync(root) !== root || !['run', 'readback'].includes(mode)) throw Error('private_fixture_required');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'worker.json'), 'utf8'));
 const authenticated = config.kind === 'authenticated';
+if (config.scenario !== undefined && !['normal', 'lost-start-ack'].includes(config.scenario)) throw Error('private_fixture_required');
 if (config.workspace !== path.join(root, 'workspace') || config.gatewaySocket !== path.join(root, 'gateway.sock')
   || (authenticated ? config.privateScope !== AUTHENTICATED_CAMPAIGN_SCOPE
     || config.authHome !== path.dirname(path.dirname(AUTHENTICATED_MODEL_AUTH_FILE)) || config.syntheticAuthFile !== undefined
@@ -29,11 +30,12 @@ const privateOwnerWords = path.join(root, 'owner-words');
 const callerOptions = { base: path.join(root, 'callers'), ownerWordsBase: privateOwnerWords };
 let expectedArgs = null;
 const adapter = authenticated ? createAuthenticatedLifecycleSpawn({ workspace: config.workspace, gatewaySocket: config.gatewaySocket,
-  expectedArgs: () => expectedArgs }) : createSyntheticLifecycleSpawn({ ...config, expectedArgs: () => expectedArgs });
+  expectedArgs: () => expectedArgs, scenario: config.scenario }) : createSyntheticLifecycleSpawn({ ...config, expectedArgs: () => expectedArgs });
 const engines = new CodexEngines({ spawnImpl: adapter.spawnImpl, startMs: 10000, turnStartMs: 10000 });
 const keeper = new RecordKeeper({ retryMs: 50 });
 const evidence = { accepted: false, ownerClaimPreserved: false, callerIssued: 0, hostCallerBound: 0,
-  callerRevoked: 0, originalPromptUsed: false, dispatches: 0, canonical: null, policy: adapter.diagnostics };
+  callerRevoked: 0, originalPromptUsed: false, dispatches: 0, canonical: null, policy: adapter.diagnostics,
+  toolEvents: { started: 0, completed: 0, completedBeforeStart: 0, startedAfterCompleted: 0, pendingAtReturn: 0 } };
 let phase = 'setup';
 const capabilities = [];
 const bins = { codex: LIFECYCLE_EXECUTABLE };
@@ -55,9 +57,20 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
     const current = bots.read(bot.id), claim = current.ownerTaskReturn;
     evidence.ownerClaimPreserved = claim?.state === 'executing' && claim.helperReturn?.state === 'granted'
       && current.inflight?.workflowScope?.kind === 'owner-request-v1';
+    const startedTools = new Set(), completedTools = new Set(), pendingTools = new Set();
     return runBrain(bot, text, { ...options, bins, engines, timeoutMs: authenticated ? 180000 : 20000,
       env: { ...process.env, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' }, onUsage: () => {},
       onEvent(event) {
+        if (event.step?.id) {
+          evidence.toolEvents.started++;
+          if (completedTools.has(event.step.id)) evidence.toolEvents.startedAfterCompleted++;
+          startedTools.add(event.step.id); pendingTools.add(event.step.id);
+        }
+        if (event.outcome?.id) {
+          evidence.toolEvents.completed++;
+          if (!startedTools.has(event.outcome.id)) evidence.toolEvents.completedBeforeStart++;
+          completedTools.add(event.outcome.id); pendingTools.delete(event.outcome.id);
+        }
         options.onEvent?.(event);
         if (event.session) {
           const caller = resolveBotCaller({ ...brainEnv(bot, {}), CODEX_THREAD_ID: event.session }, callerOptions);
@@ -70,6 +83,7 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
       },
     }).then(result => {
       evidence.originalPromptUsed = adapter.diagnostics.promptDigests.includes(expectedDigest);
+      evidence.toolEvents.pendingAtReturn = pendingTools.size;
       return result;
     });
   },

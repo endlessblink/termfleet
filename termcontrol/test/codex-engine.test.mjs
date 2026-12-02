@@ -95,6 +95,19 @@ for (const mode of ['lost-ack-completed', 'lost-ack-active']) {
   });
 }
 
+test('lost start receipt merges the tool start and saved completion before closing the turn', async (t) => {
+  const f = setup(t, 'lost-ack-tool');
+  f.engines.turnStartMs = 80;
+  const result = await runBrain(f.bot, 'perform this once', f.options);
+  assert.equal(result.error, null);
+  assert.equal(result.text, 'Original work completed.');
+  const lifecycle = f.events.flatMap(event => event.step?.id === 'recovered-tool' ? ['started'] : event.outcome?.id === 'recovered-tool' ? ['completed'] : []);
+  assert.deepEqual(lifecycle, ['started', 'completed'], 'saved completion must settle the actual buffered tool start');
+  assert.equal(f.events.filter(event => event.action?.id === 'recovered-tool').length, 1, 'completed tool evidence is retained once');
+  assert.equal(f.lines().filter(line => line.startsWith('turn ')).length, 1);
+  assert.ok(!f.lines().includes('exec'), 'recovery does not rerun the task');
+});
+
 for (const mode of ['lost-ack-missing', 'lost-ack-wrong-client']) {
   test(`${mode}: uncertain acceptance cannot replay work or steal another request's result`, async (t) => {
     const f = setup(t, mode);
