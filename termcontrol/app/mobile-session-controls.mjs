@@ -1,5 +1,10 @@
 // Presentation only: mutation capabilities stay in the existing session handlers.
 const phone='(max-width:600px)';
+// Sidebar text is a display preview only; raw feed and message search are unchanged.
+export const terminalRowPreview=value=>String(value??'')
+ .replace(/!?\[([^\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g,'$1')
+ .replace(/([`*_~])\1+([^\n]+?)\1+/g,'$2')
+ .replace(/`([^`\n]+)`/g,'$1').replace(/\s+/g,' ').trim();
 export const loadedChatMatches=(rows,query)=>{const q=query.trim().toLocaleLowerCase();return q?[...rows].filter(row=>row.textContent.toLocaleLowerCase().includes(q)):[]};
 export const commandDraft=(pane,command)=>{
  const text=command.trim();
@@ -19,14 +24,14 @@ export function mountMobileSessionControls({header,main,ui,current,closeSession,
  };
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
  button.onclick=()=>{
-  const viewport=matchMedia(phone), opening=current();if(!opening||!viewport.matches||button.getAttribute('aria-expanded')==='true')return;
+  const viewport=matchMedia(phone), opening=current();if(!opening||button.getAttribute('aria-expanded')==='true')return;
   const pin=opening.id;
   const now=()=>{const value=current();return value?.id===pin?value:null};
   const dialog=el('dialog');dialog.id='mobile-session-sheet';dialog.dir=document.documentElement.dir==='rtl'?'rtl':'ltr';dialog.setAttribute('aria-labelledby','mobile-session-title');
   document.body.append(dialog);const initial=ui('Session controls','שליטה בסשן');
-  const openControl=()=>viewport.matches?button:header.querySelector('#nav .back');
+  const openControl=()=>button;
   let returnFocus=openControl,scroll=false;
-  const onViewport=event=>{if(!event.matches)dismiss()};
+  const onViewport=()=>dismiss();
   dispose=()=>{
     restoreDetails();viewport.removeEventListener('change',onViewport);
     dialog.remove();button.removeAttribute('aria-controls');button.setAttribute('aria-expanded','false');dispose=()=>{};

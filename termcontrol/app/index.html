@@ -2186,7 +2186,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 
 <script type="module">
 import { updateTerminalOutbox,paintTerminalOutbox } from '/app/terminal-outbox.mjs';
-import { mountMobileSessionControls } from '/app/mobile-session-controls.mjs';
+import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
 import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
@@ -5759,7 +5759,7 @@ function card(p) {
   const headline=named && named!==p.project && named!==projectName?named:task || projectName;
   const latest=p.sessionViewV2?.now,said=latest && !latest.stale && !/^Using\s/.test(latest.label || '')?String(latest.label || '').trim():'';
   const stopWhy=state==='stopped'?(p.stoppedReason || p.inputReach?.reason || ''):'';
-  const detail=stopWhy || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || '');
+  const detail=terminalRowPreview(stopWhy || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || ''));
   const at=localStorage.getItem('termcontrol-sort')==='recent'?p.lastUsedAt:(p.lastActiveAt || p.updatedAt);
   const active=['working','producing','needs-you'].includes(state) || stalled;
   const unread=hasNewAnswer(p,active);
@@ -6088,7 +6088,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     if (d.error) { main.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
     controlsHeader.classList.remove('mobile-session-reconnecting');
     const named=paneHeadline(d.pane);
-    mobilePane={...d.pane,id,label:named.headline,meta:named.projectName+' · '+d.pane.provider};
+    const meta=[named.projectName,named.job,d.pane.provider].filter((value,index,all)=>value && value!==named.headline && all.indexOf(value)===index).join(' · ');
+    mobilePane={...d.pane,id,label:named.headline,meta};
 
     title.innerHTML = `<span class="head-avatar" aria-hidden="true">${blobSvg(d.pane,36)}</span><bdi class="chat-project" dir="auto">${esc(named.headline)}</bdi>`
       + (d.producing
@@ -6102,10 +6103,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       ['working','producing'].includes(mobileState)?ui('Working','עובד'):
       mobileState==='exited'?ui('Finished','הסתיים'):
       mobileState==='stopped'?ui('Stopped','נעצר'):'';
-    sub.innerHTML = esc(`${named.job?named.job+' · ':''}${named.projectName} · ${d.pane.provider}`)
-      + `<button type="button" class="close-terminal-head" data-close-pane="${esc(id)}" data-close-name="${esc(named.headline)}">${ui('Close terminal','סגירת מסוף')}</button>`
-      + (compact?`<span class="mobile-session-state" role="status"><bdi dir="auto">${esc(compact)}</bdi></span>`:'')
-      + (d.producing && d.lastLine ? `<span class="headtail">${esc(d.lastLine)}</span>` : '');
+    sub.innerHTML = `<bdi class="terminal-header-meta" dir="auto">${esc(meta)}</bdi>`
+      + (compact?`<span class="mobile-session-state" role="status"><bdi dir="auto">${esc(compact)}</bdi></span>`:'');
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');
     const presentAsk=()=>{
