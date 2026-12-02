@@ -3,14 +3,46 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import { createHash } from 'node:crypto';
 
 const userHome = os.userInfo().homedir;
+export const PRIVATE_NATIVE_CODEX_PATH = '/home/endlessblink/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex';
+const nativeCodexSha256 = 'ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d';
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
 function ownedRoot(root) {
   const canonical=fs.realpathSync(root),actualHome=fs.realpathSync(userHome),stat=fs.lstatSync(root);
   if(canonical!==path.resolve(root)||!canonical.startsWith('/tmp/')||!stat.isDirectory()||stat.uid!==process.getuid()
       ||canonical===actualHome||actualHome.startsWith(canonical+path.sep))throw Error('Private process requires an owned disposable root.');
   return canonical;
+}
+
+function nativeCodexSnapshot(root) {
+  let source, snapshot, directory;
+  try {
+    if (fs.realpathSync(PRIVATE_NATIVE_CODEX_PATH) !== PRIVATE_NATIVE_CODEX_PATH) throw Error();
+    source = fs.openSync(PRIVATE_NATIVE_CODEX_PATH, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const stat = fs.fstatSync(source);
+    if (!stat.isFile() || ![0, process.getuid()].includes(stat.uid) || stat.nlink !== 1
+      || !(stat.mode & 0o111) || stat.size < 1 || stat.size > 512 * 1024 * 1024) throw Error();
+    // The installed file is group-writable. Snapshot before hashing so replacing
+    // or modifying its original path cannot change the executable we mount.
+    directory = fs.mkdtempSync(path.join(root, '.native-codex-'));
+    const filename = path.join(directory, 'codex');
+    fs.copyFileSync(`/proc/self/fd/${source}`, filename, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE);
+    fs.chmodSync(filename, 0o500);
+    snapshot = fs.openSync(filename, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const hash = createHash('sha256'), buffer = Buffer.alloc(1024 * 1024);
+    let size;
+    while ((size = fs.readSync(snapshot, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, size));
+    if (hash.digest('hex') !== nativeCodexSha256) throw Error();
+    return { directory, filename };
+  } catch {
+    if (directory) fs.rmSync(directory, { recursive: true, force: true });
+    throw Error('Pinned native Codex executable is unavailable or changed.');
+  } finally {
+    if (snapshot !== undefined) fs.closeSync(snapshot);
+    if (source !== undefined) fs.closeSync(source);
+  }
 }
 
 /** Neutral harness settings: product policy belongs to each individual fixture. */
@@ -34,7 +66,8 @@ export function privateHomeMounted(home) {
 }
 
 /** A disposable process tree: private loopback, home, sockets, temporary files and PIDs. */
-export function privateProcessSpec(command, args, { root, home = path.join(root, 'home'), env, cwd = process.cwd() }) {
+export function privateProcessSpec(command, args, { root, home = path.join(root, 'home'), env, cwd = process.cwd(), nativeCodexArtifact = false }) {
+  if (typeof nativeCodexArtifact !== 'boolean') throw Error('Native Codex artifact requires an explicit boolean opt-in.');
   root = ownedRoot(root);
   // Validate containment before mkdir; an invalid destination must have no effect.
   if(path.resolve(home)!==path.join(root,'home')||(fs.existsSync(home)&&fs.lstatSync(home).isSymbolicLink()))throw Error('Private home must be the owned root home directory.');
@@ -61,6 +94,12 @@ export function privateProcessSpec(command, args, { root, home = path.join(root,
     for (const target of new Set([path.join(userHome, '.cache', 'ms-playwright'), path.join(home, '.cache', 'ms-playwright')])) mounts.push('--ro-bind', browsers, target);
     // Keep executable discovery stable across nested disposable HOME aliases.
     env={...env,PLAYWRIGHT_BROWSERS_PATH:path.join(userHome,'.cache','ms-playwright')};
+  }
+  if (nativeCodexArtifact) {
+    const artifact = nativeCodexSnapshot(root);
+    mounts.push('--ro-bind', artifact.filename, PRIVATE_NATIVE_CODEX_PATH,
+      // Hide the writable source alias in the otherwise writable test root.
+      '--tmpfs', artifact.directory);
   }
   mounts.push('--proc', '/proc', '--dev', '/dev', '--chdir', cwd, '--', command, ...args);
   return { command: '/usr/bin/bwrap', args: mounts, options: { cwd, env, stdio: ['ignore', 'inherit', 'inherit'] } };

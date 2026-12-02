@@ -14,8 +14,10 @@ test('publication rejection keeps the exact draft and actionable reason across r
   }
   const draft = 'The fix is ready.\n```text\nGoal: Keep every byte\n' + 'Full original content\n'.repeat(500) + '```';
   let calls = 0;
-  const bots = new Bots({ dir: path.join(dir, 'bots'), checks: { home: dir }, run: async () => { calls++; return { text: draft }; } });
+  const socket = path.join(dir, 'daemon.sock'); fs.writeFileSync(socket, '');
+  const bots = new Bots({ dir: path.join(dir, 'bots'), bins: { codex: 'fixture-codex', claude: 'fixture-claude' }, providerGate: () => {}, checks: { home: dir, socket }, run: async () => { calls++; return { text: draft }; } });
   const { bot } = bots.create({ name: 'Publication fixture', cwd: dir });
+  assert.equal(bots.ownerWordsBase, bots.dir, 'synthetic receipts stay private before sending');
   bots.send(bot.id, 'Check the repair');
   for (let i = 0; i < 200 && bots.running.has(bot.id); i++) await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal(calls, 2, 'the initial reply gets one correction; a rejected correction is retained without another model call');

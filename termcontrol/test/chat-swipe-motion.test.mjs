@@ -2,6 +2,9 @@ import './english-interface.mjs';   // checks the English interface (the app is 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { localAppModule } from './fixtures/local-app-modules.mjs';
 
@@ -128,9 +131,11 @@ test('reduced motion keeps a stationary preview and preserves navigation in both
  }finally{await browser.close();}
 });
 
-test('phone-width dark/light RTL/LTR progress, snapback and commit screenshots',async()=>{
+test('phone-width dark/light RTL/LTR progress, snapback and commit screenshots',async t=>{
  const browser=await chromium.launch();try{
-  const dir=new URL('../../../screens/',import.meta.url);fs.mkdirSync(dir,{recursive:true});
+  const shots=fs.mkdtempSync(path.join(os.tmpdir(),'tc-swipe-shots-'));
+  t.after(()=>fs.rmSync(shots,{recursive:true,force:true}));
+  const dir=pathToFileURL(shots+path.sep);
   for(const [width,rtl,light] of [[390,false,false],[390,true,true],[320,false,true],[320,true,false]]){
    const {page,state}=await fixture(browser,{width,rtl,light});const x=width/2,dx=rtl?145:-145,name=`${width}-${rtl?'rtl':'ltr'}-${light?'light':'dark'}`;
    await page.screenshot({path:new URL(`${name}-rest.png`,dir).pathname});await pointer(page,'pointerdown',{x});await pointer(page,'pointermove',{x,dx});await page.locator('.chat-navigation-preview').filter({hasText:'b message'}).waitFor();await page.waitForTimeout(25);

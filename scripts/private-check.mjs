@@ -70,8 +70,20 @@ const suiteRoot = fs.mkdtempSync('/tmp/tf-suite-');
 let suite;
 try {
   const suiteEnv = { ...privateProcessEnvironment(suiteRoot), TC_TEST_SOURCE_ROOT: repo };
-  const runTap = (files) => { const spec = privateProcessSpec(process.execPath, ['--test', '--test-concurrency=4', `--test-reporter=${REPORTER}`, ...files], { root: suiteRoot, env: suiteEnv, cwd: repo });
-    return spawnSync(spec.command, spec.args, { ...spec.options, stdio: 'pipe', encoding: 'utf8', timeout: 1_800_000, maxBuffer: 512 * 1024 * 1024 }); };
+  let suiteRun = 0;
+  const runTap = (files) => { const spec = privateProcessSpec(process.execPath, ['--test', '--test-concurrency=4', `--test-reporter=${REPORTER}`, ...files], {
+      root: suiteRoot, env: suiteEnv, cwd: repo,
+      nativeCodexArtifact: files.some(file => ['tests/bot-model-auth-boundary.test.mjs', 'tests/private-native-codex-artifact.test.mjs'].includes(file)),
+    });
+    const result = spawnSync(spec.command, spec.args, { ...spec.options, stdio: 'pipe', encoding: 'utf8', timeout: 1_800_000, maxBuffer: 512 * 1024 * 1024 });
+    // Keep the actual assertions before suiteResults reduces them to verdicts.
+    // This also preserves timeout/signal evidence; the gate decision is unchanged.
+    const pass = ++suiteRun;
+    if (result.status !== 0) {
+      const kept = keepFailure(result, `Whole-suite-run-${pass}`);
+      if (kept) console.log(`Whole suite run ${pass} raw evidence kept in ${kept}`);
+    }
+    return result; };
   const list = JSON.parse(fs.readFileSync(path.join(repo, BASELINE_FILE), 'utf8'));
   const results = suiteResults(runTap(suiteFiles(repo)).stdout), listed = new Set(list.map(suiteKey));
   const fresh = [...results].filter(([k, s]) => s !== 'pass' && !listed.has(k)).map(([k]) => k);

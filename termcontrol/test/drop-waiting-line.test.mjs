@@ -12,5 +12,5 @@ test('a closing "Waiting for Noam" line is dropped when the reply carries a ques
   assert.equal(dropWaitingLine('הקרב מוכן.\nמחכה לך: תשובה על הפציעות.\n'), 'הקרב מוכן.');
   assert.equal(dropWaitingLine('Waiting for Noam: your go-ahead.'), 'Waiting for Noam: your go-ahead.', 'a reply that is only that line is kept');
   assert.equal(dropWaitingLine('The agent is waiting for Noam to answer.\nI will continue after that.'), 'The agent is waiting for Noam to answer.\nI will continue after that.');
-  assert.match(fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8'), /if \(asked\?\.question && asked\.text\) asked\.text = dropWaitingLine\(asked\.text\)/);
+  assert.match(fs.readFileSync(new URL('../bridge/bot-result-publication.mjs', import.meta.url), 'utf8'), /if \(asked\?\.question && asked\.text\) asked\.text = dropWaitingLine\(asked\.text\)/);
 });

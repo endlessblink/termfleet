@@ -10,6 +10,6 @@ test('a progress claim with nothing running is a problem; with a running process
   assert.equal(replyProblem('install the faster search and get me the results', claim), null, 'unknown facts never block a reply');
 });
 test('the gate passes the number of really running processes', () => {
-  const src = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../bridge/bot-result-publication.mjs', import.meta.url), 'utf8');
   assert.match(src, /replyProblem\([^\n]*asked\.text, \{ running \}\)/);
 });

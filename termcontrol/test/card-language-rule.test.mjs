@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 test('the reply contract checks a question card\'s language, and chat labels follow the one language switch', () => {
   const contract = fs.readFileSync(new URL('../bridge/reply-contract.mjs', import.meta.url), 'utf8');
-  const bots = fs.readFileSync(new URL('../bridge/bots.mjs', import.meta.url), 'utf8');
+  const bots = fs.readFileSync(new URL('../bridge/bot-result-publication.mjs', import.meta.url), 'utf8');
   const app = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
   assert.match(contract, /export function questionLanguageProblem\(/, 'the card language rule exists');
   assert.match(bots, /questionLanguageProblem\(ownWords\(this\.messages\(id\)\)/, 'the bot applies it to replies that carry a card, in the language of what he typed (TF-225)');

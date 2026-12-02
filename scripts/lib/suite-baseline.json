@@ -120,10 +120,6 @@
   "test": "the gate is registered on every prompt in the user settings"
  },
  {
-  "file": "termcontrol/test/handoff-fold.test.mjs",
-  "test": "the same hand-off to several terminals in a row shows once, with how many terminals"
- },
- {
   "file": "termcontrol/test/helper-liveness-safety.test.mjs",
   "test": "automatic close rechecks each offered target immediately and defaults to refusal"
  },

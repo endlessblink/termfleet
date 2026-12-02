@@ -17,6 +17,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function check(browserType, viewport, label) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-media-live-'));
+  const privateMedia = path.join(tmp, 'media');
+  fs.cpSync(fixtures, privateMedia, { recursive: true });
   const configDir = path.join(tmp, 'cfg'), botsHome = path.join(tmp, 'home');
   for (const d of [configDir, botsHome]) fs.mkdirSync(d, { recursive: true });
   const port = 7900 + Math.floor(Math.random() * 600), base = `http://localhost:${port}`;
@@ -41,8 +43,8 @@ async function check(browserType, viewport, label) {
     // What the bridge stores for such a reply (the same code as a live reply), with the bridge's own link key.
     const { findMedia, parseQuestion } = await import('../bridge/bot-questions.mjs');
     const was = process.env.TC_CONFIG_DIR; process.env.TC_CONFIG_DIR = configDir;
-    const made = findMedia(`Here is what I made, the cover, the loop and the clip:\n${path.join(fixtures, 'cover-a.png')}\n${path.join(fixtures, 'loop.gif')}\n${path.join(fixtures, 'demo.webm')}`);
-    const asked = parseQuestion(`[question]\nWhich cover should go on the app?\n- Cover A | ${path.join(fixtures, 'cover-a.png')} (recommended)\n- Cover B | ${path.join(fixtures, 'cover-b.png')}\n[/question]`);
+  const made = findMedia(`Here is what I made, the cover, the loop and the clip:\n${path.join(privateMedia, 'cover-a.png')}\n${path.join(privateMedia, 'loop.gif')}\n${path.join(privateMedia, 'demo.webm')}`);
+  const asked = parseQuestion(`[question]\nWhich cover should go on the app?\n- Cover A | ${path.join(privateMedia, 'cover-a.png')} (recommended)\n- Cover B | ${path.join(privateMedia, 'cover-b.png')}\n[/question]`);
     if (was === undefined) delete process.env.TC_CONFIG_DIR; else process.env.TC_CONFIG_DIR = was;
     assert.equal(made.media.length, 3);
     const t0 = Date.now() - 60_000;

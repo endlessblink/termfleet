@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-01T23:32:47.324Z",
+  "updatedAt": "2026-12-02T00:13:23.348Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22246,8 +22246,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-12-01T23:32:45.422Z",
-          "note": "Local candidate:68 engine/restart/waiting/isolation cases pass, archive138ced4d84b4a89d, independently reviewed. Partial preparation and settlement crash gaps repaired;180 authority/restart cases pass. Publication49/50 then baseline correction-count expectation repaired with focused1/1 pass. Deployment, protected/echo workflows and real-chat proof remain open."
+          "at": "2026-12-02T00:13:23.348Z",
+          "note": "Local recovery68/68 and authority180/180 retained. Exact058035c0 D101 passed; D97 first1039 passed but whole suite failed with11 fresh fixture failures. Repaired affected fixtures29/29; reporter+gate6/6 and nested native boundary9/9 pass. Fresh release gate remains required. Authenticated campaign6/10000 has no completed tool/result proof. No deployment or real-chat success claimed."
         }
       ],
       "owner": "termfleet",
@@ -22310,6 +22310,12 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Local crash regressions pass; prepare exact-commit release gates and safe bridge drain, then deployed original-chat proof. No runtime completion claim."
+        },
+        {
+          "at": "2026-12-02T00:13:23.348Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Local recovery68/68 and authority180/180 retained. Exact058035c0 D101 passed; D97 first1039 passed but whole suite failed with11 fresh fixture failures. Repaired affected fixtures29/29; reporter+gate6/6 and nested native boundary9/9 pass. Fresh release gate remains required. Authenticated campaign6/10000 has no completed tool/result proof. No deployment or real-chat success claimed."
         }
       ]
     },
@@ -22389,6 +22395,53 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Local isolation and cleanup tests pass. Exact-file access for inspection and invalidation of five synthetic live receipts remains pending; no live cleanup or deployment yet."
+        }
+      ]
+    },
+    {
+      "id": "TF-243",
+      "title": "Recoverable terminal launch refusal permanently consumes the request",
+      "state": "reproducing",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A verified pre-dispatch capability refusal marks the launch refused forever; updating the keeper does not resume the original authorized work.",
+      "rootCause": "",
+      "guard": "Private lifecycle regression: old keeper rejects before dispatch, compatible keeper later starts exactly once with original model and effort; cancellation and uncertainty forbid replay.",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-01T23:54:41.896Z",
+          "note": "Private start-capability-recovery regression:2 expected assertion failures (full exact intent absent; verified pre-dispatch refusal no longer owed),2 authority guards pass (ended caller denied; existing pane not replayed). No production code change. Native start-failed conflates spawn and subsequent readback errors; stable child request IDs are permanently deduplicated. Bot-only retry cannot safely bridge missing typed dispatch outcome and durable continuation admission."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Design and implement a durable exact launch obligation in the existing start-request record; never infer authority from historical failure text.",
+      "history": [
+        {
+          "at": "2026-12-01T23:46:33.757Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-01T23:46:34.182Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Source confirms refused is terminal and excluded from isOwed/sweep; askStart retains insufficient task metadata for exact replay. Candidate is durable exact launch frame plus typed known-not-dispatched state, not arbitrary retries."
+        },
+        {
+          "at": "2026-12-01T23:54:41.897Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Private start-capability-recovery regression:2 expected assertion failures (full exact intent absent; verified pre-dispatch refusal no longer owed),2 authority guards pass (ended caller denied; existing pane not replayed). No production code change. Native start-failed conflates spawn and subsequent readback errors; stable child request IDs are permanently deduplicated. Bot-only retry cannot safely bridge missing typed dispatch outcome and durable continuation admission."
+        },
+        {
+          "at": "2026-12-01T23:54:42.253Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Two private RED tests now preserve the lost-intent/dead-refusal defects. Design must add trustworthy native dispatch classification and checked continuation for the same launch identity before implementing automatic retry."
         }
       ]
     }

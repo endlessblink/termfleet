@@ -21,6 +21,7 @@ function makeBots(run) {
     checks: { home, socket: path.join(home, 'daemon.sock') },
     notify: () => {},
   });
+  assert.equal(bots.ownerWordsBase, path.join(dir, 'bots'), 'synthetic receipts stay private before sending');
   return { dir, bots };
 }
 
@@ -74,8 +75,10 @@ test('stop(id) cancels pending retries and reports live child terminals cleanly'
     assert.ok(note.text.includes('נעצר.'));
     assert.ok(note.text.includes('2 טרמינלים משניים עדיין רצים'));
     assert.deepEqual(note.liveHelpers, ['pane-child-1', 'pane-child-2']);
-    releaseTurn?.();
   } finally {
+    releaseTurn?.();
+    const { unfinished } = await bots.closeDown({ maxMs: 5000 });
+    assert.deepEqual(unfinished, [], 'the released turn finishes before its storage is removed');
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
