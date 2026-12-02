@@ -6197,7 +6197,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       main.innerHTML = (screen
         ? mode === 'screen'
           ? `<div class="screen">${esc(screen)}</div>`
-          : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider,'on screen now')
+          : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider)
         : approvalHistory.length ? '' : '<div class="empty">Nothing recorded for this terminal yet.</div>') + approvals + pending;
       if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
       paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;

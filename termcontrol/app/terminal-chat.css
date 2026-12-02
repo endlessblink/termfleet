@@ -1,8 +1,9 @@
 /* Approved soft terminal chat; native renderers, identity icons and controls remain unchanged. */
-body.chat:not(.bot-view) main{max-width:760px;padding:24px 24px 20px}
+body.chat:not(.bot-view) main{max-width:860px;padding:24px 24px 20px}
 body.chat:not(.bot-view) main .msg{margin-bottom:26px}
 body.chat:not(.bot-view) main .rich{line-height:1.7}
-body.chat:not(.bot-view) .composer{margin-bottom:14px}
+body.chat:not(.bot-view) .composer{max-width:640px;margin-bottom:14px}
+body.chat:not(.bot-view) .composer button.send{border-radius:50%!important}
 /* Reserve both toolbar rows before the terminal list. */
 .fleet-content[data-tab=terminals]>*{order:2}
 .fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
