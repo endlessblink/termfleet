@@ -1,6 +1,7 @@
 # Recovering notifications before queue acceptance
 
-State: in_progress; local candidate frozen2026-12-02T03:02:16Z, not deployed.
+State: in_progress; queue-acceptance repair deployed as fdee1c9853 at
+2026-12-02T03:41:42Z. Real-chat and phone-display proof remain open.
 Reference: termcontrol / termcontrol-web; issue TF-241; project task S2.39.
 No real notification, subscription or live queue was changed during the private
 implementation and verification below.
@@ -127,3 +128,32 @@ checks remain. Root independently passes the direct handler1/1, syntax and
 whitespace checks. There is no production change in this correction. The next
 immutable gate also includes the separately verified canonical-provider
 fixtures and their exact60-to58 failure-baseline ratchet.
+
+## Deployed queue acceptance and fresh readback
+
+The corrected immutable revision fdee1c9853 passed D101
+(`18e0f18fef5df0d7`), D97 (`62c4aac4443c1a75`: initial1039 pass,
+whole4406 with exactly58 known failures and no new failures, both private
+moves,25 private sends), build (`d381dc26faa76643`) and packaged smoke
+(`a97a68b579db84e0`). The release contains the reviewed notification repair
+and test-only fixture corrections; no recipient-pickup repair is included.
+
+Supported bridge-only preflight (`932afaee3939fc9d`) and cutover/resume
+(`ded3c328531aa412`) deployed unify-fdee1c9853. Fresh authenticated readback
+at03:50:11Z confirms bridge187996 loaded03:41:42.142Z, source fingerprint
+`322611cb318a29c6f97fa445434d26176bc986f77e60a2695a24de224d59c402`, normal
+admission and no maintenance pause. Keeper36201 and all8 exact session
+identities survived; all3 uncertain delivery identities/reference digests
+remain unchanged, without replay. No keeper signal, socket replacement,
+model call or live-chat send was used for deployment.
+
+Equal closed300-second scorecards,05:34:00–05:39:00 before and
+05:41:45–05:46:45 after (Jerusalem), contain zero owner messages, turns or
+answers. They establish no real-use improvement. The actual-provider
+campaign remains12/10000 at its last readback; no new calls were made here.
+
+TF-246 separately reproduces the worker's global-latest misrouting with an
+actual private activated worker and authenticated routes: two wakes show B,B
+instead of A,B, and an unrelated subscription receives A. Exact recipient
+pickup is being repaired locally. Neither this deployed queue-acceptance
+repair nor provider acceptance proves phone display or human receipt.

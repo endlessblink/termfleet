@@ -2,16 +2,18 @@
 
 Status: in_progress. Owner requests R-38817 through R-38825; related issue TF-178 and task S2.39.
 
-Current checkpoint (2 December, deployed eca51c44b3): lost-ACK recovery and
-approval-held reporting repairs are deployed in bridge3599065, loaded02:56:28Z;
+Current checkpoint (2 December, deployed fdee1c9853): lost-ACK recovery,
+approval-held reporting and durable notification queue acceptance are
+deployed in bridge187996, loaded03:41:42Z;
 all eight live sessions remain on keeper36201. Actual model-call usage is
 12/10000 under the durable admission ledger. TF245 passed focused, old/new,
 full release-gate and packaged checks; fresh authenticated readback confirms
 the loaded revision and unchanged retained delivery records. Equal pre/post
 scorecard windows have zero owner traffic and prove no real-chat improvement.
-The full suite still has60 known failures. Notification loss before queue
-acceptance is reproduced in both storage paths; its local repair is undergoing
-final checks and is not deployed. Original native launch compatibility, safe
+The full suite still has58 known failures. Notification loss before queue
+acceptance is repaired and deployed after exact release gates. Separate
+recipient-pickup misrouting is reproduced and being repaired under TF-246.
+Original native launch compatibility, safe
 keeper activation and representative real-chat success remain open. The
 sections below retain the chronology and their original evidence scope.
 
@@ -174,7 +176,7 @@ With the now-installed scorecard, the same historical 24-hour baseline shows **t
 
 The installed native target was rechecked: `530ef53bcec1-f5ad24c09b4b-af4b3677f148-eea2fd87a10a`, binary SHA256 `f5ad24c09b4b13bf08bb2b1345cd6a1d14c9fbbfaa310d237db1e6aa88e5f5ea`, unchanged from the prior exact native probe. Native source ownership remains assigned to Antigravity, with no explicit handback or verified reachable owner; absence of a claim does not release the lane. The concrete remaining repair and bounded transfer question are recorded in `2026-12-02-protected-launch-recovery-plan.md`. Existing caller permissions cannot be refreshed to recover work: a prospective one-launch admission and durable native consumption fence are required.
 
-## Full-goal evidence boundaries after eca51c44b3
+## Full-goal evidence boundaries after fdee1c9853
 
 This is a completion checklist, not a claim that unlisted cases cannot fail.
 Every row needs evidence at the requested real-chat surface before the full
@@ -189,10 +191,10 @@ goal can close. Earlier chronological counts above are not current counters.
 | Slow/unavailable providers and unknown outcomes | Bounded correlated history lookup, ambiguity/cursor/timeout refusals, no repeat on uncertain submission | Broader actual-provider outage/backoff/reconnect stress remains incomplete |
 | Interruptions, shutdown, cancellation and restart | Synthetic engine/recovery guards; actual-provider completed-answer reconstruction issues zero additional calls | Actual mid-work process death, protected work resumption and cancellation journeys in real chats remain open |
 | Missing, late, duplicate or wrong-chat results | Exact canonical owner/reply/session/generation readback; receipt-bound helper reporting; historical-result and stale-authority negative cases | Multiple real owner chats and live helper-return delivery are not yet demonstrated |
-| Notifications reach the intended destination | Crash-before-queue-acceptance reproduced on FileChat and RecordChat with retained answer and missing alert | Existing-queue repair in progress; unknown network effects and latest-only service-worker routing remain unresolved |
-| Safe deployment preserves live work | Supported bridge-only eca51c44b3 cutover and fresh authenticated readback preserve8 exact sessions and3 uncertain deliveries | Native keeper cannot be replaced while preserving existing PTY processes; no real-chat completion proof |
+| Notifications reach the intended destination | Crash-before-queue-acceptance reproduced on FileChat and RecordChat; immutable acceptance repair deployed in fdee1c9853 after focused89/89, exact old/new and release gates | TF-246 latest-only worker misrouting reproduced; local recipient-pickup repair, unknown presentation outcomes and real-phone proof remain open |
+| Safe deployment preserves live work | Supported bridge-only fdee1c9853 cutover and fresh authenticated readback preserve8 exact sessions and3 uncertain deliveries | Native keeper cannot be replaced while preserving existing PTY processes; no real-chat completion proof |
 | Hard cumulative model-call ceiling | Durable admission ledger, per-attempt reservation and native boundary; current actual count12/10000, including retries | Every future actual run must use the same registered campaign; synthetic calls are separate and never misreported as live evidence |
-| Earlier fixed claims and full-suite cleanliness | Original failure exposed by scorecard; suite gate rejected stale tests instead of shipping; known failure list shrank61 to60 after fresh proof | Remaining60 known failures still need diagnosis/repair; zero-traffic real-use windows provide no success evidence |
+| Earlier fixed claims and full-suite cleanliness | Original failure exposed by scorecard; suite gate rejected stale tests instead of shipping; exact fdee release has58 known failures after proven fixture repairs | Remaining58 known failures still need diagnosis/repair; zero-traffic real-use windows provide no success evidence |
 
 See the linked sibling reports for the lost-ACK ordering proof, approval-report
 isolation release evidence and notification-recovery candidate. No live owner

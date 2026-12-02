@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T03:25:23.079Z",
+  "updatedAt": "2026-12-02T03:58:05.910Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22245,14 +22245,14 @@
       "guard": "Isolated Codex engine fault tests with exact turn correlation",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-12-02T01:53:53.411Z",
-          "note": "Ordering repair deployed as immutable d0501710e5 after D101 ffd85af3277c9549, D97 49bf7d5cc1e037c2 (4316 whole suite/61 known failures), packaged smoke a2d5f59f630cdf2e. Bridge-only operation d97c17ab16a7e259 resumed PID2635443 at01:51Z, authenticated fingerprint c21c28c964aa003f4266e30eb56d46c7afdefface7564adb93c4e24c607fa2f3 plus exact engine artifact and loaded path. Keeper36201/all8 identities and3 uncertain delivery reference digests/states preserved. Actual-provider recovery pilot passed at12/10000 calls; real-chat recovery remains unproved."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-12-02T03:25:23.079Z",
           "note": "Tap guards corrected without production changes: private baseline1/3 became3/3 in4.96s. Actual extracted handler checks sanitized record/JSON reply/ignored taps; real private bridge/browser checks HTTP200 and exact durable lost-tap row with original page triggers. Root handler1/1 plus syntax/diff pass. Intermediate browser timeout traced to unnecessary response.json on keepalive; removed only that read, preserving response/storage assertions. New immutable gate required; no deployed claim."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T03:53:26.141Z",
+          "note": "Durable notification acceptance deployed as fdee1c9853: D10118e0f18fef5df0d7; D9762c4aac4443c1a75 (4406 whole/58 known failures); buildd381dc26faa76643; packaged smokea97a68b579db84e0; supported bridge-only cutoverded3c328531aa412. Fresh authenticated readback03:50:11Z confirms PID187996 loaded03:41:42.142Z and exact fingerprint. Keeper36201/eight exact sessions/three uncertain delivery identities and reference digests preserved. Equal closed300s scorecards05:34-05:39 and05:41:45-05:46:45 Jerusalem contain zero owner traffic, so real-chat success unproved. TF246 pickup is local; original native launch/recovery and real-chat proof remain next actions. No actual model calls during deployment."
         }
       ],
       "owner": "termfleet",
@@ -22381,6 +22381,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Tap guards corrected without production changes: private baseline1/3 became3/3 in4.96s. Actual extracted handler checks sanitized record/JSON reply/ignored taps; real private bridge/browser checks HTTP200 and exact durable lost-tap row with original page triggers. Root handler1/1 plus syntax/diff pass. Intermediate browser timeout traced to unnecessary response.json on keepalive; removed only that read, preserving response/storage assertions. New immutable gate required; no deployed claim."
+        },
+        {
+          "at": "2026-12-02T03:53:26.141Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Durable notification acceptance deployed as fdee1c9853: D10118e0f18fef5df0d7; D9762c4aac4443c1a75 (4406 whole/58 known failures); buildd381dc26faa76643; packaged smokea97a68b579db84e0; supported bridge-only cutoverded3c328531aa412. Fresh authenticated readback03:50:11Z confirms PID187996 loaded03:41:42.142Z and exact fingerprint. Keeper36201/eight exact sessions/three uncertain delivery identities and reference digests preserved. Equal closed300s scorecards05:34-05:39 and05:41:45-05:46:45 Jerusalem contain zero owner traffic, so real-chat success unproved. TF246 pickup is local; original native launch/recovery and real-chat proof remain next actions. No actual model calls during deployment."
         }
       ]
     },
@@ -22644,6 +22650,84 @@
           "type": "evidence",
           "kind": "source",
           "note": "Deployed eca51c44b3 via supported bridge-only cutover f2dcce2da196d3c0; PID3599065 loaded02:56:28.492Z, source c6fd5a96e78591eab9e79bba2191fadd24c1c6cd95eccddfd8063829feb28fe0. Authenticated03:01:36Z readback preserves keeper36201, all8 exact sessions and3 uncertain deliveries. D101 bde9569796f350c2, D97 e74d9211b0067e30 with60 known failures, packaged smoke85d2a905ff926203. Closed equal pre/post300s scorecards contain zero owner traffic; keep verifying until actual approval-held helper preview reaches the correct real chat. Actual model count12/10000."
+        }
+      ]
+    },
+    {
+      "id": "TF-246",
+      "title": "Phone wakes pick the newest notice instead of the intended results",
+      "state": "fixing",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "Two queued notices become two copies of the newest result, and a subscription can receive a notice outside its immutable recipients",
+      "rootCause": "",
+      "guard": "Private activated service-worker and authenticated-route causal regressions with exact recipient and event completion",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T03:55:18.035Z",
+          "note": "Actual private worker causal RED0/2 then repaired. Review found generic alert despite typed pause/mute: actual-worker RED0/2 to GREEN2/2 with completed waitUntil and zero all display calls/claims. Frozen-so-far private cohort79pass/0fail/1 intentional skip in14.87s, archive7775d2a31f406814; includes30 new state/privacy/actual-worker cases. Root22/22 a7ceb0090eccd1b3; exact push fixture preflight repaired without bypass, original assertions retained, only proven baseline row58 to57. Independent implementation review and exact release gates next. No live notifications/model calls; physical phone and real-chat proof open."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T03:58:05.910Z",
+          "note": "Independent review blocks full pickup release: pre-pickup dispatcher compares complete new recipient including epoch against transport fields and falsely revokes unsubmitted work; old same-account subscribe drops epoch and strands original presentation receipts after re-upgrade. Builder is reproducing both and preparing minimal prerequisite compatibility release. Preserve exact-account epoch and project transport fields; never transfer epoch to other owner or retry revoked work. Full pickup requires compatible rollback target and fresh exact gates. No deployment of pickup candidate."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Bind pickup and presentation receipts to the exact account, subscription epoch and immutable notice",
+      "history": [
+        {
+          "at": "2026-12-02T03:34:15.051Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T03:34:15.468Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Current worker fetches global latest; authenticated route carries no subscription identity. Existing queue has exact recipient snapshots; use that authority without a new outbox."
+        },
+        {
+          "at": "2026-12-02T03:34:15.804Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Private real headless Chromium worker, CDP push events, synthetic accounts/subscriptions/store and intercepted notification boundary reproduce both reported routing errors; no live sends or model calls."
+        },
+        {
+          "at": "2026-12-02T03:34:16.175Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Before production edits, push-worker-pickup.test.mjs fails0/2 in1.58s: two wakes show B,B instead of A,B; recipient Y receives A although its subscription is absent from A immutable recipient snapshot. No OS notifications or real provider traffic. Initial harness setup errors were corrected before causal assertions."
+        },
+        {
+          "at": "2026-12-02T03:34:16.600Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Causal worker regressions lock both newest-only loss/duplication and wrong-recipient disclosure. Guards must wait for actual push-event completion, not merely a count of displayed records."
+        },
+        {
+          "at": "2026-12-02T03:34:17.041Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "One builder implementing existing-queue recipient pickup and truthful presentation receipts after read-only protocol review. Preserve old plans/transport identities; no time-based re-show of uncertain presentation; actual phone delivery and full recovery remain unproved."
+        },
+        {
+          "at": "2026-12-02T03:55:18.035Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Actual private worker causal RED0/2 then repaired. Review found generic alert despite typed pause/mute: actual-worker RED0/2 to GREEN2/2 with completed waitUntil and zero all display calls/claims. Frozen-so-far private cohort79pass/0fail/1 intentional skip in14.87s, archive7775d2a31f406814; includes30 new state/privacy/actual-worker cases. Root22/22 a7ceb0090eccd1b3; exact push fixture preflight repaired without bypass, original assertions retained, only proven baseline row58 to57. Independent implementation review and exact release gates next. No live notifications/model calls; physical phone and real-chat proof open."
+        },
+        {
+          "at": "2026-12-02T03:58:05.910Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent review blocks full pickup release: pre-pickup dispatcher compares complete new recipient including epoch against transport fields and falsely revokes unsubmitted work; old same-account subscribe drops epoch and strands original presentation receipts after re-upgrade. Builder is reproducing both and preparing minimal prerequisite compatibility release. Preserve exact-account epoch and project transport fields; never transfer epoch to other owner or retry revoked work. Full pickup requires compatible rollback target and fresh exact gates. No deployment of pickup candidate."
         }
       ]
     }

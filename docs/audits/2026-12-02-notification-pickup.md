@@ -1,0 +1,71 @@
+# Exact notification pickup
+
+State: in_progress, local candidate, not deployed.
+Reference: termcontrol / termcontrol-web; TF-246; S2.39.
+
+## Failure and candidate
+
+The actual private activated service worker and authenticated routes reproduced
+two failures before production changes: two wakes displayed B,B instead of A,B,
+and a subscription received a notice outside its immutable recipient snapshot.
+The former global-latest route had no exact subscription or notice identity.
+
+The candidate reuses the existing notification queue. New registrations opt in
+to a versioned pickup epoch; only new immutable plans snapshot it. Old plans,
+digests and pending transport references remain unchanged. Authenticated account,
+endpoint, subscription, store, plan, notice and epoch must all match before one
+durable display claim is granted. Concurrent processes cannot obtain two grants.
+
+Browser display resolution and exact positive browser readback have separate,
+truthful receipts. Missing receipts remain uncertain across elapsed time and
+restart; neither a timer nor absent browser notifications grants another display.
+The legacy identity-free route returns generic content only, and the new worker
+never falls back to that route. Mute, pause, drain and publication policy protect
+new display claims. Existing share and notification-click behavior is retained.
+
+## Causal and focused evidence
+
+- Original actual-worker causal RED:0/2, B,B and wrong recipient observed.
+- Review found generic alerts after typed pause/mute holds; actual-worker RED0/2,
+  then GREEN2/2, with completed push waitUntil and zero display calls/claims.
+- Builder private cohort:80 cases,79 pass,0 fail,1 intentional share-to-terminal
+  skip;14.87seconds, archive7775d2a31f406814. Includes18 pickup state checks,
+  one self-contained legacy-route privacy check,11 actual worker cases, durable
+  transport/acceptance/recovery, existing share/click/tap and question notices.
+- Root independently passes22/22 state/privacy/push checks,
+  archivea7ceb0090eccd1b3. The formerly failing push fixture now supplies explicit
+  private preflight inputs and asserts preflight succeeds before exercising its
+  original reply/mute assertions. No production authentication gate is bypassed.
+  Only that exact proven row is removed from the suite baseline,58 to57.
+- Builder syntax13/13 and new-file whitespace7/7; root scoped diff check passes.
+
+The actual worker tests use a private mounted home/network and headless Chromium,
+with the notification API intercepted. They exercise real worker events and
+authenticated routes, but do not prove OS display, a physical phone, real push
+provider transport or human reading. Each push event completion is observed
+before checking display counts, avoiding a false pass after only its first show.
+
+## Remaining proof
+
+Independent review found two concrete rollback blockers before freeze:
+
+1. The old dispatcher compares the entire recipient with its three transport
+   identity fields. A new plan containing pickupEpoch is falsely marked revoked
+   after rollback, before any POST, and cannot recover on a later upgrade.
+2. Old same-account subscription registration drops the pickup epoch. Returning
+   to the new version then creates a different epoch, stranding the original
+   pending/claimed presentation and its exact positive-readback receipt.
+
+The sole builder is reproducing both and preparing a prerequisite compatibility
+release. It must project only transport identity for dispatch, preserve existing
+pickup metadata for the exact same account/endpoint, and never transfer it to a
+different account or make revoked work retryable. The full pickup release must
+have that compatible version as its rollback target. No release gate was bypassed.
+
+Final review, immutable old/new regression, full release gate, build, packaged
+smoke, safe bridge cutover and production readback remain
+required. Representative real-chat/phone observation remains open afterward.
+Unknown presentation debt is preserved, not declared delivered or automatically
+re-shown. This repair does not solve the old keeper's agent-launch incompatibility.
+No actual model calls, live messages, real OS notifications or keeper lifecycle
+actions were performed for these private checks.

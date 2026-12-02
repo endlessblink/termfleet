@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-02T03:01:36.398Z",
+  "observedAt": "2026-12-02T03:50:11.152Z",
   "kind": "authenticated-read-only-bot-cutover-readiness",
   "authProvenance": "Existing loopback /embed route; API-only in-memory request session, not a human sign-in.",
   "boundaries": {
@@ -22,15 +22,15 @@
       "method": "GET",
       "path": "/api/action-evidence",
       "bot_id": "99d8f8a371b9",
-      "request_id": "audit-cutover-no-matching-request-ee263bdf-0822-4333-ab00-a61eff43e45a",
+      "request_id": "audit-cutover-no-matching-request-be1d06ec-09f3-43a2-b10a-13caf4077979",
       "status": 200,
       "returnedEvents": 0
     }
   ],
   "runtime": {
-    "pid": 3599065,
-    "loaded_at": "2026-12-02T02:56:28.492Z",
-    "source_sha256": "c6fd5a96e78591eab9e79bba2191fadd24c1c6cd95eccddfd8063829feb28fe0",
+    "pid": 187996,
+    "loaded_at": "2026-12-02T03:41:42.142Z",
+    "source_sha256": "322611cb318a29c6f97fa445434d26176bc986f77e60a2695a24de224d59c402",
     "maintenance_admission": {
       "protocol": "maintenance-admission-v1",
       "sealed": false,
@@ -41,7 +41,7 @@
       "registered_callbacks_active": 0,
       "retained": 3,
       "deliveries": 103,
-      "timers": 18,
+      "timers": 19,
       "bot_replies": 0,
       "bot_sides": 0
     },
@@ -50,7 +50,7 @@
       "paused": false,
       "quiescence_verified": false,
       "reason": null,
-      "timers": 18,
+      "timers": 19,
       "active": {
         "count": 0,
         "ids": [],
@@ -93,14 +93,14 @@
       },
       "delivery_history": {
         "completed_limit": 100,
-        "completed_omitted": 31,
+        "completed_omitted": 33,
         "pending_retained_in_full": true
       },
       "maintenance": null
     }
   },
   "keeper": {
-    "observedAt": "2026-12-02T03:01:36.398Z",
+    "observedAt": "2026-12-02T03:50:11.152Z",
     "source": "Canonical native socket: status, listSessions, status; existing connection only.",
     "before": {
       "pid": 36201,
