@@ -11,6 +11,7 @@ const screenshotDir = process.env.TF_CHAT_LAYOUT_SHOTS;
 if(screenshotDir){assert(path.isAbsolute(screenshotDir),'Screenshot directory must be absolute');fs.mkdirSync(screenshotDir,{recursive:true});}
 const pane = (id, title, extra = {}) => ({id, sessionId:id, title, project:title, provider:'codex', turn:'idle', alive:true, updatedAt:Date.now(), ...extra});
 const panes = [pane('short','Checking terminal recovery'), pane('long','Keeping every conversation draft while switching between different projects'), pane('hebrew','מסדרים את סביבת העבודה'), pane('waiting','Checking saved conversations',{attention:true})];
+const usage = {providers:[{id:'codex',label:'Codex',known:true,windows:[{kind:'fiveHour',remainingPercent:72,resetsAt:Date.now()+3600000}],observedAt:Date.now()},{id:'claude',label:'Claude',known:true,windows:[{kind:'fiveHour',remainingPercent:44,resetsAt:Date.now()+7200000}],observedAt:Date.now()}]};
 
 test('terminal rows fit content and keep natural wrapping on desktop and phone', async () => {
  const browser = await chromium.launch({headless:true});
@@ -27,7 +28,7 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
      const file = new URL(url.pathname.slice(5),app);
      return route.fulfill({contentType:'text/css',body:file.href.startsWith(app.href)&&fs.existsSync(file)?fs.readFileSync(file,'utf8'):''});
     }
-    if(url.pathname === '/api/panes')return route.fulfill({json:{daemon:true,panes,view:'manual'}});
+    if(url.pathname === '/api/panes')return route.fulfill({json:{daemon:true,panes,usage,view:'manual'}});
     if(url.pathname === '/api/feed')return route.fulfill({json:{pane:panes.find(p=>p.id===url.searchParams.get('pane')),events:[],reachedStart:true}});
     return route.fulfill({json:{}});
    });
@@ -36,6 +37,18 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    const scope = width>=1000 ? '#fleet-side' : 'main';
    const short=page.locator(`${scope} .pane[data-id=short]`);
    await short.waitFor();
+   const usageSummary=page.locator(`${scope} .usage-line>summary`);
+   const toolbarGeometry=await page.locator(`${scope} .fleet-content`).evaluate(e=>({usage:e.querySelector('.usage-line>summary').getBoundingClientRect().toJSON(),tools:e.querySelector('.fleet-tools').getBoundingClientRect().toJSON(),bar:e.querySelector('.fleetbar').getBoundingClientRect().toJSON(),first:e.querySelector('.pane').getBoundingClientRect().toJSON()}));
+   assert(toolbarGeometry.tools.top>=toolbarGeometry.usage.bottom,`Usage line intersects tools at ${width}/${lang}: ${JSON.stringify(toolbarGeometry)}`);
+   assert(toolbarGeometry.bar.top>=toolbarGeometry.usage.bottom,'Usage line stays above toolbar');
+   assert(toolbarGeometry.first.top>=toolbarGeometry.bar.bottom,'First terminal stays below toolbar');
+   await usageSummary.click();
+   assert(await page.locator(`${scope} .usage-line`).evaluate(e=>e.open),'Usage numbers can open');
+   assert(await page.locator(`${scope} .usagebar`).isVisible(),'Usage details are visible');
+   assert.match(await page.locator(`${scope} .usagebar`).innerText(),/72%/);
+   if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,`terminal-chat-usage-open-${lang}-${width}.png`)});
+   await page.locator('header h1').click();
+   assert.equal(await page.locator(`${scope} .usage-line`).evaluate(e=>e.open),false,'Outside click closes usage numbers');
    const size = await short.evaluate(e=>({row:e.getBoundingClientRect().height,title:e.querySelector('.project').getBoundingClientRect().height}));
    assert(size.row<=size.title+30,`Short title retains empty space at ${width}/${lang}: ${JSON.stringify(size)}`);
    assert(size.row>=44,'Rows retain a usable touch target');
