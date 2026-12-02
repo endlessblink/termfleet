@@ -25,10 +25,11 @@ export function ownerRequestReady(bots, id, bot, { owner, coordination, scopeInt
 }
 
 /** One exact host claim, durably read back before any caller can use it. */
-export function acceptOwnerRequest(bots, id, bot, msg, requestIds, { entryId = null, entryIds = null, intentDigest = null, expiresAt = bots.now() + lifetime } = {}) {
+export function acceptOwnerRequest(bots, id, bot, msg, requestIds, { entryId = null, entryIds = null, intentDigest = null, members = null, ownerBatch = null, expiresAt = bots.now() + lifetime } = {}) {
   const claim = { version: 1, claimId: randomUUID(), messageId: msg.id, generationId: bot.generationId,
     requestIds: [...requestIds], state: 'accepted', taskAssignmentVersion: 1,
-    ...(entryId ? { queuedOwner: { entryId, entryIds, intentDigest } } : {}),
+    ...(entryId ? { queuedOwner: { entryId, entryIds, intentDigest, ...(members ? { members } : {}) } } : {}),
+    ...(ownerBatch ? { ownerBatch } : {}),
     helperReturn: { version: 1, state: 'granted', originMessageId: msg.id, generationId: bot.generationId,
       provider: 'codex', providerSnapshot: providerSnapshot(bot), sessionId: bot.sessions?.codex ?? null, expiresAt } };
   if (!bots.ownerReturnScope(id, claim)) return { accepted: false };
@@ -60,7 +61,7 @@ export function queueForLater(bots, id, entry, reply, ownerIntent = null) {
   return { state: 'queued', message_id: entry.msgId, request_ids: entry.items || [] };
 }
 
-function exactIntent(bots, id, entry) {
+function exactIntent(bots, id, entry, scope = null) {
   const bot = bots.read(id), core = entry?.ownerAdmission?.core;
   if (!bot || entry?.ownerAdmission?.version !== 1 || !core || core.botId !== id || core.messageId !== entry.of
     || entry.eventId || entry.cause?.kind !== 'message' || entry.cause.of !== entry.of
@@ -76,13 +77,14 @@ function exactIntent(bots, id, entry) {
     || digest(msg) !== core.messageDigest || bots.retracted.has(msg.id)) return null;
   const candidate = { messageId: msg.id, generationId: core.generationId, requestIds: core.requestIds,
     helperReturn: { provider: 'codex', providerSnapshot: core.providerSnapshot, sessionId: bot.sessions?.codex ?? null } };
-  if (!bots.ownerReturnScope(id, candidate)) return null; // strict signature, ledger, latest-owner and provider checks
+  if (!bots.ownerReturnScope(id, scope || candidate)) return null; // unchanged signature, ledger and latest-owner/batch fence
   return { bot, core, msg, intentDigest: digest(core) };
 }
 
 function hold(bots, id, entry, reason) {
   try {
     const current = bots.strictTaskChat(id).find(row => row.id === entry.id && row.entry === 'waiting' && row.state === 'open');
+    if (entry.ownerAdmission && !isDeepStrictEqual(current?.ownerAdmission?.core, entry.ownerAdmission.core)) return { texts: [], entryId: null };
     if (current && (current.ownerAdmission?.hold || current.ownerAdmissionHold) !== reason) bots.queues.change(id, current, current.state,
       current.ownerAdmission ? { ownerAdmission: { ...current.ownerAdmission, hold: reason } } : { ownerAdmissionHold: reason });
   } catch { /* The existing waiting entry remains the debt when even its annotation cannot be saved. */ }
@@ -100,6 +102,7 @@ function missingOwnerIntent(bots, id, row) {
     // an invalid workflow transfer must not swallow the genuine answer.
     if (source.answerTo || source.replyTo || source.listTo) return false;
     const claim = bot.ownerTaskReturn;
+    if (claim?.queuedOwner?.entryIds?.includes(row.id)) return true; // a typed admission never downgrades to legacy dispatch
     if (claim?.state === 'accepted' && claim.generationId === bot.generationId && claim.helperReturn?.state === 'granted'
       && [claim.messageId, ...(questionTaskOrigins(claim) || []).map(origin => origin.messageId)].includes(row.of)
       && bots.ownerReturnScope(id, claim)) return false;
@@ -116,8 +119,46 @@ const sameOwnerRow = (row, entry, core) => row.of === core.messageId && row.caus
   && row.cause.of === core.messageId && digest(row.words) === core.wordsDigest
   && !row.eventId && !row.correctionOf && (row.id === entry.id || !row.ownerAdmission);
 
-/** Select one standalone owner entry, never combine helper/foreign text into its grant. */
+/** Assemble only prospectively saved intents; the existing batch reader checks the full operator span. */
+function ownerGroup(bots, id, leaders, waiting = bots.queues.entries(id)) {
+  const bot = bots.read(id), anchor = leaders.at(-1)?.ownerAdmission?.core;
+  if (!bot || !anchor || !leaders.length || leaders.length > 32) return null;
+  const origins = leaders.map(row => ({ messageId: row.ownerAdmission?.core?.messageId,
+    messageSha256: row.ownerAdmission?.core?.messageDigest, requestIds: row.ownerAdmission?.core?.requestIds }));
+  const requestIds = origins.flatMap(origin => origin.requestIds || []);
+  const ownerBatch = leaders.length > 1 ? { version: 1, anchorMessageId: anchor.messageId, origins } : null;
+  const scope = { messageId: anchor.messageId, generationId: bot.generationId, requestIds,
+    ...(ownerBatch ? { ownerBatch } : {}), helperReturn: { provider: 'codex', providerSnapshot: providerSnapshot(bot), sessionId: bot.sessions?.codex ?? null } };
+  const exact = leaders.map(row => exactIntent(bots, id, row, scope));
+  if (exact.some(value => !value)) return null;
+  const rows = exact.map((value, index) => waiting.filter(row => row.words === leaders[index].words));
+  if (rows.some((group, index) => !group.length || group.some(row => !sameOwnerRow(row, leaders[index], exact[index].core)))) return null;
+  const members = leaders.map((leader, index) => ({ entryId: leader.id, entryIds: rows[index].map(row => row.id), intentDigest: exact[index].intentDigest }));
+  const orderedRows = rows.flat().sort((a, b) => a.rank - b.rank), entryIds = orderedRows.map(row => row.id);
+  if (new Set(entryIds).size !== entryIds.length) return null;
+  const receipt = { entryId: leaders[0].id, entryIds, intentDigest: ownerBatch ? digest(members) : members[0].intentDigest,
+    ...(ownerBatch ? { members } : {}) };
+  return { bot, leaders, exact, rows: orderedRows, requestIds, ownerBatch, receipt,
+    expiresAt: Math.min(...exact.map(value => value.core.expiresAt)), msg: exact.at(-1).msg };
+}
+
+function savedOwnerGroup(bots, id, claim, canonical = bots.strictTaskChat(id)) {
+  const receipt = claim?.queuedOwner;
+  if (!receipt) return null;
+  const memberIds = receipt.members ? receipt.members.map(member => member.entryId) : [receipt.entryId];
+  if (!memberIds.length || new Set(memberIds).size !== memberIds.length) return null;
+  const leaders = memberIds.map(key => canonical.filter(row => row.id === key));
+  if (leaders.some(rows => rows.length !== 1)) return null;
+  const group = ownerGroup(bots, id, leaders.map(rows => rows[0]), canonical.filter(row => row.entry === 'waiting' && ['open', 'taken', 'running'].includes(row.state)).sort((a, b) => a.rank - b.rank));
+  return group && isDeepStrictEqual(group.receipt, receipt) && isDeepStrictEqual(group.ownerBatch, claim.ownerBatch || null)
+    && isDeepStrictEqual(group.requestIds, claim.requestIds) && group.msg.id === claim.messageId
+    && group.expiresAt === claim.helperReturn?.expiresAt ? group : null;
+}
+
+/** Select a contiguous owner batch, never combine helper/foreign text into its grant. */
 export function admitQueuedOwner(bots, id, texts) {
+  const recovered = recoverQueuedOwner(bots, id, { dispatch: false });
+  if (recovered && !recovered.resumed) return { texts: [], entryId: null };
   const waiting = bots.queues.entries(id).filter(row => texts.includes(row.words)), held = new Set();
   for (const row of waiting) if (!waiting.some(leader => leader.ownerAdmission && leader.of === row.of && leader.words === row.words)
     && missingOwnerIntent(bots, id, row)) {
@@ -125,59 +166,71 @@ export function admitQueuedOwner(bots, id, texts) {
   }
   const entries = waiting.filter(row => row.ownerAdmission && !held.has(row.words));
   if (!entries.length) return { texts: texts.filter(text => !held.has(text)), entryId: null };
-  for (const entry of entries) {
-    const admitted = admitEntry(bots, id, entry);
+  let canonical;
+  try { canonical = bots.strictTaskChat(id); }
+  catch { return { texts: [], entryId: null }; } // original typed rows remain owed; never enter generic provider recovery
+  entries.sort((a, b) => canonical.findIndex(row => row.id === a.of) - canonical.findIndex(row => row.id === b.of));
+  for (let index = 0; index < entries.length; index++) {
+    const admitted = admitEntries(bots, id, entries.slice(index));
     if (admitted.entryId) return admitted;
   }
   return { texts: [], entryId: null };
 }
 
-function admitEntry(bots, id, entry) {
+function admitEntries(bots, id, leaders) {
+  const entry = leaders[0];
   try {
-    const exact = exactIntent(bots, id, entry);
-    if (!exact) return hold(bots, id, entry, 'Queued owner identity changed; the saved request needs review.');
-    const { bot, core, msg, intentDigest } = exact;
-    // The queue API takes by text. Every matching row must name this same owner;
-    // exact duplicate rows join one attempt, while foreign lookalikes hold it.
-    const sameText = bots.queues.entries(id).filter(row => row.words === entry.words);
-    if (sameText.some(row => !sameOwnerRow(row, entry, core)))
-      return hold(bots, id, entry, 'The queued owner payload has a conflicting waiting source.');
+    const group = ownerGroup(bots, id, leaders);
+    if (!group) return hold(bots, id, entry, 'Queued owner identity changed; the saved request needs review.');
+    const { bot, msg, requestIds, receipt, ownerBatch, expiresAt } = group;
     if (!ownerRequestReady(bots, id, bot, { owner: true, coordination: false, scopeIntent: null, pictures: [], attached: [], queued: true }))
       return hold(bots, id, entry, 'Queued owner request is waiting for the current blocker to clear.');
     let claim = bot.ownerTaskReturn;
     if (claim?.messageId === msg.id) {
       if (claim.state !== 'accepted' || claim.helperReturn?.state !== 'granted'
-        || claim.queuedOwner?.entryId !== entry.id || claim.queuedOwner.intentDigest !== intentDigest
-        || !isDeepStrictEqual(claim.queuedOwner.entryIds, sameText.map(row => row.id))
-        || !isDeepStrictEqual(claim.requestIds, core.requestIds) || !bots.ownerReturnScope(id, claim))
+        || !savedOwnerGroup(bots, id, claim) || !isDeepStrictEqual(claim.queuedOwner, receipt)
+        || !bots.ownerReturnScope(id, claim))
         return hold(bots, id, entry, 'The saved owner attempt cannot be renewed or repeated.');
     } else {
-      if (entry.ownerAdmission.claimId) return hold(bots, id, entry, 'The saved owner attempt identity changed.');
-      const accepted = acceptOwnerRequest(bots, id, bot, msg, core.requestIds, { entryId: entry.id, entryIds: sameText.map(row => row.id), intentDigest, expiresAt: core.expiresAt });
+      if (leaders.some(row => row.ownerAdmission.claimId) || claim?.queuedOwner?.entryIds?.some(key => receipt.entryIds.includes(key)))
+        return hold(bots, id, entry, 'The saved owner attempt identity changed.');
+      const accepted = acceptOwnerRequest(bots, id, bot, msg, requestIds, { ...receipt, ownerBatch, expiresAt });
       if (!accepted.accepted) return hold(bots, id, entry, 'The queued owner receipt is unconfirmed.');
       claim = accepted.claim;
     }
-    const ownerAdmission = { version: 1, core, claimId: claim.claimId };
-    bots.queues.change(id, entry, 'open', { ownerAdmission }); bots.chat(id).sync();
-    const saved = bots.strictTaskChat(id).filter(row => row.id === entry.id);
-    if (saved.length !== 1 || !isDeepStrictEqual(saved[0].ownerAdmission, ownerAdmission))
-      return hold(bots, id, entry, 'The queued owner receipt readback is unconfirmed.');
-    bots.handed.set(msg.id, { bot: id, brain: entry.words, items: [...core.requestIds] });
-    return { texts: sameText.map(row => row.words), entryId: entry.id, entryIds: sameText.map(row => row.id) };
+    for (const [index, leader] of leaders.entries()) {
+      const core = group.exact[index].core, ownerAdmission = { version: 1, core, claimId: claim.claimId };
+      bots.queues.change(id, leader, 'open', { ownerAdmission }); bots.chat(id).sync();
+      const saved = bots.strictTaskChat(id).filter(row => row.id === leader.id);
+      if (saved.length !== 1 || !isDeepStrictEqual(saved[0].ownerAdmission, ownerAdmission))
+        return hold(bots, id, entry, 'The queued owner receipt readback is unconfirmed.');
+      bots.handed.set(core.messageId, { bot: id, brain: leader.words, items: [...core.requestIds] });
+    }
+    return { texts: group.rows.map(row => row.words), entryId: receipt.entryId, entryIds: receipt.entryIds };
   } catch { return hold(bots, id, entry, 'Queued owner admission is unavailable; the request remains saved.'); }
 }
 
 /** Return only the original still-live rows; cancelled rows never become replacement requests. */
 export function retainQueuedOwner(bots, id, entryIds, entryId = null) {
-  for (const row of bots.strictTaskChat(id).filter(row => entryIds.includes(row.id) && bots.queues.mine.has(row.id)
-    && row.entry === 'waiting' && ['taken', 'running'].includes(row.state))) {
-    bots.queues.change(id, row, 'open'); bots.queues.mine.delete(row.id);
-  }
-  const bot = bots.read(id);
-  if (entryId && bot?.inflight?.ownerQueueEntryId === entryId && !bot.inflight.issuingTurnId) {
-    delete bot.inflight;
-    if (bots.write(bot, { durable: true }) !== true || bots.read(id)?.inflight?.ownerQueueEntryId === entryId)
-      throw Error('The undispatched owner hold could not be confirmed.');
+  try {
+    for (const row of bots.strictTaskChat(id).filter(row => entryIds.includes(row.id) && bots.queues.mine.has(row.id)
+      && row.entry === 'waiting' && ['taken', 'running'].includes(row.state))) {
+      bots.queues.change(id, row, 'open'); bots.queues.mine.delete(row.id);
+    }
+    const bot = bots.read(id);
+    if (entryId && bot?.inflight?.ownerQueueEntryId === entryId && !bot.inflight.issuingTurnId) {
+      delete bot.inflight;
+      if (bots.write(bot, { durable: true }) !== true || bots.read(id)?.inflight?.ownerQueueEntryId === entryId)
+        throw Error('The undispatched owner hold could not be confirmed.');
+    }
+    for (const key of entryIds) bots.queues.mine.delete(key);
+    return true;
+  } catch {
+    // A failed hold is not a completed turn. Leave durable rows/marker untouched
+    // and release only local ownership so settleTaken cannot answer or move them.
+    // Existing taken-row or exact unissued-marker recovery owns the next attempt.
+    for (const key of entryIds) bots.queues.mine.delete(key);
+    return false;
   }
 }
 
@@ -191,7 +244,7 @@ export function persistQueuedOwnerDispatch(bots, bot) {
 }
 
 /** Only the durable pre-issuing fence can return to the original waiting rows. */
-export function recoverQueuedOwner(bots, id) {
+export function recoverQueuedOwner(bots, id, { dispatch = true } = {}) {
   const bot = bots.read(id), entryId = bot?.inflight?.ownerQueueEntryId;
   if (!entryId) return null;
   const held = { resumed: false };
@@ -201,18 +254,12 @@ export function recoverQueuedOwner(bots, id) {
       || claim.helperReturn.issuingTurnId || claim.queuedOwner?.entryId !== entryId) return held;
     const canonical = bots.strictTaskChat(id), leaders = canonical.filter(row => row.id === entryId);
     if (leaders.length !== 1) return held;
-    const leader = leaders[0], exact = exactIntent(bots, id, leader), ids = claim.queuedOwner.entryIds;
-    if (!exact || leader.ownerAdmission.claimId !== claim.claimId || claim.queuedOwner.intentDigest !== exact.intentDigest
-      || !Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length || !ids.includes(entryId)
-      || !isDeepStrictEqual(claim.requestIds, exact.core.requestIds) || !bots.ownerReturnScope(id, claim)
-      || ids.some(key => {
-        const rows = canonical.filter(row => row.id === key), row = rows[0];
-        return rows.length !== 1 || row.entry !== 'waiting' || !['open', 'taken', 'running'].includes(row.state)
-          || !sameOwnerRow(row, leader, exact.core);
-      })) return held;
+    const group = savedOwnerGroup(bots, id, claim, canonical), ids = claim.queuedOwner.entryIds;
+    if (!group || group.leaders.some(leader => leader.ownerAdmission.claimId !== claim.claimId)
+      || !bots.ownerReturnScope(id, claim)) return held;
     for (const key of ids) bots.queues.mine.add(key);
-    retainQueuedOwner(bots, id, ids, entryId);
-    bots.drain(id);
+    if (!retainQueuedOwner(bots, id, ids, entryId)) return held;
+    if (dispatch) bots.drain(id);
     return { resumed: true };
   } catch { return held; }
 }
@@ -223,20 +270,19 @@ export function queuedOwnerDispatchCurrent(bots, id, entryId) {
   try {
     const canonical = bots.strictTaskChat(id), rows = canonical.filter(row => row.id === entryId);
     if (rows.length !== 1) return false;
-    const exact = exactIntent(bots, id, rows[0]), claim = exact?.bot.ownerTaskReturn;
+    const bot = bots.read(id), claim = bot?.ownerTaskReturn, group = savedOwnerGroup(bots, id, claim, canonical);
     const consumed = bots.queues.inHand(id), expectedIds = claim?.queuedOwner?.entryIds;
-    return Boolean(exact && !bots.closing && !exact.bot.paused && !exact.bot.blocked && !exact.bot.retry
-      && !exact.bot.providerSwitch && !exact.bot.failedProviderSwitch && !bots.verifyingProviders?.has(id)
+    return Boolean(group && !bots.closing && !bot.paused && !bot.blocked && !bot.retry
+      && !bot.providerSwitch && !bot.failedProviderSwitch && !bots.verifyingProviders?.has(id)
       && !pendingChatQuestions(bots.strictTaskChat(id)).length && claim?.state === 'accepted'
-      && claim.helperReturn?.state === 'granted' && claim.claimId === rows[0].ownerAdmission.claimId
-      && claim.queuedOwner?.entryId === entryId && claim.queuedOwner.intentDigest === exact.intentDigest
+      && claim.helperReturn?.state === 'granted' && group.leaders.every(leader => leader.ownerAdmission.claimId === claim.claimId)
+      && claim.queuedOwner?.entryId === entryId
       && isDeepStrictEqual(consumed.map(row => row.id), expectedIds)
       && expectedIds.every(key => {
         const matches = canonical.filter(row => row.id === key), row = matches[0];
-        return matches.length === 1 && row.entry === 'waiting' && ['taken', 'running'].includes(row.state)
-          && sameOwnerRow(row, rows[0], exact.core);
+        return matches.length === 1 && row.entry === 'waiting' && ['taken', 'running'].includes(row.state);
       })
-      && isDeepStrictEqual(claim.requestIds, exact.core.requestIds) && bots.ownerReturnScope(id, claim));
+      && bots.ownerReturnScope(id, claim));
   } catch { return false; }
 }
 

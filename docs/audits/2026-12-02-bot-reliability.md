@@ -332,3 +332,98 @@ Builder2/2 (`b0bf56962480aa55`) and independent root2/2
 (`ece90b9c971871f1`) pass in the private boundary, with no real model/live/visible
 browser actions. Only these two exact rows leave the local baseline,57 to55;
 the currently deployed05e7 gate still has its recorded57-row baseline.
+
+## Release withheld: queued debt changes later restart behavior
+
+The combined TF247/Stop candidate d6dd03235d passes exact D101
+`b3cd8cd78a9a2c95` and builds (`538638e63a4b12ca`), but its D97 initial
+1039-test cohort fails one unchanged restart case (`d3ee580dcf601e6d`).
+The private bridge accepts a long job; after interruption it never produces
+the expected resumed result. This failure is not added to the baseline.
+Deployment is withheld; the live bridge remains05e7cf196c/PID1233591.
+
+The same isolated restart test passes1/1 on05e7 (`26e3705e8ca347f5`) and
+fails0/1 on d6dd (`6fa99e4d2f4febf6`). A temporary, content-limited private
+diagnostic (`015d5d88a5b7d885`) confirms the causal chain: phase1 leaves B's
+original waiting row open with changed-identity hold, while C is answered.
+The later long job consequently enters queued protected admission. Its third
+provider invocation starts with a durable queue/claim/issuing-turn identity;
+restart retains that exact issued state and correctly refuses blind replay.
+The count remains3, so this is not a failure to start the stand-in provider.
+The diagnostic copy was removed and the frozen tree is clean again at d6dd.
+
+TF248 therefore must be repaired before this candidate can ship. Its new
+business-work baseline fails because B.sha256 is missing while C completes
+(`c8eb79b1e41f7426`). The local candidate reuses existing strict ownerBatch
+admission; preliminary38/38 (`a4f6e10c2d370e01`) is not release or native proof.
+It must perform both original tasks once, preserve exact batch authority and
+all invalidation guards, and restore the unchanged ordinary restart case.
+The issued/ambiguous protected recovery guard must remain intact.
+
+Direct archive search was refused by the privacy guard. The original job
+output was retrievable but truncated before the failure; explicit approved
+read-only escalation retrieved only the failing synthetic-test assertion and
+stack. No protected transcript or credential was accessed. A fresh budget
+read still shows16/10000; these diagnostic runs made no actual model calls.
+
+The completed local TF248 candidate now passes68/68 focused checks
+(`045348168b458ad1`) and166/166 adjacent authority/continuation checks
+(`23870ffb3e231969`). Root independently reran the unchanged private restart
+case:1/1 GREEN (`91b752c249484bed`) with all source hashes unchanged, including
+owner-request-admission `4dc3517029f1f47bf1663c36b0c08e0efa90df5daca6b6885614c74221e7e8ae`.
+Independent source review found no scoped blocker. The existing latest-owner,
+signature, request ledger, Stop, earliest expiry and uncertain-dispatch guards
+remain. Two actual private file hashes and a matching shared result prove B/C
+work; partially persisted leaders reuse only the same admitted claim.
+
+New native three-request guard fails on frozen d6dd, exactly0/1
+(`6aa4d62ccbedb570`), with A completed and the B+C boundary refusing a standalone
+second request. It does not claim C would fail outside the strict batch guard.
+The new main native result, independent harness review, final committed release
+gates and deployment are pending. Late D after batch admission can still leave
+earlier work owed; issued protected recovery and native batch launch remain open.
+
+The first local native queued cohort passes4/4 (`de47ed1e826592a5`), preserving
+the existing A/B case and proving three original owners, two exact protected
+replies, one B+C claim, two native turns and three once-only nonce effects.
+Completed restart preserves canonical digest
+`055bac3c981029518ff64378865b75eac12b2e53f354e9d4e53d2eade924d9ca`
+and identities, with zero additional native/caller/tool/model work. Production
+and harness hashes were unchanged; all private descendants ended. This used
+synthetic responses and spent no actual model calls.
+
+A follow-up read-boundary review withdrew the production freeze: the new
+canonical ordering read can throw into generic drain failure handling, which
+moves original typed queue rows into generic blocked strings. The builder is
+reproducing and repairing this exact loss of identity. Prior GREEN results
+remain tied to4dc35170, not proof of any later repair. No commit, actual-provider
+batch pilot or deployment has proceeded past this newly discovered blocker.
+
+Canonical-sort read loss was reproduced (`7356883a7a6ec4f7`) and repaired with
+four targeted preservation/recovery checks (`69f5eb1231e5a5de`). That source
+ff4704d2 passes73/73 focused (`9b23963923e3352a`) and full private native14/14
+(`0799f11c53dc5d14`), with exact normal/lost-ACK/A+B/A+B+C identities and zero
+completed-restart work. A further retention-read fault reproduces the original
+typed-row loss (`49961cf48ba93c94`). Its partial-write case can leave all rows
+open but an unissued inflight marker uncleared, causing normal kick to stall.
+This related same-process recovery defect is being fixed before final freeze;
+restart-only recovery does not establish automatic recovery in the live process.
+
+Final candidate module28ffd5a5 preserves exact durable rows and the unissued
+claim/marker on uncertain retention, releasing only those IDs' local ownership
+to prevent false settlement. Normal admission reconciles that same unissued
+claim without nested dispatch. The actual normal-kick RED
+`8403c88290c45cec` is repaired;17 targeted fault checks pass
+(`6cd3af2ad2b69905`) and final focused/adjacent253/253 pass
+(`cb426aad671c51a6`). Independent review clears both storage-recovery blockers.
+
+The unchanged full private native lifecycle passes14/14 on final28ffd5a5
+(`8952fd6a4267ff52`), with all eight source/test/harness hashes unchanged and
+no descendants remaining. Normal, lost-ACK, A+B and A+B+C preserve exact
+work/results and perform no additional work after completed restart. Root
+independently read its actual14/14/no-skip summary through approved read-only
+archive access, and verified the six changed source/test/harness hashes.
+Root also independently reran the unchanged interrupted bridge test:1/1
+(`28e44b9de89e2444`), all production and test hashes unchanged. Final syntax,
+issue/plan consistency and diff checks precede commit. Actual-provider batch,
+final committed D101/D97, deployment and real-chat proof remain pending.

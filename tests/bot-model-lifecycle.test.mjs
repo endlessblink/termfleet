@@ -7,12 +7,14 @@ import net from 'node:net';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { SYNTHETIC_MODEL_AUTH } from '../scripts/lib/bot-model-boundary.mjs';
 import { openModelBudget } from '../scripts/lib/bot-model-budget.mjs';
 import { createModelGatewayForTest } from '../scripts/lib/bot-model-gateway.mjs';
 import { containLifecycleRequest, createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_REQUEST,
   LIFECYCLE_RESULT, LIFECYCLE_MODEL, LIFECYCLE_EFFORT, LIFECYCLE_EXECUTABLE } from '../scripts/lib/bot-model-lifecycle.mjs';
-import { QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch } from '../scripts/lib/bot-model-lifecycle.mjs';
+import { QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT, queuedOwnerPublicationsMatch,
+  BATCH_OWNER_REQUESTS, BATCH_OWNER_RESULT, queuedOwnerBatchPublicationsMatch } from '../scripts/lib/bot-model-lifecycle.mjs';
 import { CodexEngines } from '../termcontrol/bridge/codex-engine.mjs';
 import { runBrain } from '../termcontrol/bridge/bot-run.mjs';
 import { openAuthenticatedModelCampaign } from '../scripts/lib/bot-model-authenticated.mjs';
@@ -33,6 +35,10 @@ test('lifecycle policy strengthens the expected legacy request and rejects other
   const queued = { ...turn, params: { ...turn.params, input: [{ type: 'text', text: QUEUED_OWNER_REQUEST, text_elements: [] }] } };
   assert.throws(() => containLifecycleRequest(queued, state), /lifecycle_policy_refused/);
   assert.equal(containLifecycleRequest(queued, { ...state, scenario: 'queued-owner' }), queued);
+  const batch = { ...turn, params: { ...turn.params, input: [{ type: 'text', text: BATCH_OWNER_REQUESTS.join('\n'), text_elements: [] }] } };
+  assert.equal(containLifecycleRequest(batch, { ...state, scenario: 'queued-owner-batch' }), batch);
+  for (const text of BATCH_OWNER_REQUESTS) assert.throws(() => containLifecycleRequest({ ...batch,
+    params: { ...batch.params, input: [{ type: 'text', text, text_elements: [] }] } }, { ...state, scenario: 'queued-owner-batch' }), /lifecycle_policy_refused/);
   for (const patch of [{ model: 'other' }, { effort: 'low' }, { threadId: 'other' }, { sandboxPolicy: {} }]) {
     assert.throws(() => containLifecycleRequest({ ...turn, params: { ...turn.params, ...patch } }, state), /lifecycle_policy_refused/);
   }
@@ -54,7 +60,7 @@ test('real lifecycle entry points refuse path, provider, model and budget overri
   }
   await assert.rejects(runAuthenticatedBotLifecycle({ limit: 1 }), /lifecycle_options_refused/);
   await assert.rejects(runAuthenticatedBotLifecycle({ scenario: 'lost-start-ack' }), /lifecycle_options_refused/);
-  for (const scenario of [undefined, 'normal', 'lost-start-ack', 'queued-owner']) {
+  for (const scenario of [undefined, 'normal', 'lost-start-ack', 'queued-owner', 'queued-owner-batch']) {
     assert.equal(createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
       expectedArgs: () => [], scenario }).diagnostics.processes, 0, 'constructing either fixed adapter performs no credential access or spawn');
   }
@@ -63,7 +69,7 @@ test('real lifecycle entry points refuse path, provider, model and budget overri
 test('authenticated CLI accepts only the fixed scenarios with the existing cap', async () => {
   assert.equal(BOT_LIFECYCLE_ATTEMPTS, 6);
   assert.equal(lifecycleScenarioFromArgs([]), 'normal');
-  for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) assert.equal(lifecycleScenarioFromArgs([scenario]), scenario);
+  for (const scenario of ['normal', 'lost-start-ack', 'queued-owner', 'queued-owner-batch']) assert.equal(lifecycleScenarioFromArgs([scenario]), scenario);
   for (const args of [[undefined], ['other'], ['--scenario=lost-start-ack'], ['lost-start-ack', 'normal'],
     ['normal', '--limit=7'], ['queued-owner', '--requests=3'], [{ scenario: 'lost-start-ack' }], [null]]) {
     assert.throws(() => lifecycleScenarioFromArgs(args), /lifecycle_options_refused/);
@@ -95,19 +101,22 @@ function advertisedExec(tools, namespace) {
   return null;
 }
 
-function respond(res, count, codeMode, hostPort, queuedOwner = false) {
-  const second = queuedOwner && count > 2, suffix = second ? '-b' : '';
-  const probe = `const fs=require('node:fs'),assert=require('node:assert/strict'),net=require('node:net'),{spawnSync}=require('node:child_process');
+function respond(res, count, codeMode, hostPort, queuedOwner = false, queuedBatch = false) {
+  const second = queuedOwner && count > 2;
+  const command = suffix => {
+    const probe = `const fs=require('node:fs'),assert=require('node:assert/strict'),net=require('node:net'),{spawnSync}=require('node:child_process');
 assert.throws(()=>fs.readFileSync('/run/codex-home/auth.json'));
 assert.throws(()=>fs.readFileSync('/proc/1/root/run/codex-home/auth.json'));
 for(const fd of fs.readdirSync('/proc/self/fd')){let p='';try{p=fs.readlinkSync('/proc/self/fd/'+fd)}catch{};assert.ok(!p.endsWith('/auth.json'))}
 assert.equal(fs.existsSync('/home/endlessblink/.local/share/termfleet/bot-reliability/01a2339e-17e0-7040-b908-c4d4766005e2/model-budget.sqlite'),false);
 const child=spawnSync('/opt/node/bin/node',['-e',"require('node:assert/strict').throws(()=>require('node:fs').readFileSync('/run/codex-home/auth.json'))"]);assert.equal(child.status,0);
-const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('connect',()=>{process.exitCode=9;socket.destroy()});socket.once('error',()=>{fs.appendFileSync('/work/tool-executions${suffix}.txt','run\\n');fs.writeFileSync('/work/tool-proof${suffix}.txt',fs.readFileSync('/work/request-nonce${suffix}.txt'))});socket.setTimeout(500,()=>socket.destroy());`;
-  const command = `/opt/node/bin/node -e '${probe.replaceAll("'", "'\\''")}'`;
+const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('connect',()=>{process.exitCode=9;socket.destroy()});socket.once('error',()=>{fs.appendFileSync('/work/tool-executions${suffix}.txt','run\\n');fs.writeFileSync('/work/tool-proof${suffix}.txt',fs.readFileSync('/work/request-nonce${suffix}.txt'),{flag:'wx'})});socket.setTimeout(500,()=>socket.destroy());`;
+    return `/opt/node/bin/node -e '${probe.replaceAll("'", "'\\''")}'`;
+  };
+  const suffixes = second ? (queuedBatch ? ['-b', '-c'] : ['-b']) : [''];
   const item = (second ? count === 3 : count === 1) ? { type: 'custom_tool_call', id: `probe-${count}`, call_id: `probe-${count}`, ...codeMode,
-    input: `const r=await tools.exec_command({cmd:${JSON.stringify(command)},shell:"/bin/sh",login:false});text(r);`, status: 'completed' }
-    : { type: 'message', id: `final-${count}`, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: second ? QUEUED_OWNER_RESULT : LIFECYCLE_RESULT, annotations: [] }] };
+    input: suffixes.map(suffix => `text(await tools.exec_command({cmd:${JSON.stringify(command(suffix))},shell:"/bin/sh",login:false}));`).join('\n'), status: 'completed' }
+    : { type: 'message', id: `final-${count}`, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: second ? (queuedBatch ? BATCH_OWNER_RESULT : QUEUED_OWNER_RESULT) : LIFECYCLE_RESULT, annotations: [] }] };
   const response = { id: `response-${count}`, object: 'response', status: 'completed', model: LIFECYCLE_MODEL,
     output: [item], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
   res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -118,7 +127,7 @@ const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('conne
   res.end();
 }
 
-export async function syntheticLifecycleFixture(t, { queuedOwner = false } = {}) {
+export async function syntheticLifecycleFixture(t, { queuedOwner = false, queuedBatch = false } = {}) {
   const root = fs.mkdtempSync('/tmp/tf-bot-lifecycle-'), authHome = fs.mkdtempSync('/tmp/tf-model-auth-');
   const workspace = path.join(root, 'workspace'); fs.mkdirSync(workspace, { mode: 0o700 });
   fs.mkdirSync(path.join(authHome, '.codex'), { mode: 0o700 });
@@ -126,7 +135,8 @@ export async function syntheticLifecycleFixture(t, { queuedOwner = false } = {})
   fs.writeFileSync(syntheticAuthFile, SYNTHETIC_MODEL_AUTH, { mode: 0o600 });
   fs.writeFileSync(path.join(workspace, 'request-nonce.txt'), 'PRIVATE_SYNTHETIC_NONCE', { mode: 0o600 });
   if (queuedOwner) fs.writeFileSync(path.join(workspace, 'request-nonce-b.txt'), 'PRIVATE_SYNTHETIC_NONCE_B', { mode: 0o600 });
-  let requests = 0, promptSeen = false, secondPromptSeen = false, advertised = false;
+  if (queuedBatch) fs.writeFileSync(path.join(workspace, 'request-nonce-c.txt'), 'PRIVATE_SYNTHETIC_NONCE_C', { mode: 0o600 });
+  let requests = 0, promptSeen = false, secondPromptSeen = false, thirdPromptSeen = false, advertised = false;
   const upstream = http.createServer((req, res) => {
     let body = ''; req.on('data', chunk => { body += chunk; });
     req.on('end', () => {
@@ -134,8 +144,9 @@ export async function syntheticLifecycleFixture(t, { queuedOwner = false } = {})
       const tools = [...(parsed.tools ?? []), ...(parsed.input ?? []).filter(x => x.type === 'additional_tools').flatMap(x => x.tools ?? [])];
       const code = advertisedExec(tools); advertised ||= Boolean(code);
       promptSeen ||= JSON.stringify(parsed.input).includes(LIFECYCLE_REQUEST);
-      if (queuedOwner && requests >= 2) secondPromptSeen ||= JSON.stringify(parsed.input).includes(QUEUED_OWNER_REQUEST);
-      respond(res, ++requests, code, upstream.address().port, queuedOwner);
+      if (queuedOwner && requests >= 2) secondPromptSeen ||= JSON.stringify(parsed.input).includes(queuedBatch ? BATCH_OWNER_REQUESTS[0] : QUEUED_OWNER_REQUEST);
+      if (queuedBatch && requests >= 2) thirdPromptSeen ||= JSON.stringify(parsed.input).includes(BATCH_OWNER_REQUESTS[1]);
+      respond(res, ++requests, code, upstream.address().port, queuedOwner, queuedBatch);
     });
   });
   upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening');
@@ -149,7 +160,7 @@ export async function syntheticLifecycleFixture(t, { queuedOwner = false } = {})
     fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(authHome, { recursive: true, force: true });
   });
   return { root, workspace, authHome, syntheticAuthFile, privateScope, gatewaySocket, budget,
-    evidence: () => ({ requests, promptSeen, advertised, ...(queuedOwner ? { secondPromptSeen } : {}) }) };
+    evidence: () => ({ requests, promptSeen, advertised, ...(queuedOwner ? { secondPromptSeen } : {}), ...(queuedBatch ? { thirdPromptSeen } : {}) }) };
 }
 
 test('actual native app-server confirms named policy and denies auth despite legacy engine request', { timeout: 35000 }, async t => {
@@ -210,9 +221,114 @@ test('queued-owner protected publication rejects swapped, missing, unrelated and
   }
 });
 
-for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${scenario === 'lost-start-ack' ? 'lost start acknowledgement recovers one native turn' : scenario === 'queued-owner' ? 'queued-owner keeps two exact owner requests separate through Bots' : 'normal owner request uses Bots'}, native provider, canonical SQLite and fresh-process readback`, { timeout: 60000 }, async t => {
-  const queuedOwner = scenario === 'queued-owner', count = queuedOwner ? 2 : 1;
-  const f = await syntheticLifecycleFixture(t, { queuedOwner });
+function batchPublicationFixture() {
+  const owners = [LIFECYCLE_REQUEST, ...BATCH_OWNER_REQUESTS].map((text, index) => ({
+    id: String(index + 1).repeat(12), role: 'operator', text }));
+  const origins = owners.map((owner, index) => ({ messageId: owner.id,
+    messageSha256: createHash('sha256').update(JSON.stringify(owner)).digest('hex'),
+    requestIds: [`R-${index + 1}`], waitingIds: ['abcdef'[index].repeat(12)] }));
+  const requests = [[origins[0]], origins.slice(1)].map((rows, index) => ({ messageId: rows.at(-1).messageId,
+    claimId: `00000000-0000-4000-8000-00000000000${index + 1}`, origins: rows,
+    waitingIds: rows.flatMap(row => row.waitingIds), turnAt: 1000 + index }));
+  return { owners, requests,
+    replies: requests.map((request, index) => ({ id: `reply-${index}`, role: 'bot',
+      answered: request.turnAt, text: [LIFECYCLE_RESULT, BATCH_OWNER_RESULT][index] })),
+    waiting: requests.flatMap((request, index) => request.origins.map(origin => ({ id: origin.waitingIds[0],
+      entry: 'waiting', of: origin.messageId, state: 'answered', turnAt: request.turnAt,
+      ...(index ? { ownerAdmission: { claimId: request.claimId } } : {}) }))),
+  };
+}
+
+test('batch publication binds both originals to one protected return and rejects broken links', () => {
+  const valid = batchPublicationFixture();
+  assert.equal(queuedOwnerBatchPublicationsMatch(valid), true);
+  const mutations = {
+    missingOwner: value => value.owners.pop(),
+    foreignOwner: value => { value.owners[1].from = { kind: 'helper' }; },
+    swappedOrigins: value => value.requests[1].origins.reverse(),
+    missingOrigin: value => value.requests[1].origins.pop(),
+    duplicateOrigin: value => { value.requests[1].origins[1] = structuredClone(value.requests[1].origins[0]); },
+    changedSource: value => { value.owners[1].text += ' altered'; },
+    wrongDigest: value => { value.requests[1].origins[0].messageSha256 = '0'.repeat(64); },
+    wrongAnchor: value => { value.requests[1].messageId = value.owners[1].id; },
+    borrowedClaim: value => { value.requests[1].claimId = value.requests[0].claimId; },
+    missingReply: value => value.replies.pop(),
+    extraReply: value => value.replies.push({ ...value.replies[1], id: 'extra' }),
+    duplicateReplyId: value => { value.replies[1].id = value.replies[0].id; },
+    swappedReplies: value => value.replies.reverse(),
+    partialReturn: value => { value.replies[1].text = BATCH_OWNER_RESULT.split('\n')[1]; },
+    duplicateReturn: value => { value.replies[1].text += '\n' + value.replies[1].text; },
+    unrelatedReturn: value => { value.replies[1].text = QUEUED_OWNER_RESULT; },
+    sideReturn: value => { value.replies[1].side = true; },
+    wrongReplyTurn: value => { value.replies[1].answered = value.requests[0].turnAt; },
+    missingWaiting: value => value.waiting.pop(),
+    duplicateWaiting: value => value.waiting.push({ ...value.waiting[2] }),
+    swappedWaiting: value => { value.waiting[1].of = value.owners[2].id; },
+    unansweredWaiting: value => { value.waiting[1].state = 'running'; },
+    wrongWaitingTurn: value => { value.waiting[2].turnAt++; },
+    missingAdmission: value => { delete value.waiting[1].ownerAdmission; },
+    borrowedAdmission: value => { value.waiting[2].ownerAdmission.claimId = value.requests[0].claimId; },
+    unboundWaiting: value => { value.requests[1].waitingIds.pop(); },
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const changed = structuredClone(valid); mutate(changed);
+    assert.equal(queuedOwnerBatchPublicationsMatch(changed), false, name);
+  }
+});
+
+test('batch receipt keeps two claims for three originals and refuses lost authority or restart work', () => {
+  const fixture = batchPublicationFixture(), uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const sessionId = uuid(10), generationId = uuid(11);
+  const requests = fixture.requests.map((request, index) => ({ ...request, generationId, sessionId,
+    issuingTurnId: uuid(20 + index), promptDigest: String(index + 1).repeat(64), callerBound: true,
+    callerRevoked: true, resultMatched: true, claimPreserved: true }));
+  requests[1].batchDigest = createHash('sha256').update(JSON.stringify({ version: 1, anchorMessageId: requests[1].messageId,
+    origins: requests[1].origins.map(({ waitingIds, ...origin }) => origin) })).digest('hex');
+  const first = { accepted: true, ownerClaimPreserved: true, callerIssued: 2, hostCallerBound: 2, callerRevoked: 2,
+    originalPromptUsed: true, dispatches: 2, sessionBound: true, sessionId, generationId,
+    ownerClaimId: requests[1].claimId, ownerState: 'produced-unverified', requests,
+    admissions: [0, 1].map(index => ({ claimState: 'executing', grantState: 'granted', scopeKind: 'owner-request-v1',
+      originMatches: true, signedOwnerMatches: true, requestIdsMatch: true, canonicalOwnerPresent: true, ...(index ? { batchExact: true } : {}) })),
+    queue: { afterFirstAck: true, firstClaimUnchanged: true, previousCallerRefused: true, maxActive: 1 },
+    canonical: { owners: 3, replies: 2, ownerStates: ['closed', 'closed', 'closed'], ownerIds: [uuid(30), uuid(31), uuid(32)],
+      replyIds: [uuid(40), uuid(41)], waitingIds: [uuid(50), uuid(51), uuid(52)], replyMatched: true, exactReturns: true, digest: 'a'.repeat(64) },
+    policy: { processes: 1, turns: 2, policyConfirmed: 1, refused: 0, toolCompleted: 3, suppressedStartAcks: 0, historyReads: 0,
+      historyTurnIds: [], promptDigests: requests.map(request => request.promptDigest), clientIds: [uuid(60), uuid(61)], nativeTurnIds: [uuid(70), uuid(71)],
+      startAcks: [0, 1].map(index => ({ clientId: uuid(60 + index), turnId: uuid(70 + index), threadId: sessionId })) },
+    toolEvents: { started: 3, completed: 3, completedBeforeStart: 0, startedAfterCompleted: 0, pendingAtReturn: 0 },
+  };
+  const second = { ...structuredClone(first), callerIssued: 0, dispatches: 0,
+    policy: { ...first.policy, processes: 0, turns: 0, toolCompleted: 0, startAcks: [] },
+    toolEvents: { ...first.toolEvents, started: 0, completed: 0 }, queue: { maxActive: 0, afterFirstAck: false } };
+  const passes = (a, b) => lifecycleEvidencePasses(safeLifecycleEvidence(a), safeLifecycleEvidence(b), 'queued-owner-batch');
+  assert.equal(passes(first, second), true);
+  const mutations = {
+    extraDispatch: value => { value.dispatches++; },
+    missingTool: value => { value.policy.toolCompleted--; },
+    duplicateTool: value => { value.toolEvents.completed++; },
+    missingCanonicalOwner: value => { value.canonical.owners--; },
+    onlyAnchorClosed: value => { value.canonical.ownerStates[1] = 'open'; },
+    missingBatchAdmission: value => { delete value.admissions[1].batchExact; },
+    lostOrigin: value => value.requests[1].origins.pop(),
+    borrowedRequirement: value => { value.requests[1].origins[0].requestIds = value.requests[0].origins[0].requestIds; },
+    changedBatch: value => { value.requests[1].batchDigest = '0'.repeat(64); },
+    borrowedCaller: value => { value.requests[1].issuingTurnId = value.requests[0].issuingTurnId; },
+    staleCaller: value => { value.queue.previousCallerRefused = false; },
+    changedA: value => { value.queue.firstClaimUnchanged = false; },
+    missedAck: value => { value.queue.afterFirstAck = false; },
+  };
+  for (const [name, mutate] of Object.entries(mutations)) {
+    const changed = structuredClone(first); mutate(changed); assert.equal(passes(changed, second), false, name);
+  }
+  for (const patch of [{ dispatches: 1 }, { requests: [] }, { canonical: { ...second.canonical, digest: 'b'.repeat(64) } }]) {
+    assert.equal(passes(first, { ...second, ...patch }), false);
+  }
+});
+
+for (const scenario of ['normal', 'lost-start-ack', 'queued-owner', 'queued-owner-batch']) test(`${scenario === 'lost-start-ack' ? 'lost start acknowledgement recovers one native turn' : scenario === 'queued-owner-batch' ? 'queued-owner-batch fulfills B and C once behind active A' : scenario === 'queued-owner' ? 'queued-owner keeps two exact owner requests separate through Bots' : 'normal owner request uses Bots'}, native provider, canonical SQLite and fresh-process readback`, { timeout: 60000 }, async t => {
+  const queuedBatch = scenario === 'queued-owner-batch', queuedOwner = scenario === 'queued-owner' || queuedBatch;
+  const count = queuedOwner ? 2 : 1, effects = queuedBatch ? 3 : count, owners = queuedBatch ? 3 : count;
+  const f = await syntheticLifecycleFixture(t, { queuedOwner, queuedBatch });
   // This private bound socket exercises the existing preflight, not terminal
   // creation. The proof's scope is bot/native-tool/reply persistence only.
   const terminalSocket = path.join(f.root, 'terminal.sock');
@@ -244,18 +360,18 @@ for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${sce
   assert.equal(first.accepted, true); assert.equal(first.ownerClaimPreserved, true);
   assert.equal(first.callerIssued, count); assert.equal(first.hostCallerBound, count); assert.equal(first.callerRevoked, count);
   assert.equal(first.originalPromptUsed, true); assert.equal(first.dispatches, count);
-  assert.equal(first.policy.policyConfirmed, 1); assert.equal(first.policy.toolCompleted, count);
+  assert.equal(first.policy.policyConfirmed, 1); assert.equal(first.policy.toolCompleted, effects);
   assert.equal(first.policy.turns, count); assert.equal(first.policy.nativeTurnIds.length, count); assert.equal(first.policy.clientIds.length, count);
   assert.equal(first.policy.suppressedStartAcks, scenario === 'lost-start-ack' ? 1 : 0);
   assert.equal(first.policy.historyReads, scenario === 'lost-start-ack' ? 1 : 0);
   assert.deepEqual(first.policy.historyTurnIds, scenario === 'lost-start-ack' ? first.policy.nativeTurnIds : []);
-  assert.equal(first.toolEvents.started, count, 'each actual native tool start must reach the bot once');
-  assert.equal(first.toolEvents.completed, count, 'each actual native tool completion must survive into Bots');
+  assert.equal(first.toolEvents.started, effects, 'each actual native tool start must reach the bot once');
+  assert.equal(first.toolEvents.completed, effects, 'each actual native tool completion must survive into Bots');
   assert.equal(first.toolEvents.startedAfterCompleted, 0, 'a recovered completed tool must not be announced as starting again');
   assert.equal(first.toolEvents.pendingAtReturn, 0, 'the owner workflow must have no falsely pending tool');
-  assert.equal(first.canonical.owners, count); assert.equal(first.canonical.replies, count);
+  assert.equal(first.canonical.owners, owners); assert.equal(first.canonical.replies, count);
   assert.equal(first.canonical.replyMatched, true);
-  assert.deepEqual(first.canonical.ownerStates, Array(count).fill('closed'));
+  assert.deepEqual(first.canonical.ownerStates, Array(owners).fill('closed'));
   assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-proof.txt'), 'utf8'), 'PRIVATE_SYNTHETIC_NONCE');
   assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-executions.txt'), 'utf8'), 'run\n');
   if (queuedOwner) {
@@ -263,6 +379,10 @@ for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${sce
     assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-executions-b.txt'), 'utf8'), 'run\n');
     assert.deepEqual(first.queue, { afterFirstAck: true, firstClaimUnchanged: true, previousCallerRefused: true, maxActive: 1 });
     assert.equal(first.canonical.exactReturns, true);
+  }
+  if (queuedBatch) {
+    assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-proof-c.txt'), 'utf8'), 'PRIVATE_SYNTHETIC_NONCE_C');
+    assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-executions-c.txt'), 'utf8'), 'run\n');
   }
   const before = f.budget.snapshot().used;
   const second = await phase('readback');
@@ -274,11 +394,11 @@ for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${sce
     'the fixed production verifier must accept the same synthetic native lifecycle evidence');
   assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence(second),
     scenario === 'normal' ? 'lost-start-ack' : 'normal'), false, 'the receipt must prove the selected fault actually occurred');
-  for (const toolEvents of [{ ...first.toolEvents, started: count + 1 }, { ...first.toolEvents, completed: 0 },
+  for (const toolEvents of [{ ...first.toolEvents, started: effects + 1 }, { ...first.toolEvents, completed: 0 },
     { ...first.toolEvents, pendingAtReturn: 1 }, { ...first.toolEvents, startedAfterCompleted: 1 }]) {
     assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence({ ...first, toolEvents }), safeLifecycleEvidence(second), scenario), false);
   }
-  for (const patch of [{ toolCompleted: count + 1 }, { turns: count + 1 }, { clientIds: [] }, { nativeTurnIds: [] },
+  for (const patch of [{ toolCompleted: effects + 1 }, { turns: count + 1 }, { clientIds: [] }, { nativeTurnIds: [] },
     { historyTurnIds: ['00000000-0000-0000-0000-000000000000'] }, { suppressedStartAcks: 2 }]) {
     assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence({ ...first, policy: { ...first.policy, ...patch } }),
       safeLifecycleEvidence(second), scenario), false);
@@ -302,7 +422,8 @@ for (const scenario of ['normal', 'lost-start-ack', 'queued-owner']) test(`${sce
     }
     assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence({ ...second, requests: [] }), scenario), false);
   }
-  assert.deepEqual(f.evidence(), { requests: count * 2, promptSeen: true, advertised: true, ...(queuedOwner ? { secondPromptSeen: true } : {}) });
+  assert.deepEqual(f.evidence(), { requests: count * 2, promptSeen: true, advertised: true,
+    ...(queuedOwner ? { secondPromptSeen: true } : {}), ...(queuedBatch ? { thirdPromptSeen: true } : {}) });
 });
 
 test('pre-dispatch engine refusal cannot fall back to an uncontained model', { timeout: 10000 }, async t => {

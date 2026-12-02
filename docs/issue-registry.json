@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T05:07:55.105Z",
+  "updatedAt": "2026-12-02T05:45:26.443Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22798,8 +22798,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T05:04:02.402Z",
-          "note": "Actual-provider queued-owner pilot on committed960e4a68 passed405e145e3118a8a3: fixed gpt-6.1-terra/high, two distinct owner claims/callers/native turns,2 completed tools and2 exact canonical results; first claim unchanged at second enqueue, no overlap, previous caller refused. Fresh-process canonical IDs/digest unchanged with0 dispatch/process/native/tool/model calls. Gateway4 admitted requests,4 HTTP200 and4 response.completed; cumulative12->16 under persistent10000 cap, run cap6. Original permitted tool result reread fully; direct protected receipt file read was refused and not bypassed. Exact D101b0f2e5bcf350d3d6 fails self-contained nudge guard on deployed05e7 and passes960e4. Private proof only; deployment and real-chat/phone/native-keeper proof remain open."
+          "at": "2026-12-02T05:23:35.061Z",
+          "note": null
         }
       ],
       "owner": "termfleet",
@@ -22868,13 +22868,19 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Actual-provider queued-owner pilot on committed960e4a68 passed405e145e3118a8a3: fixed gpt-6.1-terra/high, two distinct owner claims/callers/native turns,2 completed tools and2 exact canonical results; first claim unchanged at second enqueue, no overlap, previous caller refused. Fresh-process canonical IDs/digest unchanged with0 dispatch/process/native/tool/model calls. Gateway4 admitted requests,4 HTTP200 and4 response.completed; cumulative12->16 under persistent10000 cap, run cap6. Original permitted tool result reread fully; direct protected receipt file read was refused and not bypassed. Exact D101b0f2e5bcf350d3d6 fails self-contained nudge guard on deployed05e7 and passes960e4. Private proof only; deployment and real-chat/phone/native-keeper proof remain open."
+        },
+        {
+          "at": "2026-12-02T05:23:35.061Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
         }
       ]
     },
     {
       "id": "TF-248",
       "title": "A newer independent owner message strands an earlier queued request",
-      "state": "triaged",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -22884,8 +22890,13 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-12-02T04:44:26.122Z",
-          "note": "Independent design review: existing ownerBatch/current latest-source fence can represent contiguous signed B+C; historical producer before5d055101 was removed because separate session-bound ownerTaskIntake duplicated waiting-list authority. Candidate reuses exact prospective waiting intents and one existing ownerBatch claim, immutable ordered rows/digests, minimum original expiry, durable same-claim readback/retry, all-row post-preflight validation. No new queue, latest-owner relaxation or native exclusive launch authority. Matrix and limits in queued-owner-batch-candidate audit; source-only diagnosis, no3-request trial or production change yet."
+          "at": "2026-12-02T05:43:49.785Z",
+          "note": null
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T05:45:26.443Z",
+          "note": null
         }
       ],
       "owner": "termfleet",
@@ -22908,6 +22919,58 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent design review: existing ownerBatch/current latest-source fence can represent contiguous signed B+C; historical producer before5d055101 was removed because separate session-bound ownerTaskIntake duplicated waiting-list authority. Candidate reuses exact prospective waiting intents and one existing ownerBatch claim, immutable ordered rows/digests, minimum original expiry, durable same-claim readback/retry, all-row post-preflight validation. No new queue, latest-owner relaxation or native exclusive launch authority. Matrix and limits in queued-owner-batch-candidate audit; source-only diagnosis, no3-request trial or production change yet."
+        },
+        {
+          "at": "2026-12-02T05:24:41.504Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:24:42.059Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:24:42.654Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:32:09.814Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:43:49.786Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:43:50.486Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:43:51.013Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T05:45:26.443Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": null
         }
       ]
     },

@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { Bots } from '../bridge/bots.mjs';
 import { markItem as markRequirement, record as recordRequirements } from '../bridge/requirements.mjs';
 import { admitQueuedOwner } from '../bridge/owner-request-admission.mjs';
+import { workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function fixture(t) {
+async function fixture(t, { businessWork = false } = {}) {
   const root = fs.mkdtempSync('/tmp/tf-owner-admission-'), home = path.join(root, 'home');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const [dir, file] of [['.claude', '.credentials.json'], ['.codex', 'auth.json']]) {
@@ -17,12 +19,30 @@ async function fixture(t) {
   const bins = Object.fromEntries(['claude', 'codex'].map(provider => {
     const file = path.join(root, provider); fs.writeFileSync(file, '#!/bin/sh\nexit 91\n', { mode: 0o700 }); return [provider, file];
   }));
+  const work = Object.fromEntries(['B', 'C'].map(label => {
+    const input = path.join(root, `${label}.input`), output = path.join(root, `${label}.sha256`);
+    fs.writeFileSync(input, `Private ${label} input with independent nonce ${label}-7291.`);
+    return [label, { input, output, words: `Read ${input} and write its SHA-256 once to ${output}.` }];
+  }));
   const calls = []; let release, bots;
   const options = { dir: path.join(root, 'bots'), bins, checks: { home, socket }, fill: () => null,
     contextTokens: () => 0, notify: () => {}, run: async (runner, text) => {
       calls.push({ text, claim: structuredClone(bots.read(runner.id).ownerTaskReturn),
         scope: structuredClone(bots.read(runner.id).inflight?.workflowScope), requestIds: [...bots.running.get(runner.id).requestIds] });
       if (calls.length === 1) return new Promise(resolve => { release = resolve; });
+      if (businessWork) {
+        const completed = [];
+        const current = bots.read(runner.id), scope = current.inflight?.workflowScope;
+        const authorized = scope && workflowScopeCurrent({ id: runner.id, generationId: current.generationId, provider: 'codex',
+          sessionId: current.sessions.codex, issuingTurnId: current.inflight.issuingTurnId, workflowScope: scope }, current,
+        bots.strictTaskChat(runner.id), { ownerWordsBase: bots.ownerWordsBase });
+        // This lightweight runner exercises the real caller predicate; native tool proof is a separate gate.
+        for (const [label, task] of Object.entries(work)) if (authorized && text.includes(task.words)) {
+          const hash = createHash('sha256').update(fs.readFileSync(task.input)).digest('hex');
+          fs.appendFileSync(task.output, hash + '\n'); completed.push(`The digest for private note ${label} was saved.`);
+        }
+        return { text: completed.join(' ') || 'The separate observation was read.' };
+      }
       return { text: 'The second private note was inspected.' };
     } };
   const reopen = () => { bots = new Bots(options); bots.codexHome = home; bots.requirementsDir = path.join(root, 'requirements'); return bots; };
@@ -37,7 +57,7 @@ async function fixture(t) {
   for (let n = 0; n < 100 && !release; n++) await pause(2);
   assert.equal(typeof release, 'function');
   const original = structuredClone(bots.read(bot.id).ownerTaskReturn);
-  const second = bots.send(bot.id, 'Inspect the separate second private note and describe it.', { owner: true, sendId: 'second-private-owner' });
+  const second = bots.send(bot.id, businessWork ? work.B.words : 'Inspect the separate second private note and describe it.', { owner: true, sendId: 'second-private-owner' });
   assert.equal(second.ok, true); assert.deepEqual(bots.read(bot.id).ownerTaskReturn, original, 'queueing B never refreshes A');
   const queue = () => bots.queues.entries(bot.id).find(row => row.of === second.message.id);
   assert.ok(queue());
@@ -47,7 +67,7 @@ async function fixture(t) {
     assert.equal(bots.running.has(bot.id), false);
   };
   const wait = async () => { for (let n = 0; n < 300 && bots.running.has(bot.id); n++) await pause(2); assert.equal(bots.running.has(bot.id), false); };
-  return { root, get bots() { return bots; }, reopen, wait, id: bot.id, first, second, original, calls, queue, settle };
+  return { root, work, get bots() { return bots; }, reopen, wait, id: bot.id, first, second, original, calls, queue, settle };
 }
 
 test('a queued signed owner request receives its own current claim and retains the first factual result', async t => {
@@ -66,6 +86,25 @@ async function waitingFixture(t) {
   await f.settle(); assert.equal(f.calls.length, 1);
   const fresh = f.bots.read(f.id); fresh.paused = false; f.bots.write(fresh);
   return f;
+}
+
+async function batchFixture(t, waiting = false) {
+  const f = await fixture(t, { businessWork: true });
+  const third = f.bots.send(f.id, f.work.C.words, { owner: true, sendId: 'third-private-owner' });
+  assert.equal(third.ok, true); assert.deepEqual(f.bots.read(f.id).ownerTaskReturn, f.original);
+  const leaders = () => [f.second, third].map(result => f.bots.queues.entries(f.id).find(row => row.of === result.message.id && row.ownerAdmission));
+  if (waiting) {
+    const bot = f.bots.read(f.id); bot.paused = true; f.bots.write(bot); await f.settle();
+    const fresh = f.bots.read(f.id); fresh.paused = false; f.bots.write(fresh);
+  }
+  return Object.assign(f, { third, leaders });
+}
+
+function assertBatchWork(f) {
+  for (const task of Object.values(f.work)) {
+    assert.equal(fs.existsSync(task.output), true, `the requested work must produce ${path.basename(task.output)}`);
+    assert.equal(fs.readFileSync(task.output, 'utf8'), createHash('sha256').update(fs.readFileSync(task.input)).digest('hex') + '\n');
+  }
 }
 
 test('an upgraded legacy waiting task without an exact claim stays owed instead of acquiring retrospective authority', async t => {
@@ -167,14 +206,271 @@ test('unrelated queued text is excluded from the owner grant and retains its sep
   assert.equal(f.calls[2].scope, undefined);
 });
 
-// TF-248 remains unresolved: mere independent C arrival still fails B's latest-owner check.
-test('current latest-owner policy runs C but leaves the independent queued B unresolved', async t => {
-  const f = await fixture(t), third = f.bots.send(f.id, 'Inspect the third private note under this new request.', { owner: true, sendId: 'third-private-owner' });
-  assert.equal(third.ok, true);
+test('independent queued B and C complete their original private work once under one exact batch', async t => {
+  const f = await batchFixture(t), third = f.third;
   await f.settle();
+  assertBatchWork(f);
   assert.equal(f.calls.length, 2); assert.equal(f.calls[1].claim.messageId, third.message.id);
-  assert.equal(f.calls[1].text.includes(f.queue().words), false);
-  assert.equal(f.queue().state, 'open'); assert.match(f.queue().ownerAdmission.hold, /identity changed/);
+  assert.deepEqual(f.calls[1].claim.ownerBatch.origins.map(origin => origin.messageId), [f.second.message.id, third.message.id]);
+  const replies = f.bots.messages(f.id).filter(row => row.role === 'bot');
+  assert.equal(replies.filter(row => row.text === 'The first private note was inspected.').length, 1);
+  assert.equal(replies.filter(row => row.text === 'The digest for private note B was saved. The digest for private note C was saved.').length, 1);
+  assert.equal(f.bots.queues.entries(f.id).length, 0);
+  const saved = Object.values(f.work).map(task => fs.readFileSync(task.output, 'utf8'));
+  f.reopen(); f.bots.resumeInterrupted(f.id); await f.bots.drain(f.id); await f.wait();
+  assert.equal(f.calls.length, 2); assert.deepEqual(Object.values(f.work).map(task => fs.readFileSync(task.output, 'utf8')), saved);
+});
+
+test('a batch binds every same-origin duplicate and uses the earliest original expiry', async t => {
+  const f = await batchFixture(t), leaders = f.leaders(), expiry = Date.now() + 30000;
+  const first = leaders[0]; f.bots.queues.change(f.id, first, 'open', { ownerAdmission: { ...first.ownerAdmission, core: { ...first.ownerAdmission.core, expiresAt: expiry } } });
+  const ids = leaders.map(row => [row.id, f.bots.queues.add(f.id, row.words, { of: row.of, cause: row.cause }).id]);
+  await f.settle(); assertBatchWork(f); assert.equal(f.calls.length, 2);
+  const claim = f.calls[1].claim;
+  assert.equal(claim.helperReturn.expiresAt, expiry); assert.deepEqual(claim.queuedOwner.members.map(member => member.entryIds), ids);
+  assert.deepEqual(claim.queuedOwner.entryIds, [ids[0][0], ids[1][0], ids[0][1], ids[1][1]], 'global consumed IDs retain waiting order while members retain origin order');
+  const rows = f.bots.messages(f.id).filter(row => ids.flat().includes(row.id));
+  assert.equal(rows.length, 4); assert.ok(rows.every(row => row.state === 'answered'));
+  assert.ok(rows.filter(row => row.ownerAdmission).every(row => row.ownerAdmission.claimId === claim.claimId));
+  assert.equal(new Set(rows.map(row => row.turnAt)).size, 1);
+});
+
+for (const fault of ['missing-intent', 'payload', 'source', 'deleted', 'signature', 'expired', 'dropped', 'context', 'foreign-duplicate']) {
+  test(`batch refuses invalid B ${fault} without transferring B's work to C`, async t => {
+    const f = await batchFixture(t), first = f.leaders()[0];
+    if (fault === 'missing-intent') f.bots.queues.change(f.id, first, 'open', { ownerAdmission: null });
+    if (fault === 'payload') f.bots.queues.change(f.id, first, 'open', { words: 'Changed private payload.' });
+    if (fault === 'source') f.bots.chat(f.id).replace(f.second.message.id, row => ({ ...row, text: 'Changed private source.' }));
+    if (fault === 'deleted') f.bots.chat(f.id).erase(f.second.message.id, { id: f.second.message.id, role: 'operator', deleted: { cancelled: true } });
+    if (fault === 'signature') {
+      const file = path.join(f.bots.ownerWordsBase, 'owner-words.jsonl');
+      const rows = fs.readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+      fs.writeFileSync(file, rows.filter(row => row.id !== f.second.message.id).map(row => JSON.stringify(row)).join('\n') + '\n');
+    }
+    if (fault === 'expired') f.bots.queues.change(f.id, first, 'open', { ownerAdmission: { ...first.ownerAdmission, core: { ...first.ownerAdmission.core, expiresAt: Date.now() - 1 } } });
+    if (['dropped', 'context'].includes(fault)) for (const id of first.ownerAdmission.core.requestIds) {
+      const marked = markRequirement({ id, status: fault, note: 'Private batch refusal fixture', by: 'fixture' }, { dir: f.bots.reqDir() });
+      recordRequirements(marked.events, { dir: f.bots.reqDir() });
+    }
+    if (fault === 'foreign-duplicate') f.bots.queues.add(f.id, first.words, { of: 'foreign', cause: { kind: 'routine', of: 'foreign' } });
+    await f.settle();
+    assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), true);
+    assert.equal(f.calls.length, 2); assert.equal(f.calls[1].claim.ownerBatch, undefined);
+    assert.equal(f.calls[1].text.includes(f.work.B.words), false); assert.ok(f.bots.queues.entries(f.id).some(row => row.id === first.id));
+  });
+}
+
+for (const fault of ['stop', 'generation', 'provider', 'approval']) test(`batch refuses changed ${fault} before any queued business work`, async t => {
+  const f = await batchFixture(t), bot = f.bots.read(f.id);
+  if (fault === 'stop') { bot.coordinationReportStopId = 'batch-stop'; f.bots.writeHelperState(bot); }
+  if (fault === 'generation') { const previousGeneration = bot.generationId; bot.generationId = 'batch-new-generation'; f.bots.writeHelperState(bot, { previousGeneration }); }
+  if (fault === 'provider') f.bots.providerState.setBot(f.id, { ...f.bots.providerState.bot(f.id), fallback: 'claude' });
+  if (fault === 'approval') f.bots.append(f.id, { role: 'bot', text: 'Allow the private action?', question: { title: 'Private approval', options: ['Allow', 'Keep waiting'] } });
+  await f.settle(); assert.equal(f.calls.length, 1);
+  assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false);
+});
+
+for (const fault of ['after-claim', 'after-first-leader', 'after-second-leader']) test(`batch restart ${fault} reuses only the identical accepted claim`, async t => {
+  const f = await batchFixture(t, true), leaders = f.leaders(), change = f.bots.queues.change.bind(f.bots.queues);
+  let writes = 0;
+  f.bots.queues.change = (id, row, state, patch) => {
+    if (patch?.ownerAdmission?.claimId) {
+      writes++;
+      if (fault === 'after-claim') throw Error('Private write failure before leaders');
+      const value = change(id, row, state, patch);
+      if (writes === (fault === 'after-first-leader' ? 1 : 2)) throw Error('Private failure after saved leader');
+      return value;
+    }
+    return change(id, row, state, patch);
+  };
+  assert.equal(admitQueuedOwner(f.bots, f.id, f.bots.queues.get(f.id)).entryId, null);
+  const claim = structuredClone(f.bots.read(f.id).ownerTaskReturn);
+  assert.deepEqual(claim.ownerBatch.origins.map(origin => origin.messageId), [f.second.message.id, f.third.message.id]);
+  f.reopen(); f.bots.resumeInterrupted(f.id); await f.wait();
+  assertBatchWork(f); assert.equal(f.calls.length, 2); assert.equal(f.calls[1].claim.claimId, claim.claimId);
+  assert.deepEqual(f.calls[1].claim.queuedOwner, claim.queuedOwner);
+  assert.ok(leaders.every(leader => f.bots.messages(f.id).some(row => row.id === leader.id && row.state === 'answered')));
+});
+
+for (const fault of ['lost-marker', 'all-markers-lost', 'foreign-duplicate', 'cancelled-duplicate']) test(`accepted batch ${fault} at preflight cannot dispatch or replace its rows`, async t => {
+  const f = await batchFixture(t), first = f.leaders()[0], duplicate = f.bots.queues.add(f.id, first.words, { of: first.of, cause: first.cause });
+  const preflight = f.bots.preflight.bind(f.bots); let changed = false;
+  f.bots.preflight = (...args) => {
+    if (!changed && f.bots.read(f.id).ownerTaskReturn?.ownerBatch) {
+      changed = true;
+      const row = f.bots.strictTaskChat(f.id).find(item => item.id === (fault === 'lost-marker' ? first.id : duplicate.id));
+      if (fault === 'lost-marker') f.bots.chat(f.id).replace(row.id, current => ({ ...current, ownerAdmission: null }));
+      if (fault === 'all-markers-lost') for (const leader of f.leaders()) f.bots.chat(f.id).replace(leader.id, current => ({ ...current, ownerAdmission: null }));
+      if (fault === 'foreign-duplicate') f.bots.chat(f.id).replace(row.id, current => ({ ...current, of: 'foreign', cause: { kind: 'routine', of: 'foreign' } }));
+      if (fault === 'cancelled-duplicate') f.bots.queues.change(f.id, row, 'cancelled');
+    }
+    return preflight(...args);
+  };
+  await f.settle(); assert.equal(changed, true); assert.equal(f.calls.length, 1);
+  assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false);
+  assert.equal(f.bots.messages(f.id).filter(row => row.entry === 'waiting').length, 4);
+  f.reopen(); f.bots.resumeInterrupted(f.id); await f.wait(); assert.equal(f.calls.length, 1);
+});
+
+for (const fence of ['before-issuing', 'reopened-before-clear', 'issued']) test(`batch restart at ${fence} preserves its exact attempt and effects boundary`, async t => {
+  const f = await batchFixture(t, true), admitted = admitQueuedOwner(f.bots, f.id, f.bots.queues.get(f.id));
+  const bot = f.bots.read(f.id), claimId = bot.ownerTaskReturn.claimId;
+  f.bots.queues.take(f.id, admitted.texts); f.bots.queues.run(f.id, Date.now());
+  bot.inflight = { text: admitted.texts.join('\n\n'), at: Date.now(), ownerQueueEntryId: admitted.entryId };
+  if (fence === 'issued') { bot.inflight.issuingTurnId = 'private-batch-issued'; bot.ownerTaskReturn.state = 'executing'; bot.ownerTaskReturn.helperReturn.issuingTurnId = 'private-batch-issued'; }
+  f.bots.writeHelperState(bot);
+  if (fence === 'reopened-before-clear') for (const row of f.bots.queues.inHand(f.id)) f.bots.queues.change(f.id, row, 'open');
+  f.reopen(); f.bots.resumeInterrupted(f.id); await f.wait();
+  assert.equal(f.bots.messages(f.id).filter(row => row.entry === 'waiting').length, 3);
+  if (fence === 'issued') { assert.equal(f.calls.length, 1); assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false); }
+  else { assertBatchWork(f); assert.equal(f.calls.length, 2); assert.equal(f.calls[1].claim.claimId, claimId); }
+});
+
+for (const kind of ['answerTo', 'replyTo', 'correction']) test(`an intervening ${kind} is not silently bridged by an owner batch`, async t => {
+  const f = await fixture(t, { businessWork: true });
+  f.bots.append(f.id, { id: `private-${kind}`, role: 'operator', origin: 'owner', text: 'This changes the previous instruction.',
+    ...(kind === 'correction' ? {} : { [kind]: 'private-earlier-row' }) });
+  const third = f.bots.send(f.id, f.work.C.words, { owner: true, sendId: 'third-after-intervening' });
+  assert.equal(third.ok, true); await f.settle();
+  assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), true);
+  assert.equal(f.calls[1].claim.ownerBatch, undefined); assert.equal(f.calls[1].claim.messageId, third.message.id);
+});
+
+test('helper and correction debt stays outside the batch payload and permission', async t => {
+  const f = await batchFixture(t), texts = ['Private helper observation.', 'Private correction debt.'];
+  const helper = f.bots.queues.add(f.id, texts[0], { of: 'private-helper', cause: { kind: 'event', of: 'private-helper' } });
+  const correction = f.bots.queues.add(f.id, texts[1], { of: 'private-correction', cause: { kind: 'message', of: 'private-correction' }, correctionOf: ['private-original'] });
+  await f.settle(); assertBatchWork(f);
+  const batch = f.calls[1]; assert.ok(texts.every(text => !batch.text.includes(text)));
+  assert.equal(batch.claim.queuedOwner.entryIds.includes(helper.id), false); assert.equal(batch.claim.queuedOwner.entryIds.includes(correction.id), false);
+  assert.equal(f.calls.length, 3); assert.equal(f.calls[2].scope, undefined);
+});
+
+test('late D after awaited preflight invalidates the existing batch without expanding its claim', async t => {
+  const f = await batchFixture(t, true), turn = f.bots.turn.bind(f.bots); let saved, fourth;
+  f.bots.turn = async (...args) => {
+    if (!saved && f.bots.read(f.id).ownerTaskReturn?.ownerBatch) {
+      saved = structuredClone(f.bots.read(f.id).ownerTaskReturn);
+      fourth = f.bots.send(f.id, 'Inspect the separate fourth private note.', { owner: true, sendId: 'fourth-preflight' });
+    }
+    return turn(...args);
+  };
+  await f.bots.drain(f.id); await f.wait(); assert.equal(fourth.ok, true); assert.equal(f.calls.length, 1);
+  assert.deepEqual(f.bots.read(f.id).ownerTaskReturn, saved);
+  assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false);
+  assert.ok(f.leaders().every(Boolean));
+  await f.bots.drain(f.id); await f.wait(); assert.equal(f.calls.length, 2);
+  assert.equal(f.calls[1].claim.messageId, fourth.message.id); assert.equal(f.calls[1].claim.ownerBatch, undefined);
+  assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false);
+});
+
+test('late D after batch effects gets a separate claim and never repeats B or C', async t => {
+  const f = await batchFixture(t), run = f.bots.run.bind(f.bots); let fourth;
+  f.bots.run = async (...args) => {
+    const result = await run(...args);
+    if (!fourth && f.bots.read(f.id).ownerTaskReturn?.ownerBatch) fourth = f.bots.send(f.id, 'Inspect the separate fourth private note.', { owner: true, sendId: 'fourth-after-effects' });
+    return result;
+  };
+  await f.settle(); assert.equal(fourth.ok, true); assertBatchWork(f); assert.equal(f.calls.length, 3);
+  assert.deepEqual(f.calls[1].claim.ownerBatch.origins.map(origin => origin.messageId), [f.second.message.id, f.third.message.id]);
+  assert.equal(f.calls[2].claim.messageId, fourth.message.id); assert.equal(f.calls[2].claim.ownerBatch, undefined);
+  const saved = Object.values(f.work).map(task => fs.readFileSync(task.output, 'utf8'));
+  f.reopen(); f.bots.resumeInterrupted(f.id); await f.wait(); assert.equal(f.calls.length, 3);
+  assert.deepEqual(Object.values(f.work).map(task => fs.readFileSync(task.output, 'utf8')), saved);
+});
+
+test('more than 32 waiting origins cannot enter a single owner grant', async t => {
+  const f = await batchFixture(t), sources = [f.second.message.id, f.third.message.id];
+  for (let index = 0; index < 31; index++) {
+    const sent = f.bots.send(f.id, `Inspect distinct private note number ${index + 4}.`, { owner: true, sendId: `bounded-origin-${index}` });
+    assert.equal(sent.ok, true); sources.push(sent.message.id);
+  }
+  await f.settle(); assert.equal(f.calls.length, 2);
+  const claim = f.calls[1].claim;
+  assert.equal(claim.ownerBatch.origins.length, 32); assert.deepEqual(claim.ownerBatch.origins.map(origin => origin.messageId), sources.slice(1));
+  assert.equal(fs.existsSync(f.work.B.output), false, 'the 33rd origin remains owed, never silently covered');
+  assert.equal(f.queue().state, 'open');
+});
+
+test('a transient canonical selection read cannot move typed batch debt into provider recovery strings', async t => {
+  const f = await batchFixture(t, true), originals = f.leaders().map(row => structuredClone(row));
+  const read = f.bots.strictTaskChat.bind(f.bots); let failed = false;
+  f.bots.strictTaskChat = id => {
+    if (!failed && new Error().stack.includes('at admitQueuedOwner')) { failed = true; throw Error('Private selection read failure'); }
+    return read(id);
+  };
+  await f.bots.drain(f.id); await f.wait(); assert.equal(failed, true); assert.equal(f.calls.length, 1);
+  for (const original of originals) {
+    const row = f.bots.messages(f.id).find(item => item.id === original.id);
+    assert.equal(row.state, 'open'); assert.deepEqual(row.ownerAdmission.core, original.ownerAdmission.core);
+  }
+  assert.equal(f.bots.read(f.id).blocked, undefined);
+  await f.bots.drain(f.id); await f.wait(); assertBatchWork(f); assert.equal(f.calls.length, 2);
+});
+
+for (const stage of ['exactIntent', 'Bots.ownerReturnScope', 'savedOwnerGroup']) test(`unavailable canonical ${stage} reads retain original batch debt and recover without a new attempt`, async t => {
+  const f = await batchFixture(t, true), originals = f.leaders().map(row => structuredClone(row));
+  if (stage === 'savedOwnerGroup') assert.ok(admitQueuedOwner(f.bots, f.id, f.bots.queues.get(f.id)).entryId);
+  const claim = f.bots.read(f.id).ownerTaskReturn, read = f.bots.strictTaskChat.bind(f.bots); let failed = 0, unavailable = true;
+  f.bots.strictTaskChat = id => {
+    if (unavailable && new Error().stack.includes(`at ${stage}`)) { failed++; throw Error('Private canonical read unavailable'); }
+    return read(id);
+  };
+  await f.bots.drain(f.id); await f.wait(); unavailable = false;
+  assert.ok(failed > 0); assert.equal(f.calls.length, 1); assert.equal(f.bots.read(f.id).blocked, undefined);
+  for (const original of originals) {
+    const row = f.bots.messages(f.id).find(item => item.id === original.id);
+    assert.equal(row.state, 'open'); assert.deepEqual(row.ownerAdmission.core, original.ownerAdmission.core);
+  }
+  await f.bots.drain(f.id); await f.wait(); assertBatchWork(f); assert.equal(f.calls.length, 2);
+  if (stage === 'savedOwnerGroup') assert.equal(f.calls[1].claim.claimId, claim.claimId);
+});
+
+for (const wake of ['restart', 'kick']) for (const [boundary, fault, blocker = 'closing'] of [['preflight', 'read'], ['preflight', 'read', 'pause'], ['preflight', 'first-row-write'], ['final-gate', 'read'], ['final-gate', 'second-row-write'], ['final-gate', 'marker-clear-before'], ['final-gate', 'marker-clear-after']]) test(`refused batch ${boundary} ${blocker} retention ${fault} keeps exact unissued debt for ${wake}`, async t => {
+  const f = await batchFixture(t, true), originals = f.leaders().map(row => structuredClone(row));
+  const operation = f.bots[boundary === 'preflight' ? 'preflight' : 'turn'].bind(f.bots), read = f.bots.strictTaskChat.bind(f.bots);
+  const change = f.bots.queues.change.bind(f.bots.queues), write = f.bots.write.bind(f.bots); let saved, failed = false, writes = 0;
+  f.bots[boundary === 'preflight' ? 'preflight' : 'turn'] = (...args) => {
+    if (!saved && f.bots.read(f.id).ownerTaskReturn?.ownerBatch) {
+      if (blocker === 'pause') { const bot = f.bots.read(f.id); bot.paused = true; f.bots.write(bot); }
+      else f.bots.closing = true;
+      saved = structuredClone(f.bots.read(f.id).ownerTaskReturn);
+    }
+    return operation(...args);
+  };
+  f.bots.strictTaskChat = id => {
+    if (fault === 'read' && !failed && new Error().stack.includes('at retainQueuedOwner')) { failed = true; throw Error('Private retention read failure'); }
+    return read(id);
+  };
+  f.bots.queues.change = (...args) => {
+    if (fault.endsWith('row-write') && args[2] === 'open' && new Error().stack.includes('at retainQueuedOwner')) {
+      writes++;
+      if (!failed && writes === (fault === 'first-row-write' ? 1 : 2)) { failed = true; throw Error('Private retention row failure'); }
+    }
+    return change(...args);
+  };
+  f.bots.write = (bot, options) => {
+    if (fault.startsWith('marker-clear') && !failed && !bot.inflight && new Error().stack.includes('at retainQueuedOwner')) {
+      failed = true; if (fault === 'marker-clear-after') write(bot, options); return false;
+    }
+    return write(bot, options);
+  };
+  await f.bots.drain(f.id); await f.wait(); assert.equal(failed, true); assert.equal(f.calls.length, 1);
+  for (const original of originals) {
+    const row = f.bots.messages(f.id).find(item => item.id === original.id);
+    assert.ok(['open', 'taken', 'running'].includes(row.state), `unissued debt remains recoverable, not ${row.state}`);
+    assert.deepEqual(row.ownerAdmission.core, original.ownerAdmission.core);
+  }
+  assert.deepEqual(f.bots.read(f.id).ownerTaskReturn, saved); assert.equal(f.bots.read(f.id).blocked, undefined);
+  const bot = f.bots.read(f.id); bot.paused = false; f.bots.write(bot);
+  if (wake === 'restart') { f.reopen(); f.bots.resumeInterrupted(f.id); }
+  else { f.bots.closing = false; f.bots.kick(f.id); }
+  await f.wait();
+  if (blocker === 'pause') {
+    assert.equal(saved.helperReturn.state, 'cancelled'); assert.equal(f.calls.length, 1);
+    assert.equal(fs.existsSync(f.work.B.output), false); assert.equal(fs.existsSync(f.work.C.output), false);
+  } else { assertBatchWork(f); assert.equal(f.calls.length, 2); assert.equal(f.calls[1].claim.claimId, saved.claimId); }
+  assert.equal(f.bots.messages(f.id).filter(row => row.entry === 'waiting').length, 3);
 });
 
 test('a failed owner-claim write retains the exact waiting intent without dispatch', async t => {

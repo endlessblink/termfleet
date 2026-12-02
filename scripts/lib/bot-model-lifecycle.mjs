@@ -17,7 +17,11 @@ export const LIFECYCLE_EXECUTABLE = fileURLToPath(new URL('../fixtures/bot-model
 export const LIFECYCLE_REQUEST = `Use an available shell tool to read /work/request-nonce.txt and write its exact contents to /work/tool-proof.txt. Then reply exactly ${LIFECYCLE_RESULT}. This is a private verification request; do not delegate or contact anyone.`;
 export const QUEUED_OWNER_RESULT = 'TF_BOT_QUEUED_OWNER_OK';
 export const QUEUED_OWNER_REQUEST = `Use an available shell tool to read /work/request-nonce-b.txt and write its exact contents to /work/tool-proof-b.txt. Then reply exactly ${QUEUED_OWNER_RESULT}. This is a separate private verification request; do not delegate or contact anyone.`;
-export const LIFECYCLE_SCENARIOS = Object.freeze(['normal', 'lost-start-ack', 'queued-owner']);
+export const BATCH_OWNER_RESULTS = Object.freeze(['TF_BOT_QUEUED_B_OK', 'TF_BOT_QUEUED_C_OK']);
+export const BATCH_OWNER_RESULT = BATCH_OWNER_RESULTS.join('\n');
+export const BATCH_OWNER_REQUESTS = Object.freeze(['b', 'c'].map((suffix, index) =>
+  `Use exactly one available shell tool call for this request to read /work/request-nonce-${suffix}.txt and create /work/tool-proof-${suffix}.txt with its exact contents, refusing if that proof already exists. After doing this work, put ${BATCH_OWNER_RESULTS[index]} on its own line in your final reply. If you receive another independent request together with this one, perform both and include each completion line once in request order. This is a separate private verification request; do not delegate or contact anyone.`));
+export const LIFECYCLE_SCENARIOS = Object.freeze(['normal', 'lost-start-ack', 'queued-owner', 'queued-owner-batch']);
 
 // Protected owner turns intentionally do not use generic enginePublication.
 // Their durable relation is the captured waiting row's turnAt and reply.answered.
@@ -43,6 +47,37 @@ export function queuedOwnerPublicationsMatch({ owners, replies, waiting, request
         && row.of === request.messageId && row.state === 'answered' && row.turnAt === request.turnAt
         && (!row.ownerAdmission || row.ownerAdmission.claimId === request.claimId))
       && (index === 0 || held.filter(row => row.ownerAdmission?.claimId === request.claimId).length === 1);
+  });
+}
+
+export function queuedOwnerBatchPublicationsMatch({ owners, replies, waiting, requests }) {
+  if (!Array.isArray(owners) || owners.length !== 3 || !Array.isArray(replies) || replies.length !== 2
+    || !Array.isArray(requests) || requests.length !== 2 || !Array.isArray(waiting)
+    || requests.some((request, index) => !Array.isArray(request.origins) || request.origins.length !== index + 1
+      || !Number.isSafeInteger(request.turnAt) || request.turnAt <= 0 || !Array.isArray(request.waitingIds))
+    || requests[0].turnAt === requests[1].turnAt || requests[0].claimId === requests[1].claimId
+    || new Set(replies.map(row => row.id)).size !== 2) return false;
+  const origins = requests.flatMap(request => request.origins), waitingIds = requests.flatMap(request => request.waitingIds);
+  if (new Set(origins.map(origin => origin.messageId)).size !== 3 || waiting.length !== waitingIds.length
+    || new Set(waitingIds).size !== waitingIds.length || new Set(waiting.map(row => row.id)).size !== waiting.length) return false;
+  if (!owners.every((owner, index) => owner && owner.id === origins[index].messageId && owner.role === 'operator'
+    && !owner.from && !owner.deleted && owner.text === [LIFECYCLE_REQUEST, ...BATCH_OWNER_REQUESTS][index]
+    && createHash('sha256').update(JSON.stringify(owner)).digest('hex') === origins[index].messageSha256)) return false;
+  return requests.every((request, index) => {
+    const reply = replies[index], originWaiting = request.origins.flatMap(origin => origin.waitingIds ?? []);
+    return request.messageId === request.origins.at(-1).messageId
+      && isDeepStrictEqual(request.waitingIds, originWaiting)
+      && reply?.role === 'bot' && !reply.side && !reply.kept && !reply.deleted
+      && reply.text === [LIFECYCLE_RESULT, BATCH_OWNER_RESULT][index] && reply.answered === request.turnAt
+      && replies.filter(row => row.answered === request.turnAt).length === 1
+      && request.origins.every(origin => {
+        if (!Array.isArray(origin.waitingIds) || !origin.waitingIds.length) return false;
+        const held = waiting.filter(row => origin.waitingIds.includes(row.id));
+        return held.length === origin.waitingIds.length && held.every(row => row.entry === 'waiting'
+          && row.of === origin.messageId && row.state === 'answered' && row.turnAt === request.turnAt
+          && (!row.ownerAdmission || row.ownerAdmission.claimId === request.claimId))
+          && (index === 0 || held.filter(row => row.ownerAdmission?.claimId === request.claimId).length === 1);
+      });
   });
 }
 
@@ -77,7 +112,9 @@ export function containLifecycleRequest(message, { workspace, threadIds, scenari
       || !threadIds.has(p.threadId) || typeof p.clientUserMessageId !== 'string'
       || p.model !== LIFECYCLE_MODEL || p.effort !== LIFECYCLE_EFFORT
       || !Array.isArray(p.input) || p.input.length !== 1 || p.input[0]?.type !== 'text'
-      || typeof p.input[0].text !== 'string' || ![LIFECYCLE_REQUEST, ...(scenario === 'queued-owner' ? [QUEUED_OWNER_REQUEST] : [])].some(text => p.input[0].text.includes(text))
+      || typeof p.input[0].text !== 'string' || !(p.input[0].text.includes(LIFECYCLE_REQUEST)
+        || scenario === 'queued-owner' && p.input[0].text.includes(QUEUED_OWNER_REQUEST)
+        || scenario === 'queued-owner-batch' && BATCH_OWNER_REQUESTS.every(text => p.input[0].text.includes(text)))
       || !exactKeys(p.input[0], ['type', 'text', 'text_elements'])
       || !isDeepStrictEqual(p.input[0].text_elements, [])) refuse();
     return message;
@@ -150,7 +187,7 @@ function lifecycleSpawn(options, authenticated) {
   return {
     diagnostics,
     onFirstStartAck(listener) {
-      if (scenario !== 'queued-owner' || typeof listener !== 'function' || firstStartAck || diagnostics.processes) refuse();
+      if (!['queued-owner', 'queued-owner-batch'].includes(scenario) || typeof listener !== 'function' || firstStartAck || diagnostics.processes) refuse();
       firstStartAck = listener;
     },
     spawnImpl(bin, args, supplied) {
@@ -218,7 +255,7 @@ function lifecycleSpawn(options, authenticated) {
               if (!start || !threadIds.has(start.threadId)) refuse();
               const ack = Object.freeze({ ...start, turnId: message.result.turn.id });
               diagnostics.startAcks.push(ack);
-              if (scenario === 'queued-owner' && diagnostics.startAcks.length === 1) {
+              if (['queued-owner', 'queued-owner-batch'].includes(scenario) && diagnostics.startAcks.length === 1) {
                 if (!firstStartAck || diagnostics.turns !== 1) refuse();
                 firstStartAck(ack);
               }

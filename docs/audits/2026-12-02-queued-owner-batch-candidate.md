@@ -1,7 +1,8 @@
 # Completing independent waiting owner requests
 
 State: in_progress; TF-248 / S2.39; reference termcontrol / termcontrol-web.
-Design only. No three-request experiment or production change is recorded here.
+Local implementation and verification are in progress; no deployment or
+actual-provider three-request result is established.
 
 ## Observed limitation
 
@@ -52,6 +53,9 @@ the existing native launch boundary rejects that scope.
   An intervening answer, reply, correction or approval prevents an invalid batch.
 - Crash after claim persistence or individual waiting-leader writes reconciles
   the same immutable claim and original IDs, without duplicate consumption.
+- Temporary canonical read, queue-write or unissued-marker-clear failures
+  preserve typed waiting identities and recover through the normal same-process
+  queue check after storage returns; a manual restart is not sufficient proof.
 - Late D before dispatch invalidates the existing fence; after dispatch it
   cannot expand or replay the accepted batch. Preserve factual work/outcomes.
 
@@ -62,3 +66,27 @@ not a crash before protected publication. Free-text supersession semantics,
 more than32 origins, historical rows lacking intent, physical phone delivery,
 and original terminal-start recovery remain separate gaps. No model calls,
 live chat sends or terminal lifecycle actions were made for this design review.
+
+## Causal baseline and release consequence
+
+The private business-work baseline now fails on the original implementation:
+B.sha256 is absent while C completes (`c8eb79b1e41f7426`). The first local
+candidate passes38 focused checks (`a4f6e10c2d370e01`); negative/recovery and
+native coverage are still being extended. This is not completion evidence.
+
+The same limitation also blocks TF247's release. The unchanged ordinary
+restart test passes1/1 on deployed05e7 (`26e3705e8ca347f5`) and fails0/1 on
+candidate d6dd (`6fa99e4d2f4febf6`), matching its D97 failure. Private metadata
+diagnostic `015d5d88a5b7d885` proves B remains held after C finishes; the next
+long job then enters queued protected admission, starts its third provider
+invocation, and correctly stays held after restart under the issued fence.
+The repair must complete B+C before that later job. Do not weaken uncertain
+replay protection or modify the test to accept missing work.
+
+Follow-up fault review reproduced canonical-sort read failure moving typed
+requests into generic blocked strings (`7356883a7a6ec4f7`), then cleared that
+boundary with four preservation/recovery checks (`69f5eb1231e5a5de`). A second
+retention-read RED (`49961cf48ba93c94`) exposed the same identity loss during
+refusal handling. Its partial-write faults also require same-process recovery
+when all waiting rows reopen but an unissued inflight marker remains. These
+storage-recovery cases are part of this repair and must pass before release.

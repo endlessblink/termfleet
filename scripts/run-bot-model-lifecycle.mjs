@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { defaultDaemonSocket } from './termfleetctl.mjs';
@@ -86,6 +86,12 @@ export function safeLifecycleEvidence(value = {}) {
       ...Object.fromEntries(['claimId', 'generationId', 'issuingTurnId', 'sessionId'].map(key => [key, uuid(request?.[key])])),
       promptDigest: hashes([request?.promptDigest])[0] ?? null,
       waitingIds: ids(request?.waitingIds), turnAt: timestamp(request?.turnAt),
+      ...(Array.isArray(request?.origins) ? { origins: request.origins.length <= 2 ? request.origins.map(origin => ({
+        messageId: ids([origin?.messageId])[0] ?? null, messageSha256: hashes([origin?.messageSha256])[0] ?? null,
+        waitingIds: ids(origin?.waitingIds), requestIds: Array.isArray(origin?.requestIds) && origin.requestIds.length <= 100
+          && origin.requestIds.every(id => typeof id === 'string' && /^R-\d+$/.test(id)) ? [...origin.requestIds] : [],
+      })) : [] } : {}),
+      ...(request?.batchDigest !== undefined ? { batchDigest: hashes([request.batchDigest])[0] ?? null } : {}),
       ...Object.fromEntries(['callerBound', 'callerRevoked', 'resultMatched', 'claimPreserved'].map(key => [key, request?.[key] === true])),
     })) : [],
     admissions: Array.isArray(value?.admissions) && value.admissions.length <= 2 ? value.admissions.map(admission => ({
@@ -93,6 +99,7 @@ export function safeLifecycleEvidence(value = {}) {
       grantState: ['granted', 'blocked', 'cancelled', 'claimed'].includes(admission?.grantState) ? admission.grantState : 'other',
       scopeKind: ['owner-request-v1', 'none'].includes(admission?.scopeKind) ? admission.scopeKind : 'other',
       ...Object.fromEntries(['originMatches', 'signedOwnerMatches', 'requestIdsMatch', 'canonicalOwnerPresent'].map(key => [key, admission?.[key] === true])),
+      ...(admission?.batchExact !== undefined ? { batchExact: admission.batchExact === true } : {}),
     })) : [],
     queue: { ...Object.fromEntries(['afterFirstAck', 'firstClaimUnchanged', 'previousCallerRefused'].map(key => [key, value?.queue?.[key] === true])),
       maxActive: number(value?.queue?.maxActive) },
@@ -104,25 +111,26 @@ export function safeLifecycleEvidence(value = {}) {
 }
 
 export function lifecycleEvidencePasses(first, second, scenario = 'normal') {
-  const count = scenario === 'queued-owner' ? 2 : 1;
+  const batch = scenario === 'queued-owner-batch', queued = scenario === 'queued-owner' || batch;
+  const count = queued ? 2 : 1, effects = batch ? 3 : count, owners = batch ? 3 : count;
   return LIFECYCLE_SCENARIOS.includes(scenario)
     && first?.accepted === true && first.ownerClaimPreserved === true && first.callerIssued === count
     && first.hostCallerBound === count && first.callerRevoked === count && first.originalPromptUsed === true
     && first.dispatches === count && first.policy?.processes === 1 && first.policy.turns === count
-    && first.policy.policyConfirmed === 1 && first.policy.refused === 0 && first.policy.toolCompleted === count
+    && first.policy.policyConfirmed === 1 && first.policy.refused === 0 && first.policy.toolCompleted === effects
     && first.policy.clientIds?.length === count && first.policy.nativeTurnIds?.length === count
     && first.policy.suppressedStartAcks === (scenario === 'lost-start-ack' ? 1 : 0)
     && (scenario === 'lost-start-ack'
       ? first.policy.historyReads >= 1 && first.policy.historyReads <= 100
         && isDeepStrictEqual(first.policy.historyTurnIds, first.policy.nativeTurnIds)
       : first.policy.historyReads === 0 && first.policy.historyTurnIds?.length === 0)
-    && first.toolEvents?.started === count && first.toolEvents.completed === count
+    && first.toolEvents?.started === effects && first.toolEvents.completed === effects
     && first.toolEvents.completedBeforeStart === 0 && first.toolEvents.startedAfterCompleted === 0
     && first.toolEvents.pendingAtReturn === 0
-    && first.canonical?.owners === count && first.canonical.replies === count && first.canonical.replyMatched === true
-    && first.canonical.ownerIds?.length === count && first.canonical.replyIds?.length === count
+    && first.canonical?.owners === owners && first.canonical.replies === count && first.canonical.replyMatched === true
+    && first.canonical.ownerIds?.length === owners && first.canonical.replyIds?.length === count
     && /^[0-9a-f]{64}$/.test(first.canonical.digest)
-    && isDeepStrictEqual(first.canonical.ownerStates, Array(count).fill('closed')) && first.sessionBound === true
+    && isDeepStrictEqual(first.canonical.ownerStates, Array(owners).fill('closed')) && first.sessionBound === true
     && first.ownerState === 'produced-unverified' && second?.ownerState === first.ownerState
     && Boolean(first.sessionId && first.generationId && first.ownerClaimId)
     && first.sessionId === second.sessionId && first.generationId === second.generationId && first.ownerClaimId === second.ownerClaimId
@@ -131,7 +139,24 @@ export function lifecycleEvidencePasses(first, second, scenario = 'normal') {
     && second.callerIssued === 0 && second.toolEvents?.started === 0 && second.toolEvents.completed === 0
     && second.toolEvents.pendingAtReturn === 0
     && isDeepStrictEqual(first.canonical, second.canonical)
-    && (scenario !== 'queued-owner' || queuedOwnerEvidencePasses(first, second));
+    && (!queued || queuedOwnerEvidencePasses(first, second))
+    && (!batch || queuedBatchEvidencePasses(first));
+}
+
+function queuedBatchEvidencePasses(first) {
+  const requests = first.requests;
+  if (!requests?.every((request, index) => request.origins?.length === index + 1)
+    || first.admissions?.[1]?.batchExact !== true || first.admissions[1].canonicalOwnerPresent !== true) return false;
+  const origins = requests.flatMap(request => request.origins), ids = origins.flatMap(origin => origin.requestIds);
+  const batch = { version: 1, anchorMessageId: requests[1].messageId,
+    origins: requests[1].origins.map(({ waitingIds, ...origin }) => origin) };
+  return new Set(origins.map(origin => origin.messageId)).size === 3
+    && ids.length >= 3 && new Set(ids).size === ids.length
+    && requests.every(request => request.messageId === request.origins.at(-1).messageId
+      && isDeepStrictEqual(request.waitingIds, request.origins.flatMap(origin => origin.waitingIds))
+      && request.origins.every(origin => origin.messageId && /^[a-f0-9]{64}$/.test(origin.messageSha256)
+        && origin.requestIds.length > 0 && origin.waitingIds.length > 0))
+    && requests[1].batchDigest === createHash('sha256').update(JSON.stringify(batch)).digest('hex');
 }
 
 function queuedOwnerEvidencePasses(first, second) {
@@ -192,8 +217,10 @@ export async function runAuthenticatedBotLifecycle(...args) {
     root = fs.mkdtempSync('/tmp/tf-bot-lifecycle-');
     const workspace = privateDirectory(path.join(root, 'workspace'));
     const nonce = randomUUID(); fs.writeFileSync(path.join(workspace, 'request-nonce.txt'), nonce, { mode: 0o600 });
-    const secondNonce = scenario === 'queued-owner' ? randomUUID() : null;
+    const secondNonce = ['queued-owner', 'queued-owner-batch'].includes(scenario) ? randomUUID() : null;
     if (secondNonce) fs.writeFileSync(path.join(workspace, 'request-nonce-b.txt'), secondNonce, { mode: 0o600 });
+    const thirdNonce = scenario === 'queued-owner-batch' ? randomUUID() : null;
+    if (thirdNonce) fs.writeFileSync(path.join(workspace, 'request-nonce-c.txt'), thirdNonce, { mode: 0o600 });
     const gatewaySocket = path.join(root, 'gateway.sock');
     phase = 'gateway';
     gateway = createModelGateway({ budget, privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, attemptLimit: BOT_LIFECYCLE_ATTEMPTS });
@@ -206,7 +233,8 @@ export async function runAuthenticatedBotLifecycle(...args) {
     const usedBeforeRestart = budget.snapshot().used;
     phase = 'restart_readback'; const second = await runWorker(root, 'readback', env);
     receipt.result = { lifecycle: lifecycleEvidencePasses(first, second, scenario),
-      proof: proofMatches(workspace, nonce) && (!secondNonce || proofMatches(workspace, secondNonce, '-b')),
+      proof: proofMatches(workspace, nonce) && (!secondNonce || proofMatches(workspace, secondNonce, '-b'))
+        && (!thirdNonce || proofMatches(workspace, thirdNonce, '-c')),
       restartNoCalls: budget.snapshot().used === usedBeforeRestart };
     // Worker emits only fixed booleans/counts, random IDs and content digests.
     // There are no prompts, tool args/output, model text, auth or headers here.
