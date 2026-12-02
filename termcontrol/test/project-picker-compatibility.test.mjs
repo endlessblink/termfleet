@@ -24,7 +24,7 @@ test('old bridge retains working group creation and clearly disables unsupported
    await page.keyboard.press('Escape');await page.locator('.addagent[data-project="freelance-desk"]').click();
    await page.locator('.newagent input[value=codex]').check();await page.locator('.newagent textarea').fill('Approved synthetic old-group work');
    assert.equal(await page.locator('.newagent .go').isDisabled(),false);await page.locator('.newagent .go').click();await page.locator('.newagent').waitFor({state:'detached'});
-   assert.deepEqual(calls,[{project:'freelance-desk',provider:'codex',task:'Approved synthetic old-group work'}]);
+   assert.equal(calls.length,1);const {attemptId,...body}=calls[0];assert.match(attemptId,/^[0-9a-f-]{36}$/i);assert.deepEqual(body,{project:'freelance-desk',provider:'codex',task:'Approved synthetic old-group work'});
    checkModules();await page.close();
   }
  }finally{await browser.close();}

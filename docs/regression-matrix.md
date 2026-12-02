@@ -1244,3 +1244,9 @@ Recovery-only UI increment d0683a4b is now served, not a repair of hosted input.
 Normal workspace defaults changed to the map, but the standalone verifier omitted compiled split-mode overrides. Its first echo was visibly typed into a note, so RED f311e1358ed802e0 never reached a restart and did not establish a daemon defect. Commit775ebfe5 forces Canvas2D/split mode and reset0 before either build branch, preserving isolated persisted pane identity. It retains all marker, same-session, app restart, daemon cold-restore and pixel assertions.
 
 Two focused guards pass after RED b4d960032f4088ee; full private standalone GREEN46252526efbd2c65 proves original-session reattach, retained output and fresh input after cold recovery. Four independent visual captures confirm rendered terminal marker progression; source review found no actionable defect. Full build-pressure guard retains an unrelated release-lock assertion failure. No production keeper or agent was restarted and this test binary was not installed. Installed release/live-chat evidence remains absent, so this private proof does not close the desktop-runtime issue or TF-192.
+
+### Phone send and launch receipts (TF-261, TF-262)
+
+- Known unmanaged Codex sessions cannot receive remote input: the bridge exposes the same refusal before composing, and the phone keeps the draft when the state changes. Guard: `agent-input-boundary.test.mjs` and the mobile draft case in `terminal-chat-layout.test.mjs`.
+- A missing response after a phone start is not authorization to start again. The authenticated bridge reserves one exact attempt and returns its saved result to that account. Guards: `project-launch-http.test.mjs` and the response-loss case in `project-picker.test.mjs`.
+- Scope: isolated browser and bridge. Does not imply a physical-phone launch, or recovery of an unconfirmed native launch.

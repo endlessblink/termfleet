@@ -33,3 +33,11 @@ test('lost agent write acknowledgement never retries or downgrades',t=>{
 test('explicit plain shell keyboard remains ordinary input',t=>{
  const {result,writes}=run(t,'shell');assert.equal(result.ok,true);assert.deepEqual(writes,[{type:'writeSession',id:'pane',data:'\r'}]);
 });
+test('remote availability rejects a known unmanaged Codex shell before input',async()=>{
+ const {phoneInputReach,inputReach}=await import('../bridge/agent-input.mjs');
+ assert.equal(typeof phoneInputReach,'function','phone availability has its own provenance check');
+ const legacy={...pane,managedAgentProvider:null};
+ assert.equal(phoneInputReach(legacy).code,'shared-shell');
+ assert.equal(inputReach(legacy).ok,true,'native and internal identity checks must not be changed by the phone guard');
+ assert.equal(phoneInputReach({...legacy,managedAgentProvider:'codex'}).ok,true);
+});

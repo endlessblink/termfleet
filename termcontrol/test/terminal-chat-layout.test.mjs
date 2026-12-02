@@ -73,3 +73,31 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
   }
  } finally { await browser.close(); }
 });
+
+test('phone disables unsupported Codex input but keeps a draft if reach changes',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:800},hasTouch:true});
+  const target=pane('input-case','Input case');
+  let reach={ok:false,code:'shared-shell'},sends=0;
+  await page.route('**/*',route=>{
+   const local=localAppModule(route);if(local)return local;
+   const url=new URL(route.request().url());
+   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+   if(url.pathname==='/api/panes')return route.fulfill({json:{panes:[target],daemon:true,view:'manual'}});
+   if(url.pathname==='/api/feed')return route.fulfill({json:{pane:{...target,inputReach:reach},events:[],reachedStart:true}});
+   if(url.pathname==='/api/send')sends++;
+   return route.fulfill({json:{}});
+  });
+  await page.goto('https://termcontrol.test/');
+  await page.locator('.pane[data-id="input-case"]').click({timeout:5000});
+  const box=page.locator('.composer textarea'),send=page.locator('.composer .send');
+  await page.waitForFunction(()=>document.querySelector('.composer textarea')?.readOnly===true);
+  assert(await send.isDisabled());
+  reach={ok:true};await page.waitForFunction(()=>document.querySelector('.composer textarea')?.readOnly===false,{},{timeout:12500});
+  await box.fill('Keep my draft');
+  reach={ok:false,code:'shared-shell'};await page.waitForFunction(()=>document.querySelector('.composer textarea')?.readOnly===true,{},{timeout:12500});
+  assert.equal(await box.inputValue(),'Keep my draft');
+  assert(await send.isDisabled());await box.press('Control+Enter');assert.equal(sends,0);
+ }finally{await browser.close();}
+});

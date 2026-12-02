@@ -2559,7 +2559,11 @@ document.addEventListener('click',async e=>{
   const back=document.createElement('div');back.className='newagent-back';
   back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('New agent','סוכן חדש')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div><fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
   const form=back.querySelector('form'),picker=form.querySelector('select'),task=form.querySelector('textarea'),go=form.querySelector('.go'),err=form.querySelector('.err'),providers=form.querySelector('.providers');
-  let catalog=null,starting=false,unconfirmed=false,legacyProject=null;
+  let catalog=null,starting=false,unconfirmed=false,legacyProject=null,attemptId=null;
+  const recheck=document.createElement('button');
+  recheck.type='button';recheck.className='cancel launch-recheck';recheck.hidden=true;
+  recheck.textContent=ui('Check this attempt','בדיקת ניסיון הפתיחה');
+  go.before(recheck);
   const fitDialog=()=>{const vv=window.visualViewport,height=vv?.height || innerHeight;Object.assign(back.style,{top:(vv?.offsetTop || 0)+'px',left:(vv?.offsetLeft || 0)+'px',width:(vv?.width || innerWidth)+'px',height:height+'px',right:'auto',bottom:'auto'});form.style.maxHeight=Math.max(120,height-32)+'px';};
   window.visualViewport?.addEventListener('resize',fitDialog);window.visualViewport?.addEventListener('scroll',fitDialog);window.addEventListener('resize',fitDialog);
   const close=()=>{document.removeEventListener('keydown',keys);window.visualViewport?.removeEventListener('resize',fitDialog);window.visualViewport?.removeEventListener('scroll',fitDialog);window.removeEventListener('resize',fitDialog);back.remove();if(plus.isConnected)plus.focus();};
@@ -2567,7 +2571,7 @@ document.addEventListener('click',async e=>{
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
   const updateNeeded=ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
   const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
-  const sync=()=>{const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
+  const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
   const legacyChoice=()=>{
     if(!plus.dataset.projectId)return null;
     const all=[...fleetPaneRecords.values()],owned=all.filter(p=>p.mapGroupId===plus.dataset.projectId && p.cwd && p.alive!==false);
@@ -2590,17 +2594,34 @@ document.addEventListener('click',async e=>{
     catalog={ready:true,projects:[selected],providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
     paintCatalog();task.focus();
   };
+  const uncertainText=()=>ui('The new terminal was not confirmed. Your prompt is kept here. Check this attempt or look in TermFleet before retrying.','פתיחת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו את ניסיון הפתיחה או במפת TermFleet לפני ניסיון נוסף.');
+  recheck.onclick=async()=>{
+    if(!attemptId || starting || !unconfirmed)return;
+    starting=true;sync();
+    try{
+      const response=await fetch('/api/spawn?attemptId='+encodeURIComponent(attemptId),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+      const result=await response.json();
+      if(!back.isConnected)return;
+      if(response.ok && result.ok===true && result.childPaneId){close();fleet(Boolean(focusedPane));return;}
+      if(response.status===502 && result.uncertain===false && result.error){
+        unconfirmed=false;attemptId=null;err.textContent=result.error;
+      }else err.textContent=uncertainText();
+    }catch{if(back.isConnected)err.textContent=uncertainText();}
+    finally{starting=false;sync();}
+  };
+
   picker.onchange=sync;task.oninput=sync;
   form.onsubmit=async event=>{
     event.preventDefault();if(go.disabled || starting)return;
     if(legacyProject && legacyChoice()?.project!==legacyProject){go.disabled=true;err.textContent=ui('That project changed. Refresh before starting.','הפרויקט השתנה. רעננו לפני פתיחת סוכן.');return;}
-    const request={...(legacyProject?{project:legacyProject}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim()};
+    attemptId=globalThis.crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(Number(c)^globalThis.crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16));
+    const request={...(legacyProject?{project:legacyProject}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim(),attemptId};
     starting=true;sync();go.textContent=ui('Starting…','מתחיל…');err.textContent='';form.querySelector('.cancel').disabled=true;
     try{
       const response=await fetch('/api/spawn',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(70000)});
       const result=await response.json();unconfirmed=Boolean(result.uncertain) || (response.ok && (!result.ok || !result.childPaneId));if(!response.ok || !result.ok || !result.childPaneId)throw new Error(result.error || ui('The new terminal was not confirmed. Check TermFleet before retrying.','יצירת המסוף לא אושרה. בדקו ב־TermFleet לפני ניסיון נוסף.'));
       close();fleet(Boolean(focusedPane));
-    }catch(error){if(['TimeoutError','TypeError','SyntaxError'].includes(error.name))unconfirmed=true;err.textContent=unconfirmed?ui('The new terminal was not confirmed. Your prompt is kept here. Check TermFleet before retrying.','יצירת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו ב־TermFleet לפני ניסיון נוסף.'):error.message;starting=false;sync();go.textContent=ui('Start','התחלה');form.querySelector('.cancel').disabled=false;}
+    }catch(error){if(['TimeoutError','TypeError','SyntaxError'].includes(error.name))unconfirmed=true;err.textContent=unconfirmed?uncertainText():error.message;starting=false;sync();go.textContent=ui('Start','התחלה');form.querySelector('.cancel').disabled=false;}
   };
   document.body.append(back);fitDialog();picker.focus();
   try{
@@ -6071,9 +6092,12 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       );
     }
     const composer=document.querySelector('.composer'),blocked=Boolean(d.ask) && mode!=='screen';
-    composer.classList.toggle('question-open',blocked);composer.querySelector('textarea').readOnly=blocked;composer.querySelector('.attach').disabled=blocked;
-    composer.querySelector('.send').disabled=blocked || !composer.querySelector('textarea').value.trim();
-    composer.querySelector('textarea').placeholder=blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
+    const sharedShell=d.pane.inputReach?.code==='shared-shell';
+    if(sharedShell)chatStatus.insertAdjacentHTML('beforeend',`<span class="connection-note" role="status">${ui('Send from the original terminal on your computer.','כדי לשלוח לסשן הזה, השתמשו בטרמינל המקורי במחשב.')}<\/span>`);
+    const noReply=blocked || sharedShell;
+    composer.classList.toggle('question-open',blocked);
+    composer.setReplyBlocked(noReply);
+    composer.querySelector('textarea').placeholder=sharedShell?ui('Send from the original terminal on your computer','לשליחה, השתמשו בטרמינל המקורי במחשב'):blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
     composer.querySelector('textarea').onclick=()=>{if(blocked)goQuestion();};
     const pendingAnswer=composer.querySelector('.pending-answer');pendingAnswer.hidden=!blocked;pendingAnswer.textContent=ui('Show answer choices','הצגת אפשרויות המענה');pendingAnswer.onclick=goQuestion;
     approvalHistory=approvalHistory.map(entry=>{
@@ -6942,11 +6966,18 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
 
   bar.saveDraft=()=>Object.assign(draftMemory,{text:box.value,start:box.selectionStart,end:box.selectionEnd,image});
   bar.releaseDraft=()=>{if(preview.src)URL.revokeObjectURL(preview.src);};
+  let replyBlocked = false;
+  bar.setReplyBlocked = blocked => {
+    replyBlocked = blocked;
+    box.readOnly = blocked;
+    bar.querySelector('.attach').disabled = blocked;
+    sync();
+  };
   const sync = () => {
     bar.saveDraft();
     box.style.height = 'auto';
     box.style.height = Math.min(box.scrollHeight, 140) + 'px';
-    btn.disabled = box.value.trim().length === 0 && !image;
+    btn.disabled = replyBlocked || (box.value.trim().length === 0 && !image);
   };
   box.value=draftMemory.text || '';
   box.setSelectionRange(draftMemory.start ?? box.value.length,draftMemory.end ?? box.value.length);
@@ -6974,6 +7005,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
   });
 
   const send = async (force = false) => {
+    if (replyBlocked || bar.dataset.sending) return;
     let text = box.value.trim();
     if (!text && !image) return;
     bar.dataset.sending='true';paintChatNavigation();
@@ -7033,7 +7065,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     }
     note('Delivered');
     setTimeout(() => { const n = document.querySelector('.sendstate'); if (n) n.remove(); }, 1400);
-    }finally{delete bar.dataset.sending;paintChatNavigation();}
+    }finally{delete bar.dataset.sending;sync();paintChatNavigation();}
   };
 
   // Context views are above the thread; the composer only handles the reply.

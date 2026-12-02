@@ -10,8 +10,43 @@ test('global new agent chooses a dormant exact project and provider, preserves d
   await page.locator('.newagent select').selectOption('paper-id');await page.locator('.newagent input[value=codex]').check();await page.locator('.newagent textarea').fill('Approved synthetic task');
   if(ready && process.env.TC_TEST_ARTIFACT_DIR)await page.screenshot({path:process.env.TC_TEST_ARTIFACT_DIR+'/project-picker.png'});
   assert.equal(await page.locator('.newagent .go').isDisabled(),!ready);assert.ok(await page.locator('.newagent').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
-  if(ready){await page.locator('.newagent .go').click();await page.locator('.newagent .err').filter({hasText:'project changed'}).waitFor();assert.equal(await page.locator('.newagent textarea').inputValue(),'Approved synthetic task');assert.equal(await page.locator('.newagent select').inputValue(),'paper-id');assert.deepEqual(calls[0],{projectId:'paper-id',provider:'codex',task:'Approved synthetic task'});fail=false;await page.locator('.newagent .go').click();await page.locator('.newagent').waitFor({state:'detached'});assert.equal(calls.length,2);}
+  if(ready){await page.locator('.newagent .go').click();await page.locator('.newagent .err').filter({hasText:'project changed'}).waitFor();assert.equal(await page.locator('.newagent textarea').inputValue(),'Approved synthetic task');assert.equal(await page.locator('.newagent select').inputValue(),'paper-id');const {attemptId,...request}=calls[0];assert.match(attemptId,/^[0-9a-f-]{36}$/i);assert.deepEqual(request,{projectId:'paper-id',provider:'codex',task:'Approved synthetic task'});fail=false;await page.locator('.newagent .go').click();await page.locator('.newagent').waitFor({state:'detached'});assert.equal(calls.length,2);}
   else{assert.equal(calls.length,0);await page.keyboard.press('Escape');await page.locator('.newagent').waitFor({state:'detached'});}
   checkModules();await page.close();
  }}finally{await browser.close();}
+});
+
+test('phone recovers lost launch reply without sending another start',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:320,height:760},isMobile:true,hasTouch:true});
+  const p={id:'desk',sessionId:'session',project:'termfleet',provider:'codex',turn:'idle',alive:true};
+  const calls=[];let attempt;
+  await page.route('**/*',route=>{
+   const module=localAppModule(route);if(module)return module;
+   const u=new URL(route.request().url()),req=route.request();
+   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+   if(u.pathname==='/api/panes')return route.fulfill({json:{panes:[p],daemon:true}});
+   if(u.pathname==='/api/projects')return route.fulfill({json:{ready:true,projects:[{id:'saved',name:'TermFleet',cwd:'/termfleet'}],providers:[{id:'codex',name:'Codex'}]}});
+   if(u.pathname==='/api/spawn'){
+    calls.push(req.method());
+    if(req.method()==='POST'){attempt=req.postDataJSON().attemptId;return route.abort();}
+    assert.equal(u.searchParams.get('attemptId'),attempt);
+    return route.fulfill({json:{ok:true,childPaneId:'terminal-original'}});
+   }
+   return route.fulfill({json:{}});
+  });
+  await page.goto('https://termcontrol.test/');
+  await page.locator('.global-new-agent').click();
+  await page.locator('.newagent select').selectOption('saved');
+  await page.locator('.newagent textarea').fill('Do not duplicate this task.');
+  await page.locator('.newagent .go').click();
+  const recheck=page.locator('.newagent .launch-recheck');
+  await recheck.waitFor({timeout:5000});
+  assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
+  assert.equal(await page.locator('.newagent .go').isDisabled(),true);
+  await recheck.click();
+  await page.locator('.newagent').waitFor({state:'detached'});
+  assert.deepEqual(calls,['POST','GET']);
+ }finally{await browser.close();}
 });
