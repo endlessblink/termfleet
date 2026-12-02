@@ -1,0 +1,71 @@
+// Presentation only: mutation capabilities stay in the existing session handlers.
+const phone='(max-width:600px)';
+export const loadedChatMatches=(rows,query)=>{const q=query.trim().toLocaleLowerCase();return q?[...rows].filter(row=>row.textContent.toLocaleLowerCase().includes(q)):[]};
+export const commandDraft=(pane,command)=>{
+ const text=command.trim();
+ if(!text||/[\r\n\x00-\x1f\x7f]/.test(text)||pane.inputReach?.ok!==true||pane.alive===false)return null;
+ if(pane.provider==='shell')return !pane.producing&&pane.turn!=='working'&&pane.turn!=='waiting'?text:null;
+ if(!['claude','codex'].includes(pane.provider)||pane.producing||['working','waiting'].includes(pane.turn))return null;
+ const body=text.replace(/^!\s*/,'');return body?'!'+body:null;
+};
+export function mountMobileSessionControls({header,main,ui,current,closeSession,stageCommand,stopSession}) {
+ header.querySelector('.mobile-session-controls')?.remove();
+ document.querySelector('#mobile-session-sheet')?.remove();
+ const button=document.createElement('button');button.type='button';button.className='mobile-session-controls';button.textContent=ui('Session controls','שליטה בסשן');button.setAttribute('aria-haspopup','dialog');header.append(button);
+ const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+ button.onclick=()=>{
+  const opening=current();if(!opening||!matchMedia(phone).matches)return;
+  const pin=opening.id;
+  const now=()=>{const value=current();return value?.id===pin?value:null};
+  const dialog=el('dialog');dialog.id='mobile-session-sheet';dialog.dir=document.documentElement.dir==='rtl'?'rtl':'ltr';dialog.setAttribute('aria-labelledby','mobile-session-title');
+  document.body.append(dialog);const initial=ui('Session controls','שליטה בסשן');
+  const dismiss=()=>dialog.close();dialog.onclose=()=>{dialog.remove();button.focus({preventScroll:true})};
+  const action=(label,fn,detail='',danger=false)=>{const b=el('button');b.type='button';b.append(el('span',label));if(detail)b.append(el('small',detail));if(danger)b.className='mobile-session-danger';b.onclick=fn;return b};
+  const panel=(title,...content)=>{
+   const h=el('div');h.className='mobile-session-titlebar';
+   const heading=el('h2',title);heading.id='mobile-session-title';
+   const x=action('×',dismiss);x.setAttribute('aria-label',ui('Dismiss menu','סגירת התפריט'));h.append(heading,x);
+   dialog.replaceChildren(h,...content);
+  };
+  const caption=text=>{const p=el('p',text);p.className='mobile-session-note';return p};
+  const prev=()=>action(ui('Back to session controls','חזרה לשליטה בסשן'),menu);
+  const pinnedAction=fn=>()=>{const pane=now();if(!pane)return dismiss();fn(pane)};
+  const form=(title,label,commit,note,submit)=>{
+   const wrap=el('form'),l=el('label',label),field=el('input');field.required=true;field.maxLength=240;field.dir='auto';l.append(field);
+   const go=el('button',commit);go.type='submit';
+   const status=caption('');status.setAttribute('role','status');wrap.append(l,go,status);
+   wrap.onsubmit=e=>{e.preventDefault();if(!field.value.trim())return;const pane=now();if(!pane)return dismiss();submit(field.value,status,pane)};
+   panel(title,caption(note),wrap,prev());field.focus();
+  };
+  const labels={search:ui('Find in conversation','חיפוש בשיחה'),command:ui('Run a command','הרצת פקודה'),details:ui('Session details','פרטי הסשן'),stop:ui('Stop current work','עצירת הפעולה הנוכחית'),close:ui('Close terminal…','סגירת מסוף…')};
+  const menu=()=>{
+   const name=caption(opening.label);name.dir='auto';
+   panel(initial,name,
+    action(labels.search,()=>form(labels.search,ui('Text to find','טקסט לחיפוש'),ui('Find','חיפוש'),ui('Searches the messages currently loaded in this conversation.','החיפוש בהודעות שנטענו בשיחה הזו.'),(text,status)=>{
+      const matches=loadedChatMatches(main.querySelectorAll('.msg .bubble'),text);
+      if(!matches.length){status.textContent=ui('No match in the loaded messages. To search earlier messages, load them first.','לא נמצאה התאמה. כדי לחפש בהודעות קודמות, יש לטעון אותן קודם.');return}
+      const match=matches.at(-1);dismiss();match.setAttribute('tabindex','-1');match.focus({preventScroll:true});requestAnimationFrame(()=>match.scrollIntoView({block:'center'}));
+    })),
+    action(labels.command,()=>form(labels.command,ui('Command','פקודה'),ui('Review in composer','העברה לשדה ההודעה'),ui('Nothing runs until you send it.','שום דבר לא רץ עד שלוחצים על שליחה.'),(text,status,pane)=>{
+      const input=commandDraft(pane,text);
+      if(!input){status.textContent=ui('Commands are not available for this session right now.','אי אפשר להריץ פקודה בסשן הזה כרגע.');return}
+      const focus=stageCommand(pin,input);
+      if(!focus){status.textContent=ui('Keep your current draft, or clear it before adding a command.','יש טיוטה פתוחה או שדה חסום. הטיוטה נשארה ללא שינוי.');return}
+      dialog.onclose=()=>{dialog.remove();focus.focus({preventScroll:true})};dismiss();
+    })),
+    action(labels.stop,pinnedAction(pane=>{
+      if(pane.inputReach?.ok!==true||pane.alive===false){panel(labels.stop,caption(ui('This session cannot be stopped from here.','אי אפשר לעצור את הסשן הזה מכאן.')),prev());return}
+      panel(labels.stop,caption(ui('The session stays open.','הסשן נשאר פתוח.')),action(ui('Stop current action','עצירת הפעולה'),pinnedAction(fresh=>{if(fresh.inputReach?.ok!==true||fresh.alive===false)return dismiss();dismiss();stopSession(pin)})),prev());
+    }),ui('Keeps the session open','הסשן נשאר פתוח')),
+    action(labels.details,pinnedAction(pane=>{const meta=caption(pane.meta);meta.dir='auto';const items=[];
+     for(const [selector,label] of [['[data-chat-step="-1"]',ui('Previous conversation','השיחה הקודמת')],['[data-chat-step="1"]',ui('Next conversation','השיחה הבאה')],['.theme-toggle',ui('Switch appearance','החלפת תצוגה בהירה או כהה')]]){
+       const target=header.querySelector(selector);if(!target||target.disabled)continue;items.push(action(label,()=>{dismiss();header.querySelector(selector)?.click()}));
+     }
+     panel(labels.details,name,meta,...items,prev())})),
+    action(labels.close,pinnedAction(()=>{dialog.onclose=()=>dialog.remove();dismiss();closeSession(pin,button)}),ui('Ends the session','מסיים את הסשן'),true)
+   );
+  };
+  menu();dialog.showModal();
+ };
+ return ()=>{button.remove();document.querySelector('#mobile-session-sheet')?.remove()};
+}

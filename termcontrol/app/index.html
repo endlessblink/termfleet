@@ -2185,6 +2185,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
+import { mountMobileSessionControls } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
 import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
@@ -3640,6 +3641,7 @@ function wireListFolders(container,onPhone){
   container.addEventListener('dragend',()=>{dragId=null;container.querySelectorAll('.folder-drop').forEach(x=>x.classList.remove('folder-drop'));});
 }
 let lastFleetSub='';
+let unmountMobileSessionControls;
 async function fleet(background=false,{fromCache=false}={}) {
   if(background && !focusedPane && otherView!=='bot' && otherView!=='group')return;
   if(fromCache && !lastFleetData)fromCache=false;
@@ -3654,6 +3656,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   clearInterval(timer);
   releaseChatScroll?.();
   releaseChatWake?.();
+  unmountMobileSessionControls?.();
   document.body.classList.remove('chat');
   document.querySelector('.composer')?.remove();
   document.querySelector('.askbox')?.remove();
@@ -5993,6 +5996,22 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   focusedPane=id;markSeen(id);
   document.body.classList.add('chat');
   const mine = ++view;
+  let mobilePane=null;
+  const controlsHeader=title.closest('header');
+  unmountMobileSessionControls?.();
+  unmountMobileSessionControls=mountMobileSessionControls({
+    header:controlsHeader,main,ui,
+    current:()=>mine===view&&focusedPane===id?mobilePane:null,
+    closeSession:(pane,returnFocus)=>{if(mine===view&&focusedPane===pane&&mobilePane)confirmClose(pane,mobilePane.label,returnFocus)},
+    stopSession:pane=>{if(mine===view&&focusedPane===pane)document.querySelector('.composer[data-recipient="'+CSS.escape(pane)+'"] [data-key="interrupt"]')?.click()},
+    stageCommand:(pane,text)=>{
+      if(mine!==view||focusedPane!==pane)return null;
+      const composer=document.querySelector('.composer[data-recipient="'+CSS.escape(pane)+'"]');
+      const field=composer?.querySelector('textarea');
+      if(!field||field.readOnly||field.value.trim()||composer.dataset.sending||!composer.querySelector('.attached')?.hidden)return null;
+      field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));return field;
+    }
+  });
   if(!sideContent.querySelector('.fleet-content'))fleet(true);
   clearInterval(fleetTimer);fleetTimer=setInterval(()=>fleet(Boolean(focusedPane)),15000);
   clearInterval(timer);
@@ -6052,6 +6071,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     checkVersion(d.version);
     if (d.error) { main.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
     const named=paneHeadline(d.pane);
+    mobilePane={...d.pane,id,label:named.headline,meta:named.projectName+' · '+d.pane.provider};
+
     title.innerHTML = `<span class="head-avatar" aria-hidden="true">${blobSvg(d.pane,36)}</span><bdi class="chat-project" dir="auto">${esc(named.headline)}</bdi>`
       + (d.producing
           ? '<span class="headlive"><span class="dot producing" aria-hidden="true"></span>live</span>'
