@@ -1,0 +1,12 @@
+/* All alternatives use existing renderers, icons, tokens and action guards. */
+.fleet-content[data-tab=terminals] .pane{direction:rtl;text-align:right}
+.fleet-content[data-tab=terminals] .pane .row1{justify-content:flex-start}
+.fleet-content[data-tab=terminals] .pane .project{flex:0 1 auto;width:fit-content;max-width:100%;text-align:start;overflow-wrap:anywhere}
+.fleet-content[data-tab=terminals] .pane .row2{direction:rtl;justify-content:flex-start;text-align:right}
+.fleet-content[data-tab=terminals] .pane .project{font-weight:400;color:var(--q-name,var(--muted));font-size:14px;line-height:1.55}
+.fleet-content[data-tab=terminals] .pane.selected .project{font-weight:400;color:var(--text)}
+.fleet-content[data-tab=terminals] .pane .row-state{display:inline-flex;align-items:center;gap:10px;font-weight:400;font-size:12px;line-height:1.5}
+.fleet-content[data-tab=terminals] .pane .row-state .rs-words{font-weight:400;color:var(--muted)}
+.fleet-content[data-tab=terminals] .pane .row-state[data-s=needs-you] .rs-words{color:var(--accent)}
+.fleet-content[data-tab=terminals] .pane .rs-mark{margin:0;flex:none}
+.fleet-content[data-tab=terminals] .pane .row2{padding-top:2px;gap:10px}

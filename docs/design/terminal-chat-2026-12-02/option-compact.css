@@ -1,0 +1,7 @@
+/* B: an understated navigation rail, with fewer wraps and more names in view. */
+.fleet-content[data-tab=terminals] .pane{min-height:44px;padding:8px 14px;gap:10px;border-radius:6px}
+.fleet-content[data-tab=terminals] .pane .avatar-slot,
+.fleet-content[data-tab=terminals] .pane .avatar-slot svg.creature{width:22px;height:22px}
+.fleet-content[data-tab=terminals] .pane .project{font-size:13.5px;line-height:1.5}
+.fleet-content[data-tab=terminals] .pane .row2{margin-top:4px}
+.fleet-content[data-tab=terminals] .pane.selected{background:var(--q-hover)}

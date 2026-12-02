@@ -1,0 +1,37 @@
+/* Review candidate only. Native renderers, identity icons, palette and controls stay intact. */
+html body{height:calc(100dvh - 22px);min-height:0;max-height:calc(100dvh - 22px)}
+body.chat:not(.bot-view) main{max-width:760px;padding:24px 24px 20px}
+body.chat:not(.bot-view) main .msg{margin-bottom:26px}
+body.chat:not(.bot-view) main .rich{line-height:1.7}
+body.chat:not(.bot-view) .composer{margin-bottom:14px}
+/* The native grid currently auto-places one terminal before the tools. Reserve both tool rows. */
+.fleet-content[data-tab=terminals]>*{order:2}
+.fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
+.fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
+.fleet-content[data-tab=terminals]::after{grid-row:2}
+.fleet-content[data-tab=terminals] .pane{height:auto;min-height:78px;padding:18px 20px;gap:14px;border:0;border-radius:10px}
+.fleet-content[data-tab=terminals] .pane .project{font-size:15px;line-height:1.5;font-weight:400;display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset}
+.fleet-content[data-tab=terminals] .pane.selected .project{font-weight:500}
+.fleet-content[data-tab=terminals] .pane .row2{margin-top:4px}
+.fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)) .row2,
+.fleet-content[data-tab=terminals] .pane .when,
+.fleet-content[data-tab=terminals] .pane .row2 .provider{display:none}
+.fleet-content[data-tab=terminals] .pane .avatar-slot,
+.fleet-content[data-tab=terminals] .pane .avatar-slot svg.creature{width:30px;height:30px;flex:none}
+@media(min-width:1000px){
+ body.chat:not(.bot-view){grid-template-columns:320px minmax(0,1fr)}
+ body.chat:not(.bot-view) header{padding-inline:24px}
+ body.chat:not(.bot-view) header>#nav+div{text-align:start}
+ body.chat:not(.bot-view) header h1{justify-content:flex-start}
+ body.chat:not(.bot-view) header .sub{max-width:none;text-align:left}
+ :root:dir(rtl) body.chat:not(.bot-view) header .sub{text-align:right}
+}
+@media(max-width:999px){
+ body.chat:not(.bot-view) header{min-height:96px;padding:10px 54px 12px;background:var(--bg);align-items:flex-start}
+ body.chat:not(.bot-view) header h1{flex-direction:row;justify-content:center;gap:8px;min-height:40px;text-align:start}
+ body.chat:not(.bot-view) header .chat-project{text-align:start;font-size:14px;line-height:1.35}
+ body.chat:not(.bot-view) header .head-avatar,body.chat:not(.bot-view) header .head-avatar svg.creature{width:32px;height:32px}
+ body.chat:not(.bot-view) header .sub{margin-top:6px;line-height:1.5}
+ body.chat:not(.bot-view) main{padding:20px 12px 16px}
+ body.chat:not(.bot-view) main .msg{margin-bottom:22px}
+}

@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T05:45:26.443Z",
+  "updatedAt": "2026-12-02T07:39:04.561Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23039,6 +23039,85 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Frozen original0/2 32027519b9eff692; exact preflight signed-out0/2 2f13697cfa369260; after isolated inputs actual fake starts but old hidden selector0/2 caa03020df13cb6c. Final builder2/2 b0bf56962480aa55 and independent root2/2 ece90b9c971871f1 with same-PID SIGTERM/exit/no-late-result, existing tap-size/timing preserved. Independent reviewer verifies existing05e7 UI contract and private boundary; no product edits or actual calls. Ratchet only these2 rows57 to55; broader gate pending."
+        }
+      ]
+    },
+    {
+      "id": "TF-250",
+      "title": "Terminal chat list is crowded and wastes vertical space",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "desktop-runtime",
+      "matrixRefs": [],
+      "symptom": "Fixed row heights waste phone space; English continuations align incorrectly and status labels crowd icons",
+      "rootCause": "",
+      "guard": "Headless native-page desktop and phone layout regression plus visual comparison",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T07:39:03.771Z",
+          "note": "Exact candidate305151d6 native browser test fails old05e7 and passes new; six locale/viewport cases plus four navigation cases; production screenshots independently reviewed. See release-progress.md."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T07:39:04.198Z",
+          "note": "5f88232c extracts native row CSS and applies selected Soft rows without changing renderers, identities or actions."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Implement approved soft rows and verify shipped phone assets",
+      "history": [
+        {
+          "at": "2026-12-02T07:32:26.149Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T07:33:33.281Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Owner screenshots and actual UI reproduce spacing and wrapping; browser regression selected."
+        },
+        {
+          "at": "2026-12-02T07:33:33.650Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Fixed heights reserve blank space regardless of title length."
+        },
+        {
+          "at": "2026-12-02T07:33:55.983Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Preview browser assertions lock content-driven row height and left-aligned English continuation with native icons; production regression in preparation."
+        },
+        {
+          "at": "2026-12-02T07:33:56.437Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Extracting terminal row CSS and applying approved Soft rows only."
+        },
+        {
+          "at": "2026-12-02T07:39:03.772Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact candidate305151d6 native browser test fails old05e7 and passes new; six locale/viewport cases plus four navigation cases; production screenshots independently reviewed. See release-progress.md."
+        },
+        {
+          "at": "2026-12-02T07:39:04.198Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "5f88232c extracts native row CSS and applies selected Soft rows without changing renderers, identities or actions."
+        },
+        {
+          "at": "2026-12-02T07:39:04.561Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Build and focused checks pass; isolated release built; full release gate and delivered phone proof pending."
         }
       ]
     }

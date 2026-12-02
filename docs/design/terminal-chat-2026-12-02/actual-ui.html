@@ -1166,6 +1166,8 @@ main .fleet-content{padding:0 10px}
 .projhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;font-size:13px;font-weight:500;letter-spacing:0;opacity:1;color:var(--muted)}
 .projhead .group-color{width:8px;height:8px;border-radius:50%}
 .group-rows{display:flex;flex-direction:column;gap:2px}
+</style>
+<style>/* Existing terminal row presentation, extracted without changing cascade order. */
 .pane,.pane.waiting,.pane.idle{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;height:72px;padding:8px;margin:0;border:0;border-radius:12px;background:transparent;text-align:start}
 .pane::before{display:none}
 .pane:hover{background:var(--surface)}
@@ -1195,6 +1197,8 @@ main .fleet-content{padding:0 10px}
 .pane[data-state=sleeping]{opacity:.78}
 .pane[data-state=sleeping] .state-dot{background:transparent;box-shadow:inset 0 0 0 1.5px var(--dim)}
 @media(prefers-reduced-motion:reduce){.pane .state-dot{animation:none!important}}
+</style>
+<style>
 /* Row states, shared by bot and terminal rows: mark + colour + words. */
 .row-state{flex:none;display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;line-height:16px;white-space:nowrap;color:var(--rs,var(--dim))}
 .row-state[data-s=working]{--rs:var(--text)}.row-state[data-s=agents]{--rs:var(--terminals)}.row-state[data-s=needs-you]{--rs:var(--accent)}.row-state[data-s=done]{--rs:var(--ready)}.row-state[data-s=idle],.row-state[data-s=stalled]{--rs:var(--dim);font-weight:400}
@@ -1476,7 +1480,7 @@ body.chat main .qform .q-opt{border:1px solid var(--line);border-radius:14px;min
 .startup-scope-notice{font-size:13px;color:var(--su-text-3);padding:0 16px 14px;margin:0}
 .startup-scope-notice:empty{display:none}
 
-#preview-safety{position:fixed;bottom:0;inset-inline:0;z-index:200;background:var(--bg);border-top:1px solid var(--line);color:var(--q-mid);font:11px/22px var(--ui);text-align:center;height:22px;pointer-events:none}body{height:calc(100dvh - 22px)}</style></head>
+#preview-safety{position:fixed;bottom:0;inset-inline:0;z-index:200;background:var(--bg);border-top:1px solid var(--line);color:var(--q-mid);font:11px/22px var(--ui);text-align:center;height:22px;pointer-events:none}</style></head>
 <body>
 <aside id="fleet-side" aria-label="Agents"><div class="side-heading">TermControl <span class="side-count"></span></div><div class="side-content"></div></aside>
 <aside id="side-asks" hidden aria-label="Your requests"></aside>
@@ -2243,6 +2247,49 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 .ask-steps>li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-weight:400}
 .ask-steps>li::before{content:counter(q);color:var(--accent);font-weight:500}
 </style>
+<style>/* Approved soft terminal chat; native renderers, identity icons and controls remain unchanged. */
+body.chat:not(.bot-view) main{max-width:760px;padding:24px 24px 20px}
+body.chat:not(.bot-view) main .msg{margin-bottom:26px}
+body.chat:not(.bot-view) main .rich{line-height:1.7}
+body.chat:not(.bot-view) .composer{margin-bottom:14px}
+/* Reserve both toolbar rows before the terminal list. */
+.fleet-content[data-tab=terminals]>*{order:2}
+.fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
+.fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
+.fleet-content[data-tab=terminals]::after{grid-row:2}
+.fleet-content[data-tab=terminals] .pane{height:auto;min-height:44px;padding:10px 16px;gap:12px;border:0;border-radius:10px;direction:rtl;text-align:right}
+.fleet-content[data-tab=terminals] .pane .row1{justify-content:flex-start}
+/* A fit-content block anchors short names right; dir=auto makes English continuation lines read left. */
+.fleet-content[data-tab=terminals] .pane .project{flex:0 1 auto;width:fit-content;max-width:100%;font-size:14px;line-height:1.55;font-weight:400;color:var(--q-name,var(--muted));display:block;overflow:visible;white-space:normal;overflow-wrap:anywhere;text-align:start;-webkit-line-clamp:unset}
+.fleet-content[data-tab=terminals] .pane.selected .project{font-weight:400;color:var(--text)}
+.fleet-content[data-tab=terminals] .pane .row2{margin-top:2px;padding-top:2px;gap:10px;direction:rtl;justify-content:flex-start;text-align:right}
+.fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)) .row2,
+.fleet-content[data-tab=terminals] .pane .when,
+.fleet-content[data-tab=terminals] .pane .row2 .provider{display:none}
+.fleet-content[data-tab=terminals] .pane .avatar-slot,
+.fleet-content[data-tab=terminals] .pane .avatar-slot svg.creature{width:26px;height:26px;flex:none}
+.fleet-content[data-tab=terminals] .pane .row-state{display:inline-flex;align-items:center;gap:10px;font-weight:400;font-size:12px;line-height:1.5}
+.fleet-content[data-tab=terminals] .pane .row-state .rs-words{font-weight:400;color:var(--muted)}
+.fleet-content[data-tab=terminals] .pane .row-state[data-s=needs-you] .rs-words{color:var(--accent)}
+.fleet-content[data-tab=terminals] .pane .rs-mark{margin:0;flex:none}
+@media(min-width:1000px){
+ body.chat:not(.bot-view){grid-template-columns:320px minmax(0,1fr)}
+ body.chat:not(.bot-view) header{padding-inline:24px}
+ body.chat:not(.bot-view) header>#nav+div{text-align:start}
+ body.chat:not(.bot-view) header h1{justify-content:flex-start}
+ body.chat:not(.bot-view) header .sub{max-width:none;text-align:left}
+ :root:dir(rtl) body.chat:not(.bot-view) header .sub{text-align:right}
+}
+@media(max-width:999px){
+ body.chat:not(.bot-view) header{min-height:96px;padding:10px 54px 12px;background:var(--bg);align-items:flex-start}
+ body.chat:not(.bot-view) header h1{flex-direction:row;justify-content:center;gap:8px;min-height:40px;text-align:start}
+ body.chat:not(.bot-view) header .chat-project{text-align:start;font-size:14px;line-height:1.35}
+ body.chat:not(.bot-view) header .head-avatar,body.chat:not(.bot-view) header .head-avatar svg.creature{width:32px;height:32px}
+ body.chat:not(.bot-view) header .sub{margin-top:6px;line-height:1.5}
+ body.chat:not(.bot-view) main{padding:20px 12px 16px}
+ body.chat:not(.bot-view) main .msg{margin-bottom:22px}
+}
+</style>
 <header role="banner">
   <nav id="nav" aria-label="Back"></nav>
   <div style="min-width:0">
@@ -2259,14 +2306,52 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 
 
 
-<div id="preview-safety" role="status">Actual app UI · sample conversations · nothing reaches live terminals</div><script>// Synthetic transport for a standalone copy of the real UI. No live requests.
+<style>/* Review candidate only. Native renderers, identity icons, palette and controls stay intact. */
+html body{height:calc(100dvh - 22px);min-height:0;max-height:calc(100dvh - 22px)}
+body.chat:not(.bot-view) main{max-width:760px;padding:24px 24px 20px}
+body.chat:not(.bot-view) main .msg{margin-bottom:26px}
+body.chat:not(.bot-view) main .rich{line-height:1.7}
+body.chat:not(.bot-view) .composer{margin-bottom:14px}
+/* The native grid currently auto-places one terminal before the tools. Reserve both tool rows. */
+.fleet-content[data-tab=terminals]>*{order:2}
+.fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
+.fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
+.fleet-content[data-tab=terminals]::after{grid-row:2}
+.fleet-content[data-tab=terminals] .pane{height:auto;min-height:78px;padding:18px 20px;gap:14px;border:0;border-radius:10px}
+.fleet-content[data-tab=terminals] .pane .project{font-size:15px;line-height:1.5;font-weight:400;display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset}
+.fleet-content[data-tab=terminals] .pane.selected .project{font-weight:500}
+.fleet-content[data-tab=terminals] .pane .row2{margin-top:4px}
+.fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)) .row2,
+.fleet-content[data-tab=terminals] .pane .when,
+.fleet-content[data-tab=terminals] .pane .row2 .provider{display:none}
+.fleet-content[data-tab=terminals] .pane .avatar-slot,
+.fleet-content[data-tab=terminals] .pane .avatar-slot svg.creature{width:30px;height:30px;flex:none}
+@media(min-width:1000px){
+ body.chat:not(.bot-view){grid-template-columns:320px minmax(0,1fr)}
+ body.chat:not(.bot-view) header{padding-inline:24px}
+ body.chat:not(.bot-view) header>#nav+div{text-align:start}
+ body.chat:not(.bot-view) header h1{justify-content:flex-start}
+ body.chat:not(.bot-view) header .sub{max-width:none;text-align:left}
+ :root:dir(rtl) body.chat:not(.bot-view) header .sub{text-align:right}
+}
+@media(max-width:999px){
+ body.chat:not(.bot-view) header{min-height:96px;padding:10px 54px 12px;background:var(--bg);align-items:flex-start}
+ body.chat:not(.bot-view) header h1{flex-direction:row;justify-content:center;gap:8px;min-height:40px;text-align:start}
+ body.chat:not(.bot-view) header .chat-project{text-align:start;font-size:14px;line-height:1.35}
+ body.chat:not(.bot-view) header .head-avatar,body.chat:not(.bot-view) header .head-avatar svg.creature{width:32px;height:32px}
+ body.chat:not(.bot-view) header .sub{margin-top:6px;line-height:1.5}
+ body.chat:not(.bot-view) main{padding:20px 12px 16px}
+ body.chat:not(.bot-view) main .msg{margin-bottom:22px}
+}
+</style><div id="preview-safety" role="status">Actual app UI · sample conversations · nothing reaches live terminals</div><script>// Synthetic transport for a standalone copy of the real UI. No live requests.
 const previewStore = () => {
   const values = new Map();
   return { getItem:k=>values.get(String(k))??null,setItem:(k,v)=>values.set(String(k),String(v)),removeItem:k=>values.delete(String(k)),clear:()=>values.clear(),key:i=>[...values.keys()][i]??null,get length(){return values.size;} };
 };
 Object.defineProperty(window,'localStorage',{value:previewStore()});
 Object.defineProperty(window,'sessionStorage',{value:previewStore()});
-for(const [key,value] of Object.entries({'termcontrol-language':'en','termcontrol-layout':'rtl','termcontrol-theme':'dark','termcontrol-fleet-tab':'terminals','termcontrol-msg-style':'b'})) localStorage.setItem(key,value);
+const previewHebrew=new URLSearchParams(location.search).get('lang')==='he';
+for(const [key,value] of Object.entries({'termcontrol-language':previewHebrew?'he':'en','termcontrol-layout':'auto','termcontrol-theme':'dark','termcontrol-fleet-tab':'terminals','termcontrol-msg-style':'b'})) localStorage.setItem(key,value);
 window.EventSource = undefined;
 const now=Date.now();
 const panes=[
@@ -2275,10 +2360,23 @@ const panes=[
  {id:'terminal-preview-notes',sessionId:'preview-notes',title:'Organizing project notes',project:'desk',provider:'codex',turn:'idle',alive:true,updatedAt:now-120000},
  {id:'terminal-preview-hebrew',sessionId:'preview-hebrew',title:'מסדרים את סביבת העבודה',project:'ai-development',provider:'claude',turn:'idle',alive:true,updatedAt:now-180000}
 ];
+for(const [i,title] of ['Checking saved conversations','Reviewing phone navigation','Keeping drafts while switching chats','Verifying keyboard shortcuts','Organizing finished work','Checking longer replies','Reviewing the next release','Keeping terminal identities stable'].entries())panes.push({id:`terminal-preview-extra-${i}`,sessionId:`preview-extra-${i}`,title,project:i<4?'termfleet':'workspace',provider:i%2?'claude':'codex',turn:i===0?'waiting':i===1?'working':'idle',producing:i===1,alive:true,updatedAt:now-(i+4)*60000});
+panes[4].attention=true; // Native attention field, not merely a legacy "waiting" turn label.
 const events=Object.fromEntries(panes.map((p,i)=>[p.id,[
  {kind:'user',text:i===3?'אפשר לעשות את השיחה ברורה ונוחה יותר?':'Make this chat easier to work in. Keep the actual app design.',at:now-120000},
  {kind:'assistant',text:i===3?'כן. נשמור על המסך והסמלים הקיימים, ונפנה יותר מקום לשיחה.':i===1?'I’m checking that each terminal returns to the correct conversation.':i===2?'The notes are organized by project. The next step is to review the open decisions.':'The conversation should be the focus. The existing terminal icons, controls, and menus stay in place.',at:now-60000}
 ]]));
+events[panes[0].id]=previewHebrew?[
+ {kind:'user',text:'השיחה עדיין עמוסה. צריך להשתמש בממשק ובסמלים האמיתיים, ולהראות גם גרסת טלפון לכל עיצוב למחשב.',at:now-180000},
+ {kind:'assistant',text:'נשמור על הזהות של כל מסוף ועל כל הפעולות הקיימות. השינוי המוצע מתמקד בריווח ובסדר, כדי שאפשר יהיה לקרוא גם תשובה ארוכה בלי לאבד את המקום.\n\n### מה משתנה\n- כלי הרשימה נשארים יחד מעל השיחות.\n- התשובות מקבלות רוחב קריאה מוגבל ומרווח ברור ביניהן.\n- בטלפון, סמל המסוף והכותרת מופיעים באותה שורה.\n\n### מה נשאר לבדיקה\nזו תצוגה מקדימה עם שיחות לדוגמה. עדיין צריך לבדוק אותה בשימוש אמיתי אחרי אישור העיצוב. הטיוטה שייכת לשיחה שבה נכתבה, גם כשעוברים למסוף אחר.',at:now-120000},
+ {kind:'user',text:'חשוב שגם השיחות הארוכות יהיו נוחות, ולא רק דוגמה של שני משפטים.',at:now-60000},
+ {kind:'assistant',text:'הוספתי רשימה מלאה ותשובה ארוכה כדי לבדוק את הצפיפות. אפשר לעבור לשיחה אחרת ולחזור: הטיוטה והסמל נשמרים.\n\nהפעולות נשארות במקומות המוכרים — תפריט ההודעה, צירוף קובץ, הקלטה ושליחה. התצוגה הזו מבודדת ואינה שולחת דבר למסופים הפעילים.',at:now-30000}
+]:[
+ {kind:'user',text:'The chat is still overwhelming. Use the actual interface and terminal icons, and include a phone version with every desktop design.',at:now-180000},
+ {kind:'assistant',text:'The proposal keeps each terminal’s identity and its existing controls. It changes spacing and hierarchy so that a longer answer can be read without competing with the surrounding interface.\n\n### What changes\n- The list tools stay together above the conversations.\n- Replies have a readable width and clear space between turns.\n- On the phone, the terminal icon and title share one line.\n\n### What still needs checking\nThis is a preview with sample conversations. Real use still needs checking after design approval. A draft belongs to the conversation where it was written, including when you switch to another terminal.',at:now-120000},
+ {kind:'user',text:'Make sure longer conversations are comfortable too, not just a two-sentence sample.',at:now-60000},
+ {kind:'assistant',text:'The preview now includes a populated list and a longer reply to expose crowding. You can switch conversations and return: the draft and terminal identity remain attached to the same conversation.\n\nThe existing message menu, attachment, recording and send controls remain available. This preview is isolated and cannot send anything to your running terminals.',at:now-30000}
+];
 window.__previewRequests=[];
 window.fetch=async(input,options={})=>{
   const url=new URL(typeof input==='string'?input:input.url,location.href);

@@ -1,5 +1,48 @@
 # Terminal conversations — design candidate
 
+## Current candidate — continued 2 December
+
+Status: in_progress. Owner explicitly authorized finishing, building, merging and publishing the selected design. Production implementation is committed and the isolated release is built; release gates are running. See release-progress.md for current evidence. This supersedes earlier approval-waiting and production-unchanged notes below.
+
+Latest correction R-38908/R-38909: content-sized rows, smaller gutters, right-anchored title blocks with natural left-aligned English continuation. The same three-options.html URL remains in use. All three alternatives and desktop/mobile pairs are updated; selected production styling is Soft rows. Grok implementation could not be independently verified; research limitations are recorded in long-title-research.md.
+
+## Selected direction — R-38895
+
+R-38903/38904/38905: owner was viewing the same comparison page at #airy, which had not received the Soft-only alignment fix. Owner explicitly requires updating that exact existing URL, no new link. Moved right alignment into shared option CSS, aligned Airy status beneath title column, regenerated all screenshots and the existing comparison in place. Public checks now measure actual text-range right edges (<=2px), status/title edge agreement (<=1px), plus prior layout/draft/icon contracts for all three options and both languages. Public comparison exact-byte delivery and18 image load checks pass. Independent reviewer confirms corrected Airy desktop/phone in both languages; no overlap. No new preview URL created, no production changes.
+
+Owner chose Soft rows and requested all list names/status aligned right. Soft now explicitly right-aligns names (including English text), keeps native identity icons on the right in either page locale, and aligns status symbols to the same right edge. The chat area is unchanged. Focused alignment guard failed before the correction and passes after: four representative rows/locale checks, desktop/phone status/name edge difference <=1px, alert gap >=9px. Local/public Soft verification and public comparison delivery pass. Independent visual review of desktop/phone in Hebrew/English confirms alignment and no blocker. This is the selected design direction with the requested correction applied to preview; live production implementation remains outstanding.
+
+## Three alternatives — R-38888 / R-38889
+
+Owner still found name/status text too aggressive and alert symbol too close to notification text, then requested three options. `three-options.html` now presents A Soft, B Compact, C Airy with the same actual native renderer, icons, controls and sample conversations; every option includes desktop and mobile in Hebrew and English. Shared candidate styles use regular-weight softer list text and a 10px alert mark/label gap (12px in Airy). No production edits.
+
+Build `build-options.mjs`, run `verify-actual-ui.mjs --variant=soft|compact|airy` locally and with `--public`, then `build-comparison.mjs` and `verify-comparison.mjs`. Each variant verifies ten locale/viewport combinations, original icons, drafts/navigation, idle metadata removal, active/attention visibility, regular text and measured alert spacing. Comparison verification confirms exact public bytes, all18 embedded images loaded, all section links and no overflow at1440/390. Independent reviewer: all three visibly distinct and no blocker; prefers Soft for balance, Compact shows more names, Airy needs more scrolling. Preview remains unapproved for live use. Use generated comparison URL verbatim.
+
+## Latest owner correction — R-38876
+
+Owner: the terminal list is too overcrowded/noisy; the rest looks good. Revised only list presentation: quiet rows show name plus native icon; provider and age are removed visually (provider remains in the native accessible name and chat header), icons shrink to 30px, rows have 78px minimum height and larger padding, names wrap fully. Working, attention, unread and memory-warning rows retain status; native working progress marks remain. No chat/header/composer redesign in this revision.
+
+Focused guard failed on the old visible idle metadata, then passed after CSS changes. Native `attention:true` fixture proves needs-you status remains visible. Local/public checks pass in both languages; public paired review loads all six images at desktop/phone widths. Independent visual review confirms attention stands out and no visual blocker; latest desktop SHA `9bffed23f4102e49deff06bfc855633036306105c85c71c6d6c718c0af194ce4`, phone list SHA `dd67c706d0b84361748bad73c4a94999be837046c9bafddc1d28c340fffa6360`. Review pairs now show the desktop chat beside the phone list, with unchanged phone chat available below. Live implementation remains unapproved.
+
+R-38875 delivery correction: the manually transcribed URL sent in chat omitted bytes from the encoded directory and returned HTTP 404. The generated URL from `preview-link.mjs --verify` returns HTTP 200 with exact bytes. The previous lazy-image change did not resolve that wrong-address failure. Never manually transcribe this encoded URL: use generated output verbatim. Show `review-pair.png` directly in chat as well; it captures the full paired desktop/mobile preview.
+
+R-38872 reported the review link did not load. Public inspection reproduced deferred screenshot images (three of six incomplete), not a fully blank document. Removed lazy loading; `verify-review.mjs` now confirms all six images loaded and no overflow at 1440/390. `diagnose-review.mjs` records public HTTP 200, body text, image state and an isolated screenshot. Reopened a cache-busted review link externally; actual owner-browser recovery remains to be confirmed. Public exact-byte hash after correction: `2f467ec10fba0cf5f9ffbda1c7c9199e0c401d908e916251b2cdc35f0dd65644`.
+
+`actual-ui-review.html` pairs desktop and phone screenshots for Hebrew/RTL and English/LTR, with links into `actual-ui.html` for interaction. Both run or show the actual app renderers, fonts, palette and native terminal SVG icons. The only proposed UI changes are in `actual-ui-calm.css`: continuous tool rows, terminal row spacing, bounded reading width, compact phone identity, aligned RTL metadata. The safety footer has dedicated clearance.
+
+The fixture contains twelve terminals and longer replies. Corrected the false SVG viewBox expectation to 40. Checks cover 1440, 1024, 768, 390 and 320px in both locales; native identity, per-pane draft persistence, phone back/list/return, footer clearance, toolbar ordering, desktop reading width, errors and network isolation. Both local and public runs pass. The public host injects analytics; CSP blocks it. Playwright's own worker-blocking init script throws on opaque origins, so it was removed; page CSP and removed automatic registration remain the isolation boundary.
+
+Independent visual review found and resolved toolbar placement, footer clipping, narrow desktop prose and RTL metadata alignment. See `visual-review.md`. Preview evidence is not installed runtime or real-chat proof.
+
+Reproduce in order:
+1. `node docs/design/terminal-chat-2026-12-02/build-actual-ui.mjs`
+2. `node docs/design/terminal-chat-2026-12-02/verify-actual-ui.mjs`
+3. Same verifier with `--public`.
+4. `node docs/design/terminal-chat-2026-12-02/build-review.mjs`
+5. `node docs/design/terminal-chat-2026-12-02/preview-link.mjs --verify`
+
+Plan-door still refuses status with generation-1022 drift; TF-250 is still unknown, while issue registry validation passes. No repair, recreation, completion or owner-claim success is asserted. After specific approval, reconcile that coordination gate before production edits. All changes in this continuation are scoped preview artifacts; no restart or deployment.
+
 ## Latest correction — dropoff at 08:36
 
 Owner requirement: every redesign includes both desktop and mobile views,

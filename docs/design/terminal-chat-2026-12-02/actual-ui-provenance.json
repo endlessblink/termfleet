@@ -1,13 +1,18 @@
 {
   "source": "termcontrol/app/index.html",
-  "sourceSha256": "ed42c13af292898f378cd58572937f3a077a633263991b8c403c170ccf36fcb3",
-  "previewSha256": "1cab5b4ed2f6ad12447411eeb09e55a5a3ac719519cde11e4028c36260788810",
+  "sourceSha256": "a0231272c9405b8f8e3c8c5cf3591cbc7eaab43a45c90628ead001ba27a6306e",
+  "previewSha256": "8eb96e1284d2bdfec96a420e83d1788fc494531c5fa6ac7acf86ea4c357bc8cb",
+  "bundleSha256": "de74021529f91d95b0339f226000a45afd737c71f82793b2a14da70cb03d8eb7",
+  "candidateCssSha256": "75f423fea70b0633fac1f325fedc045b845528e482d52731d69ecf1166cee432",
+  "fixtureSha256": "608c7530340b5c72220c32df1638c06d220e6c8a22d5db7e9908be3494002377",
   "changes": [
     "Bundled existing application modules without altering renderers",
-    "Synthetic in-memory transport and storage",
-    "Removed notification registration and browser-consent bridge",
+    "Synthetic in-memory transport and storage with 12 terminals and long EN/HE replies",
+    "Removed automatic service worker registration",
     "Embedded existing fonts and startup stylesheet",
-    "Added preview-only footer and network-denying CSP"
+    "Added preview-only footer and network-denying CSP",
+    "Preview-only CSS: continuous toolbar, calmer row spacing, bounded desktop prose, compact phone identity and footer clearance"
   ],
-  "productionChanged": false
+  "productionChanged": true,
+  "delivery": "Production CSS implemented; standalone remains synthetic, not live acceptance"
 }

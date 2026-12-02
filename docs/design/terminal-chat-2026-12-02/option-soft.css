@@ -1,0 +1,6 @@
+/* A: familiar rows with lower contrast, smaller identity marks, and breathing room. */
+.fleet-content[data-tab=terminals] .pane{min-height:44px;padding:10px 16px;gap:12px;direction:rtl;text-align:right}
+.fleet-content[data-tab=terminals] .pane .avatar-slot,
+.fleet-content[data-tab=terminals] .pane .avatar-slot svg.creature{width:26px;height:26px}
+.fleet-content[data-tab=terminals] .pane .project{text-align:start}
+.fleet-content[data-tab=terminals] .pane .row2{margin-top:2px;direction:rtl;justify-content:flex-start;text-align:right}

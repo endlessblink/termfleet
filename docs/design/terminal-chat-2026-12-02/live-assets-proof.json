@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-02T07:34:45.316Z",
+  "scope": "Read-only loopback session; no credential files or conversation messages read",
+  "pid": 1233591,
+  "admission": {
+    "sealed": false,
+    "pending_handlers": 0,
+    "registered_callbacks_active": 0,
+    "bot_replies": 0,
+    "bot_sides": 0
+  },
+  "assets": [
+    {
+      "path": "/app/terminal-rows.css",
+      "status": 404,
+      "sha256": "51d0a9e3bd9ffc25483790aaffe7a3597e642edd040dddb16aafc324e6e922ed"
+    },
+    {
+      "path": "/app/terminal-chat.css",
+      "status": 404,
+      "sha256": "51d0a9e3bd9ffc25483790aaffe7a3597e642edd040dddb16aafc324e6e922ed"
+    }
+  ]
+}

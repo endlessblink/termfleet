@@ -5,7 +5,8 @@ const previewStore = () => {
 };
 Object.defineProperty(window,'localStorage',{value:previewStore()});
 Object.defineProperty(window,'sessionStorage',{value:previewStore()});
-for(const [key,value] of Object.entries({'termcontrol-language':'en','termcontrol-layout':'rtl','termcontrol-theme':'dark','termcontrol-fleet-tab':'terminals','termcontrol-msg-style':'b'})) localStorage.setItem(key,value);
+const previewHebrew=new URLSearchParams(location.search).get('lang')==='he';
+for(const [key,value] of Object.entries({'termcontrol-language':previewHebrew?'he':'en','termcontrol-layout':'auto','termcontrol-theme':'dark','termcontrol-fleet-tab':'terminals','termcontrol-msg-style':'b'})) localStorage.setItem(key,value);
 window.EventSource = undefined;
 const now=Date.now();
 const panes=[
@@ -14,10 +15,23 @@ const panes=[
  {id:'terminal-preview-notes',sessionId:'preview-notes',title:'Organizing project notes',project:'desk',provider:'codex',turn:'idle',alive:true,updatedAt:now-120000},
  {id:'terminal-preview-hebrew',sessionId:'preview-hebrew',title:'מסדרים את סביבת העבודה',project:'ai-development',provider:'claude',turn:'idle',alive:true,updatedAt:now-180000}
 ];
+for(const [i,title] of ['Checking saved conversations','Reviewing phone navigation','Keeping drafts while switching chats','Verifying keyboard shortcuts','Organizing finished work','Checking longer replies','Reviewing the next release','Keeping terminal identities stable'].entries())panes.push({id:`terminal-preview-extra-${i}`,sessionId:`preview-extra-${i}`,title,project:i<4?'termfleet':'workspace',provider:i%2?'claude':'codex',turn:i===0?'waiting':i===1?'working':'idle',producing:i===1,alive:true,updatedAt:now-(i+4)*60000});
+panes[4].attention=true; // Native attention field, not merely a legacy "waiting" turn label.
 const events=Object.fromEntries(panes.map((p,i)=>[p.id,[
  {kind:'user',text:i===3?'אפשר לעשות את השיחה ברורה ונוחה יותר?':'Make this chat easier to work in. Keep the actual app design.',at:now-120000},
  {kind:'assistant',text:i===3?'כן. נשמור על המסך והסמלים הקיימים, ונפנה יותר מקום לשיחה.':i===1?'I’m checking that each terminal returns to the correct conversation.':i===2?'The notes are organized by project. The next step is to review the open decisions.':'The conversation should be the focus. The existing terminal icons, controls, and menus stay in place.',at:now-60000}
 ]]));
+events[panes[0].id]=previewHebrew?[
+ {kind:'user',text:'השיחה עדיין עמוסה. צריך להשתמש בממשק ובסמלים האמיתיים, ולהראות גם גרסת טלפון לכל עיצוב למחשב.',at:now-180000},
+ {kind:'assistant',text:'נשמור על הזהות של כל מסוף ועל כל הפעולות הקיימות. השינוי המוצע מתמקד בריווח ובסדר, כדי שאפשר יהיה לקרוא גם תשובה ארוכה בלי לאבד את המקום.\n\n### מה משתנה\n- כלי הרשימה נשארים יחד מעל השיחות.\n- התשובות מקבלות רוחב קריאה מוגבל ומרווח ברור ביניהן.\n- בטלפון, סמל המסוף והכותרת מופיעים באותה שורה.\n\n### מה נשאר לבדיקה\nזו תצוגה מקדימה עם שיחות לדוגמה. עדיין צריך לבדוק אותה בשימוש אמיתי אחרי אישור העיצוב. הטיוטה שייכת לשיחה שבה נכתבה, גם כשעוברים למסוף אחר.',at:now-120000},
+ {kind:'user',text:'חשוב שגם השיחות הארוכות יהיו נוחות, ולא רק דוגמה של שני משפטים.',at:now-60000},
+ {kind:'assistant',text:'הוספתי רשימה מלאה ותשובה ארוכה כדי לבדוק את הצפיפות. אפשר לעבור לשיחה אחרת ולחזור: הטיוטה והסמל נשמרים.\n\nהפעולות נשארות במקומות המוכרים — תפריט ההודעה, צירוף קובץ, הקלטה ושליחה. התצוגה הזו מבודדת ואינה שולחת דבר למסופים הפעילים.',at:now-30000}
+]:[
+ {kind:'user',text:'The chat is still overwhelming. Use the actual interface and terminal icons, and include a phone version with every desktop design.',at:now-180000},
+ {kind:'assistant',text:'The proposal keeps each terminal’s identity and its existing controls. It changes spacing and hierarchy so that a longer answer can be read without competing with the surrounding interface.\n\n### What changes\n- The list tools stay together above the conversations.\n- Replies have a readable width and clear space between turns.\n- On the phone, the terminal icon and title share one line.\n\n### What still needs checking\nThis is a preview with sample conversations. Real use still needs checking after design approval. A draft belongs to the conversation where it was written, including when you switch to another terminal.',at:now-120000},
+ {kind:'user',text:'Make sure longer conversations are comfortable too, not just a two-sentence sample.',at:now-60000},
+ {kind:'assistant',text:'The preview now includes a populated list and a longer reply to expose crowding. You can switch conversations and return: the draft and terminal identity remain attached to the same conversation.\n\nThe existing message menu, attachment, recording and send controls remain available. This preview is isolated and cannot send anything to your running terminals.',at:now-30000}
+];
 window.__previewRequests=[];
 window.fetch=async(input,options={})=>{
   const url=new URL(typeof input==='string'?input:input.url,location.href);

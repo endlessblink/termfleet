@@ -1,0 +1,29 @@
+{
+  "scope": "Paired screenshots from actual application with preview-only candidate CSS",
+  "evidence": [
+    {
+      "file": "actual-he-1440-chat.png",
+      "sha256": "7be8fe685e99c0711efe5c2e423e699ab7c4252c3c161967efbfdb1af951c57d"
+    },
+    {
+      "file": "actual-he-390-list.png",
+      "sha256": "e9c31593bd26bdf5b081514d51210f2c77a476ea0df36d0493392303e63f09fd"
+    },
+    {
+      "file": "actual-he-390-chat.png",
+      "sha256": "e88920e9ecf0b01a96559df6bef582f0307216fd759e078fb09ca3868b872816"
+    },
+    {
+      "file": "actual-en-1440-chat.png",
+      "sha256": "f744fe028d20257c9d5385772f7e2e35ba5857178bab1efaa7245783a1c65dfd"
+    },
+    {
+      "file": "actual-en-390-list.png",
+      "sha256": "fbaf0310876087336469079536df5ec39bdca108ba7c824973408f248e17d523"
+    },
+    {
+      "file": "actual-en-390-chat.png",
+      "sha256": "3980bc7c3d81bc94069c9d8c35d2b847452185b0f6fbfe4727bb95ba4c4f1a1e"
+    }
+  ]
+}

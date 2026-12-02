@@ -1,0 +1,18 @@
+{
+  "baseSha256": "8eb96e1284d2bdfec96a420e83d1788fc494531c5fa6ac7acf86ea4c357bc8cb",
+  "productionChanged": false,
+  "options": [
+    {
+      "name": "soft",
+      "sha256": "f3383a08014d0f993b6a4f2b64880cdc6bce1c276a11884a35d7da79c8dd4fc2"
+    },
+    {
+      "name": "compact",
+      "sha256": "daf101247bb1b4fb887e399580923155420bbebc2b0dae8b3f73e3b6f1c16f1d"
+    },
+    {
+      "name": "airy",
+      "sha256": "c71556a63c42c9f6bdd74a045906110c333db609a7ff5cd2c9eac6394aa059ea"
+    }
+  ]
+}

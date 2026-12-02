@@ -1,0 +1,16 @@
+{
+  "url": "https://control.in-theflow.com/view/O_FEJkilZh6we37wa-ME1d/L21lZGlhL2VuZGxlc3NibGluay9kYXRhL215LXByb2plY3RzL2FpLWRldmVsb3BtZW50L2Rldm9wcy90ZXJtZmxlZXQvZG9jcy9kZXNpZ24vdGVybWluYWwtY2hhdC0yMDI2LTEyLTAy/three-options.html",
+  "passed": true,
+  "http": 200,
+  "exactBytes": true,
+  "images": 18,
+  "viewportWidths": [
+    1440,
+    390
+  ],
+  "options": [
+    "soft",
+    "compact",
+    "airy"
+  ]
+}
