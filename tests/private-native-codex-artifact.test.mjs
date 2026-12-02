@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { PRIVATE_NATIVE_CODEX_PATH, privateProcessSpec, privateProcessEnvironment } from '../scripts/lib/private-process-boundary.mjs';
+const codeModeHost = path.join(path.dirname(PRIVATE_NATIVE_CODEX_PATH), 'codex-code-mode-host');
 
 function fixture(t) {
   const root = fs.mkdtempSync('/tmp/tf-native-artifact-');
@@ -27,6 +28,7 @@ test('private process keeps installed Codex hidden unless explicitly opted in', 
   const root = fixture(t);
   const { spec } = runProbe(root, `import fs from 'node:fs';import assert from 'node:assert/strict';
 assert.equal(fs.existsSync(${JSON.stringify(PRIVATE_NATIVE_CODEX_PATH)}),false);
+assert.equal(fs.existsSync(${JSON.stringify(codeModeHost)}),false);
 console.log('default-artifact-hidden');`);
   assert.ok(!spec.args.includes(PRIVATE_NATIVE_CODEX_PATH));
   assert.equal(fs.readdirSync(root).some(name => name.startsWith('.native-codex-')), false);
@@ -40,17 +42,19 @@ const binary=${JSON.stringify(PRIVATE_NATIVE_CODEX_PATH)};
 const result=spawnSync(binary,['--version'],{encoding:'utf8',timeout:5000});
 assert.equal(result.status,0);assert.match(result.stdout,/codex-cli 0\\.172\\.0/);
 for(const name of ['/home/endlessblink/.codex/auth.json','/home/endlessblink/.codex/config.toml','/home/endlessblink/.npm-global/lib/node_modules/@openai/codex/package.json',process.env.HOME+'/.codex/auth.json']) assert.equal(fs.existsSync(name),false);
-assert.deepEqual(fs.readdirSync(${JSON.stringify(nativeDirectory)}),['codex']);
-let fd;try{fd=fs.openSync(binary,fs.constants.O_WRONLY);assert.fail('Executable must be read-only');}catch(error){assert.ok(['EROFS','EACCES','EPERM'].includes(error.code));}finally{if(fd!==undefined)fs.closeSync(fd);}
-const sourceDir=fs.readdirSync(${JSON.stringify(root)}).find(name=>name.startsWith('.native-codex-'));
-assert.ok(sourceDir);assert.deepEqual(fs.readdirSync(${JSON.stringify(root)}+'/'+sourceDir),[]);
+assert.deepEqual(fs.readdirSync(${JSON.stringify(nativeDirectory)}).sort(),['codex','codex-code-mode-host']);
+for(const executable of [binary,${JSON.stringify(codeModeHost)}]){let fd;try{fd=fs.openSync(executable,fs.constants.O_WRONLY);assert.fail('Executable must be read-only');}catch(error){assert.ok(['EROFS','EACCES','EPERM'].includes(error.code));}finally{if(fd!==undefined)fs.closeSync(fd);}}
+const sourceDirs=fs.readdirSync(${JSON.stringify(root)}).filter(name=>name.startsWith('.native-codex-'));
+assert.equal(sourceDirs.length,2);for(const sourceDir of sourceDirs)assert.deepEqual(fs.readdirSync(${JSON.stringify(root)}+'/'+sourceDir),[]);
 const descendant=spawnSync(process.execPath,['-e',"require('node:assert/strict').equal(require('node:fs').existsSync('/home/endlessblink/.codex/auth.json'),false)"],{encoding:'utf8'});assert.equal(descendant.status,0);
 console.log('pinned-native-read-only-private-home');`, true);
   assert.match(result.stdout, /pinned-native-read-only-private-home/);
   assert.equal(spec.args.filter(value => value === PRIVATE_NATIVE_CODEX_PATH).length, 1);
   const mountIndex = spec.args.indexOf(PRIVATE_NATIVE_CODEX_PATH);
   assert.equal(spec.args[mountIndex - 2], '--ro-bind');
-  assert.equal(spec.args[mountIndex + 1], '--tmpfs');
+  const hostIndex = spec.args.indexOf(codeModeHost);
+  assert.equal(spec.args[hostIndex - 2], '--ro-bind');
+  assert.equal(spec.args[hostIndex + 1], '--tmpfs');
 });
 
 test('an executable substitution fails the fixed digest before any native execution', t => {

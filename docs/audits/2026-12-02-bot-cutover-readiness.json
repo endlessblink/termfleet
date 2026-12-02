@@ -1,0 +1,397 @@
+{
+  "observedAt": "2026-12-02T00:20:52.834Z",
+  "kind": "authenticated-read-only-bot-cutover-readiness",
+  "authProvenance": "Existing loopback /embed route; API-only in-memory request session, not a human sign-in.",
+  "boundaries": {
+    "credentialFilesRead": false,
+    "cookieValuesReadOrPrinted": false,
+    "privateTranscriptsRead": false,
+    "browserOpened": false,
+    "stateChangingRequests": false,
+    "signalsSent": false,
+    "modelCalls": 0
+  },
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/embed",
+      "status": 302,
+      "redirectsFollowed": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/action-evidence",
+      "bot_id": "99d8f8a371b9",
+      "request_id": "audit-cutover-no-matching-request-97b7f34d-56d9-4d3d-a230-8c7e0ff0a4ec",
+      "status": 200,
+      "returnedEvents": 0
+    }
+  ],
+  "runtime": {
+    "pid": 1673230,
+    "loaded_at": "2026-12-01T19:40:06.288Z",
+    "source_sha256": "454a53fcd4f959a16abfaf8fc966c84f9a52a00e3c4bed0b54e7600b1841b021",
+    "maintenance_admission": {
+      "protocol": "maintenance-admission-v1",
+      "sealed": false,
+      "handlers_settled": false,
+      "quiescence_verified": false,
+      "epoch": 0,
+      "pending_handlers": 0,
+      "registered_callbacks_active": 0,
+      "retained": 3,
+      "deliveries": 103,
+      "timers": 18,
+      "bot_replies": 0,
+      "bot_sides": 0
+    },
+    "automatic_actions": {
+      "protocol": "registered-automatic-drain-v1",
+      "paused": false,
+      "quiescence_verified": false,
+      "reason": null,
+      "timers": 18,
+      "active": {
+        "count": 0,
+        "ids": [],
+        "unrecognizedIds": 0
+      },
+      "retained": {
+        "count": 3,
+        "ids": [
+          "3f63e229-507d-4404-ac4e-69e497d19b9b",
+          "468b215f-ee05-471b-aaea-b3dad2a11760",
+          "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9"
+        ],
+        "unrecognizedIds": 0
+      },
+      "deliveries": {
+        "count": 103,
+        "byState": {
+          "pending": {
+            "count": 0,
+            "ids": [],
+            "unrecognizedIds": 0
+          },
+          "uncertain": {
+            "count": 3,
+            "ids": [
+              "3f63e229-507d-4404-ac4e-69e497d19b9b",
+              "468b215f-ee05-471b-aaea-b3dad2a11760",
+              "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9"
+            ],
+            "unrecognizedIds": 0
+          },
+          "settled": {
+            "count": 100
+          },
+          "failed-before-effect": {
+            "count": 0
+          }
+        },
+        "unrecognizedStates": 0
+      },
+      "delivery_history": {
+        "completed_limit": 100,
+        "completed_omitted": 31,
+        "pending_retained_in_full": true
+      },
+      "maintenance": null
+    }
+  },
+  "keeper": {
+    "observedAt": "2026-12-02T00:20:52.834Z",
+    "source": "Canonical native socket: status, listSessions, status; existing connection only.",
+    "before": {
+      "pid": 36201,
+      "reachable": true,
+      "protocolVersion": 1,
+      "buildId": "1:1795988201710",
+      "mode": "externalDaemon"
+    },
+    "after": {
+      "pid": 36201,
+      "reachable": true,
+      "protocolVersion": 1,
+      "buildId": "1:1795988201710",
+      "mode": "externalDaemon"
+    },
+    "stableIdentity": true,
+    "sessions": {
+      "reportedCount": 8,
+      "reportedLiveCount": 8,
+      "missingLivePids": 0,
+      "live": [
+        {
+          "id": "terminal-08bf1bac-d7cc-4119-a355-93b35124a9b0-b2b5c629-8978-4225-bc7e-b6e37df86aa8",
+          "pid": 2657419,
+          "runtimeRunId": "8043b25e-2857-4e0c-afe0-3d8bca282313"
+        },
+        {
+          "id": "terminal-0f8acc3f-18ad-4751-9727-b6ce737fc1a5-258c8075-a249-4c18-8df7-2a6f204748ad",
+          "pid": 2987852,
+          "runtimeRunId": "7587b503-9cfc-47f8-ae75-ef6a3a2c001a"
+        },
+        {
+          "id": "terminal-1aed07c4-755e-490f-b2e5-893d4fbb3936-e2bcb5ae-bbe8-4e96-9386-2113a62bdfd4",
+          "pid": 2856581,
+          "runtimeRunId": "7c839f6a-27cf-4062-ae35-37898f6ff615"
+        },
+        {
+          "id": "terminal-1af1a410-e297-4cae-93db-ca565437c524-380c61ce-efad-4c5d-bf9d-d2a2c458cd1d",
+          "pid": 3940867,
+          "runtimeRunId": "45396d77-e2dd-42e0-9bfc-9a0f8689e9f8"
+        },
+        {
+          "id": "terminal-2d1546da-6902-4a87-9530-f2510725c0f5-58e4b949-4978-489e-9255-aced6a668b33",
+          "pid": 36404,
+          "runtimeRunId": "4e67cba9-d7fa-487a-8835-a0dc5dd640a9"
+        },
+        {
+          "id": "terminal-70573193-f255-46b0-a5ca-cf29c49e1f75-95a4d424-c6ab-4ceb-a402-c82eb37b88d5",
+          "pid": 3120228,
+          "runtimeRunId": "5621536f-b435-4740-a103-f4247f1a5213"
+        },
+        {
+          "id": "terminal-796ce43a-f306-4915-a664-b4cac45942a6-8c89ad05-3863-44c0-8ad5-244c217a59ae",
+          "pid": 2997747,
+          "runtimeRunId": "00b2e4f0-da18-4618-9ac2-c621baef388f"
+        },
+        {
+          "id": "terminal-b7fa090c-89a3-4048-a2a7-9edffa2d1d90-8f9b9995-e015-4ced-960d-3a418f11e0b0",
+          "pid": 2890627,
+          "runtimeRunId": "1bc908ca-02d7-477d-863d-1414115957aa"
+        }
+      ],
+      "limitation": "Native registry reports live when lastExit is absent; contended per-session fields may be missing. No saved workspace or command text is used."
+    },
+    "zeroLiveSessionGate": "not_met_or_unverified",
+    "safeToReplace": false,
+    "limitation": "A point-in-time inventory does not seal new terminal admission or authorize keeper replacement."
+  },
+  "tracedDeliveries": [
+    {
+      "id": "3f63e229-507d-4404-ac4e-69e497d19b9b",
+      "deliveryRecordCount": 1,
+      "retainedRecordCount": 1,
+      "deliveryRecords": [
+        {
+          "id": "3f63e229-507d-4404-ac4e-69e497d19b9b",
+          "version": 1,
+          "at": 1796025627675,
+          "kind": "delivery",
+          "label": "automatic delivery",
+          "state": "uncertain",
+          "reason": null,
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "routine",
+            "source_id": "3e81867375:1796025600000",
+            "pane_id": "bot:92e6640f5c55",
+            "provider": null,
+            "session_id": null,
+            "row_ids": null,
+            "deliveries": null,
+            "bot_delivery": {
+              "version": 1,
+              "bot_id": "92e6640f5c55",
+              "generation_id": "f54f8b63-24b6-4952-8aad-7817d1b89376",
+              "text_sha256": "efe8f944be6fcba1d8f32f406d2c8cde1e912f7c131c68012de5ebec001333de",
+              "send_id": "auto-3636a116137052f0b270fc96705885af5b63e02a1b08625461b96b89e3928fce"
+            }
+          }
+        }
+      ],
+      "retainedRecords": [
+        {
+          "id": "3f63e229-507d-4404-ac4e-69e497d19b9b",
+          "version": null,
+          "at": null,
+          "kind": null,
+          "label": "automatic delivery",
+          "state": null,
+          "reason": "interrupted operation",
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "routine",
+            "source_id": "3e81867375:1796025600000",
+            "pane_id": "bot:92e6640f5c55",
+            "provider": null,
+            "session_id": null,
+            "row_ids": null,
+            "deliveries": null,
+            "bot_delivery": {
+              "version": 1,
+              "bot_id": "92e6640f5c55",
+              "generation_id": "f54f8b63-24b6-4952-8aad-7817d1b89376",
+              "text_sha256": "efe8f944be6fcba1d8f32f406d2c8cde1e912f7c131c68012de5ebec001333de",
+              "send_id": "auto-3636a116137052f0b270fc96705885af5b63e02a1b08625461b96b89e3928fce"
+            }
+          }
+        }
+      ],
+      "conclusion": "Runtime metadata alone does not establish not-sent or receipt-verified delivery. No settlement or replay was attempted."
+    },
+    {
+      "id": "468b215f-ee05-471b-aaea-b3dad2a11760",
+      "deliveryRecordCount": 1,
+      "retainedRecordCount": 1,
+      "deliveryRecords": [
+        {
+          "id": "468b215f-ee05-471b-aaea-b3dad2a11760",
+          "version": 1,
+          "at": 1793744087867,
+          "kind": "delivery",
+          "label": "automatic delivery",
+          "state": "uncertain",
+          "reason": null,
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "held",
+            "source_id": "0067fdda-93d1-4bdb-b308-b7f6f472afcd:fc6cf623-5cdf-4492-bfa3-700a0e154791",
+            "pane_id": "terminal-0cf327ef-117e-41b3-87c8-5d82d3ee7bb5-b9242f9f-1586-4a2e-ba41-a9e57fb65256",
+            "provider": "codex",
+            "session_id": "01a19d18-d33b-7c20-9a81-91894ea2de7e",
+            "row_ids": [
+              "0067fdda-93d1-4bdb-b308-b7f6f472afcd",
+              "fc6cf623-5cdf-4492-bfa3-700a0e154791"
+            ],
+            "deliveries": null,
+            "bot_delivery": null
+          }
+        }
+      ],
+      "retainedRecords": [
+        {
+          "id": "468b215f-ee05-471b-aaea-b3dad2a11760",
+          "version": null,
+          "at": null,
+          "kind": null,
+          "label": "automatic delivery",
+          "state": null,
+          "reason": "interrupted operation",
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "held",
+            "source_id": "0067fdda-93d1-4bdb-b308-b7f6f472afcd:fc6cf623-5cdf-4492-bfa3-700a0e154791",
+            "pane_id": "terminal-0cf327ef-117e-41b3-87c8-5d82d3ee7bb5-b9242f9f-1586-4a2e-ba41-a9e57fb65256",
+            "provider": "codex",
+            "session_id": "01a19d18-d33b-7c20-9a81-91894ea2de7e",
+            "row_ids": [
+              "0067fdda-93d1-4bdb-b308-b7f6f472afcd",
+              "fc6cf623-5cdf-4492-bfa3-700a0e154791"
+            ],
+            "deliveries": null,
+            "bot_delivery": null
+          }
+        }
+      ],
+      "conclusion": "Runtime metadata alone does not establish not-sent or receipt-verified delivery. No settlement or replay was attempted."
+    },
+    {
+      "id": "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9",
+      "deliveryRecordCount": 1,
+      "retainedRecordCount": 1,
+      "deliveryRecords": [
+        {
+          "id": "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9",
+          "version": 1,
+          "at": 1796112008667,
+          "kind": "delivery",
+          "label": "automatic delivery",
+          "state": "uncertain",
+          "reason": null,
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "routine",
+            "source_id": "3e81867375:1796112000000",
+            "pane_id": "bot:92e6640f5c55",
+            "provider": null,
+            "session_id": null,
+            "row_ids": null,
+            "deliveries": null,
+            "bot_delivery": {
+              "version": 1,
+              "bot_id": "92e6640f5c55",
+              "generation_id": "f54f8b63-24b6-4952-8aad-7817d1b89376",
+              "text_sha256": "efe8f944be6fcba1d8f32f406d2c8cde1e912f7c131c68012de5ebec001333de",
+              "send_id": "auto-b0ccd813b6035e456609af83ab26dbc0eb8c358e0222b90b461be37407361a11"
+            }
+          }
+        }
+      ],
+      "retainedRecords": [
+        {
+          "id": "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9",
+          "version": null,
+          "at": null,
+          "kind": null,
+          "label": "automatic delivery",
+          "state": null,
+          "reason": "interrupted operation",
+          "outcome": null,
+          "receiptPresent": false,
+          "receipt": null,
+          "reference": {
+            "kind": "routine",
+            "source_id": "3e81867375:1796112000000",
+            "pane_id": "bot:92e6640f5c55",
+            "provider": null,
+            "session_id": null,
+            "row_ids": null,
+            "deliveries": null,
+            "bot_delivery": {
+              "version": 1,
+              "bot_id": "92e6640f5c55",
+              "generation_id": "f54f8b63-24b6-4952-8aad-7817d1b89376",
+              "text_sha256": "efe8f944be6fcba1d8f32f406d2c8cde1e912f7c131c68012de5ebec001333de",
+              "send_id": "auto-b0ccd813b6035e456609af83ab26dbc0eb8c358e0222b90b461be37407361a11"
+            }
+          }
+        }
+      ],
+      "conclusion": "Runtime metadata alone does not establish not-sent or receipt-verified delivery. No settlement or replay was attempted."
+    }
+  ],
+  "workCoverage": {
+    "scope": "Whole-bridge runtime aggregates; the bot filter applies only to the excluded action events.",
+    "runningReplies": 0,
+    "busySideResponders": 0,
+    "pendingRequestHandlers": 0,
+    "queuedEntries": null,
+    "activeBotIds": null,
+    "pendingExecutionIds": null,
+    "broaderEndpointsNotQueried": [
+      "/api/bots",
+      "/api/where-we-stand",
+      "/api/waiting"
+    ],
+    "limitation": "Those endpoints do not offer a narrow metadata-only queue selector; no bot/group summaries or pending-question content were fetched."
+  },
+  "readiness": {
+    "state": "not_drained",
+    "safeToSignalOrRestart": false,
+    "missingEvidence": [
+      "Mutation admission is not observed sealed.",
+      "Admitted request handlers are not observed settled behind a seal.",
+      "Automatic work is not observed paused with all registered timers cancelled.",
+      "The maintenance marker and drain result are not observed successful."
+    ],
+    "retainedObligations": [
+      "3f63e229-507d-4404-ac4e-69e497d19b9b",
+      "468b215f-ee05-471b-aaea-b3dad2a11760",
+      "4ed795a6-87dd-4cf0-96e3-450ab3dd5ea9"
+    ],
+    "nextCheck": "Bind this observation to the verified loaded process, preserve outstanding delivery identities, use the supported bridge-only release, and read back each carried obligation. Unknown deliveries must remain retained; exact receiver-backed settlement is allowed. This snapshot does not authorize replacing the terminal keeper."
+  }
+}

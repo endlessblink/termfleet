@@ -7,7 +7,10 @@ import { createHash } from 'node:crypto';
 
 const userHome = os.userInfo().homedir;
 export const PRIVATE_NATIVE_CODEX_PATH = '/home/endlessblink/.npm-global/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-x64/vendor/x86_64-unknown-linux-musl/bin/codex';
-const nativeCodexSha256 = 'ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d';
+const nativeCodexArtifacts = [
+  [PRIVATE_NATIVE_CODEX_PATH, 'ad83b94c093f0cdd8176a6bc8005a461bdf23a759863e157d40f562b8a9d664d'],
+  [path.join(path.dirname(PRIVATE_NATIVE_CODEX_PATH), 'codex-code-mode-host'), '1800682c85429ff546b23a1aa96b5c1405fe74ac6743690d89d6dc5cfaf3b4f1'],
+];
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
 function ownedRoot(root) {
   const canonical=fs.realpathSync(root),actualHome=fs.realpathSync(userHome),stat=fs.lstatSync(root);
@@ -16,25 +19,25 @@ function ownedRoot(root) {
   return canonical;
 }
 
-function nativeCodexSnapshot(root) {
+function nativeCodexSnapshot(root, executable, expectedHash) {
   let source, snapshot, directory;
   try {
-    if (fs.realpathSync(PRIVATE_NATIVE_CODEX_PATH) !== PRIVATE_NATIVE_CODEX_PATH) throw Error();
-    source = fs.openSync(PRIVATE_NATIVE_CODEX_PATH, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    if (fs.realpathSync(executable) !== executable) throw Error();
+    source = fs.openSync(executable, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
     const stat = fs.fstatSync(source);
     if (!stat.isFile() || ![0, process.getuid()].includes(stat.uid) || stat.nlink !== 1
       || !(stat.mode & 0o111) || stat.size < 1 || stat.size > 512 * 1024 * 1024) throw Error();
     // The installed file is group-writable. Snapshot before hashing so replacing
     // or modifying its original path cannot change the executable we mount.
     directory = fs.mkdtempSync(path.join(root, '.native-codex-'));
-    const filename = path.join(directory, 'codex');
+    const filename = path.join(directory, path.basename(executable));
     fs.copyFileSync(`/proc/self/fd/${source}`, filename, fs.constants.COPYFILE_EXCL | fs.constants.COPYFILE_FICLONE);
     fs.chmodSync(filename, 0o500);
     snapshot = fs.openSync(filename, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
     const hash = createHash('sha256'), buffer = Buffer.alloc(1024 * 1024);
     let size;
     while ((size = fs.readSync(snapshot, buffer, 0, buffer.length, null)) > 0) hash.update(buffer.subarray(0, size));
-    if (hash.digest('hex') !== nativeCodexSha256) throw Error();
+    if (hash.digest('hex') !== expectedHash) throw Error();
     return { directory, filename };
   } catch {
     if (directory) fs.rmSync(directory, { recursive: true, force: true });
@@ -96,10 +99,19 @@ export function privateProcessSpec(command, args, { root, home = path.join(root,
     env={...env,PLAYWRIGHT_BROWSERS_PATH:path.join(userHome,'.cache','ms-playwright')};
   }
   if (nativeCodexArtifact) {
-    const artifact = nativeCodexSnapshot(root);
-    mounts.push('--ro-bind', artifact.filename, PRIVATE_NATIVE_CODEX_PATH,
-      // Hide the writable source alias in the otherwise writable test root.
-      '--tmpfs', artifact.directory);
+    const snapshots = [];
+    try {
+      for (const [executable, hash] of nativeCodexArtifacts) {
+        const artifact = nativeCodexSnapshot(root, executable, hash);
+        snapshots.push(artifact);
+        mounts.push('--ro-bind', artifact.filename, executable,
+          // Hide every writable source alias in the disposable test root.
+          '--tmpfs', artifact.directory);
+      }
+    } catch (error) {
+      for (const artifact of snapshots) fs.rmSync(artifact.directory, {recursive:true,force:true});
+      throw error;
+    }
   }
   mounts.push('--proc', '/proc', '--dev', '/dev', '--chdir', cwd, '--', command, ...args);
   return { command: '/usr/bin/bwrap', args: mounts, options: { cwd, env, stdio: ['ignore', 'inherit', 'inherit'] } };

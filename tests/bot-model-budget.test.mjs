@@ -161,3 +161,28 @@ test('uncertain upstream failure stays charged and credentials or bodies are not
   assert.deepEqual(budget.snapshot(), { scope, limit: 1, used: 1 });
   assert.equal(readFileSync(ledgerPath).includes(Buffer.from('fake-private-marker')), false);
 });
+
+test('small pilot limits bound concurrent attempts without reducing or resetting the campaign budget', async t => {
+  const ledgerPath = fixture(t);
+  const budget = openModelBudget({ ledgerPath, scope, limit: 10000 });
+  t.after(() => budget.close());
+  let forwarded = 0;
+  const upstream = await listen(t, http.createServer((req, res) => {
+    forwarded++; req.resume(); res.writeHead(503).end('uncertain');
+  }));
+  const url = await listen(t, createModelGatewayForTest({ budget, privateScope: scope, upstream, attemptLimit: 2 }));
+  const statuses = await Promise.all(Array.from({ length: 8 }, () => request(url)));
+  assert.equal(statuses.filter(status => status === 503).length, 2);
+  assert.equal(statuses.filter(status => status === 429).length, 6);
+  assert.equal(forwarded, 2);
+  assert.deepEqual(budget.snapshot(), { scope, limit: 10000, used: 2 });
+  const resumed = openModelBudget({ ledgerPath, scope });
+  t.after(() => resumed.close());
+  const next = await listen(t, createModelGatewayForTest({ budget: resumed, privateScope: scope, upstream, attemptLimit: 1 }));
+  assert.equal(await request(next), 503);
+  assert.equal(await request(next), 429);
+  assert.deepEqual(resumed.snapshot(), { scope, limit: 10000, used: 3 });
+  for (const attemptLimit of [0, -1, 1.5, 10001, NaN]) {
+    assert.throws(() => createModelGateway({ budget, privateScope: scope, attemptLimit }), /attempt limit/i);
+  }
+});
