@@ -1,0 +1,977 @@
+{
+  "scope": "Synthetic headless preview, not production acceptance",
+  "passed": true,
+  "stylesheetSha256": "b828178c8a17aa8e665266793f9431492553dee821a3546ff23dde5e91fc9e59",
+  "palette": {
+    "body": {
+      "background": "rgb(19, 19, 18)",
+      "color": "rgb(242, 238, 233)"
+    },
+    "sidebar": {
+      "background": "rgb(19, 19, 18)",
+      "color": "rgb(242, 238, 233)"
+    },
+    "selectedRow": {
+      "background": "rgba(235, 233, 225, 0.035)",
+      "color": "rgb(242, 238, 233)"
+    },
+    "user": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(201, 199, 191)"
+    },
+    "answer": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(242, 238, 233)"
+    },
+    "composer": {
+      "background": "rgb(31, 29, 27)",
+      "color": "rgb(242, 238, 233)"
+    },
+    "send": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(242, 238, 233)"
+    }
+  },
+  "checks": [
+    "Current-app color fidelity for body, sidebar, selection, user, answer, composer, send",
+    "30 viewport/state combinations",
+    "per-conversation drafts",
+    "offline draft preservation",
+    "preview send",
+    "stop state",
+    "search and empty results",
+    "phone navigation"
+  ],
+  "evidence": [
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "conversation",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 162,
+          "y": 812.46875,
+          "width": 772,
+          "height": 145.484375,
+          "top": 812.46875,
+          "right": 934,
+          "bottom": 957.953125,
+          "left": 162
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "working",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 162,
+          "y": 812.46875,
+          "width": 772,
+          "height": 145.484375,
+          "top": 812.46875,
+          "right": 934,
+          "bottom": 957.953125,
+          "left": 162
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "error",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 162,
+          "y": 812.46875,
+          "width": 772,
+          "height": 145.484375,
+          "top": 812.46875,
+          "right": 934,
+          "bottom": 957.953125,
+          "left": 162
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "empty",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "loading",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1440,
+      "height": 1000,
+      "state": "hebrew",
+      "geometry": {
+        "width": 1440,
+        "docWidth": 1440,
+        "bodyHeight": 1000,
+        "height": 1000,
+        "composer": {
+          "x": 162,
+          "y": 812.46875,
+          "width": 772,
+          "height": 145.484375,
+          "top": 812.46875,
+          "right": 934,
+          "bottom": 957.953125,
+          "left": 162
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 802.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 882.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "conversation",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 36,
+          "y": 580.46875,
+          "width": 608,
+          "height": 145.484375,
+          "top": 580.46875,
+          "right": 644,
+          "bottom": 725.953125,
+          "left": 36
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "working",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 36,
+          "y": 580.46875,
+          "width": 608,
+          "height": 145.484375,
+          "top": 580.46875,
+          "right": 644,
+          "bottom": 725.953125,
+          "left": 36
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "error",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 36,
+          "y": 580.46875,
+          "width": 608,
+          "height": 145.484375,
+          "top": 580.46875,
+          "right": 644,
+          "bottom": 725.953125,
+          "left": 36
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "empty",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "loading",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "state": "hebrew",
+      "geometry": {
+        "width": 1024,
+        "docWidth": 1024,
+        "bodyHeight": 768,
+        "height": 768,
+        "composer": {
+          "x": 36,
+          "y": 580.46875,
+          "width": 608,
+          "height": 145.484375,
+          "top": 580.46875,
+          "right": 644,
+          "bottom": 725.953125,
+          "left": 36
+        },
+        "title": {
+          "x": 80,
+          "y": 65.296875,
+          "width": 386.671875,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 466.671875,
+          "bottom": 90.09375,
+          "left": 80
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "conversation",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 22,
+          "y": 716.46875,
+          "width": 424,
+          "height": 145.484375,
+          "top": 716.46875,
+          "right": 446,
+          "bottom": 861.953125,
+          "left": 22
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "working",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 22,
+          "y": 716.46875,
+          "width": 424,
+          "height": 145.484375,
+          "top": 716.46875,
+          "right": 446,
+          "bottom": 861.953125,
+          "left": 22
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "error",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 22,
+          "y": 716.46875,
+          "width": 424,
+          "height": 145.484375,
+          "top": 716.46875,
+          "right": 446,
+          "bottom": 861.953125,
+          "left": 22
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "empty",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "loading",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 768,
+      "height": 900,
+      "state": "hebrew",
+      "geometry": {
+        "width": 768,
+        "docWidth": 768,
+        "bodyHeight": 900,
+        "height": 900,
+        "composer": {
+          "x": 22,
+          "y": 716.46875,
+          "width": 424,
+          "height": 145.484375,
+          "top": 716.46875,
+          "right": 446,
+          "bottom": 861.953125,
+          "left": 22
+        },
+        "title": {
+          "x": 72,
+          "y": 65.296875,
+          "width": 276,
+          "height": 24.796875,
+          "top": 65.296875,
+          "right": 348,
+          "bottom": 90.09375,
+          "left": 72
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "conversation",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 12,
+          "y": 664.46875,
+          "width": 366,
+          "height": 145.484375,
+          "top": 664.46875,
+          "right": 378,
+          "bottom": 809.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "working",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 12,
+          "y": 664.46875,
+          "width": 366,
+          "height": 145.484375,
+          "top": 664.46875,
+          "right": 378,
+          "bottom": 809.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "error",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 12,
+          "y": 664.46875,
+          "width": 366,
+          "height": 145.484375,
+          "top": 664.46875,
+          "right": 378,
+          "bottom": 809.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "empty",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "loading",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "state": "hebrew",
+      "geometry": {
+        "width": 390,
+        "docWidth": 390,
+        "bodyHeight": 844,
+        "height": 844,
+        "composer": {
+          "x": 12,
+          "y": 664.46875,
+          "width": 366,
+          "height": 145.484375,
+          "top": 664.46875,
+          "right": 378,
+          "bottom": 809.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 274,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 332,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "conversation",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 12,
+          "y": 560.46875,
+          "width": 296,
+          "height": 145.484375,
+          "top": 560.46875,
+          "right": 308,
+          "bottom": 705.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "working",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 12,
+          "y": 560.46875,
+          "width": 296,
+          "height": 145.484375,
+          "top": 560.46875,
+          "right": 308,
+          "bottom": 705.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "error",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 12,
+          "y": 560.46875,
+          "width": 296,
+          "height": 145.484375,
+          "top": 560.46875,
+          "right": 308,
+          "bottom": 705.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "empty",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "loading",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    },
+    {
+      "width": 320,
+      "height": 740,
+      "state": "hebrew",
+      "geometry": {
+        "width": 320,
+        "docWidth": 320,
+        "bodyHeight": 740,
+        "height": 740,
+        "composer": {
+          "x": 12,
+          "y": 560.46875,
+          "width": 296,
+          "height": 145.484375,
+          "top": 560.46875,
+          "right": 308,
+          "bottom": 705.953125,
+          "left": 12
+        },
+        "title": {
+          "x": 58,
+          "y": 76.359375,
+          "width": 204,
+          "height": 21.6875,
+          "top": 76.359375,
+          "right": 262,
+          "bottom": 98.046875,
+          "left": 58
+        }
+      }
+    }
+  ]
+}

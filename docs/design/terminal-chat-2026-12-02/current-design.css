@@ -1,0 +1,53 @@
+/* Revision 2: reuse the current bot/chat visual language. No new palette. */
+:root{--panel:var(--bg);--raised:var(--surface-2);--soft:var(--q-hover);--font:var(--ui)}
+body{background:var(--bg);color:var(--text)}
+button:hover{background:var(--q-hover)}
+.preview{background:var(--bg);border-color:var(--line);color:var(--muted)}
+.preview strong{color:var(--q-name)}
+.sidebar,.chat-head,.workspace,.composer-wrap{background:var(--bg)}
+.sidebar{border-color:var(--q-line)}
+.chat-head{border-color:var(--q-line)}
+.brand .mark{color:var(--q-mid)}
+.identity{background:transparent;border-color:var(--q-line);color:var(--q-mid)}
+.modes{background:transparent;border-radius:0;border-bottom:1px solid var(--q-line);padding:0;gap:12px}
+.modes button{position:relative;border-radius:0;background:transparent;color:var(--q-mid);padding:12px 2px}
+.modes button[aria-pressed=true]{background:transparent;color:var(--text)}
+.modes button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:12px;right:12px;height:2px;background:var(--accent)}
+.search{background:transparent;border-color:var(--q-line);color:var(--q-mid)}
+.conversation{border-color:transparent;border-radius:10px}
+.conversation[aria-current=true]{background:var(--q-hover);border-color:transparent}
+.conversation[aria-current=true] .row-title{color:var(--text)}
+.row-title{color:var(--q-name)}
+.row-meta,.row-preview,.time,.group-label{color:var(--q-mid)}
+.working .dot{background:var(--q-work)}
+.user-message{background:transparent;border:0;border-radius:0;margin-inline-start:0;padding:0;max-width:82%;color:var(--q-name)}
+.user-message p,.agent-message{font-size:17px;line-height:1.7}
+.message .byline{color:var(--q-mid)}
+.agent-message .byline svg{color:var(--q-mid)}
+.agent-message h3{color:var(--muted);font-size:12.5px;border-inline-start:2px solid var(--line);padding-inline-start:14px}
+.agent-message h3+p,.agent-message h3+ul{border-inline-start:2px solid var(--line);padding-inline-start:14px}
+.agent-message h3+ul{padding-inline-start:32px}
+.activity{border-color:var(--q-line);color:var(--q-mid)}
+.artifact{background:transparent;border-color:var(--q-line)}
+.artifact svg{color:var(--q-mid)}
+.composer-wrap{border-top:0}
+.composer{background:var(--surface);border:0;border-radius:12px;padding:12px 16px 8px}
+.composer:focus-within{border-color:var(--q-line)}
+.composer textarea{caret-color:var(--accent);font-size:16.5px}
+.composer textarea::placeholder{color:var(--q-faint)}
+.composer label,.composer-foot,.composer-actions .hint{color:var(--q-mid)}
+.send{width:44px;height:44px;justify-content:center;padding:0;border:0;background:transparent;color:var(--text);font-size:0}
+.send:hover{background:var(--q-hover)}
+.send svg{width:18px;height:18px}
+.text-action{border-color:var(--q-line);color:var(--q-name)}
+#new-chat,.empty .resume{background:var(--btn-primary-bg);border:1px solid var(--btn-primary-border);color:var(--btn-primary-fg)}
+#new-chat:hover,.empty .resume:hover{background:var(--btn-primary-bg-hover)}
+.connection{background:transparent;border-color:var(--accent);color:var(--text)}
+.connection button{color:var(--accent)}
+.empty{background:var(--deep)}
+.empty .eyebrow{color:var(--q-mid)}
+.skeleton{background:var(--surface-2)}
+.toast,dialog{background:var(--surface);border-color:var(--line);color:var(--text)}
+.toast{box-shadow:0 8px 24px rgba(0,0,0,.3)}
+button{border-radius:8px}
+@media(max-width:700px){.user-message{margin-inline-start:0;padding:0}.user-message p,.agent-message{font-size:16px}.composer{padding:12px 14px 8px}}

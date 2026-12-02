@@ -1,0 +1,73 @@
+{
+  "source": "termcontrol/app/index.html",
+  "stylesheetSha256": "b828178c8a17aa8e665266793f9431492553dee821a3546ff23dde5e91fc9e59",
+  "tokens": {
+    "--bg": "#131312",
+    "--deep": "#0f0e0d",
+    "--surface": "#1f1d1b",
+    "--surface-2": "#292623",
+    "--line": "#262623",
+    "--text": "#f2eee9",
+    "--muted": "#b0a89f",
+    "--dim": "#a69e94",
+    "--accent": "#d97757",
+    "--working": "#b4b7b0",
+    "--waiting": "#d97757",
+    "--ready": "#8cc79a",
+    "--q-line": "#22221f",
+    "--q-name": "#c9c7bf",
+    "--q-mid": "#86857f",
+    "--q-faint": "#6f6e68",
+    "--q-hover": "rgba(235,233,225,.035)",
+    "--q-work": "#e0b45c",
+    "--btn-primary-bg": "#1a1917",
+    "--btn-primary-bg-hover": "#261d19",
+    "--btn-primary-border": "rgba(232,162,131,0.52)",
+    "--btn-primary-fg": "#f0b49a",
+    "--ui": "Rubik,-apple-system,BlinkMacSystemFont,\"Segoe UI\",system-ui,sans-serif"
+  },
+  "roles": {
+    "body": {
+      "background": "rgb(19, 19, 18)",
+      "color": "rgb(242, 238, 233)",
+      "border": "rgb(242, 238, 233)",
+      "fontSize": "14px",
+      "lineHeight": "21px"
+    },
+    "selectedRow": {
+      "background": "rgba(235, 233, 225, 0.035)",
+      "color": "rgb(255, 255, 255)",
+      "border": "rgb(255, 255, 255)",
+      "fontSize": "13.3333px",
+      "lineHeight": "normal"
+    },
+    "user": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(201, 199, 191)",
+      "border": "rgb(201, 199, 191)",
+      "fontSize": "17px",
+      "lineHeight": "28.9px"
+    },
+    "answer": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(242, 238, 233)",
+      "border": "rgb(242, 238, 233)",
+      "fontSize": "17px",
+      "lineHeight": "28.9px"
+    },
+    "composer": {
+      "background": "rgb(31, 29, 27)",
+      "color": "rgb(242, 238, 233)",
+      "border": "rgb(242, 238, 233)",
+      "fontSize": "14px",
+      "lineHeight": "21px"
+    },
+    "send": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(242, 238, 233)",
+      "border": "rgb(242, 238, 233)",
+      "fontSize": "15px",
+      "lineHeight": "normal"
+    }
+  }
+}

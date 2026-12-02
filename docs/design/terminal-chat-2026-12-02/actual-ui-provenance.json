@@ -1,0 +1,13 @@
+{
+  "source": "termcontrol/app/index.html",
+  "sourceSha256": "ed42c13af292898f378cd58572937f3a077a633263991b8c403c170ccf36fcb3",
+  "previewSha256": "1cab5b4ed2f6ad12447411eeb09e55a5a3ac719519cde11e4028c36260788810",
+  "changes": [
+    "Bundled existing application modules without altering renderers",
+    "Synthetic in-memory transport and storage",
+    "Removed notification registration and browser-consent bridge",
+    "Embedded existing fonts and startup stylesheet",
+    "Added preview-only footer and network-denying CSP"
+  ],
+  "productionChanged": false
+}
