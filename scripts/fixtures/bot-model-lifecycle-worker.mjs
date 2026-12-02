@@ -10,16 +10,21 @@ import { brainCommand, brainEnv } from '../../termcontrol/bridge/bot-run.mjs';
 import { CodexEngines } from '../../termcontrol/bridge/codex-engine.mjs';
 import { moveToRecord, RecordKeeper } from '../../termcontrol/bridge/chat-record.mjs';
 import { issueBotCaller, resolveBotCaller } from '../lib/bot-caller.mjs';
+import { findOwnerWords } from '../../termcontrol/bridge/owner-words.mjs';
 import { AUTHENTICATED_MODEL_AUTH_FILE } from '../lib/bot-model-boundary.mjs';
 import { AUTHENTICATED_CAMPAIGN_SCOPE } from '../lib/bot-model-authenticated.mjs';
 import { createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_MODEL, LIFECYCLE_EFFORT,
-  LIFECYCLE_REQUEST, LIFECYCLE_RESULT, LIFECYCLE_EXECUTABLE } from '../lib/bot-model-lifecycle.mjs';
+  LIFECYCLE_REQUEST, LIFECYCLE_RESULT, LIFECYCLE_EXECUTABLE, LIFECYCLE_SCENARIOS,
+  QUEUED_OWNER_REQUEST, QUEUED_OWNER_RESULT } from '../lib/bot-model-lifecycle.mjs';
 
 const [root, mode] = process.argv.slice(2);
 if (!root?.startsWith('/tmp/tf-bot-lifecycle-') || fs.realpathSync(root) !== root || !['run', 'readback'].includes(mode)) throw Error('private_fixture_required');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'worker.json'), 'utf8'));
 const authenticated = config.kind === 'authenticated';
-if (config.scenario !== undefined && !['normal', 'lost-start-ack'].includes(config.scenario)) throw Error('private_fixture_required');
+if (config.scenario !== undefined && !LIFECYCLE_SCENARIOS.includes(config.scenario)) throw Error('private_fixture_required');
+const queuedOwner = config.scenario === 'queued-owner';
+const requests = queuedOwner ? [LIFECYCLE_REQUEST, QUEUED_OWNER_REQUEST] : [LIFECYCLE_REQUEST];
+const results = queuedOwner ? [LIFECYCLE_RESULT, QUEUED_OWNER_RESULT] : [LIFECYCLE_RESULT];
 if (config.workspace !== path.join(root, 'workspace') || config.gatewaySocket !== path.join(root, 'gateway.sock')
   || (authenticated ? config.privateScope !== AUTHENTICATED_CAMPAIGN_SCOPE
     || config.authHome !== path.dirname(path.dirname(AUTHENTICATED_MODEL_AUTH_FILE)) || config.syntheticAuthFile !== undefined
@@ -35,8 +40,11 @@ const engines = new CodexEngines({ spawnImpl: adapter.spawnImpl, startMs: 10000,
 const keeper = new RecordKeeper({ retryMs: 50 });
 const evidence = { accepted: false, ownerClaimPreserved: false, callerIssued: 0, hostCallerBound: 0,
   callerRevoked: 0, originalPromptUsed: false, dispatches: 0, canonical: null, policy: adapter.diagnostics,
+  requests: [], admissions: [], queue: { afterFirstAck: false, firstClaimUnchanged: false, previousCallerRefused: false, maxActive: 0 },
   toolEvents: { started: 0, completed: 0, completedBeforeStart: 0, startedAfterCompleted: 0, pendingAtReturn: 0 } };
 let phase = 'setup';
+let activeDispatches = 0;
+const acceptedMessages = [], callerEnvironments = [], issued = new Map();
 const capabilities = [];
 const bins = { codex: LIFECYCLE_EXECUTABLE };
 const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
@@ -44,19 +52,51 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
   callerIssuer: input => {
     const capability = issueBotCaller(input, callerOptions);
     evidence.callerIssued++; capabilities.push(capability);
+    issued.set(input.issuingTurnId, { revoked: false });
     return { token: capability.token, updateSession: capability.updateSession,
-      revoke() { capability.revoke(); evidence.callerRevoked++; } };
+      revoke() { capability.revoke(); evidence.callerRevoked++; issued.get(input.issuingTurnId).revoked = true;
+        const request = evidence.requests.find(row => row.issuingTurnId === input.issuingTurnId); if (request) request.callerRevoked = true; } };
   },
   run: (bot, text, options) => {
     if (mode !== 'run') throw Error('restart_must_not_dispatch');
     evidence.dispatches++;
+    const index = evidence.dispatches - 1;
+    assert.ok(index < requests.length); assert.ok(text.includes(requests[index]));
+    activeDispatches++; evidence.queue.maxActive = Math.max(evidence.queue.maxActive, activeDispatches);
+    assert.equal(activeDispatches, 1, 'the second owner request must wait for the first result');
     expectedArgs = ['app-server', ...brainCommand(bot, text, { bins, extras: options.extras }).engine.config];
     const prompt = brainCommand(bot, text, { bins, extras: options.extras }).engine.prompt;
     const expectedDigest = createHash('sha256').update(prompt).digest('hex');
     assert.equal(bot.model, LIFECYCLE_MODEL); assert.equal(bot.effort, LIFECYCLE_EFFORT);
     const current = bots.read(bot.id), claim = current.ownerTaskReturn;
+    const owners = bots.messages(bot.id).filter(row => row.role === 'operator' && row.sendId === `private-lifecycle-request-0${index + 1}`);
+    assert.equal(owners.length, 1); const owner = owners[0]; assert.equal(owner.text, requests[index]);
+    const signed = findOwnerWords(owner.id, { base: privateOwnerWords });
+    const handed = bots.handed.get(owner.id), slot = bots.running.get(bot.id);
+    const admission = { claimState: ['accepted', 'executing', 'produced-unverified', 'blocked'].includes(claim?.state) ? claim.state : 'other',
+      grantState: ['granted', 'blocked', 'cancelled', 'claimed'].includes(claim?.helperReturn?.state) ? claim.helperReturn.state : 'other',
+      scopeKind: current.inflight?.workflowScope?.kind === 'owner-request-v1' ? 'owner-request-v1' : current.inflight?.workflowScope ? 'other' : 'none',
+      originMatches: claim?.messageId === owner.id,
+      signedOwnerMatches: signed?.botId === bot.id && signed.text === owner.text && signed.at === owner.at,
+      requestIdsMatch: Boolean(handed?.items.length) && JSON.stringify(handed.items) === JSON.stringify(slot?.requestIds),
+      canonicalOwnerPresent: canonicalOwnerPresent(bots.folder(bot.id), owner) };
+    evidence.admissions.push(admission);
+    assert.equal(admission.signedOwnerMatches, true); assert.equal(admission.requestIdsMatch, true);
     evidence.ownerClaimPreserved = claim?.state === 'executing' && claim.helperReturn?.state === 'granted'
-      && current.inflight?.workflowScope?.kind === 'owner-request-v1';
+      && current.inflight?.workflowScope?.kind === 'owner-request-v1' && admission.originMatches;
+    assert.equal(evidence.ownerClaimPreserved, true);
+    const request = { messageId: claim.messageId, claimId: claim.claimId, generationId: bot.generationId,
+      issuingTurnId: current.inflight.issuingTurnId, promptDigest: expectedDigest,
+      sessionId: null, callerBound: false, callerRevoked: false, resultMatched: false, claimPreserved: false };
+    evidence.requests.push(request);
+    // send() starts drain synchronously; its saved receipt is available before the native session event.
+    if (index > 0) {
+      assert.equal(issued.get(evidence.requests[index - 1].issuingTurnId)?.revoked, true);
+      assert.throws(() => resolveBotCaller(callerEnvironments[index - 1], callerOptions));
+      evidence.queue.previousCallerRefused = true;
+      assert.notEqual(request.claimId, evidence.requests[0].claimId);
+      assert.notEqual(request.issuingTurnId, evidence.requests[0].issuingTurnId);
+    }
     const startedTools = new Set(), completedTools = new Set(), pendingTools = new Set();
     return runBrain(bot, text, { ...options, bins, engines, timeoutMs: authenticated ? 180000 : 20000,
       env: { ...process.env, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' }, onUsage: () => {},
@@ -76,6 +116,11 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
           const caller = resolveBotCaller({ ...brainEnv(bot, {}), CODEX_THREAD_ID: event.session }, callerOptions);
           assert.equal(caller.botId, bot.id); assert.equal(caller.generationId, bot.generationId);
           assert.equal(caller.issuingTurnId, bots.read(bot.id).inflight.issuingTurnId);
+          assert.equal(claim.messageId, acceptedMessages[index]?.id);
+          assert.equal(caller.workflowScope.claimId, request.claimId);
+          assert.equal(caller.workflowScope.originMessageId, request.messageId);
+          request.sessionId = event.session; request.callerBound = true;
+          callerEnvironments[index] = { ...brainEnv(bot, {}), CODEX_THREAD_ID: event.session };
           // This is host-side admission/session binding. The native file tool
           // receives no bridge caller capability through the outer clearenv.
           evidence.hostCallerBound++;
@@ -83,14 +128,32 @@ const bots = new Bots({ dir: path.join(root, 'bots'), bins, fill: () => null,
       },
     }).then(result => {
       evidence.originalPromptUsed = adapter.diagnostics.promptDigests.includes(expectedDigest);
+      assert.equal(evidence.originalPromptUsed, true);
+      request.resultMatched = !result.error && result.text === results[index];
+      assert.equal(request.resultMatched, true);
+      const retained = bots.read(bot.id).ownerTaskReturn;
+      request.claimPreserved = retained?.claimId === request.claimId && retained.messageId === request.messageId;
+      assert.equal(request.claimPreserved, true);
       evidence.toolEvents.pendingAtReturn = pendingTools.size;
       return result;
-    });
+    }).finally(() => { activeDispatches--; });
   },
 });
 bots.ownerWordsBase = privateOwnerWords;
 bots.requirementsDir = path.join(root, 'requirements');
 bots.recordKeeper = keeper;
+
+function canonicalOwnerPresent(folder, owner) {
+  let db;
+  try {
+    db = new DatabaseSync(path.join(folder, 'record', 'record.sqlite'), { readOnly: true });
+    return db.prepare("SELECT payload FROM entries WHERE kind='owner-message'").all().some(row => {
+      const saved = JSON.parse(JSON.parse(row.payload).line);
+      return saved.id === owner.id && saved.text === owner.text && saved.sendId === owner.sendId;
+    });
+  } catch { return false; }
+  finally { db?.close(); }
+}
 
 function canonical(folder) {
   const record = path.join(folder, 'record');
@@ -103,7 +166,13 @@ function canonical(folder) {
     const state = db.prepare("SELECT s.state FROM states s JOIN entries e ON e.id=s.entry WHERE e.kind='owner-message'").all();
     return { owners: owners.length, replies: replies.length, ownerStates: state.map(row => row.state),
       ownerIds: owners.map(row => row.id), replyIds: replies.map(row => row.id),
-      replyMatched: replies.length === 1 && JSON.parse(JSON.parse(replies[0].payload).line).text === LIFECYCLE_RESULT,
+      replyMatched: replies.length === results.length && replies.every((row, index) => JSON.parse(JSON.parse(row.payload).line).text === results[index]),
+      ...(queuedOwner ? { exactReturns: owners.length === 2 && replies.length === 2 && evidence.requests.length === 2
+        && evidence.requests.every((request, index) => {
+          const owner = JSON.parse(JSON.parse(owners[index].payload).line), reply = JSON.parse(JSON.parse(replies[index].payload).line);
+          return owner.id === request.messageId && owner.text === requests[index]
+            && reply.text === results[index] && reply.enginePublication === `engine:${request.generationId}:${request.issuingTurnId}`;
+        }) } : {}),
       digest: createHash('sha256').update(JSON.stringify(rows)).digest('hex') };
   } finally { db.close(); }
 }
@@ -125,11 +194,29 @@ try {
     await moveToRecord(bots.folder(id), { approved: true }); keeper.keep(bots.folder(id));
     fs.writeFileSync(path.join(root, 'bot-id'), id, { mode: 0o600 });
     phase = 'owner_request';
+    if (queuedOwner) adapter.onFirstStartAck(ack => {
+      assert.equal(evidence.dispatches, 1); assert.equal(activeDispatches, 1); assert.equal(evidence.requests[0].resultMatched, false);
+      assert.equal(ack.clientId, adapter.diagnostics.clientIds[0]);
+      assert.equal(ack.turnId, adapter.diagnostics.nativeTurnIds[0]);
+      assert.equal(ack.threadId, evidence.requests[0].sessionId);
+      const before = bots.read(id), first = before.ownerTaskReturn;
+      assert.equal(first.messageId, acceptedMessages[0].id);
+      const accepted = bots.send(id, QUEUED_OWNER_REQUEST, { owner: true, sendId: 'private-lifecycle-request-02' });
+      assert.equal(accepted.ok, true); assert.equal(accepted.queued, true);
+      acceptedMessages.push(accepted.message);
+      const after = bots.read(id);
+      assert.deepEqual(after.ownerTaskReturn, first);
+      assert.equal(after.inflight.issuingTurnId, before.inflight.issuingTurnId);
+      assert.equal(evidence.dispatches, 1);
+      evidence.queue.afterFirstAck = true; evidence.queue.firstClaimUnchanged = true;
+    });
     const accepted = bots.send(id, LIFECYCLE_REQUEST, { owner: true, sendId: 'private-lifecycle-request-01' });
+    acceptedMessages.push(accepted.message);
     evidence.accepted = accepted.ok === true;
     assert.equal(evidence.accepted, true);
   } else {
     id = fs.readFileSync(path.join(root, 'bot-id'), 'utf8');
+    if (queuedOwner) evidence.requests = JSON.parse(fs.readFileSync(path.join(root, 'request-evidence.json'), 'utf8'));
     keeper.keep(bots.folder(id)); phase = 'restart_readback';
     bots.resumeInterrupted();
   }
@@ -137,8 +224,9 @@ try {
   const until = Date.now() + (authenticated ? 210000 : 24000);
   while (Date.now() < until) {
     if (!bots.running.has(id) && !(bots.queues.get(id) ?? []).length) {
+      if (evidence.admissions.some(admission => !admission.originMatches || admission.scopeKind !== 'owner-request-v1')) throw Error('owner_admission_not_exact');
       const result = canonical(bots.folder(id));
-      if (result?.replies === 1) { evidence.canonical = result; break; }
+        if (result?.replies === results.length) { evidence.canonical = result; break; }
     }
     await delay(30);
   }
@@ -146,6 +234,14 @@ try {
   assert.equal(evidence.canonical.replyMatched, true);
   assert.equal(bots.running.has(id), false); assert.equal(Boolean(bots.read(id).inflight), false);
   assert.equal(fs.readdirSync(callerOptions.base).filter(name => name.endsWith('.json')).length, 0);
+  if (mode === 'run') {
+    for (const request of evidence.requests) {
+      request.callerRevoked = issued.get(request.issuingTurnId)?.revoked === true;
+      assert.equal(request.callerRevoked, true);
+    }
+    if (queuedOwner) fs.writeFileSync(path.join(root, 'request-evidence.json'), JSON.stringify(evidence.requests), { flag: 'wx', mode: 0o600 });
+  }
+  if (queuedOwner) assert.equal(evidence.canonical.exactReturns, true);
   evidence.ownerState = bots.read(id).ownerTaskReturn?.state ?? null;
   evidence.sessionBound = typeof bots.read(id).sessions.codex === 'string';
   evidence.sessionId = bots.read(id).sessions.codex;

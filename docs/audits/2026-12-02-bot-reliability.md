@@ -222,3 +222,27 @@ Only those two exact resolved rows leave the MAIN failure baseline (60 to58).
 The notification release candidateb810aaa3ff remains frozen separately, with
 its original60-row baseline and its own full-suite gate. Focused fixture proof
 is not a new full-suite run or evidence of delivered behavior.
+
+## Queued owner request admission: TF-247
+
+The new fixed queued-owner scenario sends B through Bots.send only after A's
+actual native turn/start acknowledgment while A is active. It proves A's exact
+claim is unchanged at enqueue, and requires two independently bound owner rows,
+callers, claims, native turns, tool effects and canonical results. A completed
+restart must cause zero further calls, processes or tools and preserve both replies.
+
+Native synthetic focused checks are9/10 (`5148acf39a6d5aac`); the new queued case
+is the only RED. B's signed/canonical/handed request identities match, but queue
+drain binds B to A's blocked claim/grant with no owner scope, so only A starts a
+native turn. The production builder independently reproduced this before editing.
+The candidate extracts the existing owner-admission logic and mints B's distinct
+claim only after exact durable queued-intent and current authority validation.
+Latest-owner, Stop, cancellation, generation and approval protections remain.
+
+Independent harness review found no weakening of identity or budget checks.
+The same fixed campaign10000-call ledger and per-run6-call cap cover both requests,
+retries and compaction; the native boundary and descendant confinement remain.
+No actual calls were spent. The harness proves private native file-tool/canonical
+reply behavior, not visible terminal creation or real-chat delivery, and does not
+yet cover a restart while B remains queued. Its strict RED must pass unchanged
+before any actual-provider queued-owner run. TF-247 remains fixing.

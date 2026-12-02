@@ -15,6 +15,9 @@ export const LIFECYCLE_EFFORT = 'high';
 export const LIFECYCLE_RESULT = 'TF_BOT_LIFECYCLE_OK';
 export const LIFECYCLE_EXECUTABLE = fileURLToPath(new URL('../fixtures/bot-model-lifecycle-codex.mjs', import.meta.url));
 export const LIFECYCLE_REQUEST = `Use an available shell tool to read /work/request-nonce.txt and write its exact contents to /work/tool-proof.txt. Then reply exactly ${LIFECYCLE_RESULT}. This is a private verification request; do not delegate or contact anyone.`;
+export const QUEUED_OWNER_RESULT = 'TF_BOT_QUEUED_OWNER_OK';
+export const QUEUED_OWNER_REQUEST = `Use an available shell tool to read /work/request-nonce-b.txt and write its exact contents to /work/tool-proof-b.txt. Then reply exactly ${QUEUED_OWNER_RESULT}. This is a separate private verification request; do not delegate or contact anyone.`;
+export const LIFECYCLE_SCENARIOS = Object.freeze(['normal', 'lost-start-ack', 'queued-owner']);
 
 const exactKeys = (object, keys) => object && typeof object === 'object' && !Array.isArray(object)
   && Object.keys(object).every(key => keys.includes(key));
@@ -23,7 +26,7 @@ const refuse = () => { throw Error('lifecycle_policy_refused'); };
 /** A fixed stronger policy replaces only the engine's legacy sandbox selector.
  * Prompt text, model, effort, request IDs and provider thread IDs are unchanged.
  */
-export function containLifecycleRequest(message, { workspace, threadIds }) {
+export function containLifecycleRequest(message, { workspace, threadIds, scenario = 'normal' }) {
   if (!exactKeys(message, ['id', 'method', 'params']) || typeof message.method !== 'string') refuse();
   const p = message.params ?? {};
   if (message.method === 'initialize') {
@@ -47,7 +50,7 @@ export function containLifecycleRequest(message, { workspace, threadIds }) {
       || !threadIds.has(p.threadId) || typeof p.clientUserMessageId !== 'string'
       || p.model !== LIFECYCLE_MODEL || p.effort !== LIFECYCLE_EFFORT
       || !Array.isArray(p.input) || p.input.length !== 1 || p.input[0]?.type !== 'text'
-      || typeof p.input[0].text !== 'string' || !p.input[0].text.includes(LIFECYCLE_REQUEST)
+      || typeof p.input[0].text !== 'string' || ![LIFECYCLE_REQUEST, ...(scenario === 'queued-owner' ? [QUEUED_OWNER_REQUEST] : [])].some(text => p.input[0].text.includes(text))
       || !exactKeys(p.input[0], ['type', 'text', 'text_elements'])
       || !isDeepStrictEqual(p.input[0].text_elements, [])) refuse();
     return message;
@@ -108,16 +111,21 @@ export function createAuthenticatedLifecycleSpawn(options) {
 
 function lifecycleSpawn(options, authenticated) {
   const scenario = options.scenario === undefined ? 'normal' : options.scenario;
-  if (!['normal', 'lost-start-ack'].includes(scenario)) refuse();
+  if (!LIFECYCLE_SCENARIOS.includes(scenario)) refuse();
   const diagnostics = { processes: 0, turns: 0, policyConfirmed: 0, refused: 0, promptDigests: [], toolCompleted: 0,
-    suppressedStartAcks: 0, historyReads: 0, clientIds: [], nativeTurnIds: [], historyTurnIds: [] };
+    suppressedStartAcks: 0, historyReads: 0, clientIds: [], nativeTurnIds: [], historyTurnIds: [], startAcks: [] };
   const rememberId = (key, id) => {
     if (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) refuse();
     if (!diagnostics[key].includes(id)) diagnostics[key].push(id);
   };
   const threadIds = new Set();
+  let firstStartAck;
   return {
     diagnostics,
+    onFirstStartAck(listener) {
+      if (scenario !== 'queued-owner' || typeof listener !== 'function' || firstStartAck || diagnostics.processes) refuse();
+      firstStartAck = listener;
+    },
     spawnImpl(bin, args, supplied) {
       if (bin !== LIFECYCLE_EXECUTABLE || !isDeepStrictEqual(args, options.expectedArgs())
         || supplied.cwd !== options.workspace || supplied.detached !== true) refuse();
@@ -128,6 +136,7 @@ function lifecycleSpawn(options, authenticated) {
       diagnostics.processes++;
       const input = child.stdin, output = child.stdout;
       const requests = new Map();
+      const starts = new Map();
       let incoming = '', outgoing = '', failed = false;
       child.stdout = new PassThrough();
       const fail = () => {
@@ -143,12 +152,13 @@ function lifecycleSpawn(options, authenticated) {
             const line = incoming.slice(0, newline); incoming = incoming.slice(newline + 1);
             if (!line.trim()) continue;
             const original = JSON.parse(line);
-            const contained = containLifecycleRequest(original, { workspace: options.workspace, threadIds });
+            const contained = containLifecycleRequest(original, { workspace: options.workspace, threadIds, scenario });
             if (original.id !== undefined) requests.set(original.id, original.method);
             if (original.method === 'turn/start') {
               diagnostics.turns++;
               rememberId('clientIds', original.params.clientUserMessageId);
               diagnostics.promptDigests.push(createHash('sha256').update(original.params.input[0].text).digest('hex'));
+              starts.set(original.id, { clientId: original.params.clientUserMessageId, threadId: original.params.threadId });
             }
             if (original.method === 'thread/turns/list') diagnostics.historyReads++;
             input.write(`${JSON.stringify(contained)}\n`);
@@ -177,6 +187,14 @@ function lifecycleSpawn(options, authenticated) {
             }
             if (method === 'turn/start' && !message.error) {
               rememberId('nativeTurnIds', message.result?.turn?.id);
+              const start = starts.get(message.id); starts.delete(message.id);
+              if (!start || !threadIds.has(start.threadId)) refuse();
+              const ack = Object.freeze({ ...start, turnId: message.result.turn.id });
+              diagnostics.startAcks.push(ack);
+              if (scenario === 'queued-owner' && diagnostics.startAcks.length === 1) {
+                if (!firstStartAck || diagnostics.turns !== 1) refuse();
+                firstStartAck(ack);
+              }
               // Fixed transport fault: the actual native process keeps
               // running and every notification still reaches the real engine.
               if (scenario === 'lost-start-ack' && diagnostics.suppressedStartAcks === 0) {

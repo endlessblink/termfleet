@@ -68,7 +68,10 @@ hashes. It is committed as de1e1a92eb: five files, no pickup route, worker, UI,
 epoch creation or baseline change. Root's exact frozen prerequisite passes28/28
 compatibility/transport/acceptance checks (`c2992c50316227f9`), D101 fails the
 same five assertions on fdee and passes de1e (`18cb2f487d9b70d5`), and immutable
-build passes (`fe43bfa8f1e88715`). Full release gate is running; it is not deployed.
+build passes (`fe43bfa8f1e88715`). Full release gate passes
+(`1863c38133643b20`):1039 initial checks,4411 whole-suite cases with exactly58
+known failures, both private moves,25 private sends and no rehearsal failures.
+Packaged smoke and activation remain pending; it is not deployed.
 
 Final full-candidate review also exposed generic fallback for already uncertain
 or suppressed notices. Actual-worker RED0/2 became GREEN; a supported pickup
@@ -80,6 +83,20 @@ The independent reviewer found no remaining source blocker, conditional on
 deploying the compatibility prerequisite as the full release's rollback target.
 Root frontend typecheck/build also passes (`dbfbffa6436698ee`); existing bundle
 size and mixed-import warnings remain advisory, with no build failure.
+
+Full pickup is committed as05e7cf196c. The bounded actual source-module
+05e7→de1→05e7 round trip passes2/2 (initial claimed and acknowledged).
+Nine source modules match their exact Git blobs before/after; the de1 side
+re-registers the same account and exercises key/problem/enqueue/reconciliation
+and dispatch writes before05e7 settles the original observed-present receipt.
+Original plan/reference/claim/epoch survives, with3 unique fake POSTs for3 plans,
+one presentation grant and no repeat across repeated dispatch. A foreign owner
+inherits neither identity nor epoch and cannot settle the original claim.
+Command: `node node_modules/.cache/bot-schema-audit/push-cross-version-proof.mjs`.
+Receipt JSON SHA256:
+`8b2f6b456b44bc980fb1fc346a1f9d1999de6671070a8507989077e7cee292aa`.
+This is committed-source proof only; protected packaged bytes were not accessed
+by that reviewer, and no OS display or actual provider traffic was exercised.
 
 Exact full-candidate old/new regression, full release gate, build, packaged
 smoke, safe bridge cutover and production readback remain

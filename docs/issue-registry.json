@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T04:07:01.808Z",
+  "updatedAt": "2026-12-02T04:17:06.063Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22671,8 +22671,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T04:07:01.186Z",
-          "note": "Full pickup candidate frozen04:05:46Z after independent final review. Actual uncertain/suppressed generic-alert RED0/2 repaired; final private cohort87total86pass0fail1skip in15.08s, archivea84253c48cc81db9, syntax15/15. Compatibility prerequisite de1e1a92eb committed independently: exact frozen28/28 c2992c50316227f9; D10118cb2f487d9b70d5 proves five failures on fdee and passes de1e; buildfe43bfa8f1e88715. D97 still running, neither prerequisite nor full pickup deployed. Full release must retain compatible rollback target; unknown presentation and physical-phone proof remain open."
+          "at": "2026-12-02T04:13:29.107Z",
+          "note": "Exact source05e7-de1-05e7 roundtrip passed2/2 claimed/acknowledged cases. Nine module bytes match Git; same-owner legacy signup and normal old queue writers preserve exact plan/reference/claim/epoch; new reader settles original observed-present receipt. Three unique fake POSTs for3 plans, one grant, repeats do not duplicate; foreign account cannot inherit or settle. Receipt8b2f6b456b44bc980fb1fc346a1f9d1999de6671070a8507989077e7cee292aa, project cache push-cross-version-proof.json. Source-bound only; packaged protected artifact not read and no OS/actual provider proof. Prerequisite D97 still running; pickup not deployed."
         }
       ],
       "owner": "termfleet",
@@ -22741,6 +22741,73 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Local repair and compatibility prerequisite have causal tests and independent review. Exact prerequisite release gate is running; full pickup release gates and real-chat/phone proof remain required. Keep issue open."
+        },
+        {
+          "at": "2026-12-02T04:13:29.107Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact source05e7-de1-05e7 roundtrip passed2/2 claimed/acknowledged cases. Nine module bytes match Git; same-owner legacy signup and normal old queue writers preserve exact plan/reference/claim/epoch; new reader settles original observed-present receipt. Three unique fake POSTs for3 plans, one grant, repeats do not duplicate; foreign account cannot inherit or settle. Receipt8b2f6b456b44bc980fb1fc346a1f9d1999de6671070a8507989077e7cee292aa, project cache push-cross-version-proof.json. Source-bound only; packaged protected artifact not read and no OS/actual provider proof. Prerequisite D97 still running; pickup not deployed."
+        }
+      ]
+    },
+    {
+      "id": "TF-247",
+      "title": "A queued owner request starts against the previous request authority",
+      "state": "fixing",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A second valid owner request reaches canonical intake, then queue drain uses the first request blocked claim and prevents the second native turn from starting",
+      "rootCause": "",
+      "guard": "node --test tests/bot-model-lifecycle.test.mjs",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T04:15:47.979Z",
+          "note": "Frozen queued-owner harness: actual native boundary plus fake provider focused9/10, sole RED new case, archive5148acf39a6d5aac. B signedOwnerMatches/requestIdsMatch/canonicalOwnerPresent all true, but claimState/grantState blocked, scopeKind none, originMatches false;2 dispatches/callers vs1 native turn/tool. Existing normal/lost-ACK pass, first exact claim unchanged at B enqueue; no stale A envelope in harness. Syntax/diff pass, four infrastructure files frozen; production builder receives candidate to admit exact B at dequeue. No actual model calls."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Admit the queued request under its own canonical owner claim while preserving cancellation and foreign-request protections",
+      "history": [
+        {
+          "at": "2026-12-02T04:15:00.809Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T04:15:01.421Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Distinct from TF173 persistence loss and TF201 historical stalled queue: current native fake-provider reproduction shows exact second-owner row and signature match but inherited blocked prior claim at dispatch."
+        },
+        {
+          "at": "2026-12-02T04:15:02.112Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "Queued-owner native synthetic RED: dispatches2/callers2 but native turns1/tool1; second signed owner, request IDs and canonical owner row match, claim/grant blocked and scope absent. Normal and lost-ACK adjacent cases pass. No actual model calls or live sends."
+        },
+        {
+          "at": "2026-12-02T04:15:02.752Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "Strict queued-owner harness fails at stale prior-claim admission; keep all exact caller/request/claim checks. Sole production builder investigating minimal queued-admission extraction before implementation."
+        },
+        {
+          "at": "2026-12-02T04:15:47.979Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Frozen queued-owner harness: actual native boundary plus fake provider focused9/10, sole RED new case, archive5148acf39a6d5aac. B signedOwnerMatches/requestIdsMatch/canonicalOwnerPresent all true, but claimState/grantState blocked, scopeKind none, originMatches false;2 dispatches/callers vs1 native turn/tool. Existing normal/lost-ACK pass, first exact claim unchanged at B enqueue; no stale A envelope in harness. Syntax/diff pass, four infrastructure files frozen; production builder receives candidate to admit exact B at dequeue. No actual model calls."
+        },
+        {
+          "at": "2026-12-02T04:17:06.063Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Candidate approved after independent native RED: extract whole existing standalone owner-admission logic from oversized bots.mjs, delete old counterpart; save exact queued intent on existing waiting entry, not a grant. Revalidate canonical signed owner, payload, generation/provider/Stop/current blockers and approvals at dequeue, persist/read back a distinct B claim before caller binding. Preserve latest-owner protection, factual A result, no foreign/helper batching or authority refresh. Add strict positive and cancellation/stale/changed/foreign/approval-held negatives; no new queue or dependency."
         }
       ]
     }
