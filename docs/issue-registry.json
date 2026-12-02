@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T07:55:16.158Z",
+  "updatedAt": "2026-12-02T08:15:55.009Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23045,7 +23045,7 @@
     {
       "id": "TF-250",
       "title": "Terminal chat list is crowded and wastes vertical space",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -23054,14 +23054,19 @@
       "guard": "Headless native-page desktop and phone layout regression plus visual comparison",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-12-02T07:39:03.771Z",
-          "note": "Exact candidate305151d6 native browser test fails old05e7 and passes new; six locale/viewport cases plus four navigation cases; production screenshots independently reviewed. See release-progress.md."
-        },
-        {
           "kind": "source",
           "at": "2026-12-02T07:39:04.198Z",
           "note": "5f88232c extracts native row CSS and applies selected Soft rows without changing renderers, identities or actions."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T08:00:27.915Z",
+          "note": "Toolbar follow-up: native usage fixture reproduces row2 overlap on305151d6; exact candidate5ae3e191 regression receipt passes. Six locale/viewport cases exercise usage open/outside-dismiss and preserve row/title geometry. Independent visuals pass."
+        },
+        {
+          "kind": "installed-release",
+          "at": "2026-12-02T08:15:55.009Z",
+          "note": "Live corrected immutable release unify-5ae3e19185 at 08:15 UTC; both served stylesheets200 and exact source hashes. Authenticated read-only touch viewports390/320 and desktop1440 pass, including usage-toolbar separation. Keeper36201 and all9 sessions unchanged. Physical phone owner confirmation still pending."
         }
       ],
       "owner": "termfleet",
@@ -23125,6 +23130,46 @@
           "from": "verifying",
           "to": "fixing",
           "note": "Live rows pass, but native usage-line shares toolbar grid row and crosses icons. Preview omitted usage; adding real renderer fixture and non-overlap guard before corrected release."
+        },
+        {
+          "at": "2026-12-02T08:00:27.915Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Toolbar follow-up: native usage fixture reproduces row2 overlap on305151d6; exact candidate5ae3e191 regression receipt passes. Six locale/viewport cases exercise usage open/outside-dismiss and preserve row/title geometry. Independent visuals pass."
+        },
+        {
+          "at": "2026-12-02T08:00:28.391Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Toolbar correction built and exact old/new proof passes; corrected private release gate running; first redesign already live."
+        },
+        {
+          "at": "2026-12-02T08:15:55.009Z",
+          "type": "evidence",
+          "kind": "installed-release",
+          "note": "Live corrected immutable release unify-5ae3e19185 at 08:15 UTC; both served stylesheets200 and exact source hashes. Authenticated read-only touch viewports390/320 and desktop1440 pass, including usage-toolbar separation. Keeper36201 and all9 sessions unchanged. Physical phone owner confirmation still pending."
+        }
+      ]
+    },
+    {
+      "id": "TF-251",
+      "title": "Recent phone visits test failed once in the release gate",
+      "state": "reported",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "On candidate 5ae3e19185, recent-mobile Last used follows explicit A B A visits failed on full-suite run and passed on the configured single retry; 57 other failures are known baseline.",
+      "rootCause": "",
+      "guard": "termcontrol/test/recent-mobile.test.mjs",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Inspect preserved Whole-suite-run-1 evidence from 2026-12-02T08-10-14-634Z and reproduce the intermittent ordering failure before changing behavior.",
+      "history": [
+        {
+          "at": "2026-12-02T08:15:53.820Z",
+          "type": "created",
+          "note": null
         }
       ]
     }

@@ -1,7 +1,7 @@
 {
-  "at": "2026-12-02T07:52:57.953Z",
+  "at": "2026-12-02T08:15:15.976Z",
   "scope": "Read-only loopback session; no credential files or conversation messages read",
-  "pid": 4124590,
+  "pid": 311740,
   "admission": {
     "sealed": false,
     "pending_handlers": 0,
@@ -18,7 +18,7 @@
     {
       "path": "/app/terminal-chat.css",
       "status": 200,
-      "sha256": "e24290fbf43e0a54d06dfda827690b1fa6116288eed7ab68a44c5ac0b9c69816"
+      "sha256": "c343fd6cfb8f392c4036ce8c90a5a914a9af78418c86a5a67b9bc798e6b3b013"
     }
   ]
 }

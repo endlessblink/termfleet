@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-02T07:53:01.812Z",
+  "at": "2026-12-02T08:15:17.023Z",
   "scope": "Authenticated live list at phone and desktop viewport sizes; not a physical phone or send test",
   "assets": [
     {
@@ -8,13 +8,34 @@
     },
     {
       "name": "terminal-chat.css",
-      "sha256": "e24290fbf43e0a54d06dfda827690b1fa6116288eed7ab68a44c5ac0b9c69816"
+      "sha256": "c343fd6cfb8f392c4036ce8c90a5a914a9af78418c86a5a67b9bc798e6b3b013"
     }
   ],
   "layouts": [
     {
       "width": 390,
+      "mobile": true,
       "overflow": false,
+      "usage": {
+        "x": 0,
+        "y": 100,
+        "width": 390,
+        "height": 14,
+        "top": 100,
+        "right": 390,
+        "bottom": 114,
+        "left": 0
+      },
+      "tools": {
+        "x": 236,
+        "y": 114,
+        "width": 154,
+        "height": 44,
+        "top": 114,
+        "right": 390,
+        "bottom": 158,
+        "left": 236
+      },
       "rows": [
         {
           "height": 46,
@@ -68,7 +89,28 @@
     },
     {
       "width": 320,
+      "mobile": true,
       "overflow": false,
+      "usage": {
+        "x": 0,
+        "y": 100,
+        "width": 320,
+        "height": 14,
+        "top": 100,
+        "right": 320,
+        "bottom": 114,
+        "left": 0
+      },
+      "tools": {
+        "x": 236,
+        "y": 114,
+        "width": 84,
+        "height": 44,
+        "top": 114,
+        "right": 320,
+        "bottom": 158,
+        "left": 236
+      },
       "rows": [
         {
           "height": 46,
@@ -122,7 +164,28 @@
     },
     {
       "width": 1440,
+      "mobile": false,
       "overflow": false,
+      "usage": {
+        "x": 1152,
+        "y": 44,
+        "width": 288,
+        "height": 14,
+        "top": 44,
+        "right": 1440,
+        "bottom": 58,
+        "left": 1152
+      },
+      "tools": {
+        "x": 1330,
+        "y": 58,
+        "width": 110,
+        "height": 44,
+        "top": 58,
+        "right": 1440,
+        "bottom": 102,
+        "left": 1330
+      },
       "rows": [
         {
           "height": 46,

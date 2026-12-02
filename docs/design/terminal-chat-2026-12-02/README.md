@@ -2,7 +2,7 @@
 
 ## Current candidate — continued 2 December
 
-Status: in_progress. Owner explicitly authorized finishing, building, merging and publishing the selected design. Production implementation is committed and the isolated release is built; release gates are running. See release-progress.md for current evidence. This supersedes earlier approval-waiting and production-unchanged notes below.
+Status: in_progress — shipped, physical-phone confirmation pending. Corrected immutable release5ae3e19185 is live; loaded assets, touch viewport checks and independent visual review pass. All9 running terminal sessions are unchanged. Source is safely merged into private main and the same preview URL is updated. See release-progress.md for evidence and test limitations. This supersedes earlier approval-waiting and production-unchanged notes below.
 
 Latest correction R-38908/R-38909: content-sized rows, smaller gutters, right-anchored title blocks with natural left-aligned English continuation. The same three-options.html URL remains in use. All three alternatives and desktop/mobile pairs are updated; selected production styling is Soft rows. Grok implementation could not be independently verified; research limitations are recorded in long-title-research.md.
 
