@@ -5752,7 +5752,7 @@ function paneHeadline(p){
 function card(p) {
   const session=p.sessionAuthority?p.sessionViewV2:null;
   const state=avatarState(p),stalled=['working','producing'].includes(state) && p.stalledForMs,label=stalled?ui(`No activity ${stallAge(p.stalledForMs)}`,`ללא פעילות ${stallAge(p.stalledForMs)}`):({unknown:ui('Connection unknown','החיבור לא ידוע'),producing:ui('Working','עובד'),working:ui('Working','עובד'),'needs-you':ui('Needs you','נדרש מענה'),stopped:ui('Stopped','עצר'),idle:ui('Idle','פנוי'),exited:ui('Finished','הסתיים'),sleeping:ui('Sleeping','ישן')})[state];
-  const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(p.task) || '';
+  const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(terminalRowPreview(p.task)) || '';
   const rawNamed=p.profile?.name || p.title || p.name || '',projectName=projectLabel(p.project);
   const named=/^(?:prompt submitted|starting\.{0,3}|working\.{0,3}|idle|waiting|terminal|unknown)$/i.test(String(rawNamed).trim())?'':rawNamed;
   // The project is the group heading, so the row is named by what this chat is about.
