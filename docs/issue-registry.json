@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T00:13:23.348Z",
+  "updatedAt": "2026-12-02T00:27:53.926Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22442,6 +22442,34 @@
           "from": "triaged",
           "to": "reproducing",
           "note": "Two private RED tests now preserve the lost-intent/dead-refusal defects. Design must add trustworthy native dispatch classification and checked continuation for the same launch identity before implementing automatic retry."
+        }
+      ]
+    },
+    {
+      "id": "TF-244",
+      "title": "Private release proof intermittently loses canonical assignment confirmation",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The exact installed progress proof sometimes refuses dispatch before terminal input; the original failure discarded the validation stage.",
+      "rootCause": "",
+      "guard": "Run plan-progress-completion in the exact private boundary and preserve categorical assignment-stage timing without weakening authority checks.",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Capture a failed instrumented gate; distinguish stale presence, storage locking, and changed authority. Do not classify the intermittent failure fixed from focused reruns.",
+      "history": [
+        {
+          "at": "2026-12-02T00:27:53.211Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T00:27:53.926Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "b1566c82 D97 first stage had1 failure in the second endedReceiver fixture, 56.8s total; archivea8041eb5b00255ee. Two exact private focused runs pass3/3, including fresh presence ages1-to5ms around assignment. Source-copy expiry excluded; no evidence supports widening authority TTL or changing retry policy. Added fixture-only categorical stage diagnostics."
         }
       ]
     }

@@ -15,6 +15,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  * Only the separately mandatory canonical admission adapter is test-intercepted.
  */
 export async function ownerReportHttpFixture(t,{source,scope,assertion,endedReceiver=false,exclusiveProbe=false,exclusiveLaunch=false}) {
+ const fixtureStarted=Date.now();
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'tf-owner-report-http-')),config=path.join(root,'config'),data=path.join(root,'data'),socket=path.join(root,'daemon.sock');
  fs.mkdirSync(path.join(root,'.codex'),{recursive:true});fs.writeFileSync(path.join(root,'.codex/auth.json'),'{}');
  const canonical=path.join(os.homedir(),'.local/share/termfleet/plan-tasks.db');
@@ -88,7 +89,22 @@ out({type:'item.completed',item:{type:'agent_message',text:'Private checked repo
 `,{mode:0o700});
  const loader=path.join(root,'loader.mjs');
  fs.writeFileSync(loader,`import {registerHooks} from 'node:module';import {pathToFileURL} from 'node:url';const target=pathToFileURL(${JSON.stringify(path.join(source,'scripts/lib/plan-progress-recipe.mjs'))}).href;registerHooks({load(url,ctx,next){const loaded=next(url,ctx);if(url!==target)return loaded;return {...loaded,source:String(loaded.source).replace(/function canonicalAdmission\\(candidate\\) \\{[\\s\\S]*?\\n\\}\\nfunction installedArtifact/,"function canonicalAdmission(candidate) { return {regressionSha256:'test-only-canonical-adapter',privateSha256:'test-only-canonical-adapter'}; }\\nfunction installedArtifact")};}});`);
- const child=spawn(process.execPath,['--import',loader,path.join(source,'termcontrol/bridge/server.mjs')],{cwd:source,stdio:['ignore','pipe','pipe'],env:{...process.env,TC_CONFIG_DIR:config,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_BOT_CHECK_HOME:root,TC_CODEX_HOME:root,TC_CODEX_BIN:fake,TERMFLEET_DAEMON_SOCKET:socket,XDG_DATA_HOME:data,XDG_RUNTIME_DIR:path.join(root,'runtime'),XDG_CACHE_HOME:path.join(root,'cache'),TERMFLEET_GENTLE_BRAINS:'0',TC_PAUSE_AUTOMATIC_ACTIONS:endedReceiver||exclusiveLaunch?'0':'1',TC_NO_AGENT_HEALTH:'1',TC_NO_CANARY:'1',TC_NO_TERMINAL_HEALTH:'1',TC_NO_WATCHDOG:'1',TC_NO_AUTO_CLEANUP:'1',TC_NO_AUTO_SLEEP:'1',TC_NO_DOCK_ICON:'1',TC_NO_WAITING_NOTIFY:'1'}});
+  // Instrument only this private child: retain categorical assignment failures without
+  // changing its clock, guards, admission result, ledger writes or retry policy.
+  const assignmentInstrumentation=String.raw`const botsURL=pathToFileURL(${JSON.stringify(path.join(source,'termcontrol/bridge/bots.mjs'))}).href;
+registerHooks({load(url,ctx,next){const loaded=next(url,ctx);if(url!==botsURL)return loaded;
+const text=String(loaded.source),start=text.indexOf('  recordOwnerReportAssignment(caller,binding,attemptId,host) {'),end=text.indexOf('\n  recordOwnerReportEffect(',start);
+if(start<0||end<0)throw Error('Private assignment diagnostic boundary changed');
+let method=text.slice(start,end).replace('    try {',"    const diagnostic={stage:'authority-before',startedAt:Date.now(),presenceAgeStart:Date.now()-host?.pane?.providerPresence?.observedAt};\n    try {");
+method=method.replace('const snapshot=loadStrictRequirementsSnapshot',"diagnostic.stage='snapshot';const snapshot=loadStrictRequirementsSnapshot")
+.replace('      recordRequirements(',"      diagnostic.stage='append';recordRequirements(")
+.replace('      const {items}=loadStrictRequirementsLedger',"      diagnostic.stage='readback';const {items}=loadStrictRequirementsLedger")
+.replace('&& this.ownerReportDispatchCurrent(caller,binding,host);',"&& (diagnostic.stage='authority-after',this.ownerReportDispatchCurrent(caller,binding,host));")
+.replace('    }catch{return false;}',"    }catch(error){diagnostic.errorCode=error?.code??null;diagnostic.errorName=error?.name??null;return false;}finally{diagnostic.elapsedMs=Date.now()-diagnostic.startedAt;diagnostic.presenceAgeEnd=Date.now()-host?.pane?.providerPresence?.observedAt;console.error('PRIVATE_ASSIGNMENT_DIAGNOSTIC '+JSON.stringify(diagnostic));}");
+return {...loaded,source:text.slice(0,start)+method+text.slice(end)};}});
+`;
+  fs.appendFileSync(loader,assignmentInstrumentation);
+  const child=spawn(process.execPath,['--import',loader,path.join(source,'termcontrol/bridge/server.mjs')],{cwd:source,stdio:['ignore','pipe','pipe'],env:{...process.env,TC_CONFIG_DIR:config,TC_PORT:String(port),TC_HOST:'127.0.0.1',TC_BOT_CHECK_HOME:root,TC_CODEX_HOME:root,TC_CODEX_BIN:fake,TERMFLEET_DAEMON_SOCKET:socket,XDG_DATA_HOME:data,XDG_RUNTIME_DIR:path.join(root,'runtime'),XDG_CACHE_HOME:path.join(root,'cache'),TERMFLEET_GENTLE_BRAINS:'0',TC_PAUSE_AUTOMATIC_ACTIONS:endedReceiver||exclusiveLaunch?'0':'1',TC_NO_AGENT_HEALTH:'1',TC_NO_CANARY:'1',TC_NO_TERMINAL_HEALTH:'1',TC_NO_WATCHDOG:'1',TC_NO_AUTO_CLEANUP:'1',TC_NO_AUTO_SLEEP:'1',TC_NO_DOCK_ICON:'1',TC_NO_WAITING_NOTIFY:'1'}});
  let output='';child.stdout.on('data',bytes=>output+=bytes);child.stderr.on('data',bytes=>output+=bytes);
  t.after(async()=>{clearInterval(statusTimer);for(const process of [child,worker])if(process.exitCode===null){const done=once(process,'exit');process.kill('SIGTERM');await done;}await new Promise(resolve=>daemon.close(resolve));fs.rmSync(root,{recursive:true,force:true});for(const file of [canonical,canonical+'-wal',canonical+'-shm',transcript])try{fs.unlinkSync(file);}catch{}});
  for(let n=0;n<150;n++){try{if((await fetch(origin+'/login')).ok)break;}catch{}if(child.exitCode!==null)break;await delay(25);}assert.equal(child.exitCode,null,output);
@@ -100,6 +116,7 @@ out({type:'item.completed',item:{type:'agent_message',text:'Private checked repo
  for(let n=0;n<500&&!fs.existsSync(resultFile);n++){if(child.exitCode!==null)break;await delay(100);}
  assert.ok(fs.existsSync(resultFile),output+'\n'+fs.readFileSync(path.join(config,'bots',id,'bot.json'),'utf8'));
  const result=JSON.parse(fs.readFileSync(resultFile));
+  t.diagnostic(JSON.stringify({fixture:'owner-report-http',endedReceiver,exclusiveLaunch,elapsedMs:Date.now()-fixtureStarted,dispatchCode:result.dispatch?.code??null,assignment:output.split('\n').filter(line=>line.startsWith('PRIVATE_ASSIGNMENT_DIAGNOSTIC ')).slice(-4)}));
  if(exclusiveLaunch){
   assert.equal(result.dispatch.ok,true,JSON.stringify(result)+'\n'+output);assert.equal(result.dispatch.received,false);assert.equal(result.retry.ok,false);
   const caller=JSON.parse(fs.readFileSync(endedCaller)),botFile=path.join(config,'bots',id,'bot.json'),read=()=>readBotState(path.dirname(botFile)); // S2.24: joined from the bot's stores
