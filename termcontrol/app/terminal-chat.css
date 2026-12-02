@@ -106,3 +106,8 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) .mobile-session-contr
 .fleet-content[data-tab=terminals] .pane .task{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)):has(.task) .row2{display:flex}
 .fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)):has(.task) .row-state{display:none}
+
+/* Keep one back button by the title. Previous/next stay in Session details. */
+body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{display:none}
+/* Undo the legacy visually-hidden task rule only inside the terminal list. */
+.fleet-content[data-tab=terminals] .pane .row2 .task{position:static;width:auto;height:auto;clip-path:none;font-size:12px;line-height:1.4;color:var(--muted)}
