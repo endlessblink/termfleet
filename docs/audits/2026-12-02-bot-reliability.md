@@ -2,22 +2,25 @@
 
 Status: in_progress. Owner requests R-38817 through R-38825; related issue TF-178 and task S2.39.
 
-Current checkpoint (2 December, deployed de1e1a92eb): lost-ACK recovery,
+Current checkpoint (2 December, deployed05e7cf196c): lost-ACK recovery,
 approval-held reporting, durable notification queue acceptance and compatible
-preservation of notification pickup debt are deployed in bridge844967,
-loaded04:25:20.494Z;
+exact-recipient notification pickup are deployed in bridge1233591,
+loaded04:41:36.991Z;
 all eight live sessions remain on keeper36201. Actual model-call usage is
 12/10000 under the durable admission ledger. TF245 passed focused, old/new,
 full release-gate and packaged checks; fresh authenticated readback confirms
 the loaded revision and unchanged retained delivery records. Earlier equal pre/post
 scorecard windows have zero owner traffic and prove no real-chat improvement.
-Current release windows06:11:00-06:16:00 and06:25:25-06:30:25 Jerusalem are
+Prerequisite release windows06:11:00-06:16:00 and06:25:25-06:30:25 Jerusalem are
 closed, equal300seconds, and both return no active-chat rows; this likewise
-proves no real-chat success.
-The full suite still has58 known failures. Notification loss before queue
+proves no real-chat success. Full pickup windows06:34:00-06:39:00 and
+06:41:40-06:46:40 Jerusalem are also closed/equal300seconds with no active-chat
+rows. The actual model ledger remains12/10000 at04:47Z.
+The full suite still has57 known failures. Notification loss before queue
 acceptance is repaired and deployed after exact release gates. Separate
-recipient-pickup misrouting is repaired locally under TF-246 with exact old/new
-proof; its release gates are running. TF-247 reproduces a queued owner request
+recipient-pickup misrouting repair TF-246 has exact old/new proof, passed all
+release gates, and authenticated loaded/served-asset readback. Real phone
+activation/display remains unverified. TF-247 reproduces a queued owner request
 inheriting the previous blocked claim; its repair remains local and unproven.
 Original native launch compatibility, safe
 keeper activation and representative real-chat success remain open. The
@@ -32,6 +35,17 @@ cannot establish general queue liveness. Its private harness also required an
 invalid generic publication receipt on protected turns; the corrected proof
 must use exact canonical waiting/reply links plus independently observed host
 claim/caller bindings. That does not prove crash-before-publication recovery.
+
+The57 named release-baseline failures remain goal debt. An independent bounded
+source audit of frozen05e7 found6 stale-contract assertions (three old blanket
+Claude refusals, a Boolean completion acknowledgment where an exact token is now
+required, and two assertions still targeting code moved to bot-run),6 possible
+private-fixture setup gaps,2 issue-metadata assertions and43 unclassified
+functional/UI cases. Source inspection does not attribute the actual failure
+positions. Protected raw D97 diagnostics were unavailable to the reviewer;
+no alternate access or reruns were used. Priority unknowns include stopped bot
+runs, reachable Stop controls, exact question-answer delivery and passive
+completion/shutdown recovery. The passing ratchet does not resolve these cases.
 
 ## Authority and scope
 

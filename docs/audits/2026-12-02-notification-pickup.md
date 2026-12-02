@@ -1,7 +1,7 @@
 # Exact notification pickup
 
-State: in_progress; full candidate frozen2026-12-02T04:05:46Z, not deployed.
-Compatibility prerequisite de1e1a92eb is deployed and read back at04:25:39Z.
+State: in_progress; full candidate05e7cf196c is deployed and read back04:42:15Z.
+Compatibility prerequisite de1e1a92eb is the compatible rollback target.
 Reference: termcontrol / termcontrol-web; TF-246; S2.39.
 
 ## Failure and candidate
@@ -57,11 +57,11 @@ Independent review found two concrete rollback blockers before freeze:
    to the new version then creates a different epoch, stranding the original
    pending/claimed presentation and its exact positive-readback receipt.
 
-The sole builder is reproducing both and preparing a prerequisite compatibility
-release. It must project only transport identity for dispatch, preserve existing
-pickup metadata for the exact same account/endpoint, and never transfer it to a
-different account or make revoked work retryable. The full pickup release must
-have that compatible version as its rollback target. No release gate was bypassed.
+The sole builder reproduced both and prepared a prerequisite compatibility
+release. It projects only transport identity for dispatch, preserves existing
+pickup metadata for the exact same account/endpoint, and never transfers it to a
+different account or makes revoked work retryable. The full pickup release has
+that compatible version as its rollback target. No release gate was bypassed.
 
 Independent review cleared the exact prerequisite patch and shared-contract/test
 hashes. It is committed as de1e1a92eb: five files, no pickup route, worker, UI,
@@ -117,11 +117,26 @@ Receipt JSON SHA256:
 This is committed-source proof only; protected packaged bytes were not accessed
 by that reviewer, and no OS display or actual provider traffic was exercised.
 
-Exact full-candidate old/new privacy regression passes on05e7 against deployed
-de1e (`8d9c0a97964655e2`): the same assertion fails on the old release and passes
-on the candidate. The full release gate is running. Build, packaged smoke, safe
-bridge cutover and production readback remain required. Representative
-real-chat/phone observation remains open afterward.
+Exact full-candidate old/new privacy regression passes on05e7 against de1e
+(`8d9c0a97964655e2`): the same assertion fails on the old release and passes on
+the candidate. Full release gate passed (`b744b34b314d36cb`):1039 initial checks,
+4443 whole-suite cases with exactly57 known failures, both private moves,
+25 private send steps and no rehearsal failures. Packaged smoke passed
+(`1c2988b6d84762ab`). Independently reviewed operator SHA256
+`7bc4241400e00e2d4a3c8fe4608cda660b94998e2aefc95b3eb95d420266658f`
+passed fresh preflight (`ed02d19592ef6720`) and supported bridge-only cutover
+(`b452d61e02a9994c`). Bridge1233591 loaded05e7 at04:41:36.991Z, fingerprint
+`2355728b46c040d8f8fd22dd1925375a64ce8cc6e80ed7b198b8a8b7fda0a3c7`.
+Readback04:42:15Z confirms normal admission/no pause, unchanged keeper36201 and
+eight exact session ID/PID/run identities, and unchanged three uncertain
+delivery references/states. No replay or model calls. Authenticated served
+index, worker and registration bytes match exact05e7 Git blobs, each served
+with no-store (`2da3c0c4dffdf108`). This does not establish physical-phone worker
+activation, OS display or human reading. Representative real-chat/phone
+observation remains open. Closed equal300-second scorecard windows
+06:34:00-06:39:00 and06:41:40-06:46:40 Jerusalem both return no active-chat rows;
+the post window was read after04:47:07Z. Zero traffic is not success evidence.
+Fresh durable cumulative model usage remains12/10000.
 Unknown presentation debt is preserved, not declared delivered or automatically
 re-shown. This repair does not solve the old keeper's agent-launch incompatibility.
 No actual model calls, live messages, real OS notifications or keeper lifecycle

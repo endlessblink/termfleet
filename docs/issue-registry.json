@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T04:32:14.894Z",
+  "updatedAt": "2026-12-02T04:47:34.300Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22665,14 +22665,14 @@
       "guard": "Private activated service-worker and authenticated-route causal regressions with exact recipient and event completion",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-12-02T04:27:30.293Z",
-          "note": "Compatibility prerequisite de1e1a92eb deployed and authenticated readback04:25:39Z: bridge844967/source e7120e2b11866df28e04f97bb8fde29852565507c41a14889fd74e762be112a0, normal admission/no pause. Supported bridge-only cutover2e1d5ad014d11cea preserved keeper36201 and8 exact sessions plus3 uncertain delivery digests/states; zero model calls or replay. D97 passes4411 cases/58 known, D101 and packaged smoke pass. Full05e7 privacy old/new proof8d9c0a97964655e2 passes against deployed de1; full gates running. Real-phone display, real-chat recovery and original launch remain unverified."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-12-02T04:31:19.490Z",
           "note": "Exact full pickup05e7 old/new privacy regression8d9c0a97964655e2 passes against deployed de1, buildbb2d761d158171a3 passes; D97 running, dry ship correctly refused missing receipt032a797d8a19cdf0 without mutation. Closed equal300-second before06:11-06:16 and after06:25:25-06:30:25 Jerusalem scorecards both return no active-chat rows; no real-chat proof. Durable model counter freshly12/10000."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T04:47:34.300Z",
+          "note": "Post-ship scorecard read after04:47:07Z: closed equal300-second windows06:34-06:39 and06:41:40-06:46:40 Jerusalem both return no active-chat rows. No real-use improvement inferred. Durable actual-model ledger remains12/10000; no new calls this deployment. Full pickup shipped/read back, physical phone worker/display and representative real-chat recovery remain unproven."
         }
       ],
       "owner": "termfleet",
@@ -22759,6 +22759,24 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact full pickup05e7 old/new privacy regression8d9c0a97964655e2 passes against deployed de1, buildbb2d761d158171a3 passes; D97 running, dry ship correctly refused missing receipt032a797d8a19cdf0 without mutation. Closed equal300-second before06:11-06:16 and after06:25:25-06:30:25 Jerusalem scorecards both return no active-chat rows; no real-chat proof. Durable model counter freshly12/10000."
+        },
+        {
+          "at": "2026-12-02T04:42:25.735Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Full pickup05e7 deployed04:41:36.991Z in bridge1233591 after exact D1018d9c0a97964655e2, D97b744b34b314d36cb (1039 initial,4443 whole/57 known,two moves,25 sends,no rehearsal failures), buildbb2d761d158171a3, packaged1c2988b6d84762ab, reviewed operator/preflighted02d19592ef6720 and bridge-only cutoverb452d61e02a9994c. Authenticated04:42:15 readback: normal admission/no pause, keeper36201/eight exact sessions and3 uncertain deliveries unchanged. No replay or model calls. Served asset verification pending; physical-phone worker/display and representative real-chat recovery remain unverified."
+        },
+        {
+          "at": "2026-12-02T04:43:29.629Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Authenticated served-byte readback2da3c0c4dffdf108 matches exact05e7 index.html, sw.js and notification-registration.mjs; all three no-store, runtime same PID1233591/fingerprint2355728b46c040d8f8fd22dd1925375a64ce8cc6e80ed7b198b8a8b7fda0a3c7 before/after, no pause/seal. Only GETs and ephemeral loopback authentication; no chat sends, subscription changes or model calls. Phone activation, OS display, human reading and real-chat recovery remain unverified."
+        },
+        {
+          "at": "2026-12-02T04:47:34.300Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Post-ship scorecard read after04:47:07Z: closed equal300-second windows06:34-06:39 and06:41:40-06:46:40 Jerusalem both return no active-chat rows. No real-use improvement inferred. Durable actual-model ledger remains12/10000; no new calls this deployment. Full pickup shipped/read back, physical phone worker/display and representative real-chat recovery remain unproven."
         }
       ]
     },
@@ -22777,6 +22795,11 @@
           "kind": "focused-test",
           "at": "2026-12-02T04:15:47.979Z",
           "note": "Frozen queued-owner harness: actual native boundary plus fake provider focused9/10, sole RED new case, archive5148acf39a6d5aac. B signedOwnerMatches/requestIdsMatch/canonicalOwnerPresent all true, but claimState/grantState blocked, scopeKind none, originMatches false;2 dispatches/callers vs1 native turn/tool. Existing normal/lost-ACK pass, first exact claim unchanged at B enqueue; no stale A envelope in harness. Syntax/diff pass, four infrastructure files frozen; production builder receives candidate to admit exact B at dequeue. No actual model calls."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T04:45:17.560Z",
+          "note": "Independent review found and builder reproduced last-gate refusal losing undispatched B queue debt; typed held outcome now prevents normal publication/answered settlement (focused33/33 before next recovery probe). Remaining pre-dispatch inflight marker restart may enter generic recovery and drop exact owner origin/intent; exact accepted-claim/row recovery tests requested before freeze. Reviewed harness full11/11 before latest source changes; rerun required after freeze. No actual provider pilot or completion claim."
         }
       ],
       "owner": "termfleet",
@@ -22820,6 +22843,12 @@
           "from": "guarded",
           "to": "fixing",
           "note": "Candidate approved after independent native RED: extract whole existing standalone owner-admission logic from oversized bots.mjs, delete old counterpart; save exact queued intent on existing waiting entry, not a grant. Revalidate canonical signed owner, payload, generation/provider/Stop/current blockers and approvals at dequeue, persist/read back a distinct B claim before caller binding. Preserve latest-owner protection, factual A result, no foreign/helper batching or authority refresh. Add strict positive and cancellation/stale/changed/foreign/approval-held negatives; no new queue or dependency."
+        },
+        {
+          "at": "2026-12-02T04:45:17.560Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent review found and builder reproduced last-gate refusal losing undispatched B queue debt; typed held outcome now prevents normal publication/answered settlement (focused33/33 before next recovery probe). Remaining pre-dispatch inflight marker restart may enter generic recovery and drop exact owner origin/intent; exact accepted-claim/row recovery tests requested before freeze. Reviewed harness full11/11 before latest source changes; rerun required after freeze. No actual provider pilot or completion claim."
         }
       ]
     },
@@ -22833,7 +22862,13 @@
       "symptom": "With A running and independent requests B then C queued, the last-owner-only authority rule holds B solely because C arrived; safe retention does not complete B",
       "rootCause": "",
       "guard": "An isolated A-active B-queued C-queued lifecycle must complete all still-authorized requests exactly once; explicit Stop cancellation and supersession remain refused",
-      "evidence": [],
+      "evidence": [
+        {
+          "kind": "source",
+          "at": "2026-12-02T04:44:26.122Z",
+          "note": "Independent design review: existing ownerBatch/current latest-source fence can represent contiguous signed B+C; historical producer before5d055101 was removed because separate session-bound ownerTaskIntake duplicated waiting-list authority. Candidate reuses exact prospective waiting intents and one existing ownerBatch claim, immutable ordered rows/digests, minimum original expiry, durable same-claim readback/retry, all-row post-preflight validation. No new queue, latest-owner relaxation or native exclusive launch authority. Matrix and limits in queued-owner-batch-candidate audit; source-only diagnosis, no3-request trial or production change yet."
+        }
+      ],
       "owner": "termfleet",
       "nextAction": "Review per-request continuation authority separately from latest-message position; reproduce three-owner lifecycle and distinguish explicit revocation from unrelated new work before production edits",
       "history": [
@@ -22848,6 +22883,12 @@
           "from": "reported",
           "to": "triaged",
           "note": "Source observation at ownerReturnScope: without acknowledged assignment the claim message must be the last canonical operator row. Builder focused case runs C and retains B, explicitly not B fulfillment. No broad queue reliability claim; per-request cancellation/supersession design requires review."
+        },
+        {
+          "at": "2026-12-02T04:44:26.122Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Independent design review: existing ownerBatch/current latest-source fence can represent contiguous signed B+C; historical producer before5d055101 was removed because separate session-bound ownerTaskIntake duplicated waiting-list authority. Candidate reuses exact prospective waiting intents and one existing ownerBatch claim, immutable ordered rows/digests, minimum original expiry, durable same-claim readback/retry, all-row post-preflight validation. No new queue, latest-owner relaxation or native exclusive launch authority. Matrix and limits in queued-owner-batch-candidate audit; source-only diagnosis, no3-request trial or production change yet."
         }
       ]
     }

@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-02T04:25:39.103Z",
+  "observedAt": "2026-12-02T04:42:15.307Z",
   "kind": "authenticated-read-only-bot-cutover-readiness",
   "authProvenance": "Existing loopback /embed route; API-only in-memory request session, not a human sign-in.",
   "boundaries": {
@@ -22,15 +22,15 @@
       "method": "GET",
       "path": "/api/action-evidence",
       "bot_id": "99d8f8a371b9",
-      "request_id": "audit-cutover-no-matching-request-c0ed3e41-07e5-4d2b-92a9-c03b58073862",
+      "request_id": "audit-cutover-no-matching-request-be320bfa-c4d7-4407-af37-89c62c2e290d",
       "status": 200,
       "returnedEvents": 0
     }
   ],
   "runtime": {
-    "pid": 844967,
-    "loaded_at": "2026-12-02T04:25:20.494Z",
-    "source_sha256": "e7120e2b11866df28e04f97bb8fde29852565507c41a14889fd74e762be112a0",
+    "pid": 1233591,
+    "loaded_at": "2026-12-02T04:41:36.991Z",
+    "source_sha256": "2355728b46c040d8f8fd22dd1925375a64ce8cc6e80ed7b198b8a8b7fda0a3c7",
     "maintenance_admission": {
       "protocol": "maintenance-admission-v1",
       "sealed": false,
@@ -100,7 +100,7 @@
     }
   },
   "keeper": {
-    "observedAt": "2026-12-02T04:25:39.103Z",
+    "observedAt": "2026-12-02T04:42:15.307Z",
     "source": "Canonical native socket: status, listSessions, status; existing connection only.",
     "before": {
       "pid": 36201,
