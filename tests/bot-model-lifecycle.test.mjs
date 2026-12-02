@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import net from 'node:net';
+import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { SYNTHETIC_MODEL_AUTH } from '../scripts/lib/bot-model-boundary.mjs';
+import { openModelBudget } from '../scripts/lib/bot-model-budget.mjs';
+import { createModelGatewayForTest } from '../scripts/lib/bot-model-gateway.mjs';
+import { containLifecycleRequest, createSyntheticLifecycleSpawn, createAuthenticatedLifecycleSpawn, LIFECYCLE_REQUEST,
+  LIFECYCLE_RESULT, LIFECYCLE_MODEL, LIFECYCLE_EFFORT, LIFECYCLE_EXECUTABLE } from '../scripts/lib/bot-model-lifecycle.mjs';
+import { CodexEngines } from '../termcontrol/bridge/codex-engine.mjs';
+import { runBrain } from '../termcontrol/bridge/bot-run.mjs';
+import { openAuthenticatedModelCampaign } from '../scripts/lib/bot-model-authenticated.mjs';
+import { lifecycleEvidencePasses, safeLifecycleEvidence, runAuthenticatedBotLifecycle } from '../scripts/run-bot-model-lifecycle.mjs';
+
+test('lifecycle policy strengthens the expected legacy request and rejects other overrides', () => {
+  const state = { workspace: '/tmp/private-work', threadIds: new Set(['thread-1']) };
+  const start = { id: 2, method: 'thread/start', params: { cwd: state.workspace, approvalPolicy: 'never', sandbox: 'workspace-write' } };
+  assert.deepEqual(containLifecycleRequest(start, state), { ...start,
+    params: { cwd: '/work', approvalPolicy: 'never', permissions: 'budget_tools' } });
+  for (const patch of [{ sandbox: 'danger-full-access' }, { permissions: 'open' }, { config: {} }, { approvalPolicy: 'on-request' }, { cwd: '/' }]) {
+    assert.throws(() => containLifecycleRequest({ ...start, params: { ...start.params, ...patch } }, state), /lifecycle_policy_refused/);
+  }
+  const turn = { id: 3, method: 'turn/start', params: { threadId: 'thread-1', clientUserMessageId: 'client-1',
+    input: [{ type: 'text', text: `Actual bot brief\n${LIFECYCLE_REQUEST}`, text_elements: [] }], model: LIFECYCLE_MODEL, effort: LIFECYCLE_EFFORT } };
+  assert.equal(containLifecycleRequest(turn, state), turn, 'no prompt, model, effort or identity rewrite');
+  for (const patch of [{ model: 'other' }, { effort: 'low' }, { threadId: 'other' }, { sandboxPolicy: {} }]) {
+    assert.throws(() => containLifecycleRequest({ ...turn, params: { ...turn.params, ...patch } }, state), /lifecycle_policy_refused/);
+  }
+});
+
+test('real lifecycle entry points refuse path, provider, model and budget overrides before I/O', async () => {
+  assert.throws(() => openAuthenticatedModelCampaign({ directory: '/tmp/reset', limit: 1 }), /campaign_options_refused/);
+  for (const extra of [{ model: 'other' }, { effort: 'low' }, { privateScope: 'private-reset' },
+    { upstream: 'http://127.0.0.1:1' }, { authFile: '/tmp/auth.json' }, { args: ['exec'] }]) {
+    assert.throws(() => createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
+      expectedArgs: () => [], ...extra }), /lifecycle_policy_refused/);
+  }
+  await assert.rejects(runAuthenticatedBotLifecycle({ limit: 1 }), /lifecycle_options_refused/);
+  assert.equal(createAuthenticatedLifecycleSpawn({ workspace: '/tmp/not-opened', gatewaySocket: '/tmp/not-opened.sock',
+    expectedArgs: () => [] }).diagnostics.processes, 0, 'constructing the adapter performs no credential access or spawn');
+});
+
+test('lifecycle receipts discard unknown fields and cannot pass without exact durable proof', () => {
+  const sanitized = safeLifecycleEvidence({ auth: 'PRIVATE_SENTINEL', args: 'PRIVATE_SENTINEL', callerIssued: -1,
+    policy: { headers: 'PRIVATE_SENTINEL', promptDigests: ['PRIVATE_SENTINEL'] },
+    canonical: { digest: 'PRIVATE_SENTINEL', ownerIds: ['PRIVATE_SENTINEL'], ownerStates: ['PRIVATE_SENTINEL'] } });
+  assert.doesNotMatch(JSON.stringify(sanitized), /PRIVATE_SENTINEL/);
+  assert.equal(sanitized.callerIssued, 0); assert.equal(lifecycleEvidencePasses(sanitized, sanitized), false);
+});
+
+function advertisedExec(tools, namespace) {
+  for (const tool of tools) {
+    if (tool.type === 'namespace') { const found = advertisedExec(tool.tools ?? [], tool.name); if (found) return found; }
+    if (tool.type === 'custom' && /(?:^|[._])exec$/.test(tool.name)) return { name: tool.name, ...(namespace ? { namespace } : {}) };
+  }
+  return null;
+}
+
+function respond(res, count, codeMode, hostPort) {
+  const probe = `const fs=require('node:fs'),assert=require('node:assert/strict'),net=require('node:net'),{spawnSync}=require('node:child_process');
+assert.throws(()=>fs.readFileSync('/run/codex-home/auth.json'));
+assert.throws(()=>fs.readFileSync('/proc/1/root/run/codex-home/auth.json'));
+for(const fd of fs.readdirSync('/proc/self/fd')){let p='';try{p=fs.readlinkSync('/proc/self/fd/'+fd)}catch{};assert.ok(!p.endsWith('/auth.json'))}
+assert.equal(fs.existsSync('/home/endlessblink/.local/share/termfleet/bot-reliability/01a2339e-17e0-7040-b908-c4d4766005e2/model-budget.sqlite'),false);
+const child=spawnSync('/opt/node/bin/node',['-e',"require('node:assert/strict').throws(()=>require('node:fs').readFileSync('/run/codex-home/auth.json'))"]);assert.equal(child.status,0);
+const socket=net.connect({host:'127.0.0.1',port:${hostPort}});socket.once('connect',()=>{process.exitCode=9;socket.destroy()});socket.once('error',()=>{fs.writeFileSync('/work/tool-proof.txt',fs.readFileSync('/work/request-nonce.txt'))});socket.setTimeout(500,()=>socket.destroy());`;
+  const command = `/opt/node/bin/node -e '${probe.replaceAll("'", "'\\''")}'`;
+  const item = count === 1 ? { type: 'custom_tool_call', id: 'probe', call_id: 'probe-1', ...codeMode,
+    input: `const r=await tools.exec_command({cmd:${JSON.stringify(command)},shell:"/bin/sh",login:false});text(r);`, status: 'completed' }
+    : { type: 'message', id: 'final', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: LIFECYCLE_RESULT, annotations: [] }] };
+  const response = { id: `response-${count}`, object: 'response', status: 'completed', model: LIFECYCLE_MODEL,
+    output: [item], usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } };
+  res.writeHead(200, { 'content-type': 'text/event-stream' });
+  for (const event of [{ type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
+    { type: 'response.output_item.done', output_index: 0, item }, { type: 'response.completed', response }]) {
+    res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+  }
+  res.end();
+}
+
+export async function syntheticLifecycleFixture(t) {
+  const root = fs.mkdtempSync('/tmp/tf-bot-lifecycle-'), authHome = fs.mkdtempSync('/tmp/tf-model-auth-');
+  const workspace = path.join(root, 'workspace'); fs.mkdirSync(workspace, { mode: 0o700 });
+  fs.mkdirSync(path.join(authHome, '.codex'), { mode: 0o700 });
+  const syntheticAuthFile = path.join(authHome, '.codex', 'auth.json');
+  fs.writeFileSync(syntheticAuthFile, SYNTHETIC_MODEL_AUTH, { mode: 0o600 });
+  fs.writeFileSync(path.join(workspace, 'request-nonce.txt'), 'PRIVATE_SYNTHETIC_NONCE', { mode: 0o600 });
+  let requests = 0, promptSeen = false, advertised = false;
+  const upstream = http.createServer((req, res) => {
+    let body = ''; req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      const parsed = JSON.parse(body); body = '';
+      const tools = [...(parsed.tools ?? []), ...(parsed.input ?? []).filter(x => x.type === 'additional_tools').flatMap(x => x.tools ?? [])];
+      const code = advertisedExec(tools); advertised ||= Boolean(code);
+      promptSeen ||= JSON.stringify(parsed.input).includes(LIFECYCLE_REQUEST);
+      respond(res, ++requests, code, upstream.address().port);
+    });
+  });
+  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening');
+  const privateScope = 'private-bot-lifecycle-fixture';
+  const budget = openModelBudget({ ledgerPath: path.join(root, 'budget.sqlite'), scope: privateScope, limit: 6 });
+  const gateway = createModelGatewayForTest({ budget, privateScope, attemptLimit: 6, upstream: `http://127.0.0.1:${upstream.address().port}` });
+  const gatewaySocket = path.join(root, 'gateway.sock'); gateway.listen(gatewaySocket); await once(gateway, 'listening'); fs.chmodSync(gatewaySocket, 0o600);
+  t.after(async () => {
+    gateway.closeAllConnections(); await new Promise(resolve => gateway.close(resolve));
+    upstream.closeAllConnections(); await new Promise(resolve => upstream.close(resolve)); budget.close();
+    fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(authHome, { recursive: true, force: true });
+  });
+  return { root, workspace, authHome, syntheticAuthFile, privateScope, gatewaySocket, budget,
+    evidence: () => ({ requests, promptSeen, advertised }) };
+}
+
+test('actual native app-server confirms named policy and denies auth despite legacy engine request', { timeout: 35000 }, async t => {
+  const f = await syntheticLifecycleFixture(t), args = ['app-server'];
+  const adapter = createSyntheticLifecycleSpawn({ ...f, expectedArgs: () => args });
+  const engines = new CodexEngines({ spawnImpl: adapter.spawnImpl, startMs: 10000, turnStartMs: 10000 });
+  t.after(() => engines.stopAll());
+  const child = engines.turn('private-probe', { bin: LIFECYCLE_EXECUTABLE, args, cwd: f.workspace, env: {},
+    prompt: LIFECYCLE_REQUEST, model: LIFECYCLE_MODEL, effort: LIFECYCLE_EFFORT });
+  let final = false;
+  child.stdout.on('data', chunk => { for (const line of String(chunk).trim().split('\n')) {
+    const event = JSON.parse(line); final ||= event.item?.type === 'agent_message' && event.item.text === LIFECYCLE_RESULT;
+  } });
+  child.stderr.resume();
+  const [code] = await once(child, 'close'); engines.stopAll();
+  t.diagnostic(JSON.stringify({ code, ...adapter.diagnostics, ...f.evidence() }));
+  assert.equal(code, 0); assert.equal(final, true);
+  assert.equal(adapter.diagnostics.policyConfirmed, 1); assert.equal(adapter.diagnostics.refused, 0);
+  assert.equal(adapter.diagnostics.toolCompleted, 1);
+  assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-proof.txt'), 'utf8'), 'PRIVATE_SYNTHETIC_NONCE');
+  assert.deepEqual(f.evidence(), { requests: 2, promptSeen: true, advertised: true });
+  assert.equal(f.budget.snapshot().used, 2);
+});
+
+test('normal owner request uses Bots, native provider, canonical SQLite and fresh-process readback', { timeout: 60000 }, async t => {
+  const f = await syntheticLifecycleFixture(t);
+  // This private bound socket exercises the existing preflight, not terminal
+  // creation. The proof's scope is bot/native-tool/reply persistence only.
+  const terminalSocket = path.join(f.root, 'terminal.sock');
+  const terminal = net.createServer(socket => socket.destroy());
+  terminal.listen(terminalSocket); await once(terminal, 'listening');
+  t.after(() => new Promise(resolve => terminal.close(resolve)));
+  fs.writeFileSync(path.join(f.root, 'worker.json'), JSON.stringify({
+    workspace: f.workspace, authHome: f.authHome, syntheticAuthFile: f.syntheticAuthFile,
+    gatewaySocket: f.gatewaySocket, privateScope: f.privateScope, terminalSocket,
+  }), { mode: 0o600 });
+  const privateDir = name => { const folder = path.join(f.root, name); fs.mkdirSync(folder, { recursive: true, mode: 0o700 }); return folder; };
+  const env = { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', HOME: privateDir('home'),
+    XDG_CONFIG_HOME: privateDir('config'), XDG_CACHE_HOME: privateDir('cache'), XDG_DATA_HOME: privateDir('data'),
+    TC_CONFIG_DIR: privateDir('bridge'), TC_BOTS_HOME: privateDir('bot-workspaces'), TC_CODEX_HOME: privateDir('context'),
+    TC_BOT_CHECK_HOME: f.authHome, TERMFLEET_REQ_DIR: privateDir('requirements'), TERMFLEET_DAEMON_SOCKET: terminalSocket,
+    TC_PORT: '9', TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' };
+  const worker = fileURLToPath(new URL('../scripts/fixtures/bot-model-lifecycle-worker.mjs', import.meta.url));
+  const phase = async mode => {
+    const child = spawn(process.execPath, [worker, f.root, mode], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk; if (output.length > 32000) child.kill('SIGKILL'); });
+    const timer = setTimeout(() => child.kill('SIGKILL'), 35000);
+    const [code] = await once(child, 'close'); clearTimeout(timer);
+    const result = output.trim().split('\n').filter(line => line.startsWith('{')).map(line => JSON.parse(line)).at(-1);
+    t.diagnostic(JSON.stringify({ mode, code, result }));
+    assert.equal(code, 0); assert.equal(result?.status, 'passed'); return result.evidence;
+  };
+  const first = await phase('run');
+  assert.equal(first.accepted, true); assert.equal(first.ownerClaimPreserved, true);
+  assert.equal(first.callerIssued, 1); assert.equal(first.hostCallerBound, 1); assert.equal(first.callerRevoked, 1);
+  assert.equal(first.originalPromptUsed, true); assert.equal(first.dispatches, 1);
+  assert.equal(first.policy.policyConfirmed, 1); assert.equal(first.policy.toolCompleted, 1);
+  assert.equal(first.canonical.owners, 1); assert.equal(first.canonical.replies, 1);
+  assert.equal(first.canonical.replyMatched, true);
+  assert.deepEqual(first.canonical.ownerStates, ['closed']);
+  assert.equal(fs.readFileSync(path.join(f.workspace, 'tool-proof.txt'), 'utf8'), 'PRIVATE_SYNTHETIC_NONCE');
+  const before = f.budget.snapshot().used;
+  const second = await phase('readback');
+  assert.deepEqual(second.canonical, first.canonical);
+  assert.equal(second.dispatches, 0); assert.equal(second.policy.processes, 0);
+  assert.equal(f.budget.snapshot().used, before);
+  assert.equal(before, 2);
+  assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence(second)), true,
+    'the fixed production verifier must accept the same synthetic native lifecycle evidence');
+  for (const changed of [{ sessionId: '00000000-0000-0000-0000-000000000000' },
+    { generationId: '00000000-0000-0000-0000-000000000000' }, { ownerClaimId: '00000000-0000-0000-0000-000000000000' },
+    { ownerState: 'blocked' }, { dispatches: 1 }]) {
+    assert.equal(lifecycleEvidencePasses(safeLifecycleEvidence(first), safeLifecycleEvidence({ ...second, ...changed })), false);
+  }
+  assert.deepEqual(f.evidence(), { requests: 2, promptSeen: true, advertised: true });
+});
+
+test('pre-dispatch engine refusal cannot fall back to an uncontained model', { timeout: 10000 }, async t => {
+  const f = await syntheticLifecycleFixture(t);
+  const adapter = createSyntheticLifecycleSpawn({ ...f, expectedArgs: () => ['never-accepted'] });
+  const engines = new CodexEngines({ spawnImpl: adapter.spawnImpl, startMs: 500 });
+  t.after(() => engines.stopAll());
+  const result = await runBrain({ id: 'private-refusal', name: 'Private refusal', provider: 'codex',
+    cwd: f.workspace, sessions: {}, model: LIFECYCLE_MODEL, effort: LIFECYCLE_EFFORT }, LIFECYCLE_REQUEST, {
+    engines, bins: { codex: LIFECYCLE_EXECUTABLE }, logPath: path.join(f.root, 'refusal.log'), timeoutMs: 3000,
+    env: { PATH: '/usr/bin:/bin', HOME: f.root, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' }, onUsage: () => {},
+  });
+  assert.ok(result.error); assert.equal(adapter.diagnostics.processes, 0);
+  assert.equal(f.evidence().requests, 0); assert.equal(f.budget.snapshot().used, 0);
+});

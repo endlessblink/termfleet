@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+// Fixed opt-in real-provider proof. Imports do not run it. No args, environment
+// switches, real chats, terminal creation, deployment or independent counter.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
+import { defaultDaemonSocket } from './termfleetctl.mjs';
+import { AUTHENTICATED_MODEL_AUTH_FILE } from './lib/bot-model-boundary.mjs';
+import { AUTHENTICATED_CAMPAIGN_DIRECTORY, AUTHENTICATED_CAMPAIGN_SCOPE,
+  openAuthenticatedModelCampaign } from './lib/bot-model-authenticated.mjs';
+import { createModelGateway } from './lib/bot-model-gateway.mjs';
+
+export const BOT_LIFECYCLE_ATTEMPTS = 6;
+const worker = fileURLToPath(new URL('./fixtures/bot-model-lifecycle-worker.mjs', import.meta.url));
+
+function privateDirectory(directory) {
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const stat = fs.lstatSync(directory);
+  if (!stat.isDirectory() || stat.uid !== process.getuid() || (stat.mode & 0o777) !== 0o700
+    || fs.realpathSync(directory) !== directory) throw Error('private_directory_refused');
+  return directory;
+}
+
+function workerEnvironment(root, authHome, terminalSocket) {
+  const dir = name => privateDirectory(path.join(root, name));
+  return { PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', HOME: dir('home'), XDG_CONFIG_HOME: dir('config'),
+    XDG_CACHE_HOME: dir('cache'), XDG_DATA_HOME: dir('data'), TC_CONFIG_DIR: dir('bridge'),
+    TC_BOTS_HOME: dir('bot-workspaces'), TC_CODEX_HOME: dir('context'), TC_BOT_CHECK_HOME: authHome,
+    TERMFLEET_REQ_DIR: dir('requirements'), TERMFLEET_DAEMON_SOCKET: terminalSocket, TC_PORT: '9',
+    TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0' };
+}
+
+async function runWorker(root, mode, env) {
+  const child = spawn(process.execPath, [worker, root, mode], { env, detached: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  let output = '', stopped = false;
+  const stop = () => { stopped = true; try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } };
+  child.stdout.on('data', chunk => { output += chunk; if (output.length > 64000) stop(); });
+  const timer = setTimeout(stop, mode === 'run' ? 240000 : 30000);
+  try {
+    const [code] = await once(child, 'close');
+    if (stopped) throw Error('worker_failed');
+    const lines = output.trim().split('\n').filter(line => line.startsWith('{'));
+    if (lines.length !== 1) throw Error('worker_receipt_refused');
+    const result = JSON.parse(lines[0]);
+    const evidence = safeLifecycleEvidence(result.evidence);
+    if (code !== 0 || result.status !== 'passed') {
+      const error = Error('worker_failed'); error.evidence = evidence;
+      error.workerPhase = ['setup', 'record_migration', 'owner_request', 'restart_readback', 'completion'].includes(result.phase) ? result.phase : 'unknown';
+      throw error;
+    }
+    return evidence;
+  } finally { clearTimeout(timer); if (child.exitCode === null && child.signalCode === null) stop(); }
+}
+
+export function safeLifecycleEvidence(value = {}) {
+  const number = input => Number.isSafeInteger(input) && input >= 0 && input <= 1000000 ? input : 0;
+  const ids = input => Array.isArray(input) && input.length <= 10 && input.every(id => typeof id === 'string'
+    && /^[0-9a-f-]{12,64}$/.test(id)) ? [...input] : [];
+  const hashes = input => Array.isArray(input) && input.length <= 6 && input.every(id => typeof id === 'string'
+    && /^[0-9a-f]{64}$/.test(id)) ? [...input] : [];
+  const canonical = value?.canonical;
+  const policy = value?.policy ?? {};
+  const uuid = input => typeof input === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input) ? input : null;
+  return {
+    ...Object.fromEntries(['accepted', 'ownerClaimPreserved', 'originalPromptUsed', 'sessionBound'].map(key => [key, value?.[key] === true])),
+    ...Object.fromEntries(['callerIssued', 'hostCallerBound', 'callerRevoked', 'dispatches'].map(key => [key, number(value?.[key])])),
+    canonical: canonical ? { owners: number(canonical.owners), replies: number(canonical.replies),
+      ownerStates: Array.isArray(canonical.ownerStates) && canonical.ownerStates.length <= 10
+        ? canonical.ownerStates.map(state => ['open', 'closed'].includes(state) ? state : 'other') : [],
+      ownerIds: ids(canonical.ownerIds), replyIds: ids(canonical.replyIds), replyMatched: canonical.replyMatched === true,
+      digest: typeof canonical.digest === 'string' && /^[0-9a-f]{64}$/.test(canonical.digest) ? canonical.digest : null } : null,
+    policy: { ...Object.fromEntries(['processes', 'turns', 'policyConfirmed', 'refused', 'toolCompleted'].map(key => [key, number(policy[key])])),
+      promptDigests: hashes(policy.promptDigests) },
+    ownerState: ['accepted', 'executing', 'produced-unverified', 'blocked', 'cancelled'].includes(value?.ownerState) ? value.ownerState : null,
+    sessionId: uuid(value?.sessionId), generationId: uuid(value?.generationId), ownerClaimId: uuid(value?.ownerClaimId),
+  };
+}
+
+export function lifecycleEvidencePasses(first, second) {
+  return first?.accepted === true && first.ownerClaimPreserved === true && first.callerIssued === 1
+    && first.hostCallerBound === 1 && first.callerRevoked === 1 && first.originalPromptUsed === true
+    && first.dispatches === 1 && first.policy?.processes === 1 && first.policy.turns === 1
+    && first.policy.policyConfirmed === 1 && first.policy.refused === 0 && first.policy.toolCompleted >= 1
+    && first.canonical?.owners === 1 && first.canonical.replies === 1 && first.canonical.replyMatched === true
+    && first.canonical.ownerIds?.length === 1 && first.canonical.replyIds?.length === 1
+    && /^[0-9a-f]{64}$/.test(first.canonical.digest)
+    && isDeepStrictEqual(first.canonical.ownerStates, ['closed']) && first.sessionBound === true
+    && first.ownerState === 'produced-unverified' && second?.ownerState === first.ownerState
+    && Boolean(first.sessionId && first.generationId && first.ownerClaimId)
+    && first.sessionId === second.sessionId && first.generationId === second.generationId && first.ownerClaimId === second.ownerClaimId
+    && second?.dispatches === 0 && second.policy?.processes === 0 && second.callerIssued === 0
+    && isDeepStrictEqual(first.canonical, second.canonical);
+}
+
+function proofMatches(workspace, nonce) {
+  const file = path.join(workspace, 'tool-proof.txt');
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+    const stat = fs.fstatSync(fd);
+    return stat.isFile() && stat.uid === process.getuid() && stat.nlink === 1 && stat.size === Buffer.byteLength(nonce)
+      && fs.readFileSync(fd, 'utf8') === nonce;
+  } catch { return false; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
+export async function runAuthenticatedBotLifecycle(...args) {
+  if (args.length) throw Error('lifecycle_options_refused');
+  let budget, gateway, root, before = null, after = null, phase = 'campaign';
+  const receipt = { status: 'failed', scope: 'private-owner-native-file-tool-canonical-restart',
+    counters: { campaignLimit: 10000, attemptLimit: BOT_LIFECYCLE_ATTEMPTS,
+    usedBefore: null, usedAfter: null }, result: { lifecycle: false, proof: false, restartNoCalls: false },
+    failure: null, evidence: null, gateway: null, artifact: null };
+  try {
+    budget = openAuthenticatedModelCampaign(); before = budget.snapshot().used;
+    phase = 'preflight';
+    // Metadata only; it is never connected to or mounted into a model process.
+    const terminalSocket = defaultDaemonSocket({}), terminal = fs.lstatSync(terminalSocket);
+    if (!terminal.isSocket() || terminal.uid !== process.getuid()) throw Error('terminal_metadata_refused');
+    root = fs.mkdtempSync('/tmp/tf-bot-lifecycle-');
+    const workspace = privateDirectory(path.join(root, 'workspace'));
+    const nonce = randomUUID(); fs.writeFileSync(path.join(workspace, 'request-nonce.txt'), nonce, { mode: 0o600 });
+    const gatewaySocket = path.join(root, 'gateway.sock');
+    phase = 'gateway';
+    gateway = createModelGateway({ budget, privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, attemptLimit: BOT_LIFECYCLE_ATTEMPTS });
+    gateway.listen(gatewaySocket); await once(gateway, 'listening'); fs.chmodSync(gatewaySocket, 0o600);
+    const authHome = path.dirname(path.dirname(AUTHENTICATED_MODEL_AUTH_FILE));
+    fs.writeFileSync(path.join(root, 'worker.json'), JSON.stringify({ kind: 'authenticated', workspace, gatewaySocket,
+      privateScope: AUTHENTICATED_CAMPAIGN_SCOPE, authHome, terminalSocket }), { mode: 0o600 });
+    const env = workerEnvironment(root, authHome, terminalSocket);
+    phase = 'owner_lifecycle'; const first = await runWorker(root, 'run', env);
+    const usedBeforeRestart = budget.snapshot().used;
+    phase = 'restart_readback'; const second = await runWorker(root, 'readback', env);
+    receipt.result = { lifecycle: lifecycleEvidencePasses(first, second), proof: proofMatches(workspace, nonce),
+      restartNoCalls: budget.snapshot().used === usedBeforeRestart };
+    // Worker emits only fixed booleans/counts, random IDs and content digests.
+    // There are no prompts, tool args/output, model text, auth or headers here.
+    receipt.evidence = { first, second };
+    if (!Object.values(receipt.result).every(Boolean)) throw Error('lifecycle_proof_missing');
+    receipt.status = 'passed';
+  } catch (error) {
+    const allowed = ['private_directory_refused', 'worker_failed', 'worker_receipt_refused',
+      'terminal_metadata_refused', 'lifecycle_proof_missing'];
+    receipt.failure = { phase, reason: allowed.includes(error?.message) ? error.message : 'operation_failed' };
+    if (error?.evidence) receipt.evidence = { failedWorker: safeLifecycleEvidence(error.evidence), workerPhase: error.workerPhase };
+  } finally {
+    const failed = () => { receipt.status = 'failed'; receipt.failure = { phase: 'cleanup', reason: 'cleanup_failed' }; };
+    try { if (gateway) { gateway.closeAllConnections(); await new Promise(resolve => gateway.close(resolve)); receipt.gateway = gateway.modelDiagnostics(); } } catch { failed(); }
+    try { if (budget) after = budget.snapshot().used; } catch { failed(); }
+    try { budget?.close(); } catch { failed(); }
+    try { if (root) fs.rmSync(root, { recursive: true, force: true }); } catch { failed(); }
+  }
+  receipt.counters.usedBefore = before; receipt.counters.usedAfter = after;
+  if (before !== null) {
+    try {
+      const directory = privateDirectory(path.join(AUTHENTICATED_CAMPAIGN_DIRECTORY, 'receipts'));
+      receipt.artifact = path.join(directory, `${randomUUID()}.json`);
+      fs.writeFileSync(receipt.artifact, JSON.stringify(receipt, null, 2), { flag: 'wx', mode: 0o600 });
+    } catch { receipt.status = 'failed'; receipt.failure = { phase: 'receipt', reason: 'write_failed' }; receipt.artifact = null; }
+  }
+  return receipt;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.length !== 2) throw Error('lifecycle_options_refused');
+  const receipt = await runAuthenticatedBotLifecycle();
+  process.stdout.write(`${JSON.stringify(receipt)}\n`);
+  process.exitCode = receipt.status === 'passed' ? 0 : 1;
+}

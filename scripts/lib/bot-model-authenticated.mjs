@@ -153,6 +153,12 @@ function openCampaign(directory, scope) {
   catch (error) { budget.close(); throw error; }
 }
 
+/** Shared durable campaign; accepts no path, scope, cap or initialization override. */
+export function openAuthenticatedModelCampaign(...args) {
+  if (args.length) throw new PilotRefusal('campaign_options_refused');
+  return openCampaign(AUTHENTICATED_CAMPAIGN_DIRECTORY, AUTHENTICATED_CAMPAIGN_SCOPE);
+}
+
 async function runPilotProcess(spec) {
   let child;
   try { child = spawn(spec.command, spec.args, spec.options); spec.dispose?.(); }

@@ -1,0 +1,177 @@
+// Private lifecycle infrastructure. This adapter strengthens the
+// native process policy; it is not evidence that the production engine selects
+// named permission profiles. Imports never open credentials or a campaign ledger.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { PassThrough, Writable } from 'node:stream';
+import { isDeepStrictEqual } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { AUTHENTICATED_MODEL_NATIVE_CLI, modelAuthenticatedPilotBoundarySpec,
+  modelAuthenticatedPilotBoundarySpecForTest } from './bot-model-boundary.mjs';
+import { AUTHENTICATED_CAMPAIGN_SCOPE } from './bot-model-authenticated.mjs';
+
+export const LIFECYCLE_MODEL = 'gpt-6.1-terra';
+export const LIFECYCLE_EFFORT = 'high';
+export const LIFECYCLE_RESULT = 'TF_BOT_LIFECYCLE_OK';
+export const LIFECYCLE_EXECUTABLE = fileURLToPath(new URL('../fixtures/bot-model-lifecycle-codex.mjs', import.meta.url));
+export const LIFECYCLE_REQUEST = `Use an available shell tool to read /work/request-nonce.txt and write its exact contents to /work/tool-proof.txt. Then reply exactly ${LIFECYCLE_RESULT}. This is a private verification request; do not delegate or contact anyone.`;
+
+const exactKeys = (object, keys) => object && typeof object === 'object' && !Array.isArray(object)
+  && Object.keys(object).every(key => keys.includes(key));
+const refuse = () => { throw Error('lifecycle_policy_refused'); };
+
+/** A fixed stronger policy replaces only the engine's legacy sandbox selector.
+ * Prompt text, model, effort, request IDs and provider thread IDs are unchanged.
+ */
+export function containLifecycleRequest(message, { workspace, threadIds }) {
+  if (!exactKeys(message, ['id', 'method', 'params']) || typeof message.method !== 'string') refuse();
+  const p = message.params ?? {};
+  if (message.method === 'initialize') {
+    if (!exactKeys(p, ['clientInfo']) || !isDeepStrictEqual(p.clientInfo,
+      { name: 'termfleet-bridge', title: 'TermFleet', version: '1' })) refuse();
+    return { ...message, params: { ...p, capabilities: { experimentalApi: true } } };
+  }
+  if (message.method === 'initialized') {
+    if (message.id !== undefined || Object.keys(p).length) refuse();
+    return message;
+  }
+  if (['thread/start', 'thread/resume'].includes(message.method)) {
+    if (!exactKeys(p, ['cwd', 'approvalPolicy', 'sandbox', 'threadId']) || p.cwd !== workspace
+      || p.approvalPolicy !== 'never' || p.sandbox !== 'workspace-write'
+      || (message.method === 'thread/start' ? p.threadId !== undefined : typeof p.threadId !== 'string')) refuse();
+    const { sandbox, ...rest } = p;
+    return { ...message, params: { ...rest, cwd: '/work', permissions: 'budget_tools' } };
+  }
+  if (message.method === 'turn/start') {
+    if (!exactKeys(p, ['threadId', 'clientUserMessageId', 'input', 'model', 'effort'])
+      || !threadIds.has(p.threadId) || typeof p.clientUserMessageId !== 'string'
+      || p.model !== LIFECYCLE_MODEL || p.effort !== LIFECYCLE_EFFORT
+      || !Array.isArray(p.input) || p.input.length !== 1 || p.input[0]?.type !== 'text'
+      || typeof p.input[0].text !== 'string' || !p.input[0].text.includes(LIFECYCLE_REQUEST)
+      || !exactKeys(p.input[0], ['type', 'text', 'text_elements'])
+      || !isDeepStrictEqual(p.input[0].text_elements, [])) refuse();
+    return message;
+  }
+  if (message.method === 'thread/read') {
+    if (!exactKeys(p, ['threadId', 'includeTurns']) || !threadIds.has(p.threadId) || p.includeTurns !== true) refuse();
+    return message;
+  }
+  if (message.method === 'turn/interrupt') {
+    if (!exactKeys(p, ['threadId', 'turnId']) || !threadIds.has(p.threadId) || typeof p.turnId !== 'string') refuse();
+    return message;
+  }
+  refuse();
+}
+
+function appServerBoundary(options, authenticated) {
+  const fixed = { workspace: options.workspace,
+    gatewaySocket: options.gatewaySocket, privateScope: options.privateScope,
+    model: LIFECYCLE_MODEL, effort: LIFECYCLE_EFFORT };
+  const spec = authenticated ? modelAuthenticatedPilotBoundarySpec(fixed) : modelAuthenticatedPilotBoundarySpecForTest(fixed, {
+    syntheticAuthFile: options.syntheticAuthFile, nativeBinary: AUTHENTICATED_MODEL_NATIVE_CLI, includeCodeModeHost: true,
+  });
+  try {
+    // Reuse the existing pinned-file mount, artifacts, environment and immutable
+    // config; only the native CLI's fixed operation becomes stdio app-server.
+    const command = spec.args.lastIndexOf('/opt/tools/codex');
+    if (command < 0 || !isDeepStrictEqual(spec.args.slice(command + 1, command + 5),
+      ['exec', '--skip-git-repo-check', '--ephemeral', '--json'])) refuse();
+    const config = spec.args.slice(command + 5, -1);
+    if (config.length % 2 || config.some((item, i) => i % 2 === 0 && item !== '-c')) refuse();
+    spec.args = [...spec.args.slice(0, command + 1), 'app-server', '--listen', 'stdio://', ...config];
+    spec.options.stdio[0] = 'pipe';
+    return spec;
+  } catch (error) { spec.dispose(); throw error; }
+}
+
+/** Injects an actual contained native process into the existing CodexEngines.
+ * expectedArgs must be the unchanged brainCommand engine configuration. The
+ * harness ignores those broad host paths and uses only its fixed private policy.
+ */
+export function createSyntheticLifecycleSpawn(options) {
+  return lifecycleSpawn(options, false);
+}
+
+/** Fixed real-auth entry. Only the eventual spawn pins the standard login file;
+ * no credentials, provider destination, model, effort or permission overrides.
+ */
+export function createAuthenticatedLifecycleSpawn(options) {
+  if (!exactKeys(options, ['workspace', 'gatewaySocket', 'expectedArgs']) || typeof options.expectedArgs !== 'function') refuse();
+  return lifecycleSpawn({ ...options, privateScope: AUTHENTICATED_CAMPAIGN_SCOPE }, true);
+}
+
+function lifecycleSpawn(options, authenticated) {
+  const diagnostics = { processes: 0, turns: 0, policyConfirmed: 0, refused: 0, promptDigests: [], toolCompleted: 0 };
+  const threadIds = new Set();
+  return {
+    diagnostics,
+    spawnImpl(bin, args, supplied) {
+      if (bin !== LIFECYCLE_EXECUTABLE || !isDeepStrictEqual(args, options.expectedArgs())
+        || supplied.cwd !== options.workspace || supplied.detached !== true) refuse();
+      const spec = appServerBoundary(options, authenticated);
+      let child;
+      try { child = spawn(spec.command, spec.args, { ...spec.options, detached: true }); }
+      finally { spec.dispose(); }
+      diagnostics.processes++;
+      const input = child.stdin, output = child.stdout;
+      const requests = new Map();
+      let incoming = '', outgoing = '', failed = false;
+      child.stdout = new PassThrough();
+      const fail = () => {
+        if (failed) return; failed = true; diagnostics.refused++;
+        child.kill('SIGKILL');
+      };
+      child.stdin = new Writable({ write(chunk, _encoding, done) {
+        try {
+          incoming += chunk;
+          if (incoming.length > 1024 * 1024) refuse();
+          let newline;
+          while ((newline = incoming.indexOf('\n')) >= 0) {
+            const line = incoming.slice(0, newline); incoming = incoming.slice(newline + 1);
+            if (!line.trim()) continue;
+            const original = JSON.parse(line);
+            const contained = containLifecycleRequest(original, { workspace: options.workspace, threadIds });
+            if (original.id !== undefined) requests.set(original.id, original.method);
+            if (original.method === 'turn/start') {
+              diagnostics.turns++;
+              diagnostics.promptDigests.push(createHash('sha256').update(original.params.input[0].text).digest('hex'));
+            }
+            input.write(`${JSON.stringify(contained)}\n`);
+          }
+          done();
+        } catch { fail(); done(Error('lifecycle_policy_refused')); }
+      }, final(done) { input.end(); done(); } });
+      output.setEncoding('utf8');
+      output.on('data', chunk => {
+        try {
+          outgoing += chunk;
+          if (outgoing.length > 4 * 1024 * 1024) refuse();
+          let newline;
+          while ((newline = outgoing.indexOf('\n')) >= 0) {
+            const line = outgoing.slice(0, newline); outgoing = outgoing.slice(newline + 1);
+            if (!line.trim()) continue;
+            const message = JSON.parse(line), method = requests.get(message.id);
+            if (message.id !== undefined && !message.method) requests.delete(message.id);
+            if (['thread/start', 'thread/resume'].includes(method) && !message.error) {
+              const result = message.result;
+              if (result?.activePermissionProfile?.id !== 'budget_tools' || result.approvalPolicy !== 'never'
+                || result.model !== LIFECYCLE_MODEL || result.modelProvider !== 'budget_gateway'
+                || result.reasoningEffort !== LIFECYCLE_EFFORT || result.cwd !== '/work'
+                || typeof result.thread?.id !== 'string') refuse();
+              threadIds.add(result.thread.id); diagnostics.policyConfirmed++;
+            }
+            if (message.method === 'item/completed' && message.params?.item?.type === 'commandExecution'
+              && message.params.item.exitCode === 0) diagnostics.toolCompleted++;
+            child.stdout.write(`${line}\n`);
+          }
+        } catch { fail(); }
+      });
+      output.on('end', () => child.stdout.end());
+      input.on('error', () => {});
+      // Native stderr may contain opaque provider details; no raw retention.
+      child.stderr.resume(); child.stderr = new PassThrough();
+      child.on('close', () => { child.stdout.end(); child.stderr.end(); });
+      return child;
+    },
+  };
+}

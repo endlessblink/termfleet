@@ -73,7 +73,7 @@ try {
   let suiteRun = 0;
   const runTap = (files) => { const spec = privateProcessSpec(process.execPath, ['--test', '--test-concurrency=4', `--test-reporter=${REPORTER}`, ...files], {
       root: suiteRoot, env: suiteEnv, cwd: repo,
-      nativeCodexArtifact: files.some(file => ['tests/bot-model-auth-boundary.test.mjs', 'tests/bot-model-native-lifecycle.test.mjs', 'tests/private-native-codex-artifact.test.mjs'].includes(file)),
+      nativeCodexArtifact: files.some(file => ['tests/bot-model-auth-boundary.test.mjs', 'tests/bot-model-native-lifecycle.test.mjs', 'tests/bot-model-lifecycle.test.mjs', 'tests/private-native-codex-artifact.test.mjs'].includes(file)),
     });
     const result = spawnSync(spec.command, spec.args, { ...spec.options, stdio: 'pipe', encoding: 'utf8', timeout: 1_800_000, maxBuffer: 512 * 1024 * 1024 });
     // Keep the actual assertions before suiteResults reduces them to verdicts.
