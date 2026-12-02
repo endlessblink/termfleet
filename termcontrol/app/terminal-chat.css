@@ -7,6 +7,7 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
 .fleet-content[data-tab=terminals]>*{order:2}
 .fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
 .fleet-content[data-tab=terminals]>:is(.fleet-tools,.fleetbar){order:1;grid-row:2}
+.fleet-content[data-tab=terminals]:has(>.usage-line)>:is(.fleet-tools,.fleetbar){grid-row:3}
 .fleet-content[data-tab=terminals]::after{grid-row:2}
 .fleet-content[data-tab=terminals] .pane{height:auto;min-height:44px;padding:10px 16px;gap:12px;border:0;border-radius:10px;direction:rtl;text-align:right}
 .fleet-content[data-tab=terminals] .pane .row1{justify-content:flex-start}
