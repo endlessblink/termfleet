@@ -2,20 +2,36 @@
 
 Status: in_progress. Owner requests R-38817 through R-38825; related issue TF-178 and task S2.39.
 
-Current checkpoint (2 December, deployed fdee1c9853): lost-ACK recovery,
-approval-held reporting and durable notification queue acceptance are
-deployed in bridge187996, loaded03:41:42Z;
+Current checkpoint (2 December, deployed de1e1a92eb): lost-ACK recovery,
+approval-held reporting, durable notification queue acceptance and compatible
+preservation of notification pickup debt are deployed in bridge844967,
+loaded04:25:20.494Z;
 all eight live sessions remain on keeper36201. Actual model-call usage is
 12/10000 under the durable admission ledger. TF245 passed focused, old/new,
 full release-gate and packaged checks; fresh authenticated readback confirms
-the loaded revision and unchanged retained delivery records. Equal pre/post
+the loaded revision and unchanged retained delivery records. Earlier equal pre/post
 scorecard windows have zero owner traffic and prove no real-chat improvement.
+Current release windows06:11:00-06:16:00 and06:25:25-06:30:25 Jerusalem are
+closed, equal300seconds, and both return no active-chat rows; this likewise
+proves no real-chat success.
 The full suite still has58 known failures. Notification loss before queue
 acceptance is repaired and deployed after exact release gates. Separate
-recipient-pickup misrouting is reproduced and being repaired under TF-246.
+recipient-pickup misrouting is repaired locally under TF-246 with exact old/new
+proof; its release gates are running. TF-247 reproduces a queued owner request
+inheriting the previous blocked claim; its repair remains local and unproven.
 Original native launch compatibility, safe
 keeper activation and representative real-chat success remain open. The
 sections below retain the chronology and their original evidence scope.
+
+New source-confirmed gap TF-248: with A active and independent B then C queued,
+the last-operator-only owner-return rule rejects B merely because C arrived.
+The local current-C/retained-B case does not fulfill B. Existing owner batch,
+request and cancellation authority is under separate read-only review; no
+latest-owner protection has been relaxed. TF-247's bounded two-request repair
+cannot establish general queue liveness. Its private harness also required an
+invalid generic publication receipt on protected turns; the corrected proof
+must use exact canonical waiting/reply links plus independently observed host
+claim/caller bindings. That does not prove crash-before-publication recovery.
 
 ## Authority and scope
 

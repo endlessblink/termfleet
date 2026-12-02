@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T04:17:06.063Z",
+  "updatedAt": "2026-12-02T04:32:14.894Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22666,13 +22666,13 @@
       "evidence": [
         {
           "kind": "source",
-          "at": "2026-12-02T03:58:05.910Z",
-          "note": "Independent review blocks full pickup release: pre-pickup dispatcher compares complete new recipient including epoch against transport fields and falsely revokes unsubmitted work; old same-account subscribe drops epoch and strands original presentation receipts after re-upgrade. Builder is reproducing both and preparing minimal prerequisite compatibility release. Preserve exact-account epoch and project transport fields; never transfer epoch to other owner or retry revoked work. Full pickup requires compatible rollback target and fresh exact gates. No deployment of pickup candidate."
+          "at": "2026-12-02T04:27:30.293Z",
+          "note": "Compatibility prerequisite de1e1a92eb deployed and authenticated readback04:25:39Z: bridge844967/source e7120e2b11866df28e04f97bb8fde29852565507c41a14889fd74e762be112a0, normal admission/no pause. Supported bridge-only cutover2e1d5ad014d11cea preserved keeper36201 and8 exact sessions plus3 uncertain delivery digests/states; zero model calls or replay. D97 passes4411 cases/58 known, D101 and packaged smoke pass. Full05e7 privacy old/new proof8d9c0a97964655e2 passes against deployed de1; full gates running. Real-phone display, real-chat recovery and original launch remain unverified."
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T04:13:29.107Z",
-          "note": "Exact source05e7-de1-05e7 roundtrip passed2/2 claimed/acknowledged cases. Nine module bytes match Git; same-owner legacy signup and normal old queue writers preserve exact plan/reference/claim/epoch; new reader settles original observed-present receipt. Three unique fake POSTs for3 plans, one grant, repeats do not duplicate; foreign account cannot inherit or settle. Receipt8b2f6b456b44bc980fb1fc346a1f9d1999de6671070a8507989077e7cee292aa, project cache push-cross-version-proof.json. Source-bound only; packaged protected artifact not read and no OS/actual provider proof. Prerequisite D97 still running; pickup not deployed."
+          "at": "2026-12-02T04:31:19.490Z",
+          "note": "Exact full pickup05e7 old/new privacy regression8d9c0a97964655e2 passes against deployed de1, buildbb2d761d158171a3 passes; D97 running, dry ship correctly refused missing receipt032a797d8a19cdf0 without mutation. Closed equal300-second before06:11-06:16 and after06:25:25-06:30:25 Jerusalem scorecards both return no active-chat rows; no real-chat proof. Durable model counter freshly12/10000."
         }
       ],
       "owner": "termfleet",
@@ -22747,6 +22747,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Exact source05e7-de1-05e7 roundtrip passed2/2 claimed/acknowledged cases. Nine module bytes match Git; same-owner legacy signup and normal old queue writers preserve exact plan/reference/claim/epoch; new reader settles original observed-present receipt. Three unique fake POSTs for3 plans, one grant, repeats do not duplicate; foreign account cannot inherit or settle. Receipt8b2f6b456b44bc980fb1fc346a1f9d1999de6671070a8507989077e7cee292aa, project cache push-cross-version-proof.json. Source-bound only; packaged protected artifact not read and no OS/actual provider proof. Prerequisite D97 still running; pickup not deployed."
+        },
+        {
+          "at": "2026-12-02T04:27:30.293Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Compatibility prerequisite de1e1a92eb deployed and authenticated readback04:25:39Z: bridge844967/source e7120e2b11866df28e04f97bb8fde29852565507c41a14889fd74e762be112a0, normal admission/no pause. Supported bridge-only cutover2e1d5ad014d11cea preserved keeper36201 and8 exact sessions plus3 uncertain delivery digests/states; zero model calls or replay. D97 passes4411 cases/58 known, D101 and packaged smoke pass. Full05e7 privacy old/new proof8d9c0a97964655e2 passes against deployed de1; full gates running. Real-phone display, real-chat recovery and original launch remain unverified."
+        },
+        {
+          "at": "2026-12-02T04:31:19.490Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Exact full pickup05e7 old/new privacy regression8d9c0a97964655e2 passes against deployed de1, buildbb2d761d158171a3 passes; D97 running, dry ship correctly refused missing receipt032a797d8a19cdf0 without mutation. Closed equal300-second before06:11-06:16 and after06:25:25-06:30:25 Jerusalem scorecards both return no active-chat rows; no real-chat proof. Durable model counter freshly12/10000."
         }
       ]
     },
@@ -22808,6 +22820,34 @@
           "from": "guarded",
           "to": "fixing",
           "note": "Candidate approved after independent native RED: extract whole existing standalone owner-admission logic from oversized bots.mjs, delete old counterpart; save exact queued intent on existing waiting entry, not a grant. Revalidate canonical signed owner, payload, generation/provider/Stop/current blockers and approvals at dequeue, persist/read back a distinct B claim before caller binding. Preserve latest-owner protection, factual A result, no foreign/helper batching or authority refresh. Add strict positive and cancellation/stale/changed/foreign/approval-held negatives; no new queue or dependency."
+        }
+      ]
+    },
+    {
+      "id": "TF-248",
+      "title": "A newer independent owner message strands an earlier queued request",
+      "state": "triaged",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "With A running and independent requests B then C queued, the last-owner-only authority rule holds B solely because C arrived; safe retention does not complete B",
+      "rootCause": "",
+      "guard": "An isolated A-active B-queued C-queued lifecycle must complete all still-authorized requests exactly once; explicit Stop cancellation and supersession remain refused",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Review per-request continuation authority separately from latest-message position; reproduce three-owner lifecycle and distinguish explicit revocation from unrelated new work before production edits",
+      "history": [
+        {
+          "at": "2026-12-02T04:32:14.515Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T04:32:14.894Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "Source observation at ownerReturnScope: without acknowledged assignment the claim message must be the last canonical operator row. Builder focused case runs C and retains B, explicitly not B fulfillment. No broad queue reliability claim; per-request cancellation/supersession design requires review."
         }
       ]
     }

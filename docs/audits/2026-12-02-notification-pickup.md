@@ -1,7 +1,7 @@
 # Exact notification pickup
 
 State: in_progress; full candidate frozen2026-12-02T04:05:46Z, not deployed.
-Compatibility prerequisite de1e1a92eb is committed and undergoing release gates.
+Compatibility prerequisite de1e1a92eb is deployed and read back at04:25:39Z.
 Reference: termcontrol / termcontrol-web; TF-246; S2.39.
 
 ## Failure and candidate
@@ -71,7 +71,26 @@ same five assertions on fdee and passes de1e (`18cb2f487d9b70d5`), and immutable
 build passes (`fe43bfa8f1e88715`). Full release gate passes
 (`1863c38133643b20`):1039 initial checks,4411 whole-suite cases with exactly58
 known failures, both private moves,25 private sends and no rehearsal failures.
-Packaged smoke and activation remain pending; it is not deployed.
+Packaged smoke passed (`7047f85a90dd4ff2`). The first operator preflight rejected
+the working checkout's newer baseline; no restart occurred. Binding both gate
+imports to the frozen tested checkout corrected the reference without weakening
+checks. Independent review cleared operator SHA256
+`6c66f708b8f55fef3eb6cdece0e2815eb8e5462607b9c4cd57b77b9805af41e7`;
+fresh preflight passed (`3beb4c257782be4e`). Supported bridge-only cutover passed
+(`2e1d5ad014d11cea`), loading de1e1a92eb in PID844967 at04:25:20.494Z.
+Authenticated source fingerprint is
+`e7120e2b11866df28e04f97bb8fde29852565507c41a14889fd74e762be112a0`.
+Readback confirms normal admission, no pause, keeper36201 with all eight exact
+session ID/PID/run identities unchanged, and three unchanged uncertain delivery
+references. No replay, keeper lifecycle action or model call occurred. This
+establishes the compatible rollback target, not phone delivery or launch success.
+
+Read-only scorecards collected after04:30:32Z compare closed300-second windows
+06:11:00-06:16:00 and06:25:25-06:30:25 Jerusalem. Both return no active-chat
+rows; zero traffic supplies no real-use success evidence. Fresh durable model
+ledger read remains12/10000. The full05e7 immutable build passes
+(`bb2d761d158171a3`); dry ship correctly refused until its running D97 gate
+finishes (`032a797d8a19cdf0`), without changing production.
 
 Final full-candidate review also exposed generic fallback for already uncertain
 or suppressed notices. Actual-worker RED0/2 became GREEN; a supported pickup
@@ -98,9 +117,11 @@ Receipt JSON SHA256:
 This is committed-source proof only; protected packaged bytes were not accessed
 by that reviewer, and no OS display or actual provider traffic was exercised.
 
-Exact full-candidate old/new regression, full release gate, build, packaged
-smoke, safe bridge cutover and production readback remain
-required. Representative real-chat/phone observation remains open afterward.
+Exact full-candidate old/new privacy regression passes on05e7 against deployed
+de1e (`8d9c0a97964655e2`): the same assertion fails on the old release and passes
+on the candidate. The full release gate is running. Build, packaged smoke, safe
+bridge cutover and production readback remain required. Representative
+real-chat/phone observation remains open afterward.
 Unknown presentation debt is preserved, not declared delivered or automatically
 re-shown. This repair does not solve the old keeper's agent-launch incompatibility.
 No actual model calls, live messages, real OS notifications or keeper lifecycle
