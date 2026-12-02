@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T00:27:53.926Z",
+  "updatedAt": "2026-12-02T01:01:20.147Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22245,9 +22245,14 @@
       "guard": "Isolated Codex engine fault tests with exact turn correlation",
       "evidence": [
         {
+          "kind": "source",
+          "at": "2026-12-02T01:01:19.784Z",
+          "note": "Recovery commit058035c0 is in deployed43854d4b. Exact loaded hash7d5e9fd697c84f0c7b95807ed9898131c3fd25483832fbfb112769e32c9a79b1 reconstructed from Git and observed on PID1823825 after supported bridge drain/restart. Read-back preserved keeper36201,8 session identities and3 unknown delivery references; maintenance cleared. D97/D101/package smoke passed. Runtime and command evidence in docs/audits/2026-12-02-bot-reliability.md; natural-use recovery remains unproved."
+        },
+        {
           "kind": "focused-test",
-          "at": "2026-12-02T00:13:23.348Z",
-          "note": "Local recovery68/68 and authority180/180 retained. Exact058035c0 D101 passed; D97 first1039 passed but whole suite failed with11 fresh fixture failures. Repaired affected fixtures29/29; reporter+gate6/6 and nested native boundary9/9 pass. Fresh release gate remains required. Authenticated campaign6/10000 has no completed tool/result proof. No deployment or real-chat success claimed."
+          "at": "2026-12-02T01:01:20.147Z",
+          "note": "Recovery68/68 and authority180/180; deployed438 D97 initial1039/full4225 with61 known failures/two moves/25 sends/no rehearsal failure. Real private normal-owner native-tool canonical-reply and completed restart passed, receipt aa2193c1-68cf-4881-94b2-e020181e434c, cumulative10/10000. This does not prove real-chat interrupted-turn recovery or terminal creation; state remains verifying."
         }
       ],
       "owner": "termfleet",
@@ -22316,6 +22321,18 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "Local recovery68/68 and authority180/180 retained. Exact058035c0 D101 passed; D97 first1039 passed but whole suite failed with11 fresh fixture failures. Repaired affected fixtures29/29; reporter+gate6/6 and nested native boundary9/9 pass. Fresh release gate remains required. Authenticated campaign6/10000 has no completed tool/result proof. No deployment or real-chat success claimed."
+        },
+        {
+          "at": "2026-12-02T01:01:19.784Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Recovery commit058035c0 is in deployed43854d4b. Exact loaded hash7d5e9fd697c84f0c7b95807ed9898131c3fd25483832fbfb112769e32c9a79b1 reconstructed from Git and observed on PID1823825 after supported bridge drain/restart. Read-back preserved keeper36201,8 session identities and3 unknown delivery references; maintenance cleared. D97/D101/package smoke passed. Runtime and command evidence in docs/audits/2026-12-02-bot-reliability.md; natural-use recovery remains unproved."
+        },
+        {
+          "at": "2026-12-02T01:01:20.147Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Recovery68/68 and authority180/180; deployed438 D97 initial1039/full4225 with61 known failures/two moves/25 sends/no rehearsal failure. Real private normal-owner native-tool canonical-reply and completed restart passed, receipt aa2193c1-68cf-4881-94b2-e020181e434c, cumulative10/10000. This does not prove real-chat interrupted-turn recovery or terminal creation; state remains verifying."
         }
       ]
     },
@@ -22411,8 +22428,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-12-01T23:54:41.896Z",
-          "note": "Private start-capability-recovery regression:2 expected assertion failures (full exact intent absent; verified pre-dispatch refusal no longer owed),2 authority guards pass (ended caller denied; existing pane not replayed). No production code change. Native start-failed conflates spawn and subsequent readback errors; stable child request IDs are permanently deduplicated. Bot-only retry cannot safely bridge missing typed dispatch outcome and durable continuation admission."
+          "at": "2026-12-02T01:00:15.730Z",
+          "note": "Ordinary exact-intent slice committed a5f7d0c2:55 integrated checks,13 final compatibility checks,9 root private-boundary checks. Four acknowledgment identity false acceptances reproduced then fixed. Full task/native ID survives recreation; old bridge rejects unsupported prepare without duplicate request. Protected continuation and typed native no-dispatch recovery remain unimplemented; no live launch claim."
         }
       ],
       "owner": "termfleet",
@@ -22442,6 +22459,12 @@
           "from": "triaged",
           "to": "reproducing",
           "note": "Two private RED tests now preserve the lost-intent/dead-refusal defects. Design must add trustworthy native dispatch classification and checked continuation for the same launch identity before implementing automatic retry."
+        },
+        {
+          "at": "2026-12-02T01:00:15.730Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Ordinary exact-intent slice committed a5f7d0c2:55 integrated checks,13 final compatibility checks,9 root private-boundary checks. Four acknowledgment identity false acceptances reproduced then fixed. Full task/native ID survives recreation; old bridge rejects unsupported prepare without duplicate request. Protected continuation and typed native no-dispatch recovery remain unimplemented; no live launch claim."
         }
       ]
     },
