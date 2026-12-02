@@ -156,10 +156,6 @@
   "test": "actual native consumer rejects unavailable/deleted projects and starts one exact selected provider without inherited grouping"
  },
  {
-  "file": "termcontrol/test/push.test.mjs",
-  "test": "a bot notifies on its reply and on a needs-you, unless its notifications are off"
- },
- {
   "file": "termcontrol/test/question-links-live.test.mjs",
   "test": "PC size (the PC app engine): the same"
  },

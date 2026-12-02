@@ -4,13 +4,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
 import { readPushStore, validatePushMutation, validEndpoint, preparePush, enqueuePush, pushReceipt, dispatchPush } from './push-delivery.mjs';
+import { pickupSubscription, pendingPush, claimPush, receiptPush } from './push-pickup.mjs';
 
 /**
  * Phone notifications for bots (TF-096 part 7; Noam chose "App notification":
  * a normal phone notification from the agents app, on/off per bot).
  *
  * Standard Web Push without a payload: the push only wakes the phone's service
- * worker, which then fetches the newest notification from the signed-in bridge.
+ * worker, which then picks up its exact saved notices from the signed-in bridge.
  * So no message text passes through the push service, and no payload encryption
  * is needed. The bridge signs each push with its own VAPID key (ES256).
  */
@@ -76,16 +77,17 @@ export class Push {
     });
   }
 
-  subscribe(subscription, { ownerId = null } = {}) {
+  subscribe(subscription, { ownerId = null, pickupVersion } = {}) {
     const endpoint = String(subscription?.endpoint || '');
     if (!validEndpoint(endpoint)) return { error: 'That is not a notification address.' };
     if (!(ownerId === null || typeof ownerId === 'string' && ownerId)) return { error: 'Notification owner identity is invalid.' };
     return this.mutate(data => {
       const previous = data.subscriptions.find(sub => sub.endpoint === endpoint && (sub.ownerId ?? null) === ownerId);
       const id = previous?.id || crypto.randomUUID();
+      const pickup = pickupSubscription(previous, pickupVersion, ownerId);
       data.subscriptions = data.subscriptions.filter(sub => sub.endpoint !== endpoint);
-      data.subscriptions.push({ id, endpoint, ownerId, at: previous?.at ?? this.now(), ...(previous?.pickup ? { pickup: structuredClone(previous.pickup) } : {}) });
-      return { ok: true, id };
+      data.subscriptions.push({ id, endpoint, ownerId, at: previous?.at ?? this.now(), ...(pickup ? { pickup } : {}) });
+      return { ok: true, id, ...(pickup ? { pickup } : {}) };
     });
   }
 
@@ -109,6 +111,9 @@ export class Push {
   prepare(note, source) { return preparePush(this, note, source); }
   enqueueOnce(plan) { return enqueuePush(this, plan); }
   receipt(plan) { return pushReceipt(this, plan); }
+  pending(ownerId, input) { return pendingPush(this, ownerId, input); }
+  claim(ownerId, input) { return claimPush(this, ownerId, input); }
+  presentationReceipt(ownerId, input) { return receiptPush(this, ownerId, input); }
   dispatchPending(options) { this.reconcileInterrupted(); return dispatchPush(this, options); }
   async notify(note) {
     const plan = this.prepare(note);
@@ -120,6 +125,6 @@ export class Push {
   /** The last phone sign-up failure, kept for diagnosis. */
   noteProblem(text) { this.mutate(data => { data.lastProblem = { text: String(text).slice(0, 400), at: this.now() }; }); }
 
-  /** What the phone shows when woken: the newest notification. */
+  /** Internal legacy accessor; the identity-free HTTP route exposes no content. */
   latest() { const entry = this.read().queue.at(-1); return entry ? { id: entry.id, title: entry.title, body: entry.body, url: entry.url, at: entry.at } : null; }
 }

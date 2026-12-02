@@ -7,7 +7,21 @@ export async function handlePushRoutes(req, res, url, { push, readJson, json: re
   const json = (...args) => { respond(...args); return true; };
   // Phone notifications (TF-096 part 7).
   if (url.pathname === '/api/push/key' && req.method === 'GET') return json(res, 200, { publicKey: push.keys().publicKey });
-  if (url.pathname === '/api/push/latest' && req.method === 'GET') return json(res, 200, { note: push.latest() });
+  // Legacy workers have no recipient identity. Keep their response shape without
+  // exposing another registration's title, message or navigation destination.
+  if (url.pathname === '/api/push/latest' && req.method === 'GET') return json(res, 200, {
+    note: { id: 'termcontrol', title: 'TermControl', body: 'A bot has something for you.', url: '/' },
+  });
+  const pickup = { '/api/push/pending': 'pending', '/api/push/claim': 'claim', '/api/push/receipt': 'presentationReceipt' }[url.pathname];
+  if (pickup && req.method === 'POST') {
+    try {
+      const body = await readJson(req, 16 * 1024);
+      maintenanceAdmission.assertCurrent(req);
+      const ownerId = currentUser(req)?.id;
+      if (!ownerId) return json(res, 401, { error: 'Sign in before picking up notifications.' });
+      return json(res, 200, push[pickup](ownerId, body));
+    } catch (error) { return json(res, error.code >= 400 && error.code < 600 ? error.code : 503, { error: error.message }); }
+  }
   // S2.93 (Noam R-25932: "this is not clickable"): a tap on a chat button that did nothing, or a send that failed, is recorded by the
   // page so the cause is on file. Only the kind, a short reason and the button's own label; never message text.
   if (url.pathname === '/api/tap-trace' && req.method === 'POST') {
@@ -57,8 +71,10 @@ export async function handlePushRoutes(req, res, url, { push, readJson, json: re
     maintenanceAdmission.assertCurrent(req);
     const ownerId = currentUser(req)?.id;
     if (!ownerId) return json(res, 401, { error: 'Sign in before registering notifications.' });
-    const result = push.subscribe(body.subscription, { ownerId });
-    return json(res, result.error ? 400 : 200, result);
+    try {
+      const result = push.subscribe(body.subscription, { ownerId, pickupVersion: body.pickupVersion });
+      return json(res, result.error ? 400 : 200, result);
+    } catch (error) { return json(res, error.code >= 400 && error.code < 600 ? error.code : 503, { error: error.message }); }
   }
   return false;
 }

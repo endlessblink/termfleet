@@ -39,10 +39,28 @@ test('no notification while Noam has the app open; a phone that unsubscribed is 
   assert.equal(push.read().subscriptions.length, 0);
 });
 
-test('a bot notifies on its reply and on a needs-you, unless its notifications are off', async () => {
+test('a bot notifies on its reply and on a needs-you, unless its notifications are off', async (t) => {
+  const root = tmp(), home = path.join(root, 'home'), socket = path.join(root, 'daemon.sock');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const [folder, file] of [['.claude', '.credentials.json'], ['.codex', 'auth.json']]) {
+    fs.mkdirSync(path.join(home, folder), { recursive: true });
+    fs.writeFileSync(path.join(home, folder, file), '{}');
+  }
+  fs.writeFileSync(socket, '');
+  const bins = Object.fromEntries(['claude', 'codex'].map(provider => {
+    const bin = path.join(root, provider);
+    fs.writeFileSync(bin, '#!/bin/sh\nexit 91\n', { mode: 0o700 });
+    return [provider, bin];
+  }));
   const notes = [];
-  const bots = new Bots({ dir: tmp(), run: async () => ({ text: 'All 12 tests pass.' }), fill: () => null, checks: { home: os.homedir() }, notify: (n) => notes.push(n) });
-  const { bot } = bots.create({ name: 'Quill', cwd: os.tmpdir() });
+  const bots = new Bots({ dir: path.join(root, 'bots'), bins, run: async () => ({ text: 'All 12 tests pass.' }), fill: () => null,
+    contextTokens: () => 0, checks: { home, socket }, notify: (n) => notes.push(n) });
+  bots.codexHome = home;
+  for (const target of [bots.dir, bots.reqDir(), bots.ownerWordsBase, bots.codexHome, socket, ...Object.values(bins)]) {
+    assert.ok(path.resolve(target).startsWith(`${root}${path.sep}`), 'all fixture storage and preflight inputs stay private');
+  }
+  const { bot } = bots.create({ name: 'Quill', cwd: root });
+  assert.deepEqual(bots.preflight(bot), { ok: true, problems: [] });
   bots.send(bot.id, 'run the tests');
   await settle(bots, bot.id);
   assert.deepEqual(notes.map((n) => [n.title, n.body, n.url]), [['Quill', 'All 12 tests pass.', `/#bot:${bot.id}`]]);

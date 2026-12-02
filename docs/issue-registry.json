@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T03:58:05.910Z",
+  "updatedAt": "2026-12-02T04:07:01.808Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22656,7 +22656,7 @@
     {
       "id": "TF-246",
       "title": "Phone wakes pick the newest notice instead of the intended results",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "logic",
       "matrixRefs": [],
@@ -22665,14 +22665,14 @@
       "guard": "Private activated service-worker and authenticated-route causal regressions with exact recipient and event completion",
       "evidence": [
         {
-          "kind": "focused-test",
-          "at": "2026-12-02T03:55:18.035Z",
-          "note": "Actual private worker causal RED0/2 then repaired. Review found generic alert despite typed pause/mute: actual-worker RED0/2 to GREEN2/2 with completed waitUntil and zero all display calls/claims. Frozen-so-far private cohort79pass/0fail/1 intentional skip in14.87s, archive7775d2a31f406814; includes30 new state/privacy/actual-worker cases. Root22/22 a7ceb0090eccd1b3; exact push fixture preflight repaired without bypass, original assertions retained, only proven baseline row58 to57. Independent implementation review and exact release gates next. No live notifications/model calls; physical phone and real-chat proof open."
-        },
-        {
           "kind": "source",
           "at": "2026-12-02T03:58:05.910Z",
           "note": "Independent review blocks full pickup release: pre-pickup dispatcher compares complete new recipient including epoch against transport fields and falsely revokes unsubmitted work; old same-account subscribe drops epoch and strands original presentation receipts after re-upgrade. Builder is reproducing both and preparing minimal prerequisite compatibility release. Preserve exact-account epoch and project transport fields; never transfer epoch to other owner or retry revoked work. Full pickup requires compatible rollback target and fresh exact gates. No deployment of pickup candidate."
+        },
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T04:07:01.186Z",
+          "note": "Full pickup candidate frozen04:05:46Z after independent final review. Actual uncertain/suppressed generic-alert RED0/2 repaired; final private cohort87total86pass0fail1skip in15.08s, archivea84253c48cc81db9, syntax15/15. Compatibility prerequisite de1e1a92eb committed independently: exact frozen28/28 c2992c50316227f9; D10118cb2f487d9b70d5 proves five failures on fdee and passes de1e; buildfe43bfa8f1e88715. D97 still running, neither prerequisite nor full pickup deployed. Full release must retain compatible rollback target; unknown presentation and physical-phone proof remain open."
         }
       ],
       "owner": "termfleet",
@@ -22728,6 +22728,19 @@
           "type": "evidence",
           "kind": "source",
           "note": "Independent review blocks full pickup release: pre-pickup dispatcher compares complete new recipient including epoch against transport fields and falsely revokes unsubmitted work; old same-account subscribe drops epoch and strands original presentation receipts after re-upgrade. Builder is reproducing both and preparing minimal prerequisite compatibility release. Preserve exact-account epoch and project transport fields; never transfer epoch to other owner or retry revoked work. Full pickup requires compatible rollback target and fresh exact gates. No deployment of pickup candidate."
+        },
+        {
+          "at": "2026-12-02T04:07:01.186Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Full pickup candidate frozen04:05:46Z after independent final review. Actual uncertain/suppressed generic-alert RED0/2 repaired; final private cohort87total86pass0fail1skip in15.08s, archivea84253c48cc81db9, syntax15/15. Compatibility prerequisite de1e1a92eb committed independently: exact frozen28/28 c2992c50316227f9; D10118cb2f487d9b70d5 proves five failures on fdee and passes de1e; buildfe43bfa8f1e88715. D97 still running, neither prerequisite nor full pickup deployed. Full release must retain compatible rollback target; unknown presentation and physical-phone proof remain open."
+        },
+        {
+          "at": "2026-12-02T04:07:01.808Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Local repair and compatibility prerequisite have causal tests and independent review. Exact prerequisite release gate is running; full pickup release gates and real-chat/phone proof remain required. Keep issue open."
         }
       ]
     }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { snapshotPushRecipient } from './push-pickup.mjs';
 import { transportRecipient, validatePickupStore, validatePickupMutation } from './push-presentation-contract.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -87,7 +88,7 @@ export function preparePush(push, note, source = { key: `notice:${randomUUID()}`
     }
     const plan = { version: 1, storeId: data.storeId, id: digest(['push-v1', data.storeId, source.key]), source: structuredClone(source),
       title: String(note.title || '').slice(0, 80), body: String(note.body || '').slice(0, 240), url: String(note.url || '/'),
-      force: note.force === true, at: push.now(), recipients: data.subscriptions.map(({ id, endpoint, ownerId }) => ({ id, endpoint, ownerId })) };
+      force: note.force === true, at: push.now(), recipients: data.subscriptions.map(snapshotPushRecipient) };
     plan.digest = digest(planBody(plan));
     return validatePushPlan(plan);
   });

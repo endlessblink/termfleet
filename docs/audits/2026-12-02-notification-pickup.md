@@ -1,6 +1,7 @@
 # Exact notification pickup
 
-State: in_progress, local candidate, not deployed.
+State: in_progress; full candidate frozen2026-12-02T04:05:46Z, not deployed.
+Compatibility prerequisite de1e1a92eb is committed and undergoing release gates.
 Reference: termcontrol / termcontrol-web; TF-246; S2.39.
 
 ## Failure and candidate
@@ -62,7 +63,25 @@ pickup metadata for the exact same account/endpoint, and never transfer it to a
 different account or make revoked work retryable. The full pickup release must
 have that compatible version as its rollback target. No release gate was bypassed.
 
-Final review, immutable old/new regression, full release gate, build, packaged
+Independent review cleared the exact prerequisite patch and shared-contract/test
+hashes. It is committed as de1e1a92eb: five files, no pickup route, worker, UI,
+epoch creation or baseline change. Root's exact frozen prerequisite passes28/28
+compatibility/transport/acceptance checks (`c2992c50316227f9`), D101 fails the
+same five assertions on fdee and passes de1e (`18cb2f487d9b70d5`), and immutable
+build passes (`fe43bfa8f1e88715`). Full release gate is running; it is not deployed.
+
+Final full-candidate review also exposed generic fallback for already uncertain
+or suppressed notices. Actual-worker RED0/2 became GREEN; a supported pickup
+response now prevents generic alerts even for empty/held/uncertain/suppressed
+states. Every display call is asserted, and known unknown outcomes remain
+positive-readback-only. Final private cohort87 total,86 pass,0 fail,1 intentional
+skip in15.08seconds (`a84253c48cc81db9`); syntax15/15 and scoped whitespace pass.
+The independent reviewer found no remaining source blocker, conditional on
+deploying the compatibility prerequisite as the full release's rollback target.
+Root frontend typecheck/build also passes (`dbfbffa6436698ee`); existing bundle
+size and mixed-import warnings remain advisory, with no build failure.
+
+Exact full-candidate old/new regression, full release gate, build, packaged
 smoke, safe bridge cutover and production readback remain
 required. Representative real-chat/phone observation remains open afterward.
 Unknown presentation debt is preserved, not declared delivered or automatically
