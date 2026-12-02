@@ -5,6 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { publishTurnResult, completeTurnPublication } from './bot-result-publication.mjs';
 import { scopeOf, wakeOf } from './commitments.mjs';
+import { validatePushPlan } from './push-delivery.mjs';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sourceIdentity = row => digest([row.id, row.role, row.origin ?? null, row.text]);
@@ -151,12 +152,39 @@ export function prepareExecutionPublication(bots, id, execution, context) {
     context, wakeNumber: (target?.wakes || 0) + 1, tail: 'pending' } }).publication;
 }
 
-export function claimExecutionNotice(bots, id, execution) {
-  if (!execution) return true;
-  const publication = leaderOf(bots, id, execution.id)?.execution.publication;
-  if (publication.notice) return false;
-  save(bots, id, execution.id, { publication: { ...publication, notice: 'attempted' } });
-  return true;
+export function queueExecutionNotice(bots, id, execution, note) {
+  const bestEffort = () => { try { const result = bots.notify(note); result?.catch?.(() => {}); } catch { /* legacy embedding has no durable contract */ } };
+  if (!execution) { bestEffort(); return; }
+  let publication = leaderOf(bots, id, execution.id)?.execution.publication;
+  // An old attempt may already have reached a phone. It has no recipient plan
+  // and cannot be converted into permission to submit again.
+  if (publication.notice === 'attempted' || ['legacy-attempted', 'queued'].includes(publication.notice?.state)) return;
+  const durable = ['durableVersion', 'prepare', 'enqueue', 'receipt'].some(key => key in bots.notify);
+  if (!durable) {
+    save(bots, id, execution.id, { publication: { ...publication, notice: { state: 'legacy-attempted', receipt: null } } });
+    bestEffort(); return;
+  }
+  if (bots.notify.durableVersion !== 1 || ['prepare', 'enqueue', 'receipt'].some(key => typeof bots.notify[key] !== 'function'))
+    throw Error('Durable notification adapter is incomplete.');
+  const source = { key: execution.publicationKey, botId: id, generationId: execution.generationId, stopId: execution.stopId };
+  let plan = publication.notice?.plan;
+  if (!plan) {
+    plan = bots.notify.prepare(note, source);
+    validatePushPlan(plan);
+    if (!isDeepStrictEqual(plan.source, source) || plan.title !== String(note.title || '').slice(0, 80)
+      || plan.body !== String(note.body || '').slice(0, 240) || plan.url !== note.url || plan.force !== false)
+      throw Error('Notification plan does not match the original publication.');
+    save(bots, id, execution.id, { publication: { ...publication, notice: { state: 'pending', plan } } });
+    publication = leaderOf(bots, id, execution.id).execution.publication;
+    if (!isDeepStrictEqual(publication.notice.plan, plan)) throw Error('Notification plan readback failed.');
+  }
+  validatePushPlan(plan);
+  if (!isDeepStrictEqual(plan.source, source)) throw Error('Notification source identity changed.');
+  const expected = { version: 1, kind: 'push-queue-acceptance', storeId: plan.storeId, noticeId: plan.id,
+    planDigest: plan.digest, recipients: plan.recipients.length, queued: true };
+  const accepted = bots.notify.enqueue(plan), confirmed = bots.notify.receipt(plan);
+  if (!isDeepStrictEqual(accepted, expected) || !isDeepStrictEqual(confirmed, expected)) throw Error('Notification acceptance receipt is unconfirmed.');
+  save(bots, id, execution.id, { publication: { ...publication, notice: { state: 'queued', plan, receipt: confirmed } } });
 }
 
 export function finishExecutionPublication(bots, id, execution) {

@@ -1,8 +1,9 @@
 # Recovering notifications before queue acceptance
 
-State: in_progress; design only. Reference: termcontrol / termcontrol-web;
-issue TF-241; project task S2.39. No notification, subscription or live queue
-was changed during this read-only investigation.
+State: in_progress; local candidate frozen2026-12-02T03:02:16Z, not deployed.
+Reference: termcontrol / termcontrol-web; issue TF-241; project task S2.39.
+No real notification, subscription or live queue was changed during the private
+implementation and verification below.
 
 ## Confirmed failure
 
@@ -53,7 +54,7 @@ snapshot must never overwrite concurrently registered subscriptions. Quiet
 dispatch of known not-submitted entries must participate in existing automatic
 admission/drain and recheck pause/mute policy.
 
-## Proof still required
+## Verification contract
 
 - Isolated process deaths at both queue acceptance boundaries; unchanged chat
   answer and notice identity after restart; no duplicate network submission.
@@ -67,3 +68,38 @@ admission/drain and recheck pause/mute policy.
 This design does not yet solve latest-only service-worker misrouting or prove
 exactly-once external delivery. Those remain explicit parts of the full goal,
 not claims made by the narrower queue-acceptance repair.
+
+## Frozen candidate evidence
+
+The original private FileChat and RecordChat crash cases exited81 before queue
+acceptance, retaining one canonical answer but zero queued notices (assertion
+0 versus1). That RED was inline, without an archived identifier. The repaired
+cohort passes89/89 (`95d804ddc9329186`), including durable immutable acceptance,
+strict adapter refusal, legacy-attempt non-replay, exact authenticated recipient
+identity, concurrent writers, empty recipients, retention pressure, unknown
+network outcomes and registered drain. Syntax11 files and scoped whitespace
+checks pass. No actual provider calls or external notifications were used.
+
+Independent review found two additional liveness gaps and verified their source
+repairs: a crash after pre-submit suppression/revocation needs exact no-attempt
+readback to settle the drain marker; a transient publication-policy read failure
+must remain retryable before submission instead of creating an uncertain marker.
+The latter had a focused RED then GREEN; storage or post-submission uncertainty
+continues to prohibit blind resend. Review found no remaining concrete blocker
+within queue acceptance, and made no phone-delivery claim.
+
+The root independently ran the self-contained publication-crash guard2/2
+(`1a323f9cd58adf1a`). Its imports all exist in deployedeca51c44b3; the old/new
+gate must fail the old implementation at missing queue acceptance, not an import
+error. The test exercises both conversation stores, one unchanged answer, one
+original synthetic provider execution and one synthetic notification submission.
+
+```sh
+node --test termcontrol/test/notification-acceptance-boundary.test.mjs
+node scripts/verify-fix.mjs termcontrol/test/notification-acceptance-boundary.test.mjs
+node --test termcontrol/test/notification-recovery.test.mjs termcontrol/test/push-delivery.test.mjs termcontrol/test/push.test.mjs termcontrol/test/engine-restart-correlation.test.mjs termcontrol/test/engine-recovery-order.test.mjs termcontrol/test/engine-lifecycle.test.mjs termcontrol/test/stuck-reaches-chat.test.mjs termcontrol/test/startup-maintenance.test.mjs termcontrol/test/automation-drain-server.test.mjs
+```
+
+Immutable old/new, full release and packaged gates, deployment, client-specific
+display/readback and representative real-chat proof remain pending. Current
+actual model-call campaign remains12/10000.

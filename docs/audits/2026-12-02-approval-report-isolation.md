@@ -1,7 +1,8 @@
 # Completed helper reporting while approval is pending
 
-State: in_progress. Workflow reference: termcontrol; runtime surface:
-termcontrol-web; issue TF-245; project task S2.39.
+State: in_progress; deployed, not yet proven in real owner chats. Workflow
+reference: termcontrol; runtime surface: termcontrol-web; issue TF-245;
+project task S2.39. Earlier checkpoints below retain their original scope.
 
 The private diagnostic used the actual pinned native Codex process with a
 synthetic provider. A finished helper had an exact completion receipt and an
@@ -75,7 +76,7 @@ typecheck/build passes (`b9a07f6b023cb2b9`) with existing chunk-size/import
 warnings. Independent final source/regression review found no remaining material
 issue: all three earlier findings are addressed. The reviewer did not rerun
 tests or perform live actions. Exact release proofs remain pending. The
-candidate is not deployed or proven in real owner chats.
+  candidate is not deployed or proven in real owner chats.
 
 ## Immutable release preparation
 
@@ -102,6 +103,14 @@ parent's unresolved approval case passes in both focused runs, corroborating
 the whole-suite result; only that exact entry was removed from the baseline,
 reducing it from61 to60. No production behavior changed in this followup.
 
+Corrected immutable candidate `eca51c44b3` passes fresh D101
+(`bde9569796f350c2`) and D97 (`e74d9211b0067e30`): initial1039 pass,
+whole4373 with exactly60 known failures, both private bot moves,25 send steps,
+and no rehearsal failures. The new immutable package builds
+(`01f1d5cc6c56c777`). Its bridge/app bytes are unchanged from232223837d;
+the followup changes tests, the shrinking baseline and evidence only.
+Packaged smoke and actual deployment remain pending at this checkpoint.
+
 Independent review of the fixed bridge-only operator procedure found no
 material gap. Its only changes from the previous reviewed procedure are the
 exact old/new commit and old PID, plus additional built-byte checks for the
@@ -111,5 +120,23 @@ outstanding-delivery identities, and owned-marker readback. Review itself did
 not run the procedure or establish current runtime admission.
 
 The actual-model campaign remains12/10000 on read-only ledger observation;
-these synthetic checks do not spend actual model calls. Live bridge d0501710
-and its eight keeper-owned sessions remain intact during this work.
+these synthetic checks do not spend actual model calls.
+
+## Deployed readback
+
+Packaged smoke passed (`85d2a905ff926203`), followed by supported bridge-only
+preflight (`84dcab93d481543e`) and cutover (`f2dcce2da196d3c0`). Release
+`unify-eca51c44b3` loaded at2026-12-02T02:56:28.492Z in PID3599065, source
+fingerprint `c6fd5a96e78591eab9e79bba2191fadd24c1c6cd95eccddfd8063829feb28fe0`.
+Fresh authenticated readback at03:01:36.398Z confirms normal unsealed admission,
+no maintenance pause, keeper36201 and all eight original session identities.
+The three uncertain delivery records retained their identities and references;
+no replay, keeper signal or model call was part of deployment. The post-resume
+`not_drained` state denotes normal operation, not failed deployment.
+
+Equal300-second scorecard windows04:49-04:54 and04:56:30-05:01:30 Jerusalem
+contain zero owner messages, turns and answers. The post-window was read after
+it closed using the packaged scorecard. Zero traffic establishes no real-use
+success. TF-245 remains verifying; original native launch compatibility and
+actual approval-held report delivery remain unproved. Model usage read back
+at03:01UTC remains12/10000.

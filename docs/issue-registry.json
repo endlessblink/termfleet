@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T02:40:22.305Z",
+  "updatedAt": "2026-12-02T03:04:58.768Z",
   "issues": [
     {
       "id": "TF-001",
@@ -22251,8 +22251,8 @@
         },
         {
           "kind": "focused-test",
-          "at": "2026-12-02T02:08:36.007Z",
-          "note": "d0501710 deployed with bridge-only cutover and exact8 keeper sessions preserved. Closed equal300s Jerusalem scorecard windows03:37-03:42 and03:51:06-03:56:06 both contain zero owner messages/turns/answers. This is no real-use evidence and TF241 remains verifying. Read-only live audit02:05:28Z observes PID2635443, keeper36201 and8 stable sessions; actual campaign ledger remains12/10000."
+          "at": "2026-12-02T03:04:58.768Z",
+          "note": "Notification acceptance candidate frozen03:02:16Z. FileChat and RecordChat private crash-before-enqueue reproduced durable answer with0 queued notice (expected1); repaired focused/adjacent89/89 archive95d804ddc9329186. Root self-contained guard2/2 archive1a323f9cd58adf1a. Immutable plan/recipients, strict adapter, queue CAS, unknown-send non-replay and registered drain reviewed; two local liveness findings fixed and read back. Syntax11 and diff pass. Exact immutable D101/D97, deployment, phone display/dedup and real-chat proof remain open; no actual model calls or live sends."
         }
       ],
       "owner": "termfleet",
@@ -22357,6 +22357,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "d0501710 deployed with bridge-only cutover and exact8 keeper sessions preserved. Closed equal300s Jerusalem scorecard windows03:37-03:42 and03:51:06-03:56:06 both contain zero owner messages/turns/answers. This is no real-use evidence and TF241 remains verifying. Read-only live audit02:05:28Z observes PID2635443, keeper36201 and8 stable sessions; actual campaign ledger remains12/10000."
+        },
+        {
+          "at": "2026-12-02T03:04:58.768Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Notification acceptance candidate frozen03:02:16Z. FileChat and RecordChat private crash-before-enqueue reproduced durable answer with0 queued notice (expected1); repaired focused/adjacent89/89 archive95d804ddc9329186. Root self-contained guard2/2 archive1a323f9cd58adf1a. Immutable plan/recipients, strict adapter, queue CAS, unknown-send non-replay and registered drain reviewed; two local liveness findings fixed and read back. Syntax11 and diff pass. Exact immutable D101/D97, deployment, phone display/dedup and real-chat proof remain open; no actual model calls or live sends."
         }
       ]
     },
@@ -22532,14 +22538,14 @@
       "guard": "Native isolated approval-report regression with an adversarial synthetic provider",
       "evidence": [
         {
-          "kind": "source",
-          "at": "2026-12-02T02:20:56.737Z",
-          "note": "Independent final read-only review cleared the provider-switch remerge, grouped-retry first-only admission and production historical-preview findings. New deterministic preview validates exact captured receipt and read-only observer, with no broadening of ordinary execution/continuation. Whole cohesive completion/report reconciliation extracted from oversized bots module. Local172/172 and root guard1/1; runtime/real-chat evidence pending."
-        },
-        {
           "kind": "focused-test",
           "at": "2026-12-02T02:40:22.305Z",
           "note": "D97 followup: obsolete unwoken source assertions replaced by actual public delegation and reconciler behavior tests. Relevant unwoken/finished-helper/parent cohort RED20/22 then GREEN22/22. Original unresolved-parent approval passes in both focused runs and whole4373 run, so only that exact baseline row removed (61 to60). No production source change. New immutable gate run required."
+        },
+        {
+          "kind": "source",
+          "at": "2026-12-02T03:03:13.852Z",
+          "note": "Deployed eca51c44b3 via supported bridge-only cutover f2dcce2da196d3c0; PID3599065 loaded02:56:28.492Z, source c6fd5a96e78591eab9e79bba2191fadd24c1c6cd95eccddfd8063829feb28fe0. Authenticated03:01:36Z readback preserves keeper36201, all8 exact sessions and3 uncertain deliveries. D101 bde9569796f350c2, D97 e74d9211b0067e30 with60 known failures, packaged smoke85d2a905ff926203. Closed equal pre/post300s scorecards contain zero owner traffic; keep verifying until actual approval-held helper preview reaches the correct real chat. Actual model count12/10000."
         }
       ],
       "owner": "termfleet",
@@ -22614,6 +22620,12 @@
           "type": "evidence",
           "kind": "focused-test",
           "note": "D97 followup: obsolete unwoken source assertions replaced by actual public delegation and reconciler behavior tests. Relevant unwoken/finished-helper/parent cohort RED20/22 then GREEN22/22. Original unresolved-parent approval passes in both focused runs and whole4373 run, so only that exact baseline row removed (61 to60). No production source change. New immutable gate run required."
+        },
+        {
+          "at": "2026-12-02T03:03:13.852Z",
+          "type": "evidence",
+          "kind": "source",
+          "note": "Deployed eca51c44b3 via supported bridge-only cutover f2dcce2da196d3c0; PID3599065 loaded02:56:28.492Z, source c6fd5a96e78591eab9e79bba2191fadd24c1c6cd95eccddfd8063829feb28fe0. Authenticated03:01:36Z readback preserves keeper36201, all8 exact sessions and3 uncertain deliveries. D101 bde9569796f350c2, D97 e74d9211b0067e30 with60 known failures, packaged smoke85d2a905ff926203. Closed equal pre/post300s scorecards contain zero owner traffic; keep verifying until actual approval-held helper preview reaches the correct real chat. Actual model count12/10000."
         }
       ]
     }

@@ -120,7 +120,7 @@ test('a card still waiting is returned to the page however many lines came after
 test('a forced phone notification is sent even while a page is open', async () => {
   const sent = [];
   const push = new Push({ dir: tmp(), fetchImpl: async (url) => { sent.push(url); return { ok: true, status: 201 }; } });
-  const data = push.read(); data.subscriptions = [{ endpoint: 'https://push.example.test/sub' }]; push.write(data);
+  push.subscribe({ endpoint: 'https://push.example.test/sub' });
   push.seen();
   assert.equal((await push.notify({ title: 't', body: 'b' })).reason, 'app open');
   assert.equal((await push.notify({ title: 't', body: 'b', force: true })).sent, 1);

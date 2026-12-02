@@ -6,13 +6,13 @@ Status: in progress. This is the remaining launch repair, not a claim that bots 
 
 The running terminal service rejects the requested effort setting. The installed newer binary accepts the exact model and effort in isolated native tests, but eight live terminals still belong to the older service. Replacing it now would end those live processes.
 
-There is a second gap: ordinary launch details can now be retained, but an approved owner request loses its live caller permission when its originating bot turn ends. Retrying that request later with a fresh permission would silently expand the original authorization. Existing native launch reservations also do not survive a terminal-service restart.
+There is a second gap: ordinary launch details can now be retained, but the current protected launch path requires the original live caller permission, which ends with its bot turn. Arbitrarily renewing that caller would expand its authority. A separately admitted, exact launch-only intent can instead preserve the original authorized work; it must exist prospectively, not be invented from an old failed row. Existing native launch reservations also do not survive a terminal-service restart.
 
 ## The proposed repair
 
-- While the original request is still authorized, record permission for exactly one launch, tied to its full task, original request, model, effort, project, fixed terminal identity and original deadline.
+- While the original caller, request and applicable approval policy are valid, record permission for exactly one launch, tied to its full task, original request/source/receipt digests, claim/assignment, generation, Stop and authority revision, model, effort, project and fixed terminal identity. Preserve every genuine task/approval deadline; do not substitute an internal credential TTL for the request lifetime.
 - Ask the terminal service what it supports before submitting work. An unsupported service leaves this same request waiting without creating a terminal or losing the task.
-- When support becomes available, recheck cancellation, source words, ownership, settings, approvals and expiry before starting the same launch.
+- When support becomes available, recheck cancellation, source words, ownership, settings, approvals and any genuine policy expiry. Mint a fresh short-lived native envelope from that same current launch intent, bound to the same launch/pane identity and current keeper. Do not revive the old caller or helper-return grant.
 - Record native consumption durably before process creation. After a timeout or crash, look up the original outcome; never start a duplicate merely because an acknowledgment is missing.
 - Verify that execution finishes and the result reaches the original chat. Maintain the existing restrictions on unanswered approvals and changed requests.
 
@@ -31,3 +31,50 @@ Relevant files: `src-tauri/src/daemon.rs`, `owner_exclusive_launch.rs`, `pty.rs`
 First reproduce a protected request waiting on an unsupported service, then complete it once after turn retirement and process reconstruction, preserving its exact identity and authorization. Cover concurrent recovery, changed or expired permission, cancellation, crashes before and after consumption, lost acknowledgments, and both conversation stores. Require actual native-process evidence after model-free fixtures.
 
 No ownership decision authorizes closing live terminals. Native activation remains a separate maintenance step after work is saved, each affected session is safe to end, and the canonical keeper reports zero live sessions. No socket unlink, model downgrade, shell fallback or guessed conversation restore is permitted.
+
+## Credential lifetime is not owner-intent lifetime
+
+Read-only followup corrected an overly restrictive earlier recommendation to
+take the minimum of all original expiries. The current native envelope lasts
+at most30seconds (`owner-exclusive-launch.mjs`), and the existing protected
+path requires the original live slot/caller. Neither fact establishes that an
+otherwise valid signed owner request expires after30seconds.
+
+There is a source-backed pattern to reuse, not existing launch permission:
+`owner-report-recovery.mjs` prospectively reserves a separate fixed receiver;
+`Bots.ownerReportReceiverState` checks its immutable intent and current signed
+owner/source ledger, generation, Stop, profile and blockers independently of
+the retired caller. `owner-report-recovery.test.mjs` proves that receiver can
+survive ended execution and expired helperReturn while the old caller stays
+refused. Signed owner words and open canonical requirements have no intrinsic
+caller-TTL expiry. Conversely `question-task-binding.mjs` has a real canonical
+approval-budget expiry, which remains binding and cannot be refreshed.
+
+The new launch-only admission therefore remains pending until consumption,
+revocation/cancellation, changed source/ownership/profile, closed request, or a
+genuine policy deadline. A fresh effect envelope is short-lived and grants
+only consumption of that same admission. Typed proven-not-dispatched outcomes
+may recover; consumed or uncertain outcomes remain readback-only. Historical
+failed rows without prospective admission do not gain authority from their
+text or an open requirement alone. This contract is proposed, not implemented.
+
+Required private falsification: admit launch L while valid, prove capability
+refusal with zero dispatch, retire/revoke the old caller, reconstruct and
+advance90seconds before restoring capability. The old envelope must fail;
+the new envelope from the same L must start exactly once and deliver the
+original result with unchanged task/model/effort/pane/source. Also cover a
+36-hour outage where the original intent has no genuine deadline, while old
+execution/return grants remain refused. Independently expiring a real approval
+budget must still produce zero starts. Stop/cancel, source edits, reassignment,
+generation/profile changes, historical unadmitted rows and concurrent sweeps
+remain mandatory negative controls. None of these cases has run yet.
+
+Closure means completion or cancellation of the canonical work, not an
+acknowledgment or settled message-delivery debt. `RESOLVED_FOR_STOP` includes
+assigned/answered/waiting/partial and is not a launch-completion predicate.
+Existing source digests deliberately include requirement lifecycle events;
+do not weaken them globally. New admission needs an explicit permitted
+acknowledgment transition that retains exact owner scope and assignment.
+The90-second case must include the original bot turn ending, its acknowledgment
+arriving and message debt becoming answered while the launch remains pending.
+Canonical work completion/cancellation must separately revoke that admission.

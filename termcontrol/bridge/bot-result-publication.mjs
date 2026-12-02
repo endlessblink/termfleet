@@ -13,7 +13,7 @@ import { chatStore } from './chat-store.mjs';
 import { accessDeadEnd, takeAccessBlocks, validAccessPath, accessQuestion } from './folder-access.mjs';
 import { languageOf } from './reply-language.mjs';
 import { filterRepairCompletions } from '../../scripts/lib/reliability-intake.mjs';
-import { appendExecutionReply, prepareExecutionPublication, finishExecutionPublication, claimExecutionNotice } from './engine-execution.mjs';
+import { appendExecutionReply, prepareExecutionPublication, finishExecutionPublication, queueExecutionNotice } from './engine-execution.mjs';
 
 export const ownWords = (messages) => (messages || []).findLast((m) => m?.role === 'operator' && (m.origin === 'owner' || m.origin == null))?.text || '';
 const heldCardNote = (q) => `[Event, not from Noam] Your question card "${String(q.text).slice(0, 300)}" was NOT shown to Noam: it asks him to choose between things he cannot see. Send the same card again now, with a line \`link: <web address or full file path>\` under the question for the page that shows all the answers, and \`- <answer> | <link>\` for each answer that has its own preview. Do not repeat the rest of your message. If there truly is nothing to look at, send the card again unchanged and it will be shown.]`;
@@ -232,8 +232,8 @@ export function completeTurnPublication({ id, result, texts, eventIds, echo, cau
         this.postEcho(id, echo, result.error ? { role: 'error', text: result.error } : { role: 'bot', text: [asked.text, asked.question ? [asked.question.text, asked.question.link && /^https?:/.test(asked.question.link) ? `Open to compare: ${asked.question.link}` : ''].filter(Boolean).join('\n') : '', listed?.checklist ? `${listed.checklist.title || 'A list for you'} (tick it in my own chat):\n${listed.checklist.rows.map((r) => `- ${r.label}`).join('\n')}` : ''].filter(Boolean).join('\n\n') || 'Done, with nothing to add.' });
       }
       const [echoKind, echoAt] = (echo[0] || '').split(':');
-      if (bot && bot.notify !== false && !result.stopped && !silent && claimExecutionNotice(this, id, execution)) {
-        try { this.notify({ title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` }); } catch { /* never block a bot on a notification */ }
+      if (bot && bot.notify !== false && !result.stopped && !silent) {
+        queueExecutionNotice(this, id, execution, { title: result.error ? `${bot.name} could not answer` : bot.name, body: String(result.error || (asked?.question ? asked.question.text : listed?.checklist ? `${listed.checklist.title || 'A list for you'} (${listed.checklist.rows.length} rows to tick)` : result.text) || '').replace(/\s+/g, ' ').slice(0, 200), url: echoAt ? `/#${echoKind}:${echoAt}` : `/#bot:${id}` });
       }
       if (bot && asked && !result.error && !result.stopped) { try { this.keepCommitments(id, { publication: execution ? { key: execution.publicationKey, wakeNumber: execution.publication.wakeNumber } : null, cause, texts, report: taskChecks, closing: commitClose, eventIds, asked, answered, tookOrigin }); } catch (error) { if (execution) throw error; console.error('[commitments]', error.message); } }
       // Mid-turn messages the turn ended before taking: they start the next turn (R-7173).

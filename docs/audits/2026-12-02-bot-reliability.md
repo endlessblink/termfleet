@@ -2,14 +2,16 @@
 
 Status: in_progress. Owner requests R-38817 through R-38825; related issue TF-178 and task S2.39.
 
-Current checkpoint (2 December,02:37UTC): lost-ACK recovery increment
-`d0501710e5` is deployed; eight live sessions remain on keeper36201. Actual
-model-call usage is12/10000 under the durable admission ledger. TF245
-approval-held reporting candidate `232223837d` passes focused and old/new
-proof, but its release gate exposed two stale extraction-location guards and
-one repaired case to remove from the failure baseline. It has not shipped.
-Notification loss before queue acceptance is reproduced in both storage paths;
-production repair is pending. Original native launch compatibility, safe
+Current checkpoint (2 December, deployed eca51c44b3): lost-ACK recovery and
+approval-held reporting repairs are deployed in bridge3599065, loaded02:56:28Z;
+all eight live sessions remain on keeper36201. Actual model-call usage is
+12/10000 under the durable admission ledger. TF245 passed focused, old/new,
+full release-gate and packaged checks; fresh authenticated readback confirms
+the loaded revision and unchanged retained delivery records. Equal pre/post
+scorecard windows have zero owner traffic and prove no real-chat improvement.
+The full suite still has60 known failures. Notification loss before queue
+acceptance is reproduced in both storage paths; its local repair is undergoing
+final checks and is not deployed. Original native launch compatibility, safe
 keeper activation and representative real-chat success remain open. The
 sections below retain the chronology and their original evidence scope.
 
@@ -171,3 +173,27 @@ The stable complete source export passes private boundary checks9/9 (`5a302d2a92
 With the now-installed scorecard, the same historical 24-hour baseline shows **three failed starts** (two story-bot, one Income-Zen), in addition to the previously observed slow response, two errors and unmet promise (`0b5f02a08039d7f6`). This exposes failures previously unmeasured; it does not demonstrate a behavioral improvement. Equal five-minute windows02:46–02:51 and02:51–02:56 Jerusalem time contain zero owner traffic and therefore cannot prove real-use success. The latter was re-read after its window closed.
 
 The installed native target was rechecked: `530ef53bcec1-f5ad24c09b4b-af4b3677f148-eea2fd87a10a`, binary SHA256 `f5ad24c09b4b13bf08bb2b1345cd6a1d14c9fbbfaa310d237db1e6aa88e5f5ea`, unchanged from the prior exact native probe. Native source ownership remains assigned to Antigravity, with no explicit handback or verified reachable owner; absence of a claim does not release the lane. The concrete remaining repair and bounded transfer question are recorded in `2026-12-02-protected-launch-recovery-plan.md`. Existing caller permissions cannot be refreshed to recover work: a prospective one-launch admission and durable native consumption fence are required.
+
+## Full-goal evidence boundaries after eca51c44b3
+
+This is a completion checklist, not a claim that unlisted cases cannot fail.
+Every row needs evidence at the requested real-chat surface before the full
+goal can close. Earlier chronological counts above are not current counters.
+
+| Requirement | Strongest evidence held | Remaining gap |
+| --- | --- | --- |
+| Intended agent, exact model/effort starts | Exact old/native-target binary probes reproduce rejection and preserve requested arguments on the target with inert providers | Old keeper still owns8 live sessions; supported activation and real-chat launch are unproved; protected prospective recovery remains open |
+| No duplicate execution after lost start ACK | Deployed d050 ordering repair; recovery69/69; actual-provider fault pilot retains one execution, matching history turn, complete tool evidence and identical canonical restart readback | No original real-chat reproduction or terminal creation proof |
+| Concurrent requests and caller isolation | Synthetic engine lifecycle serialization and authority-correlation regressions | Representative concurrent real-provider bot/chat journeys remain unproved |
+| Startup prompts and owner approvals | Synthetic startup policy/input/UI guards; TF245 native adversarial reproduction and172 focused checks; post-transfer/grouped queue admission; original parent approval case now passes | Native interactive input and real-chat approval/result delivery remain unproved |
+| Slow/unavailable providers and unknown outcomes | Bounded correlated history lookup, ambiguity/cursor/timeout refusals, no repeat on uncertain submission | Broader actual-provider outage/backoff/reconnect stress remains incomplete |
+| Interruptions, shutdown, cancellation and restart | Synthetic engine/recovery guards; actual-provider completed-answer reconstruction issues zero additional calls | Actual mid-work process death, protected work resumption and cancellation journeys in real chats remain open |
+| Missing, late, duplicate or wrong-chat results | Exact canonical owner/reply/session/generation readback; receipt-bound helper reporting; historical-result and stale-authority negative cases | Multiple real owner chats and live helper-return delivery are not yet demonstrated |
+| Notifications reach the intended destination | Crash-before-queue-acceptance reproduced on FileChat and RecordChat with retained answer and missing alert | Existing-queue repair in progress; unknown network effects and latest-only service-worker routing remain unresolved |
+| Safe deployment preserves live work | Supported bridge-only eca51c44b3 cutover and fresh authenticated readback preserve8 exact sessions and3 uncertain deliveries | Native keeper cannot be replaced while preserving existing PTY processes; no real-chat completion proof |
+| Hard cumulative model-call ceiling | Durable admission ledger, per-attempt reservation and native boundary; current actual count12/10000, including retries | Every future actual run must use the same registered campaign; synthetic calls are separate and never misreported as live evidence |
+| Earlier fixed claims and full-suite cleanliness | Original failure exposed by scorecard; suite gate rejected stale tests instead of shipping; known failure list shrank61 to60 after fresh proof | Remaining60 known failures still need diagnosis/repair; zero-traffic real-use windows provide no success evidence |
+
+See the linked sibling reports for the lost-ACK ordering proof, approval-report
+isolation release evidence and notification-recovery candidate. No live owner
+request has been replayed merely to fill this checklist.

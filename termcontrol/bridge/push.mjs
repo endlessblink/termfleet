@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { withFileMutationLock } from '../../scripts/lib/helper-history.mjs';
+import { readPushStore, validatePushMutation, validEndpoint, preparePush, enqueuePush, pushReceipt, dispatchPush } from './push-delivery.mjs';
 
 /**
  * Phone notifications for bots (TF-096 part 7; Noam chose "App notification":
@@ -17,44 +19,74 @@ const defaultDir = () => process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.
 const b64url = (buf) => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 export class Push {
-  constructor({ dir = defaultDir(), now = () => Date.now(), fetchImpl = (...a) => fetch(...a) } = {}) {
+  constructor({ dir = defaultDir(), now = () => Date.now(), fetchImpl = (...a) => fetch(...a), automatic = null, policy = () => ({}) } = {}) {
     this.file = path.join(dir, 'push.json');
     this.now = now;
     this.fetch = fetchImpl;
     this.lastSeenVisible = 0;
+    this.automatic = automatic;
+    this.policy = policy;
+    this.reconciled = false;
   }
 
-  read() {
-    try { return JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { return { subscriptions: [], queue: [] }; }
+  reconcileInterrupted() {
+    if (this.reconciled) return;
+    if (this.read().queue.some(entry => entry.version === 1 && entry.deliveries.some(row => row.state === 'submitting'))) {
+      this.mutate(data => {
+        for (const entry of data.queue) if (entry.version === 1) for (const row of entry.deliveries) {
+          if (row.state === 'submitting') { row.state = 'unknown'; row.reason = 'No durable provider response'; }
+        }
+      }, { allowMissing: false });
+    }
+    this.reconciled = true;
   }
 
-  write(data) {
+  read({ allowMissing = true } = {}) { return readPushStore(this.file, { allowMissing }); }
+
+  mutate(change, { allowMissing = true } = {}) {
     fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(data, null, 1), { mode: 0o600 });
-    fs.renameSync(tmp, this.file);
+    return withFileMutationLock(this.file, () => {
+      const data = this.read({ allowMissing }), previous = structuredClone(data), result = change(data);
+      validatePushMutation(previous, data);
+      const bytes = JSON.stringify(data), tmp = `${this.file}.${crypto.randomUUID()}.tmp`;
+      let fd;
+      try {
+        fd = fs.openSync(tmp, 'wx', 0o600); fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); fs.closeSync(fd); fd = undefined;
+        fs.renameSync(tmp, this.file);
+        const directory = fs.openSync(path.dirname(this.file), 'r');
+        try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+        if (JSON.stringify(this.read({ allowMissing: false })) !== bytes) throw Error('Notification storage readback failed.');
+        return result;
+      } finally {
+        if (fd !== undefined) fs.closeSync(fd);
+        try { fs.unlinkSync(tmp); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
+    }, { waitForWriter: true });
   }
 
   /** The bridge's own key pair, made once. The public half goes to the phone. */
   keys() {
-    const data = this.read();
+    return this.mutate(data => {
     if (data.vapid?.privateKey && data.vapid?.publicKey) return data.vapid;
     const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
     const jwk = publicKey.export({ format: 'jwk' });
     const raw = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]);
     data.vapid = { privateKey: privateKey.export({ format: 'pem', type: 'pkcs8' }), publicKey: b64url(raw) };
-    this.write(data);
     return data.vapid;
+    });
   }
 
-  subscribe(subscription) {
+  subscribe(subscription, { ownerId = null } = {}) {
     const endpoint = String(subscription?.endpoint || '');
-    if (!/^https:\/\//.test(endpoint)) return { error: 'That is not a notification address.' };
-    const data = this.read();
-    data.subscriptions = (data.subscriptions || []).filter((s) => s.endpoint !== endpoint);
-    data.subscriptions.push({ endpoint, at: this.now() });
-    this.write(data);
-    return { ok: true };
+    if (!validEndpoint(endpoint)) return { error: 'That is not a notification address.' };
+    if (!(ownerId === null || typeof ownerId === 'string' && ownerId)) return { error: 'Notification owner identity is invalid.' };
+    return this.mutate(data => {
+      const previous = data.subscriptions.find(sub => sub.endpoint === endpoint && (sub.ownerId ?? null) === ownerId);
+      const id = previous?.id || crypto.randomUUID();
+      data.subscriptions = data.subscriptions.filter(sub => sub.endpoint !== endpoint);
+      data.subscriptions.push({ id, endpoint, ownerId, at: previous?.at ?? this.now() });
+      return { ok: true, id };
+    });
   }
 
   /** Noam is looking at the app right now (the page says so while it is visible). */
@@ -74,30 +106,20 @@ export class Push {
    * (Grok Bot does not notify while the app is focused). `force` sends it anyway: a reminder
    * that a terminal still waits (an open PC tab is not Noam looking at that chat).
    */
-  async notify({ title, body, url = '/', force = false }) {
-    const data = this.read();
-    const entry = { id: crypto.randomBytes(6).toString('hex'), title: String(title).slice(0, 80), body: String(body).slice(0, 240), url, at: this.now() };
-    data.queue = [...(data.queue || []), entry].slice(-50);
-    this.write(data);
-    if (!force && this.now() - this.lastSeenVisible < 60_000) return { queued: true, sent: 0, reason: 'app open' };
-    let sent = 0;
-    const keep = [];
-    for (const sub of data.subscriptions || []) {
-      try {
-        const { jwt, publicKey } = this.token(sub.endpoint);
-        const res = await this.fetch(sub.endpoint, { method: 'POST', headers: { TTL: '3600', Urgency: 'normal', Authorization: `vapid t=${jwt}, k=${publicKey}`, 'Content-Length': '0' }, signal: AbortSignal.timeout(10_000) });
-        if (res.status === 404 || res.status === 410) continue;   // the phone unsubscribed
-        if (res.ok) sent++;
-        keep.push(sub);
-      } catch { keep.push(sub); }
-    }
-    if (keep.length !== (data.subscriptions || []).length) { const fresh = this.read(); fresh.subscriptions = keep; this.write(fresh); }
-    return { queued: true, sent };
+  prepare(note, source) { return preparePush(this, note, source); }
+  enqueueOnce(plan) { return enqueuePush(this, plan); }
+  receipt(plan) { return pushReceipt(this, plan); }
+  dispatchPending(options) { this.reconcileInterrupted(); return dispatchPush(this, options); }
+  async notify(note) {
+    const plan = this.prepare(note);
+    this.enqueueOnce(plan);
+    const result = await this.dispatchPending({ id: plan.id });
+    return !plan.force && this.now() - this.lastSeenVisible < 60000 ? { ...result, reason: 'app open' } : result;
   }
 
   /** The last phone sign-up failure, kept for diagnosis. */
-  noteProblem(text) { const data = this.read(); data.lastProblem = { text: String(text).slice(0, 400), at: this.now() }; this.write(data); }
+  noteProblem(text) { this.mutate(data => { data.lastProblem = { text: String(text).slice(0, 400), at: this.now() }; }); }
 
   /** What the phone shows when woken: the newest notification. */
-  latest() { return (this.read().queue || []).at(-1) || null; }
+  latest() { const entry = this.read().queue.at(-1); return entry ? { id: entry.id, title: entry.title, body: entry.body, url: entry.url, at: entry.at } : null; }
 }

@@ -114,6 +114,8 @@ import { startWatchdog } from './watchdog.mjs';
 import { startInvariantSweep } from './invariants.mjs';
 import { recoverBotHelpers } from './helper-recovery.mjs';
 import { Push } from './push.mjs';
+import { createPushNotifier, resolvePushDelivery, pushPublicationPolicy } from './push-delivery.mjs';
+import { handlePushRoutes } from './push-routes.mjs';
 import { usageAlerts } from './usage-alerts.mjs';
 import { createProviderState } from './provider-state.mjs';
 import { createDockIcon } from './dock-icon.mjs';
@@ -148,7 +150,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const automaticConfig = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config/termcontrol');
 const automatic = createAutomaticActionBarrier({file:path.join(automaticConfig,'automatic-actions.paused'),
   operationsDir:path.join(automaticConfig,'automatic-operations'),
-  settleDelivery:createAutomaticBotDeliveryResolver({botsDir:path.join(automaticConfig,'bots')})});
+  settleDelivery:row=>row.reference?.transport==='web-push-v1'
+    ? resolvePushDelivery(row,path.join(automaticConfig,'push.json'))
+    : createAutomaticBotDeliveryResolver({botsDir:path.join(automaticConfig,'bots')})(row)});
 const automaticInterval = (action, ms, label) => automatic.schedule(action, {ms,label,
   onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,label,once:true,
@@ -160,7 +164,7 @@ const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOStr
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['start-requests.mjs', 'bot-start-route.mjs', '../../scripts/lib/child-task.mjs', '../../scripts/lib/start-door.mjs', '../../scripts/termfleet-child.mjs', 'owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', 'chat-store.mjs', 'chat-record.mjs', 'bot-run.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs', 'helper-result-report.mjs', 'codex-engine.mjs', 'engine-turn-recovery.mjs', 'bot-engine-spec.mjs', 'completion-observation.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['start-requests.mjs', 'bot-start-route.mjs', '../../scripts/lib/child-task.mjs', '../../scripts/lib/start-door.mjs', '../../scripts/termfleet-child.mjs', 'owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', 'chat-store.mjs', 'chat-record.mjs', 'bot-run.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs', 'helper-result-report.mjs', 'codex-engine.mjs', 'engine-turn-recovery.mjs', 'bot-engine-spec.mjs', 'completion-observation.mjs', 'push.mjs', 'push-delivery.mjs', 'push-routes.mjs', 'engine-execution.mjs', 'bot-result-publication.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -517,7 +521,7 @@ if (!process.env.TC_CONFIG_DIR && !process.env.TC_NO_AUTO_SLEEP) {
 const sendOnce = createSendOnce({dir:path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'send-receipts')});
 
 // Bots (TF-096): managers that run outside the terminals and direct terminal agents.
-const push = new Push();
+const push = new Push({ automatic, policy: plan => pushPublicationPolicy(bots, plan) });
 const botBrowser = new BotBrowser();
 // Codex bots cannot open the browser from inside their safety box; they ask us.
 automaticInterval(() => botBrowser.serveRequests(), 1000, 'browser-requests');
@@ -576,7 +580,9 @@ const bots = new Bots({ panesNow: async () => (await currentPanes()).panes, call
   }),
   onScopeIntake: createAuthenticatedScopeIntake({ getBots: () => bots, readWorkspace }),
   continuationReviewObservation: (...args) => observeContinuationReview(...args),
-  side: runSide, notify: (note) => { push.notify(note).catch((error) => console.error('[push]', error.message)); } });
+  side: runSide, notify: createPushNotifier(push) });
+if (bots.notify.durableVersion !== 1) throw Error('Durable notification adapter is required.');
+automaticInterval(() => push.dispatchPending(), 5000, 'push-notification-recovery');
 
 bots.recordKeeper = new RecordKeeper(); // keeps the record's single writer running for a bot whose chat is on the record
 
@@ -1388,58 +1394,7 @@ const handle = async (req, res) => {
     if (made.error) return json(res, 400, made);
     return json(res, 200, { ok: true, ...made, ...subfolders(made.folder) });
   }
-  // Phone notifications (TF-096 part 7).
-  if (url.pathname === '/api/push/key' && req.method === 'GET') return json(res, 200, { publicKey: push.keys().publicKey });
-  if (url.pathname === '/api/push/latest' && req.method === 'GET') return json(res, 200, { note: push.latest() });
-  // S2.93 (Noam R-25932: "this is not clickable"): a tap on a chat button that did nothing, or a send that failed, is recorded by the
-  // page so the cause is on file. Only the kind, a short reason and the button's own label; never message text.
-  if (url.pathname === '/api/tap-trace' && req.method === 'POST') {
-    let row = {};
-    try { row = await readJson(req, 2048); } catch { row = {}; }
-    const clean = (value, max) => String(value ?? '').replace(/[\r\n]+/g, ' ').slice(0, max);
-    const entry = { at: Date.now(), kind: clean(row.kind, 24), why: clean(row.why, 80), button: clean(row.button, 40), where: clean(row.where, 40), width: Number(row.width) || 0 };
-    if (['tap-lost', 'send-failed'].includes(entry.kind)) {
-      const file = path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'tap-trace.jsonl');
-      try { if (fs.existsSync(file) && fs.statSync(file).size > 512 * 1024) fs.renameSync(file, `${file}.1`); fs.appendFileSync(file, `${JSON.stringify(entry)}\n`, { mode: 0o600 }); } catch { /* a trace only */ }
-    }
-    return json(res, 200, { ok: true });
-  }
-  if (url.pathname === '/api/presence' && req.method === 'POST') {
-    let state = {};
-    try { state = await readJson(req, 2048); } catch { state = {}; }
-    maintenanceAdmission.assertCurrent(req);
-    push.seen();
-    // Which browsers run the current page (no content): explains a phone that never signs up.
-    const ua = String(req.headers['user-agent'] || '').replace(/[^\w ./;()-]/g, '').slice(0, 120);
-    if (!globalThis.__presenceSeen) globalThis.__presenceSeen = new Map();
-    if (Date.now() - (globalThis.__presenceSeen.get(ua) || 0) > 60_000) { globalThis.__presenceSeen.set(ua, Date.now()); console.error(`[push] page open: ${ua} | notifications supported: ${state.push ?? '?'}, permission: ${state.permission ?? '?'}, signed up: ${state.signedUp ?? '?'}, home screen app: ${state.homeScreen ?? '?'}, storage: ${state.storage ?? '?'}, tab: ${state.tab || '?'}, page: ${state.page || '?'}`); }
-    return json(res, 200, { ok: true });
-  }
-  if (url.pathname === '/api/page-error' && req.method === 'POST') {
-    // A script error from a page we cannot inspect (the PC app's embedded WebKit). Text only.
-    let body = {};
-    try { body = await readJson(req, 2048); } catch { body = {}; }
-    maintenanceAdmission.assertCurrent(req);
-    const ua = String(req.headers['user-agent'] || '').replace(/[^\w ./;()-]/g, '').slice(0, 80);
-    console.error(`[page error] ${String(body.message || '?').slice(0, 300)} @ ${String(body.where || '?').slice(0, 200)} | ${ua}`);
-    return json(res, 200, { ok: true });
-  }
-  if (url.pathname === '/api/push/report' && req.method === 'POST') {
-    let body = {};
-    try { body = await readJson(req, 4 * 1024); } catch { /* ignore a bad report */ }
-    maintenanceAdmission.assertCurrent(req);
-    const step = String(body.step || "?").slice(0, 20);
-    const line = `[push] phone ${step.startsWith("attach-") ? `picture ${step.slice(7)}: ${String(body.error || "").slice(0, 200)}` : step.startsWith("paste-") ? `pressed Paste picture: ${step.slice(6)}` : step === "tapped" ? "tapped Turn on notifications" : step === "on" ? "signed up for notifications" : `sign-up failed at "${step}": ${String(body.error || "").slice(0, 200)}`} (home screen app: ${Boolean(body.standalone)}; ${String(body.ua || '').slice(0, 160)})`;
-    console.error(line);
-    push.noteProblem?.(line);
-    return json(res, 200, { ok: true });
-  }
-  if (url.pathname === '/api/push/subscribe' && req.method === 'POST') {
-    let body;
-    try { body = await readJson(req, 16 * 1024); } catch (error) { return json(res, error.code || 400, { error: error.message }); }
-    const result = push.subscribe(body.subscription);
-    return json(res, result.error ? 400 : 200, result);
-  }
+  if (await handlePushRoutes(req, res, url, { push, readJson, json, maintenanceAdmission, currentUser })) return;
   // The shared skill library (TF-096 part 8): bots suggest, the operator approves.
   // The bots' browser (TF-096 part 8): watch from the phone, teach a task at the PC.
   if (url.pathname === '/api/browser' && req.method === 'GET') return json(res, 200, await botBrowser.status());
