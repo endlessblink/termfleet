@@ -2605,6 +2605,7 @@ document.addEventListener('click',async e=>{
     catalog={ready:true,projects:[selected],providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
     paintCatalog();task.focus();
   };
+  const validLaunchChild=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(id);
   const uncertainText=()=>ui('The new terminal was not confirmed. Your prompt is kept here. Check this attempt or look in TermFleet before retrying.','פתיחת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו את ניסיון הפתיחה או במפת TermFleet לפני ניסיון נוסף.');
   recheck.onclick=async()=>{
     if(!attemptId || starting || !unconfirmed)return;
@@ -2613,7 +2614,7 @@ document.addEventListener('click',async e=>{
       const response=await fetch('/api/spawn?attemptId='+encodeURIComponent(attemptId),{cache:'no-store',signal:AbortSignal.timeout(12000)});
       const result=await response.json();
       if(!back.isConnected)return;
-      if(response.ok && result.ok===true && result.childPaneId){finishLaunch(result.childPaneId);return;}
+      if(response.ok && result?.ok===true && !result?.uncertain && validLaunchChild(result.childPaneId)){finishLaunch(result.childPaneId);return;}
       if(response.status===502 && result.uncertain===false && result.error){
         unconfirmed=false;attemptId=null;err.textContent=result.error;
       }else err.textContent=uncertainText();
@@ -2630,7 +2631,11 @@ document.addEventListener('click',async e=>{
     starting=true;sync();go.textContent=ui('Starting…','מתחיל…');err.textContent='';form.querySelector('.cancel').disabled=true;
     try{
       const response=await fetch('/api/spawn',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(70000)});
-      const result=await response.json();unconfirmed=Boolean(result.uncertain) || (response.ok && (!result.ok || !result.childPaneId));if(!response.ok || !result.ok || !result.childPaneId)throw new Error(result.error || ui('The new terminal was not confirmed. Check TermFleet before retrying.','יצירת המסוף לא אושרה. בדקו ב־TermFleet לפני ניסיון נוסף.'));
+      const result=await response.json();
+      const definitiveFailure=response.status===502 && result?.uncertain===false && typeof result?.error==='string' && Boolean(result.error.trim());
+      const confirmed=response.ok && result?.ok===true && validLaunchChild(result.childPaneId);
+      unconfirmed=Boolean(result?.uncertain) || (response.ok && !confirmed) || (response.status>=500 && !definitiveFailure);
+      if(!confirmed || unconfirmed)throw new Error(result?.error || ui('The new terminal was not confirmed. Check TermFleet before retrying.','יצירת המסוף לא אושרה. בדקו ב־TermFleet לפני ניסיון נוסף.'));
       finishLaunch(result.childPaneId);
     }catch(error){if(['TimeoutError','TypeError','SyntaxError'].includes(error.name))unconfirmed=true;err.textContent=unconfirmed?uncertainText():error.message;starting=false;sync();go.textContent=ui('Start','התחלה');form.querySelector('.cancel').disabled=false;}
   };

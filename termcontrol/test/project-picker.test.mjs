@@ -50,3 +50,77 @@ test('phone recovers lost launch reply without sending another start',async()=>{
   assert.deepEqual(calls,['POST','GET']);
  }finally{await browser.close();}
 });
+
+test('phone reconciles indeterminate server failure without sending another start',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:320,height:760},isMobile:true,hasTouch:true});
+  const p={id:'desk',sessionId:'session',project:'termfleet',provider:'codex',turn:'idle',alive:true};
+  const calls=[];let attempt;
+  await page.route('**/*',route=>{
+   const module=localAppModule(route);if(module)return module;
+   const u=new URL(route.request().url()),req=route.request();
+   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+   if(u.pathname==='/api/panes')return route.fulfill({json:{panes:[p],daemon:true}});
+   if(u.pathname==='/api/projects')return route.fulfill({json:{ready:true,projects:[{id:'saved',name:'TermFleet',cwd:'/termfleet'}],providers:[{id:'codex',name:'Codex'}]}});
+   if(u.pathname==='/api/spawn'){
+    calls.push(req.method());
+    if(req.method()==='POST'){attempt=req.postDataJSON().attemptId;return route.fulfill({status:503,json:{error:'Temporary connection failure'}});}
+    assert.equal(u.searchParams.get('attemptId'),attempt);
+    return route.fulfill({json:{ok:true,childPaneId:'terminal-original'}});
+   }
+   return route.fulfill({json:{}});
+  });
+  await page.goto('https://termcontrol.test/');
+  await page.locator('.global-new-agent').click();
+  await page.locator('.newagent select').selectOption('saved');
+  await page.locator('.newagent textarea').fill('Do not duplicate this task.');
+  await page.locator('.newagent .go').click();
+  const recheck=page.locator('.newagent .launch-recheck');
+  await recheck.waitFor({timeout:5000});
+  assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
+  assert.equal(await page.locator('.newagent .go').isDisabled(),true);
+  await recheck.click();
+  await page.locator('.newagent').waitFor({state:'detached'});
+  assert.deepEqual(calls,['POST','GET']);
+ }finally{await browser.close();}
+});
+
+test('phone rejects invalid recovered pane before accepting the original without sending another start',async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:320,height:760},isMobile:true,hasTouch:true});
+  const p={id:'desk',sessionId:'session',project:'termfleet',provider:'codex',turn:'idle',alive:true};
+  const calls=[];let attempt, checks=0;
+  await page.route('**/*',route=>{
+   const module=localAppModule(route);if(module)return module;
+   const u=new URL(route.request().url()),req=route.request();
+   if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
+   if(u.pathname==='/api/panes')return route.fulfill({json:{panes:[p],daemon:true}});
+   if(u.pathname==='/api/projects')return route.fulfill({json:{ready:true,projects:[{id:'saved',name:'TermFleet',cwd:'/termfleet'}],providers:[{id:'codex',name:'Codex'}]}});
+   if(u.pathname==='/api/spawn'){
+    calls.push(req.method());
+    if(req.method()==='POST'){attempt=req.postDataJSON().attemptId;return route.abort();}
+    assert.equal(u.searchParams.get('attemptId'),attempt);
+    return route.fulfill({json:{ok:true,childPaneId:++checks===1?'not a valid id':'terminal-original'}});
+   }
+   return route.fulfill({json:{}});
+  });
+  await page.goto('https://termcontrol.test/');
+  await page.locator('.global-new-agent').click();
+  await page.locator('.newagent select').selectOption('saved');
+  await page.locator('.newagent textarea').fill('Do not duplicate this task.');
+  await page.locator('.newagent .go').click();
+  const recheck=page.locator('.newagent .launch-recheck');
+  await recheck.waitFor({timeout:5000});
+  assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
+  assert.equal(await page.locator('.newagent .go').isDisabled(),true);
+  await Promise.all([page.waitForResponse(resp=>new URL(resp.url()).pathname==='/api/spawn' && resp.request().method()==='GET'),recheck.click()]);
+  await page.locator('.newagent .launch-recheck:enabled').waitFor({timeout:4000});
+  assert.equal(await page.locator('.newagent .go').isDisabled(),true);
+  assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
+  await recheck.click();
+  await page.locator('.newagent').waitFor({state:'detached'});
+  assert.deepEqual(calls,['POST','GET','GET']);
+ }finally{await browser.close();}
+});
