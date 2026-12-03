@@ -2643,6 +2643,13 @@ document.addEventListener('click',async e=>{
   try{
     const response=await fetch('/api/projects',{signal:AbortSignal.timeout(12000)});
     if(!back.isConnected)return;
+    if(response.status===404 && !legacyChoice() && response.headers.get('content-type')?.includes('application/json')){
+      const unavailable=await response.json().catch(()=>null);
+      if(!back.isConnected)return;
+      if(unavailable?.capabilityVersion===1 && unavailable.error==='Open the updated TermFleet app to enable the global project picker.'){
+        return showUnavailable(ui('Open TermFleet on your computer, then try again. If it is already open, make sure it is up to date.','פתח את TermFleet במחשב ונסה שוב. אם היא כבר פתוחה, בדוק שהיא מעודכנת.'));
+      }
+    }
     if(response.status===404 || response.status===405)return olderBridge();
     if(response.status===401)return showUnavailable(ui('Signed out. Reload and sign in to start an agent.','החיבור הסתיים. רעננו והתחברו לפני פתיחת סוכן.'));
     if(!response.ok)return showUnavailable(ui('Could not load projects. Try again when connected.','לא ניתן לטעון פרויקטים. נסו שוב לאחר החיבור.'));
