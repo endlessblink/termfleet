@@ -24,7 +24,8 @@ test('closed desktop notice is explanatory and no new launch is sent',async()=>{
   await page.goto('https://test.example.invalid/');
   await page.locator('.global-new-agent').click();
   const dialog=page.locator('.newagent');
-  await dialog.locator('.err').filter({hasText:/Open TermFleet on your computer|פתח את TermFleet במחשב/}).waitFor({timeout:3000});
+  await dialog.locator('.err').filter({hasText:/\S/}).waitFor({timeout:3000});
+  assert.match(await dialog.locator('.err').innerText(),/Open TermFleet on your computer|פתח את TermFleet במחשב/,'the closed desktop notice must say to open TermFleet before retrying');
   assert.ok(await dialog.locator('.go').isDisabled());
   assert.equal(starts,0);
   modules();
