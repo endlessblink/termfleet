@@ -46,12 +46,17 @@ for (const width of [390, 1400]) test(`global question notification opens origin
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(() => localStorage.setItem('termcontrol-fleet-tab', 'bots'));
   await page.goto(base + '/');
-  await page.locator('.waiting-panel').waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.waiting-panel').evaluate(el => el.open), false);
-  await openWaiting(page); // v3 header A (R-34998): the bell lives inside "more"
-  await page.locator('.waiting-row[data-question-id="original-question"]').waitFor();
-  assert.equal(await page.locator('.waiting-row').count(), 1);
-  assert.match(await page.locator('.bot-row').getAttribute('aria-label'), /Needs you/, 'the row no longer prints its status; its spoken label still carries it');
+  if(width===390){
+    await page.locator('.mobile-inbox-waiting [data-question-id="original-question"]').waitFor();
+    assert.equal(await page.locator('.mobile-inbox-waiting .waiting-row').count(),1);
+  }else{
+    await page.locator('.waiting-panel').waitFor({state:'attached'});
+    assert.equal(await page.locator('.waiting-panel').evaluate(el=>el.open),false);
+    await openWaiting(page);
+    await page.locator('.waiting-row[data-question-id="original-question"]').waitFor();
+    assert.equal(await page.locator('.waiting-row').count(),1);
+    assert.match(await page.locator('.bot-row').getAttribute('aria-label'), /Needs you/);
+  }
   await page.locator('.waiting-row[data-question-id="original-question"]').click();
   const card = page.locator('[data-qid="original-question"]');
   await card.waitFor();

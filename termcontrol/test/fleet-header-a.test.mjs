@@ -16,7 +16,7 @@ const bot = { id: 'abcdef123456', name: 'health-coach_dev', provider: 'codex', s
 const usage = { providers: [
   { id: 'claude', label: 'Claude', known: false, stale: true, observedAt: now - 3 * 3600e3, windows: [], last: [{ kind: 'weekly', remainingPercent: 37, resetsAt: now + 2 * 86400e3 }] },
   { id: 'codex', label: 'GPT', known: true, observedAt: now - 5 * 60e3, windows: [{ kind: 'fiveHour', remainingPercent: 8, resetsAt: now + 2 * 3600e3 }, { kind: 'weekly', remainingPercent: 85, resetsAt: now + 5 * 86400e3 }] }] };
-const waiting = [{ id: 'w1', kind: 'answer', source: 'bot', botId: bot.id, who: 'health-coach_dev', what: 'שאלה מחכה' }];
+const waiting = [{ key: 'w1', kind: 'answer', source: 'bot', go: '#bot:'+bot.id, questionId: 'q-first', who: 'health-coach_dev', what: 'שאלה מחכה' }];
 
 async function open(browser, base, viewport, mobile) {
   const page = await browser.newPage({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', locale: 'he-IL' });

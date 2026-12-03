@@ -137,17 +137,15 @@ test('desktop: folders, drag onto a folder, the Archive with categories and brin
   } finally { await browser.close(); }
 });
 
-test('phone: chats with unread agent messages float to the top; folders and the Archive fit', async () => {
+test('phone: unread chats stay visible in recent order; folders and the Archive fit', async () => {
   const browser = await chromium.launch();
   const store = new ListFolders(tmpFile());
   const f = store.apply('noam', { op: 'create', name: 'Studio', pane: 'U' }).folders[0].id;
   try {
     const { page, context, errors } = await openApp(browser, { phone: true, store });
-    assert.deepEqual(await ids(page, '.floated'), ['U'], 'unread on top, even though it is filed in Studio');
+    assert.equal(await page.locator('.mobile-inbox-recent .pane.unread[data-id=U]').count(),1,'unread stays visible in recents without a separate priority section');
     assert.equal(await page.locator(`details[data-folder="${f}"] .pane[data-id="U"]`).count(), 0, 'shown once');
-    const first = await page.locator('.fleet-content .pane').first().getAttribute('data-id');
-    assert.ok(['U', 'W'].includes(first), `the unread chat sits above the folders and projects (first row ${first})`);
-    assert.equal(await page.locator('.floated .pane[data-id="W"]').count(), 0, 'waiting chats stay in Needs you, not in New messages');
+    assert.equal(await page.locator('.floated').count(),0,'unread does not create a separate group ahead of pending questions');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
     await page.locator('details[data-archive] > summary').click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

@@ -30,6 +30,7 @@ test('desktop-needed notice leaves legacy project and stale dialog behavior inta
    });
    try{
     await page.goto('https://test.example.invalid/');
+    if(variant==='legacy')await page.locator('.mobile-inbox-projects > summary').click();
     await page.locator(variant==='legacy'?'.addagent[data-project-id="desk-id"]':'.global-new-agent').click();
     const d=page.locator('.newagent');
     if(variant==='legacy'){
