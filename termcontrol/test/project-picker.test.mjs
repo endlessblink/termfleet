@@ -77,7 +77,8 @@ test('phone reconciles indeterminate server failure without sending another star
   await page.locator('.newagent textarea').fill('Do not duplicate this task.');
   await page.locator('.newagent .go').click();
   const recheck=page.locator('.newagent .launch-recheck');
-  await recheck.waitFor({timeout:5000});
+  await page.waitForFunction(() => !document.querySelector('.newagent .cancel')?.disabled);
+  assert.equal(await recheck.isVisible(),true,'unclear 503 must offer lookup rather than a duplicate start');
   assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
   assert.equal(await page.locator('.newagent .go').isDisabled(),true);
   await recheck.click();
@@ -116,7 +117,8 @@ test('phone rejects invalid recovered pane before accepting the original without
   assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
   assert.equal(await page.locator('.newagent .go').isDisabled(),true);
   await Promise.all([page.waitForResponse(resp=>new URL(resp.url()).pathname==='/api/spawn' && resp.request().method()==='GET'),recheck.click()]);
-  await page.locator('.newagent .launch-recheck:enabled').waitFor({timeout:4000});
+  await page.waitForFunction(() => !document.querySelector('.newagent .launch-recheck')?.disabled);
+  assert.equal(await recheck.isVisible(),true,'unusable lookup result must not close the recovery dialog');
   assert.equal(await page.locator('.newagent .go').isDisabled(),true);
   assert.equal(await page.locator('.newagent textarea').inputValue(),'Do not duplicate this task.');
   await recheck.click();
