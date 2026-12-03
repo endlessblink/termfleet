@@ -8,7 +8,7 @@ const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 test('phone tabs show exact pending questions before recent conversations; navigation never answers',{timeout:30000},async t=>{
   const browser=await chromium.launch();
   t.after(()=>browser.close());
-  const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+  const page=await browser.newPage({viewport:{width:320,height:844},serviceWorkers:'block'});
   page.setDefaultTimeout(3500);
   const q={id:'q-b',text:'Check the last draft?',options:['Yes','No']};
   const earlier={id:'q-earlier',text:'Keep the earlier draft?',options:['Review','Leave it']};
@@ -40,6 +40,14 @@ test('phone tabs show exact pending questions before recent conversations; navig
   const waiting=page.locator('main .mobile-inbox-waiting');
   await page.locator('main .fleet-content .pane').first().waitFor({timeout:5000});
   assert.equal(await waiting.count(),1,'outstanding questions need their own section in this tab');
+  const labelPositions=await page.locator('main .fleet-tabs [role=tab]').evaluateAll(tabs=>tabs.map(tab=>{
+    const label=tab.querySelector('.tab-label'), icon=tab.querySelector('.tab-icon');
+    const a=label.getBoundingClientRect(), b=icon.getBoundingClientRect();
+    return {visible:a.width>12, overlap:Math.min(a.right,b.right)-Math.max(a.left,b.left)};
+  }));
+  assert.equal(labelPositions.length,2);
+  assert.ok(labelPositions.every(x=>x.visible && x.overlap<=1),JSON.stringify(labelPositions));
+
   assert.equal(await waiting.locator('.mobile-inbox-question').count(),1);
   assert.equal(await waiting.locator('button').getAttribute('data-question-id'),'q-t');
   const terminalOrder=()=>page.locator('main .mobile-inbox-recent .pane').evaluateAll(nodes=>nodes.map(el=>el.dataset.id));

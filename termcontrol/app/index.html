@@ -1170,7 +1170,7 @@ main .fleet-content{padding:0 10px}
 @media(max-width:760px){
   .fleet-content.mobile-inbox>.fleet-tabs{padding-inline:12px 0;gap:4px}
   .fleet-content.mobile-inbox .fleet-tabs [role=tab]{width:auto;min-width:50px;padding-inline:5px;gap:4px;font:13px var(--ui)}
-  .fleet-content.mobile-inbox .fleet-tabs [role=tab] .tab-label{display:inline;position:static;width:auto;height:auto;clip-path:none;overflow:visible;margin:0}
+  .fleet-content.mobile-inbox .fleet-tabs [role=tab] .tab-label{display:inline;position:static!important;width:auto;height:auto;clip-path:none;overflow:visible;margin:0}
   .fleet-content.mobile-inbox[data-tab=terminals]>.fleet-tools{grid-row:1;grid-column:2/-1}
   .fleet-content.mobile-inbox[data-tab=terminals]>.fleetbar{grid-column:1/-1;justify-content:flex-end}
   .fleet-content.mobile-inbox::after{display:none}
@@ -1182,6 +1182,8 @@ main .fleet-content{padding:0 10px}
   .mobile-inbox-question .creature{width:34px;height:34px;flex:none}
   .mobile-inbox-question .waiting-copy{flex:1;min-width:0}
   .mobile-inbox-question .waiting-who,.mobile-inbox-question .waiting-what{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start}
+  :root:dir(rtl) .mobile-inbox-question :is(.waiting-who,.waiting-what){text-align:right}
+  @media(max-width:360px){.fleet-content.mobile-inbox .fleet-tabs [data-tab=health]{display:none}}
   .mobile-inbox-question .mobile-inbox-arrow{flex:none;color:var(--accent)}
   .mobile-inbox-arrow svg{width:16px;height:16px}
   .mobile-inbox-question.search-miss{display:none}
@@ -3823,12 +3825,13 @@ async function fleet(background=false,{fromCache=false}={}) {
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
   const mobileInboxMode=onPhone && tab!=='health';
+  if(mobileInboxMode && !background){document.querySelector('.chat-navigation-notice')?.remove();if(r.daemon!==false)sub.textContent=lastFleetSub='';}
   const inbox=mobileInboxMode?mobileInbox(waitingItems,tab==='bots'?botList:panes.filter(p=>!archivedIds.has(p.id) || waitingItems.some(i=>i.source==='terminal' && i.go==='#'+p.id)),tab==='bots'?'bot':'terminal',{visitsOnly:tab==='terminals' && sortBy==='recent'}):null;
   const recentLabel=ui('Recent chats','שיחות אחרונות');
   const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+inbox.recent.filter(p=>!archivedIds.has(p.id)).map(card).join('')+'</section>'
     +roomsPanelHtml(roomsData)+(lf.folders.length?'<details class="mobile-inbox-folders" data-key="mobile-inbox-folders"><summary>'+ui('Folders','תיקיות')+'</summary>'+folderSectionsHtml(panes,lf,archivedIds,paneOrder,new Set())+'</details>':'')+listEnd+footer:'';
   container.classList.toggle('mobile-inbox',mobileInboxMode);
-  const privateMobileTabs=onPhone?tabs.replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
+  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(waitingItems))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
     ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
