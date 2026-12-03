@@ -6,7 +6,6 @@ import {fileURLToPath} from 'node:url';
 import {ownerUser} from './accounts.mjs';
 import {bindOwnerNotePlan} from './owner-note-binding.mjs';
 import {createPlanOwnerNoteHttp} from './plan-owner-note-http.mjs';
-import {createReadOwnerNote,createOwnerNoteView} from './plan-owner-note-view.mjs';
 
 const home=os.homedir();
 const profilePath=path.join(home,'.config','termcontrol','watchpost-owner-notes.json');
@@ -38,9 +37,18 @@ function loadProfile(){
   }catch{return null;}
 }
 
-export function createOwnerNoteHost({currentUser,maintenanceAdmission}){
+export async function createOwnerNoteHost({currentUser,maintenanceAdmission}){
   const profile=loadProfile();
   if(!profile)return async()=>false;
+  // Older supported bridge runtimes do not supply node:sqlite. Load it only
+  // for an explicitly provisioned profile; leave normal bridge routes working.
+  let viewModule;
+  try { viewModule=await import('./plan-owner-note-view.mjs'); }
+  catch (error) {
+    console.error('[plan owner note] unavailable on this bridge runtime:',error.code||'initialization failed');
+    return async()=>false;
+  }
+  const {createReadOwnerNote,createOwnerNoteView}=viewModule;
   const {verify,origin}=profile;
   const read=taskId=>createReadOwnerNote({database:verify().PLAN_DOOR_DB})(taskId);
   const client=fs.readFileSync(new URL('../app/owner-note-client.js',import.meta.url),'utf8');

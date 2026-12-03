@@ -162,7 +162,7 @@ const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,l
   set:setTimeout,clear:clearTimeout,onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const maintenanceAdmission = createMaintenanceAdmission();
 const currentUser = (req) => authenticatedUser(req, { readOnly: maintenanceAdmission.snapshot().sealed });
-const ownerNoteHost = createOwnerNoteHost({currentUser,maintenanceAdmission});
+const ownerNoteHost = await createOwnerNoteHost({currentUser,maintenanceAdmission});
 let maintenanceDrain = null;
 const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOString(), get automatic_actions(){return {...automatic.status(),maintenance:maintenanceDrain};},
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
