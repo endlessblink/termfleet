@@ -39,10 +39,16 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    await short.waitFor();
    const usageSummary=page.locator(`${scope} .usage-line>summary`);
    const toolbarGeometry=await page.locator(`${scope} .fleet-content`).evaluate(e=>({usage:e.querySelector('.usage-line>summary').getBoundingClientRect().toJSON(),tools:e.querySelector('.fleet-tools').getBoundingClientRect().toJSON(),bar:e.querySelector('.fleetbar').getBoundingClientRect().toJSON(),first:e.querySelector('.pane').getBoundingClientRect().toJSON()}));
+   if(width>=1000){
    assert(toolbarGeometry.tools.top>=toolbarGeometry.usage.bottom,`Usage line intersects tools at ${width}/${lang}: ${JSON.stringify(toolbarGeometry)}`);
    assert(toolbarGeometry.bar.top>=toolbarGeometry.usage.bottom,'Usage line stays above toolbar');
    assert(toolbarGeometry.first.top>=toolbarGeometry.bar.bottom,'First terminal stays below toolbar');
    await usageSummary.click();
+   }else{
+    assert(toolbarGeometry.first.top>=toolbarGeometry.tools.bottom,'First terminal stays below shared toolbar');
+    await page.locator('main .fleet-more:visible').click();
+    await page.getByRole('menuitem',{name:lang==='he'?'שימוש בתוכנית':'Plan usage'}).click();
+   }
    assert(await page.locator(`${scope} .usage-line`).evaluate(e=>e.open),'Usage numbers can open');
    assert(await page.locator(`${scope} .usagebar`).isVisible(),'Usage details are visible');
    assert.match(await page.locator(`${scope} .usagebar`).innerText(),/72%/);
@@ -53,6 +59,7 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
     const title=e.querySelector('.project').getBoundingClientRect(),when=e.querySelector('.pane-copy>.when').getBoundingClientRect();
     return {row:e.getBoundingClientRect().height,title:title.height,when:when.height,titleBottom:title.bottom,whenTop:when.top};
    });
+   if(width>=1000){
    assert(size.when>0&&size.whenTop>=size.titleBottom,'Timestamp is visible below the terminal name');
    assert(size.row<=size.title+size.when+30,`Short title retains empty space at ${width}/${lang}: ${JSON.stringify(size)}`);
    assert(size.row>=44,'Rows retain a usable touch target');
@@ -64,6 +71,13 @@ test('terminal rows fit content and keep natural wrapping on desktop and phone',
    for (const id of ['short','hebrew']) {
     const gap=await page.locator(`${scope} .pane[data-id=${id}]`).evaluate(e=>e.querySelector('.avatar-slot').getBoundingClientRect().left-e.querySelector('.project').getBoundingClientRect().right);
     assert(gap>=10&&gap<=14,`Title stays right-anchored beside native icon: ${gap}`);
+   }
+   }else{
+    assert(size.when>0 && Math.abs(size.whenTop-size.titleBottom)<40,'Timestamp remains next to compact row');
+    assert(size.row>=44 && size.row<=72);
+    const title=page.locator('main .pane[data-id=long] .project');
+    assert.equal(await title.evaluate(el=>getComputedStyle(el).textOverflow),'ellipsis');
+    assert.equal(await short.locator('.row2').isVisible(),false,'idle metadata stays quiet');
    }
    const waiting=page.locator(`${scope} .pane[data-id=waiting] .row-state`);
    assert(await waiting.isVisible(),'Attention status remains visible');

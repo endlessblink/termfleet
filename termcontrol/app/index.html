@@ -2198,6 +2198,57 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 .ask-steps{list-style:none;counter-reset:q;padding-inline-start:0;margin:0 0 12px;display:grid;gap:8px}
 .ask-steps>li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-weight:400}
 .ask-steps>li::before{content:counter(q);color:var(--accent);font-weight:500}
+@media(max-width:640px){
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header{min-height:60px;height:60px;padding-inline:16px;}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header :is(#sub,.theme-toggle){display:none}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header #title{font:750 22px var(--ui);letter-spacing:-.65px}
+ main>.fleet-content.mobile-inbox{display:block;padding:0 16px 92px;min-height:0}
+ main>.fleet-content.mobile-inbox>.usage-line{height:0;min-height:0;margin:0;padding:0}
+ main>.fleet-content.mobile-inbox>.usage-line>summary{position:absolute;width:1px!important;height:1px!important;min-height:0!important;clip-path:inset(50%);padding:0!important}
+ main>.fleet-content.mobile-inbox>.usage-line[open] .usagebar{position:fixed;top:62px;inset-inline:16px;width:auto;z-index:15}
+ main>.fleet-content.mobile-inbox>.fleet-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0 -16px 18px;padding:0 16px;border-bottom:1px solid var(--q-line)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab]{width:100%;min-width:0;height:46px;gap:6px;font:600 14px var(--ui);justify-content:center}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab][aria-selected=true]::after{width:auto;inset-inline:12px;background:var(--accent)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [data-tab=health]{display:none}
+ .mobile-inbox .mobile-pending-count{display:grid;place-items:center;height:17px;min-width:18px;border-radius:5px;background:var(--btn-primary-bg);color:var(--btn-primary-fg);font:600 11px var(--ui)}
+ body:not(.chat) main>.fleet-content.mobile-inbox>.fleet-tools:not(.searching){position:fixed;inset-block-start:8px;inset-inline-end:16px;padding:0;z-index:11;gap:3px}
+ main>.fleet-content.mobile-inbox>.fleet-tools.searching{margin:0 0 8px;padding:0}
+ main>.fleet-content.mobile-inbox>.fleet-tools .tools-right{display:flex;margin:0}
+ .mobile-inbox :is(.fleet-search-open,.fleet-more){width:44px;min-width:44px;height:44px}
+ main>.fleet-content.mobile-inbox>.fleet-tools.searching .tools-right{display:none}
+ main>.fleet-content.mobile-inbox>.fleet-tools :is(.fleet-new-bot,.fleet-new-group){display:none}
+ main>.fleet-content.mobile-inbox .fleet-more::after{display:none}
+ main>.fleet-content.mobile-inbox>.fleetbar{position:static;height:0;margin:0;padding:0;display:block}
+ .mobile-inbox .list-prefs-panel{position:fixed;top:109px;inset-inline:16px;z-index:15}
+ main>.fleet-content.mobile-inbox>.fleetbar>:not(.list-prefs),main>.fleet-content.mobile-inbox>.fleetbar>.list-prefs>summary{display:none!important}
+ main>.fleet-content.mobile-inbox .mobile-inbox-waiting{padding:0;margin:0 0 23px}
+ .mobile-inbox .mobile-inbox-waiting h2,.mobile-inbox .mobile-inbox-recent h2{font:700 15px/1.35 var(--ui);padding:0;margin:0 0 7px}
+ .mobile-inbox .mobile-inbox-waiting h2::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:7px;vertical-align:2px;background:var(--accent)}
+ .mobile-inbox .mobile-waiting-list{border:1px solid var(--q-line);border-radius:11px;background:var(--surface);overflow:hidden}
+ .mobile-inbox .mobile-inbox-waiting .mobile-inbox-question{width:100%;padding:8px 9px;min-height:57px;border:0;border-radius:0;gap:9px;background:none}
+ .mobile-inbox .mobile-waiting-list>*+*{border-top:1px solid var(--q-line)!important}
+ .mobile-inbox .mobile-inbox-question .waiting-who,.mobile-inbox .mobile-inbox-question .waiting-what{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mobile-inbox .mobile-inbox-question .waiting-who{font:650 15px/1.3 var(--ui)}
+ .mobile-inbox .mobile-inbox-question .waiting-what{font:13px/1.42 var(--ui);color:var(--muted)}
+ .mobile-inbox .mobile-inbox-extra>summary{padding:7px 10px}
+ .mobile-inbox :is(.mobile-inbox-projects,.mobile-inbox-folders){margin:8px 0 0}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row){width:100%;max-width:none;padding:8px 0;min-height:57px;margin:0;border-radius:0}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row)+:is(.pane,.bot-row){border-top:1px solid var(--q-line)}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row) .creature{width:34px;height:34px;flex:none}
+ .mobile-inbox .mobile-inbox-recent .pane-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 8px;flex:1;min-width:0}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .row1{grid-area:1/1;min-width:0}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .row2{grid-area:2/1;min-width:0;overflow:hidden}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .when{grid-area:1/2 / 3/3;align-self:center}
+ .mobile-inbox .mobile-inbox-recent .pane .project,.mobile-inbox .mobile-inbox-recent .room-name{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:650 15px/1.3 var(--ui);text-align:start}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .task{position:static;width:auto;height:auto;clip-path:none;display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .provider,.mobile-inbox .mobile-inbox-recent .pane .row2 .memfill,.mobile-inbox .mobile-inbox-recent .pane .pane-more{display:none}
+ .mobile-inbox .mobile-older-note{display:none}
+ .mobile-create-dock{position:fixed;inset-inline:0;bottom:0;z-index:9;display:flex;align-items:center;min-height:64px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--q-line)}
+ body.chat .mobile-create-dock,body:has(main .askbox) .mobile-create-dock{display:none}
+ .mobile-create-dock .mobile-create{display:inline-flex;align-items:center;opacity:1;width:auto;height:auto;margin:0;min-height:44px;padding-inline:13px;border:1px solid var(--btn-primary-border);border-radius:9px;background:var(--btn-primary-bg);color:var(--btn-primary-fg);font:650 14px var(--ui);cursor:pointer}
+ .mobile-create-dock .mobile-create:is(:hover,:focus-visible){transform:none;background:var(--btn-primary-bg);color:var(--btn-primary-fg)}
+ .mobile-create span{font-size:19px;vertical-align:middle;margin-inline-end:5px}
+}
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
 <header role="banner">
@@ -3122,6 +3173,12 @@ function openFleetMenu(kind,anchor){
   const was=anchor.hasAttribute('data-fm-open');closeFleetMenu();if(was)return;
   const tab=document.querySelector('.fleet-content')?.dataset.tab||'bots';
   const set=(kind==='tab'?FM_SETS[tab==='terminals'?'terminals':'bots']:FM_SETS[kind])();
+  if(kind==='tab' && anchor.closest('.mobile-inbox')){
+    if(tab==='terminals')set.unshift(['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder'],['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']);
+    else set.unshift(['fplus',ui('New folder','תיקייה חדשה'),'bots','[data-key=new-folder-row-bots]']);
+    if(document.querySelector('main .usage-line'))set.push(['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary']);
+    set.push(['gear',ui('Switch color theme','החלפת ערכת צבעים'),null,'.theme-toggle']);
+  }
   const heading=kind==='create'?ui('Create','יצירה'):kind==='manage'?ui('Manage','ניהול'):'';
   const m=document.createElement('div');m.className='fleet-menu';m.setAttribute('role','menu');
   m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills')) || (it[3]==='.waiting-panel>summary' && !document.querySelector('.waiting-panel,.mobile-inbox-waiting'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
@@ -3786,7 +3843,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></div>`;
   const hidden = everything.length - panes.length;
   const none = panes.length ? '' : '<div class="empty">Nothing was live in this period.</div>';
-  const footer = hidden > 0 ? `<div class="empty" style="padding:8px 0 24px">${hidden} older terminal${hidden === 1 ? '' : 's'} hidden</div>` : '';
+  const footer = hidden > 0 ? `<div class="empty mobile-older-note" style="padding:8px 0 24px">${ui(`${hidden} older terminal${hidden === 1 ? '' : 's'} hidden`,hidden===1?'טרמינל ישן אחד מוסתר':`${hidden} טרמינלים ישנים מוסתרים`)}</div>` : '';
 
   // Folders, the Archive and (phone) New messages take their chats out of the project groups below.
   const lf=listFoldersState || emptyFolders,onPhone=matchMedia('(max-width: 760px)').matches;
@@ -3824,18 +3881,23 @@ async function fleet(background=false,{fromCache=false}={}) {
   const listEnd=archiveSectionHtml(archivedList,lf)+hiddenFoldersHtml(lf);
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
-  const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
-  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right"><button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button><button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   const botList=botsData?.bots || [],tab=fleetTab(botList.length);
+  const mobileInboxMode=onPhone && tab!=='health';
+  const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
+  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right">${mobileInboxMode?'':`<button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button>`}<button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
   const botsNeed=botList.filter(b=>!b.hidden).reduce((n,b)=>n+(Number(b.unread)||0),0),termsNeed=panes.filter(p=>p.attention).length;   // same counts as the dock icon
   const need=(n,kind='')=>n?`<span class="tab-need${kind?' tab-need-'+kind:''}" aria-label="${kind==='term'?ui(`${n} waiting for you`,`${n} ממתינים לך`):ui(`${n} unread`,`${n} שלא נקראו`)}">${n>99?'99+':n}</span>`:'';
-  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
+  if(mobileInboxMode && !background)document.querySelector('.chat-navigation-notice')?.remove();
+  const mobilePanes=mobileInboxMode?panes.filter(p=>!archivedIds.has(p.id) || waitingItems.some(i=>i.source==='terminal' && i.go==='#'+p.id)):[];
+  const mobileBots=mobileInboxMode?mobileInbox(waitingItems,botList,'bot'):null;
+  const mobileTerms=mobileInboxMode?mobileInbox(waitingItems,mobilePanes,'terminal',{visitsOnly:sortBy==='recent'}):null;
+  const inbox=tab==='bots'?mobileBots:mobileTerms;
+  const mobileCount=n=>n?`<span class="mobile-pending-count" aria-label="${ui(`${n} waiting questions`,`${n} שאלות ממתינות`)}">${n>99?'99+':n}</span>`:'';
+  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${mobileBots?mobileCount(mobileBots.pending.length):need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${mobileTerms?mobileCount(mobileTerms.pending.length):need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
-  const mobileInboxMode=onPhone && tab!=='health';
-  if(mobileInboxMode && !background)document.querySelector('.chat-navigation-notice')?.remove();
-  const inbox=mobileInboxMode?mobileInbox(waitingItems,tab==='bots'?botList:panes.filter(p=>!archivedIds.has(p.id) || waitingItems.some(i=>i.source==='terminal' && i.go==='#'+p.id)),tab==='bots'?'bot':'terminal',{visitsOnly:tab==='terminals' && sortBy==='recent'}):null;
+  const createDock=mobileInboxMode?`<div class="mobile-create-dock" data-key="mobile-create"><button type="button" class="mobile-create ${tab==='terminals'?'addagent global-new-agent':'fleet-new-bot'}" aria-label="${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}"><span aria-hidden="true">+</span> ${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}</button></div>`:'';
   const recentLabel=ui('Recent chats','שיחות אחרונות');
   const mobileRecentPanes=inbox && tab==='terminals'?inbox.recent.filter(p=>!archivedIds.has(p.id)&&(!filed(p)||paneUnread(p))):[];
   const localRecentIds=new Set([...mobileRecentPanes.map(p=>p.id),...(inbox?.pendingIds||[])]);
@@ -3848,7 +3910,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
   patchFleet(container,(mobileInboxMode?'':waitingHtml(waitingItems))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
     ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
-    :searchBox(folderRow)+bar+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer))));
+    :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)))+createDock);
   if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
   container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
   const usageLine=container.querySelector('.usage-line');if(usageLine)usageLine.ontoggle=()=>sessionStorage.setItem('termcontrol-usage-open',usageLine.open?'open':'closed');
@@ -5847,7 +5909,8 @@ function card(p) {
   const headline=named && named!==p.project && named!==projectName?named:task || projectName;
   const latest=p.sessionViewV2?.now,said=latest && !latest.stale && !/^Using\s/.test(latest.label || '')?String(latest.label || '').trim():'';
   const stopWhy=state==='stopped'?(p.stoppedReason || p.inputReach?.reason || ''):'';
-  const detail=terminalRowPreview(stopWhy || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || ''));
+  const readableStop=/agent process could not be read/i.test(stopWhy)?ui('Could not read the agent status','לא ניתן לקרוא את מצב הסוכן'):stopWhy;
+  const detail=terminalRowPreview(readableStop || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || ''));
   const at=localStorage.getItem('termcontrol-sort')==='recent'?p.lastUsedAt:(p.lastActiveAt || p.updatedAt);
   const active=['working','producing','needs-you'].includes(state) || stalled;
   const unread=hasNewAnswer(p,active);

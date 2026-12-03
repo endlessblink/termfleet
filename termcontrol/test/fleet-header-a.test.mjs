@@ -47,6 +47,14 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
         const more = document.querySelector('.fleet-more'), dot = more && getComputedStyle(more, '::after');
         return { parts, group, bell, plusBg: ps?.backgroundColor, plusColor: ps?.color, dot: dot?.content && dot.content !== 'none' && dot.width !== 'auto' };
       });
+      if(mobile){
+        assert.ok(row.parts[0] && row.parts[1] && row.parts[3] && row.parts[4] && row.parts[5]);
+        assert.equal(row.parts[2],null,'health is in the menu');
+        assert.ok(Math.abs(row.parts[0].mid-row.parts[1].mid)<3);
+        assert.ok(Math.abs(row.parts[3].mid-row.parts[5].mid)<3);
+        assert.ok(row.parts[4].mid>viewport.height-75,'creation action stays anchored at the bottom');
+        assert.ok(await page.locator('.mobile-pending-count').isVisible());
+      }else{
       assert.ok(row.parts.every(Boolean), 'all six icons are shown');
       const mids = row.parts.map((p) => p.mid);
       assert.ok(Math.max(...mids) - Math.min(...mids) < 6, `the icons sit on one row (${mids.map(Math.round)})`);
@@ -54,6 +62,8 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       assert.equal(row.bell, false, 'the bell is not on the row');
       assert.match(row.plusBg, /rgba\(0, 0, 0, 0\)|transparent/, 'the plus has no filled box');
       assert.ok(row.dot, 'more carries the dot while something waits');
+
+      }
 
       await page.click('.fleet-more');
       const items = await page.locator('.fleet-menu [role=menuitem]').allInnerTexts();
@@ -68,7 +78,10 @@ for (const [label, viewport, mobile] of [['phone 375', { width: 375, height: 812
       assert.equal(rule[1].fill, '8%', 'Codex shows the tighter 5-hour window');
       assert.equal(rule[1].low, true, 'amber at 20% or less');
       assert.match(rule[1].name, /Codex/);
-      await page.click('.usage-line>summary');
+      if(mobile){
+        await page.click('.fleet-more');
+        await page.getByRole('menuitem',{name:'שימוש בתוכנית'}).click();
+      }else await page.click('.usage-line>summary');
       const detail = await page.locator('.usage-line .usagebar').innerText();
       assert.match(detail, /Codex[\s\S]*8%[\s\S]*5 שעות/, 'the press shows the exact number and which window');
       assert.match(detail, /מתאפס/, 'and the reset time');

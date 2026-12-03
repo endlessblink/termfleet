@@ -35,7 +35,7 @@ export function renderMobileWaiting(items,{ui,esc,botAvatar,blobSvg,icon,termina
   const title=ui('Waiting for your reply','מחכה לתשובה שלך');
   const row=({entry:i,id,exact,row})=>`<button type="button" class="waiting-row mobile-inbox-question" data-go="${esc(i.go)}" ${exact?`data-question-id="${esc(exact)}"`:''} data-key="waiting:${esc(i.key)}">${i.source==='bot'?botAvatar(row,34):blobSvg(row,34)}<span class="waiting-copy"><bdi class="waiting-who" dir="auto">${esc(i.who)}</bdi><bdi class="waiting-what" dir="auto">${esc(terminalRowPreview(i.what))}</bdi></span><span class="mobile-inbox-arrow" aria-hidden="true">${icon('back')}</span></button>`;
   const [first, rest]=[items.slice(0,3),items.slice(3)];
-  return `<section class="mobile-inbox-waiting" data-key="mobile-waiting" aria-label="${title}"><h2>${title}</h2>${first.map(row).join('')}${rest.length?`<details class="mobile-inbox-extra" data-key="mobile-inbox-extra"><summary>${ui(`More waiting requests (${rest.length})`,`עוד בקשות שמחכות (${rest.length})`)}</summary>${rest.map(row).join('')}</details>`:''}</section>`;
+  return `<section class="mobile-inbox-waiting" data-key="mobile-waiting" aria-label="${title}"><h2>${ui('Waiting for you','מחכה לך')}</h2><div class="mobile-waiting-list">${first.map(row).join('')}${rest.length?`<details class="mobile-inbox-extra" data-key="mobile-inbox-extra"><summary>${ui(`More waiting requests (${rest.length})`,`עוד בקשות שמחכות (${rest.length})`)}</summary>${rest.map(row).join('')}</details>`:''}</div></section>`;
 }
 export function renderDesktopWaiting(items,{ui,esc,open}){
   if(!items.length)return '';
