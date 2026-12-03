@@ -2185,7 +2185,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
-import { updateTerminalOutbox,paintTerminalOutbox } from '/app/terminal-outbox.mjs';
+import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
 import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
@@ -2408,10 +2408,6 @@ function settleChatGesture(gesture,commit){
 // Messages sent from this phone that the agent's own record does not show yet.
 // Several can be on their way at once (sent while the agent is busy); each stays
 // visible until the record shows it, so a newer message never hides an older one.
-function unconfirmedSent(queue,events){
-  const shown=(events || []).filter(e=>e.kind==='user').map(e=>String(e.text || ''));
-  return [].concat(queue || []).filter(entry=>entry && entry.text && !shown.some(text=>text.includes(entry.text)));
-}
 function chatPreviewMarkup(feed,memory){
   const messages=feed.events || [];
   let html=conversationHtml(messages,e=>messageHtml(e.kind,e.text,e.kind==='user'?ui('You','אתה'):e.kind==='notice'?ui('Status','עדכון'):projectLabel(feed.pane.project),e.at?ago(new Date(e.at).getTime()):'','',e.delivery || '',e.details)+(e.media?botMediaHtml(e.media):''));
@@ -7137,7 +7133,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     if (r.busy) {onSent?.({...attempt,phase:'drop'});return confirmBusy(r.message, () => send(true));}
     if (r.error) {onSent?.({...attempt,phase:r.uncertain||r.notSent!==true?'uncertain':'drop'});return note(r.error, true);}
     bar.sendDraft = null;delete draftMemory.retryText;delete draftMemory.retryId;
-    onSent?.({...attempt,phase:'settled',delivered:r.delivered!==false});
+    onSent?.({...attempt,phase:'settled',delivered:r.delivered!==false,submissionStartedAt:r.submissionStartedAt});
     if(box.value===draftAtSend)box.value = '';
     hideCommands();
     sync();
