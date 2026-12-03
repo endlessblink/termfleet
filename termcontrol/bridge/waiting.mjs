@@ -65,7 +65,7 @@ export function collectWaiting({ panes = [], bots = [], daemon = true, previous 
     // alarms (2026-10-24). Bots that stopped to ask him stay listed above.
     // Decided by the prompt's kind, not its wording: a real question that mentions "allow" stays.
     if (p.attention?.kind === 'question') {
-      items.push({ key: `term:${p.id}:${hash(p.attention?.title || 'waiting')}`, kind: 'answer', source: 'terminal', who: paneName(p), what: clip(p.attention?.title || 'Waiting for your answer', 140), todo: 'Answer it', go: `#${p.id}` });
+      items.push({ key: `term:${p.id}:${hash(p.attention?.title || 'waiting')}`, kind: 'answer', source: 'terminal', who: paneName(p), what: clip(p.attention?.title || 'Waiting for your answer', 140), todo: 'Answer it', go: `#${p.id}`, ...(p.attention.questionId ? { questionId: p.attention.questionId } : {}) });
     }
   }
   // Approvals first, then questions.

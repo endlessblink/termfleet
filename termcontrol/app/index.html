@@ -1166,6 +1166,28 @@ main .fleet-content{padding:0 10px}
 .projhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;font-size:13px;font-weight:500;letter-spacing:0;opacity:1;color:var(--muted)}
 .projhead .group-color{width:8px;height:8px;border-radius:50%}
 .group-rows{display:flex;flex-direction:column;gap:2px}
+/* Phone inbox: reuse native rows and palette, with a small outstanding-question header. */
+@media(max-width:760px){
+  .fleet-content.mobile-inbox>.fleet-tabs{padding-inline:12px 0;gap:4px}
+  .fleet-content.mobile-inbox .fleet-tabs [role=tab]{width:auto;min-width:50px;padding-inline:5px;gap:4px;font:13px var(--ui)}
+  .fleet-content.mobile-inbox .fleet-tabs [role=tab] .tab-label{display:inline;position:static;width:auto;height:auto;clip-path:none;overflow:visible;margin:0}
+  .fleet-content.mobile-inbox[data-tab=terminals]>.fleet-tools{grid-row:1;grid-column:2/-1}
+  .fleet-content.mobile-inbox[data-tab=terminals]>.fleetbar{grid-column:1/-1;justify-content:flex-end}
+  .fleet-content.mobile-inbox::after{display:none}
+  .mobile-inbox-waiting,.mobile-inbox-recent{min-width:0}
+  .mobile-inbox-waiting{padding:7px 12px 3px}
+  .mobile-inbox-recent>h2,.mobile-inbox-waiting>h2{font:600 13px/1.4 var(--ui);margin:8px 0 4px;color:var(--text)}
+  .mobile-inbox-recent>h2{padding-inline:12px}
+  .mobile-inbox-waiting .mobile-inbox-question{align-items:center;padding:9px 2px;min-height:54px;border-color:var(--line)}
+  .mobile-inbox-question .creature{width:34px;height:34px;flex:none}
+  .mobile-inbox-question .waiting-copy{flex:1;min-width:0}
+  .mobile-inbox-question .waiting-who,.mobile-inbox-question .waiting-what{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start}
+  .mobile-inbox-question .mobile-inbox-arrow{flex:none;color:var(--accent)}
+  .mobile-inbox-arrow svg{width:16px;height:16px}
+  .mobile-inbox-question.search-miss{display:none}
+  .mobile-inbox-folders{margin:10px 12px}
+  :is(.mobile-inbox-folders,.mobile-inbox-extra)>summary{padding-block:10px;cursor:pointer;color:var(--muted)}
+}
 </style>
 <link rel="stylesheet" href="/app/terminal-rows.css">
 <style>
@@ -2185,6 +2207,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
+import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting } from '/app/mobile-inbox.mjs';
 import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
 import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
@@ -3475,11 +3498,12 @@ function restoreFleetReturn(keep = false) {
   if (!restore) return;
   const landing = fleetLanding || restore;
   const place = () => {
-    const card = landing.origin === 'bot'
+    const card = landing.origin === 'question' ? [...main.querySelectorAll('.mobile-inbox-question')].find(el=>el.dataset.key===landing.id) : landing.origin === 'bot'
       ? main.querySelector(`.bots-list .bot-row[data-bot="${CSS.escape(landing.id)}"]`)
       : [...main.querySelectorAll(landing === restore && restore.origin === 'review' ? '.attention-review' : '.pane')]
         .find((candidate) => candidate.dataset.id === landing.id);
     if (!card) return;
+    if(!keep && landing.origin==='question')card.focus({preventScroll:true});
     main.scrollTop += card.getBoundingClientRect().top
       - main.getBoundingClientRect().top
       - Number(restore.offset || 0);
@@ -3798,7 +3822,18 @@ async function fleet(background=false,{fromCache=false}={}) {
   const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
-  patchFleet(container,waitingHtml(waitingItems)+usageHtml(r.usage)+tabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'?searchBox(botsFolderRow)+botsHomeHtml(botsData):searchBox(folderRow)+bar+roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)));
+  const mobileInboxMode=onPhone && tab!=='health';
+  const inbox=mobileInboxMode?mobileInbox(waitingItems,tab==='bots'?botList:panes.filter(p=>!archivedIds.has(p.id) || waitingItems.some(i=>i.source==='terminal' && i.go==='#'+p.id)),tab==='bots'?'bot':'terminal',{visitsOnly:tab==='terminals' && sortBy==='recent'}):null;
+  const recentLabel=ui('Recent chats','שיחות אחרונות');
+  const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+inbox.recent.filter(p=>!archivedIds.has(p.id)).map(card).join('')+'</section>'
+    +roomsPanelHtml(roomsData)+(lf.folders.length?'<details class="mobile-inbox-folders" data-key="mobile-inbox-folders"><summary>'+ui('Folders','תיקיות')+'</summary>'+folderSectionsHtml(panes,lf,archivedIds,paneOrder,new Set())+'</details>':'')+listEnd+footer:'';
+  container.classList.toggle('mobile-inbox',mobileInboxMode);
+  const privateMobileTabs=onPhone?tabs.replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
+  const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
+  patchFleet(container,(mobileInboxMode?'':waitingHtml(waitingItems))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
+    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
+    :searchBox(folderRow)+bar+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer))));
+  if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
   container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
   const usageLine=container.querySelector('.usage-line');if(usageLine)usageLine.ontoggle=()=>sessionStorage.setItem('termcontrol-usage-open',usageLine.open?'open':'closed');
   const healthDetails=container.querySelector('.health-card');if(healthDetails)healthDetails.ontoggle=()=>sessionStorage.setItem('termcontrol-health-open',healthDetails.open?'open':'closed');
@@ -3809,7 +3844,20 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.querySelectorAll('.fleetbar select').forEach(el=>{el.onchange=()=>{localStorage.setItem(`termcontrol-${el.dataset.pref}`,el.value);fleet(Boolean(focusedPane));};});
   container.querySelectorAll('.attention-review,.pane').forEach(el=>{el.classList.toggle('selected',el.classList.contains('pane') && el.dataset.id===selected);el.onclick=()=>openFleetPane(el);});
   container.querySelectorAll('[data-room]').forEach(el=>{el.onclick=()=>{history.pushState({room:el.dataset.room},'','#room:'+el.dataset.room);openRoom(el.dataset.room);};});
-  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{const go=el.dataset.go;if(go.startsWith('#bot:')){const id=go.slice(5);history.pushState({bot:id},'',go);openBot(id,{attention:true,attentionQuestion:el.dataset.questionId || null});}else{const id=go.slice(1);history.pushState({pane:id,openedFromAgents:true},'',go);chat(id);}};});
+  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{
+    const go=el.dataset.go, questionId=el.dataset.questionId || null, onInbox=el.classList.contains('mobile-inbox-question');
+    if(go.startsWith('#bot:')){
+      const id=go.slice(5);
+      if(onInbox)rememberInboxReturn(el);
+      history.pushState({bot:id,openedFromAgents:onInbox},'',go);
+      openBot(id,{attention:true,attentionQuestion:questionId});
+    }else{
+      const id=go.slice(1);
+      if(onInbox)rememberInboxReturn(el);
+      history.pushState({pane:id,openedFromAgents:true},'',go);
+      chat(id,onInbox?{mode:'chat',attentionQuestion:questionId}:{});
+    }
+  };});
   const waitingDetails=container.querySelector('.waiting-panel');waitingDetails?.querySelector('summary')?.addEventListener('click',()=>{try{localStorage.setItem('termcontrol-waiting-open',waitingDetails.open?'closed':'open');sessionStorage.setItem('termcontrol-waiting-open',waitingDetails.open?'closed':'open');}catch{}});
   const inboxButton=container.querySelector('.open-inbox');if(inboxButton)inboxButton.onclick=event=>{event.preventDefault();event.stopPropagation();history.pushState({inbox:true},'','#inbox');openInbox();};
   const cleanupButton=container.querySelector('.cleanup-idle');if(cleanupButton)cleanupButton.onclick=()=>openCleanup(cleanupButton);
@@ -4189,12 +4237,17 @@ function generalSettings(){
 // "Waiting for you" (Noam 2026-10-20: "a short summary that keeps itself up to date, with
 // exactly what to do"): everything from every bot and terminal that waits on him, one line
 // each (who, what, what to do), tap to go there. Answers come first: they hold an agent up.
+function rememberInboxReturn(el){
+  if(!main.contains(el))return;
+  fleetLanding=null;
+  history.replaceState({...history.state,fleetReturn:{id:el.dataset.key,origin:'question',offset:el.getBoundingClientRect().top-main.getBoundingClientRect().top,scrollTop:main.scrollTop}},'',location.href);
+}
+function mobileWaitingHtml(items){
+  return renderMobileWaiting(items,{ui,esc,botAvatar,blobSvg,icon,terminalRowPreview});
+}
 function waitingHtml(items){
-  if(!items.length)return '';
   let open=false;try{open=(localStorage.getItem('termcontrol-waiting-open') || sessionStorage.getItem('termcontrol-waiting-open'))==='open';}catch{}
-  const tag={try:ui('Try','לנסות'),approve:ui('Approve','לאשר'),answer:ui('Answer','לענות')};
-  const answerable=items.filter(i=>i.kind!=='try' && i.source==='terminal').length;
-  return `<details class="waiting-panel" data-key="waiting"${open?' open':''}><summary><span class="waiting-title">${ui('Waiting for you','ממתין לך')}</span><span class="waiting-count">${items.length}</span>${answerable>1?`<button type="button" class="open-inbox">${ui('Answer all here','מענה לכולם כאן')}</button>`:''}</summary><div class="waiting-list">${items.map(i=>`<button type="button" class="waiting-row waiting-${esc(i.kind)}" data-go="${esc(i.go)}"${i.questionId?` data-question-id="${esc(i.questionId)}"`:''} data-key="waiting:${esc(i.key)}"><span class="waiting-tag">${esc(tag[i.kind] || i.kind)}</span><span class="waiting-copy"><span class="waiting-who" dir="auto">${esc(i.who)}</span><span class="waiting-what" dir="auto">${esc(i.what)}</span><span class="waiting-todo" dir="auto">${esc(i.kind==='try'?ui('Try: ','לנסות: ')+i.todo:i.todo)}</span></span></button>`).join('')}</div></details>`;
+  return renderDesktopWaiting(items,{ui,esc,open});
 }
 
 // TF-096 bots: managers that run outside the terminals (like Grok Bot's bots) and
@@ -4368,7 +4421,7 @@ function botFoldersHtml(shown,row,kinds){
     return `<details class="bot-folder" data-key="bfolder:${esc(f.id)}" data-bot-folder="${esc(f.id)}"${f.collapsed?' data-collapsed="1"':' open'}><summary class="bot-folder-head">${chevronSvg}<span class="bf-name" dir="auto">${esc(f.name)}</span><span class="bf-count" aria-label="${esc(count)}">${mine.length}</span><button type="button" class="bf-more" data-bot-folder-menu="${esc(f.id)}" aria-label="${esc(ui('Folder options:','אפשרויות תיקייה:')+' '+f.name)}" title="${ui('Folder options','אפשרויות תיקייה')}">⋯</button>${signal?`<span class="bf-signal" data-signal="${signal[0]}" role="img" aria-label="${esc(signal[1])}" title="${esc(signal[1])}"></span>`:''}</summary><div class="bot-folder-rows">${rows || `<p class="bf-empty" data-key="bfempty:${esc(f.id)}">${ui('Nothing here yet. Right-click a bot and choose Move to folder.','עוד ריק. לחיצה ימנית על בוט ואז ״העברה לתיקייה״.')}</p>`}</div></details>`;
   }).join('');
 }
-function botsHomeHtml(data){
+function botsHomeHtml(data,inbox=null){
   const bots=data?.bots || [];
   const kinds=new Map();
   const row=b=>{
@@ -4406,11 +4459,13 @@ function botsHomeHtml(data){
     data?.skillsWaiting?`<button type="button" class="bots-quiet open-skills">${ui(`${data.skillsWaiting} skill${data.skillsWaiting===1?'':'s'} waiting for your OK`,`${data.skillsWaiting} סקילים ממתינים לאישור`)}</button>`:'',
     pushSignedUp?'':`<button type="button" class="bots-quiet enable-push">${ui('Turn on phone notifications','הפעלת התראות בטלפון')}</button>`,
   ].join('');
+  const mobileFolders=inbox && !botSelectionMode && listFoldersState?.botFolders?.length
+    ? `<details class="mobile-inbox-folders" data-key="mobile-inbox-bot-folders"><summary>${ui('Folders','תיקיות')}</summary>${botFoldersHtml(shown.filter(b=>listFoldersState.botMembers?.[b.id]),row,kinds)}</details>` : '';
   const intro=`<div class="bots-intro"><h2>${ui('Your bots','הבוטים שלכם')}</h2><p>${ui('A bot is a teammate that works outside the terminals. Tell it what you need in plain words: it answers, remembers, runs on schedules, and directs terminal agents to do the real work.','בוט הוא חבר צוות שעובד מחוץ למסופים. כתבו לו מה צריך במילים פשוטות: הוא עונה, זוכר, פועל לפי לוח זמנים ומכוון סוכני מסוף לעשות את העבודה.')}</p></div>`;
   const hiddenHtml=hidden.length?`<details class="hidden-bots" data-key="hidden-bots"><summary>${ui(`Hidden bots (${hidden.length})`,`בוטים מוסתרים (${hidden.length})`)}</summary>${hidden.map(row).join('')}</details>`:'';
   const removed=data?.archived || [];
   const removedHtml=removed.length?`<details class="removed-bots" data-key="removed-bots"><summary>${ui(`Removed bots (${removed.length})`,`בוטים שהוסרו (${removed.length})`)}</summary>${removed.map(b=>`<div class="removed-bot"><span dir="auto">${esc(b.name)}</span><button type="button" data-restore="${esc(b.id)}" data-name="${esc(b.name)}">${ui('Bring back','החזרה')}</button></div>`).join('')}</details>`:'';
-  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${groupsHtml}${shown.length?`<div class="bots-list">${botFoldersHtml(shown,row,kinds)}</div>`:intro}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
+  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${inbox?'':groupsHtml}${shown.length?`<div class="bots-list">${inbox&&!botSelectionMode?`<section class="mobile-inbox-recent"><h2>${ui('Recent chats','שיחות אחרונות')}</h2>${inbox.recent.map(row).join('')}</section>`:botFoldersHtml(shown,row,kinds)}</div>`:intro}${inbox?groupsHtml:''}${mobileFolders}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
 }
 // Bots first once there is a bot; until then the terminals (an empty Bots tab is still one tap away).
 // "How your agents are doing" (TF-096 goal item 5): three daily counts from the
@@ -4880,7 +4935,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const selector=target?.kind==='terminal'?'[data-term-ask]':target?.kind==='blocked'?'[data-help-block]':'[data-qid]';
     const key=target?.kind==='terminal'?'termAsk':target?.kind==='blocked'?'helpBlock':'qid';
     const card=target && [...main.querySelectorAll(selector)].find(el=>el.dataset[key]===target.id && !el.matches('.answered,.ended,.withdrawn'));
-    if(questionId && !card)return;
+    if(questionId && !card){chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));return;}
     following=false;
     if(card){const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center',behavior:'instant'});const place=chatPlace(main,false);heldPlace=place.row?{...place,after:main.scrollTop}:null;}
     else{const details=help.querySelector('details');if(details)details.open=true;help.focus({preventScroll:true});help.scrollIntoView({block:'nearest',behavior:'instant'});}
@@ -5522,7 +5577,7 @@ installNotificationRegistration({enableNotifications,onEnabled:()=>{note(ui('Pho
 let fleetQuery='',searchTimer=null,fleetSearchOpen=false;
 function applyFleetFilter(container){
   const q=fleetQuery.trim().toLowerCase();
-  container.querySelectorAll('.pane,.bot-row,.room-row').forEach(el=>el.classList.toggle('search-miss',Boolean(q) && !el.textContent.toLowerCase().includes(q) && !(el.getAttribute('aria-label') || '').toLowerCase().includes(q)));
+  container.querySelectorAll('.pane,.bot-row,.room-row,.mobile-inbox-question').forEach(el=>el.classList.toggle('search-miss',Boolean(q) && !el.textContent.toLowerCase().includes(q) && !(el.getAttribute('aria-label') || '').toLowerCase().includes(q)));
   container.querySelectorAll('details[data-bot-folder]').forEach(d=>{const hit=Boolean(d.querySelector('.bot-row:not(.search-miss)'));d.classList.toggle('search-miss',Boolean(q) && !hit);const open=q?hit:!d.hasAttribute('data-collapsed');if(d.open!==open)d.open=open;});
   syncBotSelection(container);
 }
@@ -6002,7 +6057,20 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if((e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) && e.target.closest?.('.group-row[data-group]')){e.preventDefault();const row=e.target.closest('.group-row'),r=row.getBoundingClientRect();openChatGroupMenu(row,r.left,r.bottom);return;}if(e.key==='Escape' && document.querySelector('.pane-menu')){closePaneMenu();}});
 
-async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}) {
+async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,attentionQuestion=null}={}) {
+  let jumpToQuestion=attentionQuestion;
+  const landQuestion=ask=>{
+    if(!jumpToQuestion || !ask)return;
+    const wanted=jumpToQuestion;jumpToQuestion=null;
+    if(!exactInboxQuestion(wanted,ask.id)){
+      chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));
+      return;
+    }
+    const card=main.querySelector('.askbox');
+    if(!exactInboxQuestion(wanted,card?.dataset.askId))return;
+    following=false;
+    card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'nearest',behavior:'instant'});
+  };
   otherView=null;
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));
   document.querySelector('.composer')?.releaseDraft?.();
@@ -6116,7 +6184,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');
     const presentAsk=()=>{
-      if(mode!=='chat' || !d.ask){document.querySelector('.askbox')?.remove();return;}
+      if(mode!=='chat' || !d.ask){document.querySelector('.askbox')?.remove();if(mode==='chat' && jumpToQuestion){jumpToQuestion=null;chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));}return;}
       if(preservedAsk?.dataset.askId===d.ask.id && !preservedAsk.isConnected)main.append(preservedAsk);
       mountAsk(id,d.ask,answer=>{approvalHistory=rememberApproval(id,answer);lastSignature='';following=true;return render();},d.answerReceipt || (approvalHistory.find(entry=>entry.askId===d.ask.id)?{state:'sent'}:null));
     };
@@ -6207,7 +6275,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
           : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider)
         : approvalHistory.length ? '' : '<div class="empty">Nothing recorded for this terminal yet.</div>') + approvals + pending;
       if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
-      paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;
+      paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;landQuestion(d.ask);
       return;
     }
 
@@ -6258,7 +6326,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     sentQueue = unconfirmedSent(sentQueue,visibleEvents);
 
     // Re-rendering identical content would throw away the reader's position.
-    if (html === lastSignature) {paintOutbox();presentAsk();return;}
+    if (html === lastSignature) {paintOutbox();presentAsk();landQuestion(d.ask);return;}
     const first = lastSignature === '';
     const nearBottom = following;
     const wasAt=main.scrollTop;
@@ -6318,6 +6386,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     } else {
       main.scrollTop = wasAt;
     }
+    landQuestion(d.ask);
   };
 
   // Mobile browsers pause polling while this page is in the background. Fetch

@@ -340,7 +340,7 @@ async function buildCurrentPanes() {
         live: pane.sessionAuthority ? pane.sessionViewV2.lifecycle : life.producing ? 'producing' : pane.turn === 'waiting' ? 'waiting' : 'quiet',
         // The fleet only needs enough information to lead the operator to the
         // right terminal. The full prompt and choices stay in /api/feed.
-        attention: ask ? { kind: ask.kind, title: ask.title } : null,
+        attention: ask ? { kind: ask.kind, title: ask.title, ...(ask.kind==='question' && ask.id ? { questionId: ask.id } : {}) } : null,
         ...(life.sleeping ? { sleeping: true, sleptAt: life.sleptAt, live: 'sleeping', turn: 'idle', producing: false } : {}),
         keepAwake: isKeepAwake(p.id),
       }, { reachable, byId });
