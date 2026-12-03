@@ -1175,8 +1175,6 @@ main .fleet-content{padding:0 10px}
   .fleet-content.mobile-inbox[data-tab=terminals]>.fleetbar{grid-column:1/-1;justify-content:flex-end}
   .fleet-content.mobile-inbox::after{display:none}
   .fleet-content.mobile-inbox:has(>.mobile-inbox-waiting) .fleet-more::after{content:"";position:absolute;top:11px;inset-inline-end:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
-  .mobile-inbox-projects{margin:10px 12px}.mobile-inbox-projects>summary{padding-block:10px;cursor:pointer;color:var(--muted)}
-  .mobile-inbox-projects .projhead{display:flex;justify-content:space-between;align-items:center;min-height:44px}
   main:has(.fleet-content.mobile-inbox){overflow-anchor:none}
   main .fleet-content.mobile-inbox[data-tab=bots]{padding-bottom:calc(35dvh + 24px)}
   .mobile-inbox-waiting,.mobile-inbox-recent{min-width:0}
@@ -2231,7 +2229,12 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
  .mobile-inbox .mobile-inbox-question .waiting-who{font:650 15px/1.3 var(--ui)}
  .mobile-inbox .mobile-inbox-question .waiting-what{font:13px/1.42 var(--ui);color:var(--muted)}
  .mobile-inbox .mobile-inbox-extra>summary{padding:7px 10px}
- .mobile-inbox :is(.mobile-inbox-projects,.mobile-inbox-folders){margin:8px 0 0}
+ .mobile-inbox .mobile-inbox-folders{margin:8px 0 0}
+ .mobile-inbox .archive-compact{margin:16px 0 0;border:0;border-top:1px solid var(--q-line);border-radius:0;background:transparent}
+ .mobile-inbox .archive-compact>.projhead{display:flex;align-items:center;min-height:46px;gap:8px;padding:0;color:var(--muted)}
+ .mobile-inbox .archive-compact>.projhead .count{margin-inline-start:0}
+ .mobile-inbox .archive-compact>.projhead .list-more{margin-inline-start:auto;min-width:44px;min-height:44px}
+ .mobile-inbox .archive-compact .archive-note{margin:0;padding:5px 23px 9px}
  .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row){width:100%;max-width:none;padding:8px 0;min-height:57px;margin:0;border-radius:0}
  .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row)+:is(.pane,.bot-row){border-top:1px solid var(--q-line)}
  .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row) .creature{width:34px;height:34px;flex:none}
@@ -2265,7 +2268,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
-import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting } from '/app/mobile-inbox.mjs';
+import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting, renderArchive } from '/app/mobile-inbox.mjs';
 import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
 import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
@@ -2657,7 +2660,7 @@ document.addEventListener('click',async e=>{
   const close=()=>{document.removeEventListener('keydown',keys);window.visualViewport?.removeEventListener('resize',fitDialog);window.visualViewport?.removeEventListener('scroll',fitDialog);window.removeEventListener('resize',fitDialog);back.remove();if(plus.isConnected)plus.focus();};
   const keys=event=>{if(event.key==='Escape' && !starting){event.preventDefault();close();}if(event.key==='Tab'){const focusable=[...form.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled && el.getClientRects().length),first=focusable[0],last=focusable.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}};
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
-  const updateNeeded=ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
+  const updateNeeded=plus.classList.contains('mobile-create')?ui('Open TermFleet on your computer and make sure it is up to date.','פתח את TermFleet במחשב וודא שהיא מעודכנת.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
   const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
   const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
   const legacyChoice=()=>{
@@ -3716,13 +3719,10 @@ function folderSectionsHtml(panes,lf,skip,order,floated=new Set()){
     return `<details class="projgroup folder-group" data-key="folder:${esc(f.id)}" data-folder="${esc(f.id)}"${f.collapsed?'':' open'}><summary class="projhead">${folderSvg}<span dir="auto">${esc(f.name)}</span><span class="count">${rows.length}</span><button type="button" class="list-more" data-folder-menu="${esc(f.id)}" aria-label="${esc(ui('Folder options:','אפשרויות תיקייה:')+' '+f.name)}">⋯</button></summary><div class="group-rows">${rows.map(card).join('') || `<div class="folder-empty" data-key="folder-empty:${esc(f.id)}">${empty}</div>`}</div></details>`;
   }).join('');
 }
-function archiveSectionHtml(list,lf){
-  if(!Number(lf.archiveDays) && !list.length && !lf.archiveCats.length)return '';
-  let open=false;try{open=sessionStorage.getItem('termcontrol-archive-open')==='open';}catch{}
-  const days=Number(lf.archiveDays) || 7,newest=(a,b)=>Number(b.lastActiveAt || 0)-Number(a.lastActiveAt || 0);
-  const known=id=>lf.archiveCats.some(c=>c.id===id);
-  const groups=[...lf.archiveCats.map(c=>({id:c.id,name:c.name,rows:list.filter(p=>lf.archiveCat?.[p.id]===c.id)})),{id:'',name:ui('Not sorted yet','עוד לא ממוין'),rows:list.filter(p=>!known(lf.archiveCat?.[p.id]))}];
-  return `<details class="projgroup archive-group" data-key="archive" data-archive${open?' open':''}><summary class="projhead">${archiveSvg}<span>${ui('Archive','ארכיון')}</span><span class="count">${list.length}</span><button type="button" class="list-more" data-archive-menu aria-label="${ui('Archive options','אפשרויות ארכיון')}">⋯</button></summary><div class="archive-body" data-key="archive-body"><p class="archive-note" data-key="archive-note">${list.length?ui(`Quiet for ${days} days or more. Nothing here is closed; a new message brings a chat back.`,`שקטות ${days} ימים ויותר. שום דבר כאן לא נסגר; הודעה חדשה מחזירה שיחה.`):ui(`Nothing here yet. A chat with no activity for ${days} days moves here by itself; waiting for you, it never does.`,`עוד ריק. שיחה בלי פעילות ${days} ימים עוברת לכאן מעצמה; שיחה שממתינה לכם — אף פעם לא.`)}</p>${groups.filter(g=>g.rows.length || g.id).map(g=>`<div class="archive-cat" data-key="acat:${esc(g.id || 'none')}" data-archive-cat="${esc(g.id)}"><div class="archive-cat-head"><span dir="auto">${esc(g.name)}</span><span>${g.rows.length}</span></div><div class="group-rows">${[...g.rows].sort(newest).map(card).join('') || `<div class="folder-empty">${ui('Sort chats here from their ⋯ menu.','ממיינים לכאן שיחות מתפריט ⋯ שלהן.')}</div>`}</div></div>`).join('')}</div></details>`;
+const archiveOpenKey=compact=>compact?'termcontrol-mobile-archive-open':'termcontrol-archive-open';
+function archiveSectionHtml(list,lf,compact=false){
+  let open=false;try{open=sessionStorage.getItem(archiveOpenKey(compact))==='open';}catch{}
+  return renderArchive(list,lf,{compact,open,ui,esc,card,archiveSvg});
 }
 function hiddenFoldersHtml(lf){
   const hid=lf.folders.filter(f=>f.hidden);if(!hid.length)return '';
@@ -3732,7 +3732,7 @@ function wireListFolders(container,onPhone){
   container.querySelectorAll('[data-folder-menu]').forEach(b=>{b.onclick=e=>{e.preventDefault();e.stopPropagation();folderMenuSheet(b.dataset.folderMenu,b);};});
   const am=container.querySelector('[data-archive-menu]');if(am)am.onclick=e=>{e.preventDefault();e.stopPropagation();archiveMenuSheet(am);};
   container.querySelectorAll('details[data-folder]').forEach(el=>{el.ontoggle=()=>{const f=(listFoldersState || emptyFolders).folders.find(x=>x.id===el.dataset.folder);if(f && f.collapsed===el.open)folderChange({op:'collapse',id:f.id,collapsed:!el.open}).catch(()=>{});};});
-  const arch=container.querySelector('details[data-archive]');if(arch)arch.ontoggle=()=>{try{sessionStorage.setItem('termcontrol-archive-open',arch.open?'open':'closed');}catch{}};
+  const arch=container.querySelector('details[data-archive]');if(arch)arch.ontoggle=()=>{try{sessionStorage.setItem(archiveOpenKey(arch.classList.contains('archive-compact')),arch.open?'open':'closed');}catch{}};
   container.querySelectorAll('[data-show-folder]').forEach(b=>{b.onclick=()=>folderChange({op:'hide',id:b.dataset.showFolder,hidden:false}).catch(e=>note(e.message,true));});
   container.querySelectorAll('.new-folder,.new-folder-row').forEach(b=>{b.onclick=()=>newFolderSheet(b,null,b.dataset.key==='new-folder-row-bots');});
   // Bot folders: the ⋯ on a folder, and folding it (kept on the bridge so the phone and the PC agree). A search opens folders
@@ -3901,10 +3901,8 @@ async function fleet(background=false,{fromCache=false}={}) {
   const recentLabel=ui('Recent chats','שיחות אחרונות');
   const mobileRecentPanes=inbox && tab==='terminals'?inbox.recent.filter(p=>!archivedIds.has(p.id)&&(!filed(p)||paneUnread(p))):[];
   const localRecentIds=new Set([...mobileRecentPanes.map(p=>p.id),...(inbox?.pendingIds||[])]);
-  const mobileProjects=inbox && tab==='terminals'?(r.groups||[]).filter(g=>g.panes?.some(p=>p.cwd)):[];
-  const projectControls=mobileProjects.length?`<details class="mobile-inbox-projects" data-key="mobile-projects"><summary>${ui('Projects','פרויקטים')}</summary>${mobileProjects.map(g=>`<div class="projhead" dir="auto"><bdi>${esc(projectLabel(g.project))}</bdi><button type="button" class="addagent" data-project="${esc(g.project)}" data-project-id="${esc(g.mapGroupId || g.panes[0]?.mapGroupId || '')}" aria-label="${esc(ui('New agent in','סוכן חדש ב־')+' '+projectLabel(g.project))}">+</button></div>`).join('')}</details>`:'';
   const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+mobileRecentPanes.map(card).join('')+'</section>'
-    +roomsPanelHtml(roomsData)+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+projectControls+listEnd+footer:'';
+    +roomsPanelHtml(roomsData)+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
   container.classList.toggle('mobile-inbox',mobileInboxMode);
   const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
