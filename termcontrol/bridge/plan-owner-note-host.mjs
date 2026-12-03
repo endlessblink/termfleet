@@ -5,6 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {ownerUser} from './accounts.mjs';
 import {bindOwnerNotePlan} from './owner-note-binding.mjs';
+import {createOwnerNoteReadiness} from './plan-owner-note-readiness.mjs';
 import {createPlanOwnerNoteHttp} from './plan-owner-note-http.mjs';
 
 const home=os.homedir();
@@ -33,7 +34,7 @@ function loadProfile(){
     const u=new URL(value.origin);
     if(u.protocol!=='https:'||u.origin!==value.origin||!u.hostname.includes('.'))return null;
     const verify=bindOwnerNotePlan({repoRoot:value.repoRoot,dataRoot:value.dataRoot});
-    return {verify,origin:u.origin};
+    return {verify,origin:u.origin,repoRoot:value.repoRoot,dataRoot:value.dataRoot};
   }catch{return null;}
 }
 
@@ -50,21 +51,32 @@ export async function createOwnerNoteHost({currentUser,maintenanceAdmission}){
   }
   const {createReadOwnerNote,createOwnerNoteView}=viewModule;
   const {verify,origin}=profile;
+  const active=()=>{
+    const next=loadProfile();
+    if(!next||next.origin!==origin||next.repoRoot!==profile.repoRoot||next.dataRoot!==profile.dataRoot)return false;
+    try{verify();return true;}catch{return false;}
+  };
+  const readiness=createOwnerNoteReadiness({
+    socketPath:path.join(home,'.local/state/termcontrol-owner-note/readiness.sock'),
+    available:()=>active()&&!!ownerUser()?.id&&!maintenanceAdmission.snapshot().sealed,
+  });
   const read=taskId=>createReadOwnerNote({database:verify().PLAN_DOOR_DB})(taskId);
   const client=fs.readFileSync(new URL('../app/owner-note-client.js',import.meta.url),'utf8');
   const saveNote=({taskId,note,revision,generation,operationId})=>{
+    if(!active())return 'uncertain';
     const plan=verify();
     const r=spawnSync(process.execPath,[planDoor,'note',taskId,note,'--revision',String(revision),'--generation',String(generation),'--operation',operationId],
       {cwd:path.dirname(plan.PLAN_DOOR_MASTER),encoding:'utf8',env:{PATH:'/usr/bin:/bin',HOME:home,...plan},timeout:7000,maxBuffer:32768});
     return r.status===0 ? 'saved' : /conflict/i.test(r.stderr||'') ? 'conflict' : 'uncertain';
   };
-  return async(req,res,url)=>{
-    if(!routes.has(url.pathname))return false;
+  const handle=async(req,res,url)=>{
+    if(!routes.has(url.pathname)||!active())return false;
     const ownerId=ownerUser()?.id;
     if(!ownerId)return false;
     const view=createOwnerNoteView({enabled:true,authenticate:currentUser,ownerId,read,client});
     const post=createPlanOwnerNoteHttp({enabled:true,authenticate:currentUser,ownerId,origin,saveNote,
-      maintenanceOpen:request=>{try{maintenanceAdmission.assertCurrent(request);return !maintenanceAdmission.snapshot().sealed;}catch{return false;}}});
+      maintenanceOpen:request=>{try{maintenanceAdmission.assertCurrent(request);return active()&&!maintenanceAdmission.snapshot().sealed;}catch{return false;}}});
     return await view(req,res,url)||await post(req,res,url);
   };
+  return Object.assign(handle,{listen:readiness.start,close:readiness.stop});
 }

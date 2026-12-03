@@ -27,7 +27,8 @@ test('configured owner can open the exact plan note form; other origins and card
     fs.writeFileSync(env.PLAN_DOOR_CARRIED,'[]\n');
     execFileSync(process.execPath,['scripts/plan-door.mjs','import'],{cwd:source,env});
     const origin='https://owner.example.test';
-    fs.writeFileSync(path.join(config,'watchpost-owner-notes.json'),JSON.stringify({version:1,enabled:true,origin,repoRoot,dataRoot}),{mode:0o600});
+    const profile=path.join(config,'watchpost-owner-notes.json');
+    fs.writeFileSync(profile,JSON.stringify({version:1,enabled:true,origin,repoRoot,dataRoot}),{mode:0o600});
     bridge=spawn(process.execPath,['termcontrol/bridge/server.mjs'],{cwd:source,env:secretFree,stdio:['ignore','ignore','pipe']});
     let errors='';bridge.stderr.on('data',x=>errors+=x);
     const base='http://127.0.0.1:'+port;
@@ -55,6 +56,22 @@ test('configured owner can open the exact plan note form; other origins and card
     const final=await (await fetch(base+route+'?task=S2.134',{headers})).json();
     assert.deepEqual(final.notes,[note.note]);
     assert.equal(fs.readFileSync(env.PLAN_DOOR_MASTER,'utf8').split(note.note).length-1,1);
+    const socket=path.join(home,'.local/state/termcontrol-owner-note/readiness.sock');
+    const probe=()=>new Promise(resolve=>{
+      const client=net.createConnection({path:socket});let value='';
+      client.setTimeout(400,()=>{client.destroy();resolve('');});
+      client.on('data',b=>value+=b.toString('utf8'));
+      client.on('error',()=>resolve(''));
+      client.on('end',()=>resolve(value));
+      client.on('close',()=>resolve(value));
+    });
+    assert.equal(await probe(),'termfleet-owner-note:available:v1\n','private socket confirms the authenticated form is enabled');
+    assert.equal(fs.lstatSync(socket).mode&0o777,0o600);
+    fs.unlinkSync(profile);
+    assert.equal(await probe(),'','withdrawn profile cannot advertise availability');
+    assert.equal((await fetch(base+route+'?task=S2.134',{headers})).status,404,'withdrawn profile disables the form immediately');
+    assert.equal((await save({...note,operationId:randomUUID(),note:'Must not be written'})).status,404);
+    assert.equal(fs.readFileSync(env.PLAN_DOOR_MASTER,'utf8').includes('Must not be written'),false);
   }finally{
     if(bridge?.exitCode===null&&bridge.signalCode===null){const ended=once(bridge,'exit');bridge.kill('SIGTERM');await ended;}
     fs.rmSync(root,{force:true,recursive:true});

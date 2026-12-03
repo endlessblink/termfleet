@@ -2415,6 +2415,7 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   if (unfinished.length) console.log(`[bridge] ${unfinished.length} bot reply still running; it is re-run after the restart`);
   stopping = true;   // only now is new admission refused
   
+  ownerNoteHost.close?.();
   server.close();
   for (const res of streams) { try { res.write('retry: 1000\n\n'); res.end(); } catch { /* already gone */ } }
   const deadline = Date.now() + graceMs;
@@ -2505,6 +2506,7 @@ server.keepAliveTimeout = 120_000;
 server.headersTimeout = 125_000;
 
 server.listen(PORT, HOST, () => {
+  ownerNoteHost.listen?.();
   console.log(`TermControl bridge on http://${HOST}:${PORT}`);
   if (HOST === '127.0.0.1') console.log('(set TC_HOST=0.0.0.0 to open it from your phone on the same network)');
 });
