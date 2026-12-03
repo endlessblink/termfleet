@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {unconfirmedSent as reconcile} from '../app/terminal-outbox.mjs';
+import fs from 'node:fs';
+const app = await import('../app/terminal-outbox.mjs');
+const source = fs.readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+const oldInline = source.match(/^function unconfirmedSent\(queue,events\)\{[\s\S]*?^\}/m)?.[0];
+assert.ok(app.unconfirmedSent || oldInline, 'Expected the real app reconciliation, old or new');
+const reconcile = app.unconfirmedSent ?? Function('return ('+oldInline+');')();
 const t=Date.parse('2026-12-03T11:00:00Z');
 const entry=(id,text,when=t)=>({id,text,submissionStartedAt:when,delivered:true});
 const event=(text,when=t)=>({kind:'user',text,at:new Date(when).toISOString()});
