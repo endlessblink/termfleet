@@ -4914,6 +4914,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   nav.querySelector('.back').onclick=()=>{if(history.state?.openedFromAgents){history.back();}else{history.pushState({},'',location.pathname);fleet();}};
   main.innerHTML='<div class="spin">loading…</div>';chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Bot','בוט');sub.textContent='';
   let following=true,signature='',current=null,attentionRequested=attention;
+  let selectedPendingQuestion=attentionQuestion;
   const pendingSends=[];   // {text, state:'sending'|'failed'} until the server shows it
   const onScroll=()=>{following=main.scrollHeight-main.scrollTop-main.clientHeight<=80;};
   main.addEventListener('scroll',onScroll,{passive:true});
@@ -4989,6 +4990,13 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const button=event.target.closest('[data-question-jump]');if(!button)return;
     const qid=button.dataset.questionJump,isTerminal=button.dataset.questionKind==='terminal';
     const card=[...main.querySelectorAll(isTerminal?'[data-term-ask]':'[data-qid]')].find(el=>(isTerminal?el.dataset.termAsk:el.dataset.qid)===qid);
+    if(!card && !isTerminal && qid){
+      selectedPendingQuestion=qid;
+      unanswered.open=false;following=false;
+      await render();
+      if(mine===view)openAttention(qid);
+      return;
+    }
     if(!card || card.matches('.answered,.ended,.withdrawn'))return;
     const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;
     unanswered.open=false;following=false;card.tabIndex=-1;
@@ -5258,7 +5266,8 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const lastBotRow=data.messages.findLast(m=>m.role==='bot' && !m.side && m.text);
     const moveDown=openBotQuestions.length>1 || (openBotQuestions.length===1 && lastBotRow && lastBotRow.id!==openBotQuestions[0].id);
     const laterQuestions=new Set(moveDown?openBotQuestions.map(m=>m.id):[]);
-    const openQuestionsHtml=moveDown?`${openBotQuestions.length>1?`<p class="bot-q-count" dir="auto">${esc(cui(`1 of ${openBotQuestions.length}`,`1 מתוך ${openBotQuestions.length}`))}</p>`:''}${botQuestionHtml(openBotQuestions[0],withPending)}`:'';
+    const selectedIndex=Math.max(0,openBotQuestions.findIndex(m=>m.id===selectedPendingQuestion));
+    const openQuestionsHtml=moveDown?`${openBotQuestions.length>1?`<p class="bot-q-count" dir="auto">${esc(cui(`${selectedIndex+1} of ${openBotQuestions.length}`,`${selectedIndex+1} מתוך ${openBotQuestions.length}`))}</p>`:''}${botQuestionHtml(openBotQuestions[selectedIndex],withPending)}`:'';
     // His answer to a question card is shown inside the folded card line, so the same words are not drawn again as a message.
     const foldedAnswers=new Set(data.messages.filter(m=>m.role==='bot' && m.question && !m.repeated).map(m=>m.id));
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));

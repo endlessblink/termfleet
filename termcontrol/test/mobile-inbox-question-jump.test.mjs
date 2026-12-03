@@ -11,7 +11,8 @@ test('phone tabs show exact pending questions before recent conversations; navig
   const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
   page.setDefaultTimeout(3500);
   const q={id:'q-b',text:'Check the last draft?',options:['Yes','No']};
-  const b={id:'aaaaaaaaaaaa',name:'Bot needing an answer',provider:'codex',state:'needs-you',helpers:[],pendingQuestions:[q]};
+  const earlier={id:'q-earlier',text:'Keep the earlier draft?',options:['Review','Leave it']};
+  const b={id:'aaaaaaaaaaaa',name:'Bot needing an answer',provider:'codex',state:'needs-you',helpers:[],pendingQuestions:[earlier,q]};
   const bots=[b,{id:'bbbbbbbbbbbb',name:'Recent bot',state:'idle',lastAt:600}];
   const start=Date.now();
   const p={id:'t-one',project:'Terminal asking',provider:'codex',turn:'waiting',lastActiveAt:start,attention:{kind:'question',title:'Pick the terminal version',questionId:'q-t'}};
@@ -28,7 +29,10 @@ test('phone tabs show exact pending questions before recent conversations; navig
     let data={ok:true,bots,panes,groups:[{project:'Mock',panes}],items:[],folders:[],skills:[],routines:[],daemon:true};
     if(url.pathname==='/api/bots')data={bots,groups:[]};
     if(url.pathname==='/api/waiting')data={items:collectWaiting({bots,panes})};
-    if(url.pathname==='/api/bot')data={bot:b,messages:[{id:q.id,at:start,role:'bot',text:'',question:q}],requirements:[],asks:[],tryNow:[],details:{}};
+    if(url.pathname==='/api/bot'){
+      await new Promise(r=>setTimeout(r,60));
+      data={bot:b,messages:[{id:earlier.id,at:start-1000,role:'bot',text:'',question:earlier}, ...Array.from({length:65},(_,i)=>({id:'filler-'+i,role:'bot',text:'Existing conversation '+i,at:start-100+i})),{id:q.id,at:start+100,role:'bot',text:'',question:q}],requirements:[],asks:[],tryNow:[],details:{}};
+    }
     if(url.pathname==='/api/feed')data={pane:p,ask:{id:feedQuestionId,kind:'question',title:'Pick the terminal version',options:[{key:'test',label:'Test version'},{key:'old',label:'Old version'}]},events:[{kind:'assistant',text:'Before the question',at:start}],reachedStart:true};
     return route.fulfill({json:data});
   });
@@ -51,11 +55,13 @@ test('phone tabs show exact pending questions before recent conversations; navig
   await page.locator('header .back').click();await waiting.waitFor();
   await page.locator('main [data-tab=bots]').click();
   await waiting.locator('[data-question-id="q-b"]').waitFor();
-  assert.equal(await waiting.locator('button').count(),1);
+  assert.equal(await waiting.locator('button').count(),2);
   assert.deepEqual(await page.locator('main .mobile-inbox-recent [data-bot]').evaluateAll(nodes=>nodes.map(el=>el.dataset.bot)),['bbbbbbbbbbbb']);
-  await waiting.locator('button').click();
+  await waiting.locator('[data-question-id="q-b"]').click();
   await page.waitForFunction(()=>document.activeElement?.dataset.qid==='q-b');
   await page.locator('header .back').click();await waiting.locator('[data-question-id="q-b"]').waitFor();
+  await waiting.locator('[data-question-id="q-earlier"]').click();
+  await page.waitForFunction(()=>document.activeElement?.dataset.qid==='q-earlier');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(writes.filter(x=>!['/api/presence','/api/visit','/api/usage'].includes(x)),[]);
   assert.deepEqual(errors,[]);
