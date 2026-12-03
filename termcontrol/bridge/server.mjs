@@ -44,6 +44,7 @@ import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLoca
 import { ownerUser } from './accounts.mjs';
 import { SiteConsentHost, discoverSiteConsentServers } from './site-consent-host.mjs';
 import { createSiteConsentHttp } from './site-consent-http.mjs';
+import { createOwnerNoteHost } from './plan-owner-note-host.mjs';
 import { createSiteConsentLaunch, localConsentPreparation, CONSENT_BOT } from './site-consent-launch.mjs';
 import { findOwnerWords } from './owner-words.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
@@ -161,6 +162,7 @@ const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,l
   set:setTimeout,clear:clearTimeout,onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const maintenanceAdmission = createMaintenanceAdmission();
 const currentUser = (req) => authenticatedUser(req, { readOnly: maintenanceAdmission.snapshot().sealed });
+const ownerNoteHost = createOwnerNoteHost({currentUser,maintenanceAdmission});
 let maintenanceDrain = null;
 const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOString(), get automatic_actions(){return {...automatic.status(),maintenance:maintenanceDrain};},
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
@@ -1396,6 +1398,7 @@ const handle = async (req, res) => {
     if (made.error) return json(res, 400, made);
     return json(res, 200, { ok: true, ...made, ...subfolders(made.folder) });
   }
+  if (await ownerNoteHost(req,res,url)) return;
   if (await handlePushRoutes(req, res, url, { push, readJson, json, maintenanceAdmission, currentUser })) return;
   // The shared skill library (TF-096 part 8): bots suggest, the operator approves.
   // The bots' browser (TF-096 part 8): watch from the phone, teach a task at the PC.
