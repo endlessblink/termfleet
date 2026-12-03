@@ -6319,10 +6319,12 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     if (mine === view && document.visibilityState !== 'hidden') render();
   };
   window.addEventListener('focus', refreshWhenVisible);
+  window.addEventListener('online', refreshWhenVisible);
   window.addEventListener('pageshow', refreshWhenVisible);
   document.addEventListener('visibilitychange', refreshWhenVisible);
   releaseChatWake = () => {
     window.removeEventListener('focus', refreshWhenVisible);
+    window.removeEventListener('online', refreshWhenVisible);
     window.removeEventListener('pageshow', refreshWhenVisible);
     document.removeEventListener('visibilitychange', refreshWhenVisible);
     releaseChatWake = null;
