@@ -158,7 +158,7 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
    </label>)}
   </div>;
 
- return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose();}}>
+ return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)event.preventDefault();}}>
   <form ref={formRef} className="new-agent-dialog" role="dialog" aria-modal="true" aria-labelledby="new-agent-title" onSubmit={event=>{event.preventDefault();void submit();}}>
    <header className="new-agent-head">
     <h2 id="new-agent-title">New agent</h2>
