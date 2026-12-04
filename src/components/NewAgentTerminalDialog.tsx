@@ -207,7 +207,7 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
     </>}
     {step===2&&<>
      <p className="new-agent-context"><span className="new-agent-mark small" data-provider={provider} aria-hidden="true">{agent.mark}</span>{agent.name}<span className="new-agent-context-in">in</span>{projectName}</p>
-     <label className="new-agent-field">Work to start<textarea data-autofocus rows={4} value={mission} onChange={event=>setMission(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void submit();}}} placeholder="What should this agent work on?"/></label>
+     <label className="new-agent-field">Work to start<textarea data-autofocus dir="auto" rows={4} value={mission} onChange={event=>setMission(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void submit();}}} placeholder="What should this agent work on?"/></label>
      <div className="new-agent-options">
       <div className="new-agent-option"><span>Workspace</span>{segmented('Workspace',isolation,[['shared-worktree','This project folder'],['dedicated-worktree','Separate Git worktree']],value=>setIsolation(value as WorkstreamIsolationMode),value=>createFolder&&value==='dedicated-worktree')}</div>
       <div className="new-agent-option"><span>Runs as</span>{segmented('Launch',profile,[['terminal','Interactive terminal'],['headless','Headless']],value=>setProfile(value as WorkstreamLaunchProfile))}</div>
