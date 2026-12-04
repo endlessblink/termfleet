@@ -124,3 +124,32 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
  display:block;max-width:100%;padding-top:3px;white-space:normal;overflow-wrap:anywhere;
  font-size:11px;color:var(--muted)
 }
+
+/* Approved desktop conversation scale. Do not restyle the native app's outer rails. */
+@media (min-width:1000px) {
+ body.chat {--tf-desktop-measure:640px;--tf-composer-radius:14px;--tf-composer-inset:5px}
+ body.chat:not(.bot-view) #main{
+   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+   padding-inline:0;margin-inline:auto;
+ }
+ body.bot-view #main .bot-feed{
+   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+   margin-inline:auto;
+ }
+ body.chat:not(.bot-view) .composer, body.bot-view .bot-composer{
+   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+   margin-inline:auto;border-radius:var(--tf-composer-radius);
+ }
+ body.chat .composer :is(button.send,.bot-send):not([data-stop=true]){
+   border-radius:calc(var(--tf-composer-radius) - var(--tf-composer-inset))!important;
+   background:transparent;color:var(--accent);border-color:transparent;
+ }
+ body.chat .composer :is(button.send,.bot-send):not([data-stop=true]):not(:disabled):is(:hover,:focus-visible){
+   background:var(--surface-2);border-color:var(--line);
+ }
+ body.chat:not(.bot-view) #main :is(pre,code,.msg-link){overflow-wrap:anywhere}
+ body.chat:not(.bot-view) #main .msg:not(.user) .bubble{
+   background:transparent;border-color:transparent;
+ }
+ body.chat:not(.bot-view) #main .msg:not(.user){border-bottom:1px solid var(--line);padding-bottom:14px}
+}
