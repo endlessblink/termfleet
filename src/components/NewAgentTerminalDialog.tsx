@@ -30,6 +30,7 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
  const groups=useWorkspaceStore(state=>state.groups);
  const projects=useMemo(()=>groups.filter(group=>group.projectRoot),[groups]);
  const [step,setStep]=useState(0);
+ const [chooseType,setChooseType]=useState(Boolean(onNewBot));
  const [provider,setProvider]=useState<AgentProvider>(rememberedProvider);
  const [availability,setAvailability]=useState<Partial<Record<AgentProvider,AgentProviderAvailability>>>({});
  const [path,setPath]=useState(()=>useWorkspaceStore.getState().projectRoot??'');
@@ -81,7 +82,7 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
  useEffect(()=>{
   const target=bodyRef.current?.querySelector<HTMLElement>('[data-autofocus]')??bodyRef.current?.querySelector<HTMLElement>('input:checked,input,textarea,button');
   target?.focus({preventScroll:true});
- },[step,createFolder]);
+ },[step,createFolder,chooseType]);
 
  const browse=async()=>{
   try {const selected=await invoke<string|null>('fs_pick_project_folder',{currentPath:path||null});if(selected)setPath(selected);}catch(error){setError(String(error));}
@@ -99,6 +100,7 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
   setError('');setStep(target);
  };
  const submit=async()=>{
+  if(chooseType)return;
   if(step<STEPS.length-1){goTo(step+1);return;}
   if(submitting.current)return;
   submitting.current=true;setBusy(true);setError('');
@@ -161,20 +163,24 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
  return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)event.preventDefault();}}>
   <form ref={formRef} className="new-agent-dialog" role="dialog" aria-modal="true" aria-labelledby="new-agent-title" onSubmit={event=>{event.preventDefault();void submit();}}>
    <header className="new-agent-head">
-    <h2 id="new-agent-title">New agent</h2>
-    <ol className="new-agent-steps" aria-label="Steps">
+    <h2 id="new-agent-title">{chooseType?"Create new":"New agent run"}</h2>
+    {!chooseType&&<ol className="new-agent-steps" aria-label="Steps">
      {STEPS.map((label,index)=><li key={label} data-state={index===step?'current':index<step?'done':'todo'}>
       <button type="button" disabled={busy} aria-current={index===step?'step':undefined} onClick={()=>goTo(index)}>
        <span className="new-agent-step-label">{label}</span>
        <span className="new-agent-step-value">{index<=step||index===0?summaries[index]:' '}</span>
       </button>
      </li>)}
-    </ol>
+    </ol>}
    </header>
    <fieldset disabled={busy} className="new-agent-body" ref={bodyRef}>
     <div key={step} className="new-agent-pane">
-    {step===0&&<>
-     <div className="new-agent-type"><p className="new-agent-lede">Who should do the work?</p>{onNewBot&&<button type="button" onClick={onNewBot}>New chat bot</button>}</div>
+    {chooseType&&<div className="new-agent-type" aria-label="What to create">
+     <button type="button" data-autofocus onClick={onNewBot}><strong>New chat bot</strong><small>Start a conversation in Bots</small></button>
+     <button type="button" onClick={()=>setChooseType(false)}><strong>New agent run</strong><small>Run a task in a terminal or in the background</small></button>
+    </div>}
+    {!chooseType&&step===0&&<>
+     <p className="new-agent-lede">Who should do the work?</p>
      <div className="new-agent-agents" role="radiogroup" aria-label="Agent">
       {AGENTS.map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
        <input type="radio" name="agent" value={item.id} checked={provider===item.id} onChange={()=>{setProvider(item.id);setError('');}} onDoubleClick={()=>goTo(1)} aria-describedby={`agent-line-${item.id}`}/>
@@ -217,10 +223,10 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
    </fieldset>
    {error&&<p role="alert" className="new-agent-error">{error}</p>}
    <footer className="new-agent-buttons">
-    {step>0?<button type="button" className="new-agent-back" disabled={busy} onClick={()=>{setError('');setStep(step-1);}}>Back</button>:<span/>}
+    {!chooseType&&(step>0||onNewBot)?<button type="button" className="new-agent-back" disabled={busy} onClick={()=>{setError('');if(step>0)setStep(step-1);else setChooseType(true);}}>Back</button>:<span/>}
     <span className="new-agent-actions">
      <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-     <button type="submit" className="new-agent-primary" disabled={busy}>{step<STEPS.length-1?'Continue':busy?'Starting…':provider==='shell'?'Open terminal':`Start ${agent.name}`}</button>
+     {!chooseType&&<button type="submit" className="new-agent-primary" disabled={busy}>{step<STEPS.length-1?'Continue':busy?'Starting…':profile==='terminal'?(provider==='shell'?'Open terminal on map':`Open ${agent.name} in terminal`):`Run ${agent.name} in background`}</button>}
     </span>
    </footer>
   </form>
