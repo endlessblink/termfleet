@@ -100,7 +100,6 @@
 .new-agent-actions { display: flex; gap: 8px; }
 .new-agent-dialog .new-agent-primary { min-width: 112px; height: 40px; padding: 0 18px; border: 1px solid var(--btn-primary-border); border-radius: 12px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-size: 14px; font-weight: 500; }
 .new-agent-dialog .new-agent-primary:hover { background: var(--btn-primary-bg-hover); border-color: var(--btn-primary-border-hover); }
-.new-agent-dialog .new-agent-primary:hover:not(:disabled) { background: var(--accent-hi); }
 .new-agent-dialog .new-agent-back { border-color: transparent; background: none; color: var(--text-2); }
 .new-agent-actions > button:not(.new-agent-primary) { border-color: transparent; color: var(--text-2); }
 
