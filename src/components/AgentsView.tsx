@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup, OPEN_CREATE_BOT_EVENT, takePendingCreateBot } from "../lib/botsDirectory";
-import { useWorkspaceStore } from "../stores/workspace";
+import { terminalPaneIdsOf, useWorkspaceStore } from "../stores/workspace";
 import { focusTerminal } from "../lib/terminalNavigationActions";
 import { forwardFileDrops } from "../lib/agentsFileDrop";
 // The agent list and chat, built into TermFleet. It is the same page the phone
@@ -64,10 +64,11 @@ export function AgentsView() {
       if (typeof id !== "string") return;
       const store = useWorkspaceStore.getState();
       for (const tab of store.tabs) {
-        const pane = tab.terminals.find(candidate => `terminal-${tab.id}-${candidate.paneId}` === id);
-        if (!pane) continue;
+        // A daemon session created from the wizard exists before its native pane is mounted.
+        const paneId = terminalPaneIdsOf(tab.splitLayout).find(candidate => `terminal-${tab.id}-${candidate}` === id);
+        if (!paneId) continue;
         store.setWorkspaceMode("canvas");
-        focusTerminal(tab.id, pane.paneId);
+        focusTerminal(tab.id, paneId);
         return;
       }
     };
