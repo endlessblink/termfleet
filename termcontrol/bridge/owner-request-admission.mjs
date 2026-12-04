@@ -56,7 +56,14 @@ export function queueStandaloneOwnerRequest(bots, id, { bot, msg, items, words, 
   // This binds the newer message as its own intent, not as approval for the
   // older one. Recovery still validates the complete, exact owner span.
   const extendBatch = pending.some(row => row.ownerAdmission?.version === 1 && !row.ownerAdmission.claimId && !row.ownerAdmission.hold);
-  const shouldQueue = bots.closing ? extendBatch : busy || pending.some(row => row.ownerAdmissionHold);
+  // Only an actual, currently executing owner-workflow turn can make this
+  // a prospective grant lane. Being behind a chat reply or a routine does
+  // not turn conversation into protected task intake.
+  const live=bots.read(id), claim=live?.ownerTaskReturn;
+  const ownerWork=Boolean(busy?.ownerReturnClaimId && claim?.claimId===busy.ownerReturnClaimId &&
+    claim.state==='executing' && claim.helperReturn?.issuingTurnId===busy.turnId &&
+    live.inflight?.workflowScope?.claimId===claim.claimId);
+  const shouldQueue = bots.closing ? extendBatch : ownerWork || pending.some(row => row.ownerAdmissionHold);
   if (owner && ownerRecorded && items.length && scopeIntent === null && shouldQueue
     && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
     && providers.includes(bot.provider) && bot.active === 'codex'

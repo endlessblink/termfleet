@@ -2318,6 +2318,14 @@ export class Bots {
     const ownerQueue = queueStandaloneOwnerRequest(this, id, { bot, msg, items, words: forBrain, owner, ownerRecorded,
       scopeIntent, asked, replied, list, pictures, attached, said: said0 });
     if (ownerQueue) return ownerQueue;
+    // Reply admission is its own durable decision, independent of whether an
+    // optional owner workflow (or a regular answer) occupies the active turn.
+    const ordinaryArrival = owner && ownerRecorded && scopeIntent===null && !questionClaim
+      && this.read(id)?.ownerTaskReturn?.messageId !== msg.id;
+    const arrival = ordinaryArrival ? {
+      ordinaryArrival: { messageId: msg.id, generationId:bot.generationId, wordsSha256:crypto.createHash('sha256').update(forBrain).digest('hex') },
+      ...(this.closing ? {ordinaryShutdown:true} : {})
+    } : {};
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
         const pendingSide = this.sides.get(id);
@@ -2329,20 +2337,12 @@ export class Bots {
         return { ok: true, message: msg, queued: receipt.state === 'queued' || receipt.retained === true, correction: true, receipt };
       }
       if (!shouldUseSideReply(said0, { pictures, attached })) {
-        return this.waitInLine(id, msg, items, forBrain);
+        return this.waitInLine(id, msg, items, forBrain, arrival);
       }
       this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
       return { ok: true, message: msg, queued: true, side: true };
     }
-    // The existing normal ingress may send plain work without a protected
-    // workflow grant. Record that decision on the same exact waiting row;
-    // never infer a grant from a queued message after restart.
-    const ordinaryArrival = owner && ownerRecorded && scopeIntent===null && !questionClaim
-      && (this.closing || !this.running.has(id)) && this.read(id)?.ownerTaskReturn?.messageId !== msg.id;
-    return this.waitInLine(id, msg, items, forBrain, ordinaryArrival ? {
-      ordinaryArrival: { messageId: msg.id, generationId:bot.generationId, wordsSha256:crypto.createHash('sha256').update(forBrain).digest('hex') },
-      ...(this.closing ? {ordinaryShutdown:true} : {})
-    } : {});
+    return this.waitInLine(id, msg, items, forBrain, arrival);
   }
 
   /** His message is an entry in the one waiting list, and that is all: it starts the next turn there is. */
