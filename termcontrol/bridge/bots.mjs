@@ -23,6 +23,7 @@ import { isInternalCheckError } from '../app/internal-check-state.mjs';
 import { stateOf } from './orchestrate.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
+import { hasWaitingOwner } from './waiting-owner-alert.mjs';
 import { pendingChatQuestions, questionStates, withQuestionStates, consentQuestion } from './question-state.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './bot-requirements-command.mjs';
 import { statedRules, withRules } from './stated-rules.mjs';
@@ -2569,7 +2570,7 @@ export class Bots {
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
     // held on purpose behind an open question. Only a message of his own starts the clock; held internal items never raise it.
-    const ownWaiting = (this.queues.get(id) || []).some(text => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(text)));
+    const ownWaiting = hasWaitingOwner(this.queues.get(id) || [], this.queues.entries(id), () => this.strictTaskChat(id));
     if (!ownWaiting) { this.stuckSince.delete(id); this.drain(id); return true; }
     const since = this.stuckSince.get(id) ?? this.now();
     this.stuckSince.set(id, since);

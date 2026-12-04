@@ -69,3 +69,20 @@ test('an explicit answer saved before queue write failure never gets a false suc
  assert.equal(restarted.read(id).ownerTaskReturn??null,null)
  assert.equal(drain(),0)
 })
+
+test('an exact saved owner answer is not hidden from the waiting alarm by its question prefix',t=>{
+ const {bots,id}=setup(t)
+ const card=bots.append(id,{role:'bot',question:{text:'Which colour?',options:['Red','Blue']}})
+ bots.running.set(id,{task:'unrelated turn'})
+ const reply=bots.send(id,'',{owner:true,answerTo:card.id,questionAnswer:{kind:'choice',optionId:card.id+':0'}})
+ assert.equal(reply.queued,true)
+ bots.running.delete(id)
+ let tick=Date.now()
+ bots.now=()=>tick
+ bots.kick(id)
+ tick+=4*60_000
+ bots.kick(id)
+ bots.kick(id)
+ const alerts=bots.messages(id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text))
+ assert.equal(alerts.length,1,'a kept owner answer starts the waiting alarm exactly once')
+})
