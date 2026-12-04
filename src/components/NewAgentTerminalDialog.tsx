@@ -31,7 +31,7 @@ export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClos
  const projects=useMemo(()=>groups.filter(group=>group.projectRoot),[groups]);
  const [step,setStep]=useState(0);
  const [chooseType,setChooseType]=useState(Boolean(onNewBot));
- const [provider,setProvider]=useState<AgentProvider>(rememberedProvider);
+ const [provider,setProvider]=useState<AgentProvider>(()=>{const saved=rememberedProvider();return saved==='shell'&&onNewBot?'claude':saved;});
  const [availability,setAvailability]=useState<Partial<Record<AgentProvider,AgentProviderAvailability>>>({});
  const [path,setPath]=useState(()=>useWorkspaceStore.getState().projectRoot??'');
  const [createFolder,setCreateFolder]=useState(false);
@@ -178,12 +178,12 @@ export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClos
     <div key={step} className="new-agent-pane">
     {chooseType&&<div className="new-agent-type" aria-label="What to create">
      <button type="button" data-autofocus onClick={onNewBot}><strong>New chat bot</strong><small>Start a conversation in Bots</small></button>
-     <button type="button" onClick={()=>setChooseType(false)}><strong>New terminal</strong><small>Run commands yourself or give an agent a task</small></button>
+     <button type="button" onClick={()=>setChooseType(false)}><strong>New terminal</strong><small>Start a terminal with the agent you choose</small></button>
     </div>}
     {!chooseType&&step===0&&<>
-     <p className="new-agent-lede">Run commands yourself or pick an agent to do a task.</p>
+     <p className="new-agent-lede">{onNewBot?'Choose an agent for the terminal.':'Run commands yourself or pick an agent to do a task.'}</p>
      <div className="new-agent-agents" role="radiogroup" aria-label="Agent">
-      {AGENTS.map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
+      {AGENTS.filter(item=>!onNewBot||item.id!=='shell').map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
        <input type="radio" name="agent" value={item.id} checked={provider===item.id} onChange={()=>{setProvider(item.id);setError('');}} onDoubleClick={()=>goTo(1)} aria-describedby={`agent-line-${item.id}`}/>
        <span className="new-agent-mark" aria-hidden="true">{item.mark}</span>
        <span className="new-agent-agent-text"><span className="new-agent-agent-name">{item.id==='shell'?'Run commands myself':item.name}</span><span id={`agent-line-${item.id}`} className="new-agent-agent-line">{item.line}</span></span>
