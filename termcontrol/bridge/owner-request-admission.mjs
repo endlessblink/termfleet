@@ -63,7 +63,14 @@ export function queueStandaloneOwnerRequest(bots, id, { bot, msg, items, words, 
   const ownerWork=Boolean(busy?.ownerReturnClaimId && claim?.claimId===busy.ownerReturnClaimId &&
     claim.state==='executing' && claim.helperReturn?.issuingTurnId===busy.turnId &&
     live.inflight?.workflowScope?.claimId===claim.claimId);
-  const shouldQueue = bots.closing ? extendBatch : ownerWork || pending.some(row => row.ownerAdmissionHold);
+  // A specifically admitted batch already persisted in the preflight slot
+  // is also protected, before the model turn owns a workflow claim. A later
+  // owner request must remain separate; it cannot amend that saved batch.
+  const ownerPreflight=Boolean(busy?.ownerQueueEntryId && claim?.state==='accepted' &&
+    claim.helperReturn?.state==='granted' && !claim.helperReturn.issuingTurnId &&
+    claim.queuedOwner?.entryId===busy.ownerQueueEntryId && live.inflight?.ownerQueueEntryId===busy.ownerQueueEntryId &&
+    !live.inflight.issuingTurnId);
+  const shouldQueue = bots.closing ? extendBatch : ownerWork || ownerPreflight || pending.some(row => row.ownerAdmissionHold);
   if (owner && ownerRecorded && items.length && scopeIntent === null && shouldQueue
     && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
     && providers.includes(bot.provider) && bot.active === 'codex'
