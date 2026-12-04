@@ -51,7 +51,13 @@ export function queuedOwnerIntent(bots, id, msg, items, words) {
 export function queueStandaloneOwnerRequest(bots, id, { bot, msg, items, words, owner, ownerRecorded, scopeIntent,
   asked, replied, list, pictures, attached, said }) {
   const busy = bots.running.get(id);
-  if (owner && ownerRecorded && items.length && scopeIntent === null && !bots.closing && (busy || bots.queues.entries(id,['open']).some(row => row.ownerAdmissionHold))
+  const pending = bots.queues.entries(id,['open']);
+  // During shutdown, extend only an already saved standalone-owner batch.
+  // This binds the newer message as its own intent, not as approval for the
+  // older one. Recovery still validates the complete, exact owner span.
+  const extendBatch = pending.some(row => row.ownerAdmission?.version === 1 && !row.ownerAdmission.claimId && !row.ownerAdmission.hold);
+  const shouldQueue = bots.closing ? extendBatch : busy || pending.some(row => row.ownerAdmissionHold);
+  if (owner && ownerRecorded && items.length && scopeIntent === null && shouldQueue
     && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
     && providers.includes(bot.provider) && bot.active === 'codex'
     && (bot.fallback === null || providers.includes(bot.fallback) && bot.fallback !== bot.provider)
