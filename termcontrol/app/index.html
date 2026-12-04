@@ -1800,7 +1800,7 @@ body.show-removed .bots-home .removed-bots{display:block!important}
 .fleet-menu .fm-item:hover,.fleet-menu .fm-item:focus-visible{background:var(--q-hover);outline:none}
 .bot-head-actions .head-new,.bot-head-actions .head-search,.bot-head-actions .head-manage{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--q-mid);font:13.5px var(--ui);cursor:pointer}
 .bot-head-actions .head-new{padding:0 12px;border:1px solid var(--btn-primary-border);background:var(--btn-primary-bg);color:var(--btn-primary-fg)}
-body[data-desktop-create] .bot-head-actions .head-new,body[data-desktop-create] .fleet-new-bot,body[data-desktop-create] .new-bot{display:none!important}
+body[data-desktop-create] .bot-head-actions .head-new,body[data-desktop-create] .fleetbar>.global-new-agent,body[data-desktop-create] .fleet-new-bot,body[data-desktop-create] .new-bot{display:none!important}
 .bot-head-actions .head-new:hover{background:var(--btn-primary-bg-hover);border-color:var(--accent)}
 .bot-head-actions .head-more{display:none}
 /* TF-224 routine note (his yes on routine-row-after-phone.png) */
@@ -5516,6 +5516,7 @@ window.addEventListener('message',e=>{
   if(window.parent===window || e.source!==window.parent)return;
   const d=e.data;
   if(insidePcApp && d?.termfleetDesktop==='single-create-entry'){document.body.dataset.desktopCreate='1';return;}
+  if(insidePcApp && d?.termfleetDesktop==='open-new-terminal'){fleetAct('terminals','.global-new-agent');return;}
   if(insidePcApp && d?.termfleetDesktop==='open-new-bot'){
     if(document.querySelector('dialog.bot-steps[open]'))return;
     const current=lastFleetData?.bots;

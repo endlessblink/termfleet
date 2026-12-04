@@ -75,10 +75,10 @@ export function WorkbenchHeader() {
   const closeNewAgent = useCallback(() => setNewAgentOpen(false), []);
   const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
   const botsEnabled = usePluginEnabled("termcontrol");
-  const openBotCreator = useCallback(() => {
+  const openTermControlCreator = useCallback((command: "open-new-bot" | "open-new-terminal") => {
     setNewAgentOpen(false);
     setWorkspaceMode("agents");
-    openCreateBotInAgents();
+    openCreateBotInAgents(command);
   }, [setWorkspaceMode]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const closePlugins = useCallback(() => setPluginsOpen(false), []);
@@ -657,7 +657,7 @@ export function WorkbenchHeader() {
 
   return (
     <header className="workbench-header" style={styles.header}>
-      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} onNewBot={botsEnabled ? openBotCreator : undefined} />}
+      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} onNewBot={botsEnabled ? () => openTermControlCreator("open-new-bot") : undefined} onNewTerminal={botsEnabled ? () => openTermControlCreator("open-new-terminal") : undefined} />}
       <span
         className="workbench-header-context"
         style={styles.contextCrumb}
@@ -820,7 +820,7 @@ export function WorkbenchHeader() {
         title={botsEnabled ? "New bot or agent" : "New agent (Ctrl Alt N)"}
         aria-label={botsEnabled ? "New bot or agent" : "New agent"}
         disabled={!botsEnabled && !agentProvidersPluginEnabled}
-        onClick={() => agentProvidersPluginEnabled ? setNewAgentOpen(true) : openBotCreator()}
+        onClick={() => agentProvidersPluginEnabled ? setNewAgentOpen(true) : openTermControlCreator("open-new-bot")}
       >
         <Plus size={18} strokeWidth={1.7} />
       </button>

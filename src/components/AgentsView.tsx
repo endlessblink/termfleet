@@ -64,9 +64,9 @@ export function AgentsView() {
   const [slow, setSlow] = useState(false);
   const flushCreateBot = () => {
     const frame = frameRef.current?.contentWindow;
-    if (frame && takePendingCreateBot()) {
-      frame.postMessage({ termfleetDesktop: "open-new-bot" }, AGENTS_ORIGIN);
-    }
+    if (!frame) return;
+    const request = takePendingCreateBot();
+    if (request) frame.postMessage({ termfleetDesktop: request }, AGENTS_ORIGIN);
   };
   useEffect(() => {
     if (!loaded) return;

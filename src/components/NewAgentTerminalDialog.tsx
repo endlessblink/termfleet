@@ -26,7 +26,7 @@ function rememberedProvider():AgentProvider {
 }
 const tail=(path:string)=>path.split('/').filter(Boolean).slice(-3).join('/');
 
-export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNewBot?:()=>void}) {
+export function NewAgentTerminalDialog({onClose,onNewBot,onNewTerminal}:{onClose:()=>void;onNewBot?:()=>void;onNewTerminal?:()=>void}) {
  const groups=useWorkspaceStore(state=>state.groups);
  const projects=useMemo(()=>groups.filter(group=>group.projectRoot),[groups]);
  const [step,setStep]=useState(0);
@@ -177,6 +177,7 @@ export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNe
     <div key={step} className="new-agent-pane">
     {chooseType&&<div className="new-agent-type" aria-label="What to create">
      <button type="button" data-autofocus onClick={onNewBot}><strong>New chat bot</strong><small>Start a conversation in Bots</small></button>
+     {onNewTerminal&&<button type="button" onClick={onNewTerminal}><strong>New terminal in TermUI</strong><small>Open a terminal from the conversation view</small></button>}
      <button type="button" onClick={()=>setChooseType(false)}><strong>New agent run</strong><small>Run a task in a terminal or in the background</small></button>
     </div>}
     {!chooseType&&step===0&&<>

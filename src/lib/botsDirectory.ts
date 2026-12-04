@@ -60,13 +60,14 @@ export function takePendingCleanup(): string | null {
 }
 
 export const OPEN_CREATE_BOT_EVENT = "termfleet:open-create-bot";
-let pendingCreateBot = false;
-export function openCreateBotInAgents() {
-  pendingCreateBot = true;
+type CreateInTermControl = "open-new-bot" | "open-new-terminal";
+let pendingCreateBot: CreateInTermControl | null = null;
+export function openCreateBotInAgents(command: CreateInTermControl) {
+  pendingCreateBot = command;
   window.dispatchEvent(new Event(OPEN_CREATE_BOT_EVENT));
 }
 export function takePendingCreateBot() {
   const pending = pendingCreateBot;
-  pendingCreateBot = false;
+  pendingCreateBot = null;
   return pending;
 }
