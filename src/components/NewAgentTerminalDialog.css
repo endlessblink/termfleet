@@ -4,14 +4,13 @@
 /* Header: the title and a three-part step rail that doubles as a running summary. */
 .new-agent-head { padding: 20px 24px 0; border-bottom: 1px solid var(--border-default); }
 .new-agent-head h2 { margin: 0 0 16px; font-size: 18px; font-weight: 500; }
-.new-agent-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.new-agent-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.new-agent-steps li { position: relative; min-width: 0; }
 .new-agent-dialog .new-agent-steps button { position: relative; display: grid; gap: 2px; width: 100%; padding: 0 0 14px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.new-agent-steps button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--border-default); transition: background-color 200ms ease-out; }
-.new-agent-steps [data-state="done"] button::after { background: var(--border-default); }
-.new-agent-steps [data-state="current"] button::after { background: var(--accent-fill); }
+.new-agent-steps [data-state="current"]::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--accent-fill); pointer-events: none; }
 .new-agent-step-label { font-size: 12px; font-weight: 400; color: var(--text-3); }
 .new-agent-steps [data-state="current"] .new-agent-step-label { color: var(--text-2); }
-.new-agent-step-value { overflow: hidden; font-size: 13px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+.new-agent-step-value { min-block-size: 1.25em; overflow: hidden; font-size: 13px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
 .new-agent-steps [data-state="current"] .new-agent-step-value { color: var(--text-1); }
 .new-agent-steps [data-state="todo"] .new-agent-step-value { color: var(--text-disabled); }
 .new-agent-dialog .new-agent-steps button:hover:not(:disabled) { background: none; }
