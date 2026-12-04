@@ -19,7 +19,7 @@ test('desktop-needed notice leaves legacy project and stale dialog behavior inta
     const u=new URL(route.request().url());
     if(u.origin!=='https://test.example.invalid')return route.abort();
     if(u.pathname==='/')return route.fulfill({contentType:'text/html',body:html});
-    if(u.pathname==='/api/panes')return route.fulfill({json:{panes:[p],groups:[g],daemon:true}});
+    if(u.pathname==='/api/panes')return route.fulfill({json:{panes:(variant==='generic'?[]:[p]),groups:(variant==='generic'?[]:[g]),daemon:true}});
     if(u.pathname==='/api/projects') {
      catalogSeen++;
      if(variant==='closed')await late.promise;
@@ -30,12 +30,12 @@ test('desktop-needed notice leaves legacy project and stale dialog behavior inta
    });
    try{
     await page.goto('https://test.example.invalid/');
-    if(variant==='legacy')await page.locator('.mobile-inbox-projects > summary').click();
-    await page.locator(variant==='legacy'?'.addagent[data-project-id="desk-id"]':'.global-new-agent').click();
+    await page.locator('.global-new-agent').click();
     const d=page.locator('.newagent');
     if(variant==='legacy'){
      await d.locator('option[value=desk-id]').waitFor({state:'attached'});
-     assert.equal(await d.locator('select').inputValue(),'desk-id');
+     assert.equal(await d.locator('select').inputValue(),'');
+     await d.locator('select').selectOption('desk-id');
      await d.locator('textarea').fill('Synthetic approval');
      assert.equal(await d.locator('.go').isDisabled(),false);
      await d.locator('.go').click();

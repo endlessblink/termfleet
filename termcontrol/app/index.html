@@ -2268,7 +2268,7 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
 <script type="module">
-import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting, renderArchive } from '/app/mobile-inbox.mjs';
+import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting, renderArchive, legacyLaunchProjects } from '/app/mobile-inbox.mjs';
 import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
 import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
@@ -2639,11 +2639,12 @@ document.addEventListener('click',async e=>{
   const plus=e.target.closest?.('.addagent,[data-managed-terminal-entry]');if(!plus)return;
   if(document.querySelector('.newagent-back'))return;
   const openFromShared=plus.hasAttribute('data-managed-terminal-entry');
+  const mobileGlobal=plus.classList.contains('mobile-create') && !plus.dataset.projectId;
   e.preventDefault();e.stopPropagation();
   const back=document.createElement('div');back.className='newagent-back';
   back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('New agent','סוכן חדש')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div><fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
   const form=back.querySelector('form'),picker=form.querySelector('select'),task=form.querySelector('textarea'),go=form.querySelector('.go'),err=form.querySelector('.err'),providers=form.querySelector('.providers');
-  let catalog=null,starting=false,unconfirmed=false,legacyProject=null,attemptId=null;
+  let catalog=null,starting=false,unconfirmed=false,useLegacyProject=false,attemptId=null;
   const recheck=document.createElement('button');
   recheck.type='button';recheck.className='cancel launch-recheck';recheck.hidden=true;
   recheck.textContent=ui('Check this attempt','בדיקת ניסיון הפתיחה');
@@ -2660,30 +2661,25 @@ document.addEventListener('click',async e=>{
   const close=()=>{document.removeEventListener('keydown',keys);window.visualViewport?.removeEventListener('resize',fitDialog);window.visualViewport?.removeEventListener('scroll',fitDialog);window.removeEventListener('resize',fitDialog);back.remove();if(plus.isConnected)plus.focus();};
   const keys=event=>{if(event.key==='Escape' && !starting){event.preventDefault();close();}if(event.key==='Tab'){const focusable=[...form.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled && el.getClientRects().length),first=focusable[0],last=focusable.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}};
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
-  const updateNeeded=plus.classList.contains('mobile-create')?ui('Open TermFleet on your computer and make sure it is up to date.','פתח את TermFleet במחשב וודא שהיא מעודכנת.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
+  const updateNeeded=mobileGlobal?ui('Global project creation needs the updated TermFleet app.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
   const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
   const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
-  const legacyChoice=()=>{
-    if(!plus.dataset.projectId)return null;
-    const all=[...fleetPaneRecords.values()],owned=all.filter(p=>p.mapGroupId===plus.dataset.projectId && p.cwd && p.alive!==false);
-    if(!owned.length || new Set(owned.map(p=>p.cwd)).size!==1 || new Set(owned.map(p=>p.project)).size!==1)return null;
-    const project=owned[0].project;
-    if(all.some(p=>p.project===project && p.mapGroupId!==plus.dataset.projectId))return null;
-    return {id:plus.dataset.projectId,name:plus.dataset.project || project,cwd:owned[0].cwd,project};
-  };
+  const legacyChoices=()=>legacyLaunchProjects([...fleetPaneRecords.values()],{
+    groupId:plus.dataset.projectId,name:plus.dataset.project,allowPicker:mobileGlobal
+  });
   const paintCatalog=()=>{
     picker.replaceChildren(new Option(ui('Choose a project','בחירת פרויקט'),''),...catalog.projects.map(project=>new Option(project.name,project.id)));
-    picker.value=plus.dataset.projectId || '';picker.disabled=Boolean(legacyProject);
+    picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;
     for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.name));providers.append(label);}
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
   };
   const olderBridge=()=>{
-    const selected=legacyChoice();
-    if(!selected)return showUnavailable(updateNeeded);
-    legacyProject=selected.project;
-    catalog={ready:true,projects:[selected],providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
-    paintCatalog();task.focus();
+    const projects=legacyChoices();
+    if(!projects.length)return showUnavailable(updateNeeded);
+    useLegacyProject=true;
+    catalog={ready:true,projects,providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
+    paintCatalog();if(mobileGlobal)picker.focus();else task.focus();
   };
   const validLaunchChild=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(id);
   const uncertainText=()=>ui('The new terminal was not confirmed. Your prompt is kept here. Check this attempt or look in TermFleet before retrying.','פתיחת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו את ניסיון הפתיחה או במפת TermFleet לפני ניסיון נוסף.');
@@ -2705,9 +2701,13 @@ document.addEventListener('click',async e=>{
   picker.onchange=sync;task.oninput=sync;
   form.onsubmit=async event=>{
     event.preventDefault();if(go.disabled || starting)return;
-    if(legacyProject && legacyChoice()?.project!==legacyProject){go.disabled=true;err.textContent=ui('That project changed. Refresh before starting.','הפרויקט השתנה. רעננו לפני פתיחת סוכן.');return;}
+    const expected=catalog?.projects.find(p=>p.id===picker.value);
+    const legacy=useLegacyProject?legacyChoices().find(p=>p.id===picker.value):null;
+    if(useLegacyProject && (!legacy || legacy.project!==expected?.project || legacy.cwd!==expected?.cwd)){
+      go.disabled=true;err.textContent=ui('That project changed. Refresh before starting.','הפרויקט השתנה. רעננו לפני פתיחת סוכן.');return;
+    }
     attemptId=globalThis.crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(Number(c)^globalThis.crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16));
-    const request={...(legacyProject?{project:legacyProject}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim(),attemptId};
+    const request={...(legacy?{project:legacy.project}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim(),attemptId};
     starting=true;sync();go.textContent=ui('Starting…','מתחיל…');err.textContent='';form.querySelector('.cancel').disabled=true;
     try{
       const response=await fetch('/api/spawn',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(70000)});
@@ -2723,7 +2723,7 @@ document.addEventListener('click',async e=>{
   try{
     const response=await fetch('/api/projects',{signal:AbortSignal.timeout(12000)});
     if(!back.isConnected)return;
-    if(response.status===404 && !legacyChoice() && response.headers.get('content-type')?.includes('application/json')){
+    if(response.status===404 && !legacyChoices().length && response.headers.get('content-type')?.includes('application/json')){
       const unavailable=await response.json().catch(()=>null);
       if(!back.isConnected)return;
       if(unavailable?.capabilityVersion===1 && unavailable.error==='Open the updated TermFleet app to enable the global project picker.'){

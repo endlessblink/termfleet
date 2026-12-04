@@ -51,3 +51,15 @@ export function renderArchive(list,lf,{compact=false,open=false,ui,esc,card,arch
   const groups=[...lf.archiveCats.map(c=>({id:c.id,name:c.name,rows:list.filter(p=>lf.archiveCat?.[p.id]===c.id)})),{id:'',name:ui('Not sorted yet','עוד לא ממוין'),rows:list.filter(p=>!known(lf.archiveCat?.[p.id]))}];
   return `<details class="projgroup archive-group${compact?' archive-compact':''}" data-key="archive" data-archive${open?' open':''}><summary class="projhead">${archiveSvg}<span>${ui('Archive','ארכיון')}</span>${!compact || list.length?`<span class="count">${list.length}</span>`:''}<button type="button" class="list-more" data-archive-menu aria-label="${ui('Archive options','אפשרויות ארכיון')}">⋯</button></summary><div class="archive-body" data-key="archive-body">${compact?(list.length?'':`<p class="archive-note">${ui('Archive is empty','הארכיון ריק')}</p>`):`<p class="archive-note" data-key="archive-note">${list.length?ui(`Quiet for ${days} days or more. Nothing here is closed; a new message brings a chat back.`,`שקטות ${days} ימים ויותר. שום דבר כאן לא נסגר; הודעה חדשה מחזירה שיחה.`):ui(`Nothing here yet. A chat with no activity for ${days} days moves here by itself; waiting for you, it never does.`,`עוד ריק. שיחה בלי פעילות ${days} ימים עוברת לכאן מעצמה; שיחה שממתינה לכם — אף פעם לא.`)}</p>`}${groups.filter(g=>g.rows.length || g.id).map(g=>`<div class="archive-cat" data-key="acat:${esc(g.id || 'none')}" data-archive-cat="${esc(g.id)}"><div class="archive-cat-head"><span dir="auto">${esc(g.name)}</span><span>${g.rows.length}</span></div><div class="group-rows">${[...g.rows].sort(newest).map(card).join('') || `<div class="folder-empty">${ui('Sort chats here from their ⋯ menu.','ממיינים לכאן שיחות מתפריט ⋯ שלהן.')}</div>`}</div></div>`).join('')}</div></details>`;
 }
+
+/** Preserve only the exact project groups the legacy per-group buttons could safely offer. */
+export function legacyLaunchProjects(panes,{groupId,name,allowPicker=false}={}){
+  const ids=groupId?[groupId]:allowPicker?[...new Set(panes.map(p=>p.mapGroupId).filter(Boolean))]:[];
+  return ids.flatMap(id=>{
+    const owned=panes.filter(p=>p.mapGroupId===id && p.cwd && p.alive!==false);
+    if(!owned.length || new Set(owned.map(p=>p.cwd)).size!==1 || new Set(owned.map(p=>p.project)).size!==1)return [];
+    const {project,cwd}=owned[0];
+    if(!project || panes.some(p=>p.project===project && p.mapGroupId!==id))return [];
+    return [{id,name:groupId&&name||project,cwd,project}];
+  });
+}
