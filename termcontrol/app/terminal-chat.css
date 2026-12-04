@@ -140,11 +140,11 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
    box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
    margin-inline:auto;border-radius:var(--tf-composer-radius);
  }
- body.chat .composer :is(button.send,.bot-send):not([data-stop=true]){
+ body.chat .composer:not([data-stop-mode=true]) :is(button.send,.bot-send):not([data-stop=true]){
    border-radius:calc(var(--tf-composer-radius) - var(--tf-composer-inset))!important;
    background:transparent;color:var(--accent);border-color:transparent;
  }
- body.chat .composer :is(button.send,.bot-send):not([data-stop=true]):not(:disabled):is(:hover,:focus-visible){
+ body.chat .composer:not([data-stop-mode=true]) :is(button.send,.bot-send):not([data-stop=true]):not(:disabled):is(:hover,:focus-visible){
    background:var(--surface-2);border-color:var(--line);
  }
  body.chat:not(.bot-view) #main :is(pre,code,.msg-link){overflow-wrap:anywhere}
