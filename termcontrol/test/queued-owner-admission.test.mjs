@@ -81,26 +81,24 @@ test('a queued signed owner request receives its own current claim and retains t
   assert.ok(f.bots.messages(f.id).some(row => row.role === 'bot' && row.text === 'The first private note was inspected.'));
 });
 
-for (const wake of ['same process', 'restart', 'stop', 'cancel']) test(`a fresh owner task saved during shutdown keeps prospective authority (${wake})`, async t => {
+for (const wake of ['same process', 'restart', 'stop', 'cancel']) test(`a fresh owner message saved during shutdown preserves ordinary replay without a grant (${wake})`, async t => {
   const f = await fixture(t); await f.settle();
   const { bot } = f.bots.create({ name: 'Private shutdown intake', cwd: f.root, provider: 'codex', fallback: 'none' });
-  const output = path.join(f.root, 'shutdown.sha256'), calls = [];
-  const words = `Read ${f.work.B.input} and write its SHA-256 once to ${output}.`;
+  const calls = [];
+  const words = 'Calculate six times seven and report the result.';
   const installRunner = () => { f.bots.run = async (runner, text) => {
     const current = f.bots.read(runner.id), scope = current.inflight?.workflowScope;
-    assert.equal(workflowScopeCurrent({ id: runner.id, generationId: current.generationId, provider: 'codex',
-      sessionId: current.sessions.codex, issuingTurnId: current.inflight.issuingTurnId, workflowScope: scope }, current,
-    f.bots.strictTaskChat(runner.id), { ownerWordsBase: f.bots.ownerWordsBase }), true);
-    assert.ok(text.includes(words)); calls.push(current.ownerTaskReturn.claimId);
-    fs.writeFileSync(output, createHash('sha256').update(fs.readFileSync(f.work.B.input)).digest('hex') + '\n', { flag: 'wx' });
-    return { text: 'The private shutdown digest was saved.' };
+    assert.equal(scope,undefined);
+    assert.equal(current.ownerTaskReturn,undefined);
+    assert.ok(text.includes(words)); calls.push(text);
+    return { text: 'The private answer is 42.' };
   }; };
   installRunner(); f.bots.closing = true;
   const sent = f.bots.send(bot.id, words, { owner: true, sendId: 'private-shutdown-owner' });
   assert.equal(sent.ok, true);
   const entry = f.bots.queues.entries(bot.id).find(row => row.of === sent.message.id);
-  assert.ok(entry?.ownerAdmission, 'fresh shutdown intake must save prospective intent before returning');
-  assert.equal(entry.state, 'open'); assert.equal(entry.ownerAdmission.claimId, undefined);
+  assert.equal(entry?.ordinaryShutdown, true);
+  assert.equal(entry.state, 'open'); assert.equal(entry.ownerAdmission, undefined);
   assert.equal(f.bots.read(bot.id).ownerTaskReturn, undefined); assert.deepEqual(calls, []);
   if (wake === 'stop') f.bots.stop(bot.id);
   if (wake === 'cancel') f.bots.queues.change(bot.id, entry, 'cancelled');
@@ -110,15 +108,14 @@ for (const wake of ['same process', 'restart', 'stop', 'cancel']) test(`a fresh 
   for (let n = 0; n < 300 && f.bots.running.has(bot.id); n++) await pause(2);
   assert.equal(f.bots.running.has(bot.id), false);
   if (wake === 'stop' || wake === 'cancel') {
-    assert.deepEqual(calls, []); assert.equal(fs.existsSync(output), false);
+    assert.deepEqual(calls, []);
     assert.equal(f.bots.read(bot.id).ownerTaskReturn, undefined);
     return;
   }
   assert.equal(calls.length, 1);
-  assert.equal(fs.readFileSync(output, 'utf8'), createHash('sha256').update(fs.readFileSync(f.work.B.input)).digest('hex') + '\n');
   const canonical = f.bots.strictTaskChat(bot.id), saved = canonical.find(row => row.id === entry.id);
-  assert.equal(saved.state, 'answered'); assert.equal(saved.ownerAdmission.claimId, calls[0]);
-  assert.deepEqual(canonical.filter(row => row.role === 'bot').map(row => row.text), ['The private shutdown digest was saved.']);
+  assert.equal(saved.state, 'answered'); assert.equal(saved.ownerAdmission, undefined);
+  assert.deepEqual(canonical.filter(row => row.role === 'bot').map(row => row.text), ['The private answer is 42.']);
   f.reopen(); installRunner(); f.bots.resumeInterrupted(); f.bots.kick(bot.id); await pause(10);
   assert.equal(calls.length, 1); assert.equal(f.bots.queues.entries(bot.id).length, 0);
 });

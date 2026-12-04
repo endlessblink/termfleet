@@ -47,11 +47,11 @@ export function queuedOwnerIntent(bots, id, msg, items, words) {
     providerSnapshot: providerSnapshot(bot), stopId: bot.coordinationReportStopId ?? null, expiresAt: bots.now() + lifetime } };
 }
 
-/** Fresh standalone intake keeps its own next admission, including during a bridge shutdown. */
+/** Only explicitly busy or reviewed-held work takes the prospective owner route. */
 export function queueStandaloneOwnerRequest(bots, id, { bot, msg, items, words, owner, ownerRecorded, scopeIntent,
   asked, replied, list, pictures, attached, said }) {
   const busy = bots.running.get(id);
-  if (owner && ownerRecorded && items.length && scopeIntent === null && (busy || bots.queues.get(id).length || bots.closing)
+  if (owner && ownerRecorded && items.length && scopeIntent === null && !bots.closing && (busy || bots.queues.entries(id,['open']).some(row => row.ownerAdmissionHold))
     && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
     && providers.includes(bot.provider) && bot.active === 'codex'
     && (bot.fallback === null || providers.includes(bot.fallback) && bot.fallback !== bot.provider)
@@ -116,6 +116,7 @@ function missingOwnerIntent(bots, id, row) {
     if (source.answerTo || source.replyTo || source.listTo) return false;
     const claim = bot.ownerTaskReturn;
     if (claim?.queuedOwner?.entryIds?.includes(row.id)) return true; // a typed admission never downgrades to legacy dispatch
+    if (row.ordinaryShutdown === true && !source.scopeRequested) return false; // the host explicitly saved ordinary, unscoped recovery
     if (claim?.state === 'accepted' && claim.generationId === bot.generationId && claim.helperReturn?.state === 'granted'
       && [claim.messageId, ...(questionTaskOrigins(claim) || []).map(origin => origin.messageId)].includes(row.of)
       && bots.ownerReturnScope(id, claim)) return false;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {Bots} from '../bridge/bots.mjs';
-test('a fresh owner request queued during shutdown stays admitted and executes once', async t=>{
+test('a fresh owner request queued during shutdown keeps the ordinary reply path and executes once', async t=>{
  const root=fs.mkdtempSync('/tmp/tf-shutdown-dispatch-'); t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const home=path.join(root,'home'), socket=path.join(root,'daemon.sock'), bin=path.join(root,'fake-codex');
  fs.mkdirSync(path.join(home,'.codex'),{recursive:true});fs.writeFileSync(path.join(home,'.codex','auth.json'),'{}');
@@ -18,12 +18,12 @@ test('a fresh owner request queued during shutdown stays admitted and executes o
  const sent=bots.send(bot.id,'Inspect the separate private fixture and verify the output.',{owner:true,sendId:'private-shutdown-dispatch'});
  assert.equal(sent.ok,true);
  const queued=bots.queues.entries(bot.id).find(row=>row.of===sent.message.id);
- assert.ok(queued?.ownerAdmission,'queued owner work retains admissible origin before restart');
+ assert.equal(queued?.ordinaryShutdown,true); assert.equal(queued.ownerAdmission,undefined);
  assert.equal(observations.length,0);
  bots.closing=false; await bots.kick(bot.id);
  for(let i=0;i<100&&bots.running.has(bot.id);i++)await new Promise(r=>setTimeout(r,4));
  assert.equal(observations.length,1);
- assert.equal(observations[0].claim.messageId,sent.message.id);
+ assert.equal(observations[0].claim,undefined);
  const replies=bots.messages(bot.id).filter(x=>x.role==='bot'&&x.text==='The private fixture was verified.');
  assert.equal(replies.length,1);
 });

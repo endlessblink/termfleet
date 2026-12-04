@@ -2334,7 +2334,7 @@ export class Bots {
       this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
       return { ok: true, message: msg, queued: true, side: true };
     }
-    return this.waitInLine(id, msg, items, forBrain);
+    return this.waitInLine(id, msg, items, forBrain, this.closing && owner && scopeIntent===null && !questionClaim ? {ordinaryShutdown:true} : {});
   }
 
   /** His message is an entry in the one waiting list, and that is all: it starts the next turn there is. */

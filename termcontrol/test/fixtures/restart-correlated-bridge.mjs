@@ -14,11 +14,8 @@ const ledger = path.join(root, 'provider.json'), engines = new CodexEngines({ st
 const provider = fileURLToPath(new URL('./restart-correlated-provider.mjs', import.meta.url));
 const bots = new Bots({ dir, fill: () => null, checks: { home, socket }, bins: { codex: provider },
   callerIssuer: () => { fs.appendFileSync(path.join(root, 'caller-issuance.log'), 'issued\n'); return null; },
-  run: (bot, text, options) => {
-    if (mode === 'start') assert.ok(options.engineExecution, 'the initial fault belongs to the ordinary correlated engine path');
-    return runBrain(bot, text, { ...options, engines, bins: { codex: provider }, timeoutMs: 5000,
-      env: { ...process.env, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0', FAKE_RESTART_LEDGER: ledger, FAKE_RESTART_LOST_ACK: scenario.lostAck ? '1' : '0', FAKE_RESTART_HELD: scenario.held ? '1' : '0', FAKE_RESTART_NEXT: scenario.next ? '1' : '0', FAKE_RESTART_COMPLETE: mode !== 'start' && scenario.prepareCrash ? '1' : '0', TC_CONFIG_DIR: root } });
-  } });
+  run: (bot, text, options) => runBrain(bot, text, { ...options, engines, bins: { codex: provider }, timeoutMs: 5000,
+    env: { ...process.env, TC_CODEX_ENGINE: 'all', TERMFLEET_GENTLE_BRAINS: '0', FAKE_RESTART_LEDGER: ledger, FAKE_RESTART_LOST_ACK: scenario.lostAck ? '1' : '0', FAKE_RESTART_HELD: scenario.held ? '1' : '0', FAKE_RESTART_NEXT: scenario.next ? '1' : '0', FAKE_RESTART_COMPLETE: mode !== 'start' && scenario.prepareCrash ? '1' : '0', TC_CONFIG_DIR: root } }) });
 bots.ownerWordsBase = path.join(root, 'owner-words');
 const privateOwnerBase = path.resolve(bots.ownerWordsBase);
 assert.ok(privateOwnerBase.startsWith(path.resolve(root) + path.sep), 'owner words must stay inside this private fixture');
@@ -27,14 +24,11 @@ if (mode === 'start') {
   const { bot } = bots.create({ name: 'Recovery probe', cwd: root, provider: 'codex' });
   fs.writeFileSync(path.join(root, 'bot-id'), bot.id);
   if (scenario.record) await moveToRecord(bots.folder(bot.id), { approved: true });
-  // Explicit ordinary input keeps this fixture on correlated engine recovery.
-  // Authenticated owner intake during shutdown has its own protected admission tests.
+  // Ordinary admitted owner work queued during shutdown; this is distinct from
+  // the single-attempt owner-return capability granted to an idle new request.
   bots.closing = true;
-  bots.send(bot.id, 'Calculate six times seven.', { owner: false, routine: { id: 'private-engine-recovery' } });
-  if (scenario.batch) bots.send(bot.id, 'Also explain the calculation.', { owner: false, routine: { id: 'private-engine-recovery' } });
-  assert.equal(bots.read(bot.id).ownerTaskReturn, undefined);
-  assert.ok(bots.queues.entries(bot.id).every(row => row.cause.kind === 'routine' && row.of && !row.ownerAdmission));
-  assert.ok(bots.messages(bot.id).filter(row => row.role === 'operator').every(row => row.origin === 'routine' && row.routine?.id === 'private-engine-recovery'));
+  bots.send(bot.id, 'Calculate six times seven.', { owner: true });
+  if (scenario.batch) bots.send(bot.id, 'Also explain the calculation.', { owner: true });
   if (scenario.prepareCrash) {
     const change = bots.queues.change.bind(bots.queues), write = bots.write.bind(bots);
     bots.queues.change = (botId, row, state, patch) => {
@@ -89,7 +83,7 @@ if (mode === 'start') {
   }
   bots.resumeInterrupted();
   if (mode === 'stop-next') {
-    bots.closing = true; bots.send(id, 'Calculate eight times eight.', { owner: false, routine: { id: 'private-new-engine-job' } });
+    bots.closing = true; bots.send(id, 'Calculate eight times eight.', { owner: true });
     bots.closing = false; bots.drain(id);
   }
   const until = Date.now() + 6000;
