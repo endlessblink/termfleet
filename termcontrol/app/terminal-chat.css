@@ -172,3 +172,19 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
  body.bot-view #main .bot-feed .msg>.msg-time:has(.bot-answered-time){display:inline-flex;align-items:center;gap:8px;margin-block-end:6px}
  body.bot-view #main .bot-feed .msg .bot-answered-time{display:inline;color:var(--muted);font-size:11px;line-height:1}
 }
+
+.terminal-list-empty svg{display:none}
+@media(min-width:1000px){
+ .fleet-content[data-tab=terminals] .terminal-list-empty{
+   display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+   padding:0 12px;margin:20px 0 14px;text-align:start;color:var(--muted);
+ }
+ .fleet-content[data-tab=terminals] .terminal-list-empty svg{display:block;width:18px;height:18px}
+ .fleet-content[data-tab=terminals] .terminal-list-empty strong{font-size:13px;font-weight:550;color:var(--text)}
+ .fleet-content[data-tab=terminals] .terminal-list-empty span{font-size:12px}
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet{
+   background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin-block:0;
+ }
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet>.projhead{min-height:40px;padding:7px 12px;color:var(--muted);gap:8px}
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet>.projhead .list-more{margin-inline-start:auto}
+}

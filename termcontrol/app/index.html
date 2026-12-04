@@ -3720,9 +3720,9 @@ function folderSectionsHtml(panes,lf,skip,order,floated=new Set()){
   }).join('');
 }
 const archiveOpenKey=compact=>compact?'termcontrol-mobile-archive-open':'termcontrol-archive-open';
-function archiveSectionHtml(list,lf,compact=false){
+function archiveSectionHtml(list,lf,compact=false,quiet=false){
   let open=false;try{open=sessionStorage.getItem(archiveOpenKey(compact))==='open';}catch{}
-  return renderArchive(list,lf,{compact,open,ui,esc,card,archiveSvg});
+  return renderArchive(list,lf,{compact,open,quiet,ui,esc,card,archiveSvg});
 }
 function hiddenFoldersHtml(lf){
   const hid=lf.folders.filter(f=>f.hidden);if(!hid.length)return '';
@@ -3842,7 +3842,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const options=(current,list)=>list.map(([value,en,he])=>`<option value="${value}"${current===value?' selected':''}>${ui(en,he)}</option>`).join('');
   const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></div>`;
   const hidden = everything.length - panes.length;
-  const none = panes.length ? '' : '<div class="empty">Nothing was live in this period.</div>';
+  const none = panes.length ? '' : `<div class="empty terminal-list-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM8 10l2 2-2 2m5 0h3"/></svg><strong>${ui('No terminals in this view','אין טרמינלים בתצוגה הזו')}</strong><span>${ui('Use + to open a new terminal','אפשר לפתוח טרמינל חדש דרך ה־+')}</span></div>`;
   const footer = hidden > 0 ? `<div class="empty mobile-older-note" style="padding:8px 0 24px">${ui(`${hidden} older terminal${hidden === 1 ? '' : 's'} hidden`,hidden===1?'טרמינל ישן אחד מוסתר':`${hidden} טרמינלים ישנים מוסתרים`)}</div>` : '';
 
   // Folders, the Archive and (phone) New messages take their chats out of the project groups below.
@@ -3878,7 +3878,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   const folderRow=folderButton('new-folder-row',ui('New folder: sort chats by topic','תיקייה חדשה: למיין שיחות לפי נושא'));
   const botsFolderRow=folderButton('new-folder-row-bots',ui('New folder: sort your bots by topic','תיקייה חדשה: למיין בוטים לפי נושא'));
   const listParts=floatedHtml+folderSectionsHtml(panes,lf,skipIds,paneOrder,new Set(floatedList.map(p=>p.id)));
-  const listEnd=archiveSectionHtml(archivedList,lf)+hiddenFoldersHtml(lf);
+  const listEnd=archiveSectionHtml(archivedList,lf,false,!onPhone)+hiddenFoldersHtml(lf);
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
   const botList=botsData?.bots || [],tab=fleetTab(botList.length);
@@ -3906,7 +3906,8 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.classList.toggle('mobile-inbox',mobileInboxMode);
   const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
   const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
-  patchFleet(container,(mobileInboxMode?'':waitingHtml(waitingItems))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
+  const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
+  patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
     ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
     :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)))+createDock);
   if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
