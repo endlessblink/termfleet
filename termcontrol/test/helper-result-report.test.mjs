@@ -371,3 +371,106 @@ for (const width of [390, 1365]) test(`private preview is visible at ${width} wi
     assert.deepEqual(pendingChatQuestions(f.bots.strictTaskChat(f.bot.id)), ['approval-question']);
   } finally { await browser.close(); }
 });
+
+for(const backing of ['file','record'])test(`a typed ordinary answer after restart stays independent of a pending approval and held helper: ${backing}`,async t=>{
+  const f = fixture(t, { question: false }), id = f.bot.id;
+  f.bots.reconcileHelperEvents(id);
+  f.ask();
+  if(backing==='record')await moveToRecord(f.bots.folder(id),{approved:true});
+  const ordinary = f.bots.append(id, { role:'bot', question:{text:'Which fixture colour?',options:['Red','Blue']} });
+  f.bots.running.set(id,{task:'unrelated active turn'});
+  const input={owner:true,answerTo:ordinary.id,questionAnswer:{kind:'choice',optionId:ordinary.id+':0'},sendId:'mixed-restart-owner'};
+  const answer=f.bots.send(id,'',input);
+  assert.equal(answer.queued,true);
+  const originalHelper=structuredClone(f.read().parentIdentity);
+  f.restart();
+  const prompts=[];
+  f.bots.preflight=()=>({ok:true});
+  f.bots.run=async(_bot,prompt)=>{prompts.push(prompt);return {text:'Fixture color note saved.'};};
+  await Bots.prototype.drain.call(f.bots,id);
+  assert.equal(prompts.length,1);
+  assert.match(prompts[0],/Which fixture colour\?/);
+  assert.match(prompts[0],/Red/);
+  assert.ok(!prompts[0].includes(f.read().queueText),'the held helper is never dispatched with the answer');
+  assert.deepEqual(pendingChatQuestions(f.bots.strictTaskChat(id)),['approval-question']);
+  assert.deepEqual(f.read().parentIdentity,originalHelper);
+  assert.equal(f.read().continuation.attempts,0);
+  assert.equal(f.bots.send(id,'',input).repeated,true);
+  await Bots.prototype.drain.call(f.bots,id);
+  assert.equal(prompts.length,1);
+  f.restart();
+  assert.equal(f.bots.send(id,'',input).repeated,true);
+  assert.deepEqual(pendingChatQuestions(f.bots.strictTaskChat(id)),['approval-question']);
+  assert.equal(f.bots.messages(id).filter(row=>row.sendId===input.sendId).length,1);
+});
+
+test('two typed owner answers after restart batch in order without unblocking the held helper', async t => {
+  const f=fixture(t,{question:false}), id=f.bot.id;
+  f.bots.reconcileHelperEvents(id);
+  f.ask();
+  await moveToRecord(f.bots.folder(id),{approved:true});
+  const choices=['Amber','Indigo'].map(colour=>{
+    const row=f.bots.append(id,{role:'bot',question:{text:'Record '+colour+' in the private fixture?',options:['Yes','No']}});
+    return {colour,row,input:{owner:true,answerTo:row.id,questionAnswer:{kind:'choice',optionId:row.id+':0'},sendId:'private-answer-'+colour}};
+  });
+  f.bots.running.set(id,{task:'unrelated active turn'});
+  for (const {input} of choices) assert.equal(f.bots.send(id,'',input).queued,true);
+  f.restart();
+  const seen=[];
+  f.bots.preflight=()=>({ok:true});
+  f.bots.run=async(_bot,prompt)=>{
+    seen.push({prompt, task:f.bots.running.get(id).task});
+    return {text:'Private fixture answer recorded.'};
+  };
+  await Bots.prototype.drain.call(f.bots,id);
+  await Bots.prototype.drain.call(f.bots,id);
+  assert.equal(seen.length,1,'two answers can share one turn; there must not be a duplicate run');
+  const {prompt,task}=seen[0];
+  assert.match(task,/Record Amber/);
+  assert.match(task,/Record Indigo/);
+  assert.ok(task.indexOf('Record Amber')<task.indexOf('Record Indigo'));
+  assert.ok(!prompt.includes(f.read().queueText));
+  assert.equal(f.read().continuation.attempts,0);
+  assert.deepEqual(pendingChatQuestions(f.bots.strictTaskChat(id)),['approval-question']);
+  f.restart();
+  for (const {input} of choices) assert.equal(f.bots.send(id,'',input).repeated,true);
+  for (const {input} of choices) assert.equal(f.bots.messages(id).filter(row=>row.sendId===input.sendId).length,1);
+});
+
+for(const committed of [false,true])test(`a cut mixed owner turn recovers by exact reply receipt: ${committed}`,async t=>{
+  const f=fixture(t,{question:false}),id=f.bot.id;
+  f.bots.reconcileHelperEvents(id);
+  f.ask();
+  await moveToRecord(f.bots.folder(id),{approved:true});
+  const rows=['Amber','Indigo'].map(colour=>{
+    const row=f.bots.append(id,{role:'bot',question:{text:'Record '+colour+' in the private fixture?',options:['Yes','No']}});
+    return {owner:true,answerTo:row.id,questionAnswer:{kind:'choice',optionId:row.id+':0'},sendId:'cut-answer-'+colour};
+  });
+  f.bots.running.set(id,{task:'prior turn'});
+  for(const input of rows) assert.equal(f.bots.send(id,'',input).queued,true);
+  f.restart();
+  let enter;
+  const entered=new Promise(resolve=>enter=resolve);
+  f.bots.preflight=()=>({ok:true});
+  f.bots.run=async()=>{enter();return new Promise(()=>{});};
+  void Bots.prototype.drain.call(f.bots,id);
+  await entered;
+  const active=f.bots.running.get(id);
+  assert.ok(f.bots.read(id).inflight);
+  assert.equal(f.bots.queues.entries(id,['running']).length,2);
+  const reply='Private cut fixture reply published.';
+  if(committed)f.bots.append(id,{role:'bot',text:reply,answered:active.startedAt});
+  f.restart();
+  let replay=0;
+  f.bots.preflight=()=>({ok:true});
+  f.bots.run=async()=>{replay++;return {text:reply};};
+  f.bots.resumeInterrupted(id);
+  await Bots.prototype.drain.call(f.bots,id);
+  assert.equal(replay,committed?0:1);
+  assert.equal(f.bots.messages(id).filter(r=>r.role==='bot'&&r.text===reply).length,1);
+  assert.equal(f.read().continuation.attempts,0);
+  assert.deepEqual(pendingChatQuestions(f.bots.strictTaskChat(id)),['approval-question']);
+  for(const input of rows) assert.equal(f.bots.send(id,'',input).repeated,true);
+  await Bots.prototype.drain.call(f.bots,id);
+  assert.equal(replay,committed?0:1);
+});
