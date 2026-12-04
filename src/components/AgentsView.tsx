@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup, OPEN_CREATE_BOT_EVENT, takePendingCreateBot } from "../lib/botsDirectory";
+import { useWorkspaceStore } from "../stores/workspace";
+import { focusTerminal } from "../lib/terminalNavigationActions";
 import { forwardFileDrops } from "../lib/agentsFileDrop";
 // The agent list and chat, built into TermFleet. It is the same page the phone
 // uses, so both always look and behave alike. It signs itself in (this machine
@@ -55,6 +57,23 @@ export function AgentsView() {
   // Files dragged from the file manager reach the chat box under the pointer.
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   useEffect(() => forwardFileDrops(() => frameRef.current), []);
+  useEffect(() => {
+    const onShowMap = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== AGENTS_ORIGIN) return;
+      const id: unknown = event.data?.termfleetShowTerminal;
+      if (typeof id !== "string") return;
+      const store = useWorkspaceStore.getState();
+      for (const tab of store.tabs) {
+        const pane = tab.terminals.find(candidate => `terminal-${tab.id}-${candidate.paneId}` === id);
+        if (!pane) continue;
+        store.setWorkspaceMode("canvas");
+        focusTerminal(tab.id, pane.paneId);
+        return;
+      }
+    };
+    window.addEventListener("message", onShowMap);
+    return () => window.removeEventListener("message", onShowMap);
+  }, []);
   // Right after a restart the page can take a minute or more to arrive, and the empty
   // frame painted plain white (Noam 2026-10-20, a blank Agents view). Keep the frame
   // hidden behind a short note until it has loaded. A slow load is never restarted on

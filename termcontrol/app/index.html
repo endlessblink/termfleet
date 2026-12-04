@@ -5516,7 +5516,11 @@ window.addEventListener('message',e=>{
   if(window.parent===window || e.source!==window.parent)return;
   const d=e.data;
   if(insidePcApp && d?.termfleetDesktop==='single-create-entry'){document.body.dataset.desktopCreate='1';return;}
-  if(insidePcApp && d?.termfleetDesktop==='open-new-terminal'){fleetAct('terminals','.global-new-agent');return;}
+  if(insidePcApp && typeof d?.termfleetDesktop?.openTerminal==='string' && /^terminal-[A-Za-z0-9_-]{1,150}$/.test(d.termfleetDesktop.openTerminal)){
+    const id=d.termfleetDesktop.openTerminal;
+    if(focusedPane!==id){history.pushState({pane:id,openedFromAgents:true},'','#'+id);chat(id,{mode:'chat'});}
+    return;
+  }
   if(insidePcApp && d?.termfleetDesktop==='open-new-bot'){
     if(document.querySelector('dialog.bot-steps[open]'))return;
     const current=lastFleetData?.bots;
@@ -6226,6 +6230,15 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,att
   nav.innerHTML = `<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   nav.querySelector('.back').onclick = () => {if(history.state?.openedFromAgents){history.back();}else{history.pushState({},'',location.pathname);fleet();}};
   for(const step of [-1,1]){const button=document.createElement('button');button.type='button';button.className='chat-step';button.dataset.chatStep=step;button.onclick=()=>navigateChat(step);nav.append(button);}
+  if(document.body.dataset.desktopCreate && /^terminal-[A-Za-z0-9_-]{1,150}$/.test(id)){
+    const showMap=document.createElement('button');
+    showMap.type='button';showMap.className='back';
+    showMap.title=ui('Show this terminal on the map','הצגת הטרמינל הזה במפה');
+    showMap.setAttribute('aria-label',showMap.title);
+    showMap.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>';
+    showMap.onclick=()=>window.parent.postMessage({termfleetShowTerminal:id},'*');
+    nav.append(showMap);
+  }
   nav.setAttribute('aria-label',ui('Chat navigation','ניווט בין שיחות'));paintChatNavigation();
   main.innerHTML = '<div class="spin">loading…</div>';
   chatStatus.innerHTML = '';routinesLine.innerHTML = '';loadRoutines(id);
