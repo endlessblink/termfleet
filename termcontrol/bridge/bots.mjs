@@ -2334,7 +2334,15 @@ export class Bots {
       this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
       return { ok: true, message: msg, queued: true, side: true };
     }
-    return this.waitInLine(id, msg, items, forBrain, this.closing && owner && scopeIntent===null && !questionClaim ? {ordinaryShutdown:true} : {});
+    // The existing normal ingress may send plain work without a protected
+    // workflow grant. Record that decision on the same exact waiting row;
+    // never infer a grant from a queued message after restart.
+    const ordinaryArrival = owner && ownerRecorded && scopeIntent===null && !questionClaim
+      && (this.closing || !this.running.has(id)) && this.read(id)?.ownerTaskReturn?.messageId !== msg.id;
+    return this.waitInLine(id, msg, items, forBrain, ordinaryArrival ? {
+      ordinaryArrival: { messageId: msg.id, generationId:bot.generationId, wordsSha256:crypto.createHash('sha256').update(forBrain).digest('hex') },
+      ...(this.closing ? {ordinaryShutdown:true} : {})
+    } : {});
   }
 
   /** His message is an entry in the one waiting list, and that is all: it starts the next turn there is. */

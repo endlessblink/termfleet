@@ -116,7 +116,9 @@ function missingOwnerIntent(bots, id, row) {
     if (source.answerTo || source.replyTo || source.listTo) return false;
     const claim = bot.ownerTaskReturn;
     if (claim?.queuedOwner?.entryIds?.includes(row.id)) return true; // a typed admission never downgrades to legacy dispatch
-    if (row.ordinaryShutdown === true && !source.scopeRequested) return false; // the host explicitly saved ordinary, unscoped recovery
+    if (!source.scopeRequested && row.ordinaryArrival?.messageId===row.of
+      && row.ordinaryArrival.generationId===bot.generationId
+      && row.ordinaryArrival.wordsSha256===digest(row.words)) return false;
     if (claim?.state === 'accepted' && claim.generationId === bot.generationId && claim.helperReturn?.state === 'granted'
       && [claim.messageId, ...(questionTaskOrigins(claim) || []).map(origin => origin.messageId)].includes(row.of)
       && bots.ownerReturnScope(id, claim)) return false;
