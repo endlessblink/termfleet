@@ -80,7 +80,10 @@ export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClos
  },[onClose]);
  // Each step lands the keyboard on its first decision, so Enter keeps moving forward.
  useEffect(()=>{
-  const target=bodyRef.current?.querySelector<HTMLElement>('[data-autofocus]')??bodyRef.current?.querySelector<HTMLElement>('input:checked,input,textarea,button');
+  const body=bodyRef.current;
+  const target=body?.querySelector<HTMLElement>('[data-autofocus]')
+   ??body?.querySelector<HTMLElement>('input:checked')
+   ??body?.querySelector<HTMLElement>('input,textarea,button');
   target?.focus({preventScroll:true});
  },[step,createFolder,chooseType]);
 

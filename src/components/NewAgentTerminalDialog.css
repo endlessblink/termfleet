@@ -30,7 +30,7 @@
 .new-agent-agent { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 104px; padding: 14px 8px 12px; border: 1px solid var(--border-default); border-radius: 14px; background: transparent; cursor: pointer; text-align: center; transition: border-color 150ms ease-out, color 150ms ease-out; }
 .new-agent-agent:hover { border-color: var(--border-strong); }
 .new-agent-agent[data-checked] { background: transparent; border-color: var(--accent-fill); }
-.new-agent-agent:has(input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+.new-agent-agent:has(input:focus-visible) { outline: 1px dashed var(--text-2); outline-offset: 2px; }
 .new-agent-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: transparent; border: 0; color: var(--text-1); }
 .new-agent-agent[data-provider="codex"] .new-agent-mark, .new-agent-mark[data-provider="codex"] { color: #e8e8ea; }
 .new-agent-agent[data-provider="opencode"] .new-agent-mark, .new-agent-mark[data-provider="opencode"] { color: #c9c9ce; }
