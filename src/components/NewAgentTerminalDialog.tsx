@@ -26,7 +26,7 @@ function rememberedProvider():AgentProvider {
 }
 const tail=(path:string)=>path.split('/').filter(Boolean).slice(-3).join('/');
 
-export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
+export function NewAgentTerminalDialog({onClose,onNewBot}:{onClose:()=>void;onNewBot?:()=>void}) {
  const groups=useWorkspaceStore(state=>state.groups);
  const projects=useMemo(()=>groups.filter(group=>group.projectRoot),[groups]);
  const [step,setStep]=useState(0);
@@ -174,7 +174,7 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
    <fieldset disabled={busy} className="new-agent-body" ref={bodyRef}>
     <div key={step} className="new-agent-pane">
     {step===0&&<>
-     <p className="new-agent-lede">Who should do the work?</p>
+     <div className="new-agent-type"><p className="new-agent-lede">Who should do the work?</p>{onNewBot&&<button type="button" onClick={onNewBot}>New chat bot</button>}</div>
      <div className="new-agent-agents" role="radiogroup" aria-label="Agent">
       {AGENTS.map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
        <input type="radio" name="agent" value={item.id} checked={provider===item.id} onChange={()=>{setProvider(item.id);setError('');}} onDoubleClick={()=>goTo(1)} aria-describedby={`agent-line-${item.id}`}/>

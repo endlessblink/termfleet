@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup } from "../lib/botsDirectory";
+import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup, OPEN_CREATE_BOT_EVENT, takePendingCreateBot } from "../lib/botsDirectory";
 import { forwardFileDrops } from "../lib/agentsFileDrop";
 // The agent list and chat, built into TermFleet. It is the same page the phone
 // uses, so both always look and behave alike. It signs itself in (this machine
 // only) and needs no address to type.
-const AGENTS_URL = "http://127.0.0.1:7810/embed";
+const AGENTS_ORIGIN = "http://127.0.0.1:7810";
+const AGENTS_URL = AGENTS_ORIGIN + "/embed";
 
 // After this long without the page, offer to open it again (it keeps loading meanwhile).
 const SLOW_LOAD_MS = 45_000;
@@ -61,6 +62,18 @@ export function AgentsView() {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
+  const flushCreateBot = () => {
+    const frame = frameRef.current?.contentWindow;
+    if (frame && takePendingCreateBot()) {
+      frame.postMessage({ termfleetDesktop: "open-new-bot" }, AGENTS_ORIGIN);
+    }
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    window.addEventListener(OPEN_CREATE_BOT_EVENT, flushCreateBot);
+    flushCreateBot();
+    return () => window.removeEventListener(OPEN_CREATE_BOT_EVENT, flushCreateBot);
+  }, [loaded]);
   useEffect(() => {
     if (loaded) return;
     setSlow(false);
@@ -85,7 +98,11 @@ export function AgentsView() {
         ref={frameRef}
         title="Agents"
         src={src}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          frameRef.current?.contentWindow?.postMessage({ termfleetDesktop: "single-create-entry" }, AGENTS_ORIGIN);
+          setLoaded(true);
+          flushCreateBot();
+        }}
         style={{ width: "100%", height: "100%", border: 0, display: "block", background: "transparent", visibility: loaded ? "visible" : "hidden" }}
         allow="clipboard-read; clipboard-write; microphone"
       />

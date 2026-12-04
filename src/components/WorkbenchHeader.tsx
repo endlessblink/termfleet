@@ -1,6 +1,7 @@
 import { styles } from "./workbenchHeaderStyles";
 import { normalizeCommand, COMMAND_SCOPES, actionMatches, type CommandAction as BaseCommandAction } from "./workbenchHeaderHelpers";
 import { terminalAttentionTargets } from "../lib/terminalNavigation";
+import { openCreateBotInAgents } from "../lib/botsDirectory";
 import { NewAgentTerminalDialog } from "./NewAgentTerminalDialog";
 import { cycleRecentTerminal, focusNextAttentionTerminal, recentTerminalCycle } from "../lib/terminalNavigationActions";
 import { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,6 +74,12 @@ export function WorkbenchHeader() {
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const closeNewAgent = useCallback(() => setNewAgentOpen(false), []);
   const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
+  const botsEnabled = usePluginEnabled("termcontrol");
+  const openBotCreator = useCallback(() => {
+    setNewAgentOpen(false);
+    setWorkspaceMode("agents");
+    openCreateBotInAgents();
+  }, [setWorkspaceMode]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const closePlugins = useCallback(() => setPluginsOpen(false), []);
   useEffect(() => {
@@ -650,7 +657,7 @@ export function WorkbenchHeader() {
 
   return (
     <header className="workbench-header" style={styles.header}>
-      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} />}
+      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} onNewBot={botsEnabled ? openBotCreator : undefined} />}
       <span
         className="workbench-header-context"
         style={styles.contextCrumb}
@@ -810,9 +817,10 @@ export function WorkbenchHeader() {
       <button
         type="button"
         className="workbench-copy-pane-details workbench-new-agent workbench-icon-button"
-        title="New agent (Ctrl Alt N)"
-        aria-label="New agent"
-        onClick={() => setNewAgentOpen(true)}
+        title={botsEnabled ? "New bot or agent" : "New agent (Ctrl Alt N)"}
+        aria-label={botsEnabled ? "New bot or agent" : "New agent"}
+        disabled={!botsEnabled && !agentProvidersPluginEnabled}
+        onClick={() => agentProvidersPluginEnabled ? setNewAgentOpen(true) : openBotCreator()}
       >
         <Plus size={18} strokeWidth={1.7} />
       </button>

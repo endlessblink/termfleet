@@ -58,3 +58,15 @@ export function takePendingCleanup(): string | null {
   pendingCleanup = null;
   return token;
 }
+
+export const OPEN_CREATE_BOT_EVENT = "termfleet:open-create-bot";
+let pendingCreateBot = false;
+export function openCreateBotInAgents() {
+  pendingCreateBot = true;
+  window.dispatchEvent(new Event(OPEN_CREATE_BOT_EVENT));
+}
+export function takePendingCreateBot() {
+  const pending = pendingCreateBot;
+  pendingCreateBot = false;
+  return pending;
+}
