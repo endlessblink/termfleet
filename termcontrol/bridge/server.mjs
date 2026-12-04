@@ -37,7 +37,10 @@ import { createFileContinuationRunner, canResumeFileContinuationOwner } from './
 import { linkObservedHelper } from './helper-link.mjs';
 import { getTokenSummary } from './token-monitor.mjs';
 import { canvasSidebarView, listPanes, reconcileLivePanes, readWorkspace, inventoryVersion } from './inventory.mjs';
-import { rolloutForStart, promptToken, completionLifecycle } from './adapters/codex.mjs';
+import { rolloutForStart, promptToken, completionLifecycle, messageFromRecord } from './adapters/codex.mjs';
+import { TERMINAL_SEARCH_MAX_PANES, TERMINAL_SEARCH_MAX_RESULTS, terminalSearchQuery, terminalMessageHits } from './terminal-search.mjs';
+import { codexTerminalSearchSources } from './terminal-search-sources.mjs';
+import { readTerminalSearchTail } from './terminal-search-tail.mjs';
 import { claudeTranscript, PATHS } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
@@ -1454,7 +1457,31 @@ const handle = async (req, res) => {
   }
   if (url.pathname === '/api/search' && req.method === 'GET') {
     const q = String(url.searchParams.get('q') || '').slice(0, 200);
-    return json(res, 200, { hits: q.trim() ? bots.search(q) : [] });
+    const hits = q.trim() ? bots.search(q) : [];
+    if (url.searchParams.get('terminal') !== '1') return json(res, 200, { hits });
+    const ownerId = ownerUser()?.id;
+    if (!ownerId || currentUser(req)?.id !== ownerId) return json(res, 403, { error: 'Owner access required.' });
+    res.setHeader('Cache-Control', 'no-store');
+    const query = terminalSearchQuery(q);
+    if (!query) return json(res, 200, { hits, terminalHits: [] });
+    const { panes } = await currentPanes();
+    const eligible = panes.filter(p => p.provider === 'codex' && typeof p.sessionId === 'string');
+    const count = new Map();
+    for (const p of eligible) {
+      const key = p.sessionId.toLowerCase();
+      count.set(key, (count.get(key) || 0) + 1);
+    }
+    const selected = eligible.filter(p => count.get(p.sessionId.toLowerCase()) === 1)
+      .slice(0, TERMINAL_SEARCH_MAX_PANES);
+    const sources = codexTerminalSearchSources(PATHS.codexSessions, selected.map(p => p.sessionId));
+    const terminalHits = selected.flatMap(p => {
+      const source = sources.get(p.sessionId.toLowerCase());
+      if (!source) return [];
+      const events = readTerminalSearchTail(PATHS.codexSessions, source)
+        .map(record => { try { return messageFromRecord(record); } catch { return null; } }).filter(Boolean);
+      return terminalMessageHits({ paneId: p.id, events, query });
+    }).slice(0, TERMINAL_SEARCH_MAX_RESULTS);
+    return json(res, 200, { hits, terminalHits });
   }
   // Bot groups: a bot answers in a group only when Noam tags it (@name or @all).
   if (url.pathname === '/api/bot-groups' && req.method === 'GET') return json(res, 200, { groups: bots.groups.list() });

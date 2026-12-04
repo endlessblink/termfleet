@@ -5675,13 +5675,33 @@ function wireFleetSearch(container){
   if(opener)opener.onclick=()=>{setOpen(true);input.focus();};
   input.addEventListener('blur',()=>{if(!input.value.trim())setOpen(false);});
   input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';input.dispatchEvent(new Event('input'));setOpen(false);opener?.focus();}});
+  let searchEpoch=0, activeSearch=null;
   input.oninput=()=>{
     fleetQuery=input.value;applyFleetFilter(container);clearTimeout(searchTimer);
-    if(fleetQuery.trim().length<2){hits.innerHTML='';return;}
+    activeSearch?.abort();
+    const query=fleetQuery.trim(), epoch=++searchEpoch;
+    hits.replaceChildren();
+    if(query.length<2)return;
     searchTimer=setTimeout(async()=>{
-      let data;try{const r=await fetch(`/api/search?q=${encodeURIComponent(fleetQuery)}`,{signal:AbortSignal.timeout(8000)});data=await r.json();}catch{return;}
-      hits.innerHTML=(data.hits || []).map(h=>`<button type="button" class="search-hit" data-bot="${esc(h.bot.id)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(h.bot.name)} · ${esc(h.who==='Noam'?ui('you','אתה'):h.bot.name)}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('');
+      const controller=new AbortController();activeSearch=controller;
+      const timer=setTimeout(()=>controller.abort(),8000);
+      const current=()=>epoch===searchEpoch&&!controller.signal.aborted&&input.isConnected&&input.value.trim()===query;
+      const url=`/api/search?q=${encodeURIComponent(query)}`;
+      let data;
+      try {
+        let r=await fetch(url+'&terminal=1',{signal:controller.signal});
+        if(r.status===403&&current())r=await fetch(url,{signal:controller.signal});
+        if(!r.ok)return;
+        data=await r.json();
+      }catch{return;}finally{clearTimeout(timer);}
+      if(!current())return;
+      hits.innerHTML=(data.hits || []).map(h=>`<button type="button" class="search-hit" data-bot="${esc(h.bot.id)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(h.bot.name)} · ${esc(h.who==='Noam'?ui('you','אתה'):h.bot.name)}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('')+
+        (data.terminalHits || []).map(h=>`<button type="button" class="search-hit" data-terminal-hit="${esc(h.paneId)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(ui('Terminal conversation','שיחת טרמינל'))}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('');
       hits.querySelectorAll('[data-bot]').forEach(el=>{el.onclick=()=>{history.pushState({bot:el.dataset.bot},'','#bot:'+el.dataset.bot);openBot(el.dataset.bot);};});
+      hits.querySelectorAll('[data-terminal-hit]').forEach(el=>{el.onclick=()=>{
+        const id=el.dataset.terminalHit;
+        history.pushState({pane:id,openedFromAgents:true},'','#'+encodeURIComponent(id));chat(id);
+      };});
     },300);
   };
   applyFleetFilter(container);
