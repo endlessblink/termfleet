@@ -7,11 +7,14 @@ import { readFileSync } from "node:fs";
 const dialog = readFileSync("src/components/NewAgentTerminalDialog.tsx", "utf8");
 
 test("interactive New agent opens a normal terminal running the agent on the task", () => {
-  const terminalBranch = dialog.slice(dialog.indexOf("if(profile==='terminal'){"), dialog.indexOf("const id=createAgentWorkstream("));
+  const interactiveStart = dialog.indexOf("if(profile==='terminal'||provider==='shell'){");
+  expect(interactiveStart).toBeGreaterThan(-1);
+  const terminalBranch = dialog.slice(interactiveStart, dialog.indexOf("const id=createAgentWorkstream("));
   expect(terminalBranch.length).toBeGreaterThan(0);
   expect(terminalBranch).toContain("createDefaultTab(");
   expect(terminalBranch).toContain("childStartupCommand(provider,mission.trim())");
   expect(terminalBranch).toContain("return;");
+  expect(terminalBranch).toContain("onOpenTerminal(`terminal-${tab.id}-${tab.activePaneId}`)");
   // The agent session starts in the daemon BEFORE the card is added, so the card attaches
   // to the agent instead of mounting a plain shell first.
   expect(terminalBranch.indexOf("daemon_ensure_session")).toBeGreaterThan(-1);
