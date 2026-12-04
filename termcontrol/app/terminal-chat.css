@@ -136,8 +136,8 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
    box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
    margin-inline:auto;
  }
- body.chat:not(.bot-view) .composer, body.bot-view .bot-composer{
-   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+ body.chat:not(.bot-view) .composer, body.chat.bot-view .composer.bot-composer{
+   box-sizing:border-box;width:min(100%,var(--tf-desktop-measure))!important;max-width:var(--tf-desktop-measure)!important;
    margin-inline:auto;border-radius:var(--tf-composer-radius);
  }
  body.chat .composer:not([data-stop-mode=true]) :is(button.send,.bot-send):not([data-stop=true]){
@@ -152,4 +152,23 @@ body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{displ
    background:transparent;border-color:transparent;
  }
  body.chat:not(.bot-view) #main .msg:not(.user){border-bottom:1px solid var(--line);padding-bottom:14px}
+}
+
+.bot-question .compare-icon,.bot-answered-time{display:none}
+@media(min-width:1000px){
+ body.bot-view #main .bot-feed .bot-question .bot-q-link{
+   display:inline-grid;place-items:center;justify-self:end;
+   width:36px;height:36px;min-height:36px;padding:0;
+   border:1px solid var(--line);border-radius:7px;background:transparent;
+   color:var(--muted);text-decoration:none;
+ }
+ body.bot-view #main .bot-feed .bot-question .bot-q-link:is(:hover,:focus-visible){
+   background:var(--surface-2);color:var(--text);outline:1px solid var(--muted);outline-offset:2px;
+ }
+ body.bot-view #main .bot-feed .bot-q-link::after,
+ body.bot-view #main .bot-feed .bot-q-link .compare-text{display:none}
+ body.bot-view #main .bot-feed .bot-q-link .compare-icon{display:block;width:17px;height:17px}
+ body.bot-view #main .bot-feed .msg:has(.bot-answered-time) .bubble .msg-seen.answered{display:none}
+ body.bot-view #main .bot-feed .msg>.msg-time:has(.bot-answered-time){display:inline-flex;align-items:center;gap:8px;margin-block-end:6px}
+ body.bot-view #main .bot-feed .msg .bot-answered-time{display:inline;color:var(--muted);font-size:11px;line-height:1}
 }
