@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
 import { HAND_OFF_BOUND_MS } from '../bridge/hand-offs.mjs';
-import { rewriteLocalViewLinks } from '../bridge/question-view.mjs';
+import * as questionView from '../bridge/question-view.mjs';
 import { internalMessageHtml } from '../app/internal-message.mjs';
 
 test('handOffs.sweep() never declares an agent lost before a result when a helperObservation already arrived for that pane', (t) => {
@@ -54,8 +54,9 @@ test('rewriteLocalViewLinks converts local preview markdown links to signed /vie
   fs.writeFileSync(preview, '<!doctype html><h1>Preview</h1>');
   const key = Buffer.from('0123456789abcdef0123456789abcdef');
 
+  assert.equal(typeof questionView.rewriteLocalViewLinks, 'function');
   const rawText = `הכנתי פריסה. [פתח את התצוגה המקדימה](${preview}) וגם [מסוכן](javascript:alert(1))`;
-  const rewritten = rewriteLocalViewLinks(rawText, { roots: [root], key });
+  const rewritten = questionView.rewriteLocalViewLinks(rawText, { roots: [root], key });
   assert.match(rewritten, /\[פתח את התצוגה המקדימה\]\(\/view\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]+\/design-preview-2026-12-05\.html\)/);
 
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
