@@ -510,6 +510,18 @@ impl ManagedAgentLaunch {
             ..Self::with_options(provider, task, model, effort)
         }
     }
+    /// Omit optional launch fields that the running daemon does not advertise in
+    /// `DaemonStatus.capabilities`, so a newer app never sends unknown fields to
+    /// an older `deny_unknown_fields` daemon.
+    pub fn for_daemon_capabilities(mut self, capabilities: &[String]) -> Self {
+        if !capabilities
+            .iter()
+            .any(|cap| cap == crate::daemon::CAPABILITY_MANAGED_AGENT_EFFORT)
+        {
+            self.effort = None;
+        }
+        self
+    }
     fn validate(&self) -> Result<(), String> {
         if self.version != 1
             || !matches!(self.provider.as_str(), "codex" | "claude" | "opencode")

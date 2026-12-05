@@ -249,6 +249,7 @@ export async function collectTermfleetStatus(options = {}) {
       protocolVersion: daemon.protocolVersion ?? null,
       pid: daemon.pid ?? null,
       buildId: daemon.buildId ?? null,
+      capabilities: Array.isArray(daemon.capabilities) ? daemon.capabilities : [],
       message: daemon.message ?? "",
     },
     workspace: {

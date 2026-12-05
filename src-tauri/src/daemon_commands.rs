@@ -68,6 +68,7 @@ pub fn daemon_ensure_session(
     if managed_agent.is_some() && shell_after_runtime.is_some() { return Err("managed_launch_modes_conflict".into()); }
     let request=if let Some(launch)=managed_agent {
         if command.is_some() { return Err("managed_launch_command_forbidden".into()); }
+        let launch = launch.for_daemon_capabilities(&current_daemon_status().capabilities);
         DaemonRequest::EnsureManagedAgentSession{id:id.ok_or("managed_launch_id_required")?,cwd,launch,cols,rows}
     } else if let Some(runtime_run_id)=shell_after_runtime {
         if command.is_some() || cwd.is_some() { return Err("fresh_shell_override_forbidden".into()); }

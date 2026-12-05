@@ -173,16 +173,33 @@ if (daemonExecutable && existsSync(installedBinary)) {
       `the terminal keeper runs code built ${new Date(keeperBuilt).toISOString().slice(0, 16)}Z, the installed release was built ${new Date(dockBuilt).toISOString().slice(0, 16)}Z — keeper-side fixes made in between (terminal text, restore, input) start only after a keeper restart or a reboot`,
     );
   }
+  const requiredDaemonCapabilities = ["managed-agent-effort"];
+  const advertisedDaemonCapabilities = Array.isArray(liveDaemonStatus?.capabilities)
+    ? liveDaemonStatus.capabilities
+    : [];
+  const missingDaemonCapabilities = requiredDaemonCapabilities.filter(
+    (cap) => !advertisedDaemonCapabilities.includes(cap),
+  );
   if (daemonExecutable === realpathSync(installedBinary)) {
     report("ok", "Runtime release alignment", `canonical daemon matches installed release ${daemonExecutable}`);
   } else if (
     liveDaemonStatus?.protocolVersion === supportedDaemonProtocol &&
-    liveDaemonStatus?.reachable === true
+    liveDaemonStatus?.reachable === true &&
+    missingDaemonCapabilities.length === 0
   ) {
     report(
       "info",
       "Runtime release alignment",
       `canonical daemon ${daemonExecutable} is protocol-compatible with dock release ${realpathSync(installedBinary)}; preserving live PTYs without replacement is safe`,
+    );
+  } else if (
+    liveDaemonStatus?.protocolVersion === supportedDaemonProtocol &&
+    liveDaemonStatus?.reachable === true
+  ) {
+    report(
+      "warn",
+      "Runtime release alignment",
+      `canonical daemon ${daemonExecutable} lacks capability [${missingDaemonCapabilities.join(", ")}] expected by dock release ${realpathSync(installedBinary)} — restart the keeper (npm run stop:all, then relaunch from dock) when safe`,
     );
   } else {
     report(
