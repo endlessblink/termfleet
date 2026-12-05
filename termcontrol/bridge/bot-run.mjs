@@ -290,18 +290,19 @@ function unwrapShellCommand(raw) {
 function describeShellCommand(raw) {
   const inner = unwrapShellCommand(raw);
   if (!inner) return 'Checking something';
+  const tokens = inner.split(/\s+/).filter(Boolean);
   if (/\b(?:playwright|chromium|puppeteer)\b/i.test(inner)) return 'Checking the app in a browser';
   if (/\b(?:pytest|vitest|jest)\b|(?:^|\s)(?:node\s+--test|npm\s+test|npm\s+run\s+test|cargo\s+test)\b/i.test(inner)) return 'Running tests';
   if (/\b(?:tsc|vite\s+build|cargo\s+(?:build|check)|npm\s+run\s+build)\b/i.test(inner)) return 'Building and checking code';
   if (/\b(?:npm\s+(?:install|ci)|pip3?\s+install|uv\s+(?:pip|sync|add))\b/i.test(inner)) return 'Installing packages';
   if (/^git\s+(?:status|diff|log|show|branch|rev-parse)\b/i.test(inner)) return 'Checking project changes';
   if (/^git\s+(?:add|commit|push|merge|rebase|cherry-pick)\b/i.test(inner)) return 'Saving project changes';
+  if (tokens.length < 2) return 'Checking something';
   if (/^(?:rg|grep|egrep|fgrep|find|fd)\b/i.test(inner)) return 'Searching project files';
   if (/^(?:cat|head|tail|sed|awk|ls|stat|wc|file)\b/i.test(inner)) return 'Reading project files';
   if (/^(?:curl|wget)\b/i.test(inner)) return 'Checking a web page or service';
   const scriptMatch = /(?:^|\s)(?:python3?|node)\s+(?:[^\s-][^\s]*\/)?([A-Za-z0-9_.-]+\.(?:py|mjs|cjs|js|ts))\b/i.exec(inner);
   if (scriptMatch) return `Running ${scriptMatch[1].slice(0, 40)}`;
-  const tokens = inner.split(/\s+/).filter(Boolean);
   const first = tokens[0]?.split('/').pop() || '';
   if (!first || /^(?:bash|sh|zsh|env|set|export)$/i.test(first)) return 'Checking something';
   if (/^(?:python3?|node)$/i.test(first)) return 'Running a script';
