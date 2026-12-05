@@ -43,6 +43,8 @@ test('shouldUseSideReply skips attachments and slash/work directives, allows sta
   assert.equal(shouldUseSideReply('תבדוק את זה /grill-me'), false);
   assert.equal(shouldUseSideReply('תבדוק את התמונות', { pictures: ['/tmp/shot.png'] }), false);
   assert.equal(shouldUseSideReply('תקן את הכפתור במסך'), false);
+  assert.equal(shouldUseSideReply('ואז אני רוצה שנחבר את זה לincome zen. תחקור מה זה אומר בעצם'), false);
+  assert.equal(shouldUseSideReply('המטרה היא לבנות מערכת שמזכירה את riseup'), false);
 });
 
 test('attachments and /grill-me skip LLM side-reply while busy; status question gets instant side answer', async () => {

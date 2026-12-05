@@ -2321,17 +2321,18 @@ export class Bots {
     if (ownerQueue) return ownerQueue;
     // Reply admission is its own durable decision, independent of whether an
     // optional owner workflow (or a regular answer) occupies the active turn.
-    const ordinaryArrival = owner && ownerRecorded && scopeIntent===null && !questionClaim
-      && this.read(id)?.ownerTaskReturn?.messageId !== msg.id;
+    const ordinaryArrival = owner && ownerRecorded && scopeIntent === null && !questionClaim
+      && this.read(id)?.ownerTaskReturn?.messageId !== msg.id
+      ? { messageId: msg.id, generationId: bot.generationId } : null;
     const arrival = ordinaryArrival ? {
-      ordinaryArrival: { messageId: msg.id, generationId:bot.generationId, wordsSha256:crypto.createHash('sha256').update(forBrain).digest('hex') },
-      ...(this.closing ? {ordinaryShutdown:true} : {})
+      ordinaryArrival: { ...ordinaryArrival, wordsSha256: crypto.createHash('sha256').update(forBrain).digest('hex') },
+      ...(this.closing ? { ordinaryShutdown: true } : {}),
     } : {};
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
         const pendingSide = this.sides.get(id);
         if (pendingSide) pendingSide.latestCorrection = { msgId: msg.id, text: said0 };
-        const receipt = this.handOn(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain, items: (items || []).map(it => it?.id).filter(Boolean) }, null);
+        const receipt = this.handOn(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain, items: (items || []).map(it => it?.id).filter(Boolean), ...(ordinaryArrival ? { ordinaryArrival } : {}) }, null);
         // The original operator row already shows the exact correction. No model
         // acknowledgement may rewrite it, and queued never means the worker read it.
         if (receipt.state === 'failed') this.append(id, { role: 'error', text: receipt.retained ? 'The correction could not reach the running turn; it is retained for the next turn.' : 'The correction could not reach the running turn. Your original message remains in this chat.' });
@@ -2340,7 +2341,7 @@ export class Bots {
       if (!shouldUseSideReply(said0, { pictures, attached })) {
         return this.waitInLine(id, msg, items, forBrain, arrival);
       }
-      this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
+      this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean), ...(ordinaryArrival ? { ordinaryArrival } : {}) });
       return { ok: true, message: msg, queued: true, side: true };
     }
     return this.waitInLine(id, msg, items, forBrain, arrival);
@@ -2555,16 +2556,22 @@ export class Bots {
     // A message of his came before this bot's cut-off turn could be picked up: it is picked up now.
     if (!this.closing && !this.running.has(id) && this.queues.leftBehind(id)) this.resumeInterrupted(id);
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
+    const entries = this.queues.entries(id);
+    const runnable = entries.filter((row) => !row.ownerAdmissionHold && !row.ownerAdmission?.hold);
+    if (!runnable.length) { this.stuckSince.delete(id); return false; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
-    // held on purpose behind an open question. Only a message of his own starts the clock; held internal items never raise it.
-    const ownWaiting = hasWaitingOwner(this.queues.get(id) || [], this.queues.entries(id), () => this.strictTaskChat(id));
+    // held on purpose behind an open question. Only a runnable message of his own starts the clock; held/internal items never raise it.
+    const ownWaiting = hasWaitingOwner(runnable.map((row) => row.words), runnable, () => this.strictTaskChat(id));
     if (!ownWaiting) { this.stuckSince.delete(id); this.drain(id); return true; }
+    const oldest = runnable.find((row) => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(row.words || ''))) || runnable[0];
     const since = this.stuckSince.get(id) ?? this.now();
     this.stuckSince.set(id, since);
-    if (this.now() - since > 3 * 60_000 && !this.stuckNoted?.has(`${id}:${since}`)) {
-      (this.stuckNoted ??= new Set()).add(`${id}:${since}`);
-      this.append(id, { role: 'error', text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
+    if (this.now() - since > 3 * 60_000
+      && !this.stuckNoted?.has(`${id}:${oldest.id}`)
+      && !this.messages(id).some((m) => m.role === 'error' && m.waitingAlertFor === oldest.id)) {
+      (this.stuckNoted ??= new Set()).add(`${id}:${oldest.id}`);
+      this.append(id, { role: 'error', waitingAlertFor: oldest.id, text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
     }
     this.drain(id);
     return true;
@@ -3835,7 +3842,10 @@ export class Bots {
           this.write(fresh);
         }
       }
-    } finally { state.busy = false; state.inflight = []; }
+    } finally {
+      state.busy = false; state.inflight = [];
+      if (!this.closing && !this.running.has(id) && (this.queues.get(id) || []).length) this.drain(id);
+    }
   }
 
   /** A mid-turn message goes on to the bot: into the running turn if there is one, else as its next turn. */

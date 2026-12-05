@@ -21,7 +21,7 @@ import { isAck } from './requirements.mjs';
 import { followUp } from '../../scripts/termfleet-asks.mjs';
 import { brainTokenUsage, traceTokenUsage } from './token-monitor.mjs';
 
-const DIRECTIVE_VERB = /(?:^|\s)(?:\/[a-z][\w-]*|bug|fix|implement)(?:\s|$)|תקן|תתקן|תבנה|תוסיף|באג|שגיאה/i;
+const DIRECTIVE_VERB = /(?:^|\s)(?:\/[a-z][\w-]*|bug|fix|implement|research|investigate|build|connect)(?:\s|$)|תקן|תתקן|תבנה|לבנות|תוסיף|תחקור|לחקור|תחבר|נחבר|שנחבר|באג|שגיאה/i;
 
 /** Reserve LLM side-reply for short status/factual questions or tiny mid-turn nudges; skip attachments and new work directives. */
 export function shouldUseSideReply(text, { pictures = [], attached = [] } = {}) {

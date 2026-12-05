@@ -84,11 +84,17 @@ export function queueStandaloneOwnerRequest(bots, id, { bot, msg, items, words, 
 export function queueForLater(bots, id, entry, reply, ownerIntent = null) {
   const texts = nextTurnText([{ ...entry, reply }]);
   try {
-    if (!bots.read(id)) throw Error('bot removed');
+    const bot = bots.read(id);
+    if (!bot) throw Error('bot removed');
+    const arrival = !ownerIntent && entry.ordinaryArrival
+      && entry.ordinaryArrival.messageId === entry.msgId
+      && entry.ordinaryArrival.generationId === bot.generationId
+      ? entry.ordinaryArrival : null;
     for (const text of texts) if (!(ownerIntent ? bots.queues.entries(id).some(row => row.of === entry.msgId && row.words === text)
       : bots.queues.get(id).includes(text))) bots.queues.add(id, text, {
       of: entry.msgId || null,
-      ...(ownerIntent ? { ownerAdmission: queuedOwnerIntent(bots, id, ownerIntent.msg, ownerIntent.items, text) } : {}),
+      ...(ownerIntent ? { ownerAdmission: queuedOwnerIntent(bots, id, ownerIntent.msg, ownerIntent.items, text) }
+        : arrival ? { ordinaryArrival: { messageId: arrival.messageId, generationId: arrival.generationId, wordsSha256: digest(text) } } : {}),
     });
   } catch { return { state: 'failed', reason: 'queue_write_failed', message_id: entry.msgId }; }
   return { state: 'queued', message_id: entry.msgId, request_ids: entry.items || [] };
@@ -136,9 +142,9 @@ function missingOwnerIntent(bots, id, row) {
     if (source.answerTo || source.replyTo || source.listTo) return false;
     const claim = bot.ownerTaskReturn;
     if (claim?.queuedOwner?.entryIds?.includes(row.id)) return true; // a typed admission never downgrades to legacy dispatch
-    if (!source.scopeRequested && row.ordinaryArrival?.messageId===row.of
-      && row.ordinaryArrival.generationId===bot.generationId
-      && row.ordinaryArrival.wordsSha256===digest(row.words)) return false;
+    if (!source.scopeRequested && row.ordinaryArrival?.messageId === row.of
+      && row.ordinaryArrival.generationId === bot.generationId
+      && row.ordinaryArrival.wordsSha256 === digest(row.words)) return false;
     if (claim?.state === 'accepted' && claim.generationId === bot.generationId && claim.helperReturn?.state === 'granted'
       && [claim.messageId, ...(questionTaskOrigins(claim) || []).map(origin => origin.messageId)].includes(row.of)
       && bots.ownerReturnScope(id, claim)) return false;

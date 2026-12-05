@@ -178,8 +178,9 @@ export function publishTurnResult({ id, result, texts, eventIds = [], echo = [],
           if (folders.length) {
             const fresh = this.read(id);
             if (fresh) { fresh.pendingAccess = { path: folders[0], paths: folders, at: this.now() }; this.write(fresh); }
-            const card = parseQuestion(`${asked.text}\n\n${accessQuestion(bot.name, folders, hebrew)}`);
-            asked.text = card.text; asked.question = card.question;
+            // Parse the system-generated folder-access card in isolation so unrelated URLs in `asked.text` are never attached as `question.link`.
+            const card = parseQuestion(accessQuestion(bot.name, folders, hebrew));
+            asked.question = card.question;
           }
         }
       }
