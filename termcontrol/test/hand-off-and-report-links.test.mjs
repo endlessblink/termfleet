@@ -81,3 +81,49 @@ test('rewriteLocalViewLinks converts local preview markdown links to signed /vie
   assert.match(html, /<a class="msg-link" href="\/view\/[^"]+\/design-preview-2026-12-05\.html" target="_blank" rel="noopener noreferrer">פתח את התצוגה המקדימה<\/a>/);
   assert.doesNotMatch(html, /href="javascript:/i);
 });
+
+test('handOffs.sweep() settles an unsettled asked hand-off quietly when the bot already delivered a later reply with results', (t) => {
+  const root = fs.mkdtempSync('/tmp/tf-handoff-asked-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let clock = 1_796_474_796_000;
+  const bots = new Bots({
+    dir: path.join(root, 'bots'),
+    now: () => clock,
+    fill: () => null,
+    contextTokens: () => 0,
+    notify: () => {},
+  });
+  const { bot } = bots.create({ name: 'Income-Zen', cwd: root, provider: 'codex', fallback: 'claude' });
+  const owner = bots.append(bot.id, { role: 'operator', origin: 'owner', text: 'יותר ריווח' });
+  // Unsettled asked hand-off (pane never recorded on the hand-off row, exact ריווח נעים case).
+  const entry = bots.handOffs.begin(bot.id, {
+    state: 'asked',
+    kind: 'new',
+    startId: 'start-1',
+    task: 'ריווח נעים',
+    for: { kind: 'message', of: owner.id },
+    at: clock,
+  });
+
+  bots.handOffs.sweep(bot.id, { panes: [], available: true, now: clock, stateOf: () => 'closed' });
+
+  // 25 minutes later, the bot already replied with screenshots and a question card.
+  clock += 25 * 60_000;
+  bots.append(bot.id, {
+    role: 'bot',
+    at: clock,
+    answered: clock - 10_000,
+    text: 'הנה תמונת החודש עם יותר ריווח.',
+    question: { text: 'הריווח הזה מתאים?', options: ['כן, להחיל', 'עוד יותר ריווח'] },
+  });
+
+  // 45 minutes later, sweep runs — must NOT emit a false "lost the agent" message.
+  clock += HAND_OFF_BOUND_MS + 15 * 60_000;
+  bots.handOffs.sweep(bot.id, { panes: [], available: true, now: clock, stateOf: () => 'closed' });
+
+  const lostMessages = bots.messages(bot.id).filter((m) => m.role === 'bot' && /איבדתי את הסוכן|lost the agent/i.test(m.text));
+  assert.deepEqual(lostMessages, [], 'must not emit a false lost-agent message after the bot already answered with results');
+  const updated = bots.handOffs.all(bot.id).find((e) => e.id === entry.id);
+  assert.equal(updated.state, 'lost');
+  assert.equal(updated.quiet, true);
+});

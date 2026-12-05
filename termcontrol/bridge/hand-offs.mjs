@@ -162,6 +162,12 @@ export class HandOffs {
             this.finish(id, e.pane, { by: 'record', eventId });
             continue;
           }
+          if (e.state === 'asked' && !e.pane && bots.messages(id).some((m) =>
+            m.role === 'bot' && !m.side && !m.handOffId && (Number(m.at) || 0) > since && (m.question || (m.media || []).length)
+          )) {
+            this.lose(id, e, { cause: 'silent', reason: 'Superseded by a later bot reply.', quiet: true });
+            continue;
+          }
           this.lose(id, e, { cause: e.state === 'asked' ? (e.kind === 'send' ? 'unread' : 'silent') : state === 'closed' ? 'ended' : 'silent', reason: state === 'closed' ? 'Its terminal ended before a result was seen.' : 'It gave no sign of life.' });
         }
       } else {
