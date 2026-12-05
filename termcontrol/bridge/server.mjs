@@ -89,7 +89,7 @@ import { findMedia } from './bot-questions.mjs';
 import { withSleepingLives, sweepSleep, sleepPane, wakePane, workProcesses, treeRss, readSettings, writeSettings, listSleeping, isSleeping as sleepMarked, setKeepAwake, isKeepAwake, sleepVerdict } from './sleep.mjs';
 import { filesIn, matchFiles } from './files.mjs';
 import { resolveLocalImage, resolveLocalFile } from './local-image.mjs';
-import { resolveView } from './question-view.mjs';
+import { resolveView, rewriteLocalViewLinks } from './question-view.mjs';
 import { PASTE_ROOTS, readCopiedPictureFiles } from './clipboard-files.mjs';
 import { projectCatalog, resolveProject, projectLaunchArgs, projectLaunchReady, projectLaunchCapabilityPath, PROJECT_PROVIDERS, legacyProjectChoice } from './projects.mjs';
 import { spawnArgs } from './spawn.mjs';
@@ -1549,7 +1549,9 @@ const handle = async (req, res) => {
     if (view) view.tryNow = tryNowItems(itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items);
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
-    if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages);
+    if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages).map((m) => (
+      m?.helperObservation && typeof m.text === 'string' ? { ...m, viewText: rewriteLocalViewLinks(m.text) } : m
+    ));
     // The task cards in the chat show only what the record has: start and finish times and the bot's stored check, if any.
     if (view) { try { view.taskCards = taskCardFacts(bots.read(view.bot.id)?.helperEvents); } catch { view.taskCards = {}; } }
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });

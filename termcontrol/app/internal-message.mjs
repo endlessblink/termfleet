@@ -77,7 +77,10 @@ export function internalMessageHtml(message, { esc, ui, when = '', currentFailur
       : report === 'observation'
       ? ui('Externally reviewed quoted evidence from TermFleet repair. This does not verify the live personal flow.', 'ראיות מצוטטות מתיאום TermFleet שנבדקו בנפרד. אין בכך אימות של התהליך האישי החי.')
       : ui('Report from TermFleet repair awaiting independent review.', 'דיווח מתיאום TermFleet הממתין לבדיקה נפרדת.');
-    const quote = `<blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(message.text)}</blockquote>`;
+    const renderReportText = (text) => esc(text)
+      .replace(/\[([^\]]+)\]\(((?:https?:\/\/|\/view\/)[^\s)]+)\)/g, (_, label, href) => `<a class="msg-link" href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`)
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    const quote = `<blockquote style="white-space:pre-wrap;overflow-wrap:anywhere">${renderReportText(message.viewText || message.text)}</blockquote>`;
     const review = message.coordinationReportReview;
     const visibleAttribution = report === 'held' ? ui('Report from TermFleet repair.', 'דיווח מתיאום TermFleet.') : attribution;
     const visible = `<p>${esc(visibleAttribution)}</p>${quote}`;
