@@ -1,0 +1,30 @@
+.factory-floor-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface-base);
+}
+.factory-floor-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-panel);
+}
+.factory-floor-header h1 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 650;
+}
+.factory-floor-header span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.factory-floor-view iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+}
