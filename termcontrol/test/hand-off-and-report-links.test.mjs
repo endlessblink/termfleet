@@ -51,13 +51,18 @@ test('rewriteLocalViewLinks converts local preview markdown links to signed /vie
   const root = fs.mkdtempSync('/tmp/tf-view-link-');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const preview = path.join(root, 'design-preview-2026-12-05.html');
+  const spacedDir = path.join(root, 'MY PROJECTS', 'Book For (not) Kids');
+  fs.mkdirSync(spacedDir, { recursive: true });
+  const spacedImg = path.join(spacedDir, 'page 1.png');
   fs.writeFileSync(preview, '<!doctype html><h1>Preview</h1>');
+  fs.writeFileSync(spacedImg, 'png');
   const key = Buffer.from('0123456789abcdef0123456789abcdef');
 
   assert.equal(typeof questionView.rewriteLocalViewLinks, 'function');
-  const rawText = `הכנתי פריסה. [פתח את התצוגה המקדימה](${preview}) וגם [מסוכן](javascript:alert(1))`;
+  const rawText = `הכנתי פריסה. [פתח את התצוגה המקדימה](${preview}) וגם [איור שמור](<${spacedImg}>) וגם [מסוכן](javascript:alert(1))`;
   const rewritten = questionView.rewriteLocalViewLinks(rawText, { roots: [root], key });
   assert.match(rewritten, /\[פתח את התצוגה המקדימה\]\(\/view\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]+\/design-preview-2026-12-05\.html\)/);
+  assert.match(rewritten, /\[איור שמור\]\(\/view\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]+\/page%201\.png\)/);
 
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const eventId = 'a'.repeat(64);

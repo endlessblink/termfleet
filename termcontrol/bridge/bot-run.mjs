@@ -299,7 +299,7 @@ function describeShellCommand(raw) {
   if (/^git\s+(?:add|commit|push|merge|rebase|cherry-pick)\b/i.test(inner)) return 'Saving project changes';
   if (tokens.length < 2) return 'Checking something';
   if (/^(?:rg|grep|egrep|fgrep|find|fd)\b/i.test(inner)) return 'Searching project files';
-  if (/^(?:cat|head|tail|sed|awk|ls|stat|wc|file)\b/i.test(inner)) return 'Reading project files';
+  if (/^(?:cat|head|tail|sed|awk|ls|stat|wc|file|lean-ctx)\b/i.test(inner)) return 'Reading project files';
   if (/^(?:curl|wget)\b/i.test(inner)) return 'Checking a web page or service';
   const scriptMatch = /(?:^|\s)(?:python3?|node)\s+(?:[^\s-][^\s]*\/)?([A-Za-z0-9_.-]+\.(?:py|mjs|cjs|js|ts))\b/i.exec(inner);
   if (scriptMatch) return `Running ${scriptMatch[1].slice(0, 40)}`;

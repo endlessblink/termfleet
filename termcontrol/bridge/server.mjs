@@ -1549,9 +1549,19 @@ const handle = async (req, res) => {
     if (view) view.tryNow = tryNowItems(itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items);
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
-    if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages).map((m) => (
-      m?.helperObservation && typeof m.text === 'string' ? { ...m, viewText: rewriteLocalViewLinks(m.text) } : m
-    ));
+    if (view) {
+      const botRecord = bots.read(view.bot.id);
+      const botRoots = botRecord?.cwd ? [botRecord.cwd] : null;
+      view.messages = projectBotArtifacts(botRecord, view.messages).map((m) => {
+        if (m?.helperObservation && typeof m.text === 'string') return { ...m, viewText: rewriteLocalViewLinks(m.text) };
+        if (botRoots && m?.role === 'bot' && typeof m.text === 'string') {
+          const base = typeof m.renderText === 'string' ? m.renderText : m.text;
+          const rewritten = rewriteLocalViewLinks(base, { roots: botRoots });
+          if (rewritten !== base) return { ...m, renderText: rewritten };
+        }
+        return m;
+      });
+    }
     // The task cards in the chat show only what the record has: start and finish times and the bot's stored check, if any.
     if (view) { try { view.taskCards = taskCardFacts(bots.read(view.bot.id)?.helperEvents); } catch { view.taskCards = {}; } }
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });

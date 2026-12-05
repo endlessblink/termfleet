@@ -27,6 +27,10 @@ test('activityLine unwraps /bin/bash -lc and translates real commands into plain
     'Reading project files',
   );
   assert.equal(
+    activityLine('command_execution', { command: '/bin/bash -lc "lean-ctx read src/app.ts"' }),
+    'Reading project files',
+  );
+  assert.equal(
     activityLine('command_execution', { command: '/bin/bash -lc "git status -sb"' }),
     'Checking project changes',
   );
