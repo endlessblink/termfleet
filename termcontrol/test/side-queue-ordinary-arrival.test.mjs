@@ -184,3 +184,46 @@ test('folder-access consent card does not inherit an unrelated URL from the repl
   assert.match(botMsg.question.text, /income-zen/);
   assert.equal(botMsg.question.link, undefined, `folder-access consent card must not scrape prose URLs: ${botMsg.question.link}`);
 });
+
+test('a terminally held ownerAdmission row never starves an unheld terminal-agent result waiting behind it', async (t) => {
+  const f = makeCodexFixture(t);
+  const first = f.bots.send(f.id, 'Start the design task.', { owner: true, sendId: 'starve-1' });
+  assert.equal(first.ok, true);
+  for (let i = 0; i < 100 && !f.releaseFirst; i++) await pause(5);
+  f.releaseFirst({ text: 'Started the design task.' });
+  for (let i = 0; i < 100 && f.bots.running.has(f.id); i++) await pause(5);
+
+  // Add a terminally held ownerAdmission row (identity changed / invalid core) AND an unheld terminal-agent result behind it.
+  f.bots.queues.add(f.id, 'stale held owner message', {
+    of: first.message.id,
+    ownerAdmission: {
+      version: 1,
+      core: {
+        botId: f.id,
+        messageId: first.message.id,
+        messageDigest: '0'.repeat(64),
+        wordsDigest: '0'.repeat(64),
+        requestIds: ['R-1'],
+        generationId: 'stale-generation',
+        providerSnapshot: { configuredProvider: 'codex', activeProvider: 'codex', fallback: 'claude' },
+        stopId: null,
+        expiresAt: Date.now() + 60_000,
+      },
+      hold: 'Queued owner identity changed; the saved request needs review.',
+    },
+  });
+  const helperEvent = '[Event, not from Noam] The terminal agent you started for "עיצוב כהה ונקי" finished with a preview.';
+  f.bots.queues.add(f.id, helperEvent);
+
+  await f.bots.drain(f.id);
+  for (let i = 0; i < 200 && (f.bots.running.has(f.id) || f.calls.length < 2); i++) await pause(10);
+
+  assert.equal(f.calls.length, 2, 'finished terminal-agent event must not be starved by a terminally held ownerAdmission row');
+  assert.match(f.calls[1], /עיצוב כהה ונקי/);
+  // The terminally held owner row remains held and was NOT included in the turn.
+  assert.doesNotMatch(f.calls[1], /stale held owner message/);
+  const remaining = f.bots.queues.entries(f.id);
+  assert.equal(remaining.length, 1);
+  assert.equal(remaining[0].words, 'stale held owner message');
+  assert.ok(remaining[0].ownerAdmission?.hold);
+});

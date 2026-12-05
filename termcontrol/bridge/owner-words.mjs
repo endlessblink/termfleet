@@ -36,7 +36,8 @@ export function recordOwnerWords({ id, at, botId, bot, text }, { base = dir() } 
   entry.sig = sign(entry, base);
   const { log } = files(base);
   fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
-  fs.appendFileSync(log, JSON.stringify(entry) + '\n', { mode: 0o600 });
+  const fd = fs.openSync(log, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
+  try { fs.writeFileSync(fd, JSON.stringify(entry) + '\n'); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   trim(log);
   return entry;
 }

@@ -261,9 +261,9 @@ function shadowWrite(dir, text) {
 function append(dir, events, durable = false) {
   const text = events.map((e) => JSON.stringify(e)).join('\n') + '\n';
   try { shadowWrite(dir, text); } catch { /* the shadow database never stops a ledger write */ }
-  if (!durable) { fs.appendFileSync(ledgerFile(dir), text, { mode: 0o600 }); return; }
   const fd = fs.openSync(ledgerFile(dir), fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
   try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  if (!durable) return;
   const directory = fs.openSync(dir, 'r');
   try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
 }

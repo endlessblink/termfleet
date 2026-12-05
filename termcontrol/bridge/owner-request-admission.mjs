@@ -197,6 +197,11 @@ function savedOwnerGroup(bots, id, claim, canonical = bots.strictTaskChat(id)) {
     && group.expiresAt === claim.helperReturn?.expiresAt ? group : null;
 }
 
+const TEMPORARY_OWNER_HOLDS = new Set([
+  'Queued owner request is waiting for the current blocker to clear.',
+  'Queued owner admission is unavailable; the request remains saved.',
+]);
+
 /** Select a contiguous owner batch, never combine helper/foreign text into its grant. */
 export function admitQueuedOwner(bots, id, texts) {
   const recovered = recoverQueuedOwner(bots, id, { dispatch: false });
@@ -215,6 +220,20 @@ export function admitQueuedOwner(bots, id, texts) {
   for (let index = 0; index < entries.length; index++) {
     const admitted = admitEntries(bots, id, entries.slice(index));
     if (admitted.entryId) return admitted;
+  }
+  // If every queued ownerAdmission row is terminally held (e.g. stale identity after review),
+  // keep those held rows untouched but never starve unheld non-owner events (like finished
+  // terminal-agent results) waiting behind them.
+  const refreshed = bots.queues.entries(id);
+  const allTerminallyHeld = entries.every((entry) => {
+    const live = refreshed.find((row) => row.id === entry.id);
+    const reason = live?.ownerAdmission?.hold;
+    return Boolean(reason && !TEMPORARY_OWNER_HOLDS.has(reason));
+  });
+  if (allTerminallyHeld) {
+    const ownerWords = new Set(entries.map((entry) => entry.words));
+    const otherTexts = texts.filter((text) => !held.has(text) && !ownerWords.has(text));
+    if (otherTexts.length) return { texts: otherTexts, entryId: null };
   }
   return { texts: [], entryId: null };
 }

@@ -142,6 +142,26 @@ if (existsSync(webviewStorageDir)) {
   }
 }
 
+  const ledgerFile = path.join(os.homedir(), ".local", "share", "termfleet", "requirements", "ledger.jsonl");
+  if (existsSync(ledgerFile)) {
+    try {
+      const raw = readFileSync(ledgerFile, "utf8");
+      if (raw.includes("\0")) {
+        report("fail", "Requirements ledger", `${ledgerFile} contains NUL bytes — bots will refuse owner admission until repaired`);
+      } else {
+        const lines = raw.split("\n");
+        let bad = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          try { JSON.parse(lines[i]); } catch { bad++; break; }
+        }
+        if (bad) report("fail", "Requirements ledger", `${ledgerFile} has malformed JSONL — bots will refuse owner admission until repaired`);
+        else report("ok", "Requirements ledger", `${lines.length - 1} event(s), valid JSONL`);
+      }
+    } catch (error) {
+      report("fail", "Requirements ledger", `could not read ${ledgerFile}: ${error.message}`);
+    }
+  }
 if (daemonProcesses.length === 1 && socketListeners.length === 1) {
   report("ok", "Daemon ownership", "one daemon process and one canonical socket listener");
 } else if (daemonProcesses.length === 0 && socketListeners.length === 0) {
