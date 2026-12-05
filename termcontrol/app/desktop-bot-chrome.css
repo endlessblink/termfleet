@@ -27,3 +27,11 @@
  body[data-desktop-create].bot-view #fleet-side .bot-row.open-chat::after{content:none}
  body[data-desktop-create].bot-view #fleet-side .bot-row.open-chat :is(.row-state,.room-last,.bot-progress){display:none!important}
 }
+@media(min-width:761px){
+ body[data-desktop-create].bot-view .bot-head-actions .head-more{position:relative}
+ body[data-desktop-create].bot-view :is(.head-more,.fleet-tabs [role=tab]):is(:hover,:focus-visible):not([data-fm-open])::after{
+   content:attr(aria-label);position:absolute;z-index:6;inset-inline-start:0;inset-block-start:calc(100% + 5px);
+   inline-size:max-content;max-inline-size:145px;white-space:normal;pointer-events:none;
+   padding:4px 7px;border:1px solid var(--line);border-radius:5px;background:var(--surface-2);color:var(--text);font-size:11px
+ }
+}
