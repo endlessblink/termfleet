@@ -648,6 +648,7 @@ export class Bots {
               : working ? { level: 'busy', text: 'Working' } : openTasks ? { level: 'warn', text: `${openTasks} open tasks` } : { level: 'ok', text: 'Ready' },
       activity: working?.activity || null,
       activitySince: working ? (working.activityAt || working.startedAt || null) : null,
+      lastEventAt: working ? (working.lastEventAt || working.activityAt || working.startedAt || null) : null,
       queued: (this.queues.get(id) || []).length,
       lastAt: last?.at || bot.createdAt,
       unread: (() => { const seen = this.readAt(id); return chat.filter((m) => UNREAD_ROLES.has(m.role) && Number(m.at) > seen).length; })(),
@@ -4303,6 +4304,8 @@ export class Bots {
         },
         onEvent: (ev) => {
           if (current?.agentTask && !this.agentTaskCurrent(id, current)) { current.stop(); return; }
+          const liveCurrent = this.running.get(id);
+          if (liveCurrent) liveCurrent.lastEventAt = this.now();
           if (ev.action) { try { this.recordAction(id, ev.action); } catch { /* the log never stops a reply */ } return; }
           if (ev.outcome) { const use = ev.outcome; if (current?.agentTask || current?.ownerReturnClaimId || current?.trackOwnerAssignmentReview) { current.pendingTools?.delete(use.id); current.pendingAssignmentReviews?.delete(use.id); if (!use.id || use.denied === true) current.returnBlocked = true;
             // S2.56: a failed command used to block the whole return, so one failed search or one refused start killed every retry. Only a failure that could have left an effect blocks it.
