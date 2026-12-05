@@ -1,0 +1,29 @@
+/* S2.159: only the desktop host which already owns the single New control. */
+.desktop-bot-state{display:none}
+@media(min-width:761px){
+ body[data-desktop-create].bot-view .bot-head-actions{gap:0}
+ body[data-desktop-create].bot-view .bot-head-actions :is(.head-search,.head-manage,.work-toggle,.bot-menu-button){display:none!important}
+ body[data-desktop-create].bot-view .bot-head-actions .head-more{display:grid;place-items:center;flex:none;width:34px;height:32px;min-width:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
+ body[data-desktop-create].bot-view .bot-head-actions .head-more:hover,body[data-desktop-create].bot-view .bot-head-actions .head-more[data-fm-open]{background:var(--surface-2);color:var(--text)}
+ body[data-desktop-create].bot-view .bot-head-actions .head-more:focus-visible,body[data-desktop-create].bot-view .fleet-tabs [role=tab]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+ body[data-desktop-create].bot-view .bot-names{display:grid;gap:3px}
+ body[data-desktop-create].bot-view :is(.bot-brain,#sub){display:none!important}
+ body[data-desktop-create].bot-view .desktop-bot-state:not([hidden]){display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;line-height:1.3}
+ body[data-desktop-create].bot-view .desktop-bot-state::before{content:'';inline-size:6px;block-size:6px;flex:none;border-radius:50%;background:var(--working)}
+ body[data-desktop-create].bot-view .desktop-bot-state[data-tone=attention]::before{background:var(--waiting)}
+ body[data-desktop-create].bot-view .head-more-menu[data-quiet] .fm-item svg{display:none}
+ body[data-desktop-create].bot-view .head-more-menu[data-quiet] .fm-item{justify-content:flex-start}
+}
+@media(min-width:1000px){
+ body[data-desktop-create].bot-view #fleet-side .fleet-content>.fleet-tabs{display:flex;gap:3px;padding:3px;margin:10px 12px;justify-self:start;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+ body[data-desktop-create].bot-view #fleet-side .fleet-tabs [role=tab]{width:33px;min-width:33px;min-height:31px;justify-content:center;padding:0;border:1px solid transparent;border-radius:5px}
+ body[data-desktop-create].bot-view #fleet-side .fleet-tabs [aria-selected=true]{border-color:var(--btn-primary-border);background:var(--btn-primary-bg);color:var(--btn-primary-fg)}
+ body[data-desktop-create].bot-view #fleet-side .fleet-tabs [aria-selected=true]::after{content:none}
+ body[data-desktop-create].bot-view #fleet-side .fleet-tabs .tab-label{display:none!important}
+ body[data-desktop-create].bot-view #fleet-side .fleet-content:not([data-tab=terminals])>.fleet-tools:not(.searching){display:none!important}
+ body[data-desktop-create].bot-view #fleet-side .fleet-content:has(>.fleet-tools.searching)>.fleet-tabs{display:none!important}
+ body[data-desktop-create].bot-view #fleet-side .fleet-content>.usage-line:not([open]){display:none!important}
+ body[data-desktop-create].bot-view #fleet-side .fleet-content::after{content:none}
+ body[data-desktop-create].bot-view #fleet-side .bot-row.open-chat::after{content:none}
+ body[data-desktop-create].bot-view #fleet-side .bot-row.open-chat :is(.row-state,.room-last,.bot-progress){display:none!important}
+}
