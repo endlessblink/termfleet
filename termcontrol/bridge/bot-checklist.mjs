@@ -14,18 +14,32 @@
  * His Send arrives as his own message, written by checklistAnswer. Same plain-text idea
  * (and the same Hebrew/direction-mark tolerance) as the [question] card.
  */
-import { replyProse, matchReplyProse } from './reply-contract.mjs';
+import { replyProse, mapReplyProse, matchReplyProse } from './reply-contract.mjs';
 const MARKS = /[‎‏‪-‮⁦-⁩]/g;
 const M = '[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]*';
 const TAG = '(?:checklist|רשימה)';
 const BLOCK = new RegExp(`(?:\`\`\`[a-z]*[ \\t]*\\r?\\n)?${M}\\[${TAG}\\]${M}\\s*\\n([\\s\\S]*?)\\n\\s*${M}\\[\\/${TAG}\\]${M}[ \\t]*(?:\\r?\\n\\s*\`\`\`)?\\s*`, 'i');
+const STRAY_TAG_LINE = new RegExp(`^[ \\t]*${M}\\[\\/?${TAG}\\]${M}[ \\t]*$`, 'gim');
 const ROW = /^\s*(?:[-*•–]|\d+[.)])\s+(?:\[( |x|X|✓|v)?\]\s*)?(.+?)\s*$/;
 const MAX_ROWS = 40;
+
+function stripStrayChecklistTags(reply) {
+  const text = String(reply || '');
+  if (!/\[\/?(?:checklist|רשימה)\]/i.test(text)) return text;
+  let changed = false;
+  const out = mapReplyProse(text, (prose) => {
+    const cleaned = prose.replace(STRAY_TAG_LINE, '');
+    if (cleaned === prose) return prose;
+    changed = true;
+    return cleaned.replace(/\n{3,}/g, '\n\n');
+  });
+  return changed ? out.trim() : text;
+}
 
 export function parseChecklist(reply) {
   const text = String(reply || '');
   const m = matchReplyProse(text, BLOCK);
-  if (!m) return { text, checklist: null };
+  if (!m) return { text: stripStrayChecklistTags(text), checklist: null };
   const title = [], rows = [];
   for (const line of m[1].replace(MARKS, '').split('\n')) {
     const row = ROW.exec(line);
@@ -38,7 +52,7 @@ export function parseChecklist(reply) {
       rows.push({ label: parts[0].slice(0, 200), detail: parts.slice(1, 4).map((s) => s.slice(0, 200)), checked: Boolean(row[1] && row[1] !== ' ') });
     } else if (line.trim()) title.push(line.trim());
   }
-  if (!rows.length) return { text, checklist: null };
+  if (!rows.length) return { text: stripStrayChecklistTags(text), checklist: null };
   return {
     text: (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim(),
     checklist: { title: title.join('\n').slice(0, 600), rows },

@@ -1779,6 +1779,12 @@ export class Bots {
    * waits first, owing what they owed. A correction that fails too is not corrected again: his words are kept for Retry, plainly
    * (or, with `second: 'show'`, the caller shows its own facts instead). Returns 'held', 'blocked' or 'second'.
    */
+  isHebrewChat(id) {
+    try {
+      return /[\u0590-\u05ff]/.test(String(this.lastOwnerText(id) || ''));
+    } catch { return false; }
+  }
+
   holdForCorrection(id, { draft, reason, stage, instruction, turnId = null, second = 'block' }) {
     // A judgement check (manager, 26 Nov): its second failure is the correction itself, shown once; it is not held again.
     if (this.queues.correcting(id) && second === 'show') return 'second';
@@ -1786,7 +1792,10 @@ export class Bots {
     const current = this.running.get(id);
     if (this.queues.correcting(id) || (current?.correctionCount || 0) >= 2) {
       const words = this.queues.inHand(id).find((e) => e.correctionOf)?.heldWords || this.queues.inHand(id).map((e) => e.words).filter(Boolean).join('\n\n');
-      this.block(id, words, { code: 'reply-checks', ask: 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.' });
+      const ask = this.isHebrewChat(id)
+        ? 'לא הצלחתי לנסח תשובה שעומדת בכללי המענה, ולכן לא הוצגה תשובה. הבקשה שלך נשמרה: לחץ "לנסות שוב".'
+        : 'I could not write a reply that passes the reply checks, so nothing was shown. Your request is kept: press Retry to try again.';
+      this.block(id, words, { code: 'reply-checks', ask });
       return 'blocked';
     }
     if (current) current.correctionCount = (current.correctionCount || 0) + 1;
@@ -1831,7 +1840,10 @@ export class Bots {
     const queue = this.queues.get(id);
     if (queue) this.queues.set(id, queue.filter((t) => !heldTexts.has(t)));
     this.handOffs.hold(id, { text, eventIds, reason, at: this.now() });
-    this.append(id, { role: 'needs-you', text: 'A helper result may already have been acted on. Check what happened, then use Retry to continue; it will not be replayed automatically.' });
+    const helperRetryMsg = this.isHebrewChat(id)
+      ? 'ייתכן שכבר פעלו על התוצאה מהסוכן. בדוק מה קרה, ואז לחץ "לנסות שוב" כדי להמשיך; היא לא תרוץ מחדש אוטומטית.'
+      : 'A helper result may already have been acted on. Check what happened, then use Retry to continue; it will not be replayed automatically.';
+    this.append(id, { role: 'needs-you', text: helperRetryMsg });
   }
 
   /**
@@ -2588,7 +2600,10 @@ export class Bots {
       && !this.stuckNoted?.has(`${id}:${oldest.id}`)
       && !this.messages(id).some((m) => m.role === 'error' && m.waitingAlertFor === oldest.id)) {
       (this.stuckNoted ??= new Set()).add(`${id}:${oldest.id}`);
-      this.append(id, { role: 'error', waitingAlertFor: oldest.id, text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
+      const waitingMsg = this.isHebrewChat(id)
+        ? 'ההודעה שלך ממתינה כבר יותר מ־3 דקות בלי להתחיל. זו תקלה בצד שלנו, לא בניסוח שלך. התקלה נרשמה וההודעה שלך נשמרה.'
+        : 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.';
+      this.append(id, { role: 'error', waitingAlertFor: oldest.id, text: waitingMsg });
     }
     this.drain(id);
     return true;
@@ -4143,7 +4158,10 @@ export class Bots {
       const { inflight } = bot, cut = inflight && !was.answered ? inflight.text : was.cut.join('\n\n');
       if (inflight) { delete bot.inflight; this.write(bot); }
       if (cut && (inflight?.resumed || was.resumed)) {
-        this.append(id, { role: 'error', text: `${bot.name} was cut off twice by restarts and could not finish. Ask again when you are ready.` });
+        const cutOffMsg = this.isHebrewChat(id)
+          ? `${bot.name} נקטע פעמיים בגלל אתחולים ולא הספיק לסיים. שלח שוב כשתרצה להמשיך.`
+          : `${bot.name} was cut off twice by restarts and could not finish. Ask again when you are ready.`;
+        this.append(id, { role: 'error', text: cutOffMsg });
       } else if (cut) {
         this.append(id, { role: 'system', text: `${bot.name} was cut off by a restart and is picking up where it was.` });
         this.queues.front(id, [`(You were cut off by a restart while working on this; check what already happened before redoing anything.)\n\n${cut}`], { cause: was.cause, owes: was.owes });

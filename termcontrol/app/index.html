@@ -6710,10 +6710,12 @@ function tapLostReason(button,x,y){
 }
 let tapDown=null;
 const cancelTapDown=()=>{if(tapDown){tapDown.cancelled=true;tapDown=null;}};
-document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false,cancelled:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked && !mine.cancelled)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
+document.addEventListener('pointerdown',event=>{const button=event.target.closest?.(TAP_BUTTONS);if(!button)return;cancelTapDown();const mine={button,label:button.textContent.trim().slice(0,40),x:event.clientX,y:event.clientY,clicked:false,cancelled:false};tapDown=mine;setTimeout(()=>{if(!mine.clicked && !mine.cancelled)tapTrace({kind:'tap-lost',why:tapLostReason(button,mine.x,mine.y),button:mine.label});},1500);},true);
 document.addEventListener('pointermove',event=>{if(tapDown && event.pointerType!=='mouse' && (Math.abs(event.clientX-tapDown.x)>10 || Math.abs(event.clientY-tapDown.y)>10))cancelTapDown();},true);
 document.addEventListener('pointercancel',cancelTapDown,true);
 document.addEventListener('scroll',cancelTapDown,true);
+window.addEventListener('hashchange',cancelTapDown);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelTapDown();});
 document.addEventListener('click',event=>{if(tapDown && event.target.closest?.(TAP_BUTTONS)){tapDown.clicked=true;tapDown=null;}},true);
 window.__tc={structureAsk,splitAsk,isInternalUserText,mountAsk,tapLostReason};
 // Noam 2026-11-08: "what about the loading bar ... for every terminal that is working": a slim bar under every working row. It fills by the agent's own steps

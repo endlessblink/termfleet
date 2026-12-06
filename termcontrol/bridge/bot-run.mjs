@@ -354,6 +354,15 @@ export function activityLine(name, input = {}) {
 const LIMIT_TEXT = /hit your (session|weekly|usage|opus|sonnet|monthly spend) limit|usage limit reached|weekly usage limit|5-hour usage limit|out of credits|spend cap|credit balance (is )?too low|monthly spend limit/i;
 export const isLimitText = (text) => LIMIT_TEXT.test(String(text || ''));
 
+const AUTH_ERROR_TEXT = /failed to authenticate|oauth session expired|authentication_failed|invalid_grant|refresh[_ ]token.*(?:expired|revoked|invalid)|401 unauthorized|not logged in|please (?:log ?in|sign ?in|authenticate)/i;
+export const isAuthError = (text) => AUTH_ERROR_TEXT.test(String(text || ''));
+export function formatAuthError(provider, hebrew = false) {
+  const name = provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude' : String(provider || 'The provider');
+  return hebrew
+    ? `פג תוקף ההתחברות ל־${name} במחשב. התחבר מחדש ל־${name} בטרמינל (או העבר לספק השני בהגדרות הבוט) ולחץ "לנסות שוב".`
+    : `${name} sign-in expired on this computer. Sign in to ${name} again in a terminal (or switch providers in the bot's settings), then tap Retry.`;
+}
+
 /** When the limit lifts, from the tool's own words ("resets 3:45pm", "try again at 12:48 AM"). */
 export function resetTime(text, now = Date.now()) {
   const m = /(?:resets|try again at|continuing automatically at)\s+(?:at\s+)?(?:(mon|tue|wed|thu|fri|sat|sun)\w*\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(String(text || ''));
@@ -423,9 +432,10 @@ export function parseBrainLine(provider, line) {
   }
   // Claude now waits for the reset by itself; a bot must not sit in that wait.
   if (o.type === 'system' && limitFrom(o.content || o.message || o.text)) return limitFrom(o.content || o.message || o.text);
-  if (o.type === 'assistant' && (o.isApiErrorMessage || o.error === 'rate_limit' || o.message?.model === '<synthetic>')) {
-    const t = (o.message?.content || []).map((b) => b?.text || '').join(' ');
+  if (o.type === 'assistant' && (o.isApiErrorMessage || o.is_api_error_message || o.error || o.message?.model === '<synthetic>')) {
+    const t = (o.message?.content || []).map((b) => b?.text || '').join(' ').trim();
     if (limitFrom(t)) return limitFrom(t);
+    return { error: t || String(o.error || 'The run failed.') };
   }
   if (o.type === 'assistant') {
     const uses = (o.message?.content || []).filter((b) => b?.type === 'tool_use');

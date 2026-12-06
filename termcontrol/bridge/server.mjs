@@ -14,6 +14,7 @@ import { RecordKeeper } from './chat-record.mjs';
 import { validIds, clearEvents } from './request-clear.mjs';
 import { parseLines } from './chat-store.mjs';
 import { projectBotArtifacts, readBotArtifact } from './bot-artifacts.mjs';
+import { stripStrayQuestionTags } from './bot-questions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1551,13 +1552,14 @@ const handle = async (req, res) => {
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
     if (view) {
       const botRecord = bots.read(view.bot.id);
-      const botRoots = botRecord?.cwd ? [botRecord.cwd] : null;
+      const botRoots = [botRecord?.cwd, ...(Array.isArray(botRecord?.extraRoots) ? botRecord.extraRoots : [])].filter(Boolean);
       view.messages = projectBotArtifacts(botRecord, view.messages).map((m) => {
         if (m?.helperObservation && typeof m.text === 'string') return { ...m, viewText: rewriteLocalViewLinks(m.text) };
-        if (botRoots && m?.role === 'bot' && typeof m.text === 'string') {
+        if (m?.role === 'bot' && typeof m.text === 'string') {
           const base = typeof m.renderText === 'string' ? m.renderText : m.text;
-          const rewritten = rewriteLocalViewLinks(base, { roots: botRoots });
-          if (rewritten !== base) return { ...m, renderText: rewritten };
+          let projected = stripStrayQuestionTags(base);
+          if (botRoots.length) projected = rewriteLocalViewLinks(projected, { roots: botRoots });
+          if (projected !== base) return { ...m, renderText: projected };
         }
         return m;
       });

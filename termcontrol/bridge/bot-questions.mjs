@@ -31,10 +31,26 @@ const LINK_LINE = /^\s*(?:link|links|open to compare|compare|preview|קישור|
 const OPTION_LINK = /^(.*?)\s+\|\s+(\S+)\s*$/;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"')\]]+/i;
 
+const STRAY_TAG_LINE = new RegExp(`^[ \\t]*${M}\\[\\/?${TAG}\\]${M}[ \\t]*$`, 'gim');
+
+/** Remove raw [question]/[/question] wrapper lines from prose outside code fences so malformed cards never leak markup into chat. */
+export function stripStrayQuestionTags(reply) {
+  const text = String(reply || '');
+  if (!/\[\/?(?:question|שאלה)\]/i.test(text)) return text;
+  let changed = false;
+  const out = mapReplyProse(text, (prose) => {
+    const cleaned = prose.replace(STRAY_TAG_LINE, '');
+    if (cleaned === prose) return prose;
+    changed = true;
+    return cleaned.replace(/\n{3,}/g, '\n\n');
+  });
+  return changed ? out.trim() : text;
+}
+
 export function parseQuestion(reply, linkOpts) {
   const text = String(reply || '');
   const m = matchReplyProse(text, BLOCK);
-  if (!m) return { text, question: null };
+  if (!m) return { text: stripStrayQuestionTags(text), question: null };
   const asked = [], options = [], optionLinks = [];
   let recommended = null, link = null;
   for (const line of m[1].replace(MARKS, '').split('\n')) {
@@ -53,7 +69,7 @@ export function parseQuestion(reply, linkOpts) {
       optionLinks.push(own);
     } else if (!opt && line.trim()) asked.push(line.trim());
   }
-  if (options.length < 2 || !asked.length) return { text, question: null };
+  if (options.length < 2 || !asked.length) return { text: stripStrayQuestionTags(text), question: null };
   const rest = (text.slice(0, m.index) + text.slice(m.index + m[0].length)).trim();
   // A link written in the question itself, or in the reply just above the card, opens it too.
   link = link || cardLink((URL_IN_TEXT.exec(asked.join(' ')) || [])[0], linkOpts) || cardLink((URL_IN_TEXT.exec(rest) || [])[0], linkOpts);
@@ -144,6 +160,10 @@ const VIEWABLE = /\b(?:looks?|designs?|versions?|mock-?ups?|layouts?|styles?|the
 const COVER_ARTWORK = /\bcovers\b|\b(?:book|album|front|back|magazine)\s+cover\b|\bcover\s+(?:design|art|image|photo)\b|\b(?:which|what|pick|choose|prefer|compare|between)\s+(?:(?:the|a|of|these|those)\s+)*cover\b/i;
 const CHOOSING = /\b(?:which|pick|choose|prefer|continue with|go with|keep|between)\b|(?:איזה|איזו|איזהו|לבחור|תבחר|להמשיך עם)/i;
 const LABELLED = /^(?:looks?|versions?|options?|designs?|mock-?ups?|directions?|variants?|styles?|concepts?|drafts?|layouts?|themes?|palettes?|covers?|עיצוב|גרסה|כיוון|אפשרות)\s*[A-Za-z0-9א-ת](?:\b|$)/i;
+export const isSystemQuestionCard = (message) => Boolean(
+  message?.ownerHold || message?.access || message?.workOrder || message?.question?.system === true
+);
+
 export function needsLink(q) {
   if (!q || q.link || (q.optionLinks || []).some(Boolean)) return false;
   const text = String(q.text || '');
