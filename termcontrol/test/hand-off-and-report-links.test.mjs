@@ -5,6 +5,8 @@ import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
 import { HAND_OFF_BOUND_MS } from '../bridge/hand-offs.mjs';
 import * as questionView from '../bridge/question-view.mjs';
+import { parseQuestion } from '../bridge/bot-questions.mjs';
+import { parseChecklist } from '../bridge/bot-checklist.mjs';
 import { internalMessageHtml } from '../app/internal-message.mjs';
 
 test('handOffs.sweep() never declares an agent lost before a result when a helperObservation already arrived for that pane', (t) => {
@@ -131,4 +133,28 @@ test('handOffs.sweep() settles an unsettled asked hand-off quietly when the bot 
   const updated = bots.handOffs.all(bot.id).find((e) => e.id === entry.id);
   assert.equal(updated.state, 'lost');
   assert.equal(updated.quiet, true);
+});
+
+test('parseQuestion and parseChecklist never leak raw [question]/[/question] or [checklist]/[/checklist] tags into chat text', () => {
+  const oneOption = [
+    'בדיקת תיעוד האישור חסומה.',
+    '',
+    '[question]',
+    'אפשר לפתוח גישת קריאה?',
+    '- הרצתי, המשך לבדיקה',
+    '[/question]',
+    '',
+    'אין צורך לאשר שוב את האיור.',
+  ].join('\n');
+  const q = parseQuestion(oneOption);
+  assert.equal(q.question, null);
+  assert.doesNotMatch(q.text, /\[\/?question\]/i, 'raw [question]/[/question] markup must not leak into chat');
+  assert.match(q.text, /אפשר לפתוח גישת קריאה\?/);
+  assert.match(q.text, /הרצתי, המשך לבדיקה/);
+
+  const emptyChecklist = 'הקדמה\n\n[checklist]\nכותרת בלי שורות\n[/checklist]\n\nהמשך';
+  const c = parseChecklist(emptyChecklist);
+  assert.equal(c.checklist, null);
+  assert.doesNotMatch(c.text, /\[\/?checklist\]/i, 'raw [checklist]/[/checklist] markup must not leak into chat');
+  assert.match(c.text, /כותרת בלי שורות/);
 });
