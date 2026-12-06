@@ -1166,6 +1166,33 @@ main .fleet-content{padding:0 10px}
 .projhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;font-size:13px;font-weight:500;letter-spacing:0;opacity:1;color:var(--muted)}
 .projhead .group-color{width:8px;height:8px;border-radius:50%}
 .group-rows{display:flex;flex-direction:column;gap:2px}
+/* Phone inbox: reuse native rows and palette, with a small outstanding-question header. */
+@media(max-width:760px){
+  .fleet-content.mobile-inbox>.fleet-tabs{padding-inline:12px 0;gap:4px}
+  .fleet-content.mobile-inbox .fleet-tabs [role=tab]{width:auto;min-width:50px;padding-inline:5px;gap:4px;font:13px var(--ui)}
+  .fleet-content.mobile-inbox .fleet-tabs [role=tab] .tab-label{display:inline;position:static!important;width:auto;height:auto;clip-path:none;overflow:visible;margin:0}
+  .fleet-content.mobile-inbox[data-tab=terminals]>.fleet-tools{grid-row:1;grid-column:2/-1}
+  .fleet-content.mobile-inbox[data-tab=terminals]>.fleetbar{grid-column:1/-1;justify-content:flex-end}
+  .fleet-content.mobile-inbox::after{display:none}
+  .fleet-content.mobile-inbox:has(>.mobile-inbox-waiting) .fleet-more::after{content:"";position:absolute;top:11px;inset-inline-end:9px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  main:has(.fleet-content.mobile-inbox){overflow-anchor:none}
+  main .fleet-content.mobile-inbox[data-tab=bots]{padding-bottom:calc(35dvh + 24px)}
+  .mobile-inbox-waiting,.mobile-inbox-recent{min-width:0}
+  .mobile-inbox-waiting{padding:7px 12px 3px}
+  .mobile-inbox-recent>h2,.mobile-inbox-waiting>h2{font:600 13px/1.4 var(--ui);margin:8px 0 4px;color:var(--text)}
+  .mobile-inbox-recent>h2{padding-inline:12px}
+  .mobile-inbox-waiting .mobile-inbox-question{align-items:center;padding:9px 2px;min-height:54px;border-color:var(--line)}
+  .mobile-inbox-question .creature{width:34px;height:34px;flex:none}
+  .mobile-inbox-question .waiting-copy{flex:1;min-width:0}
+  .mobile-inbox-question .waiting-who,.mobile-inbox-question .waiting-what{display:block;white-space:normal;overflow-wrap:anywhere;text-align:start}
+  :root:dir(rtl) .mobile-inbox-question :is(.waiting-who,.waiting-what){text-align:right}
+  @media(max-width:360px){.fleet-content.mobile-inbox .fleet-tabs [data-tab=health]{display:none}}
+  .mobile-inbox-question .mobile-inbox-arrow{flex:none;color:var(--accent)}
+  .mobile-inbox-arrow svg{width:16px;height:16px}
+  .mobile-inbox-question.search-miss{display:none}
+  .mobile-inbox-folders{margin:10px 12px}
+  :is(.mobile-inbox-folders,.mobile-inbox-extra)>summary{padding-block:10px;cursor:pointer;color:var(--muted)}
+}
 </style>
 <link rel="stylesheet" href="/app/terminal-rows.css">
 <style>
@@ -1773,6 +1800,7 @@ body.show-removed .bots-home .removed-bots{display:block!important}
 .fleet-menu .fm-item:hover,.fleet-menu .fm-item:focus-visible{background:var(--q-hover);outline:none}
 .bot-head-actions .head-new,.bot-head-actions .head-search,.bot-head-actions .head-manage{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-width:34px;padding:0 8px;border:0;border-radius:9px;background:none;color:var(--q-mid);font:13.5px var(--ui);cursor:pointer}
 .bot-head-actions .head-new{padding:0 12px;border:1px solid var(--btn-primary-border);background:var(--btn-primary-bg);color:var(--btn-primary-fg)}
+body[data-desktop-create] .bot-head-actions .head-new,body[data-desktop-create] .fleetbar>.global-new-agent,body[data-desktop-create] .fleet-new-bot,body[data-desktop-create] .new-bot{display:none!important}
 .bot-head-actions .head-new:hover{background:var(--btn-primary-bg-hover);border-color:var(--accent)}
 .bot-head-actions .head-more{display:none}
 /* TF-224 routine note (his yes on routine-row-after-phone.png) */
@@ -2171,6 +2199,62 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 .ask-steps{list-style:none;counter-reset:q;padding-inline-start:0;margin:0 0 12px;display:grid;gap:8px}
 .ask-steps>li{counter-increment:q;display:grid;grid-template-columns:22px 1fr;gap:8px;font-weight:400}
 .ask-steps>li::before{content:counter(q);color:var(--accent);font-weight:500}
+@media(max-width:640px){
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header{min-height:60px;height:60px;padding-inline:16px;}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header :is(#sub,.theme-toggle){display:none}
+ body:not(.chat):has(main>.fleet-content.mobile-inbox)>header #title{font:750 22px var(--ui);letter-spacing:-.65px}
+ main>.fleet-content.mobile-inbox{display:block;padding:0 16px 92px;min-height:0}
+ main>.fleet-content.mobile-inbox>.usage-line{height:0;min-height:0;margin:0;padding:0}
+ main>.fleet-content.mobile-inbox>.usage-line>summary{position:absolute;width:1px!important;height:1px!important;min-height:0!important;clip-path:inset(50%);padding:0!important}
+ main>.fleet-content.mobile-inbox>.usage-line[open] .usagebar{position:fixed;top:62px;inset-inline:16px;width:auto;z-index:15}
+ main>.fleet-content.mobile-inbox>.fleet-tabs{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0 -16px 18px;padding:0 16px;border-bottom:1px solid var(--q-line)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab]{width:100%;min-width:0;height:46px;gap:6px;font:600 14px var(--ui);justify-content:center}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [role=tab][aria-selected=true]::after{width:auto;inset-inline:12px;background:var(--accent)}
+ main>.fleet-content.mobile-inbox>.fleet-tabs [data-tab=health]{display:none}
+ .mobile-inbox .mobile-pending-count{display:grid;place-items:center;height:17px;min-width:18px;border-radius:5px;background:var(--btn-primary-bg);color:var(--btn-primary-fg);font:600 11px var(--ui)}
+ body:not(.chat) main>.fleet-content.mobile-inbox>.fleet-tools:not(.searching){position:fixed;inset-block-start:8px;inset-inline-end:16px;padding:0;z-index:11;gap:3px}
+ main>.fleet-content.mobile-inbox>.fleet-tools.searching{margin:0 0 8px;padding:0}
+ main>.fleet-content.mobile-inbox>.fleet-tools .tools-right{display:flex;margin:0}
+ .mobile-inbox :is(.fleet-search-open,.fleet-more){width:44px;min-width:44px;height:44px}
+ main>.fleet-content.mobile-inbox>.fleet-tools.searching .tools-right{display:none}
+ main>.fleet-content.mobile-inbox>.fleet-tools :is(.fleet-new-bot,.fleet-new-group){display:none}
+ main>.fleet-content.mobile-inbox .fleet-more::after{display:none}
+ main>.fleet-content.mobile-inbox>.fleetbar{position:static;height:0;margin:0;padding:0;display:block}
+ .mobile-inbox .list-prefs-panel{position:fixed;top:109px;inset-inline:16px;z-index:15}
+ main>.fleet-content.mobile-inbox>.fleetbar>:not(.list-prefs),main>.fleet-content.mobile-inbox>.fleetbar>.list-prefs>summary{display:none!important}
+ main>.fleet-content.mobile-inbox .mobile-inbox-waiting{padding:0;margin:0 0 23px}
+ .mobile-inbox .mobile-inbox-waiting h2,.mobile-inbox .mobile-inbox-recent h2{font:700 15px/1.35 var(--ui);padding:0;margin:0 0 7px}
+ .mobile-inbox .mobile-inbox-waiting h2::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:7px;vertical-align:2px;background:var(--accent)}
+ .mobile-inbox .mobile-waiting-list{border:1px solid var(--q-line);border-radius:11px;background:var(--surface);overflow:hidden}
+ .mobile-inbox .mobile-inbox-waiting .mobile-inbox-question{width:100%;padding:8px 9px;min-height:57px;border:0;border-radius:0;gap:9px;background:none}
+ .mobile-inbox .mobile-waiting-list>*+*{border-top:1px solid var(--q-line)!important}
+ .mobile-inbox .mobile-inbox-question .waiting-who,.mobile-inbox .mobile-inbox-question .waiting-what{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mobile-inbox .mobile-inbox-question .waiting-who{font:650 15px/1.3 var(--ui)}
+ .mobile-inbox .mobile-inbox-question .waiting-what{font:13px/1.42 var(--ui);color:var(--muted)}
+ .mobile-inbox .mobile-inbox-extra>summary{padding:7px 10px}
+ .mobile-inbox .mobile-inbox-folders{margin:8px 0 0}
+ .mobile-inbox .archive-compact{margin:16px 0 0;border:0;border-top:1px solid var(--q-line);border-radius:0;background:transparent}
+ .mobile-inbox .archive-compact>.projhead{display:flex;align-items:center;min-height:46px;gap:8px;padding:0;color:var(--muted)}
+ .mobile-inbox .archive-compact>.projhead .count{margin-inline-start:0}
+ .mobile-inbox .archive-compact>.projhead .list-more{margin-inline-start:auto;min-width:44px;min-height:44px}
+ .mobile-inbox .archive-compact .archive-note{margin:0;padding:5px 23px 9px}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row){width:100%;max-width:none;padding:8px 0;min-height:57px;margin:0;border-radius:0}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row)+:is(.pane,.bot-row){border-top:1px solid var(--q-line)}
+ .mobile-inbox .mobile-inbox-recent :is(.pane,.bot-row) .creature{width:34px;height:34px;flex:none}
+ .mobile-inbox .mobile-inbox-recent .pane-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 8px;flex:1;min-width:0}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .row1{grid-area:1/1;min-width:0}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .row2{grid-area:2/1;min-width:0;overflow:hidden}
+ .mobile-inbox .mobile-inbox-recent .pane-copy .when{grid-area:1/2 / 3/3;align-self:center}
+ .mobile-inbox .mobile-inbox-recent .pane .project,.mobile-inbox .mobile-inbox-recent .room-name{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:650 15px/1.3 var(--ui);text-align:start}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .task{position:static;width:auto;height:auto;clip-path:none;display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+ .mobile-inbox .mobile-inbox-recent .pane .row2 .provider,.mobile-inbox .mobile-inbox-recent .pane .row2 .memfill,.mobile-inbox .mobile-inbox-recent .pane .pane-more{display:none}
+ .mobile-inbox .mobile-older-note{display:none}
+ .mobile-create-dock{position:fixed;inset-inline:0;bottom:0;z-index:9;display:flex;align-items:center;min-height:64px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--q-line)}
+ body.chat .mobile-create-dock,body:has(main .askbox) .mobile-create-dock{display:none}
+ .mobile-create-dock .mobile-create{display:inline-flex;align-items:center;opacity:1;width:auto;height:auto;margin:0;min-height:44px;padding-inline:13px;border:1px solid var(--btn-primary-border);border-radius:9px;background:var(--btn-primary-bg);color:var(--btn-primary-fg);font:650 14px var(--ui);cursor:pointer}
+ .mobile-create-dock .mobile-create:is(:hover,:focus-visible){transform:none;background:var(--btn-primary-bg);color:var(--btn-primary-fg)}
+ .mobile-create span{font-size:19px;vertical-align:middle;margin-inline-end:5px}
+}
 </style>
 <link rel="stylesheet" href="/app/terminal-chat.css">
 <header role="banner">
@@ -2186,7 +2270,12 @@ body.chat main .askbox .answer-tools:has(.typeinstead:disabled){display:none}
 <main id="main" role="main" aria-live="polite" aria-relevant="additions text"><div class="spin">loading…</div></main>
 <noscript><p style="padding:24px;text-align:center;color:#9a9993">TermControl needs JavaScript to show your terminals.</p></noscript>
 
+<link rel="stylesheet" href="/app/desktop-bot-chrome.css">
 <script type="module">
+import { usesQuietDesktopChrome,renderQuietDesktopStatus,wireQuietDesktopMenu } from "/app/desktop-bot-chrome.mjs";
+import { mobileInbox, exactInboxQuestion, renderMobileWaiting, renderDesktopWaiting, renderArchive, legacyLaunchProjects } from '/app/mobile-inbox.mjs';
+import { updateTerminalOutbox,paintTerminalOutbox,unconfirmedSent } from '/app/terminal-outbox.mjs';
+import { mountMobileSessionControls, terminalRowPreview } from '/app/mobile-session-controls.mjs';
 import { interactiveQuestion } from '/app/interactive-question-contract.mjs';
 import { pushSupported, reportPush, createNotificationRegistration, installNotificationRegistration } from '/app/notification-registration.mjs';
 import { closedChatGroups, setChatGroupClosed, attentionStatusKey, dismissedAttention, dismissAttention } from '/app/chat-view-state.mjs';
@@ -2408,10 +2497,6 @@ function settleChatGesture(gesture,commit){
 // Messages sent from this phone that the agent's own record does not show yet.
 // Several can be on their way at once (sent while the agent is busy); each stays
 // visible until the record shows it, so a newer message never hides an older one.
-function unconfirmedSent(queue,events){
-  const shown=(events || []).filter(e=>e.kind==='user').map(e=>String(e.text || ''));
-  return [].concat(queue || []).filter(entry=>entry && entry.text && !shown.some(text=>text.includes(entry.text)));
-}
 function chatPreviewMarkup(feed,memory){
   const messages=feed.events || [];
   let html=conversationHtml(messages,e=>messageHtml(e.kind,e.text,e.kind==='user'?ui('You','אתה'):e.kind==='notice'?ui('Status','עדכון'):projectLabel(feed.pane.project),e.at?ago(new Date(e.at).getTime()):'','',e.delivery || '',e.details)+(e.media?botMediaHtml(e.media):''));
@@ -2556,58 +2641,100 @@ function patchFleet(root,html){
 }
 
 document.addEventListener('click',async e=>{
-  const plus=e.target.closest?.('.addagent');if(!plus)return;
+  const plus=e.target.closest?.('.addagent,[data-managed-terminal-entry]');if(!plus)return;
+  if(document.querySelector('.newagent-back'))return;
+  const openFromShared=plus.hasAttribute('data-managed-terminal-entry');
+  const mobileGlobal=plus.classList.contains('mobile-create') && !plus.dataset.projectId;
   e.preventDefault();e.stopPropagation();
   const back=document.createElement('div');back.className='newagent-back';
   back.innerHTML=`<form class="newagent" role="dialog" aria-modal="true" aria-labelledby="new-agent-title"><h3 id="new-agent-title">${ui('New agent','סוכן חדש')}</h3><label>${ui('Project','פרויקט')}<select name="projectId" required aria-label="${ui('Project','פרויקט')}"><option value="">${ui('Loading projects…','טוען פרויקטים…')}</option></select></label><div class="project-folder" dir="ltr"></div><fieldset class="providers"><legend>${ui('Agent','סוכן')}</legend></fieldset><textarea required maxlength="4000" dir="auto" placeholder="${esc(ui('What should it work on?','על מה הסוכן יעבוד?'))}"></textarea><div class="err" role="status"></div><div class="actions"><button type="button" class="cancel">${esc(ui('Cancel','ביטול'))}</button><button type="submit" class="go" disabled>${esc(ui('Start','התחלה'))}</button></div></form>`;
   const form=back.querySelector('form'),picker=form.querySelector('select'),task=form.querySelector('textarea'),go=form.querySelector('.go'),err=form.querySelector('.err'),providers=form.querySelector('.providers');
-  let catalog=null,starting=false,unconfirmed=false,legacyProject=null;
+  let catalog=null,starting=false,unconfirmed=false,useLegacyProject=false,attemptId=null;
+  const recheck=document.createElement('button');
+  recheck.type='button';recheck.className='cancel launch-recheck';recheck.hidden=true;
+  recheck.textContent=ui('Check this attempt','בדיקת ניסיון הפתיחה');
+  go.before(recheck);
+  const finishLaunch=childId=>{
+    close();
+    if(openFromShared && typeof childId==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(childId)){
+      history.pushState({pane:childId},'', '#'+childId);
+      chat(childId);
+    }else fleet(Boolean(focusedPane));
+  };
   const fitDialog=()=>{const vv=window.visualViewport,height=vv?.height || innerHeight;Object.assign(back.style,{top:(vv?.offsetTop || 0)+'px',left:(vv?.offsetLeft || 0)+'px',width:(vv?.width || innerWidth)+'px',height:height+'px',right:'auto',bottom:'auto'});form.style.maxHeight=Math.max(120,height-32)+'px';};
   window.visualViewport?.addEventListener('resize',fitDialog);window.visualViewport?.addEventListener('scroll',fitDialog);window.addEventListener('resize',fitDialog);
   const close=()=>{document.removeEventListener('keydown',keys);window.visualViewport?.removeEventListener('resize',fitDialog);window.visualViewport?.removeEventListener('scroll',fitDialog);window.removeEventListener('resize',fitDialog);back.remove();if(plus.isConnected)plus.focus();};
   const keys=event=>{if(event.key==='Escape' && !starting){event.preventDefault();close();}if(event.key==='Tab'){const focusable=[...form.querySelectorAll('button,input,select,textarea')].filter(el=>!el.disabled && el.getClientRects().length),first=focusable[0],last=focusable.at(-1);if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}}};
   document.addEventListener('keydown',keys);back.addEventListener('click',event=>{if(event.target===back && !starting)close();});form.querySelector('.cancel').onclick=close;
-  const updateNeeded=ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
+  const updateNeeded=mobileGlobal?ui('Global project creation needs the updated TermFleet app.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet.'):ui('Global project creation needs the updated TermFleet app. Use + beside an open project for now.','יצירת סוכן בפרויקט נפרד דורשת עדכון של TermFleet. בינתיים אפשר להשתמש ב־+ ליד פרויקט פתוח.');
   const showUnavailable=message=>{picker.replaceChildren(new Option(ui('Unavailable','לא זמין'),''));picker.disabled=true;providers.hidden=true;task.hidden=true;go.disabled=true;go.hidden=true;err.textContent=message;form.querySelector('.cancel').focus();};
-  const sync=()=>{const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
-  const legacyChoice=()=>{
-    if(!plus.dataset.projectId)return null;
-    const all=[...fleetPaneRecords.values()],owned=all.filter(p=>p.mapGroupId===plus.dataset.projectId && p.cwd && p.alive!==false);
-    if(!owned.length || new Set(owned.map(p=>p.cwd)).size!==1 || new Set(owned.map(p=>p.project)).size!==1)return null;
-    const project=owned[0].project;
-    if(all.some(p=>p.project===project && p.mapGroupId!==plus.dataset.projectId))return null;
-    return {id:plus.dataset.projectId,name:plus.dataset.project || project,cwd:owned[0].cwd,project};
-  };
+  const sync=()=>{recheck.hidden=!unconfirmed;recheck.disabled=starting;const selected=catalog?.projects.find(project=>project.id===picker.value);form.querySelector('.project-folder').textContent=selected?.cwd || '';go.disabled=starting || unconfirmed || !catalog?.ready || !selected || !task.value.trim() || !form.querySelector('[name=provider]:checked');};
+  const legacyChoices=()=>legacyLaunchProjects([...fleetPaneRecords.values()],{
+    groupId:plus.dataset.projectId,name:plus.dataset.project,allowPicker:mobileGlobal
+  });
   const paintCatalog=()=>{
     picker.replaceChildren(new Option(ui('Choose a project','בחירת פרויקט'),''),...catalog.projects.map(project=>new Option(project.name,project.id)));
-    picker.value=plus.dataset.projectId || '';picker.disabled=Boolean(legacyProject);
+    picker.value=plus.dataset.projectId || '';picker.disabled=useLegacyProject&&!mobileGlobal;
     for(const [index,provider] of catalog.providers.entries()){const label=document.createElement('label'),input=document.createElement('input');input.type='radio';input.name='provider';input.value=provider.id;input.checked=index===0;input.onchange=sync;label.append(input,document.createTextNode(provider.name));providers.append(label);}
     if(!catalog.ready)err.textContent=updateNeeded;
     sync();
   };
   const olderBridge=()=>{
-    const selected=legacyChoice();
-    if(!selected)return showUnavailable(updateNeeded);
-    legacyProject=selected.project;
-    catalog={ready:true,projects:[selected],providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
-    paintCatalog();task.focus();
+    const projects=legacyChoices();
+    if(!projects.length)return showUnavailable(updateNeeded);
+    useLegacyProject=true;
+    catalog={ready:true,projects,providers:[{id:'claude',name:'Claude'},{id:'codex',name:'Codex'}]};
+    paintCatalog();if(mobileGlobal)picker.focus();else task.focus();
   };
+  const validLaunchChild=id=>typeof id==='string' && /^[A-Za-z0-9_-]{1,160}$/.test(id);
+  const uncertainText=()=>ui('The new terminal was not confirmed. Your prompt is kept here. Check this attempt or look in TermFleet before retrying.','פתיחת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו את ניסיון הפתיחה או במפת TermFleet לפני ניסיון נוסף.');
+  recheck.onclick=async()=>{
+    if(!attemptId || starting || !unconfirmed)return;
+    starting=true;sync();
+    try{
+      const response=await fetch('/api/spawn?attemptId='+encodeURIComponent(attemptId),{cache:'no-store',signal:AbortSignal.timeout(12000)});
+      const result=await response.json();
+      if(!back.isConnected)return;
+      if(response.ok && result?.ok===true && !result?.uncertain && validLaunchChild(result.childPaneId)){finishLaunch(result.childPaneId);return;}
+      if(response.status===502 && result.uncertain===false && result.error){
+        unconfirmed=false;attemptId=null;err.textContent=result.error;
+      }else err.textContent=uncertainText();
+    }catch{if(back.isConnected)err.textContent=uncertainText();}
+    finally{starting=false;sync();}
+  };
+
   picker.onchange=sync;task.oninput=sync;
   form.onsubmit=async event=>{
     event.preventDefault();if(go.disabled || starting)return;
-    if(legacyProject && legacyChoice()?.project!==legacyProject){go.disabled=true;err.textContent=ui('That project changed. Refresh before starting.','הפרויקט השתנה. רעננו לפני פתיחת סוכן.');return;}
-    const request={...(legacyProject?{project:legacyProject}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim()};
+    const expected=catalog?.projects.find(p=>p.id===picker.value);
+    const legacy=useLegacyProject?legacyChoices().find(p=>p.id===picker.value):null;
+    if(useLegacyProject && (!legacy || legacy.project!==expected?.project || legacy.cwd!==expected?.cwd)){
+      go.disabled=true;err.textContent=ui('That project changed. Refresh before starting.','הפרויקט השתנה. רעננו לפני פתיחת סוכן.');return;
+    }
+    attemptId=globalThis.crypto.randomUUID?.() || '10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(Number(c)^globalThis.crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16));
+    const request={...(legacy?{project:legacy.project}:{projectId:picker.value}),provider:form.querySelector('[name=provider]:checked').value,task:task.value.trim(),attemptId};
     starting=true;sync();go.textContent=ui('Starting…','מתחיל…');err.textContent='';form.querySelector('.cancel').disabled=true;
     try{
       const response=await fetch('/api/spawn',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(request),signal:AbortSignal.timeout(70000)});
-      const result=await response.json();unconfirmed=Boolean(result.uncertain) || (response.ok && (!result.ok || !result.childPaneId));if(!response.ok || !result.ok || !result.childPaneId)throw new Error(result.error || ui('The new terminal was not confirmed. Check TermFleet before retrying.','יצירת המסוף לא אושרה. בדקו ב־TermFleet לפני ניסיון נוסף.'));
-      close();fleet(Boolean(focusedPane));
-    }catch(error){if(['TimeoutError','TypeError','SyntaxError'].includes(error.name))unconfirmed=true;err.textContent=unconfirmed?ui('The new terminal was not confirmed. Your prompt is kept here. Check TermFleet before retrying.','יצירת המסוף לא אושרה. ההנחיה נשמרה כאן. בדקו ב־TermFleet לפני ניסיון נוסף.'):error.message;starting=false;sync();go.textContent=ui('Start','התחלה');form.querySelector('.cancel').disabled=false;}
+      const result=await response.json();
+      const definitiveFailure=response.status===502 && result?.uncertain===false && typeof result?.error==='string' && Boolean(result.error.trim());
+      const confirmed=response.ok && result?.ok===true && validLaunchChild(result.childPaneId);
+      unconfirmed=Boolean(result?.uncertain) || (response.ok && !confirmed) || (response.status>=500 && !definitiveFailure);
+      if(!confirmed || unconfirmed)throw new Error(result?.error || ui('The new terminal was not confirmed. Check TermFleet before retrying.','יצירת המסוף לא אושרה. בדקו ב־TermFleet לפני ניסיון נוסף.'));
+      finishLaunch(result.childPaneId);
+    }catch(error){if(['TimeoutError','TypeError','SyntaxError'].includes(error.name))unconfirmed=true;err.textContent=unconfirmed?uncertainText():error.message;starting=false;sync();go.textContent=ui('Start','התחלה');form.querySelector('.cancel').disabled=false;}
   };
   document.body.append(back);fitDialog();picker.focus();
   try{
     const response=await fetch('/api/projects',{signal:AbortSignal.timeout(12000)});
     if(!back.isConnected)return;
+    if(response.status===404 && !legacyChoices().length && response.headers.get('content-type')?.includes('application/json')){
+      const unavailable=await response.json().catch(()=>null);
+      if(!back.isConnected)return;
+      if(unavailable?.capabilityVersion===1 && unavailable.error==='Open the updated TermFleet app to enable the global project picker.'){
+        return showUnavailable(ui('Open TermFleet on your computer, then try again. If it is already open, make sure it is up to date.','פתח את TermFleet במחשב ונסה שוב. אם היא כבר פתוחה, בדוק שהיא מעודכנת.'));
+      }
+    }
     if(response.status===404 || response.status===405)return olderBridge();
     if(response.status===401)return showUnavailable(ui('Signed out. Reload and sign in to start an agent.','החיבור הסתיים. רעננו והתחברו לפני פתיחת סוכן.'));
     if(!response.ok)return showUnavailable(ui('Could not load projects. Try again when connected.','לא ניתן לטעון פרויקטים. נסו שוב לאחר החיבור.'));
@@ -3036,6 +3163,10 @@ const FM_SETS={
 function fleetAct(tab,sel){
   const go=()=>{
     if(sel==='@browser'){browserDialog();return true;}
+    if(sel==='.waiting-panel>summary'){
+      const section=main.querySelector('.mobile-inbox-waiting');
+      if(section){section.tabIndex=-1;section.focus({preventScroll:true});section.scrollIntoView({block:'nearest'});return true;}
+    }
     if(sel==='@settings'){generalSettings();return true;}
     if(sel==='@removed'){document.body.classList.add('show-removed');const d=document.querySelector('.removed-bots');if(d){d.open=true;d.scrollIntoView({block:'nearest'});}return Boolean(d);}
     const el=document.querySelector(sel);if(el){el.click();return true;}return false;
@@ -3045,14 +3176,20 @@ function fleetAct(tab,sel){
   document.querySelector(`.fleet-tabs [data-tab=${tab}]`)?.click();
   let n=0;const t=setInterval(()=>{if(go() || ++n>15)clearInterval(t);},120);
 }
-function closeFleetMenu(){document.querySelector('.fleet-menu')?.remove();document.querySelectorAll('[data-fm-open]').forEach(b=>b.removeAttribute('data-fm-open'));}
+function closeFleetMenu(){document.querySelector('.fleet-menu')?.remove();document.querySelectorAll('[data-fm-open]').forEach(b=>{b.removeAttribute('data-fm-open');if(b.matches('.head-more')&&b.hasAttribute('aria-controls')){b.setAttribute('aria-expanded','false');b.removeAttribute('aria-controls');}});}
 function openFleetMenu(kind,anchor){
   const was=anchor.hasAttribute('data-fm-open');closeFleetMenu();if(was)return;
   const tab=document.querySelector('.fleet-content')?.dataset.tab||'bots';
   const set=(kind==='tab'?FM_SETS[tab==='terminals'?'terminals':'bots']:FM_SETS[kind])();
+  if(kind==='tab' && anchor.closest('.mobile-inbox')){
+    if(tab==='terminals')set.unshift(['sort',ui('Sort and filter','מיון וסינון'),'terminals','.list-prefs>summary'],['fplus',ui('New folder','תיקייה חדשה'),'terminals','.fleetbar .new-folder'],['act',ui('Activity','פעילות'),'health','.fleet-tabs [data-tab=health]'],['room',ui('New room','חדר חדש'),'terminals','.fleetbar .new-room']);
+    else set.unshift(['fplus',ui('New folder','תיקייה חדשה'),'bots','[data-key=new-folder-row-bots]']);
+    if(document.querySelector('main .usage-line'))set.push(['use',ui('Plan usage','שימוש בתוכנית'),null,'.usage-line>summary']);
+    set.push(['gear',ui('Switch color theme','החלפת ערכת צבעים'),null,'.theme-toggle']);
+  }
   const heading=kind==='create'?ui('Create','יצירה'):kind==='manage'?ui('Manage','ניהול'):'';
   const m=document.createElement('div');m.className='fleet-menu';m.setAttribute('role','menu');
-  m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills')) || (it[3]==='.waiting-panel>summary' && !document.querySelector('.waiting-panel'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
+  m.innerHTML=(heading?`<div class="fm-head">${esc(heading)}</div>`:'')+set.map((it,k)=>it==='-'?'<hr>':(it[3]==='.enable-push' && tab==='bots' && !document.querySelector('.enable-push')) || (it[3]==='.open-skills' && !document.querySelector('.open-skills')) || (it[3]==='.waiting-panel>summary' && !document.querySelector('.waiting-panel,.mobile-inbox-waiting'))?'':`<button type="button" class="fm-item" role="menuitem" data-fm="${k}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FM_PATH[it[0]]}"/></svg><span>${esc(it[1])}</span></button>`).join('');
   document.body.append(m);anchor.setAttribute('data-fm-open','');
   const r=anchor.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';
   m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(r.right-m.offsetWidth)))+'px';
@@ -3064,10 +3201,11 @@ function openHeadMore(anchor){
   const bar=anchor.closest('.bot-head-actions');
   const I=d=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const items=[['search',I('M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20'),ui('Search','חיפוש')],['snapshot',I('M4 4h16v16H4zM15 4v16'),ui('Where things stand','תמונת מצב')],'-',['settings',I('M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 13a7.6 7.6 0 000-2l2-1.5-2-3.4-2.4 1a7.4 7.4 0 00-1.7-1L15 3.5h-4l-.4 2.6a7.4 7.4 0 00-1.7 1l-2.4-1-2 3.4 2 1.5a7.6 7.6 0 000 2l-2 1.5 2 3.4 2.4-1a7.4 7.4 0 001.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 001.7-1l2.4 1 2-3.4z'),ui('Bot settings','הגדרות הבוט')]];
-  const m=document.createElement('div');m.className='fleet-menu head-more-menu';m.setAttribute('role','menu');m.setAttribute('aria-label',ui('More','עוד'));
-  m.innerHTML=items.map(it=>it==='-'?'<hr>':`<button type="button" class="fm-item" role="menuitem" data-more="${it[0]}">${it[1]}<span>${esc(it[2])}</span></button>`).join('');
+  const m=document.createElement('div');m.className='fleet-menu head-more-menu';m.id='bot-head-overflow';m.setAttribute('role','menu');m.setAttribute('aria-label',ui('More','עוד'));
+  m.innerHTML=items.filter(it=>!usesQuietDesktopChrome()||it!=='-').map(it=>it==='-'?'<hr>':`<button type="button" class="fm-item" role="menuitem" data-more="${it[0]}">${it[1]}<span>${esc(it[2])}</span></button>`).join('');
   document.body.append(m);anchor.setAttribute('data-fm-open','');
   const r=anchor.getBoundingClientRect();m.style.top=Math.round(r.bottom+6)+'px';m.style.left=Math.max(8,Math.min(innerWidth-m.offsetWidth-8,Math.round(r.right-m.offsetWidth)))+'px';
+  if(usesQuietDesktopChrome())wireQuietDesktopMenu(m,anchor,closeFleetMenu);
   m.onclick=ev=>{const b=ev.target.closest('.fm-item');if(!b)return;const act=b.dataset.more;closeFleetMenu();
     if(act==='search')fleetAct(null,'.fleet-search-open');else if(act==='snapshot')bar?.querySelector('.work-toggle')?.click();else if(act==='manage')openFleetMenu('manage',anchor);else bar?.querySelector('.bot-menu-button')?.click();};
 }
@@ -3176,11 +3314,12 @@ function botQuestionHtml(m,messages){
   // S2.99 (mockup approved 10 Nov): an answered question folds to ONE line, the question and the answer he gave; his answer is not repeated below it.
   if(answered && later.text)return `<div class="bot-question answered bot-q-done" data-qid="${esc(m.id)}" dir="auto"><span dir="auto">${esc(q.text)}</span> <b class="bot-q-mine" dir="auto">${esc(later.text)}</b></div>`;
   const own=answered && later.text && !q.options.includes(later.text)?`<p class="bot-q-mine" dir="auto">${cui('Your answer:','התשובה שלך:')} <bdi>${esc(later.text)}</bdi></p>`:'';
-  const open=(href,cls,label,name)=>`<a class="msg-link ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer"${name?` aria-label="${esc(name)}"`:''}>${label}</a>`;
-  const top=(q.link && mediaKindOf(q.link)?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.link),href:q.link,name:q.text})}</div>`:'')+(q.link?open(q.link,'bot-q-link',`${cui('Open to compare','לפתוח להשוואה')} ↗`):'');
+  const open=(href,cls,label,name)=>`<a class="msg-link ${cls}" href="${esc(href)}" target="_blank" rel="noopener noreferrer"${name?` aria-label="${esc(name)}"${cls==='bot-q-link'?` title="${esc(name)}"`:''}`:''}>${label}</a>`;
+  const top=(q.link && mediaKindOf(q.link)?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.link),href:q.link,name:q.text})}</div>`:'')+(q.link?open(q.link,'bot-q-link',`<span class="compare-text">${cui('Open to compare','לפתוח להשוואה')} ↗</span><svg class="compare-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m0-6-9 9m8 1v5H5V5h5"/></svg>`,cui('Open to compare','לפתוח להשוואה')):'');
   const rows=q.options.map((o,i)=>`<div class="bot-q-row">${mediaKindOf(q.optionLinks?.[i])?`<div class="bot-q-thumb">${mediaItemHtml({kind:mediaKindOf(q.optionLinks[i]),href:q.optionLinks[i],name:o})}</div>`:''}<button type="button" dir="auto" data-answer="${esc(o)}" data-option-id="${esc(contract?.options[i]?.id || '')}"${q.recommended===i?' class="recommended"':''}${off?' disabled':''}${answered && later.text===o?' aria-pressed="true"':''}>${esc(o)}${q.recommended===i?`<small>${cui('recommended','מומלץ')}</small>`:''}</button>${q.optionLinks?.[i]?open(q.optionLinks[i],'bot-q-optlink',`${cui('Open','פתיחה')} ↗`,cui(`Open ${o}`,`לפתוח את ${o}`)):''}</div>`).join('');
   const resolved=['owner','authenticated-control','internal','unknown'].includes(later?.source)?`<p class="bot-q-gone">${later.state==='dismissed'?cui('Dismissed. No answer recorded.','הוסרה. לא נרשמה תשובה.'):cui('Marked already answered.','סומנה כשאלה שכבר נענתה.')}</p>${dismissed?`<button type="button" class="bot-q-own" data-reopen-question>${cui('Reopen question','פתיחת השאלה מחדש')}</button>`:''}`:'';
-  return `<div class="bot-question${dismissed?' ended dismissed':off?' answered':''}${gone?' withdrawn':''}" data-qid="${esc(m.id)}" data-card-reply="${esc(m.id)}" data-card-title="${esc(cui('Question','שאלה')+': '+q.text)}" role="group" aria-label="${cui('Question from the bot','שאלה מהבוט')}">${cardReplyButton()}<p dir="auto">${esc(q.text)}</p>${gone?`<p class="bot-q-gone" dir="auto">${cui('No longer needed: the bot took this question back.','כבר לא נחוץ: הבוט ביטל את השאלה הזו.')}</p>`:''}${top}<div class="bot-q-opts">${rows}</div>${own}${resolved}${off?'':`<button type="button" class="bot-q-own" aria-expanded="false">${cui('Write my own answer','לכתוב תשובה משלי')}</button><button type="button" class="bot-q-own" data-resolve-question>${cui('Already answered','כבר עניתי')}</button><form class="bot-q-write" hidden><textarea rows="2" dir="auto" enterkeyhint="send" aria-label="${cui('Your own answer','התשובה שלך')}" placeholder="${cui('Your own answer…','התשובה שלך…')}"></textarea><button type="submit" class="primary" disabled>${cui('Send answer','שליחת התשובה')}</button></form>`}</div>`;
+  const escQuestionText=s=>esc(s).replace(/(^|[\s(])(\/[^\s?.,;:"'&lt;&gt;()]+(?:\/[^\s?.,;:"'&lt;&gt;()]+)+)/g,'$1<bdi dir="ltr">$2</bdi>');
+  return `<div class="bot-question${dismissed?' ended dismissed':off?' answered':''}${gone?' withdrawn':''}" data-qid="${esc(m.id)}" data-card-reply="${esc(m.id)}" data-card-title="${esc(cui('Question','שאלה')+': '+q.text)}" role="group" aria-label="${cui('Question from the bot','שאלה מהבוט')}">${cardReplyButton()}<p dir="auto">${escQuestionText(q.text)}</p>${gone?`<p class="bot-q-gone" dir="auto">${cui('No longer needed: the bot took this question back.','כבר לא נחוץ: הבוט ביטל את השאלה הזו.')}</p>`:''}${top}<div class="bot-q-opts">${rows}</div>${own}${resolved}${off?'':`<button type="button" class="bot-q-own" aria-expanded="false">${cui('Write my own answer','לכתוב תשובה משלי')}</button><button type="button" class="bot-q-own" data-resolve-question>${cui('Already answered','כבר עניתי')}</button><form class="bot-q-write" hidden><textarea rows="2" dir="auto" enterkeyhint="send" aria-label="${cui('Your own answer','התשובה שלך')}" placeholder="${cui('Your own answer…','התשובה שלך…')}"></textarea><button type="submit" class="primary" disabled>${cui('Send answer','שליחת התשובה')}</button></form>`}</div>`;
 }
 // A bot that ends its reply waiting for Noam's go-ahead, with no question card, gets
 // "Go ahead" / "Not yet" under it (Noam 2026-10-21: "ה go ahead היה צריך להיות כפתור").
@@ -3210,7 +3349,7 @@ function messageHtml(kind, text, who, when='', extra='', delivery='', details=''
   const confirmed=delivery===ui('Confirmed in the agent’s answer record.','אושר ברישום התשובה של הסוכן.');
   const awaiting=delivery===ui('Sent to the terminal · awaiting agent confirmation.','נשלח למסוף · ממתין לאישור הסוכן.');
   return `<article class="msg ${kind}${extra}" aria-label="${esc(who)}"${when&&!extra.includes('pendingmsg')?` title="${esc(when)}"`:''}${reply.mid?` data-mid="${esc(reply.mid)}"`:''}>
-    ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source).replace(/\r/g,'&#13;')}">${report?reportHtml(report,{esc,inline:inlineRich,link:linkHtml}):richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}</time>`:''}
+    ${handoff?`<div class="handoff-from" dir="auto">↪ ${esc(who)}</div>`:''}${reply.of?`<div class="reply-of${reply.of.media?' with-thumb':''}" dir="auto">${reply.of.media?replyThumbHtml(reply.of.media):''}<span>↩ <b>${esc(reply.of.who)}</b>: <bdi>${esc(reply.of.media?(reply.of.media.kind==='video'?ui('Video','סרטון'):ui('Picture','תמונה'))+(reply.of.media.name?` · ${reply.of.media.name}`:''):String(reply.of.text).replace(/\s+/g,' ').slice(0,160))}</bdi></span></div>`:''}<div class="bubble richbubble" data-copy-text="${esc(source).replace(/\r/g,'&#13;')}">${report?reportHtml(report,{esc,inline:inlineRich,link:linkHtml}):richText(content)}${reply.seen==='working'?`<span class="msg-seen working" role="img" aria-label="${ui('Received, the bot is working on it','התקבל, הבוט עובד על זה')}" title="${ui('Received, working on it','התקבל, בעבודה')}">👀</span>`:reply.seen==='answered'?`<span class="msg-seen answered" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</div>${when?`<time class="msg-time" dir="ltr">${esc(when)}${reply.seen==='answered'?`<span class="bot-answered-time" role="img" aria-label="${ui('Answered','נענה')}" title="${ui('Answered','נענה')}">✓</span>`:''}</time>`:''}
     ${extra.includes('pendingmsg') && when?`<div class="pending-delivery" role="status" dir="auto">${esc(when)}</div>`:''}
     ${delivery?`<details class="delivery-details" data-detail-key="delivery:${esc(source)}"><summary dir="auto">${esc(confirmed?ui('Confirmed by the agent','אושר אצל הסוכן'):awaiting?ui('Awaiting agent confirmation','ממתין לאישור הסוכן'):delivery)}</summary><p dir="auto">${esc(delivery)}</p></details>`:''}
     <details class="message-menu" data-detail-key="message:${esc(kind+':'+source)}"><summary aria-label="${ui('Message actions and source details','פעולות ופרטי מקור ההודעה')}" title="${ui('Message menu','תפריט ההודעה')}">⋯</summary><div class="message-menu-panel">
@@ -3437,11 +3576,12 @@ function restoreFleetReturn(keep = false) {
   if (!restore) return;
   const landing = fleetLanding || restore;
   const place = () => {
-    const card = landing.origin === 'bot'
+    const card = landing.origin === 'question' ? [...main.querySelectorAll('.mobile-inbox-question')].find(el=>el.dataset.key===landing.id) : landing.origin === 'bot'
       ? main.querySelector(`.bots-list .bot-row[data-bot="${CSS.escape(landing.id)}"]`)
       : [...main.querySelectorAll(landing === restore && restore.origin === 'review' ? '.attention-review' : '.pane')]
         .find((candidate) => candidate.dataset.id === landing.id);
     if (!card) return;
+    if(!keep && landing.origin==='question')card.focus({preventScroll:true});
     main.scrollTop += card.getBoundingClientRect().top
       - main.getBoundingClientRect().top
       - Number(restore.offset || 0);
@@ -3586,13 +3726,10 @@ function folderSectionsHtml(panes,lf,skip,order,floated=new Set()){
     return `<details class="projgroup folder-group" data-key="folder:${esc(f.id)}" data-folder="${esc(f.id)}"${f.collapsed?'':' open'}><summary class="projhead">${folderSvg}<span dir="auto">${esc(f.name)}</span><span class="count">${rows.length}</span><button type="button" class="list-more" data-folder-menu="${esc(f.id)}" aria-label="${esc(ui('Folder options:','אפשרויות תיקייה:')+' '+f.name)}">⋯</button></summary><div class="group-rows">${rows.map(card).join('') || `<div class="folder-empty" data-key="folder-empty:${esc(f.id)}">${empty}</div>`}</div></details>`;
   }).join('');
 }
-function archiveSectionHtml(list,lf){
-  if(!Number(lf.archiveDays) && !list.length && !lf.archiveCats.length)return '';
-  let open=false;try{open=sessionStorage.getItem('termcontrol-archive-open')==='open';}catch{}
-  const days=Number(lf.archiveDays) || 7,newest=(a,b)=>Number(b.lastActiveAt || 0)-Number(a.lastActiveAt || 0);
-  const known=id=>lf.archiveCats.some(c=>c.id===id);
-  const groups=[...lf.archiveCats.map(c=>({id:c.id,name:c.name,rows:list.filter(p=>lf.archiveCat?.[p.id]===c.id)})),{id:'',name:ui('Not sorted yet','עוד לא ממוין'),rows:list.filter(p=>!known(lf.archiveCat?.[p.id]))}];
-  return `<details class="projgroup archive-group" data-key="archive" data-archive${open?' open':''}><summary class="projhead">${archiveSvg}<span>${ui('Archive','ארכיון')}</span><span class="count">${list.length}</span><button type="button" class="list-more" data-archive-menu aria-label="${ui('Archive options','אפשרויות ארכיון')}">⋯</button></summary><div class="archive-body" data-key="archive-body"><p class="archive-note" data-key="archive-note">${list.length?ui(`Quiet for ${days} days or more. Nothing here is closed; a new message brings a chat back.`,`שקטות ${days} ימים ויותר. שום דבר כאן לא נסגר; הודעה חדשה מחזירה שיחה.`):ui(`Nothing here yet. A chat with no activity for ${days} days moves here by itself; waiting for you, it never does.`,`עוד ריק. שיחה בלי פעילות ${days} ימים עוברת לכאן מעצמה; שיחה שממתינה לכם — אף פעם לא.`)}</p>${groups.filter(g=>g.rows.length || g.id).map(g=>`<div class="archive-cat" data-key="acat:${esc(g.id || 'none')}" data-archive-cat="${esc(g.id)}"><div class="archive-cat-head"><span dir="auto">${esc(g.name)}</span><span>${g.rows.length}</span></div><div class="group-rows">${[...g.rows].sort(newest).map(card).join('') || `<div class="folder-empty">${ui('Sort chats here from their ⋯ menu.','ממיינים לכאן שיחות מתפריט ⋯ שלהן.')}</div>`}</div></div>`).join('')}</div></details>`;
+const archiveOpenKey=compact=>compact?'termcontrol-mobile-archive-open':'termcontrol-archive-open';
+function archiveSectionHtml(list,lf,compact=false,quiet=false){
+  let open=false;try{open=sessionStorage.getItem(archiveOpenKey(compact))==='open';}catch{}
+  return renderArchive(list,lf,{compact,open,quiet,ui,esc,card,archiveSvg});
 }
 function hiddenFoldersHtml(lf){
   const hid=lf.folders.filter(f=>f.hidden);if(!hid.length)return '';
@@ -3602,7 +3739,7 @@ function wireListFolders(container,onPhone){
   container.querySelectorAll('[data-folder-menu]').forEach(b=>{b.onclick=e=>{e.preventDefault();e.stopPropagation();folderMenuSheet(b.dataset.folderMenu,b);};});
   const am=container.querySelector('[data-archive-menu]');if(am)am.onclick=e=>{e.preventDefault();e.stopPropagation();archiveMenuSheet(am);};
   container.querySelectorAll('details[data-folder]').forEach(el=>{el.ontoggle=()=>{const f=(listFoldersState || emptyFolders).folders.find(x=>x.id===el.dataset.folder);if(f && f.collapsed===el.open)folderChange({op:'collapse',id:f.id,collapsed:!el.open}).catch(()=>{});};});
-  const arch=container.querySelector('details[data-archive]');if(arch)arch.ontoggle=()=>{try{sessionStorage.setItem('termcontrol-archive-open',arch.open?'open':'closed');}catch{}};
+  const arch=container.querySelector('details[data-archive]');if(arch)arch.ontoggle=()=>{try{sessionStorage.setItem(archiveOpenKey(arch.classList.contains('archive-compact')),arch.open?'open':'closed');}catch{}};
   container.querySelectorAll('[data-show-folder]').forEach(b=>{b.onclick=()=>folderChange({op:'hide',id:b.dataset.showFolder,hidden:false}).catch(e=>note(e.message,true));});
   container.querySelectorAll('.new-folder,.new-folder-row').forEach(b=>{b.onclick=()=>newFolderSheet(b,null,b.dataset.key==='new-folder-row-bots');});
   // Bot folders: the ⋯ on a folder, and folding it (kept on the bridge so the phone and the PC agree). A search opens folders
@@ -3621,6 +3758,7 @@ function wireListFolders(container,onPhone){
   container.addEventListener('dragend',()=>{dragId=null;container.querySelectorAll('.folder-drop').forEach(x=>x.classList.remove('folder-drop'));});
 }
 let lastFleetSub='';
+let unmountMobileSessionControls;
 async function fleet(background=false,{fromCache=false}={}) {
   if(background && !focusedPane && otherView!=='bot' && otherView!=='group')return;
   if(fromCache && !lastFleetData)fromCache=false;
@@ -3635,6 +3773,7 @@ async function fleet(background=false,{fromCache=false}={}) {
   clearInterval(timer);
   releaseChatScroll?.();
   releaseChatWake?.();
+  unmountMobileSessionControls?.();
   document.body.classList.remove('chat');
   document.querySelector('.composer')?.remove();
   document.querySelector('.askbox')?.remove();
@@ -3710,8 +3849,8 @@ async function fleet(background=false,{fromCache=false}={}) {
   const options=(current,list)=>list.map(([value,en,he])=>`<option value="${value}"${current===value?' selected':''}>${ui(en,he)}</option>`).join('');
   const bar=`<div class="fleetbar" data-key="controls"><details class="list-prefs"><summary aria-label="${ui('Sort and filter','מיון וסינון')}" title="${ui('Sort and filter','מיון וסינון')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></summary><div class="list-prefs-panel"><label><span>${ui('Sort','מיון')}</span><select size="3" data-pref="sort" aria-label="${ui('Sort agents','מיון סוכנים')}">${options(sortBy,[['map','Map order','סדר המפה'],['recent','Last used','בשימוש לאחרונה'],['needs','Needs you','דורשים מענה']])}</select></label><label><span>${ui('Live','פעילות')}</span><select size="4" data-pref="window" aria-label="${ui('Activity window','טווח פעילות')}">${options(windowKey,[['today','Today','היום'],['3d','3 days','3 ימים'],['week','Week','שבוע'],['all','All','הכול']])}</select></label></div></details><button type="button" class="new-folder icon-button" aria-label="${ui('New folder','תיקייה חדשה')}" title="${ui('New folder','תיקייה חדשה')}">${folderSvg}</button><button type="button" class="new-room icon-button" aria-label="${ui('New room: several agents in one chat','חדר חדש: כמה סוכנים בשיחה אחת')}" title="${ui('New room','חדר חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16v10H9l-5 4z M9 11h6"/></svg></button><button type="button" class="addagent global-new-agent" aria-label="${ui('New agent','סוכן חדש')}" title="${ui('New agent','סוכן חדש')}">+</button><button type="button" class="cleanup-idle" data-key="cleanup" title="${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l-4 9M6 12h10l2 9H4z M9 16v5M13 16v5"/></svg><span class="sr-label">${ui('Clean up idle terminals','ניקוי מסופים לא פעילים')}</span></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></div>`;
   const hidden = everything.length - panes.length;
-  const none = panes.length ? '' : '<div class="empty">Nothing was live in this period.</div>';
-  const footer = hidden > 0 ? `<div class="empty" style="padding:8px 0 24px">${hidden} older terminal${hidden === 1 ? '' : 's'} hidden</div>` : '';
+  const none = panes.length ? '' : `<div class="empty terminal-list-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v12H4zM8 10l2 2-2 2m5 0h3"/></svg><strong>${ui('No terminals in this view','אין טרמינלים בתצוגה הזו')}</strong><span>${ui('Use + to open a new terminal','אפשר לפתוח טרמינל חדש דרך ה־+')}</span></div>`;
+  const footer = hidden > 0 ? `<div class="empty mobile-older-note" style="padding:8px 0 24px">${ui(`${hidden} older terminal${hidden === 1 ? '' : 's'} hidden`,hidden===1?'טרמינל ישן אחד מוסתר':`${hidden} טרמינלים ישנים מוסתרים`)}</div>` : '';
 
   // Folders, the Archive and (phone) New messages take their chats out of the project groups below.
   const lf=listFoldersState || emptyFolders,onPhone=matchMedia('(max-width: 760px)').matches;
@@ -3746,19 +3885,39 @@ async function fleet(background=false,{fromCache=false}={}) {
   const folderRow=folderButton('new-folder-row',ui('New folder: sort chats by topic','תיקייה חדשה: למיין שיחות לפי נושא'));
   const botsFolderRow=folderButton('new-folder-row-bots',ui('New folder: sort your bots by topic','תיקייה חדשה: למיין בוטים לפי נושא'));
   const listParts=floatedHtml+folderSectionsHtml(panes,lf,skipIds,paneOrder,new Set(floatedList.map(p=>p.id)));
-  const listEnd=archiveSectionHtml(archivedList,lf)+hiddenFoldersHtml(lf);
+  const listEnd=archiveSectionHtml(archivedList,lf,false,!onPhone)+hiddenFoldersHtml(lf);
   const root=background?sideContent:main;
   let container=root.querySelector('.fleet-content');if(!container){root.replaceChildren();container=document.createElement('div');container.className='fleet-content';root.append(container);}
-  const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
-  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right"><button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button><button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   const botList=botsData?.bots || [],tab=fleetTab(botList.length);
+  const mobileInboxMode=onPhone && tab!=='health';
+  const searchOpen=fleetSearchOpen || Boolean(fleetQuery);
+  const searchBox=folder=>`<div class="fleet-tools${searchOpen?' searching':''}" data-key="tools"><button type="button" class="fleet-search-open" aria-label="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-expanded="${searchOpen}" title="${ui('Search','חיפוש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10.5 17a6.5 6.5 0 110-13 6.5 6.5 0 010 13z M15.5 15.5L20 20"/></svg></button><input type="search" class="fleet-search" data-key="search" dir="auto" enterkeyhint="search" placeholder="${ui('Search bots, chats and terminals','חיפוש בוטים, שיחות ומסופים')}" aria-label="${ui('Search','חיפוש')}" value="${esc(fleetQuery)}"><span class="tools-right">${mobileInboxMode?'':`<button type="button" class="fleet-primary fleet-new-bot" aria-label="${ui('New bot','בוט חדש')}" title="${ui('New bot','בוט חדש')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v12M6 12h12"/></svg></button>`}<button type="button" class="fleet-new-group" aria-label="${ui('New group','קבוצה חדשה')}" title="${ui('New group','קבוצה חדשה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19c.5-3 2.7-5 5.5-5s5 2 5.5 5M16 14.5c2.4 0 4 1.6 4.5 4"/></svg></button><button type="button" class="fleet-more" aria-haspopup="menu" aria-label="${ui('More','עוד')}" title="${ui('More','עוד')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button></span>${folder}</div><div class="search-hits" data-key="search-hits"></div>`;
   if(tab==='health')Promise.all([loadAgentHealth(),loadTerminalHealth()]).then(changed=>{if(changed.some(Boolean))liveRefresh();});
   const botsNeed=botList.filter(b=>!b.hidden).reduce((n,b)=>n+(Number(b.unread)||0),0),termsNeed=panes.filter(p=>p.attention).length;   // same counts as the dock icon
   const need=(n,kind='')=>n?`<span class="tab-need${kind?' tab-need-'+kind:''}" aria-label="${kind==='term'?ui(`${n} waiting for you`,`${n} ממתינים לך`):ui(`${n} unread`,`${n} שלא נקראו`)}">${n>99?'99+':n}</span>`:'';
-  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
+  if(mobileInboxMode && !background)document.querySelector('.chat-navigation-notice')?.remove();
+  const mobilePanes=mobileInboxMode?panes.filter(p=>!archivedIds.has(p.id) || waitingItems.some(i=>i.source==='terminal' && i.go==='#'+p.id)):[];
+  const mobileBots=mobileInboxMode?mobileInbox(waitingItems,botList,'bot'):null;
+  const mobileTerms=mobileInboxMode?mobileInbox(waitingItems,mobilePanes,'terminal',{visitsOnly:sortBy==='recent'}):null;
+  const inbox=tab==='bots'?mobileBots:mobileTerms;
+  const mobileCount=n=>n?`<span class="mobile-pending-count" aria-label="${ui(`${n} waiting questions`,`${n} שאלות ממתינות`)}">${n>99?'99+':n}</span>`:'';
+  const tabs=`<div class="fleet-tabs" role="tablist" data-key="tabs"><button type="button" role="tab" data-tab="bots" aria-selected="${tab==='bots'}" title="${ui('Bots','בוטים')}" aria-label="${ui('Bots','בוטים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M5 8h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg><span class="tab-label">${ui('Bots','בוטים')}</span><span class="tab-count">${botList.filter(b=>!b.hidden).length}</span>${mobileBots?mobileCount(mobileBots.pending.length):need(botsNeed)}</button><button type="button" role="tab" data-tab="terminals" aria-selected="${tab==='terminals'}" title="${ui('Terminals','מסופים')}" aria-label="${ui('Terminals','מסופים')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6M12 19h8"/></svg><span class="tab-label">${ui('Terminals','מסופים')}</span><span class="tab-count">${panes.length}</span>${mobileTerms?mobileCount(mobileTerms.pending.length):need(termsNeed,'term')}</button><button type="button" role="tab" data-tab="health" aria-selected="${tab==='health'}" title="${ui('Health','מצב')}" aria-label="${ui('Health','מצב')}"><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="tab-label">${ui('Health','מצב')}</span></button></div>`;
   // The same tab redrawn by a refresh keeps its place; a different tab starts at the top.
   const keepScroll=!background && container.dataset.tab===tab && !history.state?.fleetReturn?main.scrollTop:null;container.dataset.tab=tab;
-  patchFleet(container,waitingHtml(waitingItems)+usageHtml(r.usage)+tabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'?searchBox(botsFolderRow)+botsHomeHtml(botsData):searchBox(folderRow)+bar+roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)));
+  const createDock=mobileInboxMode?`<div class="mobile-create-dock" data-key="mobile-create"><button type="button" class="mobile-create ${tab==='terminals'?'addagent global-new-agent':'fleet-new-bot'}" aria-label="${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}"><span aria-hidden="true">+</span> ${tab==='bots'?ui('New bot','בוט חדש'):ui('New terminal','טרמינל חדש')}</button></div>`:'';
+  const recentLabel=ui('Recent chats','שיחות אחרונות');
+  const mobileRecentPanes=inbox && tab==='terminals'?inbox.recent.filter(p=>!archivedIds.has(p.id)&&(!filed(p)||paneUnread(p))):[];
+  const localRecentIds=new Set([...mobileRecentPanes.map(p=>p.id),...(inbox?.pendingIds||[])]);
+  const mobileTerminals=inbox && tab==='terminals'?'<section class="mobile-inbox-recent" data-key="mobile-recent"><h2>'+recentLabel+'</h2>'+mobileRecentPanes.map(card).join('')+'</section>'
+    +roomsPanelHtml(roomsData)+folderSectionsHtml(panes,lf,new Set([...archivedIds,...localRecentIds]),paneOrder,new Set())+archiveSectionHtml(archivedList,lf,true)+hiddenFoldersHtml(lf)+footer:'';
+  container.classList.toggle('mobile-inbox',mobileInboxMode);
+  const privateMobileTabs=onPhone?tabs.replace(/>מסופים<\/span>/, '>טרמינלים</span>').replace(/role="tab" data-tab="health" aria-selected="(true|false)"/, 'data-tab="health" aria-pressed="$1" aria-label="'+esc(ui('Health','מצב'))+'"'):tabs;
+  const pendingExpanded=container.querySelector('.mobile-inbox-extra')?.open===true;
+  const scopedWaiting=!onPhone && tab!=='health'?waitingItems.filter(i=>i.source===(tab==='bots'?'bot':'terminal')):waitingItems;
+  patchFleet(container,(mobileInboxMode?'':waitingHtml(scopedWaiting))+usageHtml(r.usage)+privateMobileTabs+(tab==='health'?terminalHealthHtml(terminalHealth)+healthCardHtml(agentHealth,true):(tab==='bots'
+    ?searchBox(botsFolderRow)+(inbox?mobileWaitingHtml(inbox.pending):'')+botsHomeHtml(botsData,inbox)
+    :searchBox(folderRow)+(mobileInboxMode?bar.replace(/<button type="button" class="addagent global-new-agent"[^>]*>\+<\/button>/,''):bar)+(inbox?mobileWaitingHtml(inbox.pending)+mobileTerminals:roomsPanelHtml(roomsData)+none+listParts+content+listEnd+footer)))+createDock);
+  if(pendingExpanded && keepScroll!==null){const overflow=container.querySelector('.mobile-inbox-extra');if(overflow)overflow.open=true;}
   container.querySelectorAll('.fleet-tabs [data-tab]').forEach(el=>{el.onclick=()=>{pickedFleetTab=el.dataset.tab;try{localStorage.setItem('termcontrol-fleet-tab',el.dataset.tab);}catch{}const bg=Boolean(focusedPane);fleet(bg,{fromCache:true}).then(()=>fleet(bg));};});
   const usageLine=container.querySelector('.usage-line');if(usageLine)usageLine.ontoggle=()=>sessionStorage.setItem('termcontrol-usage-open',usageLine.open?'open':'closed');
   const healthDetails=container.querySelector('.health-card');if(healthDetails)healthDetails.ontoggle=()=>sessionStorage.setItem('termcontrol-health-open',healthDetails.open?'open':'closed');
@@ -3769,7 +3928,20 @@ async function fleet(background=false,{fromCache=false}={}) {
   container.querySelectorAll('.fleetbar select').forEach(el=>{el.onchange=()=>{localStorage.setItem(`termcontrol-${el.dataset.pref}`,el.value);fleet(Boolean(focusedPane));};});
   container.querySelectorAll('.attention-review,.pane').forEach(el=>{el.classList.toggle('selected',el.classList.contains('pane') && el.dataset.id===selected);el.onclick=()=>openFleetPane(el);});
   container.querySelectorAll('[data-room]').forEach(el=>{el.onclick=()=>{history.pushState({room:el.dataset.room},'','#room:'+el.dataset.room);openRoom(el.dataset.room);};});
-  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{const go=el.dataset.go;if(go.startsWith('#bot:')){const id=go.slice(5);history.pushState({bot:id},'',go);openBot(id,{attention:true,attentionQuestion:el.dataset.questionId || null});}else{const id=go.slice(1);history.pushState({pane:id,openedFromAgents:true},'',go);chat(id);}};});
+  container.querySelectorAll('.waiting-row[data-go]').forEach(el=>{el.onclick=()=>{
+    const go=el.dataset.go, questionId=el.dataset.questionId || null, onInbox=el.classList.contains('mobile-inbox-question');
+    if(go.startsWith('#bot:')){
+      const id=go.slice(5);
+      if(onInbox)rememberInboxReturn(el);
+      history.pushState({bot:id,openedFromAgents:onInbox},'',go);
+      openBot(id,{attention:true,attentionQuestion:questionId});
+    }else{
+      const id=go.slice(1);
+      if(onInbox)rememberInboxReturn(el);
+      history.pushState({pane:id,openedFromAgents:true},'',go);
+      chat(id,onInbox?{mode:'chat',attentionQuestion:questionId}:{});
+    }
+  };});
   const waitingDetails=container.querySelector('.waiting-panel');waitingDetails?.querySelector('summary')?.addEventListener('click',()=>{try{localStorage.setItem('termcontrol-waiting-open',waitingDetails.open?'closed':'open');sessionStorage.setItem('termcontrol-waiting-open',waitingDetails.open?'closed':'open');}catch{}});
   const inboxButton=container.querySelector('.open-inbox');if(inboxButton)inboxButton.onclick=event=>{event.preventDefault();event.stopPropagation();history.pushState({inbox:true},'','#inbox');openInbox();};
   const cleanupButton=container.querySelector('.cleanup-idle');if(cleanupButton)cleanupButton.onclick=()=>openCleanup(cleanupButton);
@@ -4149,19 +4321,24 @@ function generalSettings(){
 // "Waiting for you" (Noam 2026-10-20: "a short summary that keeps itself up to date, with
 // exactly what to do"): everything from every bot and terminal that waits on him, one line
 // each (who, what, what to do), tap to go there. Answers come first: they hold an agent up.
+function rememberInboxReturn(el){
+  if(!main.contains(el))return;
+  fleetLanding=null;
+  history.replaceState({...history.state,fleetReturn:{id:el.dataset.key,origin:'question',offset:el.getBoundingClientRect().top-main.getBoundingClientRect().top,scrollTop:main.scrollTop}},'',location.href);
+}
+function mobileWaitingHtml(items){
+  return renderMobileWaiting(items,{ui,esc,botAvatar,blobSvg,icon,terminalRowPreview});
+}
 function waitingHtml(items){
-  if(!items.length)return '';
   let open=false;try{open=(localStorage.getItem('termcontrol-waiting-open') || sessionStorage.getItem('termcontrol-waiting-open'))==='open';}catch{}
-  const tag={try:ui('Try','לנסות'),approve:ui('Approve','לאשר'),answer:ui('Answer','לענות')};
-  const answerable=items.filter(i=>i.kind!=='try' && i.source==='terminal').length;
-  return `<details class="waiting-panel" data-key="waiting"${open?' open':''}><summary><span class="waiting-title">${ui('Waiting for you','ממתין לך')}</span><span class="waiting-count">${items.length}</span>${answerable>1?`<button type="button" class="open-inbox">${ui('Answer all here','מענה לכולם כאן')}</button>`:''}</summary><div class="waiting-list">${items.map(i=>`<button type="button" class="waiting-row waiting-${esc(i.kind)}" data-go="${esc(i.go)}"${i.questionId?` data-question-id="${esc(i.questionId)}"`:''} data-key="waiting:${esc(i.key)}"><span class="waiting-tag">${esc(tag[i.kind] || i.kind)}</span><span class="waiting-copy"><span class="waiting-who" dir="auto">${esc(i.who)}</span><span class="waiting-what" dir="auto">${esc(i.what)}</span><span class="waiting-todo" dir="auto">${esc(i.kind==='try'?ui('Try: ','לנסות: ')+i.todo:i.todo)}</span></span></button>`).join('')}</div></details>`;
+  return renderDesktopWaiting(items,{ui,esc,open});
 }
 
 // TF-096 bots: managers that run outside the terminals (like Grok Bot's bots) and
 // direct terminal agents. Listed first, above rooms and terminals.
 // "for 4 min" once a step has run for a minute or more.
 const helperLeft=b=>{const live=b.helperProgress?progressView(b.helperProgress).label:'';if(live)return ' · '+live;const ran=b.helperSince?Math.max(1,Math.round((Date.now()-Number(b.helperSince))/60000)):0,usual=Number(b.helperUsualMinutes)||0;if(!ran)return '';return ` · ${ui(`${ran} min`,`${ran} דק׳`)}${usual&&ran<usual?ui(` · ~${usual-ran} min left`,` · עוד כ־${usual-ran} דק׳`):usual&&ran>=usual*1.5?ui(' · taking longer than usual',' · לוקח יותר מהרגיל'):''}`;};
-const stepFor=(since,say=ui)=>{const m=since?Math.floor((Date.now()-Number(since))/60000):0;return m>=1?` · ${say(`${m} min`,`${m} דק׳`)}`:'';};
+const stepFor=(since,say=ui,lastEventAt=null)=>{const now=Date.now();const m=since?Math.floor((now-Number(since))/60000):0;const q=lastEventAt?Math.floor((now-Number(lastEventAt))/60000):0;const base=m>=1?` · ${say(`${m} min`,`${m} דק׳`)}`:'';return q>=3?`${base} · ${say(`no update for ${q} min`,`ללא עדכון ${q} דק׳`)}`:base;};
 // One set of row states for bots and terminals (Noam 2026-10-20), each with its own mark,
 // colour and words: working, agents (waiting on terminal agents), needs-you (the only one
 // that may notify), done (finished, answer not seen yet), idle.
@@ -4328,7 +4505,7 @@ function botFoldersHtml(shown,row,kinds){
     return `<details class="bot-folder" data-key="bfolder:${esc(f.id)}" data-bot-folder="${esc(f.id)}"${f.collapsed?' data-collapsed="1"':' open'}><summary class="bot-folder-head">${chevronSvg}<span class="bf-name" dir="auto">${esc(f.name)}</span><span class="bf-count" aria-label="${esc(count)}">${mine.length}</span><button type="button" class="bf-more" data-bot-folder-menu="${esc(f.id)}" aria-label="${esc(ui('Folder options:','אפשרויות תיקייה:')+' '+f.name)}" title="${ui('Folder options','אפשרויות תיקייה')}">⋯</button>${signal?`<span class="bf-signal" data-signal="${signal[0]}" role="img" aria-label="${esc(signal[1])}" title="${esc(signal[1])}"></span>`:''}</summary><div class="bot-folder-rows">${rows || `<p class="bf-empty" data-key="bfempty:${esc(f.id)}">${ui('Nothing here yet. Right-click a bot and choose Move to folder.','עוד ריק. לחיצה ימנית על בוט ואז ״העברה לתיקייה״.')}</p>`}</div></details>`;
   }).join('');
 }
-function botsHomeHtml(data){
+function botsHomeHtml(data,inbox=null){
   const bots=data?.bots || [];
   const kinds=new Map();
   const row=b=>{
@@ -4366,11 +4543,13 @@ function botsHomeHtml(data){
     data?.skillsWaiting?`<button type="button" class="bots-quiet open-skills">${ui(`${data.skillsWaiting} skill${data.skillsWaiting===1?'':'s'} waiting for your OK`,`${data.skillsWaiting} סקילים ממתינים לאישור`)}</button>`:'',
     pushSignedUp?'':`<button type="button" class="bots-quiet enable-push">${ui('Turn on phone notifications','הפעלת התראות בטלפון')}</button>`,
   ].join('');
+  const mobileFolders=inbox && !botSelectionMode && listFoldersState?.botFolders?.length
+    ? botFoldersHtml(inbox.recent.filter(b=>listFoldersState.botMembers?.[b.id]),row,kinds) : '';
   const intro=`<div class="bots-intro"><h2>${ui('Your bots','הבוטים שלכם')}</h2><p>${ui('A bot is a teammate that works outside the terminals. Tell it what you need in plain words: it answers, remembers, runs on schedules, and directs terminal agents to do the real work.','בוט הוא חבר צוות שעובד מחוץ למסופים. כתבו לו מה צריך במילים פשוטות: הוא עונה, זוכר, פועל לפי לוח זמנים ומכוון סוכני מסוף לעשות את העבודה.')}</p></div>`;
   const hiddenHtml=hidden.length?`<details class="hidden-bots" data-key="hidden-bots"><summary>${ui(`Hidden bots (${hidden.length})`,`בוטים מוסתרים (${hidden.length})`)}</summary>${hidden.map(row).join('')}</details>`:'';
   const removed=data?.archived || [];
   const removedHtml=removed.length?`<details class="removed-bots" data-key="removed-bots"><summary>${ui(`Removed bots (${removed.length})`,`בוטים שהוסרו (${removed.length})`)}</summary>${removed.map(b=>`<div class="removed-bot"><span dir="auto">${esc(b.name)}</span><button type="button" data-restore="${esc(b.id)}" data-name="${esc(b.name)}">${ui('Bring back','החזרה')}</button></div>`).join('')}</details>`:'';
-  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${groupsHtml}${shown.length?`<div class="bots-list">${botFoldersHtml(shown,row,kinds)}</div>`:intro}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
+  return `<section class="bots-home" data-key="bots-home" aria-label="${ui('Bots','בוטים')}">${bulk}${inbox?'':groupsHtml}${shown.length?`<div class="bots-list">${inbox&&!botSelectionMode?`<section class="mobile-inbox-recent"><h2>${ui('Recent chats','שיחות אחרונות')}</h2>${inbox.recent.filter(b=>!listFoldersState?.botMembers?.[b.id]).map(row).join('')}</section>${mobileFolders}`:botFoldersHtml(shown,row,kinds)}</div>`:intro}${inbox?groupsHtml:''}${actions}${hiddenHtml}${removedHtml}${quiet?`<div class="bots-quiet-list">${quiet}</div>`:''}</section>`;
 }
 // Bots first once there is a bot; until then the terminals (an empty Bots tab is still one tap away).
 // "How your agents are doing" (TF-096 goal item 5): three daily counts from the
@@ -4819,6 +4998,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
   nav.querySelector('.back').onclick=()=>{if(history.state?.openedFromAgents){history.back();}else{history.pushState({},'',location.pathname);fleet();}};
   main.innerHTML='<div class="spin">loading…</div>';chatStatus.innerHTML='';routinesLine.innerHTML='';title.textContent=ui('Bot','בוט');sub.textContent='';
   let following=true,signature='',current=null,attentionRequested=attention;
+  let selectedPendingQuestion=attentionQuestion;
   const pendingSends=[];   // {text, state:'sending'|'failed'} until the server shows it
   const onScroll=()=>{following=main.scrollHeight-main.scrollTop-main.clientHeight<=80;};
   main.addEventListener('scroll',onScroll,{passive:true});
@@ -4840,7 +5020,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const selector=target?.kind==='terminal'?'[data-term-ask]':target?.kind==='blocked'?'[data-help-block]':'[data-qid]';
     const key=target?.kind==='terminal'?'termAsk':target?.kind==='blocked'?'helpBlock':'qid';
     const card=target && [...main.querySelectorAll(selector)].find(el=>el.dataset[key]===target.id && !el.matches('.answered,.ended,.withdrawn'));
-    if(questionId && !card)return;
+    if(questionId && !card){chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));return;}
     following=false;
     if(card){const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'center',behavior:'instant'});const place=chatPlace(main,false);heldPlace=place.row?{...place,after:main.scrollTop}:null;}
     else{const details=help.querySelector('details');if(details)details.open=true;help.focus({preventScroll:true});help.scrollIntoView({block:'nearest',behavior:'instant'});}
@@ -4894,6 +5074,13 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const button=event.target.closest('[data-question-jump]');if(!button)return;
     const qid=button.dataset.questionJump,isTerminal=button.dataset.questionKind==='terminal';
     const card=[...main.querySelectorAll(isTerminal?'[data-term-ask]':'[data-qid]')].find(el=>(isTerminal?el.dataset.termAsk:el.dataset.qid)===qid);
+    if(!card && !isTerminal && qid){
+      selectedPendingQuestion=qid;
+      unanswered.open=false;following=false;
+      await render();
+      if(mine===view)openAttention(qid);
+      return;
+    }
     if(!card || card.matches('.answered,.ended,.withdrawn'))return;
     const pin=card.closest('.term-ask-pinned');if(pin)pin.open=true;
     unanswered.open=false;following=false;card.tabIndex=-1;
@@ -5112,6 +5299,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       :brainName(bot.provider)+(bot.model?` · ${((botModels)?.[bot.provider] || []).find(m=>m.id===bot.model)?.label || bot.model}`:'')+(bot.fallback?hui(` · backup ${brainName(bot.fallback)}`,` · גיבוי ${brainName(bot.fallback)}`):'');   // drawn "Codex · גיבוי Claude"
     {const pill=bar.querySelector('.bot-model-pill');if(pill)pill.textContent=modelPillText(bot);}
     sub.textContent=[bot.job,plan].filter(Boolean).join(' · ');const brain=title.querySelector('.bot-brain');if(brain)brain.textContent=plan;
+    renderQuietDesktopStatus(title,bot,busyNow,hui);
     if(!chatStatus.querySelector('.bot-actions')){
       chatStatus.innerHTML=`<details class="bot-more"><summary>${ui('Bot options','אפשרויות הבוט')}</summary><span class="bot-actions"><button type="button" class="bot-diagnostics" hidden>${ui('Diagnostics','אבחון')}</button><button type="button" class="bot-memory">${ui('Memory','זיכרון')}<span class="bot-memory-count"></span></button><button type="button" class="bot-browser">${ui('Browser','דפדפן')}</button><button type="button" class="bot-model">${ui('Model and plan','מודל ותוכנית')}</button><button type="button" class="bot-edit">${ui('Name, job and rules','שם, תפקיד וכללים')}</button><button type="button" class="bot-notify"></button><button type="button" class="bot-limit"></button><button type="button" class="bot-pin"></button><button type="button" class="bot-hide"></button><button type="button" class="bot-schedule-menu">${ui('Add a schedule','הוספת תזמון')}</button><button type="button" class="bot-delete">${ui('Delete bot','מחיקת הבוט')}</button></span></details>`;
       const more=chatStatus.querySelector('.bot-more');more.addEventListener('click',e=>{if(e.target.closest('.bot-actions button') && !e.target.closest('.bot-delete'))more.open=false;});
@@ -5163,12 +5351,13 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
     const lastBotRow=data.messages.findLast(m=>m.role==='bot' && !m.side && m.text);
     const moveDown=openBotQuestions.length>1 || (openBotQuestions.length===1 && lastBotRow && lastBotRow.id!==openBotQuestions[0].id);
     const laterQuestions=new Set(moveDown?openBotQuestions.map(m=>m.id):[]);
-    const openQuestionsHtml=moveDown?`${openBotQuestions.length>1?`<p class="bot-q-count" dir="auto">${esc(cui(`1 of ${openBotQuestions.length}`,`1 מתוך ${openBotQuestions.length}`))}</p>`:''}${botQuestionHtml(openBotQuestions[0],withPending)}`:'';
+    const selectedIndex=Math.max(0,openBotQuestions.findIndex(m=>m.id===selectedPendingQuestion));
+    const openQuestionsHtml=moveDown?`${openBotQuestions.length>1?`<p class="bot-q-count" dir="auto">${esc(cui(`${selectedIndex+1} of ${openBotQuestions.length}`,`${selectedIndex+1} מתוך ${openBotQuestions.length}`))}</p>`:''}${botQuestionHtml(openBotQuestions[selectedIndex],withPending)}`:'';
     // His answer to a question card is shown inside the folded card line, so the same words are not drawn again as a message.
     const foldedAnswers=new Set(data.messages.filter(m=>m.role==='bot' && m.question && !m.repeated).map(m=>m.id));
     const internalQuestionIds=new Set(unansweredChatQuestions(data.messages).filter(q=>q.kind==='bot').map(q=>q.id));
     const folded=foldWork(foldSteps(foldHousekeeping(dropEchoedNarration(data.messages)))),lastFolded=folded[folded.length-1],liveWorkId=(bot.state==='working' || Number(bot.waitingOn)>0) && lastFolded?.role==='steps'?lastFolded.id:null;
-    const activityLabel=t=>{const s=cleanNarration(t);return s==='Checking something'?ui('Checking details','בודק פרטים'):s==='Checking who is working'?ui('Checking who is working','בודק מי עובד'):s==='Starting a terminal agent'?ui('Starting a terminal agent','פותח סוכן מסוף'):s==='Reading a terminal agent'?ui('Reading terminal result','קורא מסוכן מסוף'):s==='Sending to a terminal agent'?ui('Sending to terminal agent','שולח לסוכן מסוף'):s;};
+    const activityLabel=t=>{const s=cleanNarration(t);return s==='Checking something'?ui('Checking details','בודק פרטים'):s==='Checking who is working'?ui('Checking who is working','בודק מי עובד'):s==='Starting a terminal agent'?ui('Starting a terminal agent','פותח סוכן מסוף'):s==='Reading a terminal agent'?ui('Reading terminal result','קורא מסוכן מסוף'):s==='Sending to a terminal agent'?ui('Sending to terminal agent','שולח לסוכן מסוף'):s==='Checking the app in a browser'?ui('Checking the app in a browser','בודק את האפליקציה בדפדפן'):s==='Running tests'?ui('Running tests','מריץ בדיקות'):s==='Building and checking code'?ui('Building and checking code','בונה ובודק קוד'):s==='Installing packages'?ui('Installing packages','מתקין חבילות'):s==='Checking project changes'?ui('Checking project changes','בודק שינויים בפרויקט'):s==='Saving project changes'?ui('Saving project changes','שומר שינויים'):s==='Searching project files'?ui('Searching project files','מחפש בקבצי הפרויקט'):s==='Reading project files'?ui('Reading project files','קורא קבצי פרויקט'):s==='Checking a web page or service'?ui('Checking a web page or service','בודק שירות או דף אינטרנט'):s==='Running a script'?ui('Running a script','מריץ סקריפט'):s;};
     let html=folded.map(m=>{
       // Durable resolution audits feed question reconciliation, not the conversation.
       if(m.role==='question-resolution')return '';
@@ -5201,7 +5390,7 @@ async function openBot(id,{motion=null,attention=false,attentionQuestion=null}={
       if(m.role==='needs-you')return `<div class="bot-needs" data-help-block="${esc(m.id)}" role="alert"><p dir="auto">${esc(m.text)}</p>${bot.blocked && m.at>=bot.blocked.at?`<button type="button" class="bot-retry">${ui('Retry','לנסות שוב')}</button>`:''}</div>`;
       if(m.liveHelpers?.length)return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))} <button type="button" class="bot-stop-helpers" data-stop-helpers>${esc(ui('Stop terminals too','עצור גם טרמינלים'))}</button></div>`;
       return `<div class="bot-note" dir="auto">${esc(plainNote(m.text,ui))}</div>`;
-    }).join('')+runningCardsHtml(bot.helpers,{ui:cui})+openQuestionsHtml+pinnedTermAsks(data.messages)+(bot.proposedProfile?`<div class="bot-suggest" role="status"><p>${esc(ui(`${bot.name} suggests its job and rules, from your chat:`,`${bot.name} מציע תפקיד וכללים, מתוך השיחה:`))}</p><p dir="auto"><b>${esc(ui('Job: ','תפקיד: '))}</b>${esc(bot.proposedProfile.job)}</p>${bot.proposedProfile.rules?`<p dir="auto" style="white-space:pre-line"><b>${esc(ui('Rules: ','כללים: '))}</b>${esc(bot.proposedProfile.rules)}</p>`:''}<span class="bot-actions"><button type="button" class="primary" data-profile="accept">${ui('Use these','להשתמש בהם')}</button><button type="button" data-profile="edit">${ui('Edit','עריכה')}</button><button type="button" data-profile="dismiss">${ui('Not now','לא עכשיו')}</button></span></div>`:'')+pendingSends.map((e,i)=>`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${e.state==='failed'?`${esc((e.uncertain?ui('Delivery not confirmed','המסירה לא אושרה'):ui('Not sent','לא נשלח'))+(e.error?` (${e.error})`:''))}<button type="button" data-resend>${ui('Resend','שליחה חוזרת')}</button>${e.uncertain || e.images?.length || e.files?.length || e.answerTo || e.listTo?'':`<button type="button" data-edit>${ui('Edit','עריכה')}</button>`}<button type="button" data-discard>${ui('Discard','ביטול')}</button>`:esc(ui('Sending…','שולח…'))}</div></div>`).join('')+`<div class="busyline${bot.state==='working' || awaitingReply?'':' idle'}" role="status"${bot.state==='working' || awaitingReply?'':' aria-hidden="true"'}><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${bot.state!=='working' && awaitingReply?esc(cui('Working…','עובד…')):bot.state==='working'?esc((bot.activity?activityLabel(bot.activity):'') || cui('Thinking','חושב'))+stepFor(bot.activitySince,cui):''}</span></div>`;
+    }).join('')+runningCardsHtml(bot.helpers,{ui:cui})+openQuestionsHtml+pinnedTermAsks(data.messages)+(bot.proposedProfile?`<div class="bot-suggest" role="status"><p>${esc(ui(`${bot.name} suggests its job and rules, from your chat:`,`${bot.name} מציע תפקיד וכללים, מתוך השיחה:`))}</p><p dir="auto"><b>${esc(ui('Job: ','תפקיד: '))}</b>${esc(bot.proposedProfile.job)}</p>${bot.proposedProfile.rules?`<p dir="auto" style="white-space:pre-line"><b>${esc(ui('Rules: ','כללים: '))}</b>${esc(bot.proposedProfile.rules)}</p>`:''}<span class="bot-actions"><button type="button" class="primary" data-profile="accept">${ui('Use these','להשתמש בהם')}</button><button type="button" data-profile="edit">${ui('Edit','עריכה')}</button><button type="button" data-profile="dismiss">${ui('Not now','לא עכשיו')}</button></span></div>`:'')+pendingSends.map((e,i)=>`<div class="${e.state==='failed'?'bot-failed-send':'bot-pending'}" data-pending="${i}">${messageHtml('user',e.text,ui('You','אתה'),'',' mine','','',{of:e.replyTo || null})}<div class="pending-delivery" role="status" dir="auto">${e.state==='failed'?`${esc((e.uncertain?ui('Delivery not confirmed','המסירה לא אושרה'):ui('Not sent','לא נשלח'))+(e.error?` (${e.error})`:''))}<button type="button" data-resend>${ui('Resend','שליחה חוזרת')}</button>${e.uncertain || e.images?.length || e.files?.length || e.answerTo || e.listTo?'':`<button type="button" data-edit>${ui('Edit','עריכה')}</button>`}<button type="button" data-discard>${ui('Discard','ביטול')}</button>`:esc(ui('Sending…','שולח…'))}</div></div>`).join('')+`<div class="busyline${bot.state==='working' || awaitingReply?'':' idle'}" role="status"${bot.state==='working' || awaitingReply?'':' aria-hidden="true"'}><span class="busyorb" aria-hidden="true"><i></i><i></i><i></i></span><span class="busytext">${bot.state!=='working' && awaitingReply?esc(cui('Working…','עובד…')):bot.state==='working'?esc((bot.activity?activityLabel(bot.activity):'') || cui('Thinking','חושב'))+stepFor(bot.activitySince,cui,bot.lastEventAt):''}</span></div>`;
     // Never redraw under an open message menu: it would close it (Noam: "keeps closing by itself").
     // ...nor under a card answer being written (it would wipe the words and the phone keyboard).
     const writing=Boolean(document.activeElement?.matches?.('.qform textarea')) || [...main.querySelectorAll('.bot-q-write:not([hidden]) textarea:not(:disabled)')].some(t=>t.value.trim() || document.activeElement===t) || Boolean(document.activeElement?.closest?.('.bot-list:not(.sent)') && document.activeElement.matches('textarea,input.bot-list-note'));
@@ -5332,7 +5521,24 @@ function dropZone(el,onFiles,onPaths=null){
 // The box under that point takes them; over the chat itself, the one open box does.
 window.addEventListener('message',e=>{
   if(window.parent===window || e.source!==window.parent)return;
-  const d=e.data;if(!d || typeof d.termfleetDrop!=='string')return;
+  const d=e.data;
+  if(insidePcApp && d?.termfleetDesktop==='single-create-entry'){document.body.dataset.desktopCreate='1';return;}
+  if(insidePcApp && typeof d?.termfleetDesktop?.openTerminal==='string' && /^terminal-[A-Za-z0-9_-]{1,150}$/.test(d.termfleetDesktop.openTerminal)){
+    const id=d.termfleetDesktop.openTerminal;
+    if(focusedPane!==id){history.pushState({pane:id,openedFromAgents:true},'','#'+id);chat(id,{mode:'chat'});}
+    return;
+  }
+  if(insidePcApp && d?.termfleetDesktop==='open-new-bot'){
+    if(document.querySelector('dialog.bot-steps[open]'))return;
+    const current=lastFleetData?.bots;
+    if(current)botDialog(null,current);
+    else fetch('/api/bots',{signal:AbortSignal.timeout(8000)}).then(r=>r.ok?r.json():null).then(data=>{
+      if(data && !document.querySelector('dialog.bot-steps[open]'))botDialog(null,data);
+      else if(!data)note(ui('Could not open the bot form. Try again.','לא ניתן לפתוח את הטופס. נסו שוב.'));
+    }).catch(()=>note(ui('Could not open the bot form. Try again.','לא ניתן לפתוח את הטופס. נסו שוב.')));
+    return;
+  }
+  if(!d || typeof d.termfleetDrop!=='string')return;
   for(const t of dropTargets)if(!t.el.isConnected)dropTargets.delete(t);
   const live=[...dropTargets],hit=document.elementFromPoint(Number(d.x),Number(d.y));
   const target=live.find(t=>hit && t.el.contains(hit)) || (live.length===1 && hit && document.querySelector('main')?.contains(hit)?live[0]:null);
@@ -5482,7 +5688,7 @@ installNotificationRegistration({enableNotifications,onEnabled:()=>{note(ui('Pho
 let fleetQuery='',searchTimer=null,fleetSearchOpen=false;
 function applyFleetFilter(container){
   const q=fleetQuery.trim().toLowerCase();
-  container.querySelectorAll('.pane,.bot-row,.room-row').forEach(el=>el.classList.toggle('search-miss',Boolean(q) && !el.textContent.toLowerCase().includes(q) && !(el.getAttribute('aria-label') || '').toLowerCase().includes(q)));
+  container.querySelectorAll('.pane,.bot-row,.room-row,.mobile-inbox-question').forEach(el=>el.classList.toggle('search-miss',Boolean(q) && !el.textContent.toLowerCase().includes(q) && !(el.getAttribute('aria-label') || '').toLowerCase().includes(q)));
   container.querySelectorAll('details[data-bot-folder]').forEach(d=>{const hit=Boolean(d.querySelector('.bot-row:not(.search-miss)'));d.classList.toggle('search-miss',Boolean(q) && !hit);const open=q?hit:!d.hasAttribute('data-collapsed');if(d.open!==open)d.open=open;});
   syncBotSelection(container);
 }
@@ -5495,13 +5701,33 @@ function wireFleetSearch(container){
   if(opener)opener.onclick=()=>{setOpen(true);input.focus();};
   input.addEventListener('blur',()=>{if(!input.value.trim())setOpen(false);});
   input.addEventListener('keydown',e=>{if(e.key==='Escape'){input.value='';input.dispatchEvent(new Event('input'));setOpen(false);opener?.focus();}});
+  let searchEpoch=0, activeSearch=null;
   input.oninput=()=>{
     fleetQuery=input.value;applyFleetFilter(container);clearTimeout(searchTimer);
-    if(fleetQuery.trim().length<2){hits.innerHTML='';return;}
+    activeSearch?.abort();
+    const query=fleetQuery.trim(), epoch=++searchEpoch;
+    hits.replaceChildren();
+    if(query.length<2)return;
     searchTimer=setTimeout(async()=>{
-      let data;try{const r=await fetch(`/api/search?q=${encodeURIComponent(fleetQuery)}`,{signal:AbortSignal.timeout(8000)});data=await r.json();}catch{return;}
-      hits.innerHTML=(data.hits || []).map(h=>`<button type="button" class="search-hit" data-bot="${esc(h.bot.id)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(h.bot.name)} · ${esc(h.who==='Noam'?ui('you','אתה'):h.bot.name)}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('');
+      const controller=new AbortController();activeSearch=controller;
+      const timer=setTimeout(()=>controller.abort(),8000);
+      const current=()=>epoch===searchEpoch&&!controller.signal.aborted&&input.isConnected&&input.value.trim()===query;
+      const url=`/api/search?q=${encodeURIComponent(query)}`;
+      let data;
+      try {
+        let r=await fetch(url+'&terminal=1',{signal:controller.signal});
+        if(r.status===403&&current())r=await fetch(url,{signal:controller.signal});
+        if(!r.ok)return;
+        data=await r.json();
+      }catch{return;}finally{clearTimeout(timer);}
+      if(!current())return;
+      hits.innerHTML=(data.hits || []).map(h=>`<button type="button" class="search-hit" data-bot="${esc(h.bot.id)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(h.bot.name)} · ${esc(h.who==='Noam'?ui('you','אתה'):h.bot.name)}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('')+
+        (data.terminalHits || []).map(h=>`<button type="button" class="search-hit" data-terminal-hit="${esc(h.paneId)}"><span dir="auto">${esc(h.snippet)}</span><small>${esc(ui('Terminal conversation','שיחת טרמינל'))}${h.at?' · '+esc(ago(h.at)):''}</small></button>`).join('');
       hits.querySelectorAll('[data-bot]').forEach(el=>{el.onclick=()=>{history.pushState({bot:el.dataset.bot},'','#bot:'+el.dataset.bot);openBot(el.dataset.bot);};});
+      hits.querySelectorAll('[data-terminal-hit]').forEach(el=>{el.onclick=()=>{
+        const id=el.dataset.terminalHit;
+        history.pushState({pane:id,openedFromAgents:true},'','#'+encodeURIComponent(id));chat(id);
+      };});
     },300);
   };
   applyFleetFilter(container);
@@ -5720,21 +5946,22 @@ function paneHeadline(p){
 function card(p) {
   const session=p.sessionAuthority?p.sessionViewV2:null;
   const state=avatarState(p),stalled=['working','producing'].includes(state) && p.stalledForMs,label=stalled?ui(`No activity ${stallAge(p.stalledForMs)}`,`ללא פעילות ${stallAge(p.stalledForMs)}`):({unknown:ui('Connection unknown','החיבור לא ידוע'),producing:ui('Working','עובד'),working:ui('Working','עובד'),'needs-you':ui('Needs you','נדרש מענה'),stopped:ui('Stopped','עצר'),idle:ui('Idle','פנוי'),exited:ui('Finished','הסתיים'),sleeping:ui('Sleeping','ישן')})[state];
-  const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(p.task) || '';
+  const task=session?(session.task?.label || session.now?.label || ''):technicalTask(p.task)?ui('Continuing from a handoff','ממשיך מהעברה'):shortTask(terminalRowPreview(p.task)) || '';
   const rawNamed=p.profile?.name || p.title || p.name || '',projectName=projectLabel(p.project);
   const named=/^(?:prompt submitted|starting\.{0,3}|working\.{0,3}|idle|waiting|terminal|unknown)$/i.test(String(rawNamed).trim())?'':rawNamed;
   // The project is the group heading, so the row is named by what this chat is about.
   const headline=named && named!==p.project && named!==projectName?named:task || projectName;
   const latest=p.sessionViewV2?.now,said=latest && !latest.stale && !/^Using\s/.test(latest.label || '')?String(latest.label || '').trim():'';
   const stopWhy=state==='stopped'?(p.stoppedReason || p.inputReach?.reason || ''):'';
-  const detail=stopWhy || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || '');
+  const readableStop=/agent process could not be read/i.test(stopWhy)?ui('Could not read the agent status','לא ניתן לקרוא את מצב הסוכן'):stopWhy;
+  const detail=terminalRowPreview(readableStop || (said && said!==headline?said:headline===task?(p.profile?.job || ''):task || p.profile?.job || ''));
   const at=localStorage.getItem('termcontrol-sort')==='recent'?p.lastUsedAt:(p.lastActiveAt || p.updatedAt);
   const active=['working','producing','needs-you'].includes(state) || stalled;
   const unread=hasNewAnswer(p,active);
   const kind=stalled || state==='stopped'?'stalled':state==='producing'?'working':state==='exited'?'idle':state==='idle' && unread?'done':state;
   const words=state==='exited' || state==='stopped'?label:kind==='done'?ui('Done','הסתיים'):state==='idle'?ui('Idle','פנוי'):label;
   const memory=p.contextPercent>=60?`<span class="memfill${p.contextPercent>=80?' high':''}">${ui(`memory ${p.contextPercent}%`,`זיכרון ${p.contextPercent}%`)}</span>`:'';
-  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="when">${at?shortWhen(at):''}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span></span></button>`;
+  return `<button type="button" class="pane ${p.turn || 'idle'}${stalled?' stalled':''}${unread?' unread':''}" data-id="${esc(p.id)}" data-key="pane:${esc(p.id)}" data-state="${stalled?'stalled':state}"${detail?` title="${esc(detail)}"`:''} aria-label="${esc(headline)}, ${esc(projectName)}, ${esc(p.provider)}, ${label}${unread?', '+ui('new answer','תשובה חדשה'):''}">${rowProgressHtml(p.turn==='working' && !stalled,Array.isArray(p.todos)?{done:p.todos.filter(t=>t?.status==='completed').length,total:p.todos.length}:null)}${avatar(p)}<span class="pane-copy"><span class="row1"><span class="project" dir="auto">${esc(headline)}</span><span class="pane-more" aria-hidden="true" title="${ui('More','עוד')}">⋯</span>${unread?`<span class="unread-dot" title="${ui('New answer','תשובה חדשה')}"></span>`:''}</span><span class="row2">${stateChip(kind,words)}<span class="provider">${esc(p.provider)}</span>${detail?`<span class="task" dir="auto">${esc(detail)}</span>`:''}${memory}</span>${at?`<span class="when"><bdi dir="auto">${esc(shortWhen(at))}</bdi></span>`:""}</span></button>`;
 }
 
 // Closing a terminal: right-click or the ⋯ mark on a row (computer), a long press (phone),
@@ -5962,7 +6189,20 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if((e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')) && e.target.closest?.('.group-row[data-group]')){e.preventDefault();const row=e.target.closest('.group-row'),r=row.getBoundingClientRect();openChatGroupMenu(row,r.left,r.bottom);return;}if(e.key==='Escape' && document.querySelector('.pane-menu')){closePaneMenu();}});
 
-async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}) {
+async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null,attentionQuestion=null}={}) {
+  let jumpToQuestion=attentionQuestion;
+  const landQuestion=ask=>{
+    if(!jumpToQuestion || !ask)return;
+    const wanted=jumpToQuestion;jumpToQuestion=null;
+    if(!exactInboxQuestion(wanted,ask.id)){
+      chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));
+      return;
+    }
+    const card=main.querySelector('.askbox');
+    if(!exactInboxQuestion(wanted,card?.dataset.askId))return;
+    following=false;
+    card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:'nearest',behavior:'instant'});
+  };
   otherView=null;
   rememberCurrentChat();saveChatView=null;clearChatGesture(Boolean(motion && chatGesture===motion));
   document.querySelector('.composer')?.releaseDraft?.();
@@ -5974,6 +6214,22 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   focusedPane=id;markSeen(id);
   document.body.classList.add('chat');
   const mine = ++view;
+  let mobilePane=null;
+  const controlsHeader=title.closest('header');
+  unmountMobileSessionControls?.();
+  unmountMobileSessionControls=mountMobileSessionControls({
+    header:controlsHeader,main,ui,detailNodes:[chatStatus,routinesLine],
+    current:()=>mine===view&&focusedPane===id?mobilePane:null,
+    closeSession:(pane,returnFocus)=>{if(mine===view&&focusedPane===pane&&mobilePane)confirmClose(pane,mobilePane.label,returnFocus)},
+    stopSession:pane=>{if(mine===view&&focusedPane===pane)document.querySelector('.composer[data-recipient="'+CSS.escape(pane)+'"] [data-key="interrupt"]')?.click()},
+    stageCommand:(pane,text)=>{
+      if(mine!==view||focusedPane!==pane)return null;
+      const composer=document.querySelector('.composer[data-recipient="'+CSS.escape(pane)+'"]');
+      const field=composer?.querySelector('textarea');
+      if(!field||field.readOnly||field.value.trim()||composer.dataset.sending||!composer.querySelector('.attached')?.hidden)return null;
+      field.value=text;field.dispatchEvent(new Event('input',{bubbles:true}));return field;
+    }
+  });
   if(!sideContent.querySelector('.fleet-content'))fleet(true);
   clearInterval(fleetTimer);fleetTimer=setInterval(()=>fleet(Boolean(focusedPane)),15000);
   clearInterval(timer);
@@ -5981,6 +6237,15 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   nav.innerHTML = `<button class="back" aria-label="${ui('All agents','כל הסוכנים')}">${icon('back')}</button>`;
   nav.querySelector('.back').onclick = () => {if(history.state?.openedFromAgents){history.back();}else{history.pushState({},'',location.pathname);fleet();}};
   for(const step of [-1,1]){const button=document.createElement('button');button.type='button';button.className='chat-step';button.dataset.chatStep=step;button.onclick=()=>navigateChat(step);nav.append(button);}
+  if(document.body.dataset.desktopCreate && /^terminal-[A-Za-z0-9_-]{1,150}$/.test(id)){
+    const showMap=document.createElement('button');
+    showMap.type='button';showMap.className='back';
+    showMap.title=ui('Show this terminal on the map','הצגת הטרמינל הזה במפה');
+    showMap.setAttribute('aria-label',showMap.title);
+    showMap.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>';
+    showMap.onclick=()=>window.parent.postMessage({termfleetShowTerminal:id},'*');
+    nav.append(showMap);
+  }
   nav.setAttribute('aria-label',ui('Chat navigation','ניווט בין שיחות'));paintChatNavigation();
   main.innerHTML = '<div class="spin">loading…</div>';
   chatStatus.innerHTML = '';routinesLine.innerHTML = '';loadRoutines(id);
@@ -5990,6 +6255,12 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
   // reads it — sometimes a minute later. Until then, show it as yours, marked
   // as on its way, so it never looks like the message vanished.
   let sentQueue = [].concat(remembered.sentQueue || remembered.justSent || []);
+  const paintOutbox=()=>{
+    if(mine!==view||mode!=='chat')return;
+    const pending=remembered.terminalOutbox;
+    const label=pending?.phase==='uncertain'?ui('Delivery not confirmed','המסירה לא אומתה'):pending?.phase==='accepted'?ui('Received by the terminal','התקבל במסוף'):ui('Sending…','שולח…');
+    paintTerminalOutbox(main,pending,label,(text,status)=>messageHtml('user',text,ui('You','אתה'),status,' mine pendingmsg'));
+  };
   let approvalHistory = readApprovalHistory(id);
   let shown = remembered.shown || 60;                     // how far back this chat is showing
   let mode = requestedMode || remembered.mode || (['screen','today'].includes(sessionStorage.getItem('tc-mode')) ? sessionStorage.getItem('tc-mode') : 'chat');
@@ -6025,25 +6296,36 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       }
     } catch (e) {
       if(mine!==view)return;
-      if (lastSignature) { chatStatus.innerHTML=`<span class="connection-note" role="status">${ui('Reconnecting…','מתחבר מחדש…')}</span>`; if(transientRead(e))setTimeout(()=>{if(mine===view)render();},2000); return; }
+      if (lastSignature) { controlsHeader.classList.add('mobile-session-reconnecting'); chatStatus.innerHTML=`<span class="connection-note" role="status">${ui('Reconnecting…','מתחבר מחדש…')}</span>`; if(transientRead(e))setTimeout(()=>{if(mine===view)render();},2000); return; }
       showReadFailure(e,()=>render());
       return;
     }
     if (mine !== view) return;
     checkVersion(d.version);
     if (d.error) { main.innerHTML = `<div class="empty">${esc(d.error)}</div>`; return; }
+    controlsHeader.classList.remove('mobile-session-reconnecting');
     const named=paneHeadline(d.pane);
+    const meta=[named.projectName,named.job,d.pane.provider].filter((value,index,all)=>value && value!==named.headline && all.indexOf(value)===index).join(' · ');
+    mobilePane={...d.pane,id,label:named.headline,meta};
+
     title.innerHTML = `<span class="head-avatar" aria-hidden="true">${blobSvg(d.pane,36)}</span><bdi class="chat-project" dir="auto">${esc(named.headline)}</bdi>`
       + (d.producing
           ? '<span class="headlive"><span class="dot producing" aria-hidden="true"></span>live</span>'
           : '<span class="headlive quiet"><span class="dot idle" aria-hidden="true"></span>quiet</span>');
-    sub.innerHTML = esc(`${named.job?named.job+' · ':''}${named.projectName} · ${d.pane.provider}`)
-      + `<button type="button" class="close-terminal-head" data-close-pane="${esc(id)}" data-close-name="${esc(named.headline)}">${ui('Close terminal','סגירת מסוף')}</button>`
-      + (d.producing && d.lastLine ? `<span class="headtail">${esc(d.lastLine)}</span>` : '');
+    const mobileShared=d.pane.inputReach?.code==='shared-shell';
+    const mobileState=avatarState(d.pane);
+    const compact=mobileShared?ui('Read only from phone','לקריאה בלבד מהטלפון'):
+      mobileState==='unknown'?ui('Connection uncertain','החיבור לא ודאי'):
+      d.ask?ui('Waiting for your reply','ממתין לתשובתך'):
+      ['working','producing'].includes(mobileState)?ui('Working','עובד'):
+      mobileState==='exited'?ui('Finished','הסתיים'):
+      mobileState==='stopped'?ui('Stopped','נעצר'):'';
+    sub.innerHTML = `<bdi class="terminal-header-meta" dir="auto">${esc(meta)}</bdi>`
+      + (compact?`<span class="mobile-session-state" role="status"><bdi dir="auto">${esc(compact)}</bdi></span>`:'');
     chatStatus.innerHTML = statusHtml(d.pane)+(visitNotice===id?`<span role="status">${ui('Recent order could not be saved.','סדר השיחות האחרונות לא נשמר.')}</span>`:'')+asksHtml(d.asks,Boolean(d.producing),d.pane?.sessionAuthority && d.pane.sessionViewV2?.now && !d.pane.sessionViewV2.now.stale?d.pane.sessionViewV2.now.label:'');
     const preservedAsk=document.querySelector('.askbox');
     const presentAsk=()=>{
-      if(mode!=='chat' || !d.ask){document.querySelector('.askbox')?.remove();return;}
+      if(mode!=='chat' || !d.ask){document.querySelector('.askbox')?.remove();if(mode==='chat' && jumpToQuestion){jumpToQuestion=null;chatNavigationNotice(ui('That question is no longer open.','השאלה שבחרת כבר לא פתוחה.'));}return;}
       if(preservedAsk?.dataset.askId===d.ask.id && !preservedAsk.isConnected)main.append(preservedAsk);
       mountAsk(id,d.ask,answer=>{approvalHistory=rememberApproval(id,answer);lastSignature='';following=true;return render();},d.answerReceipt || (approvalHistory.find(entry=>entry.askId===d.ask.id)?{state:'sent'}:null));
     };
@@ -6054,6 +6336,17 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       mountComposer(
         id,
         (entry) => {
+          if(entry?.phase){
+            if(entry.phase==='settled'){
+              updateTerminalOutbox(remembered,{...entry,phase:entry.delivered?'accepted':'uncertain'});
+              if(entry.delivered){sentQueue=[...sentQueue,entry];remembered.sentQueue=sentQueue;}
+              if(mine===view){paintOutbox();following=true;lastSignature='';return render()}
+              return;
+            }
+            updateTerminalOutbox(remembered,entry);
+            if(mine===view){paintOutbox();if(entry.phase==='sending'){following=true;main.scrollTop=main.scrollHeight}}
+            return;
+          }
           if (entry?.refresh) { lastSignature = ''; return render(); }
           sentQueue = [...sentQueue, entry]; following = true; render();
         },
@@ -6073,9 +6366,15 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       );
     }
     const composer=document.querySelector('.composer'),blocked=Boolean(d.ask) && mode!=='screen';
-    composer.classList.toggle('question-open',blocked);composer.querySelector('textarea').readOnly=blocked;composer.querySelector('.attach').disabled=blocked;
-    composer.querySelector('.send').disabled=blocked || !composer.querySelector('textarea').value.trim();
-    composer.querySelector('textarea').placeholder=blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
+    const sharedShell=d.pane.inputReach?.code==='shared-shell';
+    if(sharedShell)chatStatus.insertAdjacentHTML('beforeend',`<span class="connection-note" role="status">${ui('Send from the original terminal on your computer.','כדי לשלוח לסשן הזה, השתמשו בטרמינל המקורי במחשב.')}<\/span>`);
+    const managedEntry=composer.querySelector('[data-managed-terminal-entry]');
+    managedEntry.hidden=!sharedShell;
+    managedEntry.dataset.projectId=d.pane.mapGroupId || '';
+    const noReply=blocked || sharedShell;
+    composer.classList.toggle('question-open',blocked);
+    composer.setReplyBlocked(noReply);
+    composer.querySelector('textarea').placeholder=sharedShell?ui('Send from the original terminal on your computer','לשליחה, השתמשו בטרמינל המקורי במחשב'):blocked?ui('Answer above','למענה, בחרו בשאלה'):mode==='screen'?ui('Type into the terminal…','הקלדה בטרמינל…'):composerPlaceholder(projectLabel(d.pane.project));
     composer.querySelector('textarea').onclick=()=>{if(blocked)goQuestion();};
     const pendingAnswer=composer.querySelector('.pending-answer');pendingAnswer.hidden=!blocked;pendingAnswer.textContent=ui('Show answer choices','הצגת אפשרויות המענה');pendingAnswer.onclick=goQuestion;
     approvalHistory=approvalHistory.map(entry=>{
@@ -6114,9 +6413,10 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
       main.innerHTML = (screen
         ? mode === 'screen'
           ? `<div class="screen">${esc(screen)}</div>`
-          : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider,'on screen now')
+          : messageHtml('assistant',screen.replace(/[ \t]+$/gm,''),d.pane.provider)
         : approvalHistory.length ? '' : '<div class="empty">Nothing recorded for this terminal yet.</div>') + approvals + pending;
-      presentAsk();main.scrollTop = main.scrollHeight;
+      if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
+      paintOutbox();presentAsk();main.scrollTop = main.scrollHeight;landQuestion(d.ask);
       return;
     }
 
@@ -6167,7 +6467,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     sentQueue = unconfirmedSent(sentQueue,visibleEvents);
 
     // Re-rendering identical content would throw away the reader's position.
-    if (html === lastSignature) {presentAsk();return;}
+    if (html === lastSignature) {paintOutbox();presentAsk();landQuestion(d.ask);return;}
     const first = lastSignature === '';
     const nearBottom = following;
     const wasAt=main.scrollTop;
@@ -6179,6 +6479,8 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     lastSignature = html;
     const disclosureState=new Map([...main.querySelectorAll('details[data-detail-key]')].map(el=>[el.dataset.detailKey,el.open]));
     main.innerHTML = `<div class="bot-feed">${html}</div>`;
+    if(remembered.terminalOutbox?.phase==='accepted')delete remembered.terminalOutbox;
+    paintOutbox();
     main.querySelectorAll('details[data-detail-key]').forEach(el=>{if(disclosureState.has(el.dataset.detailKey))el.open=disclosureState.get(el.dataset.detailKey);});
     presentAsk();
 
@@ -6225,6 +6527,7 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     } else {
       main.scrollTop = wasAt;
     }
+    landQuestion(d.ask);
   };
 
   // Mobile browsers pause polling while this page is in the background. Fetch
@@ -6234,10 +6537,12 @@ async function chat(id,{motion=null,initialFeed=null,mode:requestedMode=null}={}
     if (mine === view && document.visibilityState !== 'hidden') render();
   };
   window.addEventListener('focus', refreshWhenVisible);
+  window.addEventListener('online', refreshWhenVisible);
   window.addEventListener('pageshow', refreshWhenVisible);
   document.addEventListener('visibilitychange', refreshWhenVisible);
   releaseChatWake = () => {
     window.removeEventListener('focus', refreshWhenVisible);
+    window.removeEventListener('online', refreshWhenVisible);
     window.removeEventListener('pageshow', refreshWhenVisible);
     document.removeEventListener('visibilitychange', refreshWhenVisible);
     releaseChatWake = null;
@@ -6563,6 +6868,8 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
   bar.className = 'composer';
   bar.dataset.recipient=id;
   const draftMemory=chatMemory(id);
+  bar.sendDraft=draftMemory.retryText;bar.sendId=draftMemory.retryId;
+
   bar.innerHTML = `
     <details class="composer-menu"><summary aria-label="${ui('Attachments, voice and views','צירוף תמונה, קול ותצוגות')}" title="${ui('Composer tools','כלי ההודעה')}"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 5v14 M5 12h14"/></svg></summary><div class="composer-menu-panel">
       <div class="modeswitch" role="group" aria-label="${ui('What to show','תצוגה')}"><button type="button" data-mode="chat">${ui('Chat','שיחה')}</button>${hasDesk?`<button type="button" data-mode="today">${ui('Today','היום')}</button>`:''}<button type="button" data-mode="screen">${ui('Screen','מסך')}</button></div>
@@ -6574,6 +6881,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
       <button type="button" class="edit-profile">${icon('person')}${ui('Name, job and rules','שם, תפקיד וכללים')}</button>
     </div></details>
     <div class="stack">
+      <button type="button" class="managed-terminal-entry" data-managed-terminal-entry hidden title="${esc(ui('This opens a new session. It leaves this one unchanged.','תיפתח שיחה חדשה. הסשן הזה יישאר ללא שינוי.'))}">${ui('Start a new terminal for phone use','פתיחת טרמינל חדש לשימוש מהנייד')}</button>
       <button type="button" class="pending-answer" aria-live="polite" hidden>${ui('Answer the current question','למענה על השאלה')}</button>
       <details class="terminal-tools"><summary>${ui('Terminal tools','כלי טרמינל')}</summary>
         <div class="keys" role="group" aria-label="Terminal keys">
@@ -6944,11 +7252,18 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
 
   bar.saveDraft=()=>Object.assign(draftMemory,{text:box.value,start:box.selectionStart,end:box.selectionEnd,image});
   bar.releaseDraft=()=>{if(preview.src)URL.revokeObjectURL(preview.src);};
+  let replyBlocked = false;
+  bar.setReplyBlocked = blocked => {
+    replyBlocked = blocked;
+    box.readOnly = blocked;
+    bar.querySelector('.attach').disabled = blocked;
+    sync();
+  };
   const sync = () => {
     bar.saveDraft();
     box.style.height = 'auto';
     box.style.height = Math.min(box.scrollHeight, 140) + 'px';
-    btn.disabled = box.value.trim().length === 0 && !image;
+    btn.disabled = replyBlocked || (box.value.trim().length === 0 && !image);
   };
   box.value=draftMemory.text || '';
   box.setSelectionRange(draftMemory.start ?? box.value.length,draftMemory.end ?? box.value.length);
@@ -6976,7 +7291,9 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
   });
 
   const send = async (force = false) => {
-    let text = box.value.trim();
+    if (replyBlocked || bar.dataset.sending) return;
+    const draftAtSend=box.value;
+    let text = draftAtSend.trim();
     if (!text && !image) return;
     bar.dataset.sending='true';paintChatNavigation();
     try{
@@ -7004,6 +7321,9 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     const slow = setTimeout(() => note('Still trying to reach your machine…'), 3000);
     // One id per draft: a retry after a timeout is recognised, never typed twice.
     if (bar.sendDraft !== text) { bar.sendDraft = text; bar.sendId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`; }
+    draftMemory.retryText=bar.sendDraft;draftMemory.retryId=bar.sendId;
+    const attempt={id:bar.sendId,text,at:Date.now()};
+    onSent?.({...attempt,phase:'sending'});
     let r;
     try {
       const resp = await fetch('/api/send', {
@@ -7015,16 +7335,16 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
       r = await resp.json();
       if (resp.status === 401) r = { error: 'Signed out — reload to sign in.' };
     } catch {
-      r = { error: 'No answer from your machine. Your message is still here; sending again is safe — it will not arrive twice.' };
+      r = { error: ui('No answer from your machine. The draft is kept.','לא התקבלה תשובה מהמחשב. הטיוטה נשמרה.'), uncertain:true };
     }
     clearTimeout(slow);
     btn.disabled = false;
 
-    if (r.busy) return confirmBusy(r.message, () => send(true));
-    if (r.error) return note(r.error, true);
-    bar.sendDraft = null;
-    onSent?.({ text, delivered: r.delivered !== false, at: Date.now() });
-    box.value = '';
+    if (r.busy) {onSent?.({...attempt,phase:'drop'});return confirmBusy(r.message, () => send(true));}
+    if (r.error) {onSent?.({...attempt,phase:r.uncertain||r.notSent!==true?'uncertain':'drop'});return note(r.error, true);}
+    bar.sendDraft = null;delete draftMemory.retryText;delete draftMemory.retryId;
+    onSent?.({...attempt,phase:'settled',delivered:r.delivered!==false,submissionStartedAt:r.submissionStartedAt});
+    if(box.value===draftAtSend)box.value = '';
     hideCommands();
     sync();
 
@@ -7035,7 +7355,7 @@ function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false,
     }
     note('Delivered');
     setTimeout(() => { const n = document.querySelector('.sendstate'); if (n) n.remove(); }, 1400);
-    }finally{delete bar.dataset.sending;paintChatNavigation();}
+    }finally{delete bar.dataset.sending;sync();paintChatNavigation();}
   };
 
   // Context views are above the thread; the composer only handles the reply.

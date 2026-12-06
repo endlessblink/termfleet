@@ -80,7 +80,7 @@ export function safeLifecycleEvidence(value = {}) {
   const timestamp = input => Number.isSafeInteger(input) && input > 0 && input <= 8640000000000000 ? input : null;
   const buckets = (input, keys) => Object.fromEntries(keys.map(key => [key, number(input?.[key])]));
   const facts = input => input && typeof input === 'object' ? {
-    ...Object.fromEntries(['returned', 'textPresent', 'errorPresent', 'exactText', 'tokensInOrder', 'stopped', 'killed', 'limit', 'enginePending'].map(key => [key, input[key] === true])),
+    ...Object.fromEntries(['returned', 'textPresent', 'errorPresent', 'exactText', 'exactBoundBatchCompletion', 'tokensInOrder', 'stopped', 'killed', 'limit', 'enginePending'].map(key => [key, input[key] === true])),
     errorClass: ['none', 'deadline', 'idle_deadline', 'stopped', 'killed', 'limit', 'incomplete', 'unknown'].includes(input.errorClass) ? input.errorClass : 'unknown',
     characters: number(input.characters), bytes: number(input.bytes), sha256: hashes([input.sha256])[0] ?? null,
     code: Number.isSafeInteger(input.code) && Math.abs(input.code) <= 65535 ? input.code : null,

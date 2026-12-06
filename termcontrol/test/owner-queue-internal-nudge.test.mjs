@@ -66,3 +66,20 @@ test('a held helper result or an internal nudge waiting in line never raises the
  f.bots.queues.get(f.id).push('his own words');f.bots.kick(f.id);clock+=4*60_000;f.bots.kick(f.id);
  assert.equal(f.bots.messages(f.id).filter(m=>m.role==='error'&&/waiting more than 3 minutes/.test(m.text)).length,1,'his own message still raises it');
 });
+
+test('an ordinary busy turn never upgrades incoming conversational messages into a helper grant', async t=>{
+ const f=await fixture(t);
+ const slot=f.bots.running.get(f.id), state=f.bots.read(f.id);
+ delete slot.ownerReturnClaimId; delete state.inflight.workflowScope;
+ f.bots.write(state);
+ const a=f.send();
+ const b=f.bots.send(f.id,'Another ordinary follow-up.',{owner:true,sendId:'ordinary-follow-up'});
+ const waiting=f.bots.queues.entries(f.id).filter(r=>[a.message.id,b.message.id].includes(r.of));
+ assert.equal(waiting.length,2);
+ assert.ok(waiting.every(r=>!r.ownerAdmission&&r.ordinaryArrival?.messageId===r.of));
+ f.release();await f.settle();
+ assert.equal(f.calls.length,2);
+ assert.deepEqual(f.calls[1].entries.map(r=>r.of),[a.message.id,b.message.id]);
+ assert.equal(f.calls[1].scope,undefined);
+ assert.equal(f.bots.queues.get(f.id).length,0);
+});

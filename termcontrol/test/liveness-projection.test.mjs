@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as life from '../bridge/liveness.mjs';
+import { terminalRowPreview } from '../app/mobile-session-controls.mjs';
 import { stateOf, delegate, waitForReply, resolvePane } from '../bridge/orchestrate.mjs';
 import { closeOwnTerminal } from '../../scripts/lib/team-close.mjs';
 
@@ -138,7 +139,7 @@ test('actual UI renders uncertain working/idle/sleeping/approval facts as Connec
     `${html.slice(statusStart, statusEnd)};return statusHtml;`)(avatarState, text => text, () => '', () => '1m', () => '1m');
   const cardStart = html.indexOf('function card(p) {');
   const cardEnd = html.indexOf('\n// Closing a terminal:', cardStart);
-  const dependencies = { avatarState, ui: text => text, technicalTask: () => false, shortTask: text => text,
+  const dependencies = { avatarState, terminalRowPreview, ui: text => text, technicalTask: () => false, shortTask: text => text,
     projectLabel: text => text, localStorage: { getItem: () => null }, hasNewAnswer: () => false,
     shortWhen: () => '', esc: String, avatar: () => '', stateChip: (_kind, words) => words, rowProgressHtml: () => '' };
   const card = new Function(...Object.keys(dependencies), `${html.slice(cardStart, cardEnd)};return card;`)(...Object.values(dependencies));

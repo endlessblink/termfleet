@@ -3,7 +3,8 @@ import {questionStates} from './question-state.mjs';
 
 /** Current exact card states are data, never an answer or a permission grant. */
 export function questionStateContext(messages) {
-  const states = questionStates(messages), byId = new Map(states.map(s => [s.id, s]));
+  // S2.160: a held-message card belongs to the bridge and its one waiting row; its words never reach a model turn.
+  const states = questionStates(messages).filter(s => !s.row?.ownerHold), byId = new Map(states.map(s => [s.id, s]));
   const rows = states.map(s => {
     // A card closed without his words, or by an unaudited mark, is closed; what he would have answered stays unknown.
     const known = s.state === 'answered' && Boolean(s.text) && ['answerTo', 'typed-reply'].includes(s.source);

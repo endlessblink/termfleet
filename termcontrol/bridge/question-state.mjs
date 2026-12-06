@@ -79,5 +79,7 @@ export function pendingChatQuestions(chat) {
   }
   const states = questionStates(chat);
   if (states.some((s) => s.ambiguous)) throw new Error('Ambiguous question identity');
-  return [...new Set([...states.filter((s) => s.state === 'pending').map((s) => s.id), ...terminal])];
+  // S2.160: a card about one of his held messages gates only that message (it never runs before his tap); it is not the bot's
+  // question, so it never holds back the bot's other work. It still shows as "Needs you" and in the waiting list.
+  return [...new Set([...states.filter((s) => s.state === 'pending' && !s.row.ownerHold).map((s) => s.id), ...terminal])];
 }

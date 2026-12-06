@@ -15,7 +15,7 @@ const AGENTS:Array<{id:AgentProvider;name:string;line:string;mark:ReactNode}>=[
  {id:'codex',name:'Codex',line:'OpenAI’s coding agent',mark:<CodexMark size={26}/>},
  {id:'agy',name:'AGY',line:'Antigravity CLI agent',mark:<AgyMark size={26}/>},
  {id:'opencode',name:'OpenCode',line:'Open-source agent, any model',mark:<OpenCodeMark size={26}/>},
- {id:'shell',name:'Shell',line:'A plain terminal, no agent',mark:<ShellPromptMark size={26}/>},
+ {id:'shell',name:'Shell',line:'Run commands yourself, no agent',mark:<ShellPromptMark size={26}/>},
 ];
 const STEPS=['Agent','Project','Task'] as const;
 const LAST_PROVIDER_KEY='termfleet.newAgent.lastProvider';
@@ -26,11 +26,12 @@ function rememberedProvider():AgentProvider {
 }
 const tail=(path:string)=>path.split('/').filter(Boolean).slice(-3).join('/');
 
-export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
+export function NewAgentTerminalDialog({onClose,onNewBot,onOpenTerminal}:{onClose:()=>void;onNewBot?:()=>void;onOpenTerminal?:(id:string)=>void}) {
  const groups=useWorkspaceStore(state=>state.groups);
  const projects=useMemo(()=>groups.filter(group=>group.projectRoot),[groups]);
  const [step,setStep]=useState(0);
- const [provider,setProvider]=useState<AgentProvider>(rememberedProvider);
+ const [chooseType,setChooseType]=useState(Boolean(onNewBot));
+ const [provider,setProvider]=useState<AgentProvider>(()=>{const saved=rememberedProvider();return saved==='shell'&&onNewBot?'claude':saved;});
  const [availability,setAvailability]=useState<Partial<Record<AgentProvider,AgentProviderAvailability>>>({});
  const [path,setPath]=useState(()=>useWorkspaceStore.getState().projectRoot??'');
  const [createFolder,setCreateFolder]=useState(false);
@@ -79,9 +80,12 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
  },[onClose]);
  // Each step lands the keyboard on its first decision, so Enter keeps moving forward.
  useEffect(()=>{
-  const target=bodyRef.current?.querySelector<HTMLElement>('[data-autofocus]')??bodyRef.current?.querySelector<HTMLElement>('input:checked,input,textarea,button');
+  const body=bodyRef.current;
+  const target=body?.querySelector<HTMLElement>('[data-autofocus]')
+   ??body?.querySelector<HTMLElement>('input:checked')
+   ??body?.querySelector<HTMLElement>('input,textarea,button');
   target?.focus({preventScroll:true});
- },[step,createFolder]);
+ },[step,createFolder,chooseType]);
 
  const browse=async()=>{
   try {const selected=await invoke<string|null>('fs_pick_project_folder',{currentPath:path||null});if(selected)setPath(selected);}catch(error){setError(String(error));}
@@ -92,18 +96,19 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
    try {agentFolderPath({path,createFolder,name});} catch(error){return error instanceof Error?error.message:String(error);}
    return '';
   }
-  return mission.trim()?'':'Describe what this agent should work on.';
+  return provider==='shell'||mission.trim()?'':'Describe what this agent should work on.';
  };
  const goTo=(target:number)=>{
   for(let index=0;index<target;index+=1){const problem=stepError(index);if(problem){setStep(index);setError(problem);return;}}
   setError('');setStep(target);
  };
  const submit=async()=>{
+  if(chooseType)return;
   if(step<STEPS.length-1){goTo(step+1);return;}
   if(submitting.current)return;
   submitting.current=true;setBusy(true);setError('');
   try {
-   if(!mission.trim())throw new Error('Describe what this agent should work on.');
+   if(provider!=='shell'&&!mission.trim())throw new Error('Describe what this agent should work on.');
    agentFolderPath({path,createFolder,name});
    if (createFolder && isolation === 'dedicated-worktree') throw new Error('Start a new folder in this project first. A separate worktree requires an existing Git repository.');
    const availability=await checkAgentProvider(provider);
@@ -121,7 +126,7 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
    const current=useWorkspaceStore.getState();
    const placement=newAgentTerminalPosition(current.canvasState.nodes,current.tabs,groupId);
    try {localStorage.setItem(LAST_PROVIDER_KEY,provider);} catch { /* Remembering the agent is a convenience only. */ }
-   if(profile==='terminal'){
+   if(profile==='terminal'||provider==='shell'){
     // An interactive agent is an ordinary terminal card like every other one, started
     // with the task as its first chat message (not an agent-run workstream card).
     // The session starts in the daemon BEFORE the card exists, so the card attaches to
@@ -129,12 +134,13 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
     const cwd=context.cwd??projectFolder;
     const tab=createDefaultTab({title:`${agent.name}: ${mission.trim()}`.slice(0,120),initialCwd:cwd,projectCwd:group?.projectRoot??projectFolder,groupId});
     const cols=Math.max(40,Math.floor((1180-80)/7.9)),rows=Math.max(12,Math.floor((720-260)/17));
-    await invoke('daemon_ensure_session',{id:`terminal-${tab.id}-${tab.activePaneId}`,cwd,command:childStartupCommand(provider,mission.trim()),cols,rows});
+    await invoke('daemon_ensure_session',{id:`terminal-${tab.id}-${tab.activePaneId}`,cwd,...(provider==='shell'?{}:{command:childStartupCommand(provider,mission.trim())}),cols,rows});
     const latest=useWorkspaceStore.getState();
     latest.addTab(tab,placement);
     const after=useWorkspaceStore.getState();
     if(!after.tabs.some(candidate=>candidate.id===tab.id))throw new Error('The terminal could not be opened.');
     after.updateCanvasNode(`terminal-map-${tab.id}`,placement,'workspace-update');
+    if(onOpenTerminal){onOpenTerminal(`terminal-${tab.id}-${tab.activePaneId}`);return;}
     after.setWorkspaceMode('canvas');
     onClose();focusTerminal(tab.id);
     return;
@@ -158,28 +164,32 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
    </label>)}
   </div>;
 
- return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)onClose();}}>
+ return <div className="new-agent-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)event.preventDefault();}}>
   <form ref={formRef} className="new-agent-dialog" role="dialog" aria-modal="true" aria-labelledby="new-agent-title" onSubmit={event=>{event.preventDefault();void submit();}}>
    <header className="new-agent-head">
-    <h2 id="new-agent-title">New agent</h2>
-    <ol className="new-agent-steps" aria-label="Steps">
+    <h2 id="new-agent-title">{chooseType?"Create new":"New terminal"}</h2>
+    {!chooseType&&<ol className="new-agent-steps" aria-label="Steps">
      {STEPS.map((label,index)=><li key={label} data-state={index===step?'current':index<step?'done':'todo'}>
       <button type="button" disabled={busy} aria-current={index===step?'step':undefined} onClick={()=>goTo(index)}>
        <span className="new-agent-step-label">{label}</span>
        <span className="new-agent-step-value">{index<=step||index===0?summaries[index]:' '}</span>
       </button>
      </li>)}
-    </ol>
+    </ol>}
    </header>
    <fieldset disabled={busy} className="new-agent-body" ref={bodyRef}>
     <div key={step} className="new-agent-pane">
-    {step===0&&<>
-     <p className="new-agent-lede">Who should do the work?</p>
+    {chooseType&&<div className="new-agent-type" aria-label="What to create">
+     <button type="button" data-autofocus onClick={onNewBot}><strong>New chat bot</strong><small>Start a conversation in Bots</small></button>
+     <button type="button" onClick={()=>setChooseType(false)}><strong>New terminal</strong><small>Start a terminal with the agent you choose</small></button>
+    </div>}
+    {!chooseType&&step===0&&<>
+     <p className="new-agent-lede">{onNewBot?'Choose an agent for the terminal.':'Run commands yourself or pick an agent to do a task.'}</p>
      <div className="new-agent-agents" role="radiogroup" aria-label="Agent">
-      {AGENTS.map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
+      {AGENTS.filter(item=>!onNewBot||item.id!=='shell').map(item=>{const status=availability[item.id];const missing=status&&!status.available;return <label key={item.id} className="new-agent-agent" data-provider={item.id} data-checked={provider===item.id||undefined} data-missing={missing||undefined}>
        <input type="radio" name="agent" value={item.id} checked={provider===item.id} onChange={()=>{setProvider(item.id);setError('');}} onDoubleClick={()=>goTo(1)} aria-describedby={`agent-line-${item.id}`}/>
        <span className="new-agent-mark" aria-hidden="true">{item.mark}</span>
-       <span className="new-agent-agent-text"><span className="new-agent-agent-name">{item.name}</span><span id={`agent-line-${item.id}`} className="new-agent-agent-line">{item.line}</span></span>
+       <span className="new-agent-agent-text"><span className="new-agent-agent-name">{item.id==='shell'?'Run commands myself':item.name}</span><span id={`agent-line-${item.id}`} className="new-agent-agent-line">{item.line}</span></span>
        <span className="new-agent-availability" data-state={!status?'checking':missing?'missing':'ready'}>{!status?'Checking':missing?'Not installed':'Ready'}</span>
       </label>;})}
      </div>
@@ -207,20 +217,20 @@ export function NewAgentTerminalDialog({onClose}:{onClose:()=>void}) {
     </>}
     {step===2&&<>
      <p className="new-agent-context"><span className="new-agent-mark small" data-provider={provider} aria-hidden="true">{agent.mark}</span>{agent.name}<span className="new-agent-context-in">in</span>{projectName}</p>
-     <label className="new-agent-field">Work to start<textarea data-autofocus rows={4} value={mission} onChange={event=>setMission(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void submit();}}} placeholder="What should this agent work on?"/></label>
+     {provider!=='shell'&&<label className="new-agent-field">Work to start<textarea data-autofocus dir="auto" rows={4} value={mission} onChange={event=>setMission(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();void submit();}}} placeholder="What should this agent work on?"/></label>}
      <div className="new-agent-options">
       <div className="new-agent-option"><span>Workspace</span>{segmented('Workspace',isolation,[['shared-worktree','This project folder'],['dedicated-worktree','Separate Git worktree']],value=>setIsolation(value as WorkstreamIsolationMode),value=>createFolder&&value==='dedicated-worktree')}</div>
-      <div className="new-agent-option"><span>Runs as</span>{segmented('Launch',profile,[['terminal','Interactive terminal'],['headless','Headless']],value=>setProfile(value as WorkstreamLaunchProfile))}</div>
+      {provider!=='shell'&&<div className="new-agent-option"><span>Runs as</span>{segmented('Launch',profile,[['terminal','Interactive terminal'],['headless','Headless']],value=>setProfile(value as WorkstreamLaunchProfile))}</div>}
      </div>
     </>}
     </div>
    </fieldset>
    {error&&<p role="alert" className="new-agent-error">{error}</p>}
    <footer className="new-agent-buttons">
-    {step>0?<button type="button" className="new-agent-back" disabled={busy} onClick={()=>{setError('');setStep(step-1);}}>Back</button>:<span/>}
+    {!chooseType&&(step>0||onNewBot)?<button type="button" className="new-agent-back" disabled={busy} onClick={()=>{setError('');if(step>0)setStep(step-1);else setChooseType(true);}}>Back</button>:<span/>}
     <span className="new-agent-actions">
      <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-     <button type="submit" className="new-agent-primary" disabled={busy}>{step<STEPS.length-1?'Continue':busy?'Starting…':provider==='shell'?'Open terminal':`Start ${agent.name}`}</button>
+     {!chooseType&&<button type="submit" className="new-agent-primary" disabled={busy}>{step<STEPS.length-1?'Continue':busy?'Starting…':provider==='shell'?'Open terminal':profile==='terminal'?`Open ${agent.name} in terminal`:`Run ${agent.name} in background`}</button>}
     </span>
    </footer>
   </form>

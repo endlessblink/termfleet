@@ -52,6 +52,16 @@ export function lifecycleResultFacts(result, expected) {
       && wanted.every((token, index) => index === 0 || text.indexOf(wanted[index - 1]) < text.indexOf(token)) };
 }
 
+// The second queued-batch turn can include the host's private completion
+// bookkeeping. Accept only the exact fixture body and one bound trailing block.
+function exactBoundBatchCompletion(result, expected, request) {
+  if (expected !== BATCH_OWNER_RESULT || !/^[0-9a-f]{64}$/.test(request.batchDigest ?? '') || request.origins?.length !== 2) return false;
+  if (!request.origins.every(origin => Array.isArray(origin.requestIds) && origin.requestIds.length > 0)) return false;
+  const ids = request.origins.flatMap(origin => origin.requestIds);
+  if (!ids.every(id => typeof id === 'string' && /^R-[1-9]\d*$/.test(id)) || new Set(ids).size !== ids.length) return false;
+  return result?.text === `${expected}\n\n[done: ${ids.join(', ')}]`;
+}
+
 // Monitoring must never replace a genuine runBrain return with an exception.
 // Strict success is evaluated by the worker after Bots has handled that return.
 export function observeLifecycleReturn(result, { expected, request, readClaim, readProofs }) {
@@ -59,7 +69,8 @@ export function observeLifecycleReturn(result, { expected, request, readClaim, r
   request.observationFailed = false;
   try {
     request.resultFacts = lifecycleResultFacts(result, expected);
-    request.resultMatched = !result?.error && request.resultFacts.exactText;
+    request.resultFacts.exactBoundBatchCompletion = exactBoundBatchCompletion(result, expected, request);
+    request.resultMatched = !result?.error && (request.resultFacts.exactText || request.resultFacts.exactBoundBatchCompletion);
   } catch { request.observationFailed = true; }
   try {
     const retained = readClaim();

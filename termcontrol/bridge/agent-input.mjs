@@ -6,6 +6,7 @@ const REFUSED = 'Exact supported agent input identity is unavailable; nothing wa
 // Plain words for the reason codes the identity check records (inventory.mjs observeProviderPresence).
 const WHY = {
   'unsupported-agent': 'this kind of agent cannot be typed into',
+  'shared-shell': 'this Codex session was opened in a regular terminal; use the original terminal to send',
   'no-conversation': 'its conversation is not known yet',
   'no-terminal-run': 'its terminal run is not known',
   'timed-out': 'the check of which agent runs in its terminal ran out of time',
@@ -38,6 +39,14 @@ export function inputReach(pane) {
     || !/^\d+$/.test(p.rootStartTime || '') || !/^\d+$/.test(p.startTime || ''))
     return { ok: false, code: null, reason: 'its agent process changed since it was checked' };
   return { ok: true, reason: null };
+}
+
+// UI admission mirrors the native shared-shell refusal without changing
+// internal callers that have their own process/ownership proof.
+export function phoneInputReach(pane) {
+  if (pane?.provider === 'codex' && pane.managedAgentProvider === null && pane.runtimeRunId)
+    return { ok: false, code: 'shared-shell', reason: WHY['shared-shell'] };
+  return inputReach(pane);
 }
 
 // The terminal service rechecks every Codex input itself and answers with a code; these are its codes in plain words.

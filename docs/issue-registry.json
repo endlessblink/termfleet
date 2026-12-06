@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T08:15:55.009Z",
+  "updatedAt": "2026-12-02T12:54:51.004Z",
   "issues": [
     {
       "id": "TF-001",
@@ -23169,6 +23169,142 @@
         {
           "at": "2026-12-02T08:15:53.820Z",
           "type": "created",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-261",
+      "title": "Phone offers replies when the existing Codex shell cannot receive them",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "The reply composer accepts text for a shared shell, then the daemon refuses delivery.",
+      "rootCause": "",
+      "guard": "Exact live capability and phone draft preservation regressions.",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T12:54:50.809Z",
+          "note": "Reproduced against the live baseline; isolated bridge and mobile browser tests exercise the changed path. Installed mobile verification pending."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Run private gate; verify the served app without disturbing original terminals.",
+      "history": [
+        {
+          "at": "2026-12-02T12:53:39.692Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:53:39.770Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:53:39.814Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.734Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.773Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.809Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Reproduced against the live baseline; isolated bridge and mobile browser tests exercise the changed path. Installed mobile verification pending."
+        },
+        {
+          "at": "2026-12-02T12:54:50.847Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-262",
+      "title": "Phone cannot look up the same new agent launch after a lost reply",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "A lost launch response freezes the dialog with no safe check by attempt.",
+      "rootCause": "",
+      "guard": "Simulate response loss and concurrent duplicate requests; query exact owner attempt without another launch.",
+      "evidence": [
+        {
+          "kind": "focused-test",
+          "at": "2026-12-02T12:54:50.967Z",
+          "note": "Reproduced against the live baseline; isolated bridge and mobile browser tests exercise the changed path. Installed mobile verification pending."
+        }
+      ],
+      "owner": "termfleet",
+      "nextAction": "Verify under authenticated bridge and on the real phone entry point.",
+      "history": [
+        {
+          "at": "2026-12-02T12:53:39.730Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:53:39.851Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:53:39.887Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.885Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.923Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": null
+        },
+        {
+          "at": "2026-12-02T12:54:50.967Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Reproduced against the live baseline; isolated bridge and mobile browser tests exercise the changed path. Installed mobile verification pending."
+        },
+        {
+          "at": "2026-12-02T12:54:51.004Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
           "note": null
         }
       ]

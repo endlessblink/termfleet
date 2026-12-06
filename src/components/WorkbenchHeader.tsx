@@ -1,6 +1,7 @@
 import { styles } from "./workbenchHeaderStyles";
 import { normalizeCommand, COMMAND_SCOPES, actionMatches, type CommandAction as BaseCommandAction } from "./workbenchHeaderHelpers";
 import { terminalAttentionTargets } from "../lib/terminalNavigation";
+import { openCreateBotInAgents } from "../lib/botsDirectory";
 import { NewAgentTerminalDialog } from "./NewAgentTerminalDialog";
 import { cycleRecentTerminal, focusNextAttentionTerminal, recentTerminalCycle } from "../lib/terminalNavigationActions";
 import { CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -73,6 +74,12 @@ export function WorkbenchHeader() {
   const [newAgentOpen, setNewAgentOpen] = useState(false);
   const closeNewAgent = useCallback(() => setNewAgentOpen(false), []);
   const agentProvidersPluginEnabled = usePluginEnabled("agent-providers");
+  const botsEnabled = usePluginEnabled("termcontrol");
+  const openTermControlCreator = useCallback((command: "open-new-bot" | { openTerminal: string }) => {
+    setNewAgentOpen(false);
+    setWorkspaceMode("agents");
+    openCreateBotInAgents(command);
+  }, [setWorkspaceMode]);
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const closePlugins = useCallback(() => setPluginsOpen(false), []);
   useEffect(() => {
@@ -208,6 +215,7 @@ export function WorkbenchHeader() {
     const attentionCount = terminalAttentionTargets(tabs).length;
     const baseActions: CommandAction[] = [
       { id: "new-agent-terminal", label: "New agent terminal", detail: "Choose an agent and project folder", keywords: ["agent", "new", "folder", "project"], scope: "actions", shortcut: "Ctrl Alt N", Icon: Bot, run: () => setNewAgentOpen(true) },
+      ...(botsEnabled && activeTab ? [{ id: "open-active-termui", label: "View this terminal in TermUI", detail: "Open the same session in the conversation view", keywords: ["termui","terminal","chat"], scope: "actions" as const, Icon: Terminal, run: () => openTermControlCreator({openTerminal:`terminal-${activeTab.id}-${activeTab.activePaneId}`}) }] : []),
       { id: "recent-terminal-next", label: "Next recently used terminal", detail: "Follow your focus history", keywords: ["recent", "next", "terminal"], scope: "actions", shortcut: "Ctrl Alt PageDown", Icon: Terminal, run: () => {recentTerminalCycle.reset();cycleRecentTerminal(1);recentTerminalCycle.reset();} },
       { id: "recent-terminal-previous", label: "Previous recently used terminal", detail: "Follow your focus history backwards", keywords: ["recent", "previous", "terminal"], scope: "actions", shortcut: "Ctrl Alt PageUp", Icon: Terminal, run: () => {recentTerminalCycle.reset();cycleRecentTerminal(-1);recentTerminalCycle.reset();} },
       { id: "attention-terminal-next", label: `Next terminal needing you (${attentionCount})`, detail: "Reported approvals, questions or completed work awaiting review", keywords: ["attention", "approval", "completed", "waiting"], scope: "actions", shortcut: "Ctrl Alt Home", Icon: ListTodo, run: () => { if (!focusNextAttentionTerminal()) setCommandStatus("No reported work needs your attention"); } },
@@ -567,7 +575,7 @@ export function WorkbenchHeader() {
     }));
 
     return [...baseActions, ...sessionActions, ...paneActions, ...launchActions, ...fileActions];
-  }, [activeTab, addOpenFile, focusActiveTerminalOnMap, immersiveTerminal.enabled, launchAgentWorkstream, openFiles, projectLabel, setActiveTab, setWorkspaceMode, switchProject, tabs, toggleImmersiveTerminal, updateUiState, workstreamQuestEnabled]);
+  }, [activeTab, addOpenFile, botsEnabled, openTermControlCreator, focusActiveTerminalOnMap, immersiveTerminal.enabled, launchAgentWorkstream, openFiles, projectLabel, setActiveTab, setWorkspaceMode, switchProject, tabs, toggleImmersiveTerminal, updateUiState, workstreamQuestEnabled]);
 
   const visibleActions = useMemo(() => {
     return actions.filter((action) => actionMatches(action, commandQuery)).slice(0, 9);
@@ -650,7 +658,7 @@ export function WorkbenchHeader() {
 
   return (
     <header className="workbench-header" style={styles.header}>
-      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} />}
+      {agentProvidersPluginEnabled && newAgentOpen && <NewAgentTerminalDialog onClose={closeNewAgent} onNewBot={botsEnabled ? () => openTermControlCreator("open-new-bot") : undefined} onOpenTerminal={botsEnabled ? id => openTermControlCreator({openTerminal:id}) : undefined} />}
       <span
         className="workbench-header-context"
         style={styles.contextCrumb}
@@ -810,9 +818,10 @@ export function WorkbenchHeader() {
       <button
         type="button"
         className="workbench-copy-pane-details workbench-new-agent workbench-icon-button"
-        title="New agent (Ctrl Alt N)"
-        aria-label="New agent"
-        onClick={() => setNewAgentOpen(true)}
+        title={botsEnabled ? "New bot or agent" : "New agent (Ctrl Alt N)"}
+        aria-label={botsEnabled ? "New bot or agent" : "New agent"}
+        disabled={!botsEnabled && !agentProvidersPluginEnabled}
+        onClick={() => agentProvidersPluginEnabled ? setNewAgentOpen(true) : openTermControlCreator("open-new-bot")}
       >
         <Plus size={18} strokeWidth={1.7} />
       </button>

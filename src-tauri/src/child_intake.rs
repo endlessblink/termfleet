@@ -519,24 +519,27 @@ impl Starter for DaemonStarter {
                 rows: Some(START_ROWS),
             })
         } else {
+            let capabilities = crate::daemon::daemon_status().capabilities;
+            let launch = match &request.resume {
+                Some(conversation) => crate::pty::ManagedAgentLaunch::resuming_with_options(
+                    &request.provider,
+                    conversation,
+                    &request.task,
+                    request.model.clone(),
+                    request.effort.clone(),
+                ),
+                None => crate::pty::ManagedAgentLaunch::with_options(
+                    &request.provider,
+                    &request.task,
+                    request.model.clone(),
+                    request.effort.clone(),
+                ),
+            }
+            .for_daemon_capabilities(&capabilities);
             send_existing_managed_request(DaemonRequest::EnsureManagedAgentSession {
                 id: session_id.to_string(),
                 cwd: Some(request.cwd.clone()),
-                launch: match &request.resume {
-                    Some(conversation) => crate::pty::ManagedAgentLaunch::resuming_with_options(
-                        &request.provider,
-                        conversation,
-                        &request.task,
-                        request.model.clone(),
-                        request.effort.clone(),
-                    ),
-                    None => crate::pty::ManagedAgentLaunch::with_options(
-                        &request.provider,
-                        &request.task,
-                        request.model.clone(),
-                        request.effort.clone(),
-                    ),
-                },
+                launch,
                 cols: Some(START_COLS),
                 rows: Some(START_ROWS),
             })

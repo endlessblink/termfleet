@@ -149,7 +149,27 @@ export class HandOffs {
         if (['working', 'waiting', 'idle'].includes(state)) look.at = now;
         if (state === 'working' && e.state !== 'working') this.set(id, e.id, 'working', { by: 'status' });
         look.idle = state === 'idle' ? look.idle || now : 0;
-        if (now - look.at >= HAND_OFF_BOUND_MS) this.lose(id, e, { cause: e.state === 'asked' ? (e.kind === 'send' ? 'unread' : 'silent') : state === 'closed' ? 'ended' : 'silent', reason: state === 'closed' ? 'Its terminal ended before a result was seen.' : 'It gave no sign of life.' });
+        if (now - look.at >= HAND_OFF_BOUND_MS) {
+          const since = Number(e.since || e.at) || 0;
+          const arrivedEvent = e.pane ? Object.entries(bot?.helperEvents || {}).find(([, ev]) =>
+            ev?.identity?.kind === 'completion' && ev.identity.paneId === e.pane && (Number(ev.at) || 0) >= since
+          ) : null;
+          const arrivedObs = !arrivedEvent && e.pane ? bots.messages(id).find((m) =>
+            m.helperObservation && m.from?.id === e.pane && (Number(m.at) || 0) >= since
+          ) : null;
+          if (arrivedEvent || arrivedObs) {
+            const eventId = arrivedEvent ? arrivedEvent[0] : arrivedObs.helperObservation?.eventId || null;
+            this.finish(id, e.pane, { by: 'record', eventId });
+            continue;
+          }
+          if (e.state === 'asked' && !e.pane && bots.messages(id).some((m) =>
+            m.role === 'bot' && !m.side && !m.handOffId && (Number(m.at) || 0) > since && (m.question || (m.media || []).length)
+          )) {
+            this.lose(id, e, { cause: 'silent', reason: 'Superseded by a later bot reply.', quiet: true });
+            continue;
+          }
+          this.lose(id, e, { cause: e.state === 'asked' ? (e.kind === 'send' ? 'unread' : 'silent') : state === 'closed' ? 'ended' : 'silent', reason: state === 'closed' ? 'Its terminal ended before a result was seen.' : 'It gave no sign of life.' });
+        }
       } else {
         // Its turn may be running, or wait for a plan or for his tap: that wait is already in front of him.
         if (bots.running.has(id) || bot.retry || bot.blocked || (bots.queues.get(id) || []).length) { look.at = now; continue; }

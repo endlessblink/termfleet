@@ -827,6 +827,7 @@ async function main(argv) {
         completionEnrollment: { kind: 'new-session', registeredAt: enrollmentStartedAt } });
       if (ownDir && !registered) failCreated(made.childPaneId, `Terminal ${made.childPaneId} was created, but its bot ownership receipt could not be saved. Do not start another worker; inspect this linkage first.`, 3);
       recordInBot({ role: 'handoff', pane: made.childPaneId, to: 'a new terminal agent', text: String(flags.task || flags.title || '').slice(0, 600) });
+      settleStart('asked', { pane: made.childPaneId });
       if (taskText && flags['no-wait'] !== true) {
         const started = await confirmStarted(made.childPaneId, { token: `[delivery ${delivery}]`, timeoutMs: (Number(flags['start-timeout']) || 90) * 1000, deps: receiptDeps() });
         for (const note of started.notes) out(note);

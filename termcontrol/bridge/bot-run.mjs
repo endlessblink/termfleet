@@ -265,6 +265,50 @@ export function brainCommand(bot, text, { bins = {}, extras = {} } = {}) {
   return { bin, args, ...(stdin ? { stdin } : {}) };
 }
 
+function unwrapShellCommand(raw) {
+  let inner = String(raw || '').trim();
+  // Codex wraps commands in `/bin/bash -lc "..."` or `sh -c '...'`.
+  const shellWrap = /^(?:\/usr\/bin\/env\s+)?(?:\/bin\/|\/usr\/bin\/)?(?:bash|sh|zsh)\s+-(?:[a-z]*c)\s+([\s\S]+)$/i.exec(inner);
+  if (shellWrap) {
+    inner = shellWrap[1].trim();
+    if ((inner.startsWith('"') && inner.endsWith('"')) || (inner.startsWith("'") && inner.endsWith("'"))) {
+      inner = inner.slice(1, -1).trim();
+    }
+  }
+  // Drop leading `cd <dir> &&` / `;` and `KEY=VALUE` env assignments so we classify the real command.
+  for (let i = 0; i < 4; i++) {
+    const next = inner
+      .replace(/^\s*cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*/i, '')
+      .replace(/^\s*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\S*)\s+)+/, '')
+      .trim();
+    if (next === inner) break;
+    inner = next;
+  }
+  return inner;
+}
+
+function describeShellCommand(raw) {
+  const inner = unwrapShellCommand(raw);
+  if (!inner) return 'Checking something';
+  const tokens = inner.split(/\s+/).filter(Boolean);
+  if (/\b(?:playwright|chromium|puppeteer)\b/i.test(inner)) return 'Checking the app in a browser';
+  if (/\b(?:pytest|vitest|jest)\b|(?:^|\s)(?:node\s+--test|npm\s+test|npm\s+run\s+test|cargo\s+test)\b/i.test(inner)) return 'Running tests';
+  if (/\b(?:tsc|vite\s+build|cargo\s+(?:build|check)|npm\s+run\s+build)\b/i.test(inner)) return 'Building and checking code';
+  if (/\b(?:npm\s+(?:install|ci)|pip3?\s+install|uv\s+(?:pip|sync|add))\b/i.test(inner)) return 'Installing packages';
+  if (/^git\s+(?:status|diff|log|show|branch|rev-parse)\b/i.test(inner)) return 'Checking project changes';
+  if (/^git\s+(?:add|commit|push|merge|rebase|cherry-pick)\b/i.test(inner)) return 'Saving project changes';
+  if (tokens.length < 2) return 'Checking something';
+  if (/^(?:rg|grep|egrep|fgrep|find|fd)\b/i.test(inner)) return 'Searching project files';
+  if (/^(?:cat|head|tail|sed|awk|ls|stat|wc|file|lean-ctx)\b/i.test(inner)) return 'Reading project files';
+  if (/^(?:curl|wget)\b/i.test(inner)) return 'Checking a web page or service';
+  const scriptMatch = /(?:^|\s)(?:python3?|node)\s+(?:[^\s-][^\s]*\/)?([A-Za-z0-9_.-]+\.(?:py|mjs|cjs|js|ts))\b/i.exec(inner);
+  if (scriptMatch) return `Running ${scriptMatch[1].slice(0, 40)}`;
+  const first = tokens[0]?.split('/').pop() || '';
+  if (!first || /^(?:bash|sh|zsh|env|set|export)$/i.test(first)) return 'Checking something';
+  if (/^(?:python3?|node)$/i.test(first)) return 'Running a script';
+  return `Running ${first.slice(0, 40)}`;
+}
+
 /** Short plain line for a tool the brain used, shown while it works. */
 export function activityLine(name, input = {}) {
   const cmd = String(input.command || '').trim();
@@ -297,9 +341,7 @@ export function activityLine(name, input = {}) {
   if (name === 'Read' || name === 'Grep' || name === 'Glob') return 'Reading files';
   if (name === 'WebSearch' || name === 'WebFetch') return 'Searching the web';
   if (name === 'Bash' || name === 'command_execution') {
-    const tokens = cmd.split(/\s+/).filter(Boolean);
-    if (tokens.length >= 2) return `Running ${tokens.slice(0, 2).join(' ').slice(0, 50)}`;
-    return 'Checking something';
+    return describeShellCommand(cmd);
   }
   return 'Working';
 }

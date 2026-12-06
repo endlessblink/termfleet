@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {chromium} from 'playwright';
 const html=fs.readFileSync(new URL('../app/index.html',import.meta.url),'utf8');
 
-test('old bridge retains working group creation and clearly disables unsupported global creation',async()=>{
+test('old bridge retains explicit group creation in the mobile picker without offering unsupported projects',async()=>{
  const browser=await chromium.launch({headless:true});try{
   for(const olderResponse of ['404','html','malformed']){
    const page=await browser.newPage({viewport:{width:320,height:568},locale:'he-IL'}),calls=[];
@@ -18,13 +18,16 @@ test('old bridge retains working group creation and clearly disables unsupported
     return route.fulfill({json:{}});
    });
    const checkModules=checkAppModules(page);await page.goto('https://tc.test/');await page.locator('.global-new-agent').click();
-   await page.locator('.newagent .err').filter({hasText:/עדכו|updated|update/i}).waitFor({timeout:4000});
+   const picker=page.locator('.newagent select');
+   await picker.locator('option[value=desk-id]').waitFor({state:'attached',timeout:4000});
+   assert.equal(await picker.inputValue(),'');
+   assert.equal(await picker.locator('option').count(),2);
    assert.equal(await page.locator('.newagent .go').isDisabled(),true);
    assert.doesNotMatch(await page.locator('.newagent').innerText(),/טוען|Loading|Unexpected token|undefined/);
-   await page.keyboard.press('Escape');await page.locator('.addagent[data-project="freelance-desk"]').click();
+   await picker.selectOption('desk-id');
    await page.locator('.newagent input[value=codex]').check();await page.locator('.newagent textarea').fill('Approved synthetic old-group work');
    assert.equal(await page.locator('.newagent .go').isDisabled(),false);await page.locator('.newagent .go').click();await page.locator('.newagent').waitFor({state:'detached'});
-   assert.deepEqual(calls,[{project:'freelance-desk',provider:'codex',task:'Approved synthetic old-group work'}]);
+   assert.equal(calls.length,1);const {attemptId,...body}=calls[0];assert.match(attemptId,/^[0-9a-f-]{36}$/i);assert.deepEqual(body,{project:'freelance-desk',provider:'codex',task:'Approved synthetic old-group work'});
    checkModules();await page.close();
   }
  }finally{await browser.close();}

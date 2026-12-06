@@ -226,6 +226,12 @@ pub enum DaemonResponse {
     },
 }
 
+pub const CAPABILITY_MANAGED_AGENT_EFFORT: &str = "managed-agent-effort";
+
+pub fn current_capabilities() -> Vec<String> {
+    vec![CAPABILITY_MANAGED_AGENT_EFFORT.to_string()]
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DaemonStatus {
@@ -238,6 +244,11 @@ pub struct DaemonStatus {
     /// compares it to its own build to decide reuse-vs-replace on startup.
     #[serde(default)]
     pub build_id: String,
+    /// Wire capabilities advertised by the *running* daemon. Older daemons omit
+    /// this field and deserialize as empty, letting newer clients omit optional
+    /// wire fields that an older `deny_unknown_fields` daemon would reject.
+    #[serde(default)]
+    pub capabilities: Vec<String>,
     /// The cgroup the *running* daemon lives in (from its own `/proc/self/cgroup`).
     /// Lets the app and `npm run doctor` tell whether the daemon got its own
     /// systemd unit or is still parented under the app's unit — where the next
@@ -245,6 +256,12 @@ pub struct DaemonStatus {
     #[serde(default)]
     pub cgroup: Option<String>,
     pub message: String,
+}
+
+impl DaemonStatus {
+    pub fn supports_capability(&self, capability: &str) -> bool {
+        self.capabilities.iter().any(|item| item == capability)
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -822,6 +839,7 @@ fn embedded_fallback_status(socket_path: PathBuf, error: String) -> DaemonStatus
         protocol_version: PROTOCOL_VERSION,
         pid: None,
         build_id: current_build_id(),
+        capabilities: current_capabilities(),
         // The embedded fallback runs inside the app process, so its cgroup would
         // be the app's — not a daemon parenting fact worth reporting.
         cgroup: None,
@@ -839,6 +857,7 @@ fn blocked_daemon_status(socket_path: PathBuf, error: String) -> DaemonStatus {
         protocol_version: PROTOCOL_VERSION,
         pid: None,
         build_id: current_build_id(),
+        capabilities: current_capabilities(),
         cgroup: None,
         message: format!(
             "Terminal daemon ownership is blocked ({error}); no second PTY owner will be started."
@@ -1306,6 +1325,7 @@ fn external_daemon_status(socket_path: &PathBuf) -> DaemonStatus {
             .get()
             .cloned()
             .unwrap_or_else(current_build_id),
+        capabilities: current_capabilities(),
         // Read here (inside the daemon process) so the reported cgroup is the
         // daemon's own, not the app's. This is what the doctor check inspects.
         cgroup: platform_process::current_cgroup(),
@@ -1410,12 +1430,14 @@ mod tests {
         }
     }
 
+    use serde::Deserialize;
+    use std::path::PathBuf;
     use super::{
-        current_build_id, daemon_socket_path, daemon_status, daemon_stdio_bridge_argv,
-        embedded_fallback_status, prepare_socket_dir, read_request_frame, read_request_frame_until,
-        remove_stale_socket,
+        current_build_id, current_capabilities, daemon_socket_path, daemon_status,
+        daemon_stdio_bridge_argv, embedded_fallback_status, external_daemon_status,
+        prepare_socket_dir, read_request_frame, read_request_frame_until, remove_stale_socket,
         should_reuse_running_daemon_with_fresh_request, DaemonMode, DaemonRequest, DaemonResponse,
-        DaemonStatus, DAEMON_STDIO_ARG, PROTOCOL_VERSION,
+        DaemonStatus, CAPABILITY_MANAGED_AGENT_EFFORT, DAEMON_STDIO_ARG, PROTOCOL_VERSION,
     };
 
     /// A socket whose read timeout fires (EAGAIN) a few times before the
@@ -1723,6 +1745,7 @@ mod tests {
             protocol_version: PROTOCOL_VERSION,
             pid: Some(42),
             build_id: format!("{PROTOCOL_VERSION}:older-dev-build"),
+            capabilities: Vec::new(),
             cgroup: None,
             message: "reachable".to_string(),
         };
@@ -1742,6 +1765,7 @@ mod tests {
             protocol_version: PROTOCOL_VERSION,
             pid: Some(42),
             build_id: current_build_id(),
+            capabilities: current_capabilities(),
             cgroup: None,
             message: "reachable".to_string(),
         };
@@ -1761,6 +1785,7 @@ mod tests {
             protocol_version: PROTOCOL_VERSION + 1,
             pid: Some(42),
             build_id: format!("{}:future-build", PROTOCOL_VERSION + 1),
+            capabilities: Vec::new(),
             cgroup: None,
             message: "reachable".to_string(),
         };
@@ -1768,6 +1793,66 @@ mod tests {
         assert!(!should_reuse_running_daemon_with_fresh_request(
             &status, false
         ));
+    }
+
+    #[test]
+    fn legacy_daemon_status_without_capabilities_deserializes_and_negotiates_wire_fields() {
+        let legacy_json = serde_json::json!({
+            "socketPath": "/tmp/terminal-workspace/daemon.sock",
+            "reachable": true,
+            "mode": "externalDaemon",
+            "protocolVersion": PROTOCOL_VERSION,
+            "pid": 36201,
+            "buildId": "1:1795988201710",
+            "message": "External terminal daemon is reachable."
+        });
+        let legacy: DaemonStatus = serde_json::from_value(legacy_json).expect("legacy status must decode");
+        assert!(legacy.capabilities.is_empty());
+        assert!(!legacy.supports_capability(CAPABILITY_MANAGED_AGENT_EFFORT));
+
+        let current = external_daemon_status(&PathBuf::from("/tmp/terminal-workspace/daemon.sock"));
+        assert!(current.supports_capability(CAPABILITY_MANAGED_AGENT_EFFORT));
+
+        // Simulate a v1 daemon whose ManagedAgentLaunch rejects unknown `effort`.
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase", deny_unknown_fields)]
+        struct LegacyManagedAgentLaunchV1 {
+            #[allow(dead_code)]
+            version: u16,
+            #[allow(dead_code)]
+            provider: String,
+            #[allow(dead_code)]
+            task: String,
+            #[allow(dead_code)]
+            model: Option<String>,
+            #[allow(dead_code)]
+            #[serde(default)]
+            resume: Option<String>,
+        }
+
+        let launch = crate::pty::ManagedAgentLaunch::with_options(
+            "codex",
+            "Check income-zen flow",
+            Some("gpt-6.2-sol".into()),
+            Some("high".into()),
+        );
+        // Without capability negotiation, v1 strict schema rejects `effort`.
+        let raw_value = serde_json::to_value(&launch).expect("serialize launch");
+        assert!(serde_json::from_value::<LegacyManagedAgentLaunchV1>(raw_value).is_err());
+
+        // With capability negotiation against a legacy daemon, `effort` is omitted cleanly on the wire.
+        let negotiated_legacy = launch.clone().for_daemon_capabilities(&legacy.capabilities);
+        assert_eq!(negotiated_legacy.effort, None);
+        let legacy_wire = serde_json::to_value(&negotiated_legacy).expect("serialize legacy launch");
+        assert!(legacy_wire.get("effort").is_none());
+        assert!(
+            serde_json::from_value::<LegacyManagedAgentLaunchV1>(legacy_wire).is_ok(),
+            "negotiated launch must decode cleanly on an older deny_unknown_fields daemon"
+        );
+
+        // With capability negotiation against a current daemon, `effort` is preserved.
+        let negotiated_current = launch.for_daemon_capabilities(&current.capabilities);
+        assert_eq!(negotiated_current.effort.as_deref(), Some("high"));
     }
 
     #[test]

@@ -123,6 +123,7 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     // path inside the text stays text, and Codex ignores even a path on its own line in a longer
     // paste. So each picture line goes in first, alone, then the words.
     const { pictures, words } = splitPictures(body);
+    const submissionStartedAt = Date.now();
     for (const picture of pictures) {
       await writeInput(`\u001b[200~${picture}\u001b[201~`);
       await new Promise((r) => setTimeout(r, 400));
@@ -130,7 +131,7 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     if (pictures.length && !words.trim()) {
       await writeInput('\r');
       audit({ pane: pane.id, project: pane.project, provider: pane.provider, turn: pane.turn, bytes: body.length, ok: true, delivered: true, pictures: pictures.length });
-      return { ok: true, delivered: true, sentAt: Date.now() };
+      return { ok: true, delivered: true, sentAt: Date.now(), submissionStartedAt };
     }
     // A newline typed into an agent submits the line. Sending a two-line
     // message raw therefore delivers it as two prompts: the first starts a
@@ -159,7 +160,7 @@ export async function sendToPane(pane, text, { force = false } = {}) {
     });
     // Runs after the reply: the phone should not wait on the desktop's next look.
     confirmSubmitted(pane, sent, enterAt).catch(() => {});
-    return { ok: true, delivered, sentAt: Date.now() };
+    return { ok: true, delivered, sentAt: Date.now(), submissionStartedAt };
   } catch (error) {
     // Uncertain only when a write may have reached the terminal: a refusal before any accepted write sent nothing.
     const outcome = writeAttempted && !(error?.refused === true && !wrote) ? { uncertain: true } : { notSent: true };

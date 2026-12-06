@@ -23,8 +23,9 @@ import { isInternalCheckError } from '../app/internal-check-state.mjs';
 import { stateOf } from './orchestrate.mjs';
 import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.mjs';
 import { validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
+import { hasWaitingOwner } from './waiting-owner-alert.mjs';
 import { pendingChatQuestions, questionStates, withQuestionStates, consentQuestion } from './question-state.mjs';
-import { ownerRequestReady, acceptOwnerRequest, queuedOwnerIntent, queueForLater, admitQueuedOwner, retainQueuedOwner, persistQueuedOwnerDispatch, recoverQueuedOwner, queuedOwnerDispatchCurrent, isQueuedOwnerText } from './owner-request-admission.mjs';
+import { ownerRequestReady, acceptOwnerRequest, queueStandaloneOwnerRequest, queueForLater, admitQueuedOwner, retainQueuedOwner, persistQueuedOwnerDispatch, recoverQueuedOwner, queuedOwnerDispatchCurrent, isQueuedOwnerText, escalateRestingOwnerHolds, ownerHoldKind, heldOwnerRows, answerHeldOwner } from './owner-request-admission.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './bot-requirements-command.mjs';
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
@@ -252,7 +253,8 @@ export { gitSnapshot };
 export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = [], gitState = undefined } = {}) {
   const open = (asks || []).filter((a) => ['open', 'partial', 'ready', 'waiting', 'assigned', 'blocked'].includes(a.status));
   const recentAll = (chat || []).filter((m) => m.role === 'operator' || m.role === 'bot').slice(-10);
-  const pendingQuestions = questionStates(chat).filter(q => q.state === 'pending');
+  // S2.160: a held-message card is the bridge's question about one waiting row; its words must never reach another turn.
+  const pendingQuestions = questionStates(chat).filter(q => q.state === 'pending' && !q.row?.ownerHold);
   const liveHelpers = (helpers || []).filter((h) => h && !h.ended && !h.followed && h.paneId);
   const git = gitState === undefined ? gitSnapshot(bot?.cwd) : gitState;
   const workOrderChecks = bot?.workOrder?.state === 'confirmed' ? (bot.workOrder.checks || []) : [];
@@ -619,6 +621,10 @@ export class Bots {
       sources: Object.values(bot.helperEnrollments || {}).filter((e) => e.unresolved).map((e) => e.unresolved) };
     const openTasks = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter((item) =>
       item.source === `bot:${id}` && !item.locked && !['done', 'ready', 'answered', 'context', 'dropped'].includes(item.status)).length;
+    // S2.160: an owner message the gate could not start waits on his answer; the bot is never shown as ready while one does.
+    let heldOwnerMessages = 0;
+    try { heldOwnerMessages = heldOwnerRows(this, id).length; } catch { heldOwnerMessages = 0; }
+    const needsYou = Boolean(bot.blocked || pendingQuestions.length || heldOwnerMessages);
     return {
       memoryPending: this.memory(id).pendingCount(),
       pinned: Boolean(bot.pinned), hidden: Boolean(bot.hidden), notify: bot.notify !== false,
@@ -632,21 +638,23 @@ export class Bots {
       // D11: when the limit reading behind a backup claim has run out, the screen says "not known since <time>" instead of repeating it.
       providerReading: providerReading({ provider: bot.provider, active: bot.active, limit: this.health()[bot.provider] || null, readingAt: this.providerState.reading(bot.provider)?.at || null, now: this.now() }),
       id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, effort: bot.effort || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
-      state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
+      state: working ? 'working' : needsYou || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
+      heldOwnerMessages,
       internalCheckFailure,
       helperDelivery,
       openTasks,
       blocked: bot.blocked ? { ask: bot.blocked.ask, at: bot.blocked.at } : heldTurns.length
         ? { ask: 'Check what happened before retrying the helper result.', at: heldTurns[0].at } : null,
       waitingForReset: bot.retry ? bot.retry.at : null,
-      health: bot.blocked || pendingQuestions.length ? { level: 'bad', text: 'Needs you' }
+      health: needsYou ? { level: 'bad', text: 'Needs you' }
         : replyFailed ? { level: 'bad', text: 'Last reply failed' }
           : bot.retry ? { level: 'warn', text: 'Waiting for a plan to reset' }
             : (bot.active && bot.active !== bot.provider) ? { level: 'warn', text: `On its backup plan` }
               : working ? { level: 'busy', text: 'Working' } : openTasks ? { level: 'warn', text: `${openTasks} open tasks` } : { level: 'ok', text: 'Ready' },
       activity: working?.activity || null,
       activitySince: working ? (working.activityAt || working.startedAt || null) : null,
+      lastEventAt: working ? (working.lastEventAt || working.activityAt || working.startedAt || null) : null,
       queued: (this.queues.get(id) || []).length,
       lastAt: last?.at || bot.createdAt,
       unread: (() => { const seen = this.readAt(id); return chat.filter((m) => UNREAD_ROLES.has(m.role) && Number(m.at) > seen).length; })(),
@@ -2094,6 +2102,17 @@ export class Bots {
         return { error: 'That send identifier belongs to a different message origin.', code: 'send-origin-conflict' };
       if (saved.scopeRequested && bot.scopeIntakes?.[saved.id]?.state !== 'accepted')
         return { ok: false, held: true, message: saved, repeated: true, error: 'Your request is saved, but scope intake is held for investigation.' };
+      if (saved.ordinaryAnswerNeedsQueue === true) {
+        try {
+          const rows=this.strictTaskChat(id);
+          const canonical=rows.filter(row=>row.id===saved.id);
+          const retained=rows.some(row=>row.entry==='waiting'&&row.of===saved.id);
+          if(canonical.length!==1||!isDeepStrictEqual(canonical[0],saved)||!retained)throw Error('queue unconfirmed');
+        }catch{
+          return {ok:false,held:true,message:saved,repeated:true,code:'answer-queue-unconfirmed',
+            error:'Your answer is saved, but it could not be confirmed in the delivery queue. It has not been sent again.'};
+        }
+      }
       return { ok: true, message: saved, repeated: true };
     }
     if (coordination && !this.coordinationRequests(id, requestIds))
@@ -2114,6 +2133,9 @@ export class Bots {
       if (!acceptedAnswer.ok) return acceptedAnswer;
       if (acceptedAnswer.text.length > LIMITS.message) return { error: 'That answer is too long. Shorten it before sending.', code: 'invalid-answer' };
       text = acceptedAnswer.text;
+      // S2.160: his tap on a held-message card releases or drops that message; his own words on it go on as an ordinary answer.
+      const heldCard = this.messages(id).find((m) => m.id === String(answerTo) && m.role === 'bot' && m.question && m.ownerHold);
+      if (heldCard) { const settled = answerHeldOwner(this, id, heldCard, acceptedAnswer, { sendId: once }); if (settled) return settled; }
     } else if (questionAnswer !== null) return { error: 'Choose the question you are answering.', code: 'unknown-question' };
     // Pictures come from the app's own upload folder only (never any path on the PC).
     const dir = path.resolve(this.picturesDir || uploadDir());
@@ -2178,7 +2200,13 @@ export class Bots {
     const replyingTo = openNow.filter(q => replied ? q.id === replied.id : !consentQuestion(q.question)), typedReply = replyingTo.length > 0;
     if (typedReply) asked = replyingTo.at(-1).row;
     const questionTransfer = owner && acceptedAnswer && asked && !coordination && scopeIntent === null && !pictures.length && !attached.length ? this.prepareQuestionTransfer(id,asked) : null;
-    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (sentBy ? 'routine' : String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(sentBy ? { routine: sentBy } : {}), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
+    const deferOrdinaryExplicit = owner && typed && !from && acceptedAnswer && asked && !questionTransfer
+      && !asked.questionTaskBinding && !asked.goAhead && !consentQuestion(asked.question)
+      && !asked.question.options?.some(option=>/^\s*(?:כן|לא|אשר|אשרי|אפשר|דחה|דחי|עוד לא)(?=$|[^\p{L}\p{N}_])/u.test(String(option?.label??option)))
+      && !pictures.length && !attached.length && scopeIntent === null
+      && (this.running.has(id) || this.closing)
+      && !this.running.get(id)?.restrictedFileContinuation && !this.running.get(id)?.coordination && !this.running.get(id)?.agentTask;
+    const msg = this.append(id, { role: coordination ? 'coordination' : 'operator', origin: owner && !from && typed ? 'owner' : (sentBy ? 'routine' : String(from?.id || '').includes('routine') ? 'routine' : (from?.kind || 'system')), ...(sentBy ? { routine: sentBy } : {}), ...(coordination ? { from: { kind: 'agent', id: 'termfleet-repair', name: 'TermFleet repair' }, requestIds: [...requestIds] } : {}), text: said0, ...(deferOrdinaryExplicit ? { ordinaryAnswerNeedsQueue: true } : {}), ...(scopeIntent != null ? { scopeRequested: true } : {}), ...(once ? { sendId: once } : {}), ...(pictures.length ? { images: pictures.length } : {}), ...([...pictures, ...attached].length ? { attachments: [...pictures.map(p => ({ path: p, kind: 'image' })), ...attached.map(p => ({ path: p, kind: 'file' }))] } : {}), ...(attached.length ? { files: attached.map((p) => path.basename(p)) } : {}), ...(acceptedAnswer ? { answerTo: asked.id, questionAnswer: acceptedAnswer.questionAnswer } : typedReply && !replied ? { answerTo: asked.id } : {}), ...(replied ? { replyTo: replied } : {}), ...(list ? { listTo: list.id } : {}), ...(listChoices ? { listChoices } : {}) });
     const restrictedTurn = this.running.get(id)?.restrictedFileContinuation === true ? this.running.get(id) : null;
     if (restrictedTurn) {
       if (owner) restrictedTurn.newOwnerMessageId = msg.id;
@@ -2286,42 +2314,54 @@ export class Bots {
         if (added && !this.update(id, { rules: added.rules }).error) this.append(id, { role: 'note', text: `Saved as a rule: ${added.added.join(' · ').slice(0, 300)}` });
       } catch { /* the message itself is already on its way */ }
     }
-    // A new standalone owner task cannot acquire caller scope through another
-    // turn's steer inbox. Retain it once for its own fresh normal admission.
-    const busy = this.running.get(id);
-    if (owner && ownerRecorded && items.length && scopeIntent === null && (busy || this.queues.get(id).length)
-      && !busy?.coordination && !busy?.agentTask && !busy?.restrictedFileContinuation && !busy?.ownerWorkflow
-      && PROVIDERS.includes(bot.provider) && bot.active === 'codex'
-      && (bot.fallback === null || PROVIDERS.includes(bot.fallback) && bot.fallback !== bot.provider)
-      && !asked && !replied && !list && !pictures.length && !attached.length
-      && !isCorrectionFragment(said0)) {
-      return this.waitInLine(id, msg, items, forBrain, { ownerAdmission: queuedOwnerIntent(this, id, msg, items, forBrain) }); // his own next admission
+    // An explicit ordinary card answer is durable user input, not a speculative
+    // mid-turn side question. Persist its exact source before any response can
+    // race a turn ending or bridge shutdown. Consent and owner continuations
+    // keep their existing paths and checks.
+    if (deferOrdinaryExplicit) {
+      try { return this.waitInLine(id,msg,items,forBrain); }
+      catch {
+        return {ok:false,held:true,message:msg,code:'answer-queue-unconfirmed',
+          error:'Your answer is saved, but it could not be confirmed in the delivery queue. It has not been sent again.'};
+      }
     }
+    const ownerQueue = queueStandaloneOwnerRequest(this, id, { bot, msg, items, words: forBrain, owner, ownerRecorded,
+      scopeIntent, asked, replied, list, pictures, attached, said: said0 });
+    if (ownerQueue) return ownerQueue;
+    // Reply admission is its own durable decision, independent of whether an
+    // optional owner workflow (or a regular answer) occupies the active turn.
+    const ordinaryArrival = owner && ownerRecorded && scopeIntent === null && !questionClaim
+      && this.read(id)?.ownerTaskReturn?.messageId !== msg.id
+      ? { messageId: msg.id, generationId: bot.generationId } : null;
+    const arrival = ordinaryArrival ? {
+      ordinaryArrival: { ...ordinaryArrival, wordsSha256: crypto.createHash('sha256').update(forBrain).digest('hex') },
+      ...(this.closing ? { ordinaryShutdown: true } : {}),
+    } : {};
     if (owner && this.side && !this.running.get(id)?.coordination && this.running.has(id) && !bot.providerSwitch && !this.closing) {
       if (!pictures.length && !attached.length && !asked && !replied && !list && isCorrectionFragment(said0)) {
         const pendingSide = this.sides.get(id);
         if (pendingSide) pendingSide.latestCorrection = { msgId: msg.id, text: said0 };
-        const receipt = this.handOn(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain, items: (items || []).map(it => it?.id).filter(Boolean) }, null);
+        const receipt = this.handOn(id, { at: msg.at, msgId: msg.id, text: said0, brain: forBrain, items: (items || []).map(it => it?.id).filter(Boolean), ...(ordinaryArrival ? { ordinaryArrival } : {}) }, null);
         // The original operator row already shows the exact correction. No model
         // acknowledgement may rewrite it, and queued never means the worker read it.
         if (receipt.state === 'failed') this.append(id, { role: 'error', text: receipt.retained ? 'The correction could not reach the running turn; it is retained for the next turn.' : 'The correction could not reach the running turn. Your original message remains in this chat.' });
         return { ok: true, message: msg, queued: receipt.state === 'queued' || receipt.retained === true, correction: true, receipt };
       }
       if (!shouldUseSideReply(said0, { pictures, attached })) {
-        return this.waitInLine(id, msg, items, forBrain);
+        return this.waitInLine(id, msg, items, forBrain, arrival);
       }
-      this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean) });
+      this.sideAnswer(id, { at: msg.at, msgId: msg.id, text: said0, pictures, brain: forBrain, items: (items || []).map((it) => it?.id).filter(Boolean), ...(ordinaryArrival ? { ordinaryArrival } : {}) });
       return { ok: true, message: msg, queued: true, side: true };
     }
-    return this.waitInLine(id, msg, items, forBrain);
+    return this.waitInLine(id, msg, items, forBrain, arrival);
   }
 
   /** His message is an entry in the one waiting list, and that is all: it starts the next turn there is. */
   waitInLine(id, msg, items, forBrain, metadata = {}) {
     this.queues.add(id, forBrain, { of: msg.id, ...metadata });
     if (this.running.has(id)) this.waitedFor.set(id, [...(this.waitedFor.get(id) || []), { msgId: msg.id, items: (items || []).map((it) => it?.id).filter(Boolean) }]);
-    else this.drain(id);
-    return { ok: true, message: msg, queued: this.running.has(id) };
+    else if (!this.closing) this.drain(id);
+    return { ok: true, message: msg, queued: this.closing || this.running.has(id) };
   }
 
   /**
@@ -2525,16 +2565,30 @@ export class Bots {
     // A message of his came before this bot's cut-off turn could be picked up: it is picked up now.
     if (!this.closing && !this.running.has(id) && this.queues.leftBehind(id)) this.resumeInterrupted(id);
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
+    // S2.160 (TF-252): a hold is never a resting state. Every held owner row is re-checked here: one that needs his judgement
+    // (or a temporary hold that rested past 3 minutes with nothing running and nothing asked) becomes exactly one question.
+    let asking = false;
+    try { escalateRestingOwnerHolds(this, id); asking = pendingChatQuestions(this.strictTaskChat(id)).length > 0; }
+    catch { /* an unreadable chat leaves the rows open: the alarm below counts them */ }
+    const entries = this.queues.entries(id);
+    // Rows that wait on his answer to their own card are with him, not resting: they raise no alarm, but the gate still
+    // re-checks them on every drain (an exact, unchanged re-admission runs them and withdraws the card).
+    const pending = entries.filter((row) => ownerHoldKind(row) !== 'judgement');
+    if (!pending.length) { this.stuckSince.delete(id); this.drain(id); return true; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
-    // held on purpose behind an open question. Only a message of his own starts the clock; held internal items never raise it.
-    const ownWaiting = (this.queues.get(id) || []).some(text => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(text)));
+    // held on purpose behind an open question. Held owner rows count (S2.160), unless they wait behind a question he has open.
+    const counted = pending.filter((row) => !(asking && ownerHoldKind(row) === 'temporary'));
+    const ownWaiting = counted.length > 0 && hasWaitingOwner(counted.map((row) => row.words), counted, () => this.strictTaskChat(id));
     if (!ownWaiting) { this.stuckSince.delete(id); this.drain(id); return true; }
+    const oldest = counted.find((row) => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(row.words || ''))) || counted[0];
     const since = this.stuckSince.get(id) ?? this.now();
     this.stuckSince.set(id, since);
-    if (this.now() - since > 3 * 60_000 && !this.stuckNoted?.has(`${id}:${since}`)) {
-      (this.stuckNoted ??= new Set()).add(`${id}:${since}`);
-      this.append(id, { role: 'error', text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
+    if (this.now() - since > 3 * 60_000
+      && !this.stuckNoted?.has(`${id}:${oldest.id}`)
+      && !this.messages(id).some((m) => m.role === 'error' && m.waitingAlertFor === oldest.id)) {
+      (this.stuckNoted ??= new Set()).add(`${id}:${oldest.id}`);
+      this.append(id, { role: 'error', waitingAlertFor: oldest.id, text: 'Your message has been waiting more than 3 minutes without starting. That is a fault on our side, not your wording. It is recorded and your message is kept.' });
     }
     this.drain(id);
     return true;
@@ -3805,7 +3859,10 @@ export class Bots {
           this.write(fresh);
         }
       }
-    } finally { state.busy = false; state.inflight = []; }
+    } finally {
+      state.busy = false; state.inflight = [];
+      if (!this.closing && !this.running.has(id) && (this.queues.get(id) || []).length) this.drain(id);
+    }
   }
 
   /** A mid-turn message goes on to the bot: into the running turn if there is one, else as its next turn. */
@@ -4274,6 +4331,8 @@ export class Bots {
         },
         onEvent: (ev) => {
           if (current?.agentTask && !this.agentTaskCurrent(id, current)) { current.stop(); return; }
+          const liveCurrent = this.running.get(id);
+          if (liveCurrent) liveCurrent.lastEventAt = this.now();
           if (ev.action) { try { this.recordAction(id, ev.action); } catch { /* the log never stops a reply */ } return; }
           if (ev.outcome) { const use = ev.outcome; if (current?.agentTask || current?.ownerReturnClaimId || current?.trackOwnerAssignmentReview) { current.pendingTools?.delete(use.id); current.pendingAssignmentReviews?.delete(use.id); if (!use.id || use.denied === true) current.returnBlocked = true;
             // S2.56: a failed command used to block the whole return, so one failed search or one refused start killed every retry. Only a failure that could have left an effect blocks it.

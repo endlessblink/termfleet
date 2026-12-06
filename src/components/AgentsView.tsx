@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup } from "../lib/botsDirectory";
+import { OPEN_BOT_EVENT, OPEN_CLEANUP_EVENT, takePendingBot, takePendingCleanup, OPEN_CREATE_BOT_EVENT, takePendingCreateBot } from "../lib/botsDirectory";
+import { terminalPaneIdsOf, useWorkspaceStore } from "../stores/workspace";
+import { focusTerminal } from "../lib/terminalNavigationActions";
 import { forwardFileDrops } from "../lib/agentsFileDrop";
 // The agent list and chat, built into TermFleet. It is the same page the phone
 // uses, so both always look and behave alike. It signs itself in (this machine
 // only) and needs no address to type.
-const AGENTS_URL = "http://127.0.0.1:7810/embed";
+const AGENTS_ORIGIN = "http://127.0.0.1:7810";
+const AGENTS_URL = AGENTS_ORIGIN + "/embed";
 
 // After this long without the page, offer to open it again (it keeps loading meanwhile).
 const SLOW_LOAD_MS = 45_000;
@@ -54,6 +57,24 @@ export function AgentsView() {
   // Files dragged from the file manager reach the chat box under the pointer.
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   useEffect(() => forwardFileDrops(() => frameRef.current), []);
+  useEffect(() => {
+    const onShowMap = (event: MessageEvent) => {
+      if (event.source !== frameRef.current?.contentWindow || event.origin !== AGENTS_ORIGIN) return;
+      const id: unknown = event.data?.termfleetShowTerminal;
+      if (typeof id !== "string") return;
+      const store = useWorkspaceStore.getState();
+      for (const tab of store.tabs) {
+        // A daemon session created from the wizard exists before its native pane is mounted.
+        const paneId = terminalPaneIdsOf(tab.splitLayout).find(candidate => `terminal-${tab.id}-${candidate}` === id);
+        if (!paneId) continue;
+        store.setWorkspaceMode("canvas");
+        focusTerminal(tab.id, paneId);
+        return;
+      }
+    };
+    window.addEventListener("message", onShowMap);
+    return () => window.removeEventListener("message", onShowMap);
+  }, []);
   // Right after a restart the page can take a minute or more to arrive, and the empty
   // frame painted plain white (Noam 2026-10-20, a blank Agents view). Keep the frame
   // hidden behind a short note until it has loaded. A slow load is never restarted on
@@ -61,6 +82,18 @@ export function AgentsView() {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [slow, setSlow] = useState(false);
+  const flushCreateBot = () => {
+    const frame = frameRef.current?.contentWindow;
+    if (!frame) return;
+    const request = takePendingCreateBot();
+    if (request) frame.postMessage({ termfleetDesktop: request }, AGENTS_ORIGIN);
+  };
+  useEffect(() => {
+    if (!loaded) return;
+    window.addEventListener(OPEN_CREATE_BOT_EVENT, flushCreateBot);
+    flushCreateBot();
+    return () => window.removeEventListener(OPEN_CREATE_BOT_EVENT, flushCreateBot);
+  }, [loaded]);
   useEffect(() => {
     if (loaded) return;
     setSlow(false);
@@ -85,7 +118,11 @@ export function AgentsView() {
         ref={frameRef}
         title="Agents"
         src={src}
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          frameRef.current?.contentWindow?.postMessage({ termfleetDesktop: "single-create-entry" }, AGENTS_ORIGIN);
+          setLoaded(true);
+          flushCreateBot();
+        }}
         style={{ width: "100%", height: "100%", border: 0, display: "block", background: "transparent", visibility: loaded ? "visible" : "hidden" }}
         allow="clipboard-read; clipboard-write; microphone"
       />

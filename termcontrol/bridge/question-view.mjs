@@ -110,3 +110,13 @@ export function cardLink(raw, opts) {
   if (/^(?:localhost|127\.0\.0\.1):\d+/i.test(s)) return `http://${s}`;
   return viewHref(s, opts);
 }
+
+/** Rewrite markdown links to local preview files (`[label](/abs/path.html)` or `[label](</path with spaces/file.png>)`) into live signed `/view/` links. */
+export function rewriteLocalViewLinks(text, opts) {
+  return String(text || '').replace(/\[([^\]]+)\]\((?:<([^>\n]+)>|([^)\s]+))\)/g, (full, label, bracketed, bare) => {
+    const target = (bracketed ?? bare ?? '').trim();
+    if (!target || /^(?:https?:\/\/|\/view\/)/i.test(target)) return full;
+    const href = viewHref(target, opts);
+    return href ? `[${label}](${href})` : full;
+  });
+}

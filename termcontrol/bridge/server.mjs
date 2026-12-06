@@ -37,13 +37,17 @@ import { createFileContinuationRunner, canResumeFileContinuationOwner } from './
 import { linkObservedHelper } from './helper-link.mjs';
 import { getTokenSummary } from './token-monitor.mjs';
 import { canvasSidebarView, listPanes, reconcileLivePanes, readWorkspace, inventoryVersion } from './inventory.mjs';
-import { rolloutForStart, promptToken, completionLifecycle } from './adapters/codex.mjs';
+import { rolloutForStart, promptToken, completionLifecycle, messageFromRecord } from './adapters/codex.mjs';
+import { TERMINAL_SEARCH_MAX_PANES, TERMINAL_SEARCH_MAX_RESULTS, terminalSearchQuery, terminalMessageHits } from './terminal-search.mjs';
+import { codexTerminalSearchSources } from './terminal-search-sources.mjs';
+import { readTerminalSearchTail } from './terminal-search-tail.mjs';
 import { claudeTranscript, PATHS } from './paths.mjs';
 import { readFeed } from './feed.mjs';
 import { handleAuthRoutes, currentUser as authenticatedUser, requireAuth, isLocalRecoveryRequest } from './auth.mjs';
 import { ownerUser } from './accounts.mjs';
 import { SiteConsentHost, discoverSiteConsentServers } from './site-consent-host.mjs';
 import { createSiteConsentHttp } from './site-consent-http.mjs';
+import { createOwnerNoteHost } from './plan-owner-note-host.mjs';
 import { createSiteConsentLaunch, localConsentPreparation, CONSENT_BOT } from './site-consent-launch.mjs';
 import { findOwnerWords } from './owner-words.mjs';
 import { checkStalledBots } from './stall-wake.mjs';
@@ -51,7 +55,7 @@ import { durationsFromBots, usualMinutes } from './eta.mjs';
 import { agentLabel, isPlainPurpose } from '../app/housekeeping.mjs';
 import { checkCanary, readCanary, CANARY_EVERY_MS } from './canary.mjs';
 import { sendToPane, answerPrompt, answerScreenChoice, sendCustomAnswer, sendKey, liveSessionIds, toggleMultiChoice, submitMultiChoice, answerMultiChoice, inputBoxText } from './send.mjs';
-import { inputReach } from './agent-input.mjs';
+import { inputReach, phoneInputReach } from './agent-input.mjs';
 import { normalizeStartupPolicy } from './startup-policy.mjs';
 import { buildWhereWeStand } from './where-we-stand.mjs';
 import { requestClose } from '../../scripts/lib/close-request.mjs';
@@ -85,10 +89,11 @@ import { findMedia } from './bot-questions.mjs';
 import { withSleepingLives, sweepSleep, sleepPane, wakePane, workProcesses, treeRss, readSettings, writeSettings, listSleeping, isSleeping as sleepMarked, setKeepAwake, isKeepAwake, sleepVerdict } from './sleep.mjs';
 import { filesIn, matchFiles } from './files.mjs';
 import { resolveLocalImage, resolveLocalFile } from './local-image.mjs';
-import { resolveView } from './question-view.mjs';
+import { resolveView, rewriteLocalViewLinks } from './question-view.mjs';
 import { PASTE_ROOTS, readCopiedPictureFiles } from './clipboard-files.mjs';
 import { projectCatalog, resolveProject, projectLaunchArgs, projectLaunchReady, projectLaunchCapabilityPath, PROJECT_PROVIDERS, legacyProjectChoice } from './projects.mjs';
 import { spawnArgs } from './spawn.mjs';
+import { mobileLaunchReceipts, validMobileAttempt } from './mobile-launch-receipts.mjs';
 import { applyEnglishTerms } from './english-terms.mjs';
 import { transcribe, prepareTranscriber, recentTranscriptionTimings, MAX_AUDIO_BYTES } from './transcribe/index.mjs';
 import { readWordFixes, addWordFix, removeWordFix, applyWordFixes, wordFixHint } from './word-fixes.mjs';
@@ -147,6 +152,7 @@ import { createDeliveryReconciler, createDeliveryObserver } from './delivery-rec
 import { createTerminalHealth, healthPanes, recoverTerminal, HEALTH_INTERVAL_MS } from './terminal-health.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const phoneLaunch = mobileLaunchReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(),'.config','termcontrol'),'mobile-launch-receipts'));
 const automaticConfig = process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config/termcontrol');
 const automatic = createAutomaticActionBarrier({file:path.join(automaticConfig,'automatic-actions.paused'),
   operationsDir:path.join(automaticConfig,'automatic-operations'),
@@ -159,12 +165,13 @@ const automaticTimeout = (action, ms, label) => automatic.schedule(action, {ms,l
   set:setTimeout,clear:clearTimeout,onError:error=>console.error(`[automatic ${label}]`,error.message)});
 const maintenanceAdmission = createMaintenanceAdmission();
 const currentUser = (req) => authenticatedUser(req, { readOnly: maintenanceAdmission.snapshot().sealed });
+const ownerNoteHost = await createOwnerNoteHost({currentUser,maintenanceAdmission});
 let maintenanceDrain = null;
 const actionEvidenceRuntime = { pid: process.pid, loaded_at: new Date().toISOString(), get automatic_actions(){return {...automatic.status(),maintenance:maintenanceDrain};},
   get maintenance_admission(){const automaticNow=automatic.status();return {...maintenanceAdmission.snapshot(),
     registered_callbacks_active:automaticNow.active.length, retained:automaticNow.retained.length, deliveries:automaticNow.deliveries.length, timers:automaticNow.timers,
     bot_replies:bots.running.size, bot_sides:[...bots.sides.values()].filter(side=>side.busy).length};},
-  source_sha256: createHash('sha256').update(['start-requests.mjs', 'bot-start-route.mjs', '../../scripts/lib/child-task.mjs', '../../scripts/lib/start-door.mjs', '../../scripts/termfleet-child.mjs', 'owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', 'chat-store.mjs', 'chat-record.mjs', 'bot-run.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs', 'helper-result-report.mjs', 'codex-engine.mjs', 'engine-turn-recovery.mjs', 'bot-engine-spec.mjs', 'completion-observation.mjs', 'push.mjs', 'push-delivery.mjs', 'push-routes.mjs', 'push-presentation-contract.mjs', 'push-pickup.mjs', '../app/sw.js', '../app/notification-registration.mjs', 'engine-execution.mjs', 'bot-result-publication.mjs', 'owner-request-admission.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
+  source_sha256: createHash('sha256').update(['start-requests.mjs', 'mobile-launch-receipts.mjs', 'bot-start-route.mjs', '../../scripts/lib/child-task.mjs', '../../scripts/lib/start-door.mjs', '../../scripts/termfleet-child.mjs', 'owner-exclusive-launch.mjs', 'owner-launch-profile.mjs', 'owner-checked-report.mjs', 'owner-report-recovery.mjs', 'owner-report-diagnostics.mjs', 'plan-completion.mjs', '../../scripts/lib/plan-progress-recipe.mjs', '../../scripts/lib/private-process-boundary.mjs', '../../scripts/lib/private-check-gate.mjs', 'agent-input.mjs', 'owner-report-source.mjs', 'owner-report-intent.mjs', 'owner-report-dispatcher.mjs', '../../scripts/lib/owner-report-client.mjs', 'automatic-bot-delivery.mjs', 'invariants.mjs', '../../scripts/health-watcher.mjs', '../../scripts/link-check.mjs', '../../scripts/lib/health-watch.mjs', 'helper-stop.mjs', '../../scripts/lib/deployed-reply-producer.mjs', '../../scripts/lib/deployed-reply-evidence.mjs', '../../scripts/collect-deployed-reply.mjs', '../../scripts/lib/branch-disposition.mjs', '../../scripts/lib/team-close.mjs', '../../scripts/lib/parallel-worktree.mjs', '../../scripts/lib/helper-close-disposition.mjs', '../../scripts/lib/helper-history.mjs', '../../scripts/lib/owner-assignment.mjs', '../../scripts/lib/question-task-binding.mjs', '../../scripts/lib/owner-assignment-client.mjs', '../../scripts/termfleet-team.mjs', '../app/internal-message.mjs', 'server.mjs', 'reply-contract.mjs', '../app/reply-content.mjs', 'bot-checklist.mjs', 'folder-access.mjs', 'work-order.mjs', 'chat-store.mjs', 'chat-record.mjs', 'bot-run.mjs', '../../scripts/lib/reliability-gate.mjs', '../../scripts/lib/reliability-intake.mjs', '../../scripts/lib/fix-proof.mjs', 'maintenance-admission.mjs', 'auth.mjs', 'bot-artifacts.mjs', 'feed.mjs', 'progress-publication.mjs', 'bots.mjs', 'bot-testing.mjs', 'coordination-reports.mjs', 'coordination-report-recovery.mjs', 'release-installation.mjs', 'side-reply.mjs', 'events-db.mjs', 'action-evidence.mjs', 'compact-action-evidence.mjs', 'token-monitor.mjs', 'provider-context.mjs', 'readable-replies.mjs', 'requirements.mjs', 'helper-link.mjs', '../../scripts/lib/bot-caller.mjs', 'bot-events.mjs', 'helper-completions.mjs', 'helper-completion-observer.mjs', 'owner-follow-completion.mjs', 'helper-manual-return.mjs', 'interactive-questions.mjs', '../app/interactive-question-contract.mjs', 'question-context.mjs', '../app/internal-check-state.mjs', 'helper-continuation.mjs', 'helper-continuation-diagnostics.mjs', 'continuation-review-authority.mjs', 'continuation-review-observer.mjs', 'continuation-file-authority.mjs', 'continuation-file-runner.mjs', '../../scripts/lib/restricted-cli-profile.mjs', 'assignment-scope-intake.mjs', 'authenticated-scope-intake.mjs', 'bot-requirements-command.mjs', '../../scripts/lib/requirements-advisory.mjs', 'waiting.mjs', 'adapters/codex.mjs', 'send.mjs', 'delivery-reconciliation.mjs', 'bot-questions.mjs', 'send-once.mjs', 'orchestrate.mjs', '../../scripts/lib/agent-status-paths.mjs', 'held-messages.mjs', 'session-status.mjs', 'helper-recovery.mjs', 'idle-cleanup.mjs', 'automation-pause.mjs', 'rooms.mjs', 'routines.mjs', 'bot-batch.mjs', 'bot-close.mjs', 'bot-batch-snapshot.mjs', 'helper-result-report.mjs', 'codex-engine.mjs', 'engine-turn-recovery.mjs', 'bot-engine-spec.mjs', 'completion-observation.mjs', 'push.mjs', 'push-delivery.mjs', 'push-routes.mjs', 'push-presentation-contract.mjs', 'push-pickup.mjs', '../app/sw.js', '../app/notification-registration.mjs', 'engine-execution.mjs', 'bot-result-publication.mjs', 'owner-request-admission.mjs'].map(name => fs.readFileSync(path.join(here, name), 'utf8')).join('\n')).digest('hex') };
 const appDir = process.env.TC_APP_DIR || path.join(here, '..', 'app');
 const choiceReceipts = new ChoiceReceipts(path.join(process.env.TC_CONFIG_DIR || path.join(os.homedir(), '.config', 'termcontrol'), 'choice-receipts.json'));
 // The deployed provider form needs consented acceptance before this path opens.
@@ -336,7 +343,7 @@ async function buildCurrentPanes() {
         live: pane.sessionAuthority ? pane.sessionViewV2.lifecycle : life.producing ? 'producing' : pane.turn === 'waiting' ? 'waiting' : 'quiet',
         // The fleet only needs enough information to lead the operator to the
         // right terminal. The full prompt and choices stay in /api/feed.
-        attention: ask ? { kind: ask.kind, title: ask.title } : null,
+        attention: ask ? { kind: ask.kind, title: ask.title, ...(ask.kind==='question' && ask.id ? { questionId: ask.id } : {}) } : null,
         ...(life.sleeping ? { sleeping: true, sleptAt: life.sleptAt, live: 'sleeping', turn: 'idle', producing: false } : {}),
         keepAwake: isKeepAwake(p.id),
       }, { reachable, byId });
@@ -1394,6 +1401,7 @@ const handle = async (req, res) => {
     if (made.error) return json(res, 400, made);
     return json(res, 200, { ok: true, ...made, ...subfolders(made.folder) });
   }
+  if (await ownerNoteHost(req,res,url)) return;
   if (await handlePushRoutes(req, res, url, { push, readJson, json, maintenanceAdmission, currentUser })) return;
   // The shared skill library (TF-096 part 8): bots suggest, the operator approves.
   // The bots' browser (TF-096 part 8): watch from the phone, teach a task at the PC.
@@ -1449,7 +1457,31 @@ const handle = async (req, res) => {
   }
   if (url.pathname === '/api/search' && req.method === 'GET') {
     const q = String(url.searchParams.get('q') || '').slice(0, 200);
-    return json(res, 200, { hits: q.trim() ? bots.search(q) : [] });
+    const hits = q.trim() ? bots.search(q) : [];
+    if (url.searchParams.get('terminal') !== '1') return json(res, 200, { hits });
+    const ownerId = ownerUser()?.id;
+    if (!ownerId || currentUser(req)?.id !== ownerId) return json(res, 403, { error: 'Owner access required.' });
+    res.setHeader('Cache-Control', 'no-store');
+    const query = terminalSearchQuery(q);
+    if (!query) return json(res, 200, { hits, terminalHits: [] });
+    const { panes } = await currentPanes();
+    const eligible = panes.filter(p => p.provider === 'codex' && typeof p.sessionId === 'string');
+    const count = new Map();
+    for (const p of eligible) {
+      const key = p.sessionId.toLowerCase();
+      count.set(key, (count.get(key) || 0) + 1);
+    }
+    const selected = eligible.filter(p => count.get(p.sessionId.toLowerCase()) === 1)
+      .slice(0, TERMINAL_SEARCH_MAX_PANES);
+    const sources = codexTerminalSearchSources(PATHS.codexSessions, selected.map(p => p.sessionId));
+    const terminalHits = selected.flatMap(p => {
+      const source = sources.get(p.sessionId.toLowerCase());
+      if (!source) return [];
+      const events = readTerminalSearchTail(PATHS.codexSessions, source)
+        .map(record => { try { return messageFromRecord(record); } catch { return null; } }).filter(Boolean);
+      return terminalMessageHits({ paneId: p.id, events, query });
+    }).slice(0, TERMINAL_SEARCH_MAX_RESULTS);
+    return json(res, 200, { hits, terminalHits });
   }
   // Bot groups: a bot answers in a group only when Noam tags it (@name or @all).
   if (url.pathname === '/api/bot-groups' && req.method === 'GET') return json(res, 200, { groups: bots.groups.list() });
@@ -1517,7 +1549,19 @@ const handle = async (req, res) => {
     if (view) view.tryNow = tryNowItems(itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items);
     // Noam 2026-10-23: the per-item list sits under a finished reply's Details toggle, not in its text.
     if (view) { try { view.details = replyDetails(view.messages, itemsView({ source: `bot:${view.bot.id}`, includeClosed: true }).items); } catch { view.details = {}; } }
-    if (view) view.messages = projectBotArtifacts(bots.read(view.bot.id), view.messages);
+    if (view) {
+      const botRecord = bots.read(view.bot.id);
+      const botRoots = botRecord?.cwd ? [botRecord.cwd] : null;
+      view.messages = projectBotArtifacts(botRecord, view.messages).map((m) => {
+        if (m?.helperObservation && typeof m.text === 'string') return { ...m, viewText: rewriteLocalViewLinks(m.text) };
+        if (botRoots && m?.role === 'bot' && typeof m.text === 'string') {
+          const base = typeof m.renderText === 'string' ? m.renderText : m.text;
+          const rewritten = rewriteLocalViewLinks(base, { roots: botRoots });
+          if (rewritten !== base) return { ...m, renderText: rewritten };
+        }
+        return m;
+      });
+    }
     // The task cards in the chat show only what the record has: start and finish times and the bot's stored check, if any.
     if (view) { try { view.taskCards = taskCardFacts(bots.read(view.bot.id)?.helperEvents); } catch { view.taskCards = {}; } }
     return json(res, view ? 200 : 404, view || { error: 'That bot no longer exists.' });
@@ -1845,7 +1889,7 @@ const handle = async (req, res) => {
     const transcriptAsk = pendingAsk(pane, { screen });
     const ask = transcriptAsk || screenPermissionAsk(pane, screen);
     return json(res, 200, {
-      pane,
+      pane: { ...pane, inputReach: phoneInputReach(pane) },
       version: appVersion(),
       live: pane.live,
       producing: pane.producing,
@@ -1867,6 +1911,15 @@ const handle = async (req, res) => {
 
   // Start a new agent in a project folder the fleet already knows. It appears
   // as a normal visible card in TermFleet; nothing existing is touched.
+  if (url.pathname === '/api/spawn' && req.method === 'GET') {
+    res.setHeader('Cache-Control','no-store');
+    const attempt = url.searchParams.get('attemptId');
+    if (!validMobileAttempt(attempt)) return json(res,400,{error:'Invalid launch attempt.'});
+    try {
+      const saved=phoneLaunch.get(currentUser(req).id,attempt);
+      return saved ? json(res,saved.status,saved.body) : json(res,404,{uncertain:true});
+    } catch { return json(res,503,{uncertain:true}); }
+  }
   if (url.pathname === '/api/spawn' && req.method === 'POST') {
     let raw='';for await (const chunk of req){raw+=chunk;if(raw.length>16384)return json(res,413,{error:'Request too large.'});}
     maintenanceAdmission.assertCurrent(req);
@@ -1891,6 +1944,18 @@ const handle = async (req, res) => {
     }
     const {execFile}=await import('node:child_process');
     maintenanceAdmission.assertCurrent(req);
+    let attempt;
+    if(body.attemptId!==undefined){
+      if(!validMobileAttempt(body.attemptId))return json(res,400,{error:'Invalid launch attempt.'});
+      try{attempt=phoneLaunch.reserve(currentUser(req).id,body.attemptId,[provider,project?.id??legacy?.mapGroupId,project?.cwd??legacy?.cwd,task]);}
+      catch{return json(res,503,{uncertain:true});}
+      if(attempt.replay)return json(res,attempt.replay.status,attempt.replay.body);
+    }
+    const respond=(status,result, safeError=false)=>{
+      try{attempt?.settle(status,{...result,safeError});}
+      catch{return json(res,503,{uncertain:true});}
+      return json(res,status,result);
+    };
     const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tc-spawn-'));const file=path.join(dir,'task.md');
     fs.writeFileSync(file,task,{mode:0o600});
     const args=legacy?spawnArgs(legacy,provider,file):projectLaunchArgs(project,provider,file);
@@ -1907,10 +1972,10 @@ const handle = async (req, res) => {
           'duplicate-request':'This launch has already been handled. Check TermFleet.',
           'start-failed':'The terminal was created but the agent did not start. Check TermFleet before retrying.',
         };
-        return json(res,502,{error:known[out.reason] || (stderr||err.message||'Could not start the agent.').toString().slice(0,300),uncertain:Boolean(out.childPaneId) || !out.reason});
+        return respond(502,{error:known[out.reason] || (stderr||err.message||'Could not start the agent.').toString().slice(0,300),uncertain:Boolean(out.childPaneId) || !out.reason},Boolean(known[out.reason]));
       }
-      if(out.ok!==true || !out.childPaneId)return json(res,502,{error:'The new terminal was not confirmed. Check TermFleet before retrying.',uncertain:true});
-      return json(res,200,{ok:true,childPaneId:out.childPaneId});
+      if(out.ok!==true || !out.childPaneId)return respond(502,{error:'The new terminal was not confirmed. Check TermFleet before retrying.',uncertain:true});
+      return respond(200,{ok:true,childPaneId:out.childPaneId});
       } catch (error) { reject(error); } finally { resolve(); }
       });
     });
@@ -1983,7 +2048,10 @@ const handle = async (req, res) => {
         return json(res, 404, { error: 'That terminal has been closed.', stale: true, notSent: true });
       }
 
+      const mobileReach=phoneInputReach(pane);
+      const refuseShared=()=>({error:'Use the original terminal on your computer to send to this Codex session.',notSent:true,code:'shared-shell'});
       if (payload.key) {
+        if(mobileReach.code==='shared-shell')return json(res,409,refuseShared());
         const result = await sendKey(pane, payload.key);
         return json(res, result.error ? 400 : 200, result);
       }
@@ -2090,7 +2158,7 @@ const handle = async (req, res) => {
       const active = pendingAsk(pane, {screen}) || screenPermissionAsk(pane,screen);
       if (active) return json(res,409,{error:'A question is open. Use its choices or Write my answer so your reply reaches the right field.'});
 
-      const result = await sendOnce(payload.sendId, payload.text, () => sendToPane(pane, payload.text, { force: Boolean(payload.force) }), {scope:pane.id});
+      const result = await sendOnce(payload.sendId, payload.text, () => mobileReach.code==='shared-shell' ? refuseShared() : sendToPane(pane, payload.text, { force: Boolean(payload.force) }), {scope:pane.id});
       return json(res, result.error && !result.busy ? 400 : 200, result);
   }
 
@@ -2386,6 +2454,7 @@ async function shutdownGracefully(reason, { exitCode = 0, graceMs = 10000 } = {}
   if (unfinished.length) console.log(`[bridge] ${unfinished.length} bot reply still running; it is re-run after the restart`);
   stopping = true;   // only now is new admission refused
   
+  ownerNoteHost.close?.();
   server.close();
   for (const res of streams) { try { res.write('retry: 1000\n\n'); res.end(); } catch { /* already gone */ } }
   const deadline = Date.now() + graceMs;
@@ -2476,6 +2545,7 @@ server.keepAliveTimeout = 120_000;
 server.headersTimeout = 125_000;
 
 server.listen(PORT, HOST, () => {
+  ownerNoteHost.listen?.();
   console.log(`TermControl bridge on http://${HOST}:${PORT}`);
   if (HOST === '127.0.0.1') console.log('(set TC_HOST=0.0.0.0 to open it from your phone on the same network)');
 });

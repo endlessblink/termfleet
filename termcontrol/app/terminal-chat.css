@@ -1,8 +1,9 @@
 /* Approved soft terminal chat; native renderers, identity icons and controls remain unchanged. */
-body.chat:not(.bot-view) main{max-width:760px;padding:24px 24px 20px}
+body.chat:not(.bot-view) main{max-width:860px;padding:24px 24px 20px}
 body.chat:not(.bot-view) main .msg{margin-bottom:26px}
 body.chat:not(.bot-view) main .rich{line-height:1.7}
-body.chat:not(.bot-view) .composer{margin-bottom:14px}
+body.chat:not(.bot-view) .composer{max-width:640px;margin-bottom:14px}
+body.chat:not(.bot-view) .composer button.send{border-radius:50%!important}
 /* Reserve both toolbar rows before the terminal list. */
 .fleet-content[data-tab=terminals]>*{order:2}
 .fleet-content[data-tab=terminals]>:is(.fleet-tabs,.waiting-panel,.usage-line){order:0}
@@ -40,4 +41,150 @@ body.chat:not(.bot-view) .composer{margin-bottom:14px}
  body.chat:not(.bot-view) header .sub{margin-top:6px;line-height:1.5}
  body.chat:not(.bot-view) main{padding:20px 12px 16px}
  body.chat:not(.bot-view) main .msg{margin-bottom:22px}
+}
+
+/* Mobile controls reuse the existing TermControl colors and typography. */
+.mobile-session-controls{display:none}
+@media(max-width:600px){
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta){min-height:68px;height:auto;padding:10px 56px 8px;padding-inline-end:56px;border-bottom:1px solid var(--line);background:var(--bg)}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta) h1{min-height:32px;gap:8px}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta) .chat-project{font-size:15px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta) .sub{margin-top:2px;font-size:12px;line-height:1.45;color:var(--muted)}
+ header:has(.mobile-session-controls):has(.terminal-header-meta) :is(.headlive.quiet,.headtail,.theme-toggle,#nav .chat-step){display:none}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta) #nav .back{inset-block-start:0;bottom:auto}
+ body.chat:not(.bot-view):has(header .mobile-session-controls) main{padding-inline:16px}
+ body.chat:not(.bot-view) header:has(.terminal-header-meta) .mobile-session-controls{display:grid;place-items:center;position:absolute;inset-inline-end:8px;inset-block-start:7px;width:44px;height:44px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);font:500 12px/1.15 var(--ui);cursor:pointer}
+}
+#mobile-session-sheet{position:fixed;inset:auto 0 0;width:min(100%,560px);max-width:100%;max-height:85dvh;margin:0 auto;padding:16px 16px max(16px,env(safe-area-inset-bottom));background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px 18px 0 0;font-family:var(--ui)}
+#mobile-session-sheet::backdrop{background:#0009}
+#mobile-session-sheet .mobile-session-titlebar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#mobile-session-sheet h2{font:500 16px var(--ui);margin:0}
+#mobile-session-sheet button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:start;min-height:44px;padding:8px 10px;border:0;border-radius:8px;background:none;color:inherit;font:14px var(--ui);cursor:pointer}
+#mobile-session-sheet button:hover,#mobile-session-sheet button:focus-visible{background:var(--surface-2)}
+#mobile-session-sheet .mobile-session-titlebar button{width:44px;justify-content:center}
+#mobile-session-sheet button.mobile-session-danger{color:var(--accent);border-top:1px solid var(--line);border-radius:0;margin-top:6px}
+#mobile-session-sheet :is(small,.mobile-session-note){color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+#mobile-session-sheet input{width:100%;min-height:44px;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:14px var(--ui)}
+#mobile-session-sheet form button{width:auto;background:var(--surface-2)}
+
+.mobile-session-state{display:none}
+@media(max-width:600px){
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta):not(.mobile-session-reconnecting) :is(#chat-status,#routines-line){display:none}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta) .mobile-session-state{display:inline-flex;align-items:baseline;gap:.45em;margin-inline:.45em;color:var(--muted)}
+ body.chat:not(.bot-view) .mobile-session-state::before{content:"·"}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls).mobile-session-reconnecting .mobile-session-state{display:none}
+ body.chat:not(.bot-view) header:has(.mobile-session-controls):has(.terminal-header-meta)::after{display:none}
+}
+#mobile-session-sheet .mobile-session-facts:not(:empty){margin:10px 0 14px;padding:10px;border:1px solid var(--line);border-radius:10px}
+#mobile-session-sheet .mobile-session-facts:has(#chat-status:empty):has(#routines-line:empty){display:none}
+#mobile-session-sheet .mobile-session-facts .agentstatus{justify-content:flex-start;text-align:start}
+#mobile-session-sheet .mobile-session-facts .asks-chip summary{display:flex;align-items:center;min-height:44px}
+
+.mobile-session-controls:focus-visible,
+#mobile-session-sheet :is(button,input,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(forced-colors:active){
+ .mobile-session-controls:focus-visible,
+ #mobile-session-sheet :is(button,input,summary):focus-visible{outline-color:Highlight}
+}
+/* Reuse the high-contrast warm accent already used for light-mode priority. */
+:root[data-theme="light"] #mobile-session-sheet button.mobile-session-danger{color:#a9472a}
+@media(forced-colors:active){
+ :root[data-theme="light"] #mobile-session-sheet button.mobile-session-danger{color:ButtonText}
+}
+
+.managed-terminal-entry:not([hidden]){display:block;min-height:44px;width:100%;padding:6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);text-align:start;font:inherit;cursor:pointer}
+.managed-terminal-entry:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+
+/* The same session menu stays reachable at every width. Desktop keeps a short, floating dialog. */
+@media(min-width:601px){
+ body.chat:not(.bot-view) header:has(.terminal-header-meta){min-height:72px;padding-inline-end:108px}
+ body.chat:not(.bot-view) header:has(.terminal-header-meta) .mobile-session-controls{display:grid;place-items:center;position:absolute;inset-inline-end:55px;inset-block-start:10px;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);cursor:pointer}
+ #mobile-session-sheet{inset:0;margin:auto;width:min(420px,calc(100vw - 48px));max-height:min(650px,calc(100dvh - 48px));border-radius:16px}
+}
+body.chat:not(.bot-view) header:has(.terminal-header-meta) .mobile-session-controls:hover{background:var(--surface-2)}
+.fleet-content[data-tab=terminals] .pane .task{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)):has(.task) .row2{display:flex}
+.fleet-content[data-tab=terminals] .pane[data-state=idle]:not(.unread):not(:has(.memfill)):has(.task) .row-state{display:none}
+
+/* Keep one back button by the title. Previous/next stay in Session details. */
+body.chat:not(.bot-view) header:has(.terminal-header-meta) #nav .chat-step{display:none}
+/* Undo the legacy visually-hidden task rule only inside the terminal list. */
+.fleet-content[data-tab=terminals] .pane .row2 .task{position:static;width:auto;height:auto;clip-path:none;font-size:12px;line-height:1.4;color:var(--muted)}
+
+
+/* Keep the translated status, preview and timestamp out of the name's width. */
+.fleet-content[data-tab=terminals] .pane .pane-copy{flex:1;min-width:0}
+.fleet-content[data-tab=terminals] .pane .row2{flex-wrap:wrap;column-gap:8px;row-gap:3px}
+.fleet-content[data-tab=terminals] .pane .row2 .task{
+ display:block;flex:1 0 100%;max-width:100%;white-space:normal;overflow:visible;
+ overflow-wrap:anywhere;text-overflow:clip;text-align:start;-webkit-line-clamp:unset
+}
+.fleet-content[data-tab=terminals] .pane .pane-copy>.when{
+ display:block;max-width:100%;padding-top:3px;white-space:normal;overflow-wrap:anywhere;
+ font-size:11px;color:var(--muted)
+}
+
+/* Approved desktop conversation scale. Do not restyle the native app's outer rails. */
+@media (min-width:1000px) {
+ body.chat {--tf-desktop-measure:640px;--tf-composer-radius:14px;--tf-composer-inset:5px}
+ body.chat:not(.bot-view) #main{
+   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+   padding-inline:0;margin-inline:auto;
+ }
+ body.bot-view #main .bot-feed{
+   box-sizing:border-box;width:100%;max-width:var(--tf-desktop-measure);
+   margin-inline:auto;
+ }
+ body.chat:not(.bot-view) .composer, body.chat.bot-view .composer.bot-composer{
+   box-sizing:border-box;width:min(100%,var(--tf-desktop-measure))!important;max-width:var(--tf-desktop-measure)!important;
+   margin-inline:auto;border-radius:var(--tf-composer-radius);
+ }
+ body.chat .composer:not([data-stop-mode=true]) :is(button.send,.bot-send):not([data-stop=true]){
+   border-radius:calc(var(--tf-composer-radius) - var(--tf-composer-inset))!important;
+   background:transparent;color:var(--accent);border-color:transparent;
+ }
+ body.chat .composer:not([data-stop-mode=true]) :is(button.send,.bot-send):not([data-stop=true]):not(:disabled):is(:hover,:focus-visible){
+   background:var(--surface-2);border-color:var(--line);
+ }
+ body.chat:not(.bot-view) #main :is(pre,code,.msg-link){overflow-wrap:anywhere}
+ body.chat:not(.bot-view) #main .msg:not(.user) .bubble{
+   background:transparent;border-color:transparent;
+ }
+ body.chat:not(.bot-view) #main .msg:not(.user){border-bottom:1px solid var(--line);padding-bottom:14px}
+}
+
+.bot-question .compare-icon,.bot-answered-time{display:none}
+@media(min-width:1000px){
+ body.bot-view #main .bot-feed .bot-question .bot-q-link{
+   display:inline-grid;place-items:center;justify-self:end;
+   width:36px;height:36px;min-height:36px;padding:0;
+   border:1px solid var(--line);border-radius:7px;background:transparent;
+   color:var(--muted);text-decoration:none;
+ }
+ body.bot-view #main .bot-feed .bot-question .bot-q-link:is(:hover,:focus-visible){
+   background:var(--surface-2);color:var(--text);outline:1px solid var(--muted);outline-offset:2px;
+ }
+ body.bot-view #main .bot-feed .bot-q-link::after,
+ body.bot-view #main .bot-feed .bot-q-link .compare-text{display:none}
+ body.bot-view #main .bot-feed .bot-q-link .compare-icon{display:block;width:17px;height:17px}
+ body.bot-view #main .bot-feed .msg:has(.bot-answered-time) .bubble .msg-seen.answered{display:none}
+ body.bot-view #main .bot-feed .msg>.msg-time:has(.bot-answered-time){display:inline-flex;align-items:center;gap:8px;margin-block-end:6px}
+ body.bot-view #main .bot-feed .msg .bot-answered-time{display:inline;color:var(--muted);font-size:11px;line-height:1}
+}
+
+.terminal-list-empty svg{display:none}
+@media(min-width:1000px){
+ .fleet-content[data-tab=terminals] .terminal-list-empty{
+   display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+   padding:0 12px;margin:20px 0 14px;text-align:start;color:var(--muted);
+ }
+ .fleet-content[data-tab=terminals] .terminal-list-empty svg{display:block;width:18px;height:18px}
+ .fleet-content[data-tab=terminals] .terminal-list-empty strong{font-size:13px;font-weight:550;color:var(--text)}
+ .fleet-content[data-tab=terminals] .terminal-list-empty span{font-size:12px}
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet{
+   background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin-block:0;
+ }
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet>.projhead{min-height:40px;padding:7px 12px;color:var(--muted);gap:8px}
+ .fleet-content[data-tab=terminals] .archive-desktop-quiet>.projhead .list-more{margin-inline-start:auto}
 }

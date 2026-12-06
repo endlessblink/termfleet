@@ -4,14 +4,13 @@
 /* Header: the title and a three-part step rail that doubles as a running summary. */
 .new-agent-head { padding: 20px 24px 0; border-bottom: 1px solid var(--border-default); }
 .new-agent-head h2 { margin: 0 0 16px; font-size: 18px; font-weight: 500; }
-.new-agent-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.new-agent-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.new-agent-steps li { position: relative; min-width: 0; }
 .new-agent-dialog .new-agent-steps button { position: relative; display: grid; gap: 2px; width: 100%; padding: 0 0 14px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.new-agent-steps button::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--border-default); transition: background-color 200ms ease-out; }
-.new-agent-steps [data-state="done"] button::after { background: var(--border-default); }
-.new-agent-steps [data-state="current"] button::after { background: var(--accent-fill); }
+.new-agent-steps [data-state="current"]::after { content: ""; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--accent-fill); pointer-events: none; }
 .new-agent-step-label { font-size: 12px; font-weight: 400; color: var(--text-3); }
 .new-agent-steps [data-state="current"] .new-agent-step-label { color: var(--text-2); }
-.new-agent-step-value { overflow: hidden; font-size: 13px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
+.new-agent-step-value { min-block-size: 1.25em; overflow: hidden; font-size: 13px; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }
 .new-agent-steps [data-state="current"] .new-agent-step-value { color: var(--text-1); }
 .new-agent-steps [data-state="todo"] .new-agent-step-value { color: var(--text-disabled); }
 .new-agent-dialog .new-agent-steps button:hover:not(:disabled) { background: none; }
@@ -31,7 +30,7 @@
 .new-agent-agent { position: relative; display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 104px; padding: 14px 8px 12px; border: 1px solid var(--border-default); border-radius: 14px; background: transparent; cursor: pointer; text-align: center; transition: border-color 150ms ease-out, color 150ms ease-out; }
 .new-agent-agent:hover { border-color: var(--border-strong); }
 .new-agent-agent[data-checked] { background: transparent; border-color: var(--accent-fill); }
-.new-agent-agent:has(input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring-color); outline-offset: var(--focus-ring-offset); }
+.new-agent-agent:has(input:focus-visible) { outline: 1px dashed var(--text-2); outline-offset: 2px; }
 .new-agent-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 0; background: transparent; border: 0; color: var(--text-1); }
 .new-agent-agent[data-provider="codex"] .new-agent-mark, .new-agent-mark[data-provider="codex"] { color: #e8e8ea; }
 .new-agent-agent[data-provider="opencode"] .new-agent-mark, .new-agent-mark[data-provider="opencode"] { color: #c9c9ce; }
@@ -101,7 +100,6 @@
 .new-agent-actions { display: flex; gap: 8px; }
 .new-agent-dialog .new-agent-primary { min-width: 112px; height: 40px; padding: 0 18px; border: 1px solid var(--btn-primary-border); border-radius: 12px; background: var(--btn-primary-bg); color: var(--btn-primary-fg); font-size: 14px; font-weight: 500; }
 .new-agent-dialog .new-agent-primary:hover { background: var(--btn-primary-bg-hover); border-color: var(--btn-primary-border-hover); }
-.new-agent-dialog .new-agent-primary:hover:not(:disabled) { background: var(--accent-hi); }
 .new-agent-dialog .new-agent-back { border-color: transparent; background: none; color: var(--text-2); }
 .new-agent-actions > button:not(.new-agent-primary) { border-color: transparent; color: var(--text-2); }
 
@@ -110,3 +108,7 @@
 @keyframes new-agent-step { from { opacity: 0; transform: translateX(10px); } }
 @media (prefers-reduced-motion: reduce) { .new-agent-backdrop, .new-agent-dialog, .new-agent-pane { animation: none; } }
 @media (max-width: 560px) { .new-agent-agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } .new-agent-option { grid-template-columns: 1fr; gap: 6px; } }
+
+.new-agent-type { display: grid; gap: 10px; }
+.new-agent-type button { display: grid; gap: 4px; justify-items: start; text-align: start; padding: 12px 14px; }
+.new-agent-type small { color: var(--text-2); font-weight: 400; }

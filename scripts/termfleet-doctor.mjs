@@ -142,6 +142,26 @@ if (existsSync(webviewStorageDir)) {
   }
 }
 
+  const ledgerFile = path.join(os.homedir(), ".local", "share", "termfleet", "requirements", "ledger.jsonl");
+  if (existsSync(ledgerFile)) {
+    try {
+      const raw = readFileSync(ledgerFile, "utf8");
+      if (raw.includes("\0")) {
+        report("fail", "Requirements ledger", `${ledgerFile} contains NUL bytes — bots will refuse owner admission until repaired`);
+      } else {
+        const lines = raw.split("\n");
+        let bad = 0;
+        for (let i = 0; i < lines.length; i++) {
+          if (!lines[i].trim()) continue;
+          try { JSON.parse(lines[i]); } catch { bad++; break; }
+        }
+        if (bad) report("fail", "Requirements ledger", `${ledgerFile} has malformed JSONL — bots will refuse owner admission until repaired`);
+        else report("ok", "Requirements ledger", `${lines.length - 1} event(s), valid JSONL`);
+      }
+    } catch (error) {
+      report("fail", "Requirements ledger", `could not read ${ledgerFile}: ${error.message}`);
+    }
+  }
 if (daemonProcesses.length === 1 && socketListeners.length === 1) {
   report("ok", "Daemon ownership", "one daemon process and one canonical socket listener");
 } else if (daemonProcesses.length === 0 && socketListeners.length === 0) {
@@ -173,16 +193,33 @@ if (daemonExecutable && existsSync(installedBinary)) {
       `the terminal keeper runs code built ${new Date(keeperBuilt).toISOString().slice(0, 16)}Z, the installed release was built ${new Date(dockBuilt).toISOString().slice(0, 16)}Z — keeper-side fixes made in between (terminal text, restore, input) start only after a keeper restart or a reboot`,
     );
   }
+  const requiredDaemonCapabilities = ["managed-agent-effort"];
+  const advertisedDaemonCapabilities = Array.isArray(liveDaemonStatus?.capabilities)
+    ? liveDaemonStatus.capabilities
+    : [];
+  const missingDaemonCapabilities = requiredDaemonCapabilities.filter(
+    (cap) => !advertisedDaemonCapabilities.includes(cap),
+  );
   if (daemonExecutable === realpathSync(installedBinary)) {
     report("ok", "Runtime release alignment", `canonical daemon matches installed release ${daemonExecutable}`);
   } else if (
     liveDaemonStatus?.protocolVersion === supportedDaemonProtocol &&
-    liveDaemonStatus?.reachable === true
+    liveDaemonStatus?.reachable === true &&
+    missingDaemonCapabilities.length === 0
   ) {
     report(
       "info",
       "Runtime release alignment",
       `canonical daemon ${daemonExecutable} is protocol-compatible with dock release ${realpathSync(installedBinary)}; preserving live PTYs without replacement is safe`,
+    );
+  } else if (
+    liveDaemonStatus?.protocolVersion === supportedDaemonProtocol &&
+    liveDaemonStatus?.reachable === true
+  ) {
+    report(
+      "warn",
+      "Runtime release alignment",
+      `canonical daemon ${daemonExecutable} lacks capability [${missingDaemonCapabilities.join(", ")}] expected by dock release ${realpathSync(installedBinary)} — restart the keeper (npm run stop:all, then relaunch from dock) when safe`,
     );
   } else {
     report(
@@ -786,6 +823,23 @@ try {
         ? "agent sessions may read sibling projects (projects folder is in the lean-ctx allowed list)"
         : `agent sessions are fenced to their own project — add "${projectsRoot}" to allow_paths in ${cfgPath}`,
     );
+  }
+}
+
+{
+  // S2.160 (TF-252): an owner message the admission gate held must be with Noam as a question, never resting in silence.
+  const botsDir = path.join(process.env.TERMCONTROL_CONFIG || path.join(os.homedir(), ".config", "termcontrol"), "bots");
+  try {
+    const { heldOwnerMessages } = await import("./lib/held-owner-messages.mjs");
+    const rows = heldOwnerMessages(botsDir);
+    const unreadable = rows.filter((r) => r.error), held = rows.filter((r) => !r.error);
+    const silent = held.reduce((n, r) => n + r.silent, 0), asked = held.reduce((n, r) => n + r.asked, 0);
+    if (silent) report("fail", "Held owner messages", `${silent} message(s) of Noam's held with no question to him (${held.filter((r) => r.silent).map((r) => `${r.id}: ${r.silent}`).join(", ")}) — the bridge asks about them on its next sweep; if this stays, the bridge runs code from before S2.160`);
+    else if (asked) report("info", "Held owner messages", `${asked} held message(s), each waiting on his answer to its own question card`);
+    else report("ok", "Held owner messages", "no owner message is held");
+    if (unreadable.length) report("warn", "Held owner messages", `could not read the chat of ${unreadable.map((r) => r.id).join(", ")}`);
+  } catch (error) {
+    report("warn", "Held owner messages", `not checked: ${String(error?.message || error).slice(0, 160)}`);
   }
 }
 

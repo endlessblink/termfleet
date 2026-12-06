@@ -153,6 +153,39 @@ test('lifecycle return observer preserves publication and the strict verdict eve
   assert.equal(request.claimChecked, true); assert.equal(request.claimPreserved, false);
 });
 
+test('queued batch strict verdict accepts only exact visible body and a single completion block bound to both owners', () => {
+  const ownerBatch = {};
+  const batchDigest = createHash('sha256').update('{}').digest('hex');
+  const expected = BATCH_OWNER_RESULT;
+  const block = '[done: R-4, R-5]';
+  const good = `${expected}\n\n${block}`;
+  const blocked = [
+    `extra prose\n${good}`, `${good}\nextra prose`, `${good}\n\n${block}`,
+    `${expected}\n\n[done: R-4]`, `${expected}\n\n[done: R-4, R-4, R-5]`,
+    `${expected}\n\n[done: R-4, R-6]`, `${expected}\n\n[done: R-5, R-4]`,
+    `${expected.split('\n')[0]}\n\n${block}`,
+  ];
+  function check(text, { accepted, completion, origins = [{requestIds: ['R-4']}, {requestIds: ['R-5']}],
+    digest = batchDigest, error = null }) {
+    const request = { claimId: 'claim', messageId: 'message', batchDigest: digest, origins };
+    const result = { text, error, code: 0 };
+    const returned = lifecycleDiagnostics.observeLifecycleReturn(result, { expected, request,
+      readClaim: () => ({ claimId: 'claim', messageId: 'message', ownerBatch }),
+      readProofs: () => [] });
+    assert.equal(returned, result, 'never rewrite actual publication');
+    assert.equal(request.resultMatched, accepted);
+    assert.equal(request.resultFacts.exactBoundBatchCompletion, completion);
+    assert.doesNotMatch(JSON.stringify(request.resultFacts), /TF_BOT_|\[done:/);
+  }
+  check(good, { accepted: true, completion: true });
+  check(expected, { accepted: true, completion: false });
+  check(good, { accepted: false, completion: true, error: 'failure' });
+  for (const text of blocked) check(text, { accepted: false, completion: false });
+  check(good, { accepted: false, completion: false, digest: '' });
+  check(good, { accepted: false, completion: false, origins: [{requestIds: ['R-4', 'R-5']}, {requestIds: ['R-5']}] });
+  check(good, { accepted: false, completion: false, origins: [{requestIds: ['R-4', 'R-5']}, {requestIds: []}] });
+});
+
 test('lifecycle proof diagnostics preserve each fixed nonce result and refuse symlinks', t => {
   const workspace = fs.mkdtempSync('/tmp/tf-lifecycle-diagnostics-');
   t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
