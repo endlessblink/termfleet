@@ -423,9 +423,10 @@ export function parseBrainLine(provider, line) {
   }
   // Claude now waits for the reset by itself; a bot must not sit in that wait.
   if (o.type === 'system' && limitFrom(o.content || o.message || o.text)) return limitFrom(o.content || o.message || o.text);
-  if (o.type === 'assistant' && (o.isApiErrorMessage || o.error === 'rate_limit' || o.message?.model === '<synthetic>')) {
-    const t = (o.message?.content || []).map((b) => b?.text || '').join(' ');
+  if (o.type === 'assistant' && (o.isApiErrorMessage || o.is_api_error_message || o.error || o.message?.model === '<synthetic>')) {
+    const t = (o.message?.content || []).map((b) => b?.text || '').join(' ').trim();
     if (limitFrom(t)) return limitFrom(t);
+    return { error: t || String(o.error || 'The run failed.') };
   }
   if (o.type === 'assistant') {
     const uses = (o.message?.content || []).filter((b) => b?.type === 'tool_use');

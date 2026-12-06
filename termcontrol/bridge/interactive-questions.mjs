@@ -1,4 +1,4 @@
-import { needsLink } from './bot-questions.mjs';
+import { needsLink, isSystemQuestionCard } from './bot-questions.mjs';
 import { questionStates, withQuestionStates } from './question-state.mjs';
 import { interactiveQuestion, normalizeInteractiveAnswer } from '../app/interactive-question-contract.mjs';
 
@@ -21,6 +21,6 @@ export function validateInteractiveAnswer(messages, questionId, answer) {
   const normalized = normalizeInteractiveAnswer(question, answer);
   if (!normalized.ok) return normalized;
   const original = messages.find(message => message.id === questionId && message.role === 'bot');
-  if (needsLink(original.question)) return { error: 'This question needs its preview link before you can answer.', code: 'preview-required' };
+  if (!isSystemQuestionCard(original) && needsLink(original.question)) return { error: 'This question needs its preview link before you can answer.', code: 'preview-required' };
   return normalized;
 }

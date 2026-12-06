@@ -135,6 +135,9 @@ const BLOCKER_ENDS = 'The bot is free to start an owner request: no running turn
 export const OWNER_HOLD_RESTS_MS = 3 * 60_000;
 export const HELD_SEND = 'Yes, send it anyway';
 export const HELD_DROP = 'No, drop it';
+export const HELD_SEND_HE = 'כן, לשלוח בכל זאת';
+export const HELD_DROP_HE = 'לא, לבטל';
+const HEBREW = /[\u0590-\u05ff]/;
 export const ownerHoldReason = row => row?.ownerAdmission?.hold || row?.ownerAdmissionHold || null;
 /** 'temporary' | 'judgement' | null. Rows held before S2.160 carry no kind and are read by their reason. */
 export const ownerHoldKind = row => {
@@ -145,13 +148,18 @@ export const ownerHoldKind = row => {
 };
 const ownerHeldAt = row => Number(row?.ownerAdmission?.heldAt ?? row?.ownerHeldAt ?? row?.changedAt ?? row?.at) || 0;
 const PLAIN_REASON = [
-  [/no confirmed execution admission/, 'it has no confirmed permission to start work'],
-  [/identity changed|cannot be renewed/, 'it changed after it was saved, so it no longer matches what you sent'],
-  [/receipt/, 'its start could not be confirmed'],
-  [/unavailable/, 'an internal error stopped it from starting'],
-  [/waited more than/, 'it waited more than 3 minutes without the bot becoming free'],
+  [/provider switch/i, 'the bot switched providers while this message was waiting', 'ספק הבוט התחלף בזמן שההודעה חיכתה'],
+  [/expired after 24/i, 'it waited more than 24 hours without starting', 'ההודעה חיכתה יותר מ־24 שעות בלי להתחיל'],
+  [/no confirmed execution admission/, 'it has no confirmed permission to start work', 'אין אישור הפעלה מאומת להודעה הזו'],
+  [/identity changed|cannot be renewed/, 'it changed after it was saved, so it no longer matches what you sent', 'המצב או התוכן השתנו מאז שההודעה נשמרה'],
+  [/receipt/, 'its start could not be confirmed', 'אי אפשר היה לאמת את תחילת ההפעלה'],
+  [/unavailable/, 'an internal error stopped it from starting', 'שגיאה פנימית עצרה את ההפעלה'],
+  [/waited more than/, 'it waited more than 3 minutes without the bot becoming free', 'ההודעה חיכתה יותר מ־3 דקות בלי שהבוט התפנה'],
 ];
-const plainReason = reason => PLAIN_REASON.find(([test]) => test.test(String(reason)))?.[1] || String(reason || 'it could not start');
+const plainReason = (reason, hebrew = false) => {
+  const match = PLAIN_REASON.find(([test]) => test.test(String(reason)));
+  return match ? (hebrew ? match[2] : match[1]) : String(reason || (hebrew ? 'אי אפשר היה להתחיל אותה' : 'it could not start'));
+};
 const clip = (text, n) => { const s = String(text || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 
 /** The one open question about this held waiting row, or null. */
@@ -165,9 +173,12 @@ export function askAboutHeldOwner(bots, id, row) {
   const current = chat.find(r => r.id === row.id && r.entry === 'waiting' && r.state === 'open');
   if (!current || heldOwnerQuestion(chat, current.id)) return null;
   const reason = ownerHoldReason(current);
-  const text = `I could not start this message of yours: "${clip(current.words, 400)}". The reason: ${plainReason(reason)}. Nothing runs until you choose.`;
+  const hebrew = HEBREW.test(String(current.words || '')) || chat.slice(-12).some(r => r.role === 'operator' && HEBREW.test(String(r.text || '')));
+  const text = hebrew
+    ? `לא הצלחתי להתחיל את ההודעה שלך: "${clip(current.words, 400)}". הסיבה: ${plainReason(reason, true)}. שום דבר לא ירוץ עד שתבחר.`
+    : `I could not start this message of yours: "${clip(current.words, 400)}". The reason: ${plainReason(reason, false)}. Nothing runs until you choose.`;
   return bots.append(id, { role: 'bot', text: '', ownerHold: { version: 1, entryId: current.id, messageId: current.of || null, reason },
-    question: { text, options: [HELD_SEND, HELD_DROP] } });
+    question: { text, options: hebrew ? [HELD_SEND_HE, HELD_DROP_HE] : [HELD_SEND, HELD_DROP], system: true } });
 }
 
 function hold(bots, id, entry, reason) {
@@ -376,7 +387,15 @@ function admitEntries(bots, id, leaders) {
   const entry = leaders[0];
   try {
     const group = ownerGroup(bots, id, leaders);
-    if (!group) return hold(bots, id, entry, 'Queued owner identity changed; the saved request needs review.');
+    if (!group) {
+      const bot = bots.read(id), core = entry?.ownerAdmission?.core;
+      const reason = bot && core && !isDeepStrictEqual(core.providerSnapshot, providerSnapshot(bot))
+        ? 'Queued owner request waited across a provider switch; the saved request needs review.'
+        : core && Number.isSafeInteger(core.expiresAt) && core.expiresAt <= bots.now()
+          ? 'Queued owner request expired after 24 hours without starting.'
+          : 'Queued owner identity changed; the saved request needs review.';
+      return hold(bots, id, entry, reason);
+    }
     const { bot, msg, requestIds, receipt, ownerBatch, expiresAt } = group;
     if (!ownerRequestReady(bots, id, bot, { owner: true, coordination: false, scopeIntent: null, pictures: [], attached: [], queued: true }))
       return hold(bots, id, entry, 'Queued owner request is waiting for the current blocker to clear.');

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
-import { projectInteractiveQuestions } from '../bridge/interactive-questions.mjs';
+import { projectInteractiveQuestions, validateInteractiveAnswer } from '../bridge/interactive-questions.mjs';
+import { parseBrainLine } from '../bridge/bot-run.mjs';
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const N = 3 * 60_000;
@@ -153,4 +154,36 @@ test('a typed message does not release a held message: it waits for a tap on its
   assert.equal(f.row().state, 'open', 'his held message did not run on unrelated words');
   assert.match(String(reasonOf(f.row())), /identity changed/, 'it is still held for his answer');
   assert.equal(openQuestions(f).length, 1, 'its question is still open');
+});
+
+test('system owner-hold card quoting visual words (עיצוב/design) is never blocked by preview-required, and localizes to Hebrew', () => {
+  const card = {
+    id: 'held-design-card',
+    role: 'bot',
+    at: Date.now(),
+    text: '',
+    ownerHold: { version: 1, entryId: 'e1', messageId: 'm1', reason: 'Queued owner identity changed; the saved request needs review.' },
+    question: {
+      text: 'I could not start this message of yours: "איפה הם? אני רוצה לראות את אישור העיצוב". The reason: it changed after it was saved. Nothing runs until you choose.',
+      options: ['Yes, send it anyway', 'No, drop it'],
+    },
+  };
+  const checked = validateInteractiveAnswer([card], card.id, { kind: 'choice', optionId: `${card.id}:0` });
+  assert.equal(checked.ok, true, `system ownerHold card must never fail with preview-required: ${JSON.stringify(checked)}`);
+});
+
+test('Claude synthetic API/OAuth error assistant line is parsed as error, never as bot speech', () => {
+  const syntheticAuthLine = JSON.stringify({
+    type: 'assistant',
+    error: 'authentication_failed',
+    is_api_error_message: true,
+    message: {
+      model: '<synthetic>',
+      role: 'assistant',
+      content: [{ type: 'text', text: 'Failed to authenticate: OAuth session expired and could not be refreshed' }],
+    },
+  });
+  const parsed = parseBrainLine('claude', syntheticAuthLine);
+  assert.equal(parsed?.said, undefined, 'synthetic auth error must never become bot speech');
+  assert.match(String(parsed?.error || ''), /Failed to authenticate/i);
 });

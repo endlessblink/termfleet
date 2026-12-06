@@ -160,6 +160,10 @@ const VIEWABLE = /\b(?:looks?|designs?|versions?|mock-?ups?|layouts?|styles?|the
 const COVER_ARTWORK = /\bcovers\b|\b(?:book|album|front|back|magazine)\s+cover\b|\bcover\s+(?:design|art|image|photo)\b|\b(?:which|what|pick|choose|prefer|compare|between)\s+(?:(?:the|a|of|these|those)\s+)*cover\b/i;
 const CHOOSING = /\b(?:which|pick|choose|prefer|continue with|go with|keep|between)\b|(?:איזה|איזו|איזהו|לבחור|תבחר|להמשיך עם)/i;
 const LABELLED = /^(?:looks?|versions?|options?|designs?|mock-?ups?|directions?|variants?|styles?|concepts?|drafts?|layouts?|themes?|palettes?|covers?|עיצוב|גרסה|כיוון|אפשרות)\s*[A-Za-z0-9א-ת](?:\b|$)/i;
+export const isSystemQuestionCard = (message) => Boolean(
+  message?.ownerHold || message?.access || message?.workOrder || message?.question?.system === true
+);
+
 export function needsLink(q) {
   if (!q || q.link || (q.optionLinks || []).some(Boolean)) return false;
   const text = String(q.text || '');
