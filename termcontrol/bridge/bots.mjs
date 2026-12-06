@@ -25,7 +25,7 @@ import { assertProviderLaunch } from '../../scripts/lib/provider-launch-policy.m
 import { validCoordinationRequestIds, ownerProviderSnapshotCurrent, ownerBatchCurrent, workflowScopeCurrent } from '../../scripts/lib/bot-caller.mjs';
 import { hasWaitingOwner } from './waiting-owner-alert.mjs';
 import { pendingChatQuestions, questionStates, withQuestionStates, consentQuestion } from './question-state.mjs';
-import { ownerRequestReady, acceptOwnerRequest, queueStandaloneOwnerRequest, queueForLater, admitQueuedOwner, retainQueuedOwner, persistQueuedOwnerDispatch, recoverQueuedOwner, queuedOwnerDispatchCurrent, isQueuedOwnerText } from './owner-request-admission.mjs';
+import { ownerRequestReady, acceptOwnerRequest, queueStandaloneOwnerRequest, queueForLater, admitQueuedOwner, retainQueuedOwner, persistQueuedOwnerDispatch, recoverQueuedOwner, queuedOwnerDispatchCurrent, isQueuedOwnerText, escalateRestingOwnerHolds, ownerHoldKind, heldOwnerRows, answerHeldOwner } from './owner-request-admission.mjs';
 import { loadStrictRequirementsLedger, loadStrictRequirementsSnapshot } from './bot-requirements-command.mjs';
 import { statedRules, withRules } from './stated-rules.mjs';
 import { claimsReady, extractConditions, unmetConditions } from './conditions.mjs';
@@ -620,6 +620,10 @@ export class Bots {
       sources: Object.values(bot.helperEnrollments || {}).filter((e) => e.unresolved).map((e) => e.unresolved) };
     const openTasks = [...loadRequirements({ dir: this.reqDir() }).items.values()].filter((item) =>
       item.source === `bot:${id}` && !item.locked && !['done', 'ready', 'answered', 'context', 'dropped'].includes(item.status)).length;
+    // S2.160: an owner message the gate could not start waits on his answer; the bot is never shown as ready while one does.
+    let heldOwnerMessages = 0;
+    try { heldOwnerMessages = heldOwnerRows(this, id).length; } catch { heldOwnerMessages = 0; }
+    const needsYou = Boolean(bot.blocked || pendingQuestions.length || heldOwnerMessages);
     return {
       memoryPending: this.memory(id).pendingCount(),
       pinned: Boolean(bot.pinned), hidden: Boolean(bot.hidden), notify: bot.notify !== false,
@@ -633,15 +637,16 @@ export class Bots {
       // D11: when the limit reading behind a backup claim has run out, the screen says "not known since <time>" instead of repeating it.
       providerReading: providerReading({ provider: bot.provider, active: bot.active, limit: this.health()[bot.provider] || null, readingAt: this.providerState.reading(bot.provider)?.at || null, now: this.now() }),
       id: bot.id, generationId: bot.generationId || null, ownerMessageId: chat.findLast(message => message.role === 'operator')?.id || null, name: bot.name, job: bot.job, provider: bot.provider, model: bot.model || null, effort: bot.effort || null, liveModel: this.liveModelOf(bot), fallback: bot.fallback || null, active: bot.active || bot.provider, cwd: bot.cwd, ownFolder: path.dirname(bot.cwd || '') === path.resolve(BOTS_HOME()), createdAt: bot.createdAt,
-      state: working ? 'working' : bot.blocked || pendingQuestions.length || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
+      state: working ? 'working' : needsYou || helperDelivery.unresolved || helperDelivery.sources.length ? 'needs-you' : replyFailed ? 'failed' : openTasks ? 'pending' : 'idle',
       pendingQuestions,
+      heldOwnerMessages,
       internalCheckFailure,
       helperDelivery,
       openTasks,
       blocked: bot.blocked ? { ask: bot.blocked.ask, at: bot.blocked.at } : heldTurns.length
         ? { ask: 'Check what happened before retrying the helper result.', at: heldTurns[0].at } : null,
       waitingForReset: bot.retry ? bot.retry.at : null,
-      health: bot.blocked || pendingQuestions.length ? { level: 'bad', text: 'Needs you' }
+      health: needsYou ? { level: 'bad', text: 'Needs you' }
         : replyFailed ? { level: 'bad', text: 'Last reply failed' }
           : bot.retry ? { level: 'warn', text: 'Waiting for a plan to reset' }
             : (bot.active && bot.active !== bot.provider) ? { level: 'warn', text: `On its backup plan` }
@@ -2127,6 +2132,9 @@ export class Bots {
       if (!acceptedAnswer.ok) return acceptedAnswer;
       if (acceptedAnswer.text.length > LIMITS.message) return { error: 'That answer is too long. Shorten it before sending.', code: 'invalid-answer' };
       text = acceptedAnswer.text;
+      // S2.160: his tap on a held-message card releases or drops that message; his own words on it go on as an ordinary answer.
+      const heldCard = this.messages(id).find((m) => m.id === String(answerTo) && m.role === 'bot' && m.question && m.ownerHold);
+      if (heldCard) { const settled = answerHeldOwner(this, id, heldCard, acceptedAnswer, { sendId: once }); if (settled) return settled; }
     } else if (questionAnswer !== null) return { error: 'Choose the question you are answering.', code: 'unknown-question' };
     // Pictures come from the app's own upload folder only (never any path on the PC).
     const dir = path.resolve(this.picturesDir || uploadDir());
@@ -2556,15 +2564,22 @@ export class Bots {
     // A message of his came before this bot's cut-off turn could be picked up: it is picked up now.
     if (!this.closing && !this.running.has(id) && this.queues.leftBehind(id)) this.resumeInterrupted(id);
     if (this.closing || this.running.has(id) || !(this.queues.get(id) || []).length) { this.stuckSince.delete(id); return false; }
+    // S2.160 (TF-252): a hold is never a resting state. Every held owner row is re-checked here: one that needs his judgement
+    // (or a temporary hold that rested past 3 minutes with nothing running and nothing asked) becomes exactly one question.
+    let asking = false;
+    try { escalateRestingOwnerHolds(this, id); asking = pendingChatQuestions(this.strictTaskChat(id)).length > 0; }
+    catch { /* an unreadable chat leaves the rows open: the alarm below counts them */ }
     const entries = this.queues.entries(id);
-    const runnable = entries.filter((row) => !row.ownerAdmissionHold && !row.ownerAdmission?.hold);
-    if (!runnable.length) { this.stuckSince.delete(id); return false; }
+    // Rows that wait on his answer to their own card are with him, not resting; nothing else is skipped.
+    const pending = entries.filter((row) => ownerHoldKind(row) !== 'judgement');
+    if (!pending.length) { this.stuckSince.delete(id); return false; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
-    // held on purpose behind an open question. Only a runnable message of his own starts the clock; held/internal items never raise it.
-    const ownWaiting = hasWaitingOwner(runnable.map((row) => row.words), runnable, () => this.strictTaskChat(id));
+    // held on purpose behind an open question. Held owner rows count (S2.160), unless they wait behind a question he has open.
+    const counted = pending.filter((row) => !(asking && ownerHoldKind(row) === 'temporary'));
+    const ownWaiting = counted.length > 0 && hasWaitingOwner(counted.map((row) => row.words), counted, () => this.strictTaskChat(id));
     if (!ownWaiting) { this.stuckSince.delete(id); this.drain(id); return true; }
-    const oldest = runnable.find((row) => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(row.words || ''))) || runnable[0];
+    const oldest = counted.find((row) => !/^\[(?:Event, not from Noam\b|[^\]]{3,60}\])/.test(String(row.words || ''))) || counted[0];
     const since = this.stuckSince.get(id) ?? this.now();
     this.stuckSince.set(id, since);
     if (this.now() - since > 3 * 60_000

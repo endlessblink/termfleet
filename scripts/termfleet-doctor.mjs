@@ -826,6 +826,23 @@ try {
   }
 }
 
+{
+  // S2.160 (TF-252): an owner message the admission gate held must be with Noam as a question, never resting in silence.
+  const botsDir = path.join(process.env.TERMCONTROL_CONFIG || path.join(os.homedir(), ".config", "termcontrol"), "bots");
+  try {
+    const { heldOwnerMessages } = await import("./lib/held-owner-messages.mjs");
+    const rows = heldOwnerMessages(botsDir);
+    const unreadable = rows.filter((r) => r.error), held = rows.filter((r) => !r.error);
+    const silent = held.reduce((n, r) => n + r.silent, 0), asked = held.reduce((n, r) => n + r.asked, 0);
+    if (silent) report("fail", "Held owner messages", `${silent} message(s) of Noam's held with no question to him (${held.filter((r) => r.silent).map((r) => `${r.id}: ${r.silent}`).join(", ")}) — the bridge asks about them on its next sweep; if this stays, the bridge runs code from before S2.160`);
+    else if (asked) report("info", "Held owner messages", `${asked} held message(s), each waiting on his answer to its own question card`);
+    else report("ok", "Held owner messages", "no owner message is held");
+    if (unreadable.length) report("warn", "Held owner messages", `could not read the chat of ${unreadable.map((r) => r.id).join(", ")}`);
+  } catch (error) {
+    report("warn", "Held owner messages", `not checked: ${String(error?.message || error).slice(0, 160)}`);
+  }
+}
+
 let failed = 0;
 let warned = 0;
 for (const { level, name, detail } of results) {

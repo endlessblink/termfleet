@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { pendingChatQuestions } from './question-state.mjs';
+import { pendingChatQuestions, questionStates } from './question-state.mjs';
 import { steerDir, nextTurnText, isCorrectionFragment } from './side-reply.mjs';
 import { loadStrictRequirementsLedger } from './bot-requirements-command.mjs';
 import { questionTaskOrigins } from '../../scripts/lib/question-task-binding.mjs';
@@ -120,14 +120,126 @@ function exactIntent(bots, id, entry, scope = null) {
   return { bot, core, msg, intentDigest: digest(core) };
 }
 
+/**
+ * S2.160 / TF-252: a hold is never a resting state. Every owner message is waiting to run, running, answered, or one open
+ * question to Noam. A temporary hold names the condition that ends it and the sweep re-checks it; past OWNER_HOLD_RESTS_MS
+ * it becomes a question. Every other hold (authority, identity, receipt, an error caught below) needs his judgement and
+ * becomes exactly one question card at once: send it anyway, or drop it. Nothing held runs without his answer.
+ */
+export const HOLD_BLOCKER = 'Queued owner request is waiting for the current blocker to clear.';
+const TEMPORARY_OWNER_HOLDS = new Set([HOLD_BLOCKER]);
+const BLOCKER_ENDS = 'The bot is free to start an owner request: no running turn, open question, pause, block or provider change.';
+export const OWNER_HOLD_RESTS_MS = 3 * 60_000;
+export const HELD_SEND = 'Yes, send it anyway';
+export const HELD_DROP = 'No, drop it';
+export const ownerHoldReason = row => row?.ownerAdmission?.hold || row?.ownerAdmissionHold || null;
+/** 'temporary' | 'judgement' | null. Rows held before S2.160 carry no kind and are read by their reason. */
+export const ownerHoldKind = row => {
+  const reason = ownerHoldReason(row);
+  if (!reason) return null;
+  const kind = row.ownerAdmission?.holdKind || row.ownerHoldKind;
+  return kind === 'temporary' || kind === 'judgement' ? kind : TEMPORARY_OWNER_HOLDS.has(reason) ? 'temporary' : 'judgement';
+};
+const ownerHeldAt = row => Number(row?.ownerAdmission?.heldAt ?? row?.ownerHeldAt ?? row?.changedAt ?? row?.at) || 0;
+const PLAIN_REASON = [
+  [/no confirmed execution admission/, 'it has no confirmed permission to start work'],
+  [/identity changed|cannot be renewed/, 'it changed after it was saved, so it no longer matches what you sent'],
+  [/receipt/, 'its start could not be confirmed'],
+  [/unavailable/, 'an internal error stopped it from starting'],
+  [/waited more than/, 'it waited more than 3 minutes without the bot becoming free'],
+];
+const plainReason = reason => PLAIN_REASON.find(([test]) => test.test(String(reason)))?.[1] || String(reason || 'it could not start');
+const clip = (text, n) => { const s = String(text || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+
+/** The one open question about this held waiting row, or null. */
+export function heldOwnerQuestion(chat, entryId) {
+  return questionStates(chat).find(s => s.state === 'pending' && !s.ambiguous && s.row.ownerHold?.entryId === entryId) || null;
+}
+
+/** Exactly one question card per held owner row: his words and two answers. Throws when the chat cannot be read. */
+export function askAboutHeldOwner(bots, id, row) {
+  const chat = bots.strictTaskChat(id);
+  const current = chat.find(r => r.id === row.id && r.entry === 'waiting' && r.state === 'open');
+  if (!current || heldOwnerQuestion(chat, current.id)) return null;
+  const reason = ownerHoldReason(current);
+  const text = `I could not start this message of yours: "${clip(current.words, 400)}". The reason: ${plainReason(reason)}. Nothing runs until you choose.`;
+  return bots.append(id, { role: 'bot', text: '', ownerHold: { version: 1, entryId: current.id, messageId: current.of || null, reason },
+    question: { text, options: [HELD_SEND, HELD_DROP] } });
+}
+
 function hold(bots, id, entry, reason) {
   try {
     const current = bots.strictTaskChat(id).find(row => row.id === entry.id && row.entry === 'waiting' && row.state === 'open');
     if (entry.ownerAdmission && !isDeepStrictEqual(current?.ownerAdmission?.core, entry.ownerAdmission.core)) return { texts: [], entryId: null };
-    if (current && (current.ownerAdmission?.hold || current.ownerAdmissionHold) !== reason) bots.queues.change(id, current, current.state,
-      current.ownerAdmission ? { ownerAdmission: { ...current.ownerAdmission, hold: reason } } : { ownerAdmissionHold: reason });
-  } catch { /* The existing waiting entry remains the debt when even its annotation cannot be saved. */ }
+    if (!current) return { texts: [], entryId: null };
+    const holdKind = TEMPORARY_OWNER_HOLDS.has(reason) ? 'temporary' : 'judgement';
+    let saved = current;
+    if (ownerHoldReason(current) !== reason || ownerHoldKind(current) !== holdKind) {
+      const typed = { hold: reason, holdKind, heldAt: bots.now(), ...(holdKind === 'temporary' ? { holdUntil: BLOCKER_ENDS } : {}) };
+      saved = bots.queues.change(id, current, current.state, current.ownerAdmission
+        ? { ownerAdmission: { ...current.ownerAdmission, ...typed } }
+        : { ownerAdmissionHold: reason, ownerHoldKind: holdKind, ownerHeldAt: typed.heldAt });
+    }
+    if (holdKind === 'judgement') askAboutHeldOwner(bots, id, saved);
+  } catch { /* The waiting entry stays open: the sweep's invariant raises it as a visible failure. */ }
   return { texts: [], entryId: null };
+}
+
+/** The sweep: a temporary hold that rested past OWNER_HOLD_RESTS_MS while nothing ran and nothing was asked becomes a question. */
+export function escalateRestingOwnerHolds(bots, id) {
+  const chat = bots.strictTaskChat(id);
+  const asking = pendingChatQuestions(chat).length > 0;
+  let asked = 0;
+  for (const row of bots.queues.entries(id)) {
+    const kind = ownerHoldKind(row);
+    if (kind === 'judgement') { if (askAboutHeldOwner(bots, id, row)) asked++; continue; } // rows held before S2.160
+    if (kind !== 'temporary' || asking || bots.running.has(id) || bots.now() - ownerHeldAt(row) <= OWNER_HOLD_RESTS_MS) continue;
+    const reason = `Queued owner request waited more than ${OWNER_HOLD_RESTS_MS / 60_000} minutes without starting (${ownerHoldReason(row)})`;
+    const typed = { hold: reason, holdKind: 'judgement', heldAt: bots.now() };
+    const saved = bots.queues.change(id, row, row.state, row.ownerAdmission
+      ? { ownerAdmission: { ...row.ownerAdmission, ...typed, holdUntil: undefined } }
+      : { ownerAdmissionHold: reason, ownerHoldKind: 'judgement', ownerHeldAt: typed.heldAt });
+    if (askAboutHeldOwner(bots, id, saved)) asked++;
+  }
+  return asked;
+}
+
+/** Held owner rows that wait on Noam's answer (the "Needs you" count). */
+export const heldOwnerRows = (bots, id) => bots.queues.entries(id).filter(row => ownerHoldKind(row) === 'judgement');
+
+/**
+ * His tap on a held-message card. "Send it anyway" runs the saved words once as an ordinary turn (his tap is the authority;
+ * no task grant is minted); "drop it" ends the row. Returns null for his own typed words: the row ends and those words go on
+ * as his ordinary answer to the card.
+ */
+export function answerHeldOwner(bots, id, card, answer, { sendId = null } = {}) {
+  const optionId = answer?.questionAnswer?.optionId, choice = optionId === `${card.id}:0` ? 'send' : optionId === `${card.id}:1` ? 'drop' : 'words';
+  const row = bots.queues.entries(id).find(r => r.id === card.ownerHold?.entryId);
+  if (choice === 'words') {
+    if (row) bots.queues.change(id, row, 'cancelled', { reason: 'Noam answered its question with his own words instead.' });
+    return null;
+  }
+  const msg = bots.append(id, { role: 'operator', origin: 'owner', text: answer.text, answerTo: card.id,
+    questionAnswer: answer.questionAnswer, ...(sendId ? { sendId } : {}) });
+  if (row && choice === 'drop') bots.queues.change(id, row, 'cancelled', { reason: 'Noam dropped it after it could not start.' });
+  if (row && choice === 'send') {
+    const bot = bots.read(id);
+    bots.queues.change(id, row, 'open', { ownerAdmission: undefined, ownerAdmissionHold: undefined, ownerHoldKind: undefined, ownerHeldAt: undefined,
+      ownerRelease: { version: 1, questionId: card.id, answerId: msg.id },
+      ordinaryArrival: { messageId: row.of, generationId: bot?.generationId ?? null, wordsSha256: digest(row.words) } });
+    if (!bots.running.has(id)) Promise.resolve().then(() => bots.drain(id)).catch(() => {});
+  }
+  return { ok: true, message: msg };
+}
+
+/** A release is current only when his own answer to that row's own card is in the chat. */
+function ownerReleased(chat, row) {
+  const release = row.ownerRelease;
+  if (release?.version !== 1) return false;
+  const card = chat.filter(r => r.id === release.questionId), answer = chat.filter(r => r.id === release.answerId);
+  return card.length === 1 && card[0].role === 'bot' && card[0].ownerHold?.entryId === row.id
+    && answer.length === 1 && answer[0].role === 'operator' && answer[0].origin === 'owner' && !answer[0].from
+    && answer[0].answerTo === release.questionId && answer[0].questionAnswer?.optionId === `${release.questionId}:0`;
 }
 
 function missingOwnerIntent(bots, id, row) {
@@ -135,7 +247,9 @@ function missingOwnerIntent(bots, id, row) {
   if (bot?.active !== 'codex' || row.ownerAdmission || row.eventId || row.correctionOf
     || !row.of || row.cause?.kind !== 'message' || row.cause.of !== row.of) return false;
   try {
-    const sources = bots.strictTaskChat(id).filter(source => source.id === row.of), source = sources[0];
+    const canonical = bots.strictTaskChat(id);
+    if (ownerReleased(canonical, row)) return false; // he tapped "send it anyway" on this row's own card
+    const sources = canonical.filter(source => source.id === row.of), source = sources[0];
     if (sources.length !== 1 || source.role !== 'operator' || source.from || source.deleted) return true;
     // Explicit answers/replies keep their existing ordinary-delivery fallback;
     // an invalid workflow transfer must not swallow the genuine answer.
@@ -197,17 +311,14 @@ function savedOwnerGroup(bots, id, claim, canonical = bots.strictTaskChat(id)) {
     && group.expiresAt === claim.helperReturn?.expiresAt ? group : null;
 }
 
-const TEMPORARY_OWNER_HOLDS = new Set([
-  'Queued owner request is waiting for the current blocker to clear.',
-  'Queued owner admission is unavailable; the request remains saved.',
-]);
-
 /** Select a contiguous owner batch, never combine helper/foreign text into its grant. */
 export function admitQueuedOwner(bots, id, texts) {
   const recovered = recoverQueuedOwner(bots, id, { dispatch: false });
   if (recovered && !recovered.resumed) return { texts: [], entryId: null };
   const waiting = bots.queues.entries(id).filter(row => texts.includes(row.words)), held = new Set();
-  for (const row of waiting) if (!waiting.some(leader => leader.ownerAdmission && leader.of === row.of && leader.words === row.words)
+  // A row that waits on his answer is never re-admitted or run here: only his tap on its card releases it.
+  for (const row of waiting) if (ownerHoldKind(row) === 'judgement') held.add(row.words);
+  for (const row of waiting) if (!held.has(row.words) && !waiting.some(leader => leader.ownerAdmission && leader.of === row.of && leader.words === row.words)
     && missingOwnerIntent(bots, id, row)) {
     hold(bots, id, row, 'The saved owner request has no confirmed execution admission; its original authority needs review.'); held.add(row.words);
   }
@@ -221,15 +332,10 @@ export function admitQueuedOwner(bots, id, texts) {
     const admitted = admitEntries(bots, id, entries.slice(index));
     if (admitted.entryId) return admitted;
   }
-  // If every queued ownerAdmission row is terminally held (e.g. stale identity after review),
-  // keep those held rows untouched but never starve unheld non-owner events (like finished
-  // terminal-agent results) waiting behind them.
+  // Owner rows that now wait on his answer never starve other work behind them (finished helper results, ordinary
+  // messages). A temporary hold keeps its place: what waits behind it waits for the same blocker to clear.
   const refreshed = bots.queues.entries(id);
-  const allTerminallyHeld = entries.every((entry) => {
-    const live = refreshed.find((row) => row.id === entry.id);
-    const reason = live?.ownerAdmission?.hold;
-    return Boolean(reason && !TEMPORARY_OWNER_HOLDS.has(reason));
-  });
+  const allTerminallyHeld = entries.every((entry) => ownerHoldKind(refreshed.find((row) => row.id === entry.id)) === 'judgement');
   if (allTerminallyHeld) {
     const ownerWords = new Set(entries.map((entry) => entry.words));
     const otherTexts = texts.filter((text) => !held.has(text) && !ownerWords.has(text));
