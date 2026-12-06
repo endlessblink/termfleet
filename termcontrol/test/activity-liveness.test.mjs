@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { activityLine } from '../bridge/bot-run.mjs';
 import { Bots } from '../bridge/bots.mjs';
+import { chromium } from 'playwright';
+import { openBotChat } from './fixtures/bot-chat-page.mjs';
 
 test('activityLine unwraps /bin/bash -lc and translates real commands into plain activity labels', () => {
   assert.equal(
@@ -95,4 +97,47 @@ test('bots.summary() exposes lastEventAt and updates it on every live event whil
   release({ text: 'All checks finished cleanly.' });
   for (let i = 0; i < 100 && bots.running.has(bot.id); i++) await new Promise((r) => setTimeout(r, 5));
   assert.equal(bots.summary(bot.id).lastEventAt, null);
+});
+
+test('phone chat at 360px RTL clips bot header cleanly, keeps model pill LTR, and translates Thinking to Hebrew', { timeout: 30000 }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const { page } = await openBotChat(browser, {
+      viewport: { width: 360, height: 800 },
+      bot: {
+        name: 'Income-Zen',
+        provider: 'claude',
+        active: 'claude',
+        model: 'claude-fable-5-1',
+        fallback: 'claude',
+        state: 'working',
+        activity: 'Thinking',
+        activitySince: Date.now() - 5000,
+      },
+      messages: [
+        { id: 'op1', role: 'operator', at: Date.now() - 10000, text: 'בדיקה בעברית' },
+      ],
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    const check = await page.evaluate(() => {
+      const brain = document.querySelector('body.bot-view header .bot-names .bot-brain');
+      const headNew = document.querySelector('body.bot-view header .head-new');
+      const pill = document.querySelector('.bot-composer .bot-model-pill');
+      const busy = document.querySelector('.busyline .busytext');
+      const brainRect = brain?.getBoundingClientRect();
+      const newRect = headNew?.getBoundingClientRect();
+      return {
+        brainDisplay: brain ? getComputedStyle(brain).display : null,
+        brainOverlapsNew: Boolean(brainRect && newRect && brainRect.left < newRect.right - 1 && brainRect.right > newRect.left + 1),
+        pillDir: pill ? getComputedStyle(pill).direction : null,
+        busyText: busy?.textContent?.trim() || '',
+      };
+    });
+    assert.equal(check.brainDisplay, 'block', 'mobile .bot-brain must be display:block so text-overflow:ellipsis works');
+    assert.equal(check.brainOverlapsNew, false, 'mobile .bot-brain must not overflow behind the + button');
+    assert.equal(check.pillDir, 'ltr', '.bot-model-pill must be LTR so English model names truncate at the end');
+    assert.match(check.busyText, /חושב/, `expected Hebrew Thinking label, got: ${check.busyText}`);
+  } finally {
+    await browser.close();
+  }
 });
