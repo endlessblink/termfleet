@@ -25,7 +25,9 @@ test('bot brains get the bots\' browser through the Playwright MCP, for both pla
   assert.ok(codex.args.includes('mcp_servers.node_repl.enabled=false') && codex.args.includes('plugins."unified-computer-use@openai-bundled".enabled=false'), 'no desktop control for bots');
   assert.ok(codex.args.includes('mcp_servers.browser.disabled_tools=["browser_run_code_unsafe"]'), 'no raw code through the browser');
   assert.ok(claude.args.includes('mcp__browser__browser_run_code_unsafe'), 'denied for Claude too');
-  assert.equal(activityLine('mcp__browser__browser_click', {}), 'Using the browser');
+  // Approved live step labels (6e4c91322): the browser step names its action or the site it opens.
+  assert.equal(activityLine('mcp__browser__browser_click', {}), 'Browser: click');
+  assert.equal(activityLine('mcp__browser__browser_navigate', { url: 'https://www.example.com/a' }), 'Opening example.com');
 });
 
 test('taught steps become a plain skill body; secrets never appear', () => {
