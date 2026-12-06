@@ -21,9 +21,16 @@ export async function recoverDispatchedTurn(engine, clientId) {
   return null; // Incomplete history is uncertainty, never permission to repeat work.
 }
 
-// In-progress text may still be streaming. Only replay items known to be finished.
+// A failed/interrupted turn may have saved partial text. Only a successful
+// turn implicitly certifies every historical item as complete.
 export function completedTurnItems(turn) {
-  return (Array.isArray(turn?.items) ? turn.items : []).filter(item => item && typeof item.type === 'string' && typeof item.id === 'string' && item.type !== 'userMessage' && (
-    turn.status !== 'inProgress' || Number.isFinite(item?.completedAtMs) || ['completed', 'failed', 'declined'].includes(item?.status)
-  ));
+  const status=turn?.status;
+  if (!['completed','inProgress','failed','interrupted'].includes(status)) return [];
+  return (Array.isArray(turn.items) ? turn.items : []).filter(item => {
+    if (!item || typeof item.type !== 'string' || typeof item.id !== 'string' || item.type === 'userMessage') return false;
+    if (status === 'completed') return true;
+    const stamped=item.status == null && Number.isFinite(item.completedAtMs) && item.completedAtMs > 0;
+    if (item.type === 'agentMessage') return item.status === 'completed' || stamped;
+    return ['completed','failed','declined'].includes(item.status) || stamped;
+  });
 }
