@@ -368,7 +368,12 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
   // Every state that does not prove the exact agent carries a short reason code; agent-input.mjs words it.
   const result = (state, details = {}) => ({ ...base, state, ...details });
   if (!['codex', 'claude'].includes(pane?.provider)) return result('unknown', { reason: 'unsupported-agent' });
-  if (typeof pane?.sessionId !== 'string' || !pane.sessionId) return result('unknown', { reason: 'no-conversation' });
+  // TF-231: a helper TermFleet launched itself that has not begun (it sits on its start screen: folder trust, hooks review)
+  // has no conversation to match, but its one agent process is still provable. It is observed as 'starting', never 'running',
+  // so only the narrow start-screen keys (agent-input.mjs startupInputReach) can reach it. Anything else without a
+  // conversation stays unknown, as before.
+  const begun = typeof pane?.sessionId === 'string' && Boolean(pane.sessionId);
+  if (!begun && (!life?.managedAgentProvider || life.managedAgentProvider !== pane.provider)) return result('unknown', { reason: 'no-conversation' });
   if (!Number.isSafeInteger(life?.pid) || life.pid <= 0 || !life.runtimeRunId || life.alive !== true) return result('unknown', { reason: 'no-terminal-run' });
   const proc = pid => path.join(procRoot, String(pid));
   const limit = reason => Object.assign(Error('Process observation budget exceeded'), { reason });
@@ -519,6 +524,12 @@ export function observeProviderPresence(pane, life, { procRoot = '/proc', claude
       } finally { fs.closeSync(descriptor); }
     }
     const rootStartTime = nodes.get(life.pid).startTime;
+    if (!begun) {
+      if (!candidates.length) return result(unboundLauncher ? 'unknown' : 'absent', { rootStartTime, reason: unboundLauncher ? 'launcher-unbound' : 'no-agent' });
+      if (candidates.length !== 1 || candidates[0].provider !== pane.provider) return result('unknown', { rootStartTime, reason: 'several-agents' });
+      if (candidates[0].sessions.length) return result('unknown', { rootStartTime, reason: 'conversation-already-started' });
+      return result('starting', { rootStartTime, pid: candidates[0].pid, startTime: candidates[0].startTime, reason: 'no-conversation' });
+    }
     // A sub-agent's conversation names the conversation that started it as its parent, and lives in the same process. Input typed into
     // the agent reaches the parent, so the sub-agents of this pane's conversation are not other conversations (send door, 26 Nov).
     // Only direct sub-agents count: the terminal service makes the same check before it types into Codex

@@ -66,6 +66,8 @@ import { questionStateContext } from './question-context.mjs';
 import { retrieveActionEvidence, needsDiagnosis } from './action-evidence.mjs';
 import { formatActionEvidence } from './compact-action-evidence.mjs';
 import { fnv, statusDir as agentStatusDir } from '../../scripts/lib/agent-status-paths.mjs';
+import { isHebrewChat, pauseAfterFailure } from './chat-language.mjs';
+import { putHeldCardAway } from './owner-request-admission.mjs';
 import { captureContext, checkContext, receiptPrompt, verifyReceipt } from './provider-context.mjs';
 import { prepareContinuationReview, dispositionRevision, parseContinuationReview } from './continuation-review-authority.mjs';
 import { BotGroups } from './bot-groups.mjs';
@@ -1779,11 +1781,9 @@ export class Bots {
    * waits first, owing what they owed. A correction that fails too is not corrected again: his words are kept for Retry, plainly
    * (or, with `second: 'show'`, the caller shows its own facts instead). Returns 'held', 'blocked' or 'second'.
    */
-  isHebrewChat(id) {
-    try {
-      return /[\u0590-\u05ff]/.test(String(this.lastOwnerText(id) || ''));
-    } catch { return false; }
-  }
+  // TF-264 (chat-language.mjs): the one Hebrew-chat answer, and the one door for a bridge failure while a turn finishes.
+  isHebrewChat(id) { return isHebrewChat(this, id); }
+  pauseAfterFailure(id, task, error) { return pauseAfterFailure(this, id, task, error); }
 
   holdForCorrection(id, { draft, reason, stage, instruction, turnId = null, second = 'block' }) {
     // A judgement check (manager, 26 Nov): its second failure is the correction itself, shown once; it is not held again.
@@ -2046,6 +2046,10 @@ export class Bots {
       // reached the file while its synchronization/readback remained uncertain.
       store.sync(true);
       if (!strictRead().bytes.equals(expected)) throw new Error('History changed.');
+      // TF-263: putting a held-message card away is his "do not send it"; the chat says so now, not at a later sweep.
+      if (!settled && resolution !== 'reopened' && provenance?.channel && provenance.channel !== 'internal') {
+        try { putHeldCardAway(this, id, messages.find(m => m.id === questionId)); } catch { /* the resolution itself is saved */ }
+      }
       return { ok: true };
     } catch {
       throw new Error('Question resolution is unconfirmed; read the saved state before retrying.');
@@ -2561,9 +2565,7 @@ export class Bots {
     }
     catch (error) {
       if (retainEngineExecution(this, id, error)) { this.running.delete(id); return; }
-      const task = this.running.get(id)?.task || '';
-      this.queues.finish(id, 'moved');
-      this.holdProviderWork(id, task, `Work paused before continuing: ${String(error.message || error)}`);
+      this.pauseAfterFailure(id, this.running.get(id)?.task || '', error);
     }
   }
 
@@ -2609,7 +2611,7 @@ export class Bots {
     return true;
   }
 
-  holdProviderWork(id, text, error) {
+  holdProviderWork(id, text, error, { detail = null } = {}) {
     const bot = this.read(id);
     // A failed switch to ANY provider (either direction, any bot) never holds Noam's message (1 Nov: "fundamentally fixed, not patched"):
     // stay on the backup, pause the way back for 3 hours, and run the message there (31 Oct, the coach).
@@ -2632,7 +2634,7 @@ export class Bots {
       return;
     }
     if (bot) {
-      bot.blocked = { code: 'provider-context', build: codeVersion(), ask: error, text, queued: this.queues.hold(id), at: this.now(), target: bot.failedProviderSwitch?.target || null };
+      bot.blocked = { code: 'provider-context', build: codeVersion(), ask: error, text, queued: this.queues.hold(id), at: this.now(), target: bot.failedProviderSwitch?.target || null, ...(detail ? { detail } : {}) };
       delete bot.inflight; // Explicit Retry owns this work, never an automatic restart loop.
       delete bot.retry;
       this.write(bot);

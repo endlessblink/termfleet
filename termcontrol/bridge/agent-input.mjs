@@ -94,19 +94,31 @@ const STARTUP_MENU_KINDS = new Set(['hooks-review', 'folder-trust']);
 
 /** Narrow pre-conversation startup menu input (S2.106): only for TermFleet-started managed agents
  * with no conversation id yet, recognised startup menus, and single menu keys. */
-export function startupMenuInputRequest(pane, menuKind, data) {
- if (!['codex', 'claude'].includes(pane?.provider) || !pane?.id) throw Object.assign(Error(REFUSED), { reason: WHY['unsupported-agent'] });
- if (pane.sessionId) throw Object.assign(Error('Startup menu input is only for agents without a conversation yet; nothing was sent.'), { reason: 'conversation-already-started' });
- if (!STARTUP_MENU_KINDS.has(menuKind)) throw Object.assign(Error('Unsupported startup menu kind; nothing was sent.'), { reason: 'unsupported-startup-menu' });
- if (typeof data !== 'string' || !STARTUP_MENU_KEYS.has(data)) throw Object.assign(Error('Only narrow startup menu keys are allowed; nothing was sent.'), { reason: 'rejected-startup-key' });
+/** TF-231: the one answer to "may this key be typed into this start screen right now, and if not, why". The write below and
+ * every card read it, so the check and the inventory's proof (observeProviderPresence state 'starting') cannot disagree. */
+export function startupInputReach(pane, menuKind, data) {
+ const no = (code, message = REFUSED) => ({ ok: false, code, reason: WHY[code] || code, message });
+ if (!['codex', 'claude'].includes(pane?.provider) || !pane?.id) return no('unsupported-agent');
+ if (pane.sessionId) return no('conversation-already-started', 'Startup menu input is only for agents without a conversation yet; nothing was sent.');
+ if (!STARTUP_MENU_KINDS.has(menuKind)) return no('unsupported-startup-menu', 'Unsupported startup menu kind; nothing was sent.');
+ if (typeof data !== 'string' || !STARTUP_MENU_KEYS.has(data)) return no('rejected-startup-key', 'Only narrow startup menu keys are allowed; nothing was sent.');
  const termfleetStarted = pane.launchProvenance?.termfleetStarted === true || pane.managedAgentProvider === pane.provider;
- if (!termfleetStarted || !pane.runtimeRunId) throw Object.assign(Error(REFUSED), { reason: 'missing-launch-provenance' });
+ if (!termfleetStarted || !pane.runtimeRunId) return no('missing-launch-provenance');
  const p = pane.providerPresence;
- if (!p || p.provider !== pane.provider || p.runtimeRunId !== pane.runtimeRunId
+ // The inventory names why it could not prove the process (several agents, no agent yet, timed out): that reason travels on.
+ if (!p || p.state !== 'starting') return no(p?.reason && p.reason !== 'no-conversation' && WHY[p.reason] ? p.reason : 'missing-provider-process');
+ if (p.provider !== pane.provider || p.runtimeRunId !== pane.runtimeRunId
    || !Number.isSafeInteger(p.rootPid) || p.rootPid <= 0 || !Number.isSafeInteger(p.pid) || p.pid <= 0
-   || !/^\d+$/.test(p.rootStartTime || '') || !/^\d+$/.test(p.startTime || '')) {
-   throw Object.assign(Error(REFUSED), { reason: 'missing-provider-process' });
- }
+   || !/^\d+$/.test(p.rootStartTime || '') || !/^\d+$/.test(p.startTime || '')) return no('missing-provider-process');
+ return { ok: true, code: null, reason: null, proof: p };
+}
+
+/** Narrow pre-conversation startup menu input (S2.106): only for TermFleet-started managed agents
+ * with no conversation id yet, recognised startup menus, and single menu keys. A refusal carries its code and plain reason. */
+export function startupMenuInputRequest(pane, menuKind, data) {
+ const reach = startupInputReach(pane, menuKind, data);
+ if (!reach.ok) throw Object.assign(Error(reach.message), { reason: reach.reason, code: reach.code });
+ const p = reach.proof;
  return {
    type: 'writeStartupMenuInput',
    version: 1,

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { requestDaemon, defaultDaemonSocket } from '../../scripts/termfleetctl.mjs';
 import { visibleScreenOf, observedScreenOf } from './screen.mjs';
 import { isSleeping, wakePane } from './sleep.mjs';
-import { agentInputRequest, startupMenuInputRequest } from './agent-input.mjs';
+import { agentInputRequest, startupMenuInputRequest, refusalWords } from './agent-input.mjs';
 
 /**
  * Every keystroke this bridge puts into a live terminal is recorded. Without
@@ -389,7 +389,8 @@ export async function answerScreenChoice(pane, prompt, choice, {
   } catch (error) {
     record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: option.key, ok: false, error: String(error.message || error) });
     // An input gate's refusal carries its reason and means nothing was typed (agent-input.mjs).
-    if (error?.reason) return { error: String(error.message || error), reason: error.reason, ...(typed ? { uncertain: true } : { notSent: true }) };
+    // TF-231: its plain reason and its code both reach the card; the generic sentence alone told Noam nothing.
+    if (error?.reason) return { error: String(error.message || error), reason: refusalWords(error.reason), ...(error.code ? { code: error.code } : {}), ...(typed ? { uncertain: true } : { notSent: true }) };
     return { error: String(error.message || error), uncertain: true };
   }
 }

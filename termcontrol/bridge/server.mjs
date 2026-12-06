@@ -79,6 +79,7 @@ import { pendingAsk, screenPermissionAsk, matchesAsk, questionResults } from './
 import { deskRoot, readDesk } from './desk.mjs';
 import { ChoiceReceipts } from './choice-receipts.mjs';
 import { visibleScreenOf, liveScreenOf } from './screen.mjs';
+import { noteHelperStopped } from './helper-stop-note.mjs';
 import { createStartupWatch } from './startup-watch.mjs';
 import { readSessionStatus, subscribeSessionEventHeads, applyVendorStatus, stalledFor, conversationMtime } from './session-status.mjs';
 import { readUsageLimits } from './usage-limits.mjs';
@@ -2151,6 +2152,7 @@ const handle = async (req, res) => {
           ? sendCustomAnswer(fresh, freshAsk, payload.answer, {screen:questionScreenFn})
           : freshAsk.screenChoice ? answerScreenChoice(fresh, freshAsk, payload.choice)
           : answerPrompt(fresh, payload.choice, adapter?.approval, freshAsk.stage==='review'?'question-submit':freshAsk.kind));
+        if (result?.stopped) { try { noteHelperStopped(bots, fresh.id); } catch { /* the stop itself succeeded */ } }
         return json(res, result.error ? 400 : 200, result);
       }
 

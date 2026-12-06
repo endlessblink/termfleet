@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-06T13:51:33.407Z",
+  "updatedAt": "2026-12-06T18:51:29.095Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21960,6 +21960,41 @@
           "from": "fixing",
           "to": "verifying",
           "note": "Built and tested on branch; awaiting manager ship and real-chat scorecard (not-started entries without a card should go to zero)."
+        },
+        {
+          "at": "2026-12-06T18:32:25.327Z",
+          "type": "transition",
+          "from": "verifying",
+          "to": "reopened",
+          "note": "6 Dec dogfood: the trust card's Trust and Back buttons are refused for every stuck helper; the start-screen check demands process details the inventory never gathers for a pane with no conversation"
+        },
+        {
+          "at": "2026-12-06T18:51:29.004Z",
+          "type": "transition",
+          "from": "reopened",
+          "to": "reproducing",
+          "note": "claude builder: reproduced with a real process shaped like a stuck helper; test drives the real checks; fix on branch claude/chat-blockers-fix, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:29.035Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "claude builder: reproduced with a real process shaped like a stuck helper; test drives the real checks; fix on branch claude/chat-blockers-fix, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:29.066Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "claude builder: reproduced with a real process shaped like a stuck helper; test drives the real checks; fix on branch claude/chat-blockers-fix, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:29.095Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "claude builder: reproduced with a real process shaped like a stuck helper; test drives the real checks; fix on branch claude/chat-blockers-fix, not shipped"
         }
       ]
     },
@@ -23333,6 +23368,118 @@
           "from": "fixing",
           "to": "verifying",
           "note": null
+        }
+      ]
+    },
+    {
+      "id": "TF-263",
+      "title": "Send it anyway on a held-message card does not run the message and says nothing",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "6 Dec dogfood on a copy of Income-Zen: Noam's tap on Yes send it anyway recorded the tap but the bot never received the held words, and no acknowledgement or working sign appeared; drop and dismiss leave no line either",
+      "rootCause": "",
+      "guard": "Test with the real Bots: a held owner row released by his tap runs its original words exactly once as an ordinary turn with the normal acknowledgement; drop and dismiss append a visible line",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Confirm on the live chat rows, write the failing test, fix at the release path",
+      "history": [
+        {
+          "at": "2026-12-06T18:32:39.382Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-06T18:51:28.703Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.735Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.764Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.793Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.822Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        }
+      ]
+    },
+    {
+      "id": "TF-264",
+      "title": "Hebrew-chat check calls a helper that does not exist: raw crash text in the chat and the bot paused",
+      "state": "verifying",
+      "severity": "medium",
+      "surface": "logic",
+      "matrixRefs": [],
+      "symptom": "6 Dec: Income-Zen showed Work paused before continuing: this.lastOwnerText is not a function and stayed blocked; isHebrewChat always answered false so four system notices were always English (commit 0876081e3)",
+      "rootCause": "",
+      "guard": "Test with the real Bots: the Hebrew-chat answer is defined once and true for a Hebrew chat at every caller; an exception on this path never becomes a chat line or a block",
+      "evidence": [],
+      "owner": "termfleet",
+      "nextAction": "Write the failing test, define the one answer, guard the pause path",
+      "history": [
+        {
+          "at": "2026-12-06T18:32:39.415Z",
+          "type": "created",
+          "note": null
+        },
+        {
+          "at": "2026-12-06T18:51:28.852Z",
+          "type": "transition",
+          "from": "reported",
+          "to": "triaged",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.887Z",
+          "type": "transition",
+          "from": "triaged",
+          "to": "reproducing",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.915Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.944Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
+        },
+        {
+          "at": "2026-12-06T18:51:28.974Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "claude builder, branch claude/chat-blockers-fix: reproduced on a copy of his chat, failing test written, fix on the branch, not shipped"
         }
       ]
     }

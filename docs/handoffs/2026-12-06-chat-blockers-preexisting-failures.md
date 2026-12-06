@@ -1,0 +1,48 @@
+# Tests that fail the same way on unchanged main (bb347b8a4), 6 Dec 2026
+
+From a calm re-run (concurrency 2) of the 37 files, on the fix branch and on `.worktrees/merge-main`.
+
+- attention explains current reason and opens original without writes at 390px
+- attention explains current reason and opens original without writes at 1400px
+- a message menu stays open while the chat refreshes; Reply quotes the message; Model and plan is its own row
+- phone: his message shows eyes while the bot works, then a check
+- PC: his message shows eyes while the bot works, then a check
+- Reply from a message menu: preview with ×, sent with the message id, kept with Edit when sending fails
+- isolated authenticated bridge registers progress-only question, renders options, and settles answer across reload
+- the recommended dot never sits over the option text, in Hebrew or English
+- real isolated question panel reconciles answers and resolves one old card without waking a model
+- buried unanswered questions keep exact jump and answer controls at 390px
+- buried unanswered questions keep exact jump and answer controls at 1400px
+- the bot list shows the unread number instead of the grey dot; opening the chat clears it
+- the phone shows each bot's window; take over, then hand back with a note the bot receives
+- nothing in a message leaves its bubble: list numbers, inline code, code blocks, long lines
+- the conversation a running agent holds open beats a stale status record
+- native touch releases without a network pause or loading flash and respects flick momentum
+- chat group close and status dismissal affect only local view at 390
+- chat group close and status dismissal affect only local view at 1400
+- actual brain subprocess uses restricted cwd, stdin and fixed arguments; prior cwd behavior fails the same check
+- mobile fixture: native day, readable conversation, copy and safe choices
+- custom answer editor preserves bilingual drafts, local back and real acknowledgment states
+- coherent agent navigation, inline requests and recorded day in Hebrew and English
+- automatic close rechecks each offered target immediately and defaults to refusal
+- internal coordination stays folded beside a real question at 390
+- internal coordination stays folded beside a real question at 1400
+- phone: a clear, compact New folder button on the Bots and Terminals tabs
+- when its memory is full the bot starts fresh, keeps one chat, and carries his open requests and latest words
+- ordinary mobile choices advance one of three questions and confirm only a matching provider record
+- attributed initial helper creation refuses an unsupported keeper without launch or invented report debt
+- the real paused server observes a late receipt without dispatching or changing retained work
+- actual native consumer rejects unavailable/deleted projects and starts one exact selected provider without inherited grouping
+- phone size: the choice has working links, the old card is no longer needed, the repeat shows once
+- PC size (the PC app engine): the same
+- dense local themes, stable avatar nodes, map grouping and wide chat survive refresh
+- marking ready writes the note; marking done updates the same note; partial writes nothing
+- installed Claude accepts arguments in help-only preflight without a model turn
+- shutdown refusal keeps owner text unaccepted and manual resend explicit at 390px
+- shutdown refusal keeps owner text unaccepted and manual resend explicit at 1400px
+- full server inventory bootstraps privately and stops at durable-budget boundary before any model turn
+- phone and desktop show actual cards and open bot tasks
+- Claude totals parse without a launch, and the Codex response stream reaches the mocked monitor
+- the bot drain stamps its start into turn-timing.jsonl
+- phone Waiting stays compact, remembers repeated toggles, and opens the exact last question without sending
+- configured owner can open the exact plan note form; other origins and cards cannot save

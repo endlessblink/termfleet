@@ -6856,8 +6856,27 @@ async function answerTermAsk(button){
     if(card)card.settled=true;
     const pin=box.closest('.term-ask-pinned');box.classList.add('ended');out.textContent=termAskDone[box.dataset.termAsk];
     if(pin){box.remove();if(!pin.querySelector('.bot-term-ask'))pin.remove();}return;}
-  out.textContent=r.error || ui('The terminal did not confirm it.','המסוף לא אישר.');
+  out.textContent=termAskRefusal(r) || (r.error?deliveryError(r.error):ui('The terminal did not confirm it.','המסוף לא אישר.'));
   if(!r.uncertain)box.querySelectorAll('[data-term-choice]').forEach(x=>x.disabled=false);
+}
+// TF-231: a refused tap on a terminal card says why and what to do next, in his language. The bridge sends the reason's code
+// (agent-input.mjs); the generic "identity is unavailable" sentence alone told him nothing.
+function termAskRefusal(r){
+  if(!r || !r.notSent)return '';
+  const next=ui(' Open the terminal on the computer and answer there, or stop this helper.',' אפשר לפתוח את המסוף במחשב ולענות שם, או לעצור את העוזר.');
+  const soon=ui(' Try again in a few seconds; if it repeats, open the terminal on the computer and answer there, or stop this helper.',' נסה שוב בעוד כמה שניות; אם זה חוזר, אפשר לפתוח את המסוף במחשב ולענות שם, או לעצור את העוזר.');
+  const why={
+    'missing-launch-provenance':ui('Nothing was typed: this terminal was not opened by TermFleet, so it cannot be answered from here.','שום דבר לא הוקלד: המסוף הזה לא נפתח על ידי TermFleet, ולכן אי אפשר לענות עליו מכאן.')+next,
+    'several-agents':ui('Nothing was typed: more than one agent runs in this terminal, so the answer could reach the wrong one.','שום דבר לא הוקלד: במסוף הזה רצים כמה סוכנים, ולכן התשובה עלולה להגיע לסוכן הלא נכון.')+next,
+    'conversation-already-started':ui('Nothing was typed: the agent has already begun, so this question is no longer open.','שום דבר לא הוקלד: הסוכן כבר התחיל לעבוד, והשאלה הזו כבר לא פתוחה.'),
+    'unsupported-startup-menu':ui('Nothing was typed: this is not a start screen TermFleet may answer.','שום דבר לא הוקלד: זה לא מסך פתיחה ש-TermFleet רשאי לענות עליו.')+next,
+    'rejected-startup-key':ui('Nothing was typed: that key is not allowed on a start screen.','שום דבר לא הוקלד: המקש הזה לא מותר במסך פתיחה.')+next,
+  };
+  if(why[r.code])return why[r.code];
+  if(['missing-provider-process','launcher-unbound','no-agent','timed-out','work-limit','unreadable','too-many-files'].includes(r.code))
+    return ui('Nothing was typed: the agent in this terminal could not be confirmed yet.','שום דבר לא הוקלד: עדיין לא הצלחנו לוודא איזה סוכן רץ במסוף הזה.')+soon;
+  if(inputIdentityRefused(r))return ui('Nothing was typed: the agent in this terminal could not be confirmed.','שום דבר לא הוקלד: לא הצלחנו לוודא איזה סוכן רץ במסוף הזה.')+next;
+  return '';
 }
 
 function mountComposer(id, onSent, onMode, view = () => 'chat', hasDesk = false, agentName = 'Agent') {

@@ -173,11 +173,11 @@ export function askAboutHeldOwner(bots, id, row) {
   const current = chat.find(r => r.id === row.id && r.entry === 'waiting' && r.state === 'open');
   if (!current || heldOwnerQuestion(chat, current.id)) return null;
   const reason = ownerHoldReason(current);
-  const hebrew = HEBREW.test(String(current.words || '')) || chat.slice(-12).some(r => r.role === 'operator' && HEBREW.test(String(r.text || '')));
+  const hebrew = HEBREW.test(String(current.words || '')) || bots.isHebrewChat(id);
   const text = hebrew
     ? `לא הצלחתי להתחיל את ההודעה שלך: "${clip(current.words, 400)}". הסיבה: ${plainReason(reason, true)}. שום דבר לא ירוץ עד שתבחר.`
     : `I could not start this message of yours: "${clip(current.words, 400)}". The reason: ${plainReason(reason, false)}. Nothing runs until you choose.`;
-  return bots.append(id, { role: 'bot', text: '', ownerHold: { version: 1, entryId: current.id, messageId: current.of || null, reason },
+  return bots.append(id, { role: 'bot', text: '', ownerHold: { version: 1, entryId: current.id, messageId: current.of || null, reason, words: String(current.words || '') },
     question: { text, options: hebrew ? [HELD_SEND_HE, HELD_DROP_HE] : [HELD_SEND, HELD_DROP], system: true } });
 }
 
@@ -199,19 +199,35 @@ function hold(bots, id, entry, reason) {
   return { texts: [], entryId: null };
 }
 
+/**
+ * TF-263: he put a held-message card away (removed it, or marked it "already answered") without choosing one of its answers.
+ * That is his "do not send it": the waiting row ends and the chat says so once, at the moment he does it. Called from the
+ * resolution itself (bots.resolveQuestion) and re-checked by the sweep.
+ */
+export function putHeldCardAway(bots, id, card) {
+  if (!card?.ownerHold?.entryId) return false;
+  const held = heldRowOf(bots, id, card);
+  if (!held.open && !held.aside) return false; // it ran or was dropped before: nothing became of it now
+  if (held.open) bots.queues.change(id, held.open, 'cancelled', { reason: 'Noam dismissed its question without sending it.' });
+  sayHeldOutcome(bots, id, card, 'dismissed', held.words);
+  return true;
+}
+
 /** The sweep: a temporary hold that rested past OWNER_HOLD_RESTS_MS while nothing ran and nothing was asked becomes a question. */
 export function escalateRestingOwnerHolds(bots, id) {
   const chat = bots.strictTaskChat(id);
   const asking = pendingChatQuestions(chat).length > 0;
   let asked = 0;
   const states = questionStates(chat);
+  // He put a held-message card away without choosing an answer: that is his "drop it" (a card the bridge withdrew itself does not
+  // count), and the chat says so once, whether its row is still open or a bot pause had already moved it aside (TF-263).
+  // "Already answered" on the card (a resolution, not a tap on one of its answers) puts it away the same way.
+  const byResolution = s => s.state === 'dismissed' || (s.state === 'answered' && !['answerTo', 'typed-reply'].includes(s.source));
+  const putAway = states.filter(s => s.row.ownerHold?.entryId && byResolution(s) && s.source !== 'internal'
+    && !states.some(p => p.row.ownerHold?.entryId === s.row.ownerHold.entryId && p.state === 'pending'));
+  for (const s of putAway) putHeldCardAway(bots, id, s.row);
   for (const row of bots.queues.entries(id)) {
     const kind = ownerHoldKind(row);
-    // He put its card away without answering: that is his "drop it" (a card the bridge withdrew itself does not count).
-    if (kind && states.some(s => s.row.ownerHold?.entryId === row.id && s.state === 'dismissed' && s.source !== 'internal')
-      && !states.some(s => s.row.ownerHold?.entryId === row.id && s.state === 'pending')) {
-      bots.queues.change(id, row, 'cancelled', { reason: 'Noam dismissed its question without sending it.' }); continue;
-    }
     if (kind === 'judgement') { if (askAboutHeldOwner(bots, id, row)) asked++; continue; } // rows held before S2.160
     if (kind !== 'temporary' || asking || bots.running.has(id) || bots.now() - ownerHeldAt(row) <= OWNER_HOLD_RESTS_MS) continue;
     const reason = `Queued owner request waited more than ${OWNER_HOLD_RESTS_MS / 60_000} minutes without starting (${ownerHoldReason(row)})`;
@@ -234,22 +250,65 @@ export const heldOwnerRows = (bots, id) => bots.queues.entries(id).filter(row =>
  */
 export function answerHeldOwner(bots, id, card, answer, { sendId = null } = {}) {
   const optionId = answer?.questionAnswer?.optionId, choice = optionId === `${card.id}:0` ? 'send' : optionId === `${card.id}:1` ? 'drop' : 'words';
-  const row = bots.queues.entries(id).find(r => r.id === card.ownerHold?.entryId);
+  const held = heldRowOf(bots, id, card);
   if (choice === 'words') {
-    if (row) bots.queues.change(id, row, 'cancelled', { reason: 'Noam answered its question with his own words instead.' });
+    if (held.open) bots.queues.change(id, held.open, 'cancelled', { reason: 'Noam answered its question with his own words instead.' });
     return null;
   }
   const msg = bots.append(id, { role: 'operator', origin: 'owner', text: answer.text, answerTo: card.id,
     questionAnswer: answer.questionAnswer, ...(sendId ? { sendId } : {}) });
-  if (row && choice === 'drop') bots.queues.change(id, row, 'cancelled', { reason: 'Noam dropped it after it could not start.' });
-  if (row && choice === 'send') {
-    const bot = bots.read(id);
-    bots.queues.change(id, row, 'open', { ownerAdmission: undefined, ownerAdmissionHold: undefined, ownerHoldKind: undefined, ownerHeldAt: undefined,
-      ownerRelease: { version: 1, questionId: card.id, answerId: msg.id },
-      ordinaryArrival: { messageId: row.of, generationId: bot?.generationId ?? null, wordsSha256: digest(row.words) } });
-    if (!bots.running.has(id)) Promise.resolve().then(() => bots.drain(id)).catch(() => {});
+  if (choice === 'drop') {
+    if (held.open) bots.queues.change(id, held.open, 'cancelled', { reason: 'Noam dropped it after it could not start.' });
+    sayHeldOutcome(bots, id, card, 'dropped', held.words);
+    return { ok: true, message: msg };
   }
+  // TF-263: his tap runs the message whenever it has not run yet. A row a bot pause moved aside while it still waited on him
+  // (its hold is still on it, so it never started) opens again under its own id; a row that already ended says so instead.
+  const row = held.open || held.aside;
+  if (!row || !held.words) { sayHeldOutcome(bots, id, card, 'gone', held.words); return { ok: true, message: msg }; }
+  const bot = bots.read(id);
+  if (held.aside && Array.isArray(bot?.blocked?.queued) && bot.blocked.queued.includes(held.words)) {
+    // Kept for Retry by that pause as well: his tap owns it now, so Retry must not run it a second time.
+    bot.blocked.queued = bot.blocked.queued.filter(words => words !== held.words); bots.write(bot);
+  }
+  bots.queues.change(id, row, 'open', { words: held.words, ownerAdmission: undefined, ownerAdmissionHold: undefined, ownerHoldKind: undefined, ownerHeldAt: undefined,
+    ownerRelease: { version: 1, questionId: card.id, answerId: msg.id },
+    ordinaryArrival: { messageId: row.of, generationId: bot?.generationId ?? null, wordsSha256: digest(held.words) } });
+  bots.append(id, { role: 'note', text: 'ההודעה התקבלה.' }); // the same acknowledgement an ordinary message of his gets
+  if (!bots.running.has(id)) Promise.resolve().then(() => bots.drain(id)).catch(() => {});
   return { ok: true, message: msg };
+}
+
+/**
+ * The waiting row a held-message card is about, wherever it is now: still open, or moved aside by a bot pause with its hold
+ * still on it (it never started), and his words for it. An ended row keeps no words, so they come from his own message.
+ */
+function heldRowOf(bots, id, card) {
+  const entryId = card.ownerHold?.entryId;
+  const open = bots.queues.entries(id).find(r => r.id === entryId) || null;
+  let saved = null, source = null;
+  try {
+    const chat = bots.strictTaskChat(id);
+    saved = chat.findLast(r => r.id === entryId && r.entry === 'waiting') || null;
+    source = chat.findLast(r => r.id === (card.ownerHold?.messageId || saved?.of) && r.role === 'operator' && !r.deleted) || null;
+  } catch { /* an unreadable chat proves nothing about the row: only the open one counts */ }
+  const aside = !open && saved?.state === 'moved' && ownerHoldKind(saved) === 'judgement' ? saved : null;
+  // The card carries the exact words it asked about (cards written before TF-263 do not: his own message stands in for them).
+  const words = String(open?.words || saved?.words || card.ownerHold?.words || source?.text || '').trim() || null;
+  return { open, aside, words };
+}
+
+/** One visible line, once per card, saying what became of a held message after he dropped it or put its card away (TF-263). */
+function sayHeldOutcome(bots, id, card, outcome, words) {
+  if (bots.messages(id).some(m => m.heldOutcomeFor === card.id)) return null;
+  const quote = clip(words || String(card.question?.text || '').match(/"([\s\S]*)"/)?.[1] || '', 120);
+  const hebrew = HEBREW.test(quote) || bots.isHebrewChat?.(id) === true;
+  const text = outcome === 'dropped'
+    ? (hebrew ? `ההודעה שלך "${quote}" בוטלה ולא תישלח לבוט.` : `Your message "${quote}" was dropped and will not be sent to the bot.`)
+    : outcome === 'dismissed'
+      ? (hebrew ? `סגרת את השאלה, ולכן ההודעה שלך "${quote}" לא נשלחה לבוט.` : `You put the question away, so your message "${quote}" was not sent to the bot.`)
+      : (hebrew ? `ההודעה שלך "${quote}" כבר לא שמורה אצלנו, ולכן אי אפשר לשלוח אותה. אפשר לכתוב אותה שוב.` : `Your message "${quote}" is no longer saved here, so it cannot be sent. You can write it again.`);
+  return bots.append(id, { role: 'note', text, heldOutcomeFor: card.id });
 }
 
 /** A release is current only when his own answer to that row's own card is in the chat. */

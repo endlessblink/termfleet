@@ -354,7 +354,7 @@ export function activityLine(name, input = {}) {
 const LIMIT_TEXT = /hit your (session|weekly|usage|opus|sonnet|monthly spend) limit|usage limit reached|weekly usage limit|5-hour usage limit|out of credits|spend cap|credit balance (is )?too low|monthly spend limit/i;
 export const isLimitText = (text) => LIMIT_TEXT.test(String(text || ''));
 
-const AUTH_ERROR_TEXT = /failed to authenticate|oauth session expired|authentication_failed|invalid_grant|refresh[_ ]token.*(?:expired|revoked|invalid)|401 unauthorized|not logged in|please (?:log ?in|sign ?in|authenticate)/i;
+const AUTH_ERROR_TEXT = /failed to authenticate|oauth session expired|authentication_failed|invalid_grant|refresh[_ ]token.*(?:expired|revoked|invalid)|401 unauthorized|not logged in|invalid api key|please run \/login|please (?:log ?in|sign ?in|authenticate)/i;
 export const isAuthError = (text) => AUTH_ERROR_TEXT.test(String(text || ''));
 export function formatAuthError(provider, hebrew = false) {
   const name = provider === 'codex' ? 'Codex' : provider === 'claude' ? 'Claude' : String(provider || 'The provider');

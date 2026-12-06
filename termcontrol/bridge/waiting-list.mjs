@@ -10,6 +10,7 @@
  * it is answered when its reply is in the chat, and otherwise the turn was cut off. The words are kept only while they may be needed.
  */
 import { handOffs, isOwed } from './hand-offs.mjs';
+import { ownerHoldKind } from './owner-request-admission.mjs';
 
 const LIVE = new Set(['open', 'taken', 'running']);
 // TF-217: what a waiting entry is owed to, stored once when it is added and never recomputed. A turn may start work by it alone:
@@ -154,7 +155,9 @@ export class WaitingList {
     return n;
   }
   /** Kept elsewhere for his Retry: no longer waiting. */
-  hold(id) { this.ready(id); const words = this.entries(id).map((e) => e.words); this.close(id, () => true, 'moved'); this.finish(id, 'moved'); return words; }
+  // TF-263: a row that waits on HIS answer (a held-message card) is not the bot's work to retry. It stays open with its card,
+  // so his tap still finds it; a pause used to sweep it aside and "send it anyway" then ran nothing.
+  hold(id) { this.ready(id); const retried = (e) => ownerHoldKind(e) !== 'judgement'; const words = this.entries(id).filter(retried).map((e) => e.words); this.close(id, retried, 'moved'); this.finish(id, 'moved'); return words; }
   /** The turn is over, or what it held moved to Retry. */
   finish(id, state = 'answered') { for (const e of this.inHand(id).slice()) { if (e.executionId) continue; this.change(id, e, state); this.mine.delete(e.id); } }
   /** Whether the turn in hand owes a reply, and whether it is itself a correction of a held reply. */
