@@ -160,16 +160,18 @@ export function replyProblem(ownerText, replyText, facts = {}) {
   return null;
 }
 
-/** The bot ends a reply with [done: R-1, R-2] for requests it finished and checked; the line is taken out of the chat and the ids returned. */
+/** The bot ends a reply with [done: R-1, R-2] for requests it finished and checked; every [done: ...] line outside code fences is taken out of the chat and the ids returned. */
 export function takeDoneBlock(text) {
   const t = String(text || '');
-  let ids = null;
+  const found = new Set();
+  let matched = false;
   const result = replyParts(t).map(part => {
-    if (part.code || ids) return part.text;
-    return part.text.replace(/\s*\[done:\s*([^\]]*)\]/i, (_match, raw) => {
-      ids = [...new Set(raw.match(/R-\d+/g) || [])];
+    if (part.code) return part.text;
+    return part.text.replace(/\s*\[done:\s*([^\]]*)\]/gi, (_match, raw) => {
+      matched = true;
+      for (const id of raw.match(/R-\d+/g) || []) found.add(id);
       return '';
     });
   }).join('');
-  return { text: ids ? result.trim() : t, ids: ids || [] };
+  return { text: matched ? result.trim() : t, ids: [...found] };
 }

@@ -15,11 +15,23 @@ export function isRealRequest(text) {
   return true;
 }
 
-/** [done-when] ... [/done-when] taken out of a reply: { text, checks }. */
+const STRAY_DONE_WHEN = /^[ \t]*\[\/?done-when\][ \t]*$/gim;
+
+/** [done-when] ... [/done-when] taken out of a reply: { text, checks }. Stray tags outside code fences never leak. */
 export function takeDoneWhen(reply) {
   const t = String(reply || '');
-  const m = matchReplyProse(t, /\s*\[done-when\]\s*\n([\s\S]*?)\n\s*\[\/done-when\]\s*/i);
-  if (!m) return { text: t, checks: [] };
+  const m = matchReplyProse(t, /\s*\[done-when\]\s*([\s\S]*?)\s*\[\/done-when\]\s*/i);
+  if (!m) {
+    if (!/\[\/?done-when\]/i.test(t)) return { text: t, checks: [] };
+    let changed = false;
+    const cleaned = mapReplyProse(t, (prose) => {
+      const next = prose.replace(STRAY_DONE_WHEN, '');
+      if (next === prose) return prose;
+      changed = true;
+      return next.replace(/\n{3,}/g, '\n\n');
+    });
+    return { text: changed ? cleaned.trim() : t, checks: [] };
+  }
   const checks = m[1].split('\n').map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean).slice(0, 3);
   return { text: (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).trim(), checks };
 }
@@ -44,7 +56,12 @@ export function orderBlock(order) {
   const checks = order.checks.map((c, i) => `${i + 1}. ${c.text}${c.met ? ' (met)' : ''}`).join('\n');
   return `[Work Order confirmed by Noam. His words: "${order.words}". Done when:\n${checks}\nTake the shortest route to these checks; start no step that does not serve one. If a step is blocked, first find a way around it inside what you may already use; only if there is none, stop that route (no slower fallback) and ask Noam with one question card. Give any agent his words first, then facts only, never limits he did not set. Report by check: met, not met, or open with the reason. When a check is truly met, end your reply with [met: 1] (its number; several as [met: 1,2]); the system keeps the count. A finished agent with a check still open is not the end: send it the next step. End with [order-done] only when every check is met.]`;
 }
-export const takeOrderDone = (text) => { const t = String(text || ''); const m = matchReplyProse(t, /\s*\[order-done\]/i); return m ? { text: (t.slice(0, m.index) + t.slice(m.index + m[0].length)).trim(), done: true } : { text: t, done: false }; };
+export const takeOrderDone = (text) => {
+  const t = String(text || '');
+  let done = false;
+  const cleaned = mapReplyProse(t, (prose) => prose.replace(/\s*\[order-done\]/gi, () => { done = true; return ''; }));
+  return done ? { text: cleaned.trim(), done: true } : { text: t, done: false };
+};
 
 /** [met: 1,2] taken out of a reply: { text, met: [numbers] }. */
 export function takeMet(reply) {

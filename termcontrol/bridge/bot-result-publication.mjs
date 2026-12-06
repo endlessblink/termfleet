@@ -1,5 +1,6 @@
 import { briefStamp } from './bot-run.mjs';
 import { parseQuestion, findMedia, needsLink, NOTHING_NEW } from './bot-questions.mjs';
+import { isAuthError, formatAuthError } from './bot-run.mjs';
 import { parseChecklist } from './bot-checklist.mjs';
 import { matchReplyProse, mapReplyProse, dropWaitingLine, replyProblem, questionLanguageProblem, takeDoneBlock } from './reply-contract.mjs';
 import { testingHandoffProblem, readyThisTurn, saveTestingHandoff } from './bot-testing.mjs';
@@ -209,8 +210,11 @@ export function publishTurnResult({ id, result, texts, eventIds = [], echo = [],
       if (bot && nothingNew && !result.error && !result.stopped) this.handOffs.reported(id, this.messages(id).findLast((m) => m.role === 'bot' && !m.side)?.id); // it says he has heard it
       const tail = { id, result, texts, eventIds, echo, cause, tookOrigin, asked, listed, silent, held, taskChecks, commitClose, answered };
       if (execution) prepareExecutionPublication(this, id, execution, tail);
+      const authErrorText = bot && result.error && isAuthError(result.error)
+        ? formatAuthError(bot.active || bot.provider, /[\u0590-\u05ff]/.test(String(this.lastOwnerText(id) || '')))
+        : null;
       if (bot && result.stopped) this.append(id, { role: 'note', text: 'You stopped this reply. Ask again any time.', answered: answered || Date.now() });
-      else if (bot && !silent) appendExecutionReply(this, id, execution, issuingQuestionSlot, result.error ? { role: 'error', text: result.error, ...(result.kept ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(failedCheck ? { failedCheck } : {}) });
+      else if (bot && !silent) appendExecutionReply(this, id, execution, issuingQuestionSlot, result.error ? { role: 'error', text: authErrorText || result.error, ...(result.kept || authErrorText ? { kept: true } : {}), ...(answered ? { answered } : {}) } : { role: 'bot', ...(answered ? { answered } : {}), text: asked.text || (asked.question || listed.checklist || shown.media.length ? '' : this.turnFacts(id)), ...(asked.question ? { question: asked.question } : {}), ...(listed.checklist ? { checklist: listed.checklist } : {}), ...(shown.media.length ? { media: shown.media } : {}), ...(failedCheck ? { failedCheck } : {}) });
        // Guard: check for hollow messages and poor structure
        if (bot && !silent && !result.error && asked.text) {
          const msg = asked.text;

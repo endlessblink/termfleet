@@ -5,8 +5,11 @@ import path from 'node:path';
 import { Bots } from '../bridge/bots.mjs';
 import { HAND_OFF_BOUND_MS } from '../bridge/hand-offs.mjs';
 import * as questionView from '../bridge/question-view.mjs';
+import * as botRun from '../bridge/bot-run.mjs';
 import { parseQuestion } from '../bridge/bot-questions.mjs';
 import { parseChecklist } from '../bridge/bot-checklist.mjs';
+import { takeDoneBlock } from '../bridge/reply-contract.mjs';
+import { takeDoneWhen, takeOrderDone } from '../bridge/work-order.mjs';
 import { internalMessageHtml } from '../app/internal-message.mjs';
 
 test('handOffs.sweep() never declares an agent lost before a result when a helperObservation already arrived for that pane', (t) => {
@@ -157,4 +160,26 @@ test('parseQuestion and parseChecklist never leak raw [question]/[/question] or 
   assert.equal(c.checklist, null);
   assert.doesNotMatch(c.text, /\[\/?checklist\]/i, 'raw [checklist]/[/checklist] markup must not leak into chat');
   assert.match(c.text, /כותרת בלי שורות/);
+});
+
+test('takeDoneBlock, takeDoneWhen, and takeOrderDone strip repeated or stray protocol tags without leaking markup', () => {
+  const doneRes = takeDoneBlock('הכל בוצע.\n[done: R-101]\n[done: R-102]');
+  assert.deepEqual(doneRes.ids, ['R-101', 'R-102']);
+  assert.doesNotMatch(doneRes.text, /\[done:/i);
+
+  const dwRes = takeDoneWhen('סיכום\n[done-when]\n[/done-when]\nהמשך');
+  assert.doesNotMatch(dwRes.text, /\[\/?done-when\]/i);
+
+  const odRes = takeOrderDone('הסתיים.\n[order-done]\n[order-done]');
+  assert.equal(odRes.done, true);
+  assert.doesNotMatch(odRes.text, /\[order-done\]/i);
+});
+
+test('isAuthError and formatAuthError detect OAuth expiry and format clear Hebrew guidance', () => {
+  assert.equal(typeof botRun.isAuthError, 'function');
+  assert.equal(botRun.isAuthError('Failed to authenticate: OAuth session expired and could not be refreshed'), true);
+  assert.equal(botRun.isAuthError('401 Unauthorized: refresh_token expired'), true);
+  assert.equal(botRun.isAuthError('Normal reply text'), false);
+  const he = botRun.formatAuthError('claude', true);
+  assert.match(he, /פג תוקף ההתחברות ל־Claude/);
 });
