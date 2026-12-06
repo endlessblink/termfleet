@@ -110,8 +110,10 @@ const FOLDER_LINE = /^\s*((?:\/|~\/)[^\s?]*)\s*$/;
  */
 export function startupCard(pane, screen = '') {
   if (!['codex', 'claude'].includes(pane?.provider) || pane.sessionId || pane.sleeping === true) return null;
-  const stall = startupStall(pane.id);
   const shown = screen ? screenPromptAsk(pane, screen) : null;
+  // An agent that is working has begun, whatever its record says: its menu is an ordinary prompt, as before.
+  if (pane.turn === 'working' || pane.producing === true) return shown ? { ...shown, startup: true } : null;
+  const stall = startupStall(pane.id);
   if (!shown && !stall) return null;
   const lines = String(screen || '').split('\n').map((line) => line.replace(/[│┃╭╮╰╯─━]/g, ' ').trim()).filter(Boolean);
   const folder = lines.map((line) => FOLDER_LINE.exec(line)?.[1]).filter(Boolean).at(-1) || pane.cwd || null;
