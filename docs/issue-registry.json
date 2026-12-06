@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-06T13:27:15.958Z",
+  "updatedAt": "2026-12-06T13:51:33.407Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21887,7 +21887,7 @@
     {
       "id": "TF-231",
       "title": "A helper stayed at Codex's folder-trust question: the standing policy answer was decided but its write into the terminal failed",
-      "state": "fixing",
+      "state": "verifying",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -21897,8 +21897,8 @@
       "evidence": [
         {
           "kind": "focused-test",
-          "at": "2026-11-28T22:37:37.603Z",
-          "note": "Built only: launch provenance 3 assertion failures on old projection then 18/18 liveness checks pass; stale-menu first digit assertion failed then passes. Real agent-input baseline confirms pre-session input refusal. Full startup menu flow still fails before dispatch: expected 1 card, got 0. No live change."
+          "at": "2026-12-06T13:51:33.121Z",
+          "note": "Branch claude/trust-stall-fix-bf86b9 (144059979, 8084272f3): startup-stall-card.test.mjs 5/5 fail by ERR_ASSERTION on cab0b61fb, 5/5 pass on branch; startup/delivery/agent-input/stuck-reaches-chat tests 141/141. Full-suite new-only failures vs cab0b61fb: 1 real (fixed in 8084272f3), 6 pass alone. Not shipped; real-chat proof pending."
         }
       ],
       "owner": "termfleet",
@@ -21947,6 +21947,19 @@
           "from": "guarded",
           "to": "fixing",
           "note": "Builder trust-stall-fix on branch claude/trust-stall-fix-bf86b9."
+        },
+        {
+          "at": "2026-12-06T13:51:33.121Z",
+          "type": "evidence",
+          "kind": "focused-test",
+          "note": "Branch claude/trust-stall-fix-bf86b9 (144059979, 8084272f3): startup-stall-card.test.mjs 5/5 fail by ERR_ASSERTION on cab0b61fb, 5/5 pass on branch; startup/delivery/agent-input/stuck-reaches-chat tests 141/141. Full-suite new-only failures vs cab0b61fb: 1 real (fixed in 8084272f3), 6 pass alone. Not shipped; real-chat proof pending."
+        },
+        {
+          "at": "2026-12-06T13:51:33.407Z",
+          "type": "transition",
+          "from": "fixing",
+          "to": "verifying",
+          "note": "Built and tested on branch; awaiting manager ship and real-chat scorecard (not-started entries without a card should go to zero)."
         }
       ]
     },
