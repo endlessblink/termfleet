@@ -843,6 +843,24 @@ try {
   }
 }
 
+{
+  // E2E Dogfood Gate Layer 1: high-signal TermControl chat invariants over the last 48h.
+  const tcConfig = process.env.TERMCONTROL_CONFIG || path.join(os.homedir(), ".config", "termcontrol");
+  try {
+    const { scanChatInvariants } = await import("./lib/chat-invariants-watchdog.mjs");
+    const findings = scanChatInvariants(tcConfig);
+    if (!findings.length) {
+      report("ok", "Chat invariants (48h)", "0 raw tag leaks, 0 masked OAuth errors, 0 blocked system taps");
+    } else {
+      const counts = findings.reduce((acc, f) => { acc[f.code] = (acc[f.code] || 0) + 1; return acc; }, {});
+      const summary = Object.entries(counts).map(([k, v]) => `${k}=${v}`).join(", ");
+      report("warn", "Chat invariants (48h)", `${findings.length} finding(s) in recent history (${summary})`);
+    }
+  } catch (error) {
+    report("warn", "Chat invariants (48h)", `not checked: ${String(error?.message || error).slice(0, 160)}`);
+  }
+}
+
 let failed = 0;
 let warned = 0;
 for (const { level, name, detail } of results) {

@@ -116,6 +116,7 @@ test('phone chat at 360px RTL clips bot header cleanly, keeps model pill LTR, an
       },
       messages: [
         { id: 'op1', role: 'operator', at: Date.now() - 10000, text: 'בדיקה בעברית' },
+        { id: 'bot-view-1', role: 'bot', at: Date.now() - 5000, text: 'הנה [איור שמור](/view/0123456789abcdefABCDEF/L3RtcC9ib29r/page%201.html)' },
       ],
     });
     await page.setViewportSize({ width: 360, height: 800 });
@@ -124,6 +125,7 @@ test('phone chat at 360px RTL clips bot header cleanly, keeps model pill LTR, an
       const headNew = document.querySelector('body.bot-view header .head-new');
       const pill = document.querySelector('.bot-composer .bot-model-pill');
       const busy = document.querySelector('.busyline .busytext');
+      const viewLink = document.querySelector('[data-mid="bot-view-1"] a.msg-link');
       const brainRect = brain?.getBoundingClientRect();
       const newRect = headNew?.getBoundingClientRect();
       return {
@@ -131,12 +133,14 @@ test('phone chat at 360px RTL clips bot header cleanly, keeps model pill LTR, an
         brainOverlapsNew: Boolean(brainRect && newRect && brainRect.left < newRect.right - 1 && brainRect.right > newRect.left + 1),
         pillDir: pill ? getComputedStyle(pill).direction : null,
         busyText: busy?.textContent?.trim() || '',
+        viewHref: viewLink?.getAttribute('href') || null,
       };
     });
     assert.equal(check.brainDisplay, 'block', 'mobile .bot-brain must be display:block so text-overflow:ellipsis works');
     assert.equal(check.brainOverlapsNew, false, 'mobile .bot-brain must not overflow behind the + button');
     assert.equal(check.pillDir, 'ltr', '.bot-model-pill must be LTR so English model names truncate at the end');
     assert.match(check.busyText, /חושב/, `expected Hebrew Thinking label, got: ${check.busyText}`);
+    assert.equal(check.viewHref, '/view/0123456789abcdefABCDEF/L3RtcC9ib29r/page%201.html', 'signed /view/ markdown link in bot reply must render clickable');
   } finally {
     await browser.close();
   }

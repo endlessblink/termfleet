@@ -2966,9 +2966,10 @@ const trimLink = (raw) => {
 };
 // The address a link opens, or '' when it must stay plain text (javascript:, data:, relative…).
 const ARTIFACT_LINK = /^\/api\/bot-artifact\?bot=[a-zA-Z0-9-]{1,80}&message=[a-zA-Z0-9-]{1,80}&link=(?:0|[1-9]\d{0,3})&revision=[a-f0-9]{64}&workspace=[a-f0-9]{64}$/;
+const VIEW_LINK = /^\/view\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]+\/[^\s"'<>]+$/;
 const linkTarget = (raw) => {
   const url = String(raw || '').trim();
-  if (ARTIFACT_LINK.test(url)) return url;
+  if (ARTIFACT_LINK.test(url) || VIEW_LINK.test(url)) return url;
   if (/^https?:\/\/[^\s/]/i.test(url)) return url;
   if (/^(?:localhost|127\.0\.0\.1):/i.test(url)) return ['http', url].join('://');
   // A bare name needs a lowercase ending, so "ASP.NET" stays a word.
