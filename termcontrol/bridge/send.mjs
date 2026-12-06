@@ -338,19 +338,30 @@ export async function answerScreenChoice(pane, prompt, choice, {
   pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   live = liveSessionIds,
   record = audit,
+  // TF-231 / D88: Stop on a startup card closes that terminal; nothing is typed into its start screen.
+  stop = () => ask({ type: 'killSession', id: pane.id, userRequested: true }),
 } = {}) {
   const option = prompt.options.find((o) => o.key === String(choice));
   if (!option) return { error: 'Unknown choice.', notSent: true };
   if (!(await live()).has(pane.id)) return { error: 'That terminal is not running any more.', notSent: true };
+  if (option.key === 'stop' && prompt.startup === true) {
+    try {
+      await stop();
+      record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: 'stop', ok: true });
+      return { ok: true, stopped: true, sentAt: Date.now() };
+    } catch (error) {
+      record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: 'stop', ok: false, error: String(error.message || error) });
+      return { error: `The helper could not be stopped: ${error.message || error}`, uncertain: true };
+    }
+  }
   // Only the menu at the bottom of the screen counts: the same prompt can still be
   // in the text above after it was answered and the program moved on.
   const { screenPromptAsk } = await import('./asks.mjs');
   const open = (value) => screenPromptAsk(pane, value)?.id === prompt.id;
-  const onChoice = (value) => {
-    const lines = String(value || '').split('\n');
-    const end = lines.findLastIndex((line) => /Esc to cancel|\besc skip\b|\bEsc to skip\b/i.test(line));
-    return lines.slice(Math.max(0, end - 12), end).some((line) => new RegExp(`^\\s*[❯›>]\\s*${option.key}\\.`).test(line.replace(/[│┃]/g, ' ')));
-  };
+  // The cursor row of the open menu, read from the bottom of the screen, whatever the menu's footer says (TF-231:
+  // Codex's start menu now ends "enter continue · esc back").
+  const onChoice = (value) => String(value || '').split('\n').filter((line) => line.trim()).slice(-14)
+    .some((line) => new RegExp(`^\\s*[❯›>]\\s*${option.key}\\.`).test(line.replace(/[│┃]/g, ' ')));
   const done = () => { record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: option.key, ok: true }); return { ok: true, sentAt: Date.now() }; };
   const readScreen = async () => {
     const snapshot = await screen();
@@ -364,8 +375,10 @@ export async function answerScreenChoice(pane, prompt, choice, {
   } catch {
     return { error: 'The terminal screen is unavailable. Nothing was sent.', notSent: true };
   }
+  let typed = false;
   try {
     await write(option.key);
+    typed = true;
     let snapshot = '';
     for (let n = 0; n < 14; n++) { await pause(150); snapshot = await readScreen(); if (!open(snapshot)) return done(); if (onChoice(snapshot) && n >= 2) break; }
     if (!open(snapshot)) return done();
@@ -375,6 +388,8 @@ export async function answerScreenChoice(pane, prompt, choice, {
     return { error: 'The prompt is still open in the terminal. Check it before trying again.', uncertain: true };
   } catch (error) {
     record({ pane: pane.id, project: pane.project, askId: prompt.id, choice: option.key, ok: false, error: String(error.message || error) });
+    // An input gate's refusal carries its reason and means nothing was typed (agent-input.mjs).
+    if (error?.reason) return { error: String(error.message || error), reason: error.reason, ...(typed ? { uncertain: true } : { notSent: true }) };
     return { error: String(error.message || error), uncertain: true };
   }
 }

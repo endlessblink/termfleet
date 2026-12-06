@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { claudeTranscript } from './paths.mjs';
 import { tailLines } from './tail.mjs';
+import { startupStall } from './startup-stall.mjs';
 import {
   pendingApproval as codexPendingApproval,
   pendingQuestion as codexPendingQuestion,
@@ -95,11 +96,42 @@ export function pendingAsk(pane, {
   // S2.106 (Noam 12 Nov 2026, R-27298): a terminal whose agent never began has no status and no record, so
   // none of the rules above can see it. A numbered menu on its screen is its startup question ("Hooks need
   // review", folder trust); 13 such terminals sat for two days with cards reading "unknown".
-  if (['codex', 'claude'].includes(pane.provider) && !pane.sessionId && pane.sleeping !== true && screen) {
-    const shown = screenPromptAsk(pane, screen);
-    if (shown) return { ...shown, startup: true };
+  return startupCard(pane, screen);
+}
+
+const STOP = Object.freeze({ key: 'stop', label: 'Stop this helper' });
+const FOLDER_LINE = /^\s*((?:\/|~\/)[^\s?]*)\s*$/;
+
+/**
+ * The one card for an agent that has not begun (TF-231, D22 + D88): what its screen asks, its folder, and a Stop. A
+ * startup menu on screen is the card at once, with its own choices; a terminal the startup watch found stalled with no
+ * menu it can read (startup-stall.mjs) gets the card too, with the question its screen shows. A refused automatic
+ * answer is said on the card. The id is the menu's own, so a tap is checked against the live screen as before.
+ */
+export function startupCard(pane, screen = '') {
+  if (!['codex', 'claude'].includes(pane?.provider) || pane.sessionId || pane.sleeping === true) return null;
+  const stall = startupStall(pane.id);
+  const shown = screen ? screenPromptAsk(pane, screen) : null;
+  if (!shown && !stall) return null;
+  const lines = String(screen || '').split('\n').map((line) => line.replace(/[│┃╭╮╰╯─━]/g, ' ').trim()).filter(Boolean);
+  const folder = lines.map((line) => FOLDER_LINE.exec(line)?.[1]).filter(Boolean).at(-1) || pane.cwd || null;
+  const refused = stall?.refused ? `TermFleet could not answer it automatically: ${stall.refused}.` : '';
+  if (shown) {
+    const question = /^[^?]*\?/.exec(shown.title)?.[0] || shown.title;
+    const rest = shown.title.slice(question.length).trim();
+    const detail = [folder && `Folder: ${folder}.`, rest, shown.detail, refused].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 400);
+    return { ...shown, startup: true, title: question, detail, options: [...shown.options, STOP] };
   }
-  return null;
+  const asked = [...lines].reverse().map((line) => /[^.!?]*\?/.exec(line)?.[0].trim()).find(Boolean);
+  const ask = {
+    kind: 'permission', screenChoice: true, startup: true,
+    title: (asked || 'This helper has not started: it is waiting on its start screen.').slice(0, 200),
+    detail: [folder && `Folder: ${folder}.`, lines.length && `Its screen shows: ${screenTail(screen, 4).replace(/\n/g, ' / ')}`, refused,
+      'Answer it in the terminal, or Stop it.'].filter(Boolean).join(' ').slice(0, 400),
+    sourceId: `startup-stall:${stall.since}`,
+    options: [STOP],
+  };
+  return { ...ask, id: askId(pane, ask) };
 }
 
 /**
@@ -207,8 +239,14 @@ export function screenPromptAsk(pane, screen) {
   // the menu was answered and the program moved on.
   let end = lines.length - 1;
   while (end >= 0 && !lines[end].trim()) end--;
-  if (end < 0 || !MENU_FOOTER.test(lines[end])) return null;
   const OPTION = /^\s*(?:[❯›>]\s*)?([1-9])\.\s+(\S.*)$/;
+  if (end < 0) return null;
+  // TF-231: an agent that has not begun shows nothing but its start question, and Codex rewords that menu's footer
+  // ("enter continue · esc back", 6 Dec 2026). There a one-line footer of any wording is accepted; the question itself
+  // must then be a startup question (checked below), so recognition never rests on the wording of the other lines.
+  const beforeFirstTurn = ['codex', 'claude'].includes(pane?.provider) && !pane?.sessionId;
+  const anyFooter = !MENU_FOOTER.test(lines[end]);
+  if (anyFooter && !(beforeFirstTurn && !OPTION.test(lines[end]) && !lines[end].includes('?') && lines[end].trim().length <= 80)) return null;
   let i = end - 1;
   while (i >= 0 && !lines[i].trim()) i--;
   const options = [];
@@ -227,7 +265,7 @@ export function screenPromptAsk(pane, screen) {
     if (heading < 0) return null;
     title = lines[heading].trim();
   }
-  if (!title) return null;
+  if (!title || (anyFooter && !STARTUP_HEADING.test(title))) return null;
   const reason = [];
   if (heading >= 0) {
     for (let j = heading + 1; j < optionsTop; j++) { const line = lines[j].trim(); if (line) reason.push(line); }

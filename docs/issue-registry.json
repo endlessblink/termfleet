@@ -1,6 +1,6 @@
 {
   "schema": "termfleet.issue-registry.v1",
-  "updatedAt": "2026-12-02T12:54:51.004Z",
+  "updatedAt": "2026-12-06T13:27:15.958Z",
   "issues": [
     {
       "id": "TF-001",
@@ -21887,7 +21887,7 @@
     {
       "id": "TF-231",
       "title": "A helper stayed at Codex's folder-trust question: the standing policy answer was decided but its write into the terminal failed",
-      "state": "reproducing",
+      "state": "fixing",
       "severity": "medium",
       "surface": "desktop-runtime",
       "matrixRefs": [],
@@ -21933,6 +21933,20 @@
           "from": "triaged",
           "to": "reproducing",
           "note": "Actual bridge input constructor preserves the pre-session refusal. Independent components built; native path and missing-card integration unresolved."
+        },
+        {
+          "at": "2026-12-06T13:27:15.690Z",
+          "type": "transition",
+          "from": "reproducing",
+          "to": "guarded",
+          "note": "termcontrol/test/startup-stall-card.test.mjs: 5 cases (today's Income-Zen screen -> card with folder+Stop; approved folder -> one logged answer; refused write -> card with reason; unknown screen -> card; Stop closes) all fail by assertion on cab0b61fb."
+        },
+        {
+          "at": "2026-12-06T13:27:15.957Z",
+          "type": "transition",
+          "from": "guarded",
+          "to": "fixing",
+          "note": "Builder trust-stall-fix on branch claude/trust-stall-fix-bf86b9."
         }
       ]
     },

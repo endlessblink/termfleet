@@ -10,7 +10,7 @@ import path from 'node:path';
 import { followActive } from './follows.mjs';
 import { unsavedWork, filesTheAgentChanged } from '../../scripts/lib/team-close.mjs';
 import { readFeed } from './feed.mjs';
-import { screenPromptAsk } from './asks.mjs';
+import { screenPromptAsk, startupCard } from './asks.mjs';
 import { promptObservation } from './prompt-lifecycle.mjs';
 import { completionLifecycle } from './adapters/codex.mjs';
 import { observeCodexCompletion, projectHelperCompletions } from './helper-completions.mjs';
@@ -275,7 +275,8 @@ export async function checkBotEvents({ bots, panes, available = true, now = Date
       let open = openTerminalAsk(bots, b.id, h.paneId);
       const screen = pane && (state !== 'idle' || open || before.state !== 'idle') ? String(await readScreen(pane) || '') : '';
       // The status says it moved on, but the menu is still on screen: the prompt is still open.
-      const onScreen = state !== 'waiting' && pane ? (screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
+      // TF-231: a helper that has not begun asks through its one startup card (question, folder, Stop).
+      const onScreen = state !== 'waiting' && pane ? (startupCard(pane, screen) || screenPromptAsk(pane, screen) || (open && screenStillAsks(screen) ? true : null)) : null;
       // S2.57: an async Codex question leaves the pane idle, so an idle Codex helper's record is read for an open question too. S2.71: so is an unknown one ("Connection unknown"): the record does not depend on the connection.
       const ask = (state === 'waiting' || (['idle', 'unknown'].includes(state) && pane?.provider === 'codex') ? await readAsk(pane) : null) || (onScreen === true ? null : onScreen);
       // Typed owner follows have their own exact input/completion observer and

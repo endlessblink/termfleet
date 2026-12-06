@@ -30,7 +30,8 @@ test('a helper frozen on a startup menu gets a card with its real options, a pus
   const cards = bots.messages(bot.id).filter((m) => m.role === 'terminal-ask');
   assert.equal(cards.length, 1, 'one card');
   assert.equal(cards[0].text, 'Hooks need review');
-  assert.deepEqual(cards[0].options.map((o) => o.label), ['Review hooks', 'Trust all and continue', "Continue without trusting (hooks won't run)"]);
+  // TF-231 / D88: every startup card also offers Stop.
+  assert.deepEqual(cards[0].options.map((o) => o.label), ['Review hooks', 'Trust all and continue', "Continue without trusting (hooks won't run)", 'Stop this helper']);
   assert.equal(pushed.length, 1, 'his phone is told');
   assert.equal(woke.length, 1, 'the bot is told');
   // His tap on "2": digit, then Enter once the cursor sits on it.

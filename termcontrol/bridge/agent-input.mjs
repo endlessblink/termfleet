@@ -20,7 +20,15 @@ const WHY = {
   'other-conversation': 'its terminal now runs a different conversation',
   'no-agent': 'no agent process runs in its terminal',
   'stale-observation': 'the last check of its agent is too old',
+  // The narrow start-screen input (startupMenuInputRequest) has its own refusals (TF-231).
+  'missing-launch-provenance': 'it was not started by TermFleet, so TermFleet may not type into its start screen',
+  'missing-provider-process': 'its agent process could not be confirmed yet',
+  'conversation-already-started': 'its agent has already begun',
+  'unsupported-startup-menu': 'this start screen is not one TermFleet may answer',
+  'rejected-startup-key': 'that key is not one TermFleet may press on a start screen',
 };
+/** A refusal reason in plain words (a code becomes its sentence; a sentence stays as it is). */
+export const refusalWords = (reason) => (reason ? WHY[reason] || String(reason) : null);
 const BY_STATE = { hosted: 'foreign-conversation', replaced: 'other-conversation', absent: 'no-agent' };
 
 /** The one answer to "can this pane be typed into right now, and if not, why". Every input path and every

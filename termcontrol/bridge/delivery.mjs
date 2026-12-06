@@ -72,16 +72,18 @@ export function codexTrustPrompt(screen) {
 }
 
 /**
- * Codex's folder-trust question ("Trust this folder? … › 1. Trust and continue / 2. Quit"), with the
+ * Codex's folder-trust question ("Trust this folder? … › 1. Trust and continue / 2. …"), with the
  * number of its trust choice; the menu must be drawn, not only talked about (seen 2026-10-26).
+ * TF-231 (6 Dec 2026): it is recognised by the question and its drawn trust choice only. The other
+ * choice was "Quit" and is now "Back to Agent Command Center"; its wording never decides recognition.
  */
 export function codexFolderTrustPrompt(screen) {
   const s = String(screen || '');
   if (!/Trust this folder\?/i.test(s)) return null;
   const pick = /(?:^|\n)\s*(?:[›>❯]\s*)?(\d)[.)]\s*Trust and continue\s*(?:\n|$)/i.exec(s);
-  const quit = /(?:^|\n)\s*(?:[›>❯]\s*)?(\d)[.)]\s*Quit\s*(?:\n|$)/i.exec(s);
-  if (!pick || !quit) return null;
-  return { yesOption: pick[1], noOption: quit[1] };
+  if (!pick) return null;
+  const other = [...s.matchAll(/(?:^|\n)\s*(?:[›>❯]\s*)?(\d)[.)]\s*\S[^\n]*/g)].map((m) => m[1]).find((key) => key !== pick[1]);
+  return { yesOption: pick[1], noOption: other || null };
 }
 
 const snake = (ev) => ev.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();

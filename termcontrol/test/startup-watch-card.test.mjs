@@ -22,7 +22,8 @@ test('a terminal that never began and shows a startup menu asks Noam with the re
   assert.ok(ask, 'the startup menu is a question for him');
   assert.equal(ask.kind, 'permission');
   assert.match(ask.title, /Hooks need review/);
-  assert.deepEqual(ask.options.map((o) => o.key), ['1', '2', '3']);
+  // TF-231 / D88: every startup card also offers Stop.
+  assert.deepEqual(ask.options.map((o) => o.key), ['1', '2', '3', 'stop']);
 });
 
 test('a terminal that already has a conversation is not read as a startup question', () => {
