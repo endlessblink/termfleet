@@ -253,7 +253,8 @@ export { gitSnapshot };
 export function handoverText(bot, chat, { asks = [], memoryCard = '', helpers = [], gitState = undefined } = {}) {
   const open = (asks || []).filter((a) => ['open', 'partial', 'ready', 'waiting', 'assigned', 'blocked'].includes(a.status));
   const recentAll = (chat || []).filter((m) => m.role === 'operator' || m.role === 'bot').slice(-10);
-  const pendingQuestions = questionStates(chat).filter(q => q.state === 'pending');
+  // S2.160: a held-message card is the bridge's question about one waiting row; its words must never reach another turn.
+  const pendingQuestions = questionStates(chat).filter(q => q.state === 'pending' && !q.row?.ownerHold);
   const liveHelpers = (helpers || []).filter((h) => h && !h.ended && !h.followed && h.paneId);
   const git = gitState === undefined ? gitSnapshot(bot?.cwd) : gitState;
   const workOrderChecks = bot?.workOrder?.state === 'confirmed' ? (bot.workOrder.checks || []) : [];
@@ -2570,9 +2571,10 @@ export class Bots {
     try { escalateRestingOwnerHolds(this, id); asking = pendingChatQuestions(this.strictTaskChat(id)).length > 0; }
     catch { /* an unreadable chat leaves the rows open: the alarm below counts them */ }
     const entries = this.queues.entries(id);
-    // Rows that wait on his answer to their own card are with him, not resting; nothing else is skipped.
+    // Rows that wait on his answer to their own card are with him, not resting: they raise no alarm, but the gate still
+    // re-checks them on every drain (an exact, unchanged re-admission runs them and withdraws the card).
     const pending = entries.filter((row) => ownerHoldKind(row) !== 'judgement');
-    if (!pending.length) { this.stuckSince.delete(id); return false; }
+    if (!pending.length) { this.stuckSince.delete(id); this.drain(id); return true; }
     // R-25871: a queued message of Noam's sat 20 minutes with a drain every 30 s and nothing said. Past 3 minutes of this, say so once.
     // pc-helper 9 Nov 23:18: the alarm said "Your message has been waiting" while the only queued item was a finished helper's result,
     // held on purpose behind an open question. Held owner rows count (S2.160), unless they wait behind a question he has open.

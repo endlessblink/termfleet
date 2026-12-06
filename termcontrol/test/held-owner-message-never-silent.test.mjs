@@ -120,6 +120,28 @@ test('answering "drop it" closes the held message without running it', async t =
   assert.equal(f.bots.queues.entries(f.id).length, 0, 'nothing is left waiting');
 });
 
+test('a held message the exact gate re-admits unchanged runs once and its card is withdrawn', async t => {
+  const f = await fixture(t), scope = f.bots.ownerReturnScope.bind(f.bots); let failing = true;
+  f.bots.ownerReturnScope = (id, claim) => { if (failing && claim?.messageId === f.second.message.id) return false; return scope(id, claim); };
+  await f.settle(); await f.sweep();
+  assert.equal(openQuestions(f).length, 1, 'a read that fails looks like a change: he is asked');
+  failing = false; await f.sweep();
+  assert.equal(f.row().state, 'answered', 'the unchanged original admission ran it');
+  assert.equal(openQuestions(f).length, 0, 'its card was withdrawn by the bridge');
+});
+
+test('dismissing a held card drops the message and never asks again', async t => {
+  const f = await fixture(t);
+  CASES[1].fault(f); await f.settle(); await f.sweep();
+  const [q] = openQuestions(f);
+  // The phone's dismiss button goes through the server with the authenticated-control channel.
+  assert.equal(f.bots.resolveQuestion(f.id, q.id, 'dismissed', { requestId: crypto.randomUUID(), channel: 'authenticated-control' }).error, undefined);
+  await f.sweep();
+  assert.equal(f.row().state, 'cancelled');
+  assert.equal(openQuestions(f).length, 0);
+  assert.equal(f.calls.length, 1);
+});
+
 test('a typed message does not release a held message: it waits for a tap on its own card', async t => {
   const f = await fixture(t);
   CASES[1].fault(f); await f.settle(); await f.sweep();

@@ -127,7 +127,10 @@ function exactIntent(bots, id, entry, scope = null) {
  * becomes exactly one question card at once: send it anyway, or drop it. Nothing held runs without his answer.
  */
 export const HOLD_BLOCKER = 'Queued owner request is waiting for the current blocker to clear.';
-const TEMPORARY_OWNER_HOLDS = new Set([HOLD_BLOCKER]);
+// A caught error is re-checked like a blocker: a failed save after an accepted claim is recovered by the identical claim on
+// the next drain (queued-owner-admission "batch restart" tests). If it does not clear, the sweep asks him after 3 minutes.
+const HOLD_UNAVAILABLE = 'Queued owner admission is unavailable; the request remains saved.';
+const TEMPORARY_OWNER_HOLDS = new Set([HOLD_BLOCKER, HOLD_UNAVAILABLE]);
 const BLOCKER_ENDS = 'The bot is free to start an owner request: no running turn, open question, pause, block or provider change.';
 export const OWNER_HOLD_RESTS_MS = 3 * 60_000;
 export const HELD_SEND = 'Yes, send it anyway';
@@ -175,7 +178,7 @@ function hold(bots, id, entry, reason) {
     const holdKind = TEMPORARY_OWNER_HOLDS.has(reason) ? 'temporary' : 'judgement';
     let saved = current;
     if (ownerHoldReason(current) !== reason || ownerHoldKind(current) !== holdKind) {
-      const typed = { hold: reason, holdKind, heldAt: bots.now(), ...(holdKind === 'temporary' ? { holdUntil: BLOCKER_ENDS } : {}) };
+      const typed = { hold: reason, holdKind, heldAt: bots.now(), ...(holdKind === 'temporary' ? { holdUntil: reason === HOLD_BLOCKER ? BLOCKER_ENDS : 'The admission check runs again without an error.' } : {}) };
       saved = bots.queues.change(id, current, current.state, current.ownerAdmission
         ? { ownerAdmission: { ...current.ownerAdmission, ...typed } }
         : { ownerAdmissionHold: reason, ownerHoldKind: holdKind, ownerHeldAt: typed.heldAt });
@@ -190,8 +193,14 @@ export function escalateRestingOwnerHolds(bots, id) {
   const chat = bots.strictTaskChat(id);
   const asking = pendingChatQuestions(chat).length > 0;
   let asked = 0;
+  const states = questionStates(chat);
   for (const row of bots.queues.entries(id)) {
     const kind = ownerHoldKind(row);
+    // He put its card away without answering: that is his "drop it" (a card the bridge withdrew itself does not count).
+    if (kind && states.some(s => s.row.ownerHold?.entryId === row.id && s.state === 'dismissed' && s.source !== 'internal')
+      && !states.some(s => s.row.ownerHold?.entryId === row.id && s.state === 'pending')) {
+      bots.queues.change(id, row, 'cancelled', { reason: 'Noam dismissed its question without sending it.' }); continue;
+    }
     if (kind === 'judgement') { if (askAboutHeldOwner(bots, id, row)) asked++; continue; } // rows held before S2.160
     if (kind !== 'temporary' || asking || bots.running.has(id) || bots.now() - ownerHeldAt(row) <= OWNER_HOLD_RESTS_MS) continue;
     const reason = `Queued owner request waited more than ${OWNER_HOLD_RESTS_MS / 60_000} minutes without starting (${ownerHoldReason(row)})`;
@@ -311,14 +320,30 @@ function savedOwnerGroup(bots, id, claim, canonical = bots.strictTaskChat(id)) {
     && group.expiresAt === claim.helperReturn?.expiresAt ? group : null;
 }
 
+/** A held row the gate itself re-admitted unchanged no longer needs his answer: its open card is withdrawn by the bridge. */
+function withdrawHeldCards(bots, id, result) {
+  if (!result.texts.length) return result;
+  try {
+    const chat = bots.strictTaskChat(id), runs = new Set(result.texts);
+    for (const row of bots.queues.entries(id).filter(r => runs.has(r.words))) {
+      const card = heldOwnerQuestion(chat, row.id);
+      if (card) bots.append(id, { role: 'question-resolution', questionId: card.id, resolution: 'dismissed', withdrawnBy: 'owner-admission',
+        audit: { version: 1, requestId: randomUUID(), channel: 'internal', operation: 'dismissed', actor: 'unknown' } });
+    }
+  } catch { /* the card stays open; his tap on it then finds the row already ended */ }
+  return result;
+}
+
 /** Select a contiguous owner batch, never combine helper/foreign text into its grant. */
-export function admitQueuedOwner(bots, id, texts) {
+export function admitQueuedOwner(bots, id, texts) { return withdrawHeldCards(bots, id, selectQueuedOwner(bots, id, texts)); }
+
+function selectQueuedOwner(bots, id, texts) {
   const recovered = recoverQueuedOwner(bots, id, { dispatch: false });
   if (recovered && !recovered.resumed) return { texts: [], entryId: null };
   const waiting = bots.queues.entries(id).filter(row => texts.includes(row.words)), held = new Set();
-  // A row that waits on his answer is never re-admitted or run here: only his tap on its card releases it.
-  for (const row of waiting) if (ownerHoldKind(row) === 'judgement') held.add(row.words);
-  for (const row of waiting) if (!held.has(row.words) && !waiting.some(leader => leader.ownerAdmission && leader.of === row.of && leader.words === row.words)
+  // A held row is re-checked by the same exact gate on every drain: a mismatch can be a passing read failure (the gate
+  // cannot tell the two apart). Only an unchanged, exact re-admission runs it, and then its card is withdrawn.
+  for (const row of waiting) if (!waiting.some(leader => leader.ownerAdmission && leader.of === row.of && leader.words === row.words)
     && missingOwnerIntent(bots, id, row)) {
     hold(bots, id, row, 'The saved owner request has no confirmed execution admission; its original authority needs review.'); held.add(row.words);
   }
@@ -331,6 +356,9 @@ export function admitQueuedOwner(bots, id, texts) {
   for (let index = 0; index < entries.length; index++) {
     const admitted = admitEntries(bots, id, entries.slice(index));
     if (admitted.entryId) return admitted;
+    // A temporarily held leader keeps its batch together: the rest is not re-tried alone (that would mark a member as
+    // needing his judgement only because its batch is not yet complete). The sweep re-checks the whole batch.
+    if (ownerHoldKind(bots.queues.entries(id).find(row => row.id === entries[index].id)) === 'temporary') break;
   }
   // Owner rows that now wait on his answer never starve other work behind them (finished helper results, ordinary
   // messages). A temporary hold keeps its place: what waits behind it waits for the same blocker to clear.
