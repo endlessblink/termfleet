@@ -37,7 +37,7 @@ Nothing here is invented. It comes from four sources, all read without changing 
 | C18 | The terminal service is down | comfort | The terminals tab says the terminals cannot be reached, instead of looking normal or empty. |
 | C19 | A helper finishes and its result reaches me in the chat | core | The helper's result shows in the chat it was started from. Not automated yet (see below). |
 | C20 | I open a picture or link the bot made (design drafts, book pages) | core | The picture opens on the phone. Not automated yet (see below). |
-| C21 | A project folder's drive stops answering | core | The other bots keep working (their chats open and answer within the usual times), and he is told plainly, in Hebrew, which bot is affected and that its folder is not answering. Added 7 Dec after it happened for real: the D: drive hung and froze every bot and every screen. Not automated yet (see below). |
+| C21 | A project folder's drive stops answering | core | The other bots keep working (their chats open and answer within the usual times), and he is told plainly, in Hebrew, which bot is affected and that its folder is not answering. Added 7 Dec after it happened for real: the D: drive hung and froze every bot and every screen. The run makes only the book bot's stand-in folder hang (a private mount inside the run; no real drive is ever touched). |
 
 ## Desktop app journeys
 
@@ -66,6 +66,5 @@ Each is a failure on its own, on any screen the run meets, whatever journey is r
 
 - **C19, a helper's result reaching him.** A real helper needs the real terminal service and an agent that reports back to the bridge. The run has no private way to start one that the bridge accepts as its own. Product hook needed: a stand-in helper the bridge can own in a private run.
 - **C20, opening a picture the bot made.** His chats point at pictures in his real folders, which the private copy may not read; the run does not yet make the stand-in bot attach a picture of its own.
-- **C21, a hung drive.** Needs a stand-in folder that stops answering on demand (for example a private FUSE mount the run can freeze and release), so the run never touches a real drive. Until then the run only notes, at the top of its result, when one of his bots' real folders did not answer within 5 seconds.
 - **D06, adding a note.** The note control on the map is reached through a hover-only control; the run has no reliable way to reach it yet.
 - Not covered at all yet: reminders at 5, 21 and 36 minutes (they need a moved clock), new bot, bot settings, search, archive, swipe and long-press, very long chats.

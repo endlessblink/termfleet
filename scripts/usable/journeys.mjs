@@ -387,6 +387,34 @@ export const JOURNEYS = [
   },
   {
     id: 'C21', core: true, size: 'phone', title: "A project folder's drive stops answering: the other bots keep working and he is told which bot is affected",
-    async run(j) { j.cannot('Not automated yet: needs a stand-in folder the run can make stop answering (a private mount), so a real drive is never touched. Seen for real on 7 Dec: the D: drive hung and the whole bridge froze.'); },
+    // Seen for real on 7 Dec: the D drive hung and the whole bridge froze. Here only the book bot's stand-in
+    // folder inside the private world is made to hang (scripts/usable/hang-folder.py); no real drive is touched.
+    async run(j, { world, phone, desk }) {
+      const book = world.bots.find((b) => b.id === BOOK);
+      const folder = book?.extraRoots?.[0];
+      if (!folder) return j.cannot('The book bot has no extra folder in this copy, so its folder could not be made to hang.');
+      world.setEngine({ default: ok(ANSWER), 'no-childerns-story': ok(BOOK_ANSWER) });
+      const release = await world.hangFolder(folder);
+      try {
+        // He opens the book bot on the computer, as he would on a normal day.
+        desk.goto(world.url + `/#bot:${BOOK}`).catch(() => {});
+        await desk.waitForTimeout(6000);
+        // Meanwhile, on the phone, he asks the money bot something.
+        await j.open(phone, `/#bot:${INCOME}`).catch(() => {});
+        const words = `כמה נשאר בתקציב? (${stamp()})`;
+        let t = Date.now();
+        try { t = await j.send(phone, words); } catch {}
+        const answered = await j.until(() => j.feedHas(phone, '15,550'), 60000);
+        j.expect(answered && world.engineGot(words.slice(0, 15), t), 'The other bots keep working: the money bot answers within a minute.', "While one bot's folder does not answer, the other bots freeze too: the money bot did not answer within a minute.");
+        await j.see(phone, 'other-bot-while-folder-hangs', { bot: INCOME, phoneChat: true }).catch(() => j.shotNow(phone, 'other-bot-while-folder-hangs'));
+        const deskScreen = await j.see(desk, 'book-bot-folder-hangs', { bot: BOOK }).catch(() => null);
+        const told = !!deskScreen?.lines.some((l) => /תיקייה|התיקייה|כונן|לא עונה|לא זמינה|לא נגיש/.test(l.text) && /[֐-׿]/.test(l.text));
+        j.expect(told, 'He is told in Hebrew which bot is affected: its folder is not answering.', 'Nothing tells him which bot is affected or that its folder stopped answering.');
+        j.decisive(answered ? 'book-bot-folder-hangs' : 'other-bot-while-folder-hangs');
+      } finally {
+        await release();
+        await j.until(() => fetch(world.url + '/login', { signal: AbortSignal.timeout(3000) }).then(() => true, () => false), 20000);
+      }
+    },
   },
 ];

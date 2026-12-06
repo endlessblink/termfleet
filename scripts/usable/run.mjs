@@ -78,9 +78,38 @@ for (const f of fs.readdirSync(SHOTS)) if (f.endsWith('.png') || f === 'result.j
 const only = opt('--only', '').split(',').filter(Boolean);
 const log = (...a) => console.log('[usable]', ...a);
 const startedAt = new Date();
-const commit = spawnSync('git', ['-C', REPO, 'rev-parse', '--short=9', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
+// The product code under test: the last commit that changed it (the run's own files do not count).
+const commit = spawnSync('git', ['-C', REPO, 'log', '-1', '--format=%h', '--', 'termcontrol', 'src', 'src-tauri'], { encoding: 'utf8' }).stdout.trim();
 
-const world = await startWorld({ stuckHelpers: 2, log });
+// Disk watch (7 Dec: a drive hung with one write stuck and froze every bridge). Before and during the run the
+// watched drive must keep finishing its work; if a request sits unfinished for 10 s the run stops at once.
+const WATCH = process.env.USABLE_WATCH_DISK || 'nvme0n1';
+const disk = { device: WATCH, stuck: null, worstIoPressure: 0 };
+const readDisk = () => {
+  try {
+    const [r, w] = fs.readFileSync(`/sys/block/${WATCH}/inflight`, 'utf8').trim().split(/\s+/).map(Number);
+    const st = fs.readFileSync(`/sys/block/${WATCH}/stat`, 'utf8').trim().split(/\s+/).map(Number);
+    return { inflight: r + w, done: st[0] + st[4] };
+  } catch { return null; }
+};
+let lastDisk = readDisk(), busySince = null;
+const diskTimer = setInterval(() => {
+  try { const m = fs.readFileSync('/proc/pressure/io', 'utf8').match(/full avg10=([\d.]+)/); if (m) disk.worstIoPressure = Math.max(disk.worstIoPressure, Number(m[1])); } catch {}
+  const now = readDisk();
+  if (!now || !lastDisk) return;
+  if (now.inflight > 0 && now.done === lastDisk.done) busySince ??= Date.now(); else busySince = null;
+  lastDisk = now;
+  if (busySince && Date.now() - busySince >= 10000 && !disk.stuck) {
+    disk.stuck = new Date().toISOString();
+    log(`STOP: the ${WATCH} drive has had work stuck for 10 s; stopping the run now`);
+    world?.stopBridge('SIGKILL').catch(() => {});
+  }
+}, 2000);
+if (readDisk()?.inflight > 0) { await new Promise((r) => setTimeout(r, 12000)); }
+if (disk.stuck) { log('the watched drive is stuck before the run started; nothing was run'); process.exit(4); }
+
+let world = null;
+world = await startWorld({ stuckHelpers: 2, log });
 const browser = await chromium.launch({ headless: true });
 const common = { locale: 'he-IL', timezoneId: 'Asia/Jerusalem' };
 let phoneCtx, deskCtx, phone, desk;
@@ -194,9 +223,11 @@ function journeyApi(J) {
 
 await login(phone).catch(() => {}); await login(desk).catch(() => {});
 // Bad days (failures, lost network, bridge restart) go last, so they cannot spill into the ordinary journeys.
-const ORDER = ['C01', 'C02', 'C03', 'C04', 'C05', 'C06', 'C07', 'C08', 'C09', 'C12', 'C13', 'C14', 'C15', 'C18', 'C10', 'C11', 'C16', 'C17', 'C19', 'C20', 'C21'];
+// Book-bot journeys go after the others (its stand-in folder is the one C21 makes hang), C21 last of all.
+const ORDER = ['C01', 'C02', 'C03', 'C04', 'C07', 'C08', 'C13', 'C18', 'C10', 'C17', 'C05', 'C06', 'C09', 'C12', 'C14', 'C15', 'C16', 'C11', 'C19', 'C20', 'C21'];
 const ordered = [...JOURNEYS].sort((a, b) => (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
 for (const J of ordered) {
+  if (disk.stuck) { results.push({ id: J.id, title: J.title, core: J.core, size: J.size, verdict: 'could-not-run', cannot: 'The run stopped because a drive on this machine had work stuck.', expects: [], universal: [], pressed: [], shot: null, seconds: 0 }); continue; }
   if (only.length && !only.includes(J.id)) continue;
   // Let the previous journey's work finish first (up to 90 s), as he would wait before the next thing.
   for (let i = 0; i < 360 && world.enginesRunning().length; i++) await new Promise((r) => setTimeout(r, 250));
@@ -249,7 +280,7 @@ log(`private chat world stopped; processes left: ${stopped.left.length}`);
 
 // ---------- desktop journeys ----------
 let desktop = [];
-if (!flag('--no-desktop') && (!only.length || only.some((id) => id.startsWith('D')))) {
+if (!disk.stuck && !flag('--no-desktop') && (!only.length || only.some((id) => id.startsWith('D')))) {
   const { runDesktop } = await import('./desktop.mjs');
   desktop = await runDesktop({ shots: SHOTS, only, log });
 }
@@ -257,6 +288,7 @@ results.push(...desktop);
 for (const r of desktop) for (const f of r.universal || []) screenFailures.push(f);
 
 const { writeReport } = await import('./report.mjs');
-const summary = writeReport({ out: OUT, results, screenFailures, startedAt, commit, bots: world.bots, pageErrors, diskTrouble: world.diskTrouble });
+const summary = writeReport({ out: OUT, results, screenFailures, startedAt, commit, bots: world.bots, pageErrors, disk });
+clearInterval(diskTimer);
 log(summary.topLine);
-process.exit(summary.coreFailed ? 1 : 0);
+process.exit(disk.stuck ? 4 : summary.coreFailed ? 1 : 0);

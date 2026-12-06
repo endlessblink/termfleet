@@ -51,7 +51,7 @@ export function readScreen(his = []) {
   const pager = pagerEl && inView(pagerEl) ? num((String(pagerEl.textContent).match(/מתוך\s*(\d+)/) || [])[1]) : null;
   const tab = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'בוטים');
   const moreRow = [...document.querySelectorAll('summary')].find((s) => /עוד בקשות שמחכות/.test(String(s.textContent)));
-  const waitingRows = [...document.querySelectorAll('button.waiting-row')].filter((b) => String(b.textContent).trim() && b.getBoundingClientRect().width > 0).length;
+  const waitingRows = [...document.querySelectorAll('button.waiting-row')].filter((b) => inView(b) && String(b.innerText ?? '').trim()).length;
   const demandSel = '.bot-question:not(.answered):not(.ended):not(.bot-q-done), .bot-error, .bot-reminder, .bot-needs-you, [class*=needs-you]';
   const demands = [...document.querySelectorAll(demandSel)].filter(inView).map((d) => String(d.textContent).replace(/\s+/g, ' ').trim().slice(0, 90));
   const busyEl = document.querySelector('.busyline');
@@ -61,7 +61,7 @@ export function readScreen(his = []) {
     url: location.href,
     lines: lines.filter((l) => !isHis(l.text)),
     buttons,
-    counts: { tabBadge: tab ? num(tab.textContent) : null, waitingRows, waitingMore: moreRow ? num(moreRow.textContent) : 0, onHome: !!tab && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#terminal-') && [...document.querySelectorAll('h1,h2,h3,h4,div,span')].some((e) => e.children.length === 0 && String(e.textContent).trim() === 'מחכה לך' && inView(e)), strip, pager },
+    counts: { tabBadge: tab ? num(String(tab.innerText ?? '')) : null, waitingRows, waitingMore: moreRow ? num(moreRow.textContent) : 0, onHome: !!tab && !location.hash.startsWith('#bot:') && !location.hash.startsWith('#terminal-') && [...document.querySelectorAll('h1,h2,h3,h4,div,span')].some((e) => e.children.length === 0 && String(e.textContent).trim() === 'מחכה לך' && inView(e)), strip, pager },
     demands,
     busy: { line: busyEl && !busyEl.classList.contains('idle') ? String(busyEl.textContent).trim() : '', pill, stop: /עצירה|stop/i.test(sendAria) },
     viewport: { w: innerWidth, h: innerHeight },

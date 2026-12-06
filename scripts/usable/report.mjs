@@ -12,6 +12,7 @@ const RULES = {
   crowded: 'More than one thing asking for him at once on the phone',
   'no-reply': 'A message of his with no reply, no question and no failure line',
   frozen: 'The whole app stopped answering',
+  'one-folder-freezes-all': 'One bot folder that stops answering freezes the other bots',
 };
 
 const sentenceOf = (r) => {
@@ -21,7 +22,7 @@ const sentenceOf = (r) => {
   return u ? u.text : 'Failed.';
 };
 
-export function writeReport({ out, results, screenFailures, startedAt, commit, bots, pageErrors = [], diskTrouble = [] }) {
+export function writeReport({ out, results, screenFailures, startedAt, commit, bots, pageErrors = [], disk = null }) {
   const core = results.filter((r) => r.core);
   const coreRan = core.filter((r) => r.verdict !== 'could-not-run');
   const coreFail = core.filter((r) => r.verdict === 'fail');
@@ -39,7 +40,8 @@ export function writeReport({ out, results, screenFailures, startedAt, commit, b
   const lines = [];
   lines.push(`# ${topLine}`, '');
   lines.push(`Run ${startedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC on code \`${commit}\`, against copies of his chats with ${bots.map((b) => b.name).join(' and ')}. Strict: when unsure whether he would call it working, it fails.`, '');
-  if (diskTrouble.length) lines.push(`**This machine had a disk problem during the run:** these folders of his bots did not answer within 5 seconds: ${diskTrouble.map((d) => `\`${d}\``).join(', ')}. The bridge reads such folders on its main line of work, so while a disk hangs every bot and screen freezes; journeys that failed by timing out may share this cause.`, '');
+  if (disk?.stuck) lines.push(`**The run stopped early:** the ${disk.device} drive had work stuck for 10 seconds at ${disk.stuck}, so the run stopped to protect the machine. Journeys after that point are "could not run".`, "");
+  if (disk) lines.push(`Disk watch: ${disk.device}, ${disk.stuck ? "work got stuck" : "no stuck work during the run"}; worst disk pressure ${disk.worstIoPressure}% (10-second average).`, "");
   lines.push('## Core journeys that fail, worst first', '');
   if (!coreFail.length) lines.push('None.', '');
   else { coreFail.sort(rank).forEach((r, i) => lines.push(item(r, i), '')); }

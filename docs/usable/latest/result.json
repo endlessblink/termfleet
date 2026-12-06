@@ -1,0 +1,1796 @@
+{
+ "topLine": "USABLE TODAY: NO (18 of 23 core journeys fail, 2 could not run)",
+ "usable": false,
+ "commit": "31f36794c",
+ "startedAt": "2026-12-06T23:18:54.156Z",
+ "results": [
+  {
+   "id": "C01",
+   "title": "Open the app on the phone and see what needs him",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 3,
+   "expects": [
+    {
+     "ok": true,
+     "text": "The app opens within 5 seconds."
+    },
+    {
+     "ok": true,
+     "text": "His most used bot (Income-Zen) is one tap away."
+    },
+    {
+     "ok": false,
+     "text": "Only 1 of his 2 bots are listed under \"שיחות אחרונות\"; a bot with something waiting disappears from the list."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C01",
+     "shot": "C01-home-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C01",
+     "shot": "C01-home-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"בוא נמשיך\". The reason: it changed after it was saved, so it no longer matches\"",
+     "journey": "C01",
+     "shot": "C01-home-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור\". The reason: it chang\"",
+     "journey": "C01",
+     "shot": "C01-home-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"תחקור אונליין אם צריך\". The reason: it changed after it was saved, so it no lo\"",
+     "journey": "C01",
+     "shot": "C01-home-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C01-home-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C02",
+   "title": "Come back after hours and see truthfully where things stand",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 6,
+   "expects": [
+    {
+     "ok": false,
+     "text": "Old reminders and old cards fill the screen; what needs him now is not clear."
+    },
+    {
+     "ok": true,
+     "text": "Nothing is running, and nothing claims to be."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C02",
+     "shot": "C02-home-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C02",
+     "shot": "C02-home-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"בוא נמשיך\". The reason: it changed after it was saved, so it no longer matches\"",
+     "journey": "C02",
+     "shot": "C02-home-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור\". The reason: it chang\"",
+     "journey": "C02",
+     "shot": "C02-home-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"תחקור אונליין אם צריך\". The reason: it changed after it was saved, so it no lo\"",
+     "journey": "C02",
+     "shot": "C02-home-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"⏰ Still waiting for your answer after 36 minutes: terminal \"נועם: \"יותר ריווח\". Own ONLY a NEW spaced preview copy in /h\"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"⏰ Still waiting for your answer after 36 minutes: terminal \"נועם: לא, הסגנון עדיין לא מתאים. וגם: אני לא אוהב את הסגנון \"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "dead-ref",
+     "text": "A line tells him to press \"לנסות\", but no such button is on the screen: \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־Claude במחשב. התחבר מחדש ל־Claude בטרמינל (או העבר לספק השני בהגדרות ה\"",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    },
+    {
+     "rule": "crowded",
+     "text": "4 things ask for his attention on one phone screen at once (\"⏰ Still waiting for your answer after 36\", \"⏰ Still waiting for your answer after 36\", \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־\").",
+     "journey": "C02",
+     "shot": "C02-income-return-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C02-income-return-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C03",
+   "title": "Ask a bot for something and get a real answer (phone)",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 8,
+   "expects": [
+    {
+     "ok": true,
+     "text": "Within 2 seconds he sees that his message arrived."
+    },
+    {
+     "ok": true,
+     "text": "Within 10 seconds he sees the bot working."
+    },
+    {
+     "ok": true,
+     "text": "The bot received his exact words."
+    },
+    {
+     "ok": true,
+     "text": "The answer appears in the chat within a minute."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"⏰ Still waiting for your answer after 36 minutes: terminal \"נועם: לא, הסגנון עדיין לא מתאים. וגם: אני לא אוהב את הסגנון \"",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "dead-ref",
+     "text": "A line tells him to press \"לנסות\", but no such button is on the screen: \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־Claude במחשב. התחבר מחדש ל־Claude בטרמינל (או העבר לספק השני בהגדרות ה\"",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "crowded",
+     "text": "3 things ask for his attention on one phone screen at once (\"⏰ Still waiting for your answer after 36\", \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־\", \"↩I could not start this message of yours\").",
+     "journey": "C03",
+     "shot": "C03-asked-working-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C03",
+     "shot": "C03-asked-answered-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C03-asked-answered-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C04",
+   "title": "Send more while the bot is busy",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 20,
+   "expects": [
+    {
+     "ok": false,
+     "text": "The second message gets only an eyes sign; nothing says it will be handled after the current one."
+    },
+    {
+     "ok": true,
+     "text": "The bot gets the second message too."
+    },
+    {
+     "ok": true,
+     "text": "Both messages are answered."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C04",
+     "shot": "C04-second-while-busy-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C04",
+     "shot": "C04-second-while-busy-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C04",
+     "shot": "C04-second-while-busy-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C04",
+     "shot": "C04-second-while-busy-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C04",
+     "shot": "C04-second-while-busy-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C04",
+     "shot": "C04-second-answered-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C04-second-while-busy-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C07",
+   "title": "A message of his that was held: \"send it anyway\" really sends it",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 8,
+   "expects": [
+    {
+     "ok": true,
+     "text": "The bot receives the held words (\"איפה הם? אני רוצה לראות את איש\")."
+    },
+    {
+     "ok": true,
+     "text": "He sees the bot start working on it."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+     "journey": "C07",
+     "shot": "C07-held-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C07",
+     "shot": "C07-held-sent-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C07",
+     "shot": "C07-held-sent-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C07",
+     "shot": "C07-held-sent-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+     "journey": "C07",
+     "shot": "C07-held-sent-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "\"send it anyway\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C07-held-sent-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C08",
+   "title": "A helper is stuck on \"Trust this folder?\" and one tap unsticks it",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 13,
+   "expects": [
+    {
+     "ok": false,
+     "text": "A helper is stuck waiting for him, but \"מחכה לך\" does not show it; he has to think of opening the terminals tab."
+    },
+    {
+     "ok": true,
+     "text": "His tap reaches the helper and it continues."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C08",
+     "shot": "C08-home-with-stuck-helper-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"בוא נמשיך\". The reason: it changed after it was saved, so it no longer matches\"",
+     "journey": "C08",
+     "shot": "C08-home-with-stuck-helper-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור\". The reason: it chang\"",
+     "journey": "C08",
+     "shot": "C08-home-with-stuck-helper-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"תחקור אונליין אם צריך\". The reason: it changed after it was saved, so it no lo\"",
+     "journey": "C08",
+     "shot": "C08-home-with-stuck-helper-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Folder settings can ru\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"automatically, even without a model request. Continue only if you trust these files. Your trust decision will be saved.\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"› 1. Trust and continue\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Back to Agent Command Center\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"enter continue · esc back\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Trust this folder?\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Trust and continue\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Stop this helper\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "codes",
+     "text": "a file path on his screen (\"/home/endlessblink/TermFleet/bots/Income\") in: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "codes",
+     "text": "a file path on his screen (\" /home/endlessblink/TermFleet/bots/Incom\") in: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
+     "journey": "C08",
+     "shot": "C08-trust-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Working (0s • esc to interrupt)\"",
+     "journey": "C08",
+     "shot": "C08-trust-after-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "the terminals tab",
+     "ok": true,
+     "problem": null
+    },
+    {
+     "name": "the stuck helper",
+     "ok": true,
+     "problem": null
+    },
+    {
+     "name": "\"Trust and continue\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C08-trust-after-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C13",
+   "title": "Ask a bot and get an answer on the computer",
+   "core": true,
+   "size": "desk",
+   "verdict": "fail",
+   "seconds": 3,
+   "expects": [
+    {
+     "ok": false,
+     "text": "When a chat opens on the computer the message box is not ready; he has to click it first."
+    },
+    {
+     "ok": false,
+     "text": "No answer appeared within a minute on the computer."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the bot list holds 4 items for this bot.",
+     "journey": "C13",
+     "shot": "C13-desk-answered-computer.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C13-desk-answered-computer.png",
+   "cannot": null
+  },
+  {
+   "id": "C18",
+   "title": "The terminals tab tells the truth when the terminal service is down",
+   "core": false,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 11,
+   "expects": [
+    {
+     "ok": false,
+     "text": "The terminals tab looks normal or empty, with no word that the terminal service is down."
+    }
+   ],
+   "universal": [],
+   "pressed": [
+    {
+     "name": "the terminals tab",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C18-terminals-service-down-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C10",
+   "title": "The AI service fails: he is told in Hebrew and can retry with one tap",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 8,
+   "expects": [
+    {
+     "ok": true,
+     "text": "Within two minutes the chat says the answer failed."
+    },
+    {
+     "ok": true,
+     "text": "He is told the answer failed."
+    },
+    {
+     "ok": false,
+     "text": "The failure is shown raw: \"הבוט לא הצליח לענות: API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"me\"."
+    },
+    {
+     "ok": false,
+     "text": "There is no retry button next to the failure."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"הבוט לא הצליח לענות: API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\"",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "codes",
+     "text": "an internal code name on his screen (\"overloaded_error\") in: \"הבוט לא הצליח לענות: API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}\"",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the bot list holds 4 items for this bot.",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    },
+    {
+     "rule": "crowded",
+     "text": "2 things ask for his attention on one phone screen at once (\"הבוט לא הצליח לענות: API Error: 529 {\"ty\", \"↩I could not start this message of yours\").",
+     "journey": "C10",
+     "shot": "C10-engine-failed-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C10-engine-failed-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C17",
+   "title": "The bridge restarts in the middle of an answer (every ship does this)",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 22,
+   "expects": [
+    {
+     "ok": false,
+     "text": "While the bridge is down the chat still says \"בודק פרטים\" and nothing says the connection dropped."
+    },
+    {
+     "ok": true,
+     "text": "After the restart the answer (or a plain line about what happened) arrives without reloading."
+    },
+    {
+     "ok": true,
+     "text": "The bot got his message."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C17",
+     "shot": "C17-bridge-down-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C17",
+     "shot": "C17-bridge-down-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C17",
+     "shot": "C17-bridge-down-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+     "journey": "C17",
+     "shot": "C17-bridge-down-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"בודק פרטים\") while nothing runs for it.",
+     "journey": "C17",
+     "shot": "C17-bridge-down-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Income-Zen was cut off by a restart and is picking up where it was.\"",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Yes, send it anyway\"",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"No, drop it\"",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 5 questions wait for him, but the bot list holds 4 items for this bot.",
+     "journey": "C17",
+     "shot": "C17-after-restart-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C17-after-restart-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C05",
+   "title": "Answer a bot's question with one tap",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 14,
+   "expects": [
+    {
+     "ok": true,
+     "text": "The question arrives as a card with answer buttons."
+    },
+    {
+     "ok": true,
+     "text": "The bot receives his choice."
+    },
+    {
+     "ok": true,
+     "text": "The bot continues and answers."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C05",
+     "shot": "C05-card-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C05",
+     "shot": "C05-card-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C05",
+     "shot": "C05-card-answered-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C05",
+     "shot": "C05-card-answered-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "the answer \"עיר של רובוטים\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C05-card-answered-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C06",
+   "title": "Write his own answer to a bot's question",
+   "core": false,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 14,
+   "expects": [
+    {
+     "ok": true,
+     "text": "The bot receives his own words."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C06",
+     "shot": "C06-own-answer-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C06",
+     "shot": "C06-own-answer-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "\"לכתוב תשובה משלי\"",
+     "ok": true,
+     "problem": null
+    },
+    {
+     "name": "\"שליחת התשובה\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C06-own-answer-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C09",
+   "title": "Stop an answer that is running",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 14,
+   "expects": [
+    {
+     "ok": true,
+     "text": "A stop button is in reach while the bot works."
+    },
+    {
+     "ok": true,
+     "text": "The work really stops within a few seconds."
+    },
+    {
+     "ok": true,
+     "text": "The chat says, in Hebrew, that it stopped."
+    },
+    {
+     "ok": true,
+     "text": "He can ask again right after and gets an answer."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C09",
+     "shot": "C09-stopped-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C09",
+     "shot": "C09-stopped-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "the stop button",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C09-stopped-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C12",
+   "title": "Two bots working at the same time",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 25,
+   "expects": [
+    {
+     "ok": false,
+     "text": "The bot list shows 0 of the 2 working bots as working."
+    },
+    {
+     "ok": true,
+     "text": "Both bots get their messages and finish."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"its conversation is not known yet\"",
+     "journey": "C12",
+     "shot": "C12-home-two-busy-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"its conversation is not known yet\"",
+     "journey": "C12",
+     "shot": "C12-home-two-done-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C12-home-two-busy-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C14",
+   "title": "Answer a bot's question on the computer",
+   "core": true,
+   "size": "desk",
+   "verdict": "fail",
+   "seconds": 12,
+   "expects": [
+    {
+     "ok": true,
+     "text": "The bot receives his click."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C14",
+     "shot": "C14-desk-card-computer.png"
+    },
+    {
+     "rule": "counts",
+     "text": "The chat says 1 questions wait for him, but the bot list holds 0 items for this bot.",
+     "journey": "C14",
+     "shot": "C14-desk-card-computer.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C14",
+     "shot": "C14-desk-card-computer.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C14",
+     "shot": "C14-desk-card-answered-computer.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C14",
+     "shot": "C14-desk-card-answered-computer.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "the answer \"הרובוט שסופר גלים\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C14-desk-card-answered-computer.png",
+   "cannot": null
+  },
+  {
+   "id": "C15",
+   "title": "The phone's back button keeps him in the app",
+   "core": false,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 10,
+   "expects": [
+    {
+     "ok": false,
+     "text": "Back threw him out of the chat to the bot list."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C15",
+     "shot": "C15-status-panel-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C15",
+     "shot": "C15-status-panel-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"its conversation is not known yet\"",
+     "journey": "C15",
+     "shot": "C15-after-back-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "the ⋯ menu",
+     "ok": true,
+     "problem": null
+    },
+    {
+     "name": "\"תמונת מצב\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C15-after-back-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C16",
+   "title": "The phone loses its network for a moment",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 39,
+   "expects": [
+    {
+     "ok": false,
+     "text": "With no network his message just says \"sending\" with no word about the network."
+    },
+    {
+     "ok": false,
+     "text": "When the network came back he had to press resend himself."
+    },
+    {
+     "ok": true,
+     "text": "His message is delivered once the network is back."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C16",
+     "shot": "C16-offline-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C16",
+     "shot": "C16-offline-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C16",
+     "shot": "C16-back-online-phone.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "\"שליחה חוזרת\"",
+     "ok": true,
+     "problem": null
+    }
+   ],
+   "shot": "C16-offline-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C11",
+   "title": "The AI sign-in expired: he is told what to do in his words",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 8,
+   "expects": [
+    {
+     "ok": true,
+     "text": "He is told the AI sign-in needs renewing."
+    },
+    {
+     "ok": true,
+     "text": "The message is plain Hebrew, with no command to type."
+    },
+    {
+     "ok": false,
+     "text": "There is no button for what to do next."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Reading project files\"",
+     "journey": "C11",
+     "shot": "C11-signed-out-phone.png"
+    },
+    {
+     "rule": "dead-ref",
+     "text": "A line tells him to press \"לנסות\", but no such button is on the screen: \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־Codex במחשב. התחבר מחדש ל־Codex בטרמינל (או העבר לספק השני בהגדרות הבו\"",
+     "journey": "C11",
+     "shot": "C11-signed-out-phone.png"
+    },
+    {
+     "rule": "status",
+     "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+     "journey": "C11",
+     "shot": "C11-signed-out-phone.png"
+    }
+   ],
+   "pressed": [],
+   "shot": "C11-signed-out-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "C19",
+   "title": "A helper's finished result reaches him in the chat",
+   "core": true,
+   "size": "phone",
+   "verdict": "could-not-run",
+   "seconds": 0,
+   "expects": [],
+   "universal": [],
+   "pressed": [],
+   "shot": null,
+   "cannot": "Not drivable yet: a helper terminal that starts, works and reports back needs the real terminal service and a helper that talks to the bridge. The run has no way to start one privately (product hook needed: a stand-in helper the bridge accepts as its own)."
+  },
+  {
+   "id": "C20",
+   "title": "Open a picture or link the bot made (design drafts, book pages)",
+   "core": true,
+   "size": "phone",
+   "verdict": "could-not-run",
+   "seconds": 0,
+   "expects": [],
+   "universal": [],
+   "pressed": [],
+   "shot": null,
+   "cannot": "Not automated yet: the pictures in his chats live in his real folders, which the private copy may not read, and the stand-in bot does not yet attach a picture of its own."
+  },
+  {
+   "id": "C21",
+   "title": "A project folder's drive stops answering: the other bots keep working and he is told which bot is affected",
+   "core": true,
+   "size": "phone",
+   "verdict": "fail",
+   "seconds": 375,
+   "expects": [
+    {
+     "ok": false,
+     "text": "While one bot's folder does not answer, the other bots freeze too: the money bot did not answer within a minute."
+    },
+    {
+     "ok": false,
+     "text": "The journey could not finish (the journey did not answer within 360 s); counted as failed."
+    },
+    {
+     "ok": false,
+     "text": "Nothing tells him which bot is affected or that its folder stopped answering."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "frozen",
+     "text": "The whole app stopped answering during \"A project folder's drive stops answering: the other bots keep working and he is told which bot is affected\": every screen and every bot froze, until the bridge was restarted.",
+     "journey": "C21",
+     "shot": "C21-broke-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"signal timed out\"",
+     "journey": "C21",
+     "shot": "C21-other-bot-while-folder-hangs-phone.png"
+    },
+    {
+     "rule": "language",
+     "text": "English on his screen: \"Failed to fetch\"",
+     "journey": "C21",
+     "shot": "C21-book-bot-folder-hangs-computer.png"
+    },
+    {
+     "rule": "codes",
+     "text": "a raw error on his screen (\"Failed to fetch\") in: \"Failed to fetch\"",
+     "journey": "C21",
+     "shot": "C21-book-bot-folder-hangs-computer.png"
+    },
+    {
+     "rule": "no-reply",
+     "text": "His message \"כמה נשאר בתקציב? (15333)\" got no reply, no question and no failure line.",
+     "journey": "C21",
+     "shot": null
+    }
+   ],
+   "pressed": [],
+   "shot": "C21-other-bot-while-folder-hangs-phone.png",
+   "cannot": null
+  },
+  {
+   "id": "D01",
+   "title": "Open the desktop app and see a terminal",
+   "core": true,
+   "size": "desktop-app",
+   "verdict": "pass",
+   "expects": [
+    {
+     "ok": true,
+     "text": "The app window opens."
+    },
+    {
+     "ok": true,
+     "text": "A terminal is there, ready to type in."
+    }
+   ],
+   "universal": [],
+   "pressed": [],
+   "shot": "D01-open-desktop-app.png",
+   "cannot": null,
+   "seconds": 7
+  },
+  {
+   "id": "D02",
+   "title": "Type a command in a terminal and see it run",
+   "core": true,
+   "size": "desktop-app",
+   "verdict": "pass",
+   "expects": [
+    {
+     "ok": true,
+     "text": "What he types runs and its output shows."
+    },
+    {
+     "ok": true,
+     "text": "The card keeps a sensible name."
+    }
+   ],
+   "universal": [],
+   "pressed": [],
+   "shot": "D02-typed-command.png",
+   "cannot": null,
+   "seconds": 3
+  },
+  {
+   "id": "D03",
+   "title": "Start an agent and see its true status (working, then needs him)",
+   "core": true,
+   "size": "desktop-app",
+   "verdict": "fail",
+   "expects": [
+    {
+     "ok": false,
+     "text": "While the agent works, its card says \"Now: Finished — waiting for your next message. Show full text\"."
+    },
+    {
+     "ok": false,
+     "text": "The agent is waiting for his approval, but the card says \"Now: Finished — waiting for your next message. Show full text\"."
+    }
+   ],
+   "universal": [],
+   "pressed": [],
+   "shot": "D03-agent-working.png",
+   "cannot": null,
+   "seconds": 65
+  },
+  {
+   "id": "D04",
+   "title": "Close and reopen the app: terminals and their text come back",
+   "core": true,
+   "size": "desktop-app",
+   "verdict": "pass",
+   "expects": [
+    {
+     "ok": true,
+     "text": "After reopening, his terminals are all there."
+    },
+    {
+     "ok": true,
+     "text": "Their text and running programs are still there."
+    }
+   ],
+   "universal": [],
+   "pressed": [],
+   "shot": "D04-reopened.png",
+   "cannot": null,
+   "seconds": 20
+  },
+  {
+   "id": "D05",
+   "title": "After a restart of the computer (terminal service stopped), terminals come back usable",
+   "core": true,
+   "size": "desktop-app",
+   "verdict": "fail",
+   "expects": [
+    {
+     "ok": false,
+     "text": "0 of 1 terminals came back."
+    },
+    {
+     "ok": false,
+     "text": "The text of his terminals did not come back."
+    },
+    {
+     "ok": false,
+     "text": "A terminal came back dead: \"terminal session not attached: Claude launch denied: owner-approval-required. Ex\"."
+    },
+    {
+     "ok": false,
+     "text": "He presses \"Start terminal\" and nothing happens."
+    }
+   ],
+   "universal": [
+    {
+     "rule": "button",
+     "text": "The desktop button \"Start terminal\" on a dead card did nothing.",
+     "journey": "D05",
+     "shot": "D05-start-terminal-pressed.png"
+    }
+   ],
+   "pressed": [
+    {
+     "name": "\"Start terminal\"",
+     "ok": false,
+     "problem": "did nothing"
+    }
+   ],
+   "shot": "D05-after-terminal-service-restart.png",
+   "cannot": null,
+   "seconds": 33
+  },
+  {
+   "id": "D06",
+   "title": "Add a note and see it where he is looking",
+   "core": false,
+   "size": "desktop-app",
+   "verdict": "could-not-run",
+   "expects": [],
+   "universal": [],
+   "pressed": [],
+   "shot": null,
+   "cannot": "Not automated yet: adding a note needs the map view, reached only through a hover-only control; the run has no reliable way to reach it yet.",
+   "seconds": 0
+  }
+ ],
+ "screenFailures": [
+  {
+   "rule": "language",
+   "text": "English on his screen: \"I could not start this message of yours: \"איפה הם? אני רוצה לראות את אישור העיצוב\". The reason: it changed after it was \"",
+   "journey": "C01",
+   "shot": "C01-home-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"I could not start this message of yours: \"Noam started the \"impeccable\" skill in this chat. Follow these instructions fr\"",
+   "journey": "C01",
+   "shot": "C01-home-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"I could not start this message of yours: \"בוא נמשיך\". The reason: it changed after it was saved, so it no longer matches\"",
+   "journey": "C01",
+   "shot": "C01-home-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"I could not start this message of yours: \"עדיין ירוק מדי ולא נעים, תיצור כמה עיצובים ותן לי לבחור\". The reason: it chang\"",
+   "journey": "C01",
+   "shot": "C01-home-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"I could not start this message of yours: \"תחקור אונליין אם צריך\". The reason: it changed after it was saved, so it no lo\"",
+   "journey": "C01",
+   "shot": "C01-home-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"⏰ Still waiting for your answer after 36 minutes: terminal \"נועם: \"יותר ריווח\". Own ONLY a NEW spaced preview copy in /h\"",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"⏰ Still waiting for your answer after 36 minutes: terminal \"נועם: לא, הסגנון עדיין לא מתאים. וגם: אני לא אוהב את הסגנון \"",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Yes, send it anyway\"",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"No, drop it\"",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "dead-ref",
+   "text": "A line tells him to press \"לנסות\", but no such button is on the screen: \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־Claude במחשב. התחבר מחדש ל־Claude בטרמינל (או העבר לספק השני בהגדרות ה\"",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "counts",
+   "text": "The chat says 6 questions wait for him, but the card counter says \"1 מתוך 5\".",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "counts",
+   "text": "The chat says 6 questions wait for him, but the bot list holds 5 items for this bot.",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "crowded",
+   "text": "4 things ask for his attention on one phone screen at once (\"⏰ Still waiting for your answer after 36\", \"⏰ Still waiting for your answer after 36\", \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־\").",
+   "journey": "C02",
+   "shot": "C02-income-return-phone.png"
+  },
+  {
+   "rule": "crowded",
+   "text": "3 things ask for his attention on one phone screen at once (\"⏰ Still waiting for your answer after 36\", \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־\", \"↩I could not start this message of yours\").",
+   "journey": "C03",
+   "shot": "C03-asked-working-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Reading project files\"",
+   "journey": "C03",
+   "shot": "C03-asked-answered-phone.png"
+  },
+  {
+   "rule": "counts",
+   "text": "The chat says 5 questions wait for him, but the card counter says \"1 מתוך 4\".",
+   "journey": "C07",
+   "shot": "C07-held-sent-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Folder settings can ru\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"automatically, even without a model request. Continue only if you trust these files. Your trust decision will be saved.\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"› 1. Trust and continue\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Back to Agent Command Center\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"enter continue · esc back\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Trust this folder?\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to your permissi\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Trust and continue\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Stop this helper\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "codes",
+   "text": "a file path on his screen (\"/home/endlessblink/TermFleet/bots/Income\") in: \"/home/endlessblink/TermFleet/bots/Income-Zen\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "codes",
+   "text": "a file path on his screen (\" /home/endlessblink/TermFleet/bots/Incom\") in: \"Folder: /home/endlessblink/TermFleet/bots/Income-Zen. Codex can read, edit, and run files here, subject to you\"",
+   "journey": "C08",
+   "shot": "C08-trust-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Working (0s • esc to interrupt)\"",
+   "journey": "C08",
+   "shot": "C08-trust-after-phone.png"
+  },
+  {
+   "rule": "counts",
+   "text": "The chat says 5 questions wait for him, but the bot list holds 4 items for this bot.",
+   "journey": "C13",
+   "shot": "C13-desk-answered-computer.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"הבוט לא הצליח לענות: API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\"",
+   "journey": "C10",
+   "shot": "C10-engine-failed-phone.png"
+  },
+  {
+   "rule": "codes",
+   "text": "an internal code name on his screen (\"overloaded_error\") in: \"הבוט לא הצליח לענות: API Error: 529 {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}\"",
+   "journey": "C10",
+   "shot": "C10-engine-failed-phone.png"
+  },
+  {
+   "rule": "crowded",
+   "text": "2 things ask for his attention on one phone screen at once (\"הבוט לא הצליח לענות: API Error: 529 {\"ty\", \"↩I could not start this message of yours\").",
+   "journey": "C10",
+   "shot": "C10-engine-failed-phone.png"
+  },
+  {
+   "rule": "status",
+   "text": "The chat says the bot is working (\"בודק פרטים\") while nothing runs for it.",
+   "journey": "C17",
+   "shot": "C17-bridge-down-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Income-Zen was cut off by a restart and is picking up where it was.\"",
+   "journey": "C17",
+   "shot": "C17-after-restart-phone.png"
+  },
+  {
+   "rule": "status",
+   "text": "The chat says the bot is working (\"GPT · מתחיל…\") while nothing runs for it.",
+   "journey": "C05",
+   "shot": "C05-card-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"its conversation is not known yet\"",
+   "journey": "C12",
+   "shot": "C12-home-two-busy-phone.png"
+  },
+  {
+   "rule": "counts",
+   "text": "The chat says 1 questions wait for him, but the bot list holds 0 items for this bot.",
+   "journey": "C14",
+   "shot": "C14-desk-card-computer.png"
+  },
+  {
+   "rule": "dead-ref",
+   "text": "A line tells him to press \"לנסות\", but no such button is on the screen: \"הבוט לא הצליח לענות: פג תוקף ההתחברות ל־Codex במחשב. התחבר מחדש ל־Codex בטרמינל (או העבר לספק השני בהגדרות הבו\"",
+   "journey": "C11",
+   "shot": "C11-signed-out-phone.png"
+  },
+  {
+   "rule": "frozen",
+   "text": "The whole app stopped answering during \"A project folder's drive stops answering: the other bots keep working and he is told which bot is affected\": every screen and every bot froze, until the bridge was restarted.",
+   "journey": "C21",
+   "shot": "C21-broke-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"signal timed out\"",
+   "journey": "C21",
+   "shot": "C21-other-bot-while-folder-hangs-phone.png"
+  },
+  {
+   "rule": "language",
+   "text": "English on his screen: \"Failed to fetch\"",
+   "journey": "C21",
+   "shot": "C21-book-bot-folder-hangs-computer.png"
+  },
+  {
+   "rule": "codes",
+   "text": "a raw error on his screen (\"Failed to fetch\") in: \"Failed to fetch\"",
+   "journey": "C21",
+   "shot": "C21-book-bot-folder-hangs-computer.png"
+  },
+  {
+   "rule": "no-reply",
+   "text": "His message \"כמה נשאר בתקציב? (15333)\" got no reply, no question and no failure line.",
+   "journey": "C21",
+   "shot": null
+  },
+  {
+   "rule": "button",
+   "text": "The desktop button \"Start terminal\" on a dead card did nothing.",
+   "journey": "D05",
+   "shot": "D05-start-terminal-pressed.png"
+  }
+ ],
+ "live": {
+  "before": {
+   "bridge": [
+    3958894
+   ],
+   "daemon": [
+    1239954,
+    1279979,
+    1825110,
+    84120
+   ],
+   "app": [
+    1108617
+   ],
+   "socket": {
+    "path": "/run/user/1000/terminal-workspace/daemon.sock",
+    "ino": 983384,
+    "ctimeMs": 1796463864397
+   },
+   "at": 1796599133948
+  },
+  "after": {
+   "bridge": [
+    3958894
+   ],
+   "daemon": [
+    1239954,
+    1279979,
+    1825110,
+    84120
+   ],
+   "app": [
+    1108617
+   ],
+   "socket": {
+    "path": "/run/user/1000/terminal-workspace/daemon.sock",
+    "ino": 983384,
+    "ctimeMs": 1796463864397
+   },
+   "at": 1796599923202
+  },
+  "untouched": true,
+  "notes": [
+   "his bridge 3958894 is the same process.",
+   "his terminal service 1239954,1279979,1825110,84120 is the same process.",
+   "his desktop app 1108617 is the same process.",
+   "his terminal service socket is the same file."
+  ]
+ },
+ "wallSeconds": 789
+}

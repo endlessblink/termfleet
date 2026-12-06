@@ -58,24 +58,31 @@ export async function startWorld({ stuckHelpers = 0, daemonDown = false, keep = 
 
   // Seed: copies of the chats he really used in the last two weeks.
   const bots = recentBots();
-  // His bots' real folders are read (never written) by the private bridge when it shows their pictures.
-  // A folder that does not answer within 5 s is a disk problem on this machine; it is recorded for the report.
-  const diskTrouble = [];
-  for (const b of bots) {
-    const real = readJson(path.join(REAL_CONFIG, 'bots', b.id, 'bot.json'), {});
-    for (const dir of [real.cwd, ...(real.extraRoots || []).map((r) => (typeof r === 'string' ? r : r?.path))].filter(Boolean)) {
-      const probe = spawnSync('timeout', ['5', 'ls', '-d', dir], { stdio: 'ignore' });
-      if (probe.status === 124) diskTrouble.push(dir);
-    }
-  }
+  // His bots' real folders are never read: every path into an outside drive (/mnt/...) in the copied files is
+  // pointed at a small stand-in folder inside this world instead (7 Dec: the D drive hung and froze every bridge
+  // that looked at it). Only his chat files under ~/.config are read, and only to copy them.
+  const standin = path.join(base, 'standin-mnt');
+  const remap = (text) => text.replace(/\/mnt\/(?=[^\s"'\\/]+)/g, `${standin}/`);
   try { fs.cpSync(path.join(REAL_CONFIG, 'bots', 'provider-state.json'), path.join(dirs.cfg, 'bots', 'provider-state.json')); } catch {}
   for (const b of bots) {
     const to = path.join(dirs.cfg, 'bots', b.id);
-    fs.cpSync(path.join(REAL_CONFIG, 'bots', b.id), to, { recursive: true });
+    fs.cpSync(path.join(REAL_CONFIG, 'bots', b.id), to, { recursive: true, verbatimSymlinks: true });
+    for (const name of fs.readdirSync(to, { recursive: true })) {
+      const file = path.join(to, String(name));
+      const st = fs.lstatSync(file);
+      if (st.isSymbolicLink()) { if (fs.readlinkSync(file).startsWith('/mnt/')) fs.unlinkSync(file); continue; }
+      if (!st.isFile() || st.size > 64 * 1024 * 1024) continue;
+      const text = fs.readFileSync(file, 'utf8');
+      if (text.includes('/mnt/')) fs.writeFileSync(file, remap(text));
+    }
     const f = path.join(to, 'bot.json'), bot = readJson(f, {});
     b.cwd = path.join(dirs.botsHome, bot.name);
     fs.mkdirSync(b.cwd, { recursive: true });
-    bot.cwd = b.cwd; bot.extraRoots = [];
+    bot.cwd = b.cwd;
+    // The bot keeps an extra folder when it had one, but it is the stand-in (so journey C21 can make it hang).
+    b.extraRoots = (bot.extraRoots || []).filter((r) => typeof r === 'string' && r.startsWith(standin));
+    for (const r of b.extraRoots) { fs.mkdirSync(r, { recursive: true }); fs.writeFileSync(path.join(r, 'README.txt'), 'stand-in folder for the usable run\n'); }
+    bot.extraRoots = b.extraRoots;
     fs.writeFileSync(f, JSON.stringify(bot, null, 1));
   }
 
@@ -176,7 +183,7 @@ export async function startWorld({ stuckHelpers = 0, daemonDown = false, keep = 
   };
 
   return {
-    base, dirs, port, url: `http://127.0.0.1:${port}`, bots, paneIds, diskTrouble, files: { ctlFile, engineLog, bridgeLog, daemonLog },
+    base, dirs, port, url: `http://127.0.0.1:${port}`, bots, paneIds, standin, files: { ctlFile, engineLog, bridgeLog, daemonLog },
     setEngine(entries) { fs.writeFileSync(ctlFile, JSON.stringify(entries)); },
     engineStarts() { return fs.readFileSync(engineLog, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); },
     /** True when the stand-in engine was handed these words (argv or stdin) in any start since `sinceMs`. */
@@ -189,6 +196,16 @@ export async function startWorld({ stuckHelpers = 0, daemonDown = false, keep = 
     },
     daemonRequests() { try { return fs.readFileSync(daemonLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).request); } catch { return []; } },
     setDaemonDown(v) { state.down = !!v; },
+    /** Makes a folder inside this world stop answering (a private mount, see hang-folder.py). Returns release(). */
+    async hangFolder(dir) {
+      if (!dir.startsWith(base + '/')) throw new Error('only folders inside the private world can be made to hang');
+      const h = spawn('python3', [path.join(HERE, 'hang-folder.py'), dir], { env: { ...process.env, USABLE_WORLD: base }, stdio: ['ignore', 'pipe', 'pipe'] });
+      let err = '';
+      h.stderr.on('data', (d) => { err += d; });
+      const ok = await new Promise((r) => { h.stdout.once('data', () => r(true)); h.once('exit', () => r(false)); setTimeout(() => r(false), 10000); });
+      if (!ok) { try { h.kill('SIGKILL'); } catch {} throw new Error('could not make the stand-in folder hang: ' + err.trim().slice(0, 200)); }
+      return async () => { if (h.exitCode === null) { h.kill('SIGTERM'); await new Promise((r) => { h.once('exit', r); setTimeout(r, 5000); }); } };
+    },
     chatRows(botId) { try { return fs.readFileSync(path.join(dirs.cfg, 'bots', botId, 'chat.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } },
     bridgeLogTail(n = 1500) { try { return fs.readFileSync(bridgeLog, 'utf8').slice(-n); } catch { return ''; } },
     stopBridge, startBridge, ownPids,
