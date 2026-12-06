@@ -133,7 +133,7 @@ test('a held message the exact gate re-admits unchanged runs once and its card i
 test('dismissing a held card drops the message and never asks again', async t => {
   const f = await fixture(t);
   CASES[1].fault(f); await f.settle(); await f.sweep();
-  const [q] = openQuestions(f);
+  const [q] = openQuestions(f); assert.ok(q, 'a question was asked');
   // The phone's dismiss button goes through the server with the authenticated-control channel.
   assert.equal(f.bots.resolveQuestion(f.id, q.id, 'dismissed', { requestId: crypto.randomUUID(), channel: 'authenticated-control' }).error, undefined);
   await f.sweep();
